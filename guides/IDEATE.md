@@ -23,7 +23,9 @@ Run it once for each decision. Do the five steps in order.
    Take every idea from the subject's own world: its objects, its materials, its verbs.
 3. **Typicality.** Give each idea a number from 0 to 1: how likely a model with no guidance writes
    it first. This is verbalized sampling against mode collapse (Zhang et al. 2025, "Verbalized
-   Sampling", arXiv 2510.01171). It is your own estimate, not a measured fact.
+   Sampling", arXiv 2510.01171). It is your own estimate, not a measured fact. For the film row,
+   measure it: `bin/vawe check pitch <page> --probe` asks fresh sessions the same request with no
+   guides and writes `defaults.md`. A device that 3 of 4 runs chose has typicality 0.75.
 4. **Pick.** Choose one idea that is not the most typical. Write one reason. If the plain `literal`
    idea is right, say why the story needs it.
 5. **Keep it.** Write the row in the `## Ideas` table of the brief. Then build the idea you picked.

@@ -41,6 +41,7 @@ Replace each `(guess: change me)` with a number:
 - **acceptance**: pre-filled; keep the rows, fill the measured value after each draft.
 
 A director's brief (a music video, a story) may leave the tables to the first draft; it keeps task, acceptance and gates (`prompts/ANATOMY.md`, "When a director's brief wins").
+The brief starts with two drawn limits (its Constraints section). Before the concepts, run `bin/vawe check pitch <page> --probe` and copy its "Do not do" lines under them; after the five concepts, `bin/vawe check pitch <page> --pick` (`guides/PITCH.md`).
 Name the genre or the reference in the directions: a brief with no anchor reads as a template. Show the three directions with `bin/vawe frame <page> --directions`, then write `picked:`.
 
 ## 3. Name the first draft

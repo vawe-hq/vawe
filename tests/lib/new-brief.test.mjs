@@ -302,3 +302,20 @@ test('the brief carries the free faces and the palette seed that vawe palette --
   assert.ok(guide.includes(seed[2]));
   assert.equal(briefFor('beat-sheet.md').text.match(/Palette seed for zz: [^\n]*/)[0], section.match(/Palette seed for zz: [^\n]*/)[0], 'the same each run');
 });
+
+test('the brief draws two constraint cards from the request: the same request gives the same two, and the section names the probe and the picker', () => {
+  const a = briefFor('beat-sheet.md', { request: 'a launch film for a fee-free card' }).text;
+  const b = briefFor('beat-sheet.md', { request: 'a launch film for a fee-free card' }).text;
+  const section = (t) => t.split(/^## /m).find((s) => s.startsWith('Constraints'));
+  assert.equal(section(a), section(b));
+  assert.equal((section(a).match(/^- (?!\[)/gm) ?? []).length, 2);
+  assert.match(section(a), /check pitch .*--probe/);
+  assert.match(section(a), /--pick/);
+  assert.ok(a.indexOf('## Constraints') < a.indexOf('## Taken from'));
+});
+
+test('the Board asks for a story turn and the Ideas section asks for the product verb', () => {
+  const { text } = briefFor('beat-sheet.md', { request: 'a launch film for a fee-free card' });
+  assert.match(text, /Story turn: setup \[s\], turn \[s\], payoff \[s\]/);
+  assert.match(text, /product's one verb/);
+});

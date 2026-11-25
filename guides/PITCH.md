@@ -30,6 +30,18 @@ second question does: is this the film a hundred other attempts would land on?
 4. The anti-pattern, inverted (question 4, structural opposite).
 5. An unusual format: a letter, a countdown, a recipe, a front page, a map.
 
+## Measure the defaults, then let someone else pick
+
+1. `bin/vawe check pitch <page> --probe` (about 4 fresh sessions, 1 to 3 min) gets the request with no
+   guides and writes `films/<name>/defaults.md`: the devices and first frames the runs repeat. Copy its
+   "Do not do" lines into the brief's Constraints section. Do not make a film they describe, unless the
+   story needs it and the Ideas row says why.
+2. Write the five concepts. Then `bin/vawe check pitch <page> --pick` has a session that wrote none of
+   them choose, and writes `pick.md`. Write its number in the `chosen` cell, or write in `why` what you
+   know that it did not. A pick you make yourself is the one the same model would make again.
+3. The two cards in the brief's Constraints section are drawn from the request. They are limits, not
+   taste rules: keep both, or drop one and write the reason.
+
 ## Gates
 
 - Run the method in `guides/IDEATE.md` for the concept: write the meaning, give each concept a device

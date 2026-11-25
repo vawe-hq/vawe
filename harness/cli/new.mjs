@@ -25,6 +25,7 @@ import { starterBeats, readNeed } from '../lib/worlds.mjs';
 import { fontsLine } from '../lib/asset-lists.mjs';
 import { SEEDS, pickSeed, seedLine } from '../lib/palette-seeds.mjs';
 import { EDIT_TEMPLATE } from '../lib/plan-parts.mjs';
+import { drawConstraints } from '../lib/constraints.mjs';
 
 const STARTER_TEMPLATE = `<!doctype html>
 <html data-aspect="{{aspect}}">
@@ -370,9 +371,19 @@ const statesText = () => `## States
 
 Phase 4: one static key frame per world, built from the kit, before any motion. Budget: the reference frames show a median of 1 text line, 1 word and 2 objects. A state shows one line and one hero (the product UI, a device or a photo of the real thing) with only the details the eye needs; layout: taste/craft/layout.md. Its ground is never flat: one light, grain or depth device per film, named from a Taken from frame, and the ground changes at each world turn.`;
 
+const constraintsText = (request) => `## Constraints
+
+Phase 1, before the concepts. Two limits, drawn from the request so the same ask always gets the same two: they push the film off the shape every attempt lands on. Keep both, or drop one and write the reason below it.
+
+${drawConstraints(request).map((c) => `- ${c.text}`).join('\n')}
+
+Do not do: run \`bin/vawe check pitch films/<name>/page.html --probe\` (about 4 fresh sessions, 1 to 3 min). It writes films/<name>/defaults.md with what blind runs repeat for this request. Copy its "Do not do" lines here, and use how often a device repeated as its typicality in Ideas. After the five concepts are written, \`bin/vawe check pitch films/<name>/page.html --pick\` has a session that wrote none of them choose.
+
+- [the "Do not do" lines from defaults.md]`;
+
 const ideasText = () => `## Ideas
 
-Phase 5, first part: after the states and before the Board. One row per beat (the world id) and per cut (\`s1 to s2\`), plus one for the film (\`film\`) and one for the hero motion moment. Method: guides/IDEATE.md. Write the plain meaning, then 4 ideas from 4 different devices (metaphor, transformation, show the invisible, scale shift, personification, literalise, part for whole, reversal, collision, literal), each as \`device: the idea, typicality\` with typicality 0 to 1 (how likely a model with no guidance writes it first). Take every idea from the subject's own world. Chosen is the idea number. Pick one that is not the most typical, and write "because ..." in why. Build the pick: the frames must show it.
+Phase 5, first part: after the states and before the Board. One row per beat (the world id) and per cut (\`s1 to s2\`), plus one for the film (\`film\`) and one for the hero motion moment. Method: guides/IDEATE.md. Write the plain meaning, then 4 ideas from 4 different devices (metaphor, transformation, show the invisible, scale shift, personification, literalise, part for whole, reversal, collision, literal), each as \`device: the idea, typicality\` with typicality 0 to 1 (how likely a model with no guidance writes it first). For the \`film\` row, write the product's one verb as the meaning (it merges, it unlocks, it finds): the film acts that verb before it shows any UI. Take every idea from the subject's own world. Chosen is the idea number. Pick one that is not the most typical, and write "because ..." in why. Build the pick: the frames must show it.
 
 | at | meaning | idea 1 (device: idea, typicality) | idea 2 | idea 3 | idea 4 | chosen (1 to 4) | why |
 |---|---|---|---|---|---|---|---|
@@ -381,6 +392,8 @@ Phase 5, first part: after the states and before the Board. One row per beat (th
 const boardText = () => `## Board
 
 Phase 5, after the states and before any motion. The board is a plan for time: rhythm, spectacle, transitions, sound. It is not a list of frames. Name each move from prompts/moves (\`prompts/moves/README.md\`), never "fade" by default. Replace every bracket.
+
+Story turn: setup [s], turn [s], payoff [s]. The turn contradicts what the setup made the viewer expect (a reversal, a reveal, a scale jump); a film with no turn is a list.
 
 Rhythm: cut lengths and holds are NOT all equal. One cut breathes longer than the rest, and holds vary.
 
@@ -426,7 +439,7 @@ Phase 7, after the first draft. Done when \`bin/vawe dev\` shows overshoot-share
 |---|---|---|---|---|---|---|---|---|---|---|
 | [s1 to s2] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [the strip showed] | [the change, or the reason it stays] |`;
 
-const SKELETON = [['task', 'Task'], ['taken'], ['cut'], ['directions'], ['signature'], ['look', 'Look'], ['system'], ['states'], ['ideas'], ['board'], ['motion'], ['swap', 'Keep and swap'], ['spec', 'Spec'], ['acceptance', 'Acceptance'], ['gates', 'Gates'], ['pitfalls', 'Pitfalls'], ['deliver', 'Deliver']];
+const SKELETON = [['task', 'Task'], ['constraints'], ['taken'], ['cut'], ['directions'], ['signature'], ['look', 'Look'], ['system'], ['states'], ['ideas'], ['board'], ['motion'], ['swap', 'Keep and swap'], ['spec', 'Spec'], ['acceptance', 'Acceptance'], ['gates', 'Gates'], ['pitfalls', 'Pitfalls'], ['deliver', 'Deliver']];
 
 const heading = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
@@ -436,7 +449,7 @@ function briefText(name, templateRel, questions, sections, answers, measured, re
     ? lines.join('\n')
     : '- the template has no question bank: write the promise, the moments and the platform';
   const own = Object.fromEntries(sections.map((s) => [s.name, s.body.replaceAll('<name>', name)]));
-  const fixed = { taken: takenFromText(), ...(edit && { cut: cutListText(name, edit) }), directions: directionsText(name), signature: signatureSection(undefined, variety), system: systemText(name, designStarter(name)), states: statesText(), ideas: ideasText(), board: boardText(), motion: motionText() };
+  const fixed = { taken: takenFromText(), constraints: constraintsText(answers.request), ...(edit && { cut: cutListText(name, edit) }), directions: directionsText(name), signature: signatureSection(undefined, variety), system: systemText(name, designStarter(name)), states: statesText(), ideas: ideasText(), board: boardText(), motion: motionText() };
   const skeleton = SKELETON.filter(([key]) => fixed[key] || measured.sections[key]).map(([key, title]) => (
     fixed[key] ?? `## ${title}\n\n${own[key] ? `${own[key]}\n\n` : ''}${measured.sections[key]}`));
   const rest = sections.filter((s) => !SKELETON.some(([key]) => key === s.name))
