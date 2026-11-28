@@ -13,23 +13,23 @@
   "frames": 15
  },
  "wholeLoop": {
-  "tokens": 13623,
-  "words": 10243,
+  "tokens": 14332,
+  "words": 10776,
   "files": {
    "bin/vawe --help": 289,
    "bin/vawe new --help": 661,
-   "skills/vawe-brief/SKILL.md": 617,
+   "skills/vawe-brief/SKILL.md": 946,
    "bin/vawe refs --help": 177,
    "guides/REFERENCE-STUDY.md": 1359,
-   "prompts/skill-combos.md": 1111,
-   "skills/vawe-page/SKILL.md": 2396,
-   "taste/build/DIGEST.md": 400,
+   "prompts/skill-combos.md": 1127,
+   "skills/vawe-page/SKILL.md": 2405,
+   "taste/build/DIGEST.md": 393,
    "bin/vawe frame --help": 276,
    "skills/vawe-transitions/SKILL.md": 761,
-   "bin/vawe dev --help": 432,
+   "bin/vawe dev --help": 410,
    "bin/vawe critique --help": 166,
-   "skills/vawe-critique/SKILL.md": 1349,
-   "bin/vawe ship --help": 186,
+   "skills/vawe-critique/SKILL.md": 1533,
+   "bin/vawe ship --help": 210,
    "bin/vawe wait --help": 63
   }
  }

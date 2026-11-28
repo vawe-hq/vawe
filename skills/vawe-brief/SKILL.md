@@ -26,6 +26,19 @@ If the person answers "you decide", or no person is there (hill-climb, CI), run 
 
 When the request is thin, add one more call before the answers file: offer 2 or 3 ideas for the key beat as one AskUserQuestion question (each idea an option with its device and a one-line description, the least typical one marked Recommended). Make the ideas with `guides/IDEATE.md`; the pick goes in the `film` row of the brief's `## Ideas` table.
 
+## 0.5 Pitch with the person
+
+The person is the author of the idea. You draw it out of them, you do not write it for them. Wait for the person at these steps only, one round, and take the default for any question they skip. Say each step in plain words.
+
+1. **Show the average.** `bin/vawe check pitch --request "<the ask>" --out films/<name> --probe` writes `films/<name>/defaults.md`: what blind runs make for this ask (1 to 3 min). Read the person the "Do not do" lines and ask: what is wrong with this film? What would you never do?
+2. **Ask about their world.** Read `prompts/pitch/mine.md` to the person in chat. They are open questions, not a menu. Write each answer under "In your words" in the brief later, verbatim.
+3. **Offer five concepts.** Use `prompts/pitch/offer.md`: five concepts built from their words, each a different device, one the opposite of the average. They pick one, mix two or rewrite one. A rewrite counts for more than a pick.
+4. **Write the card in their words.** Use `prompts/pitch/card.md`: message, hook, turn, peak and end. They edit each line.
+5. **Start the film from the card.** `bin/vawe new <name> --request "<the ask>" --detail message="..." --detail hook="..." --detail turn="..." --detail peak="..."`. The message goes in `<meta name="message">`, the hook is the first headline, and the turn and peak go in the Board.
+6. Paste their answers from step 2 under `## In your words` in `films/<name>/brief.md`, word for word.
+
+No person (CI, a hill-climb)? `bin/vawe check pitch --request "<the ask>" --out films/<name> --auto` has fresh sessions stand in, writes `pitch-auto.md` and prints the `bin/vawe new` call. It is a fallback: say so, and use the person's own words as soon as you have them.
+
 ## 1. Start the film
 
 `guides/ROUTING.md` maps the request to a film type and a `prompts/<t>.md` (a real product from a URL is `brand-launch-from-url`; a song that exists is `music-video-beat-synced`; a reference mp4 is `reference-rebuild`; no brief at all is `showreel-one-liner`). Add `--from prompts/<t>.md` to the `new` call above. It writes `films/<name>/brief.md` with every default marked `[unanswered: default taken]` and the measured-brief sections (`prompts/ANATOMY.md`) with guesses marked `(guess: change me)`.

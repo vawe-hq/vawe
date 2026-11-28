@@ -51,3 +51,55 @@ test('--pick refuses a number outside the concepts', () => {
   assert.notEqual(r.status, 0);
   assert.equal(fs.existsSync(path.join(s.film, 'pick.md')), false);
 });
+
+// A stub claude that answers call N with replies/N.txt, so a multi-step run can be tested.
+function sequenceSandbox(replies) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pitch-seq-'));
+  const bin = path.join(root, 'bin');
+  fs.mkdirSync(bin);
+  fs.mkdirSync(path.join(root, 'replies'));
+  replies.forEach((r, i) => fs.writeFileSync(path.join(root, 'replies', `${i + 1}.txt`), r));
+  fs.writeFileSync(path.join(root, 'count'), '0');
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh
+if [ "$1" = "--version" ]; then echo 1.0; exit 0; fi
+cat >/dev/null
+n=$(( $(cat "${root}/count") + 1 ))
+echo $n > "${root}/count"
+node -e 'const fs=require("fs");const t=fs.readFileSync(process.argv[1],"utf8");process.stdout.write(JSON.stringify({result:t,total_cost_usd:0}))' "${root}/replies/$n.txt"
+`, { mode: 0o755 });
+  return { root, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } };
+}
+
+test('--probe works before the film exists: --request and --out, no page', () => {
+  const s = sandbox('concept: a card melts fees\ndevice: metaphor\nfirst frame: a glowing card\nhook: Zero fees');
+  const out = path.join(s.root, 'films', 'fresh');
+  const r = spawnSync(process.execPath, [SCRIPT, '--request', 'zero fees', '--out', out, '--probe', '2'], { encoding: 'utf8', env: s.env, cwd: s.root });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(path.join(out, 'defaults.md'), 'utf8'), /2 of 2 blind runs/);
+});
+
+test('--auto runs probe, stand-in, offer, pick and card, then prints the new call with the card as details', () => {
+  const probe = 'concept: a card melts fees\ndevice: metaphor\nfirst frame: a glowing card\nhook: Zero fees';
+  const s = sequenceSandbox([
+    probe, probe,
+    'never: a glowing card\nmoment: the bill came back empty\nwrong: they think free means cheap\nmine: the receipt\nfilm: a short about a clock\nfeeling: relief',
+    '1. metaphor: the receipt shrinks\n2. reversal: the bill pays you\n3. scale shift: one coin fills the frame\n4. collision: a till and a tide\n5. literalise: fees fall off the shelf',
+    'PICK: 2\nbecause it is the opposite of the glowing card',
+    'message: The bill pays you\nhook: why is the bill empty?\nturn: everyone expects a fee, until the bill pays you\npeak: the till rings backwards at 14 s',
+  ]);
+  const out = path.join(s.root, 'films', 'autofilm');
+  const r = spawnSync(process.execPath, [SCRIPT, '--request', 'zero fees', '--out', out, '--auto', '--runs', '2'], { encoding: 'utf8', env: s.env, cwd: s.root });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /next: bin\/vawe new autofilm --request "zero fees" --defaults --detail message="The bill pays you" --detail hook="why is the bill empty\?"/);
+  const file = fs.readFileSync(path.join(out, 'pitch-auto.md'), 'utf8');
+  assert.match(file, /stand-in/);
+  assert.match(file, /2: because it is the opposite/);
+});
+
+test('--auto stops with a clear line when the card has no message', () => {
+  const probe = 'concept: c\ndevice: metaphor\nfirst frame: f\nhook: h';
+  const s = sequenceSandbox([probe, probe, 'never: x\nmoment: y', '1. metaphor: a\n2. reversal: b\n3. collision: c', 'PICK: 1\nbecause z', 'hook: only a hook']);
+  const r = spawnSync(process.execPath, [SCRIPT, '--request', 'zero fees', '--out', path.join(s.root, 'films', 'x'), '--auto', '--runs', '2'], { encoding: 'utf8', env: s.env, cwd: s.root });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /no "message:" line/);
+});

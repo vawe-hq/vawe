@@ -87,7 +87,9 @@ export function questionCalls(open, request) {
 export const DETAIL_KEYS = DETAILS.map((d) => d.key);
 
 // The look is chosen at stage 3, so `vawe new` never asks it; a person who already knows it can give it.
-export const GIVEN_KEYS = [...DETAIL_KEYS, 'look'];
+// The pitch card lines that are not interview details: the person's hook, turn and peak, given with --detail (guides/PITCH.md).
+export const CARD_KEYS = ['hook', 'turn', 'peak'];
+export const GIVEN_KEYS = [...DETAIL_KEYS, 'look', ...CARD_KEYS];
 
 /** The keys that the request wording or the given values already answer. */
 export function answeredDetails({ request = '', given = {}, length, aspect }) {

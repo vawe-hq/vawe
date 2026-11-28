@@ -211,10 +211,10 @@ function runClaude(args, { cwd, env }) {
 const readIf = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } };
 
 /** One session, alone, in a fresh film name; its stream is kept at out/<film>.bench-stream.jsonl. */
-export async function runOne(prompt, { variant, plugin, mcpConfig, model, root = ROOT }) {
+export async function runOne(prompt, { variant, plugin, mcpConfig, model, pitchDir, root = ROOT }) {
   const film = filmNameFor(prompt);
   const startMs = Date.now();
-  const env = { ...process.env, VAWE_AGENT: film, VAWE_MODEL: model ?? process.env.VAWE_MODEL ?? '' };
+  const env = { ...process.env, VAWE_AGENT: film, VAWE_MODEL: model ?? process.env.VAWE_MODEL ?? '', ...(pitchDir ? { VAWE_PITCH_DIR: path.resolve(pitchDir) } : {}) };
   const text = await runClaude(claudeArgs({ prompt, film, variant, plugin, mcpConfig, model }), { cwd: root, env });
   fs.mkdirSync(path.join(root, 'out'), { recursive: true });
   fs.writeFileSync(path.join(root, 'out', `${film}.bench-stream.jsonl`), text);
@@ -282,6 +282,7 @@ const OPTIONS = {
   plugin: { type: 'string' },
   'mcp-config': { type: 'string' },
   model: { type: 'string' },
+  'pitch-dir': { type: 'string' },
   only: { type: 'string' },
   'from-stream': { type: 'string' },
   film: { type: 'string' },
@@ -301,6 +302,7 @@ counts the first draft and writes quality/baselines/harness-bench.json (variant,
   --plugin <dir>          passed to claude as --plugin-dir
   --mcp-config <file>     passed to claude as --mcp-config
   --model <name>          passed to claude as --model, and VAWE_MODEL
+  --pitch-dir <dir>       a copy of prompts/pitch/ for this arm (VAWE_PITCH_DIR): compare two prompt sets, then score each film with harness/dev/anatomy-score.mjs
   --only <id>             one prompt
   --dry-run               print each claude command and stop
   --from-stream <file>    count a recorded stream-json file (with --film <name>) instead of running an agent
@@ -319,7 +321,7 @@ async function main(argv) {
   }
   const prompts = loadPrompts().filter((p) => !v.only || p.id === v.only);
   if (!prompts.length) throw new Error(`no prompt "${v.only}"`);
-  const opts = { variant: v.variant, plugin: v.plugin, mcpConfig: v['mcp-config'], model: v.model };
+  const opts = { variant: v.variant, plugin: v.plugin, mcpConfig: v['mcp-config'], model: v.model, pitchDir: v['pitch-dir'] };
   if (v['dry-run']) {
     for (const p of prompts) console.log(['claude', ...claudeArgs({ prompt: p, film: filmNameFor(p), ...opts })].map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(' '));
     return;

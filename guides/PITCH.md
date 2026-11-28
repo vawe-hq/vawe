@@ -47,12 +47,13 @@ a message with no word on screen around the spectacle second (`card-peak-message
 code in the page with a reason, for a wordless film. The fresh critic asks the same four questions of the
 frames (`skills/vawe-critique/SKILL.md`, "The anatomy").
 
-## Measure the defaults, then let someone else pick
+## Measure the defaults, then let someone else pick (no person)
 
 1. `bin/vawe check pitch <page> --probe` (about 4 fresh sessions, 1 to 3 min) gets the request with no
    guides and writes `films/<name>/defaults.md`: the devices and first frames the runs repeat. Copy its
    "Do not do" lines into the brief's Constraints section. Do not make a film they describe, unless the
-   story needs it and the Ideas row says why.
+   story needs it and the Ideas row says why. Before the film exists, give the request and a folder instead:
+   `bin/vawe check pitch --request "<the ask>" --out films/<name> --probe`. The prompts live in `prompts/pitch/`.
 2. Write the five concepts. Then `bin/vawe check pitch <page> --pick` has a session that wrote none of
    them choose, and writes `pick.md`. Write its number in the `chosen` cell, or write in `why` what you
    know that it did not. A pick you make yourself is the one the same model would make again.
@@ -75,8 +76,8 @@ Each was visible earlier and cheaper. A glass film that was four frosted rectang
 
 Three lines per concept: the concept, the visual world, the literal first thing on screen. Show all
 five, then recommend one with a one-sentence reason. Mixing two is a valid answer. Silence accepts the
-recommendation. This is one round, not an iteration loop. Never wait for a reply: show the round, take the recommendation and go on. The chosen concept is the brief's `angle`.
+recommendation. This is one round, not an iteration loop. With no person to ask, never wait for a reply: show the round, take the recommendation and go on. With a person present, wait at the creative steps of `skills/vawe-brief/SKILL.md` ("Pitch with the person"): show the average film, ask about their world, offer concepts built from their words, write the card in their words. The chosen concept is the brief's `angle`.
 
-Autonomous ("just build it"): run the same round, pick yourself, and name in one line the most typical
+Autonomous ("just build it", no person): run the same round, pick yourself, and name in one line the most typical
 direction you left behind. Requester without video vocabulary: skip the pitches and give a short
 decision map (where it plays, how long, what register), each with a marked default.

@@ -214,18 +214,19 @@ export function typeBeats(type, length, need = 0) {
 const keepWorlds = (html, ids) => html.replace(/<(main|section)\b[^>]*data-world="(s\d+)"[\s\S]*?<\/\1>\n/g, (world, _tag, id) => (ids.includes(id) ? world : ''));
 
 /** The starter for a film type listed in STARTERS, else the general one. */
-export function starterPage({ length = DEFAULT_LENGTH, aspect = '16:9', title = 'Say the one thing', face = starterFace(), type }) {
+export function starterPage({ length = DEFAULT_LENGTH, aspect = '16:9', title = 'Say the one thing', face = starterFace(), type, message = '' }) {
   const own = type && STARTERS[type];
   const safe = title.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const need = readNeed([title, STARTER_LINE]);
   const beats = own ? typeBeats(type, length, need) : starterBeats(length, [title, STARTER_LINE]);
   const template = own ? keepWorlds(readStarterFile(`${own.file}.html`), beats.map((b) => b.id)) : STARTER_TEMPLATE;
-  return fill(template, {
+  const page = fill(template, {
     length, aspect, title: safe, font: face.font, family: face.family, ground: PLACEHOLDER.ground, ink: PLACEHOLDER.ink, key: PLACEHOLDER.key,
     signature: DIALS.map((d) => `${d}=`).join('; '), beats: beatVars(beats), groundCss: readStarterFile('ground.css').trimEnd(),
     worlds: own ? beats.map((b) => `<div class="world" data-world="${b.id}">${GROUND}</div>`).join('\n') : worldsHtml(beats, safe),
     spectacle: own ? +starterSpectacle(type, length, need).toFixed(2) : '', wordFit: +(0.64 / (0.52 * title.length)).toFixed(3),
   });
+  return message ? page.replace('<meta name="message" content="one thing to remember">', `<meta name="message" content="${message.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">`) : page;
 }
 
 export const STARTER = starterPage({});
@@ -381,14 +382,31 @@ Do not do: run \`bin/vawe check pitch films/<name>/page.html --probe\` (about 4 
 
 - [the "Do not do" lines from defaults.md]`;
 
-const pitchCardText = () => `## Pitch card
+const MESSAGE_WORDS = 6;
+const cardFrom = (details = {}) => ({
+  message: details.message && details.message.trim().split(/\s+/).length <= MESSAGE_WORDS ? details.message.trim() : '',
+  hook: details.hook ?? '', turn: details.turn ?? '', peak: details.peak ?? '',
+});
 
-Phase 1, before the concepts: four plain sentences. The film must show each one (guides/PITCH.md, "The pitch card"). A line is not a slogan: it is what the viewer sees and remembers.
+const pitchCardText = (card) => `## Pitch card
 
-- message: [the one thing to remember, 6 words or fewer; it is also <meta name="message">]
-- hook: [the question the first frame raises, answered at the end]
-- turn: [everyone expects X, until Y; or once, every day, until one day, because of that, until finally]
-- peak and end: [the one intense second, with the message on screen, and what the last second holds]`;
+Phase 1, before the concepts: four plain sentences, in the person's words when they gave them. The film must show each one (guides/PITCH.md, "The pitch card"). A line is not a slogan: it is what the viewer sees and remembers.
+
+- message: ${card.message || '[the one thing to remember, 6 words or fewer; it is also <meta name="message">]'}
+- hook: ${card.hook || '[the question the first frame raises, answered at the end]'}
+- turn: ${card.turn || '[everyone expects X, until Y; or once, every day, until one day, because of that, until finally]'}
+- peak and end: ${card.peak || '[the one intense second, with the message on screen, and what the last second holds]'}`;
+
+const wordsText = () => `## In your words
+
+The person's own words, verbatim, never paraphrased (skills/vawe-brief/SKILL.md, "Pitch with the person"). The fresh critic checks the film against these lines: does it do what the person said they wanted?
+
+- never: [what is wrong with the average film, in their words]
+- the moment: [the moment that made them care]
+- people get wrong: [what people get wrong about it]
+- only mine: [a word, object or place only they would use]
+- a film I love: [the film, and the exact thing in it]
+- the feeling: [what the viewer feels at the end]`;
 
 const ideasText = () => `## Ideas
 
@@ -398,11 +416,11 @@ Phase 5, first part: after the states and before the Board. One row per beat (th
 |---|---|---|---|---|---|---|---|
 | [s1] | [what the beat says, one sentence] | [device: idea, 0.0] | [device: idea, 0.0] | [device: idea, 0.0] | [device: idea, 0.0] | [n] | [because ...] |`;
 
-const boardText = () => `## Board
+const boardText = (card = {}) => `## Board
 
 Phase 5, after the states and before any motion. The board is a plan for time: rhythm, spectacle, transitions, sound. It is not a list of frames. Name each move from prompts/moves (\`prompts/moves/README.md\`), never "fade" by default. Replace every bracket.
 
-Story turn: setup [s], turn [s], payoff [s]. The turn contradicts what the setup made the viewer expect (a reversal, a reveal, a scale jump); a film with no turn is a list.
+Story turn: ${card.turn ? `${card.turn}. ` : ''}setup [s], turn [s], payoff [s]. The turn contradicts what the setup made the viewer expect (a reversal, a reveal, a scale jump); a film with no turn is a list.
 
 Rhythm: cut lengths and holds are NOT all equal. One cut breathes longer than the rest, and holds vary.
 
@@ -410,7 +428,7 @@ Rhythm: cut lengths and holds are NOT all equal. One cut breathes longer than th
 |---|---|---|---|
 | [s1] | [0] | [s] | [s] |
 
-Spectacle: the one big moment at [second] (also \`<meta name="spectacle">\`). Quiet before it: [1 to 2 s of fewer, slower moves, what stays]. Release after: [what drifts, what stops arriving]. Build it from recipe 15 in prompts/moves/RECIPES.md.
+Spectacle: the one big moment at [second]${card.peak ? `, the card says: ${card.peak}` : ''} (also \`<meta name="spectacle">\`). Quiet before it: [1 to 2 s of fewer, slower moves, what stays]. Release after: [what drifts, what stops arriving]. Build it from recipe 15 in prompts/moves/RECIPES.md.
 
 | cut | move (prompts/moves) | what carries the eye | what leaves first | overlap s | camera (push, drift, whip, none) | depth | overshoots (none; a spring only on a thing with mass) | handoff (family: object) |
 |---|---|---|---|---|---|---|---|---|
@@ -448,17 +466,17 @@ Phase 7, after the first draft. Done when \`bin/vawe dev\` shows overshoot-share
 |---|---|---|---|---|---|---|---|---|---|---|
 | [s1 to s2] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [the strip showed] | [the change, or the reason it stays] |`;
 
-const SKELETON = [['task', 'Task'], ['constraints'], ['card'], ['taken'], ['cut'], ['directions'], ['signature'], ['look', 'Look'], ['system'], ['states'], ['ideas'], ['board'], ['motion'], ['swap', 'Keep and swap'], ['spec', 'Spec'], ['acceptance', 'Acceptance'], ['gates', 'Gates'], ['pitfalls', 'Pitfalls'], ['deliver', 'Deliver']];
+const SKELETON = [['task', 'Task'], ['constraints'], ['card'], ['words'], ['taken'], ['cut'], ['directions'], ['signature'], ['look', 'Look'], ['system'], ['states'], ['ideas'], ['board'], ['motion'], ['swap', 'Keep and swap'], ['spec', 'Spec'], ['acceptance', 'Acceptance'], ['gates', 'Gates'], ['pitfalls', 'Pitfalls'], ['deliver', 'Deliver']];
 
 const heading = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
-function briefText(name, templateRel, questions, sections, answers, measured, recipe = null, variety = {}, edit = null) {
+function briefText(name, templateRel, questions, sections, answers, measured, recipe = null, variety = {}, edit = null, card = cardFrom()) {
   const lines = inputLines(questions, answers);
   const inputs = questions.length || lines.length
     ? lines.join('\n')
     : '- the template has no question bank: write the promise, the moments and the platform';
   const own = Object.fromEntries(sections.map((s) => [s.name, s.body.replaceAll('<name>', name)]));
-  const fixed = { taken: takenFromText(), constraints: constraintsText(answers.request), card: pitchCardText(), ...(edit && { cut: cutListText(name, edit) }), directions: directionsText(name), signature: signatureSection(undefined, variety), system: systemText(name, designStarter(name)), states: statesText(), ideas: ideasText(), board: boardText(), motion: motionText() };
+  const fixed = { taken: takenFromText(), constraints: constraintsText(answers.request), card: pitchCardText(card), words: wordsText(), ...(edit && { cut: cutListText(name, edit) }), directions: directionsText(name), signature: signatureSection(undefined, variety), system: systemText(name, designStarter(name)), states: statesText(), ideas: ideasText(), board: boardText(card), motion: motionText() };
   const skeleton = SKELETON.filter(([key]) => fixed[key] || measured.sections[key]).map(([key, title]) => (
     fixed[key] ?? `## ${title}\n\n${own[key] ? `${own[key]}\n\n` : ''}${measured.sections[key]}`));
   const rest = sections.filter((s) => !SKELETON.some(([key]) => key === s.name))
@@ -592,13 +610,15 @@ export function newFilmLines(name, { page, route, title, guesses = [], asked, re
 const withFootage = (footage, name, details) => (footage ? { show: "the person's own clips, cut as the Cut list says", assets: `${footage.length} clips in films/${name}/footage/ (films/${name}/footage.md)`, ...details } : details);
 
 /** The page length, the shots and the starter page text of a film: an edit film from its clips, any other from its film type. */
-function pageOf({ edit, route, length, questions, aspect, title, face }) {
+function pageOf({ edit, route, length, questions, aspect, title, face, message }) {
   if (edit) return { pageLength: edit.length, beats: edit.beats, html: editStarterPage({ plan: edit, aspect, title, face }) };
   const pageLength = length ?? templateLength(questions);
   const type = starterType(route, pageLength);
   const given = Object.fromEntries(Object.entries({ length: pageLength, aspect, title }).filter(([, v]) => v !== undefined));
-  return { pageLength, beats: type && typeBeats(type, pageLength), html: starterPage({ ...given, face, type }) };
+  return { pageLength, beats: type && typeBeats(type, pageLength), html: starterPage({ ...given, face, type, message }) };
 }
+
+const answersOf = ({ request, length, aspect, title }) => Object.fromEntries([['request', request], ['length', length === undefined ? undefined : `${length} s`], ['aspect', aspect], ['title', title]].filter(([, v]) => v !== undefined));
 
 /**
  * Writes the film folder; returns { page, route, template, length, answered } (route is null when --from chose the template).
@@ -612,6 +632,8 @@ export function newFilm(name, { from, fromUrl, siteWhere, footage, root, work = 
   length ??= format.length;
   aspect ??= format.aspect;
   readAnswers({ length, aspect, title });
+  const card = cardFrom(details);
+  title ??= card.hook || undefined;
   details = withSite(fromUrl, siteWhere, details);
   details = withFootage(footage, name, details);
   const answered = answeredDetails({ request, given: details, length, aspect });
@@ -624,18 +646,14 @@ export function newFilm(name, { from, fromUrl, siteWhere, footage, root, work = 
   const face = starterFace(name);
   copyFace(root, dir, face);
   const edit = footage ? editPlan(footage, length) : null;
-  const { pageLength, beats, html } = pageOf({ edit, route, length, questions, aspect, title, face });
+  const { pageLength, beats, html } = pageOf({ edit, route, length, questions, aspect, title, face, message: card.message });
   const given = Object.fromEntries(Object.entries({ length: pageLength, aspect, title }).filter(([, v]) => v !== undefined));
   fs.writeFileSync(path.join(dir, 'directions.html'), directionsPage(given));
-  const answers = {};
-  if (request !== undefined) answers.request = request;
-  if (length !== undefined) answers.length = `${length} s`;
-  if (aspect !== undefined) answers.aspect = aspect;
-  if (title !== undefined) answers.title = title;
+  const answers = answersOf({ request, length, aspect, title });
   const sections = parseSections(markdown);
   const measured = measuredSections({ name, request, title, length: pageLength, beats, face, reference: sections.some((s) => s.name === 'swap'), details, answered });
   const variety = varietyFor(recentFromDisk(work, name), namesBrandKit([request, title, ...Object.values(details)].join(' ')));
-  fs.writeFileSync(path.join(dir, 'brief.md'), briefText(name, path.relative(root, template), questions, sections, answers, measured, route?.recipe, variety, edit));
+  fs.writeFileSync(path.join(dir, 'brief.md'), briefText(name, path.relative(root, template), questions, sections, answers, measured, route?.recipe, variety, edit, card));
   fs.writeFileSync(path.join(dir, 'page.html'), html);
   return { variety, page: `films/${name}/page.html`, route, title, ranges: dialRanges(), guesses: measured.guesses, defaulted: defaults ? open.map((d) => d.key) : [], template: path.relative(root, template), length: pageLength, answered: [...answered] };
 }

@@ -319,3 +319,21 @@ test('the Board asks for a story turn and the Ideas section asks for the product
   assert.match(text, /Story turn: setup \[s\], turn \[s\], payoff \[s\]/);
   assert.match(text, /product's one verb/);
 });
+
+test('card details fill the card lines, the page message meta, the headline and the Board; the brief has an In your words section', () => {
+  const { text } = briefFor('beat-sheet.md', { request: 'a launch film for a fee-free card', details: { message: 'Zero fees, ever', hook: 'why is the price missing?', turn: 'everyone expects a fee, until the bill is empty', peak: 'the bill empties at 14 s' } });
+  assert.match(text, /- message: Zero fees, ever\n- hook: why is the price missing\?\n- turn: everyone expects a fee, until the bill is empty\n- peak and end: the bill empties at 14 s/);
+  assert.match(text, /Story turn: everyone expects a fee, until the bill is empty\. setup/);
+  assert.match(text, /the card says: the bill empties at 14 s/);
+  assert.match(text, /## In your words/);
+  assert.ok(text.indexOf('## Pitch card') < text.indexOf('## In your words') && text.indexOf('## In your words') < text.indexOf('## Taken from'));
+});
+
+test('a message of more than six words stays a placeholder on the card, so the card never holds a paragraph', () => {
+  const { text } = briefFor('beat-sheet.md', { request: 'x film', details: { message: 'find the bug in seconds; big moment: the one red line lights up' } });
+  assert.match(text, /- message: \[the one thing to remember/);
+});
+
+test('--detail accepts hook, turn and peak as details', () => {
+  assert.deepEqual(readDetails({ detail: ['hook=why?', 'turn=x until y', 'peak=14 s'] }), { hook: 'why?', turn: 'x until y', peak: '14 s' });
+});
