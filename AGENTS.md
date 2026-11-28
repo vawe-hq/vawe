@@ -44,7 +44,7 @@ Read each doc named in a row before its stage (a `skills/<name>/SKILL.md` needs 
 |---|---|---|
 | 1 | brief (facts only) | `bin/vawe new <name> --request "<the ask>"` (`vawe-brief`) |
 | 2 | reference study | `bin/vawe refs list`, then fill `brief.md` "Taken from" (`guides/REFERENCE-STUDY.md`) |
-| 3 | design system and kit | write `films/<name>/DESIGN.md` and `kit/` from `prompts/skill-combos.md` (`vawe-page`, `taste/build/DIGEST.md`: the taste pitfalls) |
+| 3 | design system and kit | write `films/<name>/DESIGN.md` and `kit/` from `prompts/skill-combos.md` (`vawe-page`, `taste/build/DIGEST.md`: the taste pitfalls); find real pictures and sounds first: `bin/vawe check assets --search "<words>"` (`guides/ASSETS.md`) |
 | 4 | states | `bin/vawe frame <page> --world all`: one key frame per world |
 | 5 | ideas, board | fill "Ideas" and "Board" in `brief.md`, then `bin/vawe frame <page> --board` (`vawe-transitions`) |
 | 6 | draft | `bin/vawe dev <page>` (half size, 30 fps, with sound; `--silent` for picture only) |
@@ -79,6 +79,7 @@ Set `VAWE_AGENT=<name>` (one per agent) and `VAWE_MODEL=<model>` in your shell: 
 |---|---|
 | the vawe.dev site and its SEO gates | not here: [vawe-hq/vawe-site](https://github.com/vawe-hq/vawe-site) (`../vawe-site` or `VAWE_SITE_DIR` serves `new --from-url /route`) |
 | a film type and its template | `guides/ROUTING.md` |
+| real pictures and sounds from the web (CC0, CC BY) | `guides/ASSETS.md` |
 | page code, contract details, waivers, sound, springs, moves, lens, every doc by job | `skills/vawe-page/SKILL.md` |
 | edit a person's clips | `bin/vawe new <name> --footage <folder>` |
 | a reference: study, style or recreate | `skills/vawe-reference/SKILL.md` |

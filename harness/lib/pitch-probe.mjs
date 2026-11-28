@@ -1,6 +1,7 @@
 // The blind probe: ask several fresh sessions the same request with no guides, count what they repeat, and let one fresh session pick.
 // Pure text in, text out; harness/media/pitch.mjs runs the sessions. What many blind runs repeat is the typical film, so the brief says "do not do" for it.
 import { pitchPrompt } from './pitch-prompts.mjs';
+import { WORD_KEYS } from './measured-brief.mjs';
 
 export const DEVICES = ['metaphor', 'transformation', 'show the invisible', 'scale shift', 'personification', 'literalise', 'part for whole', 'reversal', 'collision', 'literal'];
 const STOP = new Set('the a an of to and or in on at is it its this that for with into as by from then than are be you your one each all out up'.split(' '));
@@ -75,10 +76,10 @@ export function parseConcepts(text) {
 }
 
 /** The `bin/vawe new` call that starts the film from a card: each value is quoted for the shell. */
-export function newCommand(name, request, card) {
+export function newCommand(name, request, card, said = {}) {
   const q = (v) => JSON.stringify(String(v));
   const detail = (k, v) => (v ? ` --detail ${k}=${q(v)}` : '');
-  return `bin/vawe new ${name} --request ${q(request)} --defaults${detail('message', card.message)}${detail('hook', card.hook)}${detail('turn', card.turn)}${detail('peak', card.peak)}`;
+  return `bin/vawe new ${name} --request ${q(request)} --defaults${detail('message', card.message)}${detail('hook', card.hook)}${detail('turn', card.turn)}${detail('peak', card.peak)}${WORD_KEYS.map((k) => detail(k, said[k])).join('')}`;
 }
 
 /** One line that names the average film of the blind runs: its commonest device and the first run's concept. */

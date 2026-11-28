@@ -105,5 +105,5 @@ if (has('--auto')) {
   if (!card.message) die('the card session gave no "message:" line');
   const file = path.join(dir, 'pitch-auto.md');
   fs.writeFileSync(file, `# Pitch, no person (stand-in sessions)\n\nThese answers come from a session, not from a person. Replace them with the person's own words when you can.\n\n## In your words (stand-in)\n\n${words}\n\n## Concepts\n\n${concepts.map((c, i) => `${i + 1}. ${c.name}: ${c.text}`).join('\n')}\n\n## Pick\n\n${got.pick}: because ${got.because}\n\n## Card\n\n${Object.entries(card).map(([k, v]) => `- ${k}: ${v}`).join('\n')}\n`);
-  console.log(`wrote ${rel(file)}\nnext: ${newCommand(name, request, card)}`);
+  console.log(`wrote ${rel(file)}\nnext: ${newCommand(name, request, card, said)}`);
 }

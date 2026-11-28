@@ -17,7 +17,7 @@ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const runDir = path.join(RUNS_DIR, stamp);
 fs.mkdirSync(path.join(runDir, 'renders'), { recursive: true });
 
-const PAGE_TESTS = ['tests/lib/pitch-card.test.mjs', 'tests/lib/constraints.test.mjs', 'tests/lib/pitch-probe.test.mjs', 'tests/lib/pitch-script.test.mjs', 'tests/lib/pitch-prompts.test.mjs', 'tests/lib/anatomy-score.test.mjs', 'tests/media/render-page-determinism.test.mjs', 'tests/media/render-page-draft-layout.test.mjs', 'tests/media/page-audio.test.mjs', 'tests/media/render-colour.test.mjs', 'tests/media/render-fixes.test.mjs', 'tests/media/split-glyphs.test.mjs', 'tests/media/first-draft-defaults.test.mjs'];
+const PAGE_TESTS = ['tests/lib/pitch-card.test.mjs', 'tests/lib/constraints.test.mjs', 'tests/lib/pitch-probe.test.mjs', 'tests/lib/pitch-script.test.mjs', 'tests/lib/pitch-prompts.test.mjs', 'tests/lib/anatomy-score.test.mjs', 'tests/lib/web-assets.test.mjs', 'tests/lib/idea-markers.test.mjs', 'tests/lib/fix-list.test.mjs', 'tests/media/render-page-determinism.test.mjs', 'tests/media/render-page-draft-layout.test.mjs', 'tests/media/page-audio.test.mjs', 'tests/media/render-colour.test.mjs', 'tests/media/render-fixes.test.mjs', 'tests/media/split-glyphs.test.mjs', 'tests/media/first-draft-defaults.test.mjs'];
 const CONCURRENCY = Math.max(2, Math.min(4, Math.floor(os.cpus().length / 2)));
 const DURATION_SLACK_S = 0.15;
 const KEEP_RUNS = 5;

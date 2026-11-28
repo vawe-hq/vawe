@@ -13,17 +13,19 @@
   "frames": 15
  },
  "wholeLoop": {
-  "tokens": 14332,
-  "words": 10776,
+  "tokens": 14867,
+  "words": 11178,
   "files": {
    "bin/vawe --help": 289,
    "bin/vawe new --help": 661,
    "skills/vawe-brief/SKILL.md": 946,
    "bin/vawe refs --help": 177,
    "guides/REFERENCE-STUDY.md": 1359,
+   "bin/vawe check --help": 29,
    "prompts/skill-combos.md": 1127,
    "skills/vawe-page/SKILL.md": 2405,
    "taste/build/DIGEST.md": 393,
+   "guides/ASSETS.md": 373,
    "bin/vawe frame --help": 276,
    "skills/vawe-transitions/SKILL.md": 761,
    "bin/vawe dev --help": 410,

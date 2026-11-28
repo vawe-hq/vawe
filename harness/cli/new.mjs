@@ -372,7 +372,7 @@ const statesText = () => `## States
 
 Phase 4: one static key frame per world, built from the kit, before any motion. Budget: the reference frames show a median of 1 text line, 1 word and 2 objects. A state shows one line and one hero (the product UI, a device or a photo of the real thing) with only the details the eye needs; layout: taste/craft/layout.md. Its ground is never flat: one light, grain or depth device per film, named from a Taken from frame, and the ground changes at each world turn.`;
 
-const constraintsText = (request) => `## Constraints
+const constraintsText = (request, said = {}) => `## Constraints
 
 Phase 1, before the concepts. Two limits, drawn from the request so the same ask always gets the same two: they push the film off the shape every attempt lands on. Keep both, or drop one and write the reason below it.
 
@@ -380,7 +380,7 @@ ${drawConstraints(request).map((c) => `- ${c.text}`).join('\n')}
 
 Do not do: run \`bin/vawe check pitch films/<name>/page.html --probe\` (about 4 fresh sessions, 1 to 3 min). It writes films/<name>/defaults.md with what blind runs repeat for this request. Copy its "Do not do" lines here, and use how often a device repeated as its typicality in Ideas. After the five concepts are written, \`bin/vawe check pitch films/<name>/page.html --pick\` has a session that wrote none of them choose.
 
-- [the "Do not do" lines from defaults.md]`;
+- ${said.never ? `the person says never: ${said.never}` : '[the "Do not do" lines from defaults.md]'}`;
 
 const MESSAGE_WORDS = 6;
 const cardFrom = (details = {}) => ({
@@ -397,16 +397,16 @@ Phase 1, before the concepts: four plain sentences, in the person's words when t
 - turn: ${card.turn || '[everyone expects X, until Y; or once, every day, until one day, because of that, until finally]'}
 - peak and end: ${card.peak || '[the one intense second, with the message on screen, and what the last second holds]'}`;
 
-const wordsText = () => `## In your words
+const wordsText = (said = {}) => `## In your words
 
 The person's own words, verbatim, never paraphrased (skills/vawe-brief/SKILL.md, "Pitch with the person"). The fresh critic checks the film against these lines: does it do what the person said they wanted?
 
-- never: [what is wrong with the average film, in their words]
-- the moment: [the moment that made them care]
-- people get wrong: [what people get wrong about it]
-- only mine: [a word, object or place only they would use]
-- a film I love: [the film, and the exact thing in it]
-- the feeling: [what the viewer feels at the end]`;
+- never: ${said.never || '[what is wrong with the average film, in their words]'}
+- the moment: ${said.moment || '[the moment that made them care]'}
+- people get wrong: ${said.wrong || '[what people get wrong about it]'}
+- only mine: ${said.mine || '[a word, object or place only they would use]'}
+- a film I love: ${said.film || '[the film, and the exact thing in it]'}
+- the feeling: ${said.feeling || '[what the viewer feels at the end]'}`;
 
 const ideasText = () => `## Ideas
 
@@ -470,13 +470,13 @@ const SKELETON = [['task', 'Task'], ['constraints'], ['card'], ['words'], ['take
 
 const heading = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
-function briefText(name, templateRel, questions, sections, answers, measured, recipe = null, variety = {}, edit = null, card = cardFrom()) {
+function briefText(name, templateRel, questions, sections, answers, measured, recipe = null, variety = {}, edit = null, card = cardFrom(), said = {}) {
   const lines = inputLines(questions, answers);
   const inputs = questions.length || lines.length
     ? lines.join('\n')
     : '- the template has no question bank: write the promise, the moments and the platform';
   const own = Object.fromEntries(sections.map((s) => [s.name, s.body.replaceAll('<name>', name)]));
-  const fixed = { taken: takenFromText(), constraints: constraintsText(answers.request), card: pitchCardText(card), words: wordsText(), ...(edit && { cut: cutListText(name, edit) }), directions: directionsText(name), signature: signatureSection(undefined, variety), system: systemText(name, designStarter(name)), states: statesText(), ideas: ideasText(), board: boardText(card), motion: motionText() };
+  const fixed = { taken: takenFromText(), constraints: constraintsText(answers.request, said), card: pitchCardText(card), words: wordsText(said), ...(edit && { cut: cutListText(name, edit) }), directions: directionsText(name), signature: signatureSection(undefined, variety), system: systemText(name, designStarter(name)), states: statesText(), ideas: ideasText(), board: boardText(card), motion: motionText() };
   const skeleton = SKELETON.filter(([key]) => fixed[key] || measured.sections[key]).map(([key, title]) => (
     fixed[key] ?? `## ${title}\n\n${own[key] ? `${own[key]}\n\n` : ''}${measured.sections[key]}`));
   const rest = sections.filter((s) => !SKELETON.some(([key]) => key === s.name))
@@ -557,6 +557,12 @@ export function askLines(name, request, from, open, fromUrl) {
     'For an unattended run that guesses instead, add --defaults.');
   return lines;
 }
+
+/** A pitched film with no site to capture is an invented subject: the router then skips the launch-from-URL template. */
+const routedRequest = (request, fromUrl, card) => {
+  if (fromUrl) return `${request ?? ''} website`;
+  return card.message && !/https?:\/\//.test(request ?? '') ? `${request ?? ''} invented` : request;
+};
 
 function chooseTemplate(root, { from, fromUrl, footage, request, name, title, length }) {
   if (footage) return { template: path.join(root, EDIT_TEMPLATE), route: { template: EDIT_TEMPLATE, type: 'edit', why: "--footage names the person's clips", known: true }, length };
@@ -639,7 +645,7 @@ export function newFilm(name, { from, fromUrl, siteWhere, footage, root, work = 
   const answered = answeredDetails({ request, given: details, length, aspect });
   const open = unansweredDetails(answered);
   if (!defaults && open.some((d) => d.required)) return { asked: open, request, from, fromUrl };
-  const { template, route, length: routedLength } = chooseTemplate(root, { from, fromUrl, footage, request: fromUrl ? `${request ?? ''} website` : request, name, title, length });
+  const { template, route, length: routedLength } = chooseTemplate(root, { from, fromUrl, footage, request: routedRequest(request, fromUrl, card), name, title, length });
   const markdown = fs.readFileSync(template, 'utf8');
   const questions = parseQuestions(markdown);
   length ??= routedLength;
@@ -653,7 +659,7 @@ export function newFilm(name, { from, fromUrl, siteWhere, footage, root, work = 
   const sections = parseSections(markdown);
   const measured = measuredSections({ name, request, title, length: pageLength, beats, face, reference: sections.some((s) => s.name === 'swap'), details, answered });
   const variety = varietyFor(recentFromDisk(work, name), namesBrandKit([request, title, ...Object.values(details)].join(' ')));
-  fs.writeFileSync(path.join(dir, 'brief.md'), briefText(name, path.relative(root, template), questions, sections, answers, measured, route?.recipe, variety, edit, card));
+  fs.writeFileSync(path.join(dir, 'brief.md'), briefText(name, path.relative(root, template), questions, sections, answers, measured, route?.recipe, variety, edit, card, details));
   fs.writeFileSync(path.join(dir, 'page.html'), html);
   return { variety, page: `films/${name}/page.html`, route, title, ranges: dialRanges(), guesses: measured.guesses, defaulted: defaults ? open.map((d) => d.key) : [], template: path.relative(root, template), length: pageLength, answered: [...answered] };
 }

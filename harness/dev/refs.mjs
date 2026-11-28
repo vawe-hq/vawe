@@ -88,6 +88,13 @@ function setType(film, type) {
   console.log(`${film.id} is now ${type}; no download`);
 }
 
+/** Measures one film into spec/<id>/ (shots, light, type); `frames` and `frame --cuts` read it. */
+function measure(file, id) {
+  const spec = spawnSync(process.execPath, [path.join(root, 'harness/media/ref-spec.mjs'), file, '--out', path.join(dir, 'spec', id), '--ocr'], { stdio: 'inherit' });
+  if (spec.status !== 0) console.error(`vawe refs: the measure of ${id} failed; the film is registered without a spec`);
+  return spec.status === 0;
+}
+
 function add() {
   const noMeasure = process.argv.includes('--no-measure');
   const plan = addPlan({ noMeasure });
@@ -99,8 +106,7 @@ function add() {
   fs.mkdirSync(dir, { recursive: true });
   const got = /^https?:\/\//.test(source) ? download(source) : fromFile(source);
   if (plan.includes('measure')) {
-    const spec = spawnSync(process.execPath, [path.join(root, 'harness/media/ref-spec.mjs'), got.file, '--out', path.join(dir, 'spec', got.id), '--ocr'], { stdio: 'inherit' });
-    if (spec.status !== 0) console.error('vawe refs: the measure failed; the film is registered without a spec');
+    measure(got.file, got.id);
   }
   const meta = { id: got.id, title: flag('--title') ?? got.title ?? got.id, studio: got.studio, type, inScope: true, why: null };
   const registry = (readRegistry(dir) ?? []).filter((r) => r.id !== got.id);
@@ -119,6 +125,7 @@ function frames() {
   const films = registry.filter((r) => r.inScope && (!source || r.id === source));
   if (!films.length) die(source ? `no film ${source} in scope` : 'no film in scope');
   for (const r of films) {
+    if (!specOf(r.id)) measure(refVideo(dir, r.id), r.id);
     const video = refSharpVideo(dir, r.id);
     const out = path.join(dir, FRAMES, r.id);
     fs.rmSync(out, { recursive: true, force: true });

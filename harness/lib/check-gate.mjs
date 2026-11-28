@@ -20,6 +20,9 @@ const ALIASES = {
   'coverage': 'harness/media/coverage.mjs',
   'links': 'harness/media/links.mjs',
   'pitch': 'harness/media/pitch.mjs',
+  'assets': 'harness/media/assets.mjs',
+  'idea': 'harness/media/idea-markers.mjs',
+  'fixes': 'harness/media/fixes.mjs',
 };
 
 const discovered = fs.readdirSync(path.join(ROOT, GATE_DIR))
