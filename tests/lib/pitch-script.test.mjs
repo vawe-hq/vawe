@@ -103,3 +103,12 @@ test('--auto stops with a clear line when the card has no message', () => {
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /no "message:" line/);
 });
+
+test('--auto asks the card session again when the message is over six words', () => {
+  const probe = 'concept: c\ndevice: metaphor\nfirst frame: f\nhook: h';
+  const s = sequenceSandbox([probe, probe, 'never: x\nmoment: y', '1. metaphor: a\n2. reversal: b\n3. collision: c', 'PICK: 1\nbecause z',
+    'message: Only beans that are still alive bloom\nhook: h\nturn: t\npeak: p', 'message: Live beans bloom\nhook: h\nturn: t\npeak: p']);
+  const r = spawnSync(process.execPath, [SCRIPT, '--request', 'zero fees', '--out', path.join(s.root, 'films', 'x'), '--auto', '--runs', '2'], { encoding: 'utf8', env: s.env, cwd: s.root });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /--detail message="Live beans bloom"/);
+});

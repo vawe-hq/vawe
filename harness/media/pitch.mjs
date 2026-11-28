@@ -13,6 +13,7 @@ import { runFreshSession, requireClaude } from '../lib/fresh-session.mjs';
 import { probePrompt, parseProbe, defaultsMarkdown, pickPrompt, parsePick, parseLines, parseConcepts, newCommand, averageLine } from '../lib/pitch-probe.mjs';
 import { pitchPrompt, mineQuestions } from '../lib/pitch-prompts.mjs';
 import { ideaRows } from '../lib/ideas.mjs';
+import { MESSAGE_WORDS_MAX } from '../lib/pitch-card.mjs';
 import { readBrief } from '../lib/brief-tables.mjs';
 
 const die = (m, code = 1) => { console.error(`vawe check pitch: ${m}`); process.exit(code); };
@@ -95,7 +96,12 @@ if (has('--auto')) {
   if (concepts.length < 3) die(`the offer session wrote ${concepts.length} concepts, not five`);
   const got = pick(concepts, defaults);
   const chosen = concepts[got.pick - 1];
-  const card = parseLines(ask(pitchPrompt('card', { concept: `${chosen.name}: ${chosen.text}`, words }), 'card'), ['message', 'hook', 'turn', 'peak']);
+  const cardPrompt = pitchPrompt('card', { concept: `${chosen.name}: ${chosen.text}`, words });
+  const readCard = (prompt) => parseLines(ask(prompt, 'card'), ['message', 'hook', 'turn', 'peak']);
+  let card = readCard(cardPrompt);
+  if (!card.message) die('the card session gave no "message:" line');
+  const count = card.message.split(/\s+/).length;
+  if (count > MESSAGE_WORDS_MAX) card = readCard(`${cardPrompt}\nYour first message was ${count} words: "${card.message}". Write the same card again with a message of ${MESSAGE_WORDS_MAX} words or fewer.`);
   if (!card.message) die('the card session gave no "message:" line');
   const file = path.join(dir, 'pitch-auto.md');
   fs.writeFileSync(file, `# Pitch, no person (stand-in sessions)\n\nThese answers come from a session, not from a person. Replace them with the person's own words when you can.\n\n## In your words (stand-in)\n\n${words}\n\n## Concepts\n\n${concepts.map((c, i) => `${i + 1}. ${c.name}: ${c.text}`).join('\n')}\n\n## Pick\n\n${got.pick}: because ${got.because}\n\n## Card\n\n${Object.entries(card).map(([k, v]) => `- ${k}: ${v}`).join('\n')}\n`);
