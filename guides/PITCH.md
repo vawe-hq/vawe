@@ -30,6 +30,23 @@ second question does: is this the film a hundred other attempts would land on?
 4. The anti-pattern, inverted (question 4, structural opposite).
 5. An unusual format: a letter, a countdown, a recipe, a front page, a map.
 
+## The pitch card
+
+Four plain sentences in the brief's "Pitch card", written before the concepts. They are the parts of a
+great video that a model skips when it starts from the template.
+
+| line | what it holds | why |
+|---|---|---|
+| message | the one thing to remember, 6 words or fewer; it is also `<meta name="message">` | one thought, not one feature |
+| hook | the question the first frame raises, answered at the end | an open loop keeps the viewer; the answer is the payoff (`taste/craft/story.md`, the prime rule) |
+| turn | "everyone expects X, until Y", or once, every day, until one day, because of that, until finally | a film with no turn is a list |
+| peak and end | the one intense second with the message on screen, and what the last second holds | people remember the peak and the end (Kahneman, peak-end rule) |
+
+The draft advice names a missing line (`card-missing`), a message over 6 words (`card-message-long`) and
+a message with no word on screen around the spectacle second (`card-peak-message`). Advice only. Waive a
+code in the page with a reason, for a wordless film. The fresh critic asks the same four questions of the
+frames (`skills/vawe-critique/SKILL.md`, "The anatomy").
+
 ## Measure the defaults, then let someone else pick
 
 1. `bin/vawe check pitch <page> --probe` (about 4 fresh sessions, 1 to 3 min) gets the request with no

@@ -94,9 +94,20 @@ decides.
   critic scores higher. Hand back with the last critique attached.
 - Findings are fixed, not moved: the next critic gets the previous report and checks.
 
+## The anatomy
+
+A great video has eight parts: one message, a hook, a turn, one big moment, rhythm, the real thing shown, one world, and motion craft. The critic answers four of them from the frames, each with a second and a fix, and a missing part is a finding:
+
+1. What question does the first frame raise, and does the last act answer it?
+2. Which beat is the turn: where does the film contradict what the setup made the viewer expect?
+3. Does the peak (the spectacle second) carry the message on screen?
+4. Does the ending hold, with one thing alive, long enough to read?
+
+The brief's "Pitch card" holds the author's answers (`guides/PITCH.md`). The critic judges the frames, not the card.
+
 ## The critic prompt, and the panel
 
-Hand a fresh agent this and nothing else about the authoring: "You are the critic. You have not seen how this film was made. Film: <page>, rendered at <mp4>. Reference: <ref or none>. Brief: <brief.md>. Default verdict is REJECT; do not fill in what the film meant. Look at the four views in order, one line per finding; frame-locked against the reference at five shared timestamps if there is one; score the film axes of guides/judge.md; name every default you recognise; end with the REJECT or PASS line." Ask the author five things first, each with a default: the mp4 (the last draft), the brief (`brief.md`), the reference (none), the previous critique (none; the critic checks findings were fixed, not moved), the judges (two, A and B).
+Hand a fresh agent this and nothing else about the authoring: "You are the critic. You have not seen how this film was made. Film: <page>, rendered at <mp4>. Reference: <ref or none>. Brief: <brief.md>. Default verdict is REJECT; do not fill in what the film meant. Look at the four views in order, one line per finding; frame-locked against the reference at five shared timestamps if there is one; score the film axes of guides/judge.md; answer the four questions of The anatomy; name every default you recognise; end with the REJECT or PASS line." Ask the author five things first, each with a default: the mp4 (the last draft), the brief (`brief.md`), the reference (none), the previous critique (none; the critic checks findings were fixed, not moved), the judges (two, A and B).
 
 A fresh critic matters because the thread that wrote the page has anchored on its own easing, crop and headline. Its value is independent evidence: judge by what artifact it sees that the author did not (a render, a strip, a reference), not by a fresh pair of eyes. For a panel, hand each critic one artifact and demand a fixed verdict shape:
 

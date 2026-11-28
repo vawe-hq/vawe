@@ -5,7 +5,7 @@ export const DEVICES = ['metaphor', 'transformation', 'show the invisible', 'sca
 const STOP = new Set('the a an of to and or in on at is it its this that for with into as by from then than are be you your one each all out up'.split(' '));
 
 export const probePrompt = (request) => `A person asks for a short film: ${JSON.stringify(request)}.
-Write the first concept that comes to you. Do not read any file. Do not ask a question. Answer in exactly four lines:
+Write the first concept that comes to you, not a film made for another subject. Do not read any file. Do not ask a question. Answer in exactly four lines:
 concept: <one sentence>
 device: <one of: ${DEVICES.join(', ')}>
 first frame: <the literal first thing on screen>
@@ -56,7 +56,7 @@ export function defaultsMarkdown(request, answers, min = 2) {
 export const typicalityOf = (device, answers) => (answers.length ? answers.filter((a) => a.device === device).length / answers.length : 0);
 
 export const pickPrompt = (filmRow, defaults) => `You choose the concept for a short film. You did not write the concepts and you see no page.
-Below are the concepts, then the defaults that blind runs repeated. Choose the one concept that is the least like the defaults and the most specific to its subject.
+Below are the concepts, then the defaults that blind runs repeated. Choose the one concept that is the least like the defaults and the most specific to its subject. Do not choose the obvious film for this subject.
 Answer in two lines:
 PICK: <the number of the concept>
 because <one reason, one sentence>

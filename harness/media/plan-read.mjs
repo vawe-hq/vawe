@@ -3,7 +3,7 @@
 // no video, no render.
 //   const { findings, advice } = await readPlanFindings(page, absPagePath, duration);   (an opened, loaded and settled page)
 //   const { findings, advice } = await readPlan(absPagePath);                          (opens and closes the page)
-import { openPage, probePage, resolveFrame, settle, probeAdvice } from './render-page.mjs';
+import { openPage, probePage, resolveFrame, settle, probeAdvice, readPageMeta } from './render-page.mjs';
 import { createChecks } from '../lib/check-runner.mjs';
 import { readBrief, parseBriefTables, dropGuesses } from '../lib/brief-tables.mjs';
 import { pageAuthoring } from '../lib/motion-stamp.mjs';
@@ -25,6 +25,8 @@ export async function readPlanFindings(page, pagePath, duration) {
     words: dropGuesses(parseBriefTables(brief ?? '')).set.words,
     worlds: (probe.worlds ?? []).flatMap((w) => w.id.split('+')),
     authoring,
+    message: readPageMeta(pagePath, 'message') ?? '',
+    spectacle: Number(readPageMeta(pagePath, 'spectacle')),
   });
   const held = heldWorlds(probe.worlds ?? [], undefined, authoring).map((p) => p.text);
   return { findings, advice: [...probeAdvice(pagePath, { probe, motion }), ...held].filter((l) => !NOTE_LINES.test(l)) };

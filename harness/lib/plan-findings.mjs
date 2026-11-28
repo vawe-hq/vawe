@@ -10,6 +10,7 @@ import { ideaFindings, IDEATE_ASK } from './ideas.mjs';
 import { briefLengthLine } from './board.mjs';
 import { isWaived } from './waivers.mjs';
 import { isEditFilm } from './plan-parts.mjs';
+import { cardFindings } from './pitch-card.mjs';
 
 const IDEATE_DOC = 'guides/IDEATE.md';
 const s1 = (n) => n.toFixed(1);
@@ -30,7 +31,7 @@ function tailFindings(probe) {
     fix: 'give one part of the last lockup its own last key (a caret, a value that ticks, a highlight that moves on)' }];
 }
 
-function briefFindings(brief, duration, worlds) {
+function briefFindings(brief, duration, worlds, card = {}) {
   if (!brief) return [];
   const stale = briefLengthLine(brief, duration);
   const found = isEditFilm(brief) ? [] : ideaFindings(brief, worlds).map((f) => ({ ...f, text: f.text.replace(` (${IDEATE_DOC})`, '') }));
@@ -42,6 +43,7 @@ function briefFindings(brief, duration, worlds) {
   ].map((f) => ({ rule: null, doc: IDEATE_DOC, ...f }));
   return [
     ...(stale ? [{ code: 'brief-stale', rule: null, doc: 'brief.md "Length"', at: null, value: stale, fix: 'bring Length, Board and Spec in brief.md to the page' }] : []),
+    ...(isEditFilm(brief) ? [] : cardFindings(brief, card)),
     ...ideas,
   ];
 }
@@ -51,10 +53,10 @@ function briefFindings(brief, duration, worlds) {
  * `probe` is the text and tail probe (null before the page is opened), `words` the brief's Words rows,
  * `worlds` the data-world ids, `authoring` the page's waivers. The brief's findings come first, then the page's in time order. Pure.
  */
-export function planFindings({ brief, duration, probe, words = [], worlds = null, authoring = {} }) {
+export function planFindings({ brief, duration, probe, words = [], worlds = null, authoring = {}, message = '', spectacle = NaN }) {
   const page = [...holdFindings(probe, words), ...tailFindings(probe)].filter((f) => !isWaived(authoring, f.code, typeof f.at === 'number' ? f.at.toFixed(2) : null));
   const timed = page.sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
-  return [...briefFindings(brief, duration, worlds).filter((f) => !isWaived(authoring, f.code, f.at)), ...timed];
+  return [...briefFindings(brief, duration, worlds, { message, spectacle, probe }).filter((f) => !isWaived(authoring, f.code, f.at)), ...timed];
 }
 
 /** `taste/rules/<id>.md:<line of its key: field>` for a rule id; the file alone when it has no such line or cannot be read. */
