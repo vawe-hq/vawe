@@ -22,6 +22,7 @@ import { findTransitions, shotSpans } from '../lib/ref-measure/transition.mjs';
 import { measureLayout } from '../lib/ref-measure/layout.mjs';
 import { transitionRow, easingLines, layoutLines, audioRow, errorLines, colourLines, motionRegionLines } from '../lib/ref-measure/spec-lines.mjs';
 import { measureColour } from '../lib/ref-measure/colour.mjs';
+import { writeStudy } from '../lib/ref-study.mjs';
 import { DEG, estimateCamera, halfRes, slowCamera } from '../lib/ref-measure/camera.mjs';
 import { worldTurns } from '../lib/ref-measure/world-turns.mjs';
 import { measureMotionRegions } from '../lib/ref-measure/motion-regions.mjs';
@@ -402,9 +403,12 @@ export async function refSpec({ video, outDir, fps, maxElements = 6, ocr = false
     fs.mkdirSync(outDir, { recursive: true });
     for (const f of ['spec.json', 'SPEC.md']) fs.copyFileSync(path.join(cached, f), path.join(outDir, f));
     console.error('ref-spec: (cached)');
-    return JSON.parse(fs.readFileSync(path.join(cached, 'spec.json'), 'utf8'));
+    const spec = JSON.parse(fs.readFileSync(path.join(cached, 'spec.json'), 'utf8'));
+    writeStudy(outDir, spec, path.basename(video, path.extname(video)));
+    return spec;
   }
   const spec = await measureRef({ video, outDir, fps, maxElements, ocr, audio, calibrating, fast });
+  writeStudy(outDir, spec, path.basename(video, path.extname(video)));
   if (cache) {
     fs.mkdirSync(cached, { recursive: true });
     for (const f of ['spec.json', 'SPEC.md']) fs.copyFileSync(path.join(outDir, f), path.join(cached, f));

@@ -1,0 +1,14 @@
+<!doctype html>
+<html data-aspect="16:9"><head><meta charset="utf-8"><meta name="duration" content="1">
+<style>html, body { margin: 0; background: #000; overflow: hidden; } canvas { width: 100vw; height: 100vh; display: block; }</style></head>
+<body><canvas id="cv" width="960" height="540"></canvas>
+<script type="module">
+import '/core/engine/page-api.js';
+import { foam } from '/core/surfaces/material.js';
+const cv = document.getElementById('cv');
+vawe.onFrame((t) => {
+  const g = cv.getContext('2d');
+  g.fillStyle = '#3a2418'; g.fillRect(0, 0, 960, 540);
+  foam(cv, t, { cx: 480, cy: 270, r: 210, seed: 6, grow: Math.min(1, t * 1.2) });
+});
+</script></body></html>

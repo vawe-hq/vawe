@@ -1,10 +1,10 @@
 {
  "readLoad": {
-  "words": 1765,
-  "tokens": 2347
+  "words": 1760,
+  "tokens": 2341
  },
  "fastPath": {
-  "commands": 5,
+  "commands": 6,
   "makefileTargets": 11
  },
  "render": {
@@ -13,8 +13,8 @@
   "frames": 15
  },
  "wholeLoop": {
-  "tokens": 14867,
-  "words": 11178,
+  "tokens": 15397,
+  "words": 11577,
   "files": {
    "bin/vawe --help": 289,
    "bin/vawe new --help": 661,
@@ -23,7 +23,7 @@
    "guides/REFERENCE-STUDY.md": 1359,
    "bin/vawe check --help": 29,
    "prompts/skill-combos.md": 1127,
-   "skills/vawe-page/SKILL.md": 2405,
+   "skills/vawe-page/SKILL.md": 2804,
    "taste/build/DIGEST.md": 393,
    "guides/ASSETS.md": 373,
    "bin/vawe frame --help": 276,

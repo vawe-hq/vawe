@@ -31,6 +31,11 @@ render a whole range to look at a few frames. `compare <draft.mp4> --from` still
 SPEC.md's "On-screen text" table lists every line on screen every 0.25 s for the whole film. Walk it row
 by row before you call a rebuild done: a word the table has and your page lacks is a missed section.
 
+`--spec` also writes `study.json` next to SPEC.md: id, durationS, fps, aspect, shots (startS, endS), palette,
+keyMove (curve, durationS). A key that was not measured is left out, never defaulted.
+`bin/vawe see <ref-id> --study` prints it as `:root` literals (`--study-palette-1`, `--study-shot-1`,
+`--study-key-curve`) to paste into the page and edit.
+
 `bin/vawe see <ref.mp4> --spec` writes `quality/refs/<ref>/SPEC.md` with the measured cut list and, at every cut and hold:
 
 - t in seconds and the frame's job in five words;

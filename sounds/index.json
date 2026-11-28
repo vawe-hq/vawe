@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "effects": [
+    {
+      "action": "click",
+      "file": "sounds/button-click-641e51.mp3",
+      "durationS": 0.58,
+      "licence": "cc0",
+      "credit": "\"Button click\" by rolandseer, https://freesound.org/people/rolandseer/sounds/489008, CC0 1.0"
+    },
+    {
+      "action": "click",
+      "file": "sounds/sfx-ui-button-click-ea9dc4.mp3",
+      "durationS": 0.16,
+      "licence": "cc0",
+      "credit": "\"SFX UI Button Click\" by suntemple, https://freesound.org/people/suntemple/sounds/253168, CC0 1.0"
+    },
+    {
+      "action": "click",
+      "file": "sounds/soft-ui-button-click-aa763a.mp3",
+      "durationS": 0.24,
+      "licence": "cc0",
+      "credit": "\"Soft UI Button Click\" by Jummit, https://freesound.org/people/Jummit/sounds/528561, CC0 1.0"
+    },
+    {
+      "action": "pop",
+      "file": "sounds/cartoon-pop-or-drip-784e23.mp3",
+      "durationS": 0.14,
+      "licence": "cc0",
+      "credit": "\"cartoon pop or drip\" by AlaskaRobotics, https://freesound.org/people/AlaskaRobotics/sounds/221091, CC0 1.0"
+    },
+    {
+      "action": "pop",
+      "file": "sounds/pop-2-7b1f82.mp3",
+      "durationS": 0.14,
+      "licence": "cc0",
+      "credit": "\"Pop 2\" by greenvwbeetle, https://freesound.org/people/greenvwbeetle/sounds/244654, CC0 1.0"
+    },
+    {
+      "action": "pop",
+      "file": "sounds/pop-5-6ff2d0.mp3",
+      "durationS": 0.13,
+      "licence": "cc0",
+      "credit": "\"Pop 5\" by greenvwbeetle, https://freesound.org/people/greenvwbeetle/sounds/244657, CC0 1.0"
+    },
+    {
+      "action": "pour",
+      "file": "sounds/water-pouring-into-glass-aif-c30a8f.mp3",
+      "durationS": 2.48,
+      "licence": "cc0",
+      "credit": "\"Water pouring into glass.aif\" by carroll27, https://freesound.org/people/carroll27/sounds/151895, CC0 1.0"
+    },
+    {
+      "action": "swell",
+      "file": "sounds/bass-swell-fade-wav-b29301.mp3",
+      "durationS": 0.6,
+      "licence": "cc0",
+      "credit": "\"Bass swell fade.wav\" by SpeedY, https://freesound.org/people/SpeedY/sounds/62900, CC0 1.0"
+    },
+    {
+      "action": "tap",
+      "file": "sounds/cartoon-tap-tv-screen-aiff-979db3.mp3",
+      "durationS": 1.35,
+      "licence": "cc0",
+      "credit": "\"cartoon tap tv screen.aiff\" by martian, https://freesound.org/people/martian/sounds/19305, CC0 1.0"
+    },
+    {
+      "action": "tap",
+      "file": "sounds/tap-1-ed6387.mp3",
+      "durationS": 2,
+      "licence": "cc0",
+      "credit": "\"Tap 1\" by SpiceProgram, https://freesound.org/people/SpiceProgram/sounds/387219, CC0 1.0"
+    },
+    {
+      "action": "type",
+      "file": "sounds/enter-key-press-mechanical-keybo-9c14f3.mp3",
+      "durationS": 0.18,
+      "licence": "cc0",
+      "credit": "\"Enter Key Press Mechanical Keyboard\" by alpinemesh, https://freesound.org/people/alpinemesh/sounds/627647, CC0 1.0"
+    },
+    {
+      "action": "type",
+      "file": "sounds/keyboard5-wav-8966b2.mp3",
+      "durationS": 0.4,
+      "licence": "cc0",
+      "credit": "\"keyboard5.wav\" by jim-ph, https://freesound.org/people/jim-ph/sounds/194799, CC0 1.0"
+    },
+    {
+      "action": "type",
+      "file": "sounds/typewriter-single-key-type-1-wav-fafa91.mp3",
+      "durationS": 0.28,
+      "licence": "cc0",
+      "credit": "\"Typewriter - single key - type 1.wav\" by yottasounds, https://freesound.org/people/yottasounds/sounds/380138, CC0 1.0"
+    },
+    {
+      "action": "type",
+      "file": "sounds/typewriter-single-key-type-2-wav-ac715c.mp3",
+      "durationS": 0.27,
+      "licence": "cc0",
+      "credit": "\"Typewriter - single key - type 2.wav\" by yottasounds, https://freesound.org/people/yottasounds/sounds/380137, CC0 1.0"
+    },
+    {
+      "action": "whoosh",
+      "file": "sounds/13th-whoosh-swing-sound-416a41.mp3",
+      "durationS": 0.52,
+      "licence": "cc0",
+      "credit": "\"13th Whoosh Swing Sound\" by qubodup, https://freesound.org/people/qubodup/sounds/60000, CC0 1.0"
+    },
+    {
+      "action": "whoosh",
+      "file": "sounds/swipe-whoosh-b7ae78.mp3",
+      "durationS": 0.45,
+      "licence": "cc0",
+      "credit": "\"Swipe Whoosh\" by qubodup, https://freesound.org/people/qubodup/sounds/60007, CC0 1.0"
+    },
+    {
+      "action": "whoosh",
+      "file": "sounds/swosh-swoosh-whoosh-air-sound-fr-f1dc60.mp3",
+      "durationS": 0.49,
+      "licence": "cc0",
+      "credit": "\"Swosh swoosh whoosh air sound, free, high quality\" by qubodup, https://freesound.org/people/qubodup/sounds/60026, CC0 1.0"
+    }
+  ]
+}

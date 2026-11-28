@@ -1,0 +1,16 @@
+<!doctype html>
+<html data-aspect="16:9"><head><meta charset="utf-8"><meta name="duration" content="1">
+<style>html, body { margin: 0; background: #000; overflow: hidden; } canvas { width: 100vw; height: 100vh; display: block; }</style></head>
+<body><canvas id="cv" width="960" height="540"></canvas>
+<script type="module">
+import '/core/engine/page-api.js';
+import { mosaic } from '/core/surfaces/material.js';
+const cv = document.getElementById('cv');
+const src = Object.assign(document.createElement('canvas'), { width: 960, height: 540 });
+const s = src.getContext('2d');
+const g = s.createLinearGradient(0, 0, 960, 540);
+g.addColorStop(0, '#ff5a3c'); g.addColorStop(1, '#2a6bff');
+s.fillStyle = g; s.fillRect(0, 0, 960, 540);
+s.fillStyle = '#fff'; s.font = '700 220px sans-serif'; s.fillText('Aa', 300, 360);
+vawe.onFrame((t) => mosaic(cv, src, 4 + Math.round(t * 40)));
+</script></body></html>

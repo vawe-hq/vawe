@@ -64,8 +64,14 @@ function seeSpec(v, film) {
   const specOnly = ['fps', 'elements', 'fast'].find((f) => v[f] !== undefined);
   if (specOnly && !v.spec) throw new UsageError(`--${specOnly} needs --spec`);
   const video = film.endsWith('.mp4') ? film : refVideo(refsDir(), film);
+  const out = v.out ?? (film.endsWith('.mp4') ? undefined : path.join(refsDir(), 'spec', film));
   if (!video) throw new UsageError('--spec measures a reference: usage: vawe see <ref.mp4 | ref-id> --spec (ids: vawe refs list)');
-  return [{ script: 'harness/media/ref-spec.mjs', args: [video, ...opt('--out', v.out), ...opt('--fps', v.fps), ...opt('--elements', v.elements), ...(v['no-ocr'] ? [] : ['--ocr']), ...(v.fast ? ['--fast'] : []), ...(v['no-cache'] ? ['--no-cache'] : [])] }];
+  return [{ script: 'harness/media/ref-spec.mjs', args: [video, ...opt('--out', out), ...opt('--fps', v.fps), ...opt('--elements', v.elements), ...(v['no-ocr'] ? [] : ['--ocr']), ...(v.fast ? ['--fast'] : []), ...(v['no-cache'] ? ['--no-cache'] : [])] }];
+}
+
+function seeStudy(v, film) {
+  if (['spec', 'fps', 'elements', 'fast'].some((f) => v[f] !== undefined)) throw new UsageError('--study prints a measured reference as :root literals; measure first with --spec');
+  return [{ script: 'harness/media/ref-study-css.mjs', args: [film] }];
 }
 
 function seeProbe(v, film) {
@@ -165,6 +171,7 @@ export const VERBS = [
       { name: 'no-ocr', type: 'bool', help: 'skip reading the words (OCR runs by default when tesseract is installed)' },
       { name: 'no-cache', type: 'bool', help: 'measure again even if this film and the code were measured before (the result is cached by content hash)' },
       { name: 'spec', type: 'bool', help: 'a reference mp4 only, nothing else is read: measure it into SPEC.md and spec.json (with --out, --no-ocr, --no-cache, --fps, --elements, --fast)' },
+      { name: 'study', type: 'bool', help: 'a reference id measured with --spec: print its palette, shot times and key move as :root custom properties to paste into a page' },
       { name: 'fps', type: 'number', default: 'the video rate', help: 'with --spec: frame rate for the tables' },
       { name: 'elements', type: 'number', default: 6, help: 'with --spec: moving elements to track' },
       { name: 'fast', type: 'bool', help: 'with --spec: half the analysis width and OCR samples, for iteration' },
@@ -178,6 +185,7 @@ export const VERBS = [
     build: (v, [film]) => {
       if (v.json && !v.plan) throw new UsageError('--json needs --plan');
       if (v.sel && !v.probe) throw new UsageError('--sel needs --probe');
+      if (v.study) return seeStudy(v, film);
       if (v.spec || ['fps', 'elements', 'fast'].some((f) => v[f] !== undefined)) return seeSpec(v, film);
       if (v.probe) return seeProbe(v, film);
       if (v.plan || v['sync-brief']) return seePage(v, film);
@@ -319,7 +327,7 @@ export const VERBS = [
     ],
     example: 'vawe refs list [id]   |   vawe refs frames u6iro1jHujs   |   vawe refs add https://youtu.be/xxxx --type product --title "Linear Agent"   |   vawe refs add <url> --no-measure',
     build: (v, [action, source]) => [{ script: 'harness/dev/refs.mjs', args: [action, ...(source ? [source] : []), ...opt('--type', v.type), ...opt('--title', v.title), ...(v['no-measure'] ? ['--no-measure'] : [])] }],
-    next: asText((v, [action]) => (action === 'add' && v['no-measure'] ? say`${vawe('see', '<id>')} measures it (the id is on the added line); ${vawe('refs', 'list')}` : action === 'list' && refsEmpty(refsDir()) ? say`${vawe('frame', 'films/examples/colour-sting/page.html', '--world', 'all', '--full')}, then Read the stills at full size before you design` : action === 'list' ? say`${vawe('refs', 'frames')}, then Read the absolute paths it prints (one per frame) at full size before you design; ${vawe('frame', '<id>', '--cuts')} shows how the film moves through each cut` : action === 'frames' ? 'Read the frames at full size; write what you take from which frame before you design' : vawe('refs', 'list'))),
+    next: asText((v, [action]) => (action === 'add' ? say`${vawe('see', '<id>', '--spec')} (the id is on the added line); ${vawe('refs', 'list')}` : action === 'list' && refsEmpty(refsDir()) ? say`${vawe('frame', 'films/examples/colour-sting/page.html', '--world', 'all', '--full')}, then Read the stills at full size before you design` : action === 'list' ? say`${vawe('refs', 'frames')}, then Read the absolute paths it prints (one per frame) at full size before you design; ${vawe('frame', '<id>', '--cuts')} shows how the film moves through each cut` : action === 'frames' ? 'Read the frames at full size; write what you take from which frame before you design' : vawe('refs', 'list'))),
   },
   {
     tier: 'core',
@@ -350,11 +358,13 @@ export const VERBS = [
       { name: 'gain', type: 'number', help: 'with --sfx: dB added to the level' },
       { name: 'peak', type: 'number', help: 'with --sfx: set the loudest sample to this dBFS, for example -6 (not with --gain)' },
       { name: 'name', type: 'string', help: 'with --sfx: the output name (default: the input name)' },
+      { name: 'index', type: 'bool', help: 'instead of reading: the recorded effects in sounds/index.json; alone, each action with its count; with an action as <input> (tap, click, pour, whoosh, pop, type, swell), a picked file and the <audio> line' },
       { name: 'lab', type: 'bool', help: 'instead of reading: render every synth cue to out/sound-lab/*.wav and open the lab to listen and mark verdicts' },
     ],
-    example: 'vawe sound assets/bed.m4a --cuts films/my-launch/page.html   |   vawe sound films/my-launch/page.html   |   vawe sound films/my-launch/page.html --at 0.8,2.75   |   vawe sound ~/Downloads/click.wav --sfx --film films/my-launch/page.html --trim 0.05,0.4 --fade-out 0.08 --pitch 3 --peak -6 --name click-high   |   vawe sound   |   vawe sound --lab',
+    example: 'vawe sound assets/bed.m4a --cuts films/my-launch/page.html   |   vawe sound films/my-launch/page.html   |   vawe sound films/my-launch/page.html --at 0.8,2.75   |   vawe sound ~/Downloads/click.wav --sfx --film films/my-launch/page.html --trim 0.05,0.4 --fade-out 0.08 --pitch 3 --peak -6 --name click-high   |   vawe sound   |   vawe sound --index [tap]   |   vawe sound --lab',
     build: (v, [input]) => {
       if (v.lab) return [{ script: 'harness/dev/sound-lab.mjs', args: [] }];
+      if (v.index) return [{ script: 'harness/lib/sound-index.mjs', args: input ? [input] : [] }];
       const sfxFlag = ['film', 'trim', 'fade-in', 'fade-out', 'pitch', 'gain', 'peak', 'name'].find((f) => v[f] !== undefined);
       if (v.sfx) {
         if (!input) throw new UsageError('missing <input>; usage: vawe sound <file> --sfx --film films/my-launch/page.html [--trim a,b] [--fade-in s] [--fade-out s] [--pitch st] [--gain dB | --peak dB]');
@@ -373,7 +383,7 @@ export const VERBS = [
       }
       return [{ script: 'harness/media/sound.mjs', args: [input, ...opt('--cuts', v.cuts), ...opt('--from', v.from), ...opt('--to', v.to), ...opt('--out', v.out), ...(v['no-cache'] ? ['--no-cache'] : [])] }];
     },
-    next: asText((v, [input]) => (v.lab ? 'verdicts are kept in quality/baselines/sound-verdicts.json' : v.sfx ? say`set data-at on the <audio> line, then ${vawe('sound', '<page>', '--at', '<s>')} to check the cue sounds on its event` : !input ? say`a voice goes in <audio data-synth="name" data-at="s">; ${bare('sound', '<track>')} gives the beat grid and hits of a music file the user gave`
+    next: asText((v, [input]) => (v.lab ? 'verdicts are kept in quality/baselines/sound-verdicts.json' : v.index ? 'paste the <audio> line into the page and set data-at to the second of the action' : v.sfx ? say`set data-at on the <audio> line, then ${vawe('sound', '<page>', '--at', '<s>')} to check the cue sounds on its event` : !input ? say`a voice goes in <audio data-synth="name" data-at="s">; ${bare('sound', '<track>')} gives the beat grid and hits of a music file the user gave`
       : v.at || v.waveform ? (v.waveform ? 'Read the PNG: each orange tick must sit on the dashed world line of its visual event; move a cue with data-at or data-on' : 'a cue 0 s into itself starts at that second; move one that is off its event with data-at')
         : say`Read sound.md and sound.png; put each cut on a hit or a beat line at the frame the cut table names, then ${bare('sound', '<track>', '--cuts', '<page>')} again`)),
   },

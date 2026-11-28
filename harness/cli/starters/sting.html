@@ -32,34 +32,59 @@ const beat = (n) => parseFloat(getComputedStyle(root).getPropertyValue('--beat-'
 const end = parseFloat(document.querySelector('meta[name="duration"]').content);
 const $ = (s) => document.querySelector(s);
 const worlds = [...document.querySelectorAll('[data-world]')];
-const REVEAL = 0.8;
+// every timing and tunable number of the page, one row each: change a row here, never a number inside the code below
+const T = {
+  cutEarly: 0.03,       // s: a world appears this long before its beat
+  driftDelay: 0.35,     // s: the ground blobs wait this long after a world shows
+  markAt: 0.05,         // s: the mark starts to land
+  markFrom: -0.1,       // frames of width: where the mark lands from
+  markScale: 0.7,       // size the mark lands from
+  markStart: -60,       // deg: the mark's turn at the first frame
+  markUpright: 0,       // deg: the turn once it has landed
+  markUprightAt: 0.9,   // s: when it is upright
+  markSettle: 20,       // deg: the turn when the word opens
+  markSettleAfter: 0.1, // s: the settle comes this long after the word is out
+  markEnd: 90,          // deg: the turn at the last frame
+  reveal: 0.8,          // s: the word opens from behind the mark
+  wrongWay: 1.08,       // the row first moves this far past its start, the wrong way
+  wrongWayAt: 0.15,     // share of the opening where it turns back
+  slideExtra: 0.12,     // s: the word slide ends this long after the clip
+  fadeIn: 100,          // ms: the word fades in
+  lineAfter: 0.8,       // s after the turn: the line under the lockup enters
+  zoom: 0.06,           // share of the push-in over the film
+  tiltXBase: -0.12,     // the camera's tilt about x
+  tiltXSwing: 0.05,     // how far the x tilt swings
+  tiltXSpeed: 0.5,      // how fast the x tilt swings
+  tiltYSwing: 0.16,     // how far the y tilt swings
+  tiltYSpeed: 0.6,      // how fast the y tilt swings
+};
 const cutTo = (el, visibility, at, fill) => el.animate([{ visibility: visibility === 'visible' ? 'hidden' : 'visible' }, { visibility }], { delay: at * 1000, duration: 1, fill });
 // each ground blob drifts by [x, y] fractions of the frame while its world shows
 const DRIFT = [[-0.2, 0.1], [0.18, -0.2], [0.14, -0.16]];
 worlds.forEach((world, i) => {
-  const from = i === 0 ? 0 : beat(i + 1) - 0.03, to = i + 1 === worlds.length ? end : beat(i + 2) - 0.03;
+  const from = i === 0 ? 0 : beat(i + 1) - T.cutEarly, to = i + 1 === worlds.length ? end : beat(i + 2) - T.cutEarly;
   if (i) cutTo(world, 'visible', from, 'both');
   if (i + 1 < worlds.length) cutTo(world, 'hidden', to, 'forwards');
-  world.querySelectorAll('.ground i').forEach((blob, k) => blob.animate([{ translate: '0 0' }, { translate: 'calc(var(--vw) * ' + DRIFT[k][0] + ') calc(var(--vh) * ' + DRIFT[k][1] + ')' }], { delay: (from + 0.35) * 1000, duration: (to - from - 0.35) * 1000, easing: EASE.glide, fill: 'both' }));
+  world.querySelectorAll('.ground i').forEach((blob, k) => blob.animate([{ translate: '0 0' }, { translate: 'calc(var(--vw) * ' + DRIFT[k][0] + ') calc(var(--vh) * ' + DRIFT[k][1] + ')' }], { delay: (from + T.driftDelay) * 1000, duration: (to - from - T.driftDelay) * 1000, easing: EASE.glide, fill: 'both' }));
 });
 
 // s1, the quiet beat: the mark lands alone and keeps turning slowly (quiet is slow, never frozen: rule live-hold); it turns to a quarter by the last frame
-enter($('.mark'), { at: 0.05, from: 'calc(var(--vw) * -0.1) 0', scale: 0.7, ease: 'land' });
-const settle = (beat(2) + REVEAL + 0.1) / end;
-$('.mark').animate([{ rotate: '-60deg', offset: 0, easing: EASE.land }, { rotate: '0deg', offset: 0.9 / end, easing: EASE.glide }, { rotate: '20deg', offset: settle, easing: EASE.land }, { rotate: '90deg', offset: 1 }], { duration: end * 1000, fill: 'both' });
+enter($('.mark'), { at: T.markAt, from: 'calc(var(--vw) * ' + T.markFrom + ') 0', scale: T.markScale, ease: 'land' });
+const settle = (beat(2) + T.reveal + T.markSettleAfter) / end;
+$('.mark').animate([{ rotate: T.markStart + 'deg', offset: 0, easing: EASE.land }, { rotate: T.markUpright + 'deg', offset: T.markUprightAt / end, easing: EASE.glide }, { rotate: T.markSettle + 'deg', offset: settle, easing: EASE.land }, { rotate: T.markEnd + 'deg', offset: 1 }], { duration: end * 1000, fill: 'both' });
 // the spectacle: the lockup opens out and the word slides from behind the mark
 const shift = ($('.word').getBoundingClientRect().width + parseFloat(getComputedStyle($('.row')).columnGap)) / 2;
-const open = { delay: beat(2) * 1000, duration: REVEAL * 1000, fill: 'both' };
+const open = { delay: beat(2) * 1000, duration: T.reveal * 1000, fill: 'both' };
 // the row first moves a little the wrong way, then lands
-$('.row').animate([{ translate: shift + 'px 0', easing: 'ease-out' }, { translate: shift * 1.08 + 'px 0', offset: 0.15, easing: EASE.land }, { translate: '0 0' }], open);
+$('.row').animate([{ translate: shift + 'px 0', easing: 'ease-out' }, { translate: shift * T.wrongWay + 'px 0', offset: T.wrongWayAt, easing: EASE.land }, { translate: '0 0' }], open);
 $('.word').animate([{ clipPath: 'inset(-0.3em 100% -0.3em 0)' }, { clipPath: 'inset(-0.3em -0.3em -0.3em 0)' }], { ...open, easing: EASE.land });
 // the slide finishes a little after the clip, so the word settles in two steps
-$('.word').animate([{ translate: '-1em 0' }, { translate: '0 0' }], { ...open, duration: (REVEAL + 0.12) * 1000, easing: EASE.land });
-$('.word').animate([{ opacity: 0 }, { opacity: 1 }], { ...open, duration: 100, easing: 'linear' });
+$('.word').animate([{ translate: '-1em 0' }, { translate: '0 0' }], { ...open, duration: (T.reveal + T.slideExtra) * 1000, easing: EASE.land });
+$('.word').animate([{ opacity: 0 }, { opacity: 1 }], { ...open, duration: T.fadeIn, easing: 'linear' });
 // a longer line needs more read time before the last frame: 0.6 s a word from 4 words (taste/rules/readable-hold.md), so enter it earlier, never later
-enter($('.line'), { at: beat(2) + 0.8, band: 'gravity', from: '0 0.4em' });
+enter($('.line'), { at: beat(2) + T.lineAfter, band: 'gravity', from: '0 0.4em' });
 // the product look: a slow push-in and a small tilt, so the frame has depth (prompts/moves/lens.md); delete this block for a flat page
-const cam = lens(htmlSource($('#stage')), { look: 'product', zoom: (t) => 1 + 0.06 * (t / end), tiltX: (t) => -0.12 + 0.05 * Math.sin(t * 0.5), tiltY: (t) => 0.16 * Math.sin(t * 0.6), fit: { cover: true } });
+const cam = lens(htmlSource($('#stage')), { look: 'product', zoom: (t) => 1 + T.zoom * (t / end), tiltX: (t) => T.tiltXBase + T.tiltXSwing * Math.sin(t * T.tiltXSpeed), tiltY: (t) => T.tiltYSwing * Math.sin(t * T.tiltYSpeed), fit: { cover: true } });
 vawe.onFrame((t) => cam.draw(t));
 </script>
 </head>

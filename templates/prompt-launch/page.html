@@ -119,6 +119,7 @@
 import '../../core/engine/page-api.js';
 import { springLinear, springDuration } from '../../core/motion/springs.js';
 import { EASE } from '../../core/motion/presets.js';
+import { meshGradient } from '../../core/surfaces/material.js';
 const q = (s) => document.querySelector(s);
 const U = 'var(--u)';
 const land = EASE.land, launch = EASE.launch, glide = EASE.glide;
@@ -215,33 +216,15 @@ vawe.onFrame((s) => {
 });
 
 // the mesh gradient: soft blobs on a low-res canvas, a pure function of t; the colours slide from shot one to shot two
-const cv = q('#mesh'), ctx = cv.getContext('2d');
+const cv = q('#mesh');
 const hex = (c) => { const v = c.trim().replace('#', ''); return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)); };
 const root = getComputedStyle(document.documentElement);
 const CA = hex(root.getPropertyValue('--grad-a')), CB = hex(root.getPropertyValue('--grad-b'));
 const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
-const lighten = (c, k) => mix(c, [255, 244, 236], k);
 const smooth = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
-const BLOBS = [[0.2, 0.3, 0.55, 0.0, 1.0], [0.8, 0.25, 0.5, 1.6, 0.9], [0.65, 0.8, 0.55, 3.1, 1.1], [0.3, 0.85, 0.45, 4.4, 0.8], [0.5, 0.5, 0.4, 5.6, 0.7]];
 function paint(s) {
-  const w = cv.width, h = cv.height;
   const shift = smooth((s - 3.2) / 1.2);
-  const a = mix(CA, CB, shift * 0.65), b = mix(CB, CA, shift * 0.65);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = `rgb(${lighten(mix(a, b, 0.5), 0.62)})`;
-  ctx.fillRect(0, 0, w, h);
-  BLOBS.forEach(([x, y, r, ph0, sp], i) => {
-    const ang = s * 0.55 * sp + ph0;
-    const cx = (x + 0.14 * Math.cos(ang) + 0.05 * Math.sin(ang * 2.1)) * w;
-    const cy = (y + 0.16 * Math.sin(ang * 0.9 + 1) + 0.04 * Math.cos(ang * 1.7)) * h;
-    const col = i % 2 ? b : a;
-    const soft = i === 4 ? lighten(col, 0.55) : lighten(col, 0.08 * i);
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * h * 1.1);
-    g.addColorStop(0, `rgba(${soft},0.95)`);
-    g.addColorStop(1, `rgba(${soft},0)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-  });
+  meshGradient(cv, s, { colors: [mix(CA, CB, shift * 0.65), mix(CB, CA, shift * 0.65)] });
 }
 vawe.onFrame((s) => { if (!vawe.layoutSeek) paint(s); });
 paint(0);

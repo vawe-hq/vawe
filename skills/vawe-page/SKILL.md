@@ -37,6 +37,22 @@ The Board is a plan for time, not frames: rhythm (cuts not all equal: let one br
 One slow camera ease per shot (under about 400 px/s, `EASE.glide` or `settle`) is the house default and keeps a hold alive; so does an element motion (typing, a counter, a glint). A film that must hold still says `camera: still` in DESIGN.md. The motion is done when overshoot-share, live-hold, constant-camera and seam-variety are clean or waived with a reason, every cut is Read (`bin/vawe frame <page> --cuts`; on the spectacle second `--moment <s> --onion` and `--velocity`) against `taste/craft/motion-craft.md` and `core/motion/README.md`, and each cut has a "Motion pass" row.
 A film that uses the lens (`core/surfaces/lens.js`, `prompts/moves/lens.md`; every look, option and default in `skills/vawe-page/API.md`) picks its look by sight: `bin/vawe frame <page> --looks --at <s>` shows the page under every look, then set `look: '<name>'` in the lens options.
 
+### Material kit
+
+`core/surfaces/material.js` draws real-looking material onto a 2D canvas you pass in (960x540 is enough), so a film is not flat vector shapes. Each call is a pure function of `t`: call it inside `vawe.onFrame`. Sizes are canvas pixels. Seen at full size: `tests/fixtures/pages/material-*.html`.
+
+```js
+import { meshGradient, grain, sheen, steam, foam, mosaic } from '/core/surfaces/material.js';
+meshGradient(cv, t, { colors: ['#ff7a3d', '#7a5cff', '#ffd7a8'], seed: 3, speed: 1 }); // slow blurred colour blobs
+grain(cv, t, { amount: 0.06, seed: 1 });                                  // film grain on what is drawn; draw it last
+sheen(cv, t, { angle: 25, softness: 0.18, strength: 0.35 });             // a soft highlight band sweeps across, for glass or liquid
+steam(cv, t, { x: 480, y: 420, width: 140, seed: 4 });                    // soft wisps rise from (x, y); draw on a dark ground
+foam(cv, t, { cx: 480, cy: 270, r: 210, grow: 0.8, color: '#d8b27c' });  // bubbly disc with lit bubbles and a rim; grow 0 draws nothing
+mosaic(cv, sourceCanvas, 12);                                             // block pixelate a canvas; block in px, 1 is a plain copy
+```
+
+`meshGradient` and `foam` start from their own colours; the rest add on top of what is on the canvas. Fade one in or out by changing its own value (`grain.amount`, `foam.grow`, `mosaic` block), never by a clock.
+
 ```html
 <meta name="message" content="zero fees">    <!-- the one thing to remember -->
 <meta name="spectacle" content="6.2">        <!-- the second of the one big moment; quiet before it -->
@@ -93,6 +109,14 @@ document.documentElement.style.setProperty('--ease-land', EASE.land); // CSS: an
 
 `SPRINGS.snappy` for leading edges, `heavy` for big type and logos, `playful` only when the brief
 asks for overshoot. Full reference: `core/motion/README.md`.
+
+## Change a timing: one row, never code
+
+The starters keep every timing and tunable number in one table at the top of the page script
+(`const T = { reveal: 0.8, // label, ... }`), one row per beat, each a plain number literal with a label.
+To change a timing, edit one row of that table; never substitute inside code. A row named `...Share`
+is a share of its world, `...Early` and `...After` are seconds. `setRow(html, key, value)` in
+`harness/lib/set-row.mjs` edits one row and nothing else. Keep a new move's numbers as rows too.
 
 ## Before the first draft
 

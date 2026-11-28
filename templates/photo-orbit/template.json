@@ -17,11 +17,11 @@
     { "key": "accent", "label": "Accent colour", "default": "#1f4fd8", "where": ":root --key" }
   ],
   "slots": [
-    { "key": "photo-1", "label": "Card 1 photo", "where": ".slot:nth-child(1) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-1.jpg" },
-    { "key": "photo-2", "label": "Card 2 photo", "where": ".slot:nth-child(2) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-2.jpg" },
-    { "key": "photo-3", "label": "Card 3 photo", "where": ".slot:nth-child(3) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-3.jpg" },
-    { "key": "photo-4", "label": "Card 4 photo (the one that holds at the end)", "where": ".slot:nth-child(4) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-4.jpg" },
-    { "key": "photo-5", "label": "Card 5 photo", "where": ".slot:nth-child(5) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-5.jpg" }
+    { "key": "photo-1", "label": "Card 1 photo", "where": ".slot:nth-child(1) .face img and .rf img", "kind": "image", "size": "1200x1500", "file": "assets/photo-1.jpg" },
+    { "key": "photo-2", "label": "Card 2 photo", "where": ".slot:nth-child(2) .face img and .rf img", "kind": "image", "size": "1200x1500", "file": "assets/photo-2.jpg" },
+    { "key": "photo-3", "label": "Card 3 photo", "where": ".slot:nth-child(3) .face img and .rf img", "kind": "image", "size": "1200x1500", "file": "assets/photo-3.jpg" },
+    { "key": "photo-4", "label": "Card 4 photo (the one that holds at the end)", "where": ".slot:nth-child(4) .face img and .rf img", "kind": "image", "size": "1200x1500", "file": "assets/photo-4.jpg" },
+    { "key": "photo-5", "label": "Card 5 photo", "where": ".slot:nth-child(5) .face img and .rf img", "kind": "image", "size": "1200x1500", "file": "assets/photo-5.jpg" }
   ],
   "tags": ["photo", "showreel", "3d", "carousel", "portfolio"]
 }

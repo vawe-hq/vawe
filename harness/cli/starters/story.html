@@ -64,11 +64,99 @@ const end = meta('duration');
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 const worlds = [...$$('[data-world]')];
+// every timing and tunable number of the page, one row each: change a row here, never a number inside the code below
+// a row named "share" is a share of its world (0 to 1); em rows are in text sizes
+const T = {
+  cutEarly: 0.03,         // s: a world appears this long before its beat
+  driftDelay: 0.35,       // s: the ground blobs wait this long after a world shows
+  markShare: 0.35,        // share of s1: the mark starts to land
+  markScale: 0.4,         // size the mark lands from
+  markLeave: 0.4,         // s before a cut: the mark winds up
+  markFling: 0.23,        // s before a cut: the mark leaves its place
+  markWind: 0.06,         // share of the way back it winds up
+  markLand: 0.27,         // s after a cut: the mark lands in the next place
+  markTurnAfter: 0.5,     // s after the end card shows: the mark starts its quarter turn
+  hookAt: 0.05,           // s: the problem enters
+  hookOverlap: 0.6,       // share: the lines overlap each other
+  hookBlur: 10,           // px: blur of the headline entrance
+  hookBlurLine: 6,        // px: blur of the lines under it
+  hookRise: 0.4,          // em: the problem rises from this far below
+  stepsFrom: 2,           // em: the s2 steps arrive from this far right
+  linkShare: 0.1,         // share of s2: the first link draws
+  linkStep: 0.08,         // share of s2 between one link and the next
+  linkOver: 0.2,          // share of s2: a link takes this long to draw
+  tokenShare: 0.2,        // share of s2: the token enters
+  tokenScale: 0.4,        // size the token enters from
+  goShare: 0.3,           // share of s2: the token starts to run
+  hopOver: 0.19,          // share of s2: one hop takes this long
+  hopRest: 0.06,          // share of s2: the token rests at a step
+  litOver: 0.1,           // share of s2: a step takes to light
+  litNudge: 0.15,         // share of s2: a step nudges
+  litScale: 1.12,         // size of a step at the nudge
+  chipsFrom: -1,          // em: the s3 chips drop from this far above
+  chosenShare: 0.3,       // share of s3: the chosen chip fills
+  chosenOver: 0.3,        // share of s3: the fill takes this long
+  chosenScale: 1.25,      // size of the chosen chip at its peak
+  chosenSettle: 1.15,     // size the chosen chip settles at
+  othersShare: 0.55,      // share of s3: the other chips shrink
+  othersOver: 0.33,       // share of s3: the shrink takes this long
+  othersScale: 0.8,       // size the other chips shrink to
+  othersDrop: 0.3,        // em: the other chips sink this far
+  ledgerFrom: 3,          // em: the s4 ledger slides in from the right
+  ledgerRowsShare: 0.12,  // share of s4: the rows start
+  ledgerRowsRise: 0.6,    // em: the rows rise from this far below
+  flipShare: 0.5,         // share of s4: the statuses change
+  flipStep: 0.08,         // s between one status and the next
+  flipFade: 150,          // ms: the old status fades
+  flipNewAfter: 0.2,      // s after the flip: the new statuses enter
+  flipRise: 0.4,          // em: the new statuses rise from this far below
+  ledgerPunchTo: 1.06,    // s4 ledger zoom at the flip
+  ledgerPunchOver: 0.17,  // share of s4: a zoom takes this long
+  ledgerBackShare: 0.78,  // share of s4: the ledger settles back
+  numberFrom: -0.5,       // em: the s5 number drops in from this far above
+  numberLineShare: 0.2,   // share of s5: the line under the number enters
+  numberLineRise: 0.4,    // em: the line rises from this far below
+  numberStep: 0.27,       // share of s5 between one figure and the next
+  gapStep: 0.25,          // share of s6 between one bar and the next
+  gapFrom: 3,             // em: the bars slide in from this far right
+  gapPopShare: 0.55,      // share of s6: the short bar pops
+  gapPopOver: 0.3,        // share of s6: the pop takes this long
+  gapPopX: 1.15,          // width of the short bar at the pop
+  gapPopY: 1.4,           // height of the short bar at the pop
+  daysFrom: -0.5,         // em: the s7 days drop in from this far above
+  daysLineShare: 0.2,     // share of s7: the line enters
+  daysLineRise: 0.4,      // em: the line rises from this far below
+  daysStep: 0.2,          // share of s7 between one figure and the next
+  discScale: 0.2,         // size the s8 disc lands from
+  discOver: 0.55,         // share of s8: the disc takes this long to land
+  tickShare: 0.5,         // share of s8: the tick starts to draw
+  tickOver: 0.45,         // share of s8: the tick takes this long
+  claimShare: 0.04,       // share of s9: the first word enters
+  claimStep: 0.1,         // share of s9 between one word and the next
+  claimFrom: 0.5,         // em: words come in from this far above and below, in turn
+  claimRuleShare: 0.55,   // share of s9: the line under the claim draws
+  claimRuleOver: 0.3,     // share of s9: the line takes this long
+  dotsRow: 0.22,          // share of s10 between one row of dots and the next
+  dotsStep: 0.08,         // share of s10 between one dot and the next
+  dotsScale: 0.2,         // size the dots spring in from
+  barStep: 0.13,          // share of s11 between one bar and the next
+  barOver: 0.2,           // share of s11: a bar takes this long to rise
+  barFrom: 6,             // em: the bars rise from this far below
+  cardNameAfter: 0.05,    // s after the end card shows: the name enters
+  cardLineShare: 0.5,     // share of s12: the line enters
+  cardRise: 0.4,          // em: the name and line rise from this far below
+  zoom: 0.06,             // share of the push-in over the film
+  tiltXBase: -0.12,       // the camera's tilt about x
+  tiltXSwing: 0.05,       // how far the x tilt swings
+  tiltXSpeed: 0.5,        // how fast the x tilt swings
+  tiltYSwing: 0.16,       // how far the y tilt swings
+  tiltYSpeed: 0.6,        // how fast the y tilt swings
+};
 const cutTo = (el, visibility, at, fill) => el.animate([{ visibility: visibility === 'visible' ? 'hidden' : 'visible' }, { visibility }], { delay: at * 1000, duration: 1, fill });
 // each ground blob drifts by [x, y] fractions of the frame while its world shows
 const DRIFT = [[-0.2, 0.1], [0.18, -0.2], [0.14, -0.16]];
 // the cut frame already carries the first thing moving: a blank frame there fails the draft check
-const span = worlds.map((_, i) => [i ? beat(i + 1) - 0.03 : 0, i + 1 === worlds.length ? end : beat(i + 2) - 0.03]);
+const span = worlds.map((_, i) => [i ? beat(i + 1) - T.cutEarly : 0, i + 1 === worlds.length ? end : beat(i + 2) - T.cutEarly]);
 // a second and a length inside world i, as shares of that world
 const when = (i, share) => span[i][0] + share * (span[i][1] - span[i][0]);
 const over = (i, share) => share * (span[i][1] - span[i][0]);
@@ -76,121 +164,121 @@ worlds.forEach((world, i) => {
   const [from, to] = span[i];
   if (i) cutTo(world, 'visible', from, 'both');
   if (i + 1 < worlds.length) cutTo(world, 'hidden', to, 'forwards');
-  world.querySelectorAll('.ground i').forEach((blob, k) => blob.animate([{ translate: '0 0' }, { translate: 'calc(var(--vw) * ' + DRIFT[k][0] + ') calc(var(--vh) * ' + DRIFT[k][1] + ')' }], { delay: (from + 0.35) * 1000, duration: (to - from - 0.35) * 1000, easing: EASE.glide, fill: 'both' }));
+  world.querySelectorAll('.ground i').forEach((blob, k) => blob.animate([{ translate: '0 0' }, { translate: 'calc(var(--vw) * ' + DRIFT[k][0] + ') calc(var(--vh) * ' + DRIFT[k][1] + ')' }], { delay: (from + T.driftDelay) * 1000, duration: (to - from - T.driftDelay) * 1000, easing: EASE.glide, fill: 'both' }));
 });
 
 // one place per world id (s1 first), [x, y] as fractions of the frame; the mark winds up, leaves its place 0.23 s before each cut and lands in the next 0.27 s after it
 const PLACE = [[0.78, 0.22], [0.86, 0.14], [0.9, 0.1], [0.86, 0.12], [0.8, 0.2], [0.8, 0.12], [0.86, 0.14], [0.86, 0.1], [0.88, 0.14], [0.9, 0.1], [0.9, 0.6], [0.08, 0.26]];
 const places = worlds.map((world) => PLACE[world.dataset.world.slice(1) - 1]);
 const at = (k, back = 0, next = places[Math.min(k + 1, places.length - 1)]) => 'calc(var(--vw) * ' + (places[k][0] - back * (next[0] - places[k][0])) + ') calc(var(--vh) * ' + (places[k][1] - back * (next[1] - places[k][1])) + ')';
-const carry = worlds.slice(1).flatMap((_, k) => [[span[k][1] - 0.4, at(k)], [span[k][1] - 0.23, at(k, 0.06), 'fling'], [span[k][1] + 0.27, at(k + 1), 'hang']]);
-enter($('.thread'), { at: when(0, 0.35), band: 'energy', from: '0 0', scale: 0.4 });
+const carry = worlds.slice(1).flatMap((_, k) => [[span[k][1] - T.markLeave, at(k)], [span[k][1] - T.markFling, at(k, T.markWind), 'fling'], [span[k][1] + T.markLand, at(k + 1), 'hang']]);
+enter($('.thread'), { at: when(0, T.markShare), band: 'energy', from: '0 0', scale: T.markScale });
 keys($('.thread'), 'translate', [[0, at(0)], ...carry, [end, at(worlds.length - 1)]]);
-$('.thread').animate([{ rotate: '0deg' }, { rotate: '90deg' }], { delay: (beat(worlds.length) + 0.5) * 1000, duration: (end - beat(worlds.length) - 0.5) * 1000, easing: EASE.glide, fill: 'both' });
+$('.thread').animate([{ rotate: '0deg' }, { rotate: '90deg' }], { delay: (beat(worlds.length) + T.markTurnAfter) * 1000, duration: (end - beat(worlds.length) - T.markTurnAfter) * 1000, easing: EASE.glide, fill: 'both' });
 
 // each world's moves, run for the worlds the page keeps; i is the world's position
 const MOVES = {};
 // s1 the problem: rises from below
 MOVES.s1 = (i) => {
-  layer($('h1'), [...$$('.problem .line')], { at: 0.05, overlap: 0.6, band: 'gravity', blur: 10, from: '0 0.4em', secondary: { blur: 6 } });
+  layer($('h1'), [...$$('.problem .line')], { at: T.hookAt, overlap: T.hookOverlap, band: 'gravity', blur: T.hookBlur, from: '0 ' + T.hookRise + 'em', secondary: { blur: T.hookBlurLine } });
 };
 
 // s2 the mechanism: the steps arrive from the right and the links draw; the token runs step to step and each step lights as it arrives
 MOVES.s2 = (i) => {
   const nodes = [...$$('.node')];
-  stagger(nodes, { at: span[i][0], band: 'gravity', from: '2em 0' });
-  $$('.link').forEach((link, k) => link.animate([{ scale: '0 1' }, { scale: '1 1' }], { delay: when(i, 0.1 + k * 0.08) * 1000, duration: over(i, 0.2) * 1000, easing: EASE.land, fill: 'both' }));
+  stagger(nodes, { at: span[i][0], band: 'gravity', from: T.stepsFrom + 'em 0' });
+  $$('.link').forEach((link, k) => link.animate([{ scale: '0 1' }, { scale: '1 1' }], { delay: when(i, T.linkShare + k * T.linkStep) * 1000, duration: over(i, T.linkOver) * 1000, easing: EASE.land, fill: 'both' }));
   const left = (el) => el.getBoundingClientRect().left;
-  const [HOP, REST] = [over(i, 0.19), over(i, 0.06)];
+  const [HOP, REST] = [over(i, T.hopOver), over(i, T.hopRest)];
   const run = nodes.slice(1).map((node) => left(node) - left(nodes[0]) - $('.token').offsetWidth);
-  const go = when(i, 0.3);
-  enter($('.token'), { at: when(i, 0.2), band: 'energy', from: '0 0', scale: 0.4 });
+  const go = when(i, T.goShare);
+  enter($('.token'), { at: when(i, T.tokenShare), band: 'energy', from: '0 0', scale: T.tokenScale });
   keys($('.token'), 'translate', [[go, '0 0'], ...run.flatMap((x, k) => [[go + k * (HOP + REST) + HOP, x + 'px 0', { in: 'hang' }], [go + (k + 1) * (HOP + REST), x + 'px 0']])]);
   nodes.forEach((node, k) => {
     const lit = go + (k ? (k - 1) * (HOP + REST) + HOP : 0);
-    node.animate([{ backgroundColor: 'transparent', color: 'var(--ground)' }, { backgroundColor: 'color-mix(in srgb, var(--ground), white 40%)', color: 'var(--ink)' }], { delay: lit * 1000, duration: over(i, 0.1) * 1000, easing: EASE.land, fill: 'both' });
-    if (k) node.animate([{ scale: '1' }, { scale: '1.12' }, { scale: '1' }], { delay: lit * 1000, duration: over(i, 0.15) * 1000, easing: EASE.nudge, fill: 'both' });
+    node.animate([{ backgroundColor: 'transparent', color: 'var(--ground)' }, { backgroundColor: 'color-mix(in srgb, var(--ground), white 40%)', color: 'var(--ink)' }], { delay: lit * 1000, duration: over(i, T.litOver) * 1000, easing: EASE.land, fill: 'both' });
+    if (k) node.animate([{ scale: '1' }, { scale: String(T.litScale) }, { scale: '1' }], { delay: lit * 1000, duration: over(i, T.litNudge) * 1000, easing: EASE.nudge, fill: 'both' });
   });
 };
 
 // s3 a rule picks the route: the chips drop in from above, the chosen one fills and the others shrink
 MOVES.s3 = (i) => {
-  stagger($$('.chip'), { at: span[i][0], band: 'gravity', from: '0 -1em' });
-  $('.chip.chosen').animate([{ scale: '1', backgroundColor: 'transparent' }, { scale: '1.25', backgroundColor: 'var(--ink)', color: 'var(--ground)' }, { scale: '1.15', backgroundColor: 'var(--ink)', color: 'var(--ground)' }], { delay: when(i, 0.3) * 1000, duration: over(i, 0.3) * 1000, easing: EASE.pop, fill: 'both' });
-  $$('.chip:not(.chosen)').forEach((chip) => chip.animate([{ scale: '1', translate: '0 0' }, { scale: '0.8', translate: '0 0.3em' }], { delay: when(i, 0.55) * 1000, duration: over(i, 0.33) * 1000, easing: EASE.land, fill: 'both' }));
+  stagger($$('.chip'), { at: span[i][0], band: 'gravity', from: '0 ' + T.chipsFrom + 'em' });
+  $('.chip.chosen').animate([{ scale: '1', backgroundColor: 'transparent' }, { scale: String(T.chosenScale), backgroundColor: 'var(--ink)', color: 'var(--ground)' }, { scale: String(T.chosenSettle), backgroundColor: 'var(--ink)', color: 'var(--ground)' }], { delay: when(i, T.chosenShare) * 1000, duration: over(i, T.chosenOver) * 1000, easing: EASE.pop, fill: 'both' });
+  $$('.chip:not(.chosen)').forEach((chip) => chip.animate([{ scale: '1', translate: '0 0' }, { scale: String(T.othersScale), translate: '0 ' + T.othersDrop + 'em' }], { delay: when(i, T.othersShare) * 1000, duration: over(i, T.othersOver) * 1000, easing: EASE.land, fill: 'both' }));
 };
 
 // s4 the ledger: the rows rise in, then the statuses change together
 MOVES.s4 = (i) => {
-  enter($('.ledger'), { at: span[i][0], band: 'gravity', from: '3em 0' });
-  stagger($$('.ledger li'), { at: when(i, 0.12), band: 'gravity', from: '0 0.6em' });
-  const flip = when(i, 0.5);
-  $$('.status > :first-child').forEach((old, k) => old.animate([{ opacity: 1 }, { opacity: 0 }], { delay: (flip + k * 0.08) * 1000, duration: 150, easing: EASE.land, fill: 'both' }));
-  stagger($$('.status > :last-child'), { at: flip + 0.2, band: 'energy', from: '0 0.4em' });
-  const punch = (from, scale) => $('.ledger').animate([{ scale: scale[0] }, { scale: scale[1] }], { delay: from * 1000, duration: over(i, 0.17) * 1000, easing: EASE.land, fill: 'both' });
-  punch(flip, [1, 1.06]);
-  punch(when(i, 0.78), [1.06, 1]);
+  enter($('.ledger'), { at: span[i][0], band: 'gravity', from: T.ledgerFrom + 'em 0' });
+  stagger($$('.ledger li'), { at: when(i, T.ledgerRowsShare), band: 'gravity', from: '0 ' + T.ledgerRowsRise + 'em' });
+  const flip = when(i, T.flipShare);
+  $$('.status > :first-child').forEach((old, k) => old.animate([{ opacity: 1 }, { opacity: 0 }], { delay: (flip + k * T.flipStep) * 1000, duration: T.flipFade, easing: EASE.land, fill: 'both' }));
+  stagger($$('.status > :last-child'), { at: flip + T.flipNewAfter, band: 'energy', from: '0 ' + T.flipRise + 'em' });
+  const punch = (from, scale) => $('.ledger').animate([{ scale: scale[0] }, { scale: scale[1] }], { delay: from * 1000, duration: over(i, T.ledgerPunchOver) * 1000, easing: EASE.land, fill: 'both' });
+  punch(flip, [1, T.ledgerPunchTo]);
+  punch(when(i, T.ledgerBackShare), [T.ledgerPunchTo, 1]);
 };
 
 // s5 the number counts up: it drops in, the figure changes twice and its line rises under it
 MOVES.s5 = (i) => {
-  enter($('.count h2'), { at: span[i][0], band: 'gravity', from: '0 -0.5em' });
-  enter($('.count .line'), { at: when(i, 0.2), band: 'gravity', from: '0 0.4em' });
+  enter($('.count h2'), { at: span[i][0], band: 'gravity', from: '0 ' + T.numberFrom + 'em' });
+  enter($('.count .line'), { at: when(i, T.numberLineShare), band: 'gravity', from: '0 ' + T.numberLineRise + 'em' });
   [...$$('.count h2 span')].forEach((figure, k, all) => {
-    figure.animate([{ opacity: 0 }, { opacity: 1 }], { delay: when(i, k * 0.27) * 1000, duration: 1, fill: 'both' });
-    if (k + 1 < all.length) figure.animate([{ opacity: 1 }, { opacity: 0 }], { delay: when(i, (k + 1) * 0.27) * 1000, duration: 1, fill: 'forwards' });
+    figure.animate([{ opacity: 0 }, { opacity: 1 }], { delay: when(i, k * T.numberStep) * 1000, duration: 1, fill: 'both' });
+    if (k + 1 < all.length) figure.animate([{ opacity: 1 }, { opacity: 0 }], { delay: when(i, (k + 1) * T.numberStep) * 1000, duration: 1, fill: 'forwards' });
   });
 };
 
 // s6 the gap closes, with no words: the long bar slides in from the right, the short one lands and pops
 MOVES.s6 = (i) => {
-  $$('.gap > div').forEach((row, k) => enter(row, { at: when(i, k * 0.25), band: 'gravity', from: '3em 0' }));
-  $('.gap .after i').animate([{ scale: '1' }, { scale: '1.15 1.4' }, { scale: '1' }], { delay: when(i, 0.55) * 1000, duration: over(i, 0.3) * 1000, easing: EASE.pop, fill: 'both' });
+  $$('.gap > div').forEach((row, k) => enter(row, { at: when(i, k * T.gapStep), band: 'gravity', from: T.gapFrom + 'em 0' }));
+  $('.gap .after i').animate([{ scale: '1' }, { scale: T.gapPopX + ' ' + T.gapPopY }, { scale: '1' }], { delay: when(i, T.gapPopShare) * 1000, duration: over(i, T.gapPopOver) * 1000, easing: EASE.pop, fill: 'both' });
 };
 
 // s7 the figures: the days drop in, the figure counts down and its line rises
 MOVES.s7 = (i) => {
-  enter($('.days h2'), { at: span[i][0], band: 'gravity', from: '0 -0.5em' });
-  enter($('.days .line'), { at: when(i, 0.2), band: 'gravity', from: '0 0.4em' });
+  enter($('.days h2'), { at: span[i][0], band: 'gravity', from: '0 ' + T.daysFrom + 'em' });
+  enter($('.days .line'), { at: when(i, T.daysLineShare), band: 'gravity', from: '0 ' + T.daysLineRise + 'em' });
   [...$$('.days h2 span')].forEach((figure, k, all) => {
-    figure.animate([{ opacity: 0 }, { opacity: 1 }], { delay: when(i, k * 0.2) * 1000, duration: 1, fill: 'both' });
-    if (k + 1 < all.length) figure.animate([{ opacity: 1 }, { opacity: 0 }], { delay: when(i, (k + 1) * 0.2) * 1000, duration: 1, fill: 'forwards' });
+    figure.animate([{ opacity: 0 }, { opacity: 1 }], { delay: when(i, k * T.daysStep) * 1000, duration: 1, fill: 'both' });
+    if (k + 1 < all.length) figure.animate([{ opacity: 1 }, { opacity: 0 }], { delay: when(i, (k + 1) * T.daysStep) * 1000, duration: 1, fill: 'forwards' });
   });
 };
 
 // s8 the check, with no words: the disc lands and the tick draws itself
 MOVES.s8 = (i) => {
-  $('.disc').animate([{ scale: '0.2' }, { scale: '1' }], { delay: span[i][0] * 1000, duration: over(i, 0.55) * 1000, easing: EASE.land, fill: 'both' });
-  $('.disc polyline').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { delay: when(i, 0.5) * 1000, duration: over(i, 0.45) * 1000, easing: EASE.glide, fill: 'both' });
+  $('.disc').animate([{ scale: String(T.discScale) }, { scale: '1' }], { delay: span[i][0] * 1000, duration: over(i, T.discOver) * 1000, easing: EASE.land, fill: 'both' });
+  $('.disc polyline').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { delay: when(i, T.tickShare) * 1000, duration: over(i, T.tickOver) * 1000, easing: EASE.glide, fill: 'both' });
 };
 
 // s9 the claim: the words arrive one after another and a line draws under them
 MOVES.s9 = (i) => {
-  $$('.claim span').forEach((word, k, all) => enter(word, { at: when(i, 0.04 + k * 0.1), band: 'gravity', from: k % 2 ? '0 -0.5em' : '0 0.5em', ease: 'land' }));
+  $$('.claim span').forEach((word, k, all) => enter(word, { at: when(i, T.claimShare + k * T.claimStep), band: 'gravity', from: '0 ' + (k % 2 ? -T.claimFrom : T.claimFrom) + 'em', ease: 'land' }));
 
-  $('.rule').animate([{ scale: '0 1' }, { scale: '1 1' }], { delay: when(i, 0.55) * 1000, duration: over(i, 0.3) * 1000, easing: EASE.land, fill: 'both' });
+  $('.rule').animate([{ scale: '0 1' }, { scale: '1 1' }], { delay: when(i, T.claimRuleShare) * 1000, duration: over(i, T.claimRuleOver) * 1000, easing: EASE.land, fill: 'both' });
 };
 
 // s10 the dots, with no words: the dots spring in row by row
 MOVES.s10 = (i) => {
-  $$('.dots i').forEach((dot, k) => enter(dot, { at: when(i, Math.floor(k / 6) * 0.22 + (k % 6) * 0.08), band: 'energy', from: '0 0', scale: 0.2, ease: k % 2 ? 'pop' : 'land' }));
+  $$('.dots i').forEach((dot, k) => enter(dot, { at: when(i, Math.floor(k / 6) * T.dotsRow + (k % 6) * T.dotsStep), band: 'energy', from: '0 0', scale: T.dotsScale, ease: k % 2 ? 'pop' : 'land' }));
 };
 
 // s11 the bars, with no words: they rise from below, the last one springs
 MOVES.s11 = (i) => {
-  $$('.bars i').forEach((bar, k, all) => enter(bar, { at: when(i, k * 0.13), duration: over(i, 0.2), from: '0 6em', ease: k + 1 === all.length ? 'pop' : 'land' }));
+  $$('.bars i').forEach((bar, k, all) => enter(bar, { at: when(i, k * T.barStep), duration: over(i, T.barOver), from: '0 ' + T.barFrom + 'em', ease: k + 1 === all.length ? 'pop' : 'land' }));
 };
 
 // s12 the end card: the mark lands, the name and one line arrive with it (the spectacle: the mark lands)
 MOVES.s12 = (i) => {
   const [card] = span[i];
-  enter($('.card h1'), { at: card + 0.05, band: 'gravity', from: '0 0.4em' });
-  enter($('.card .line'), { at: when(i, 0.5), band: 'gravity', from: '0 0.4em' });
+  enter($('.card h1'), { at: card + T.cardNameAfter, band: 'gravity', from: '0 ' + T.cardRise + 'em' });
+  enter($('.card .line'), { at: when(i, T.cardLineShare), band: 'gravity', from: '0 ' + T.cardRise + 'em' });
 };
 
 worlds.forEach((world, i) => MOVES[world.dataset.world]?.(i));
 // the product look: a slow push-in and a small tilt, so the frame has depth (prompts/moves/lens.md); delete this block for a flat page
-const cam = lens(htmlSource(document.getElementById('stage')), { look: 'product', zoom: (t) => 1 + 0.06 * (t / end), tiltX: (t) => -0.12 + 0.05 * Math.sin(t * 0.5), tiltY: (t) => 0.16 * Math.sin(t * 0.6), fit: { cover: true } });
+const cam = lens(htmlSource(document.getElementById('stage')), { look: 'product', zoom: (t) => 1 + T.zoom * (t / end), tiltX: (t) => T.tiltXBase + T.tiltXSwing * Math.sin(t * T.tiltXSpeed), tiltY: (t) => T.tiltYSwing * Math.sin(t * T.tiltYSpeed), fit: { cover: true } });
 vawe.onFrame((t) => cam.draw(t));
 </script>
 </head>

@@ -37,28 +37,40 @@ const beat = (n) => {
 };
 const $ = (s) => document.querySelector(s);
 const worlds = [...document.querySelectorAll('[data-world]')];
-const FADE = 0.4;
+// every timing and tunable number of the page, one row each: change a row here, never a number inside the code below
+const T = {
+  fade: 0.4,          // s: a world that cuts by fade takes this long to fade in
+  titleAt: 0.1,       // s: the title card headline enters
+  titleBlur: 12,      // px: blur of the headline entrance
+  lineAt: 0.3,        // s: the line under the headline enters
+  lineBlur: 8,        // px: blur of the line entrance
+  titleRise: 0.4,     // em: the headline and line rise from this far below
+  lineLeaveEarly: 0.06, // s before the first clip: the line leaves
+  lowerAfter: 0.4,    // s after a clip starts: its caption enters
+  lowerFrom: -0.6,    // em: the caption slides in from this far left
+  lowerLeaveEarly: 0.06, // s before the next cut: the caption leaves
+};
 const show = (el, visibility, at, fill) => el.animate([{ visibility: visibility === 'visible' ? 'hidden' : 'visible' }, { visibility }], { delay: at * 1000, duration: 1, fill });
 const DRIFT = [[-0.2, 0.1], [0.18, -0.2], [0.14, -0.16]];
 const drift = (world, from, to) => world.querySelectorAll('.ground i').forEach((blob, k) => blob.animate([{ translate: '0 0' }, { translate: 'calc(var(--vw) * ' + DRIFT[k][0] + ') calc(var(--vh) * ' + DRIFT[k][1] + ')' }], { delay: from * 1000, duration: (to - from) * 1000, easing: EASE.glide, fill: 'both' }));
 worlds.forEach((world, i) => {
   const from = beat(i + 1), stop = i + 1 === worlds.length ? end : beat(i + 2);
   const fade = world.dataset.cut === 'fade';
-  if (i) show(world, 'visible', fade ? from - FADE : from, 'both');
-  if (fade) world.animate([{ opacity: 0 }, { opacity: 1 }], { delay: (from - FADE) * 1000, duration: FADE * 1000, easing: 'linear', fill: 'both' });
+  if (i) show(world, 'visible', fade ? from - T.fade : from, 'both');
+  if (fade) world.animate([{ opacity: 0 }, { opacity: 1 }], { delay: (from - T.fade) * 1000, duration: T.fade * 1000, easing: 'linear', fill: 'both' });
   if (i + 1 < worlds.length) show(world, 'hidden', stop, 'forwards');
   drift(world, from, stop);
 });
 const card = $('.title');
-enter(card.querySelector('h1'), { at: 0.1, blur: 12, from: '0 0.4em' });
-enter(card.querySelector('.line'), { at: 0.3, blur: 8, from: '0 0.4em' });
-leave(card.querySelector('.line'), { end: beat(2) - 0.06 });
+enter(card.querySelector('h1'), { at: T.titleAt, blur: T.titleBlur, from: '0 ' + T.titleRise + 'em' });
+enter(card.querySelector('.line'), { at: T.lineAt, blur: T.lineBlur, from: '0 ' + T.titleRise + 'em' });
+leave(card.querySelector('.line'), { end: beat(2) - T.lineLeaveEarly });
 leave(card.querySelector('h1'), { end: beat(2) });
 worlds.forEach((world, i) => {
   const lower = world.querySelector('.lower');
   if (!lower) return;
-  enter(lower, { at: beat(i + 1) + 0.4, from: '-0.6em 0' });
-  leave(lower, { end: beat(i + 2) - 0.06 });
+  enter(lower, { at: beat(i + 1) + T.lowerAfter, from: T.lowerFrom + 'em 0' });
+  leave(lower, { end: beat(i + 2) - T.lowerLeaveEarly });
 });
 </script>
 </head>
