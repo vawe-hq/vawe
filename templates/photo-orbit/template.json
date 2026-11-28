@@ -1,0 +1,27 @@
+{
+  "id": "photo-orbit",
+  "title": "Photo orbit",
+  "summary": "A 6 s photo showreel: five portrait cards turn on a ring in 3D over a huge three-row headline, then one card swings to the front and holds.",
+  "category": "social",
+  "tier": "free",
+  "length": 6,
+  "aspect": "16:9",
+  "structure": "staggered entrance of five cards on a ring, one slow turn with motion blur and depth blur, a camera drift, one card swings to the front and holds over three rows of headline and a caption row",
+  "inputs": [
+    { "key": "headline-1", "label": "Headline row 1 (solid)", "default": "Everyday carry", "where": ".words b:nth-child(1) .t in world orbit" },
+    { "key": "headline-2", "label": "Headline row 2 (outline)", "default": "Carry the day", "where": ".words b.o .t in world orbit" },
+    { "key": "headline-3", "label": "Headline row 3 (accent)", "default": "Spring edit", "where": ".words b.k .t in world orbit" },
+    { "key": "caption-1", "label": "Caption left", "default": "Leather goods", "where": ".caption span:nth-child(1) in world orbit" },
+    { "key": "caption-2", "label": "Caption middle (accent)", "default": "Spring carry", "where": ".caption span:nth-child(2) in world orbit" },
+    { "key": "caption-3", "label": "Caption right", "default": "Nairobi, 2015", "where": ".caption span:nth-child(3) in world orbit" },
+    { "key": "accent", "label": "Accent colour", "default": "#1f4fd8", "where": ":root --key" }
+  ],
+  "slots": [
+    { "key": "photo-1", "label": "Card 1 photo", "where": ".slot:nth-child(1) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-1.jpg" },
+    { "key": "photo-2", "label": "Card 2 photo", "where": ".slot:nth-child(2) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-2.jpg" },
+    { "key": "photo-3", "label": "Card 3 photo", "where": ".slot:nth-child(3) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-3.jpg" },
+    { "key": "photo-4", "label": "Card 4 photo (the one that holds at the end)", "where": ".slot:nth-child(4) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-4.jpg" },
+    { "key": "photo-5", "label": "Card 5 photo", "where": ".slot:nth-child(5) .face img and .rf img", "kind": "image", "size": "560x700", "file": "assets/photo-5.jpg" }
+  ],
+  "tags": ["photo", "showreel", "3d", "carousel", "portfolio"]
+}

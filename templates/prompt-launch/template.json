@@ -1,0 +1,29 @@
+{
+  "id": "prompt-launch",
+  "title": "Prompt launch",
+  "summary": "A product launch clip for an AI app: a prompt is typed, the camera pushes into send, then an agent panel thinks and writes its result, all on a slow mesh gradient.",
+  "category": "product",
+  "tier": "free",
+  "length": 8,
+  "aspect": "16:9",
+  "structure": "prompt bar types, camera pushes into the send button with blur, a spring click, an agent panel staggers in (chip, name, two steps), a result card types its lines",
+  "inputs": [
+    { "key": "brand", "label": "Product name (hint under the bar and agent name)", "default": "Halo", "where": "#hint, #agentname, #ph, #w1" },
+    { "key": "placeholder", "label": "Prompt bar placeholder", "default": "Ask Halo to make anything", "where": "#ph, world type" },
+    { "key": "hint", "label": "Line under the prompt bar", "default": "Halo can build, write and ship", "where": "#hint, world type" },
+    { "key": "prompt", "label": "Prompt that is typed", "default": "Make a launch video for my app", "where": "PROMPT in the script, #chip and #typed2" },
+    { "key": "agent", "label": "Agent name", "default": "Halo Agent", "where": "#agentname, world agent" },
+    { "key": "thinking", "label": "Thinking line", "default": "Thinking it through", "where": "#think, world agent" },
+    { "key": "step1", "label": "Step 1", "default": "Reading your brand and screens", "where": "#b1, world agent" },
+    { "key": "step2", "label": "Step 2", "default": "Building the camera and scenes", "where": "#b2, world agent" },
+    { "key": "resulttitle", "label": "Result card title", "default": "launch.js", "where": "#rtitle, world agent" },
+    { "key": "line1", "label": "Result line 1", "default": "const film = halo.film({ length: 8 });", "where": "#c1, world agent" },
+    { "key": "line2", "label": "Result line 2", "default": "film.scene(\"hero\").push(\"the app\");", "where": "#c2, world agent" },
+    { "key": "line3", "label": "Result line 3", "default": "film.music(\"warm\", { fade: 1 });", "where": "#c3, world agent" },
+    { "key": "line4", "label": "Result line 4", "default": "film.render(\"launch.mp4\");", "where": "#c4, world agent" },
+    { "key": "gradA", "label": "Gradient colour A", "default": "#fda26a", "where": "--grad-a on :root" },
+    { "key": "gradB", "label": "Gradient colour B", "default": "#c9a6f2", "where": "--grad-b on :root" }
+  ],
+  "slots": [],
+  "tags": ["product", "ai", "prompt", "launch", "mesh-gradient"]
+}

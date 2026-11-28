@@ -1,0 +1,295 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="10">
+<meta name="aspect" content="16:9">
+<meta name="message" content="Tally shows where your money goes">
+<meta name="spectacle" content="8.1">
+<meta name="signature" content="band=professional; ease=land; stagger=70; seam=push; palette=duotone; thread=the phone">
+<title>Tally app feature reel</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/InterVariable.woff2") format("woff2"); }
+  :root { --u: calc(var(--vh) / 100);
+          --accent: #5b4bf5; --ground-a: #f1edff; --ground-b: #ffe6dc;
+          --ink: #16132e; --muted: #6a6785; --line: rgba(22, 19, 46, 0.09); --card: #ffffff; --screen: #f6f5fb;
+          --good: #11a36a; --bad: #e0483a; --sans: "Inter", system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground-a); font-family: var(--sans); color: var(--ink); }
+  .ground { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(125deg, var(--ground-a) 0%, var(--ground-b) 100%); }
+  .ground i { position: absolute; border-radius: 50%; width: calc(var(--u) * 90); height: calc(var(--u) * 90); }
+  .ground i:nth-child(1) { left: -10%; top: -45%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 38%, transparent), transparent); }
+  .ground i:nth-child(2) { right: -8%; bottom: -55%; background: radial-gradient(closest-side, color-mix(in srgb, var(--ground-b) 20%, #ff9a6a 80%), transparent); opacity: 0.7; }
+  .ground i:nth-child(3) { left: 38%; top: 30%; width: calc(var(--u) * 70); height: calc(var(--u) * 70); background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, #7fd8ff 78%), transparent); opacity: 0.55; }
+  .ground i:nth-child(4) { right: 6%; top: -30%; width: calc(var(--u) * 55); height: calc(var(--u) * 55); background: radial-gradient(closest-side, rgba(255, 255, 255, 0.85), transparent); }
+  .grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(22, 19, 46, 0.09) 1px, transparent 1.5px); background-size: calc(var(--u) * 3.2) calc(var(--u) * 3.2); mask-image: radial-gradient(circle at 50% 50%, transparent 20%, #000 90%); opacity: 0.6; }
+
+  .stage { position: absolute; inset: 0; perspective: calc(var(--u) * 190); perspective-origin: 50% 46%; }
+
+  .copy { position: absolute; left: calc(var(--u) * 8); top: 50%; translate: 0 -50%; width: calc(var(--u) * 52); height: calc(var(--u) * 52); }
+  .hd { position: absolute; left: 0; top: 0; width: 100%; }
+  .kick { display: flex; align-items: center; gap: calc(var(--u) * 1.6); margin-bottom: calc(var(--u) * 3); font-size: calc(var(--u) * 3.2); font-weight: 650; color: color-mix(in srgb, var(--accent) 78%, #16132e); }
+  .kick i { display: block; width: calc(var(--u) * 6); height: calc(var(--u) * 0.45); border-radius: 9px; background: var(--accent); }
+  .hd h2 { margin: 0; white-space: nowrap; font-size: calc(var(--u) * 9); line-height: 1.04; font-weight: 700; letter-spacing: -0.035em; }
+  .hd h2 .l { display: block; }
+  .hd h2 em { font-style: normal; color: var(--accent); }
+  .dots { position: absolute; left: 0; bottom: calc(var(--u) * -9); display: flex; gap: calc(var(--u) * 1.2); }
+  .dots i { width: calc(var(--u) * 1.3); height: calc(var(--u) * 1.3); border-radius: 50%; background: rgba(22, 19, 46, 0.16); }
+  .dots i.on { width: calc(var(--u) * 5); border-radius: 9px; background: var(--accent); }
+
+  .pos { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  .rot { position: absolute; left: calc(var(--u) * -21.5); top: calc(var(--u) * -45); width: calc(var(--u) * 43); height: calc(var(--u) * 90); }
+  .shadow { position: absolute; left: calc(var(--u) * -17); top: calc(var(--u) * 41); width: calc(var(--u) * 34); height: calc(var(--u) * 7); border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 24, 110, 0.38), transparent); filter: blur(calc(var(--u) * 1.4)); }
+  .phone { position: absolute; inset: 0; scale: 1; box-sizing: border-box; padding: calc(var(--u) * 1); border-radius: calc(var(--u) * 7.2); background: linear-gradient(150deg, #2a2840, #0c0b16 55%, #1d1b30);
+           box-shadow: 0 0 0 calc(var(--u) * 0.22) #3c3a55, 0 0 0 calc(var(--u) * 0.5) rgba(255, 255, 255, 0.55), 0 calc(var(--u) * 1.4) calc(var(--u) * 3) rgba(40, 24, 110, 0.18), 0 calc(var(--u) * 5) calc(var(--u) * 12) rgba(40, 24, 110, 0.28), 0 calc(var(--u) * 11) calc(var(--u) * 24) rgba(40, 24, 110, 0.2); }
+  .screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: calc(var(--u) * 6.2); background: var(--screen); }
+  .notch { position: absolute; left: 50%; top: calc(var(--u) * 1.5); translate: -50% 0; z-index: 5; width: calc(var(--u) * 11.5); height: calc(var(--u) * 3.3); border-radius: 99px; background: #08070f; }
+  .glare { position: absolute; inset: 0; z-index: 6; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 32%); }
+  .status { position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: calc(var(--u) * 6.4); display: flex; align-items: center; justify-content: space-between; padding: calc(var(--u) * 0.6) calc(var(--u) * 4.2) 0; font-size: calc(var(--u) * 3); font-weight: 650; }
+  .status svg { height: calc(var(--u) * 2.6); width: auto; }
+  .status .sys { display: flex; gap: calc(var(--u) * 0.9); align-items: center; }
+  .view { position: absolute; left: 0; right: 0; top: 0; bottom: calc(var(--u) * 10.4); overflow: hidden; }
+  .track { display: flex; width: 300%; height: 100%; }
+  .pane { position: relative; width: 33.3334%; height: 100%; box-sizing: border-box; padding: calc(var(--u) * 7.6) calc(var(--u) * 2.4) 0; overflow: hidden; }
+  .tabs { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 10.4); box-sizing: border-box; display: flex; justify-content: space-around; padding-top: calc(var(--u) * 1.5); background: rgba(255, 255, 255, 0.92); box-shadow: 0 -1px 0 var(--line); z-index: 4; }
+  .tab { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.6); width: calc(var(--u) * 8.4); color: #9a98b3; font-size: calc(var(--u) * 2.4); font-weight: 600; }
+  .tab svg { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .tab b { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 0.6); color: var(--accent); font-weight: 650; opacity: 0; }
+  .home-ind { position: absolute; left: 50%; bottom: calc(var(--u) * 1.1); translate: -50% 0; width: calc(var(--u) * 14); height: calc(var(--u) * 0.55); border-radius: 9px; background: #16132e; z-index: 5; }
+
+  .row1 { display: flex; align-items: center; gap: calc(var(--u) * 1.4); }
+  .av { width: calc(var(--u) * 5); height: calc(var(--u) * 5); border-radius: 50%; background: linear-gradient(135deg, var(--accent), #ff8a5c); color: #fff; font-size: calc(var(--u) * 2.5); font-weight: 700; display: grid; place-items: center; }
+  .hi { flex: 1; line-height: 1.15; font-size: calc(var(--u) * 3.2); font-weight: 650; }
+  .hi small { display: block; color: var(--muted); font-size: calc(var(--u) * 2.6); font-weight: 500; }
+  .bell { width: calc(var(--u) * 5); height: calc(var(--u) * 5); border-radius: 50%; background: var(--card); box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; }
+  .bell svg { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .lab { margin-top: calc(var(--u) * 3.6); font-size: calc(var(--u) * 2.9); font-weight: 550; color: var(--muted); }
+  .bal { display: flex; align-items: center; gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 0.4); }
+  .bal b { white-space: nowrap; font-size: calc(var(--u) * 6.8); font-weight: 720; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .delta { padding: calc(var(--u) * 0.5) calc(var(--u) * 1.3); border-radius: 99px; background: rgba(17, 163, 106, 0.13); color: var(--good); font-size: calc(var(--u) * 2.7); font-weight: 650; white-space: nowrap; }
+  .card { background: var(--card); border-radius: calc(var(--u) * 2.6); box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 0.5) calc(var(--u) * 1.8) rgba(40, 24, 110, 0.07); }
+  .chart { margin-top: calc(var(--u) * 2.4); padding: calc(var(--u) * 2) calc(var(--u) * 2.2) calc(var(--u) * 1.6); }
+  .ch-h { display: flex; justify-content: space-between; align-items: baseline; font-size: calc(var(--u) * 3); font-weight: 650; }
+  .ch-h span { color: var(--muted); font-weight: 550; font-size: calc(var(--u) * 2.7); }
+  .bars { display: flex; align-items: flex-end; justify-content: space-between; height: calc(var(--u) * 15); margin-top: calc(var(--u) * 1.8); border-bottom: 1px solid var(--line); }
+  .bars i { display: block; width: calc(var(--u) * 3.4); height: calc(var(--u) * 15 * var(--h)); border-radius: calc(var(--u) * 1.1) calc(var(--u) * 1.1) calc(var(--u) * 0.3) calc(var(--u) * 0.3); background: color-mix(in srgb, var(--accent) 24%, #fff); transform-origin: 50% 100%; }
+  .bars i.top { background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 65%, #ff8a5c)); }
+  .days { display: flex; justify-content: space-between; margin-top: calc(var(--u) * 1); color: var(--muted); font-size: calc(var(--u) * 2.4); font-weight: 550; }
+  .days span { width: calc(var(--u) * 3.4); text-align: center; }
+  .pair { display: flex; gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 2); }
+  .mini { flex: 1; display: flex; flex-direction: column; gap: calc(var(--u) * 0.3); padding: calc(var(--u) * 1.6) calc(var(--u) * 1.8); font-size: calc(var(--u) * 2.5); color: var(--muted); font-weight: 550; }
+  .mini b { color: var(--ink); font-size: calc(var(--u) * 3.6); font-weight: 700; letter-spacing: -0.02em; }
+  .mini .g { color: var(--good); } .mini .r { color: var(--bad); }
+
+  .ttl { display: flex; align-items: center; justify-content: space-between; font-size: calc(var(--u) * 6); font-weight: 720; letter-spacing: -0.03em; margin-top: calc(var(--u) * 1); }
+  .ttl .bell { width: calc(var(--u) * 5); height: calc(var(--u) * 5); }
+  .seg { display: flex; gap: calc(var(--u) * 1); margin-top: calc(var(--u) * 2); }
+  .seg span { padding: calc(var(--u) * 0.8) calc(var(--u) * 1.8); border-radius: 99px; font-size: calc(var(--u) * 2.7); font-weight: 600; color: var(--muted); background: rgba(22, 19, 46, 0.06); }
+  .seg span.on { background: var(--ink); color: #fff; }
+  .grp { margin-top: calc(var(--u) * 2.2); margin-bottom: calc(var(--u) * 0.8); font-size: calc(var(--u) * 2.5); font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .list { padding: 0 calc(var(--u) * 1.4); }
+  .tx { position: relative; display: flex; align-items: center; gap: calc(var(--u) * 1.3); height: calc(var(--u) * 9.6); border-bottom: 1px solid var(--line); }
+  .tx:last-child { border-bottom: 0; }
+  .ic { flex: none; width: calc(var(--u) * 5); height: calc(var(--u) * 5); border-radius: calc(var(--u) * 1.8); display: grid; place-items: center; background: color-mix(in srgb, var(--c) 15%, #fff); color: var(--c); }
+  .ic svg { width: calc(var(--u) * 3.1); height: calc(var(--u) * 3.1); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .nm { flex: 1; min-width: 0; line-height: 1.2; font-size: calc(var(--u) * 2.9); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nm small { display: block; color: var(--muted); font-size: calc(var(--u) * 2.6); font-weight: 500; }
+  .am { font-size: calc(var(--u) * 2.9); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .am.p { color: var(--good); }
+
+  .goal { margin-top: calc(var(--u) * 1.8); padding: calc(var(--u) * 2) calc(var(--u) * 2.2); display: flex; flex-direction: column; align-items: center; }
+  .ring { position: relative; width: calc(var(--u) * 21); height: calc(var(--u) * 21); }
+  .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
+  .ring circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .ring .bg { stroke: rgba(22, 19, 46, 0.07); }
+  .ring .fg { stroke: var(--accent); }
+  .ring .pc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: calc(var(--u) * 7); font-weight: 720; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .ring .pc small { margin-top: calc(var(--u) * 0.6); font-size: calc(var(--u) * 2.5); font-weight: 600; letter-spacing: 0; color: var(--muted); }
+  .goal h3 { margin: calc(var(--u) * 1.8) 0 0; font-size: calc(var(--u) * 3.8); font-weight: 700; letter-spacing: -0.02em; }
+  .goal p { margin: calc(var(--u) * 0.3) 0 0; font-size: calc(var(--u) * 2.8); color: var(--muted); font-weight: 550; }
+  .gl { margin-top: calc(var(--u) * 1.8); }
+  .bar { height: calc(var(--u) * 1); border-radius: 9px; background: rgba(22, 19, 46, 0.07); overflow: hidden; margin-top: calc(var(--u) * 0.9); }
+  .bar i { display: block; height: 100%; width: calc(var(--w) * 1%); border-radius: 9px; background: var(--c); transform-origin: 0 50%; }
+  .gl .nm small { margin-top: calc(var(--u) * 0.2); }
+
+  .chip { position: absolute; display: flex; align-items: center; gap: calc(var(--u) * 1.4); white-space: nowrap; padding: calc(var(--u) * 1.3) calc(var(--u) * 2.6) calc(var(--u) * 1.3) calc(var(--u) * 1.4); border-radius: 99px; background: rgba(255, 255, 255, 0.82); backdrop-filter: blur(calc(var(--u) * 1.6)); font-size: calc(var(--u) * 3.3); font-weight: 650; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.9), 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgba(40, 24, 110, 0.12), 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(40, 24, 110, 0.14); }
+  .chip .ci { width: calc(var(--u) * 5); height: calc(var(--u) * 5); border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+  .chip .ci svg { width: calc(var(--u) * 2.7); height: calc(var(--u) * 2.7); fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .chip small { display: block; color: var(--muted); font-size: calc(var(--u) * 2.4); font-weight: 550; }
+  .lead { position: absolute; height: calc(var(--u) * 0.32); background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 40%, transparent)); transform-origin: 100% 50%; border-radius: 9px; }
+  .pin { position: absolute; width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); margin: calc(var(--u) * -1.1) 0 0 calc(var(--u) * -1.1); border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 calc(var(--u) * 0.7) color-mix(in srgb, var(--accent) 24%, transparent); }
+
+  .end { position: absolute; left: calc(var(--u) * 98); top: 50%; translate: 0 -50%; width: calc(var(--u) * 66); }
+  .logo { display: flex; align-items: center; gap: calc(var(--u) * 3); }
+  .mark { width: calc(var(--u) * 15); height: calc(var(--u) * 15); border-radius: calc(var(--u) * 4.2); background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 80%, #fff), var(--accent) 45%, color-mix(in srgb, var(--accent) 70%, #000)); box-shadow: inset 0 calc(var(--u) * 0.3) 0 rgba(255, 255, 255, 0.4), 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgba(40, 24, 110, 0.22), 0 calc(var(--u) * 4) calc(var(--u) * 10) rgba(40, 24, 110, 0.28); display: grid; place-items: center; }
+  .mark svg { width: 62%; height: 62%; fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+  .logo b { font-size: calc(var(--u) * 14); font-weight: 740; letter-spacing: -0.045em; line-height: 1; }
+  .tag { margin-top: calc(var(--u) * 3.2); font-size: calc(var(--u) * 4.6); line-height: 1.25; font-weight: 550; color: var(--muted); letter-spacing: -0.01em; }
+  .badge { display: inline-flex; align-items: center; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 5.4); padding: calc(var(--u) * 1.7) calc(var(--u) * 4.4) calc(var(--u) * 1.7) calc(var(--u) * 2.8); border-radius: 99px; background: #16132e; color: #fff; box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgba(22, 19, 46, 0.22), 0 calc(var(--u) * 5) calc(var(--u) * 12) rgba(22, 19, 46, 0.22); }
+  .badge svg { width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .badge span { display: block; line-height: 1.1; font-size: calc(var(--u) * 5.4); font-weight: 680; letter-spacing: -0.02em; }
+  .badge small { display: block; font-size: calc(var(--u) * 2.4); font-weight: 550; opacity: 0.72; letter-spacing: 0.02em; margin-bottom: calc(var(--u) * 0.3); }
+  .rate { display: flex; align-items: center; gap: calc(var(--u) * 1.2); margin-top: calc(var(--u) * 3.4); font-size: calc(var(--u) * 3); font-weight: 600; color: var(--muted); }
+  .rate svg { width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); fill: #ffb020; stroke: none; }
+</style>
+<script type="application/json" id="authoring">{"allow": ["world-held@0-10", "text-breathing", "spectacle-weak", "anticipation", "tile-run@3.8-6.2", "static-window@9.3-10", "readable-text-size", "follow-through"], "_why": {"world-held@0-10": "world reel holds 10.0 s: one phone that three screens pass through, then the brand; the phone is the thread, tried a cut and kept one world", "text-breathing": "text is on screen 100% of 10.0 s: a feature reel shows a headline and app text in every second; tried fewer words and kept them because the screens are the product", "spectacle-weak": "world reel has its big moment at 8.1 s: the ring closes at 62% in 1.5 s; tried a flash and kept the ring because it is the product", "anticipation": "world reel pushes start at once at 3.6 s and 6.2 s, as a real app swipe does; tried a dip and kept none", "tile-run@3.8-6.2": "world reel rows stagger in over 0.4 s then hold 2.0 s while the chip arrives at 4.4 s; tried a bigger push and kept it small", "static-window@9.3-10": "world reel end card holds 0.7 s while the phone drifts and the pill breathes", "readable-text-size": "world reel phone text is 1.7% cap height at 3.1 u: a real phone screen sized to a 16:9 frame; tried a a larger phone and kept it at 90% of the frame height", "follow-through": "world reel entrances end on one frame at 0.72 s: tried a trailing property on 33 elements and kept the plain settle because phone UI does not overshoot"}}</script>
+</head>
+<body>
+<div class="ground" aria-hidden="true"><i></i><i></i><i></i><i></i><div class="grid"></div></div>
+
+<section class="stage" data-world="reel">
+  <div class="copy" id="copy">
+    <div class="hd" id="hd1"><div class="kick"><i></i>01 Track</div><h2 id="h1"><span class="l">Know where</span><span class="l">your <em>money</em></span><span class="l">goes</span></h2></div>
+    <div class="hd" id="hd2"><div class="kick"><i></i>02 Sort</div><h2 id="h2"><span class="l">Every spend,</span><span class="l"><em>sorted</em> on</span><span class="l">its own</span></h2></div>
+    <div class="hd" id="hd3"><div class="kick"><i></i>03 Save</div><h2 id="h3"><span class="l">Goals that</span><span class="l">actually</span><span class="l"><em>happen</em></span></h2></div>
+  </div>
+
+  <div class="pos" id="pos"><div class="rot" id="rot">
+    <div class="shadow"></div>
+    <div class="phone"><div class="screen" data-ui>
+      <div class="notch"></div><div class="glare"></div>
+      <div class="status" data-chrome><span>9:41</span><span class="sys"><svg viewBox="0 0 20 12" fill="#16132e"><rect x="0" y="8" width="3" height="4" rx="0.8"/><rect x="5" y="5.5" width="3" height="6.5" rx="0.8"/><rect x="10" y="3" width="3" height="9" rx="0.8"/><rect x="15" y="0" width="3" height="12" rx="0.8"/></svg><svg viewBox="0 0 30 13" fill="none" stroke="#16132e" stroke-width="1.2"><rect x="0.6" y="0.6" width="25" height="11.8" rx="3.4"/><rect x="2.4" y="2.4" width="19" height="8.2" rx="1.8" fill="#16132e" stroke="none"/><path d="M27.8 4.4v4.2" stroke-linecap="round"/></svg></span></div>
+      <div class="view"><div class="track" id="track">
+        <div class="pane" id="p1">
+          <div class="row1"><div class="av">ST</div><div class="hi"><small>Good morning</small>Sam Carter</div><div class="bell"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 1112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20h4"/></svg></div></div>
+          <div class="lab">Total balance</div>
+          <div class="bal" id="bal"><b id="balnum">$0.00</b></div>
+          <div class="delta" id="delta" style="display:inline-block;margin-top:calc(var(--u) * 1)">+4.2% this month</div>
+          <div class="card chart" id="chart"><div class="ch-h">This week<span>$412 spent</span></div>
+            <div class="bars" id="bars"><i style="--h:0.42"></i><i style="--h:0.64"></i><i style="--h:0.36"></i><i style="--h:0.82"></i><i style="--h:0.52"></i><i class="top" style="--h:1"></i><i style="--h:0.58"></i></div>
+            <div class="days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></div>
+          <div class="pair" id="pair"><div class="card mini">Income<b class="g">+$3,200</b></div><div class="card mini">Spent<b class="r">-$1,840</b></div></div>
+        </div>
+        <div class="pane" id="p2">
+          <div class="ttl">Activity<span class="bell"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span></div>
+          <div class="seg"><span class="on">All</span><span>Spent</span><span>Income</span></div>
+          <div class="grp">Today</div>
+          <div class="card list" id="list">
+            <div class="tx" id="r1" style="--c:#c2670b"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 9h12v5a5 5 0 01-5 5H10a5 5 0 01-5-5V9zM17 10h1.5a2.5 2.5 0 010 5H17M8 3v2M12 3v2"/></svg></span><span class="nm"><span class="n">Cafe Nori</span><small>Food and drink</small></span><span class="am">-$4.50</span></div>
+            <div class="tx" id="r2" style="--c:#11a36a"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 4h2.5l2 11h10l2-8H7M9.5 20a1 1 0 100-.01M17 20a1 1 0 100-.01"/></svg></span><span class="nm"><span class="n">Greenleaf</span><small>Groceries</small></span><span class="am">-$62.18</span></div>
+            <div class="tx" id="r3" style="--c:#2f6fe0"><span class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l2-4M15 21l-2-4M9 7h.01M15 7h.01"/></svg></span><span class="nm"><span class="n">Metro Rail</span><small>Transport</small></span><span class="am">-$2.90</span></div>
+          </div>
+          <div class="grp">Yesterday</div>
+          <div class="card list" id="list2">
+            <div class="tx" id="r4" style="--c:#11a36a"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0110.5 4h3A1.5 1.5 0 0115 5.5V7M3 13h18"/></svg></span><span class="nm"><span class="n">Salary</span><small>Income</small></span><span class="am p">+$3,200</span></div>
+          </div>
+        </div>
+        <div class="pane" id="p3">
+          <div class="ttl">Goals<span class="bell"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></div>
+          <div class="card goal" id="goal"><div class="ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" id="ringfg" cx="50" cy="50" r="42"/></svg><div class="pc"><span id="pcnum">0%</span><small>saved</small></div></div>
+            <h3 id="goalname">Trip to Lisbon</h3><p id="goalsub">$3,100 of $5,000</p></div>
+          <div class="card list" id="gl" style="margin-top:calc(var(--u) * 2)">
+            <div class="tx gl" style="--c:#2f6fe0;--w:48;height:calc(var(--u) * 10.4)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.500-1-8-4-8-9V7z"/></svg></span><span class="nm"><span class="n">Rainy day fund</span><small>48% of $2,000</small><span class="bar"><i></i></span></span></div>
+            <div class="tx gl" style="--c:#d13f7b;--w:23;height:calc(var(--u) * 10.4)"><span class="ic"><svg viewBox="0 0 24 24"><path d="M5 13l1.5-5h11L19 13M4 13h16v5H4zM7.500 18v2M16.500 18v2"/></svg></span><span class="nm"><span class="n">New bike</span><small>23% of $900</small><span class="bar"><i></i></span></span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="tabs" data-chrome>
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8.500a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>Home<b id="tb1"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8.500a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>Home</b></div>
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Activity<b id="tb2"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Activity</b></div>
+        <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/></svg>Goals<b id="tb3"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.500"/></svg>Goals</b></div>
+        <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.800"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/></svg>Profile</div>
+      </div>
+      <div class="home-ind"></div>
+    </div></div>
+  </div></div>
+
+  <div class="chip" id="chip1" style="left: calc(var(--u) * 122); top: calc(var(--u) * 28.3)"><span class="ci"><svg viewBox="0 0 24 24"><path d="M4 16l5-5 4 4 7-8"/></svg></span><span>Live balance</span></div>
+  <div class="lead" id="lead1" style="left: calc(var(--u) * 109); top: calc(var(--u) * 32.04); width: calc(var(--u) * 13)"></div><div class="pin" id="pin1" style="left: calc(var(--u) * 109); top: calc(var(--u) * 32.2)"></div>
+  <div class="chip" id="chip2" style="left: calc(var(--u) * 122); top: calc(var(--u) * 44.7)"><span class="ci"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></span><span>Auto-sorted</span></div>
+  <div class="lead" id="lead2" style="left: calc(var(--u) * 109); top: calc(var(--u) * 48.44); width: calc(var(--u) * 13)"></div><div class="pin" id="pin2" style="left: calc(var(--u) * 109); top: calc(var(--u) * 48.6)"></div>
+  <div class="chip" id="chip3" style="left: calc(var(--u) * 122); top: calc(var(--u) * 30.8)"><span class="ci"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="3"/></svg></span><span>62% there</span></div>
+  <div class="lead" id="lead3" style="left: calc(var(--u) * 101.5); top: calc(var(--u) * 34.54); width: calc(var(--u) * 20.5)"></div><div class="pin" id="pin3" style="left: calc(var(--u) * 101.5); top: calc(var(--u) * 34.7)"></div>
+
+  <div class="end" id="end">
+    <div class="logo" id="logo"><div class="mark"><svg viewBox="0 0 24 24"><path d="M5 18V11M10 18V6M15 18v-9M20 18V4" transform="translate(-1.500 0)"/></svg></div><b id="brand">Tally</b></div>
+    <div class="tag" id="tag">Budgeting that finally keeps up with you.</div>
+    <div class="badge" id="badge"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><div><small>Free for iPhone and Android</small><span id="cta">Get Tally</span></div></div>
+    <div class="rate" id="rate"><svg viewBox="0 0 24 24"><path d="M12 2l2.900 6.300 6.800.7-5.100 4.600 1.500 6.700L12 16.800 5.900 20.300l1.500-6.700L2.300 9l6.800-.7z"/></svg><span>4.9 from 120k ratings</span></div>
+  </div>
+</section>
+
+<script type="module">
+import '../../core/engine/page-api.js';
+import { EASE, easeFn } from '../../core/motion/presets.js';
+import { breathe } from '../../core/motion/alive.js';
+const q = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)];
+const END = 10000;
+const BALANCE = 12480.5, COUNT_AT = 400, COUNT_MS = 1500;
+const PERCENT = 62, RING_AT = 7000, RING_MS = 1500;
+const PUSH1 = 3600, PUSH2 = 6200, PUSH_MS = 620, LEAVE_AT = 8600;
+const C = 2 * Math.PI * 42;
+const A = (el, kf, o) => el.animate(kf, { fill: 'both', easing: EASE.land, ...o });
+
+// camera: the phone turns a few degrees across the whole shot and drifts; at the end it turns to face the card
+A(q('#rot'), [
+  { transform: 'rotateY(-12deg) rotateX(4deg) translateY(1.2vh)', offset: 0 },
+  { transform: 'rotateY(0deg) rotateX(1.5deg) translateY(-0.4vh)', offset: 0.38 },
+  { transform: 'rotateY(9deg) rotateX(-1deg) translateY(-1.2vh)', offset: 0.85 },
+  { transform: 'rotateY(12deg) rotateX(0deg) translateY(-0.6vh)', offset: 1 },
+], { duration: END, easing: EASE.glide });
+A(q('#pos'), [{ translate: '0 0', scale: 0.9 }, { translate: '0 0', scale: 1 }], { duration: 900 });
+A(q('#pos'), [{ translate: '0 0' }, { translate: 'calc(var(--u) * -39) 0' }], { duration: 760, delay: LEAVE_AT, easing: EASE.carry });
+all('.ground i').forEach((el, k) => A(el, [{ translate: '0 0' }, { translate: `calc(var(--u) * ${[14, -16, 10, -9][k]}) calc(var(--u) * ${[10, -12, -9, 12][k]})` }], { duration: END, easing: EASE.glide }));
+
+// screens: a horizontal push, the track moves and blurs a little mid-move
+const push = (at, from, to, fill) => A(q('#track'), [{ translate: `${from}% 0`, filter: 'blur(0px)' }, { filter: 'blur(2.5px)', offset: 0.5 }, { translate: `${to}% 0`, filter: 'blur(0px)' }], { duration: PUSH_MS, delay: at, easing: EASE.swap, fill });
+push(PUSH1, 0, -33.3334, 'both');
+push(PUSH2, -33.3334, -66.6667, 'forwards');
+const tabOn = (id, from, to) => A(q(id), [{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: from, easing: EASE.land });
+tabOn('#tb1', 0, 0);
+q('#tb1').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, delay: PUSH1 + 150, easing: EASE.launch, fill: 'forwards' });
+tabOn('#tb2', PUSH1 + 150);
+q('#tb2').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, delay: PUSH2 + 150, easing: EASE.launch, fill: 'forwards' });
+tabOn('#tb3', PUSH2 + 150);
+
+// headlines: lines rise in on a stagger, the old headline leaves faster and with blur
+const heads = [[ '#hd1', 100, PUSH1 - 150 ], [ '#hd2', PUSH1 + 250, PUSH2 - 150 ], [ '#hd3', PUSH2 + 250, LEAVE_AT - 100 ]];
+heads.forEach(([id, at, out]) => {
+  const el = q(id);
+  A(el.querySelector('.kick'), [{ opacity: 0, translate: '0 2vh' }, { opacity: 1, translate: '0 0' }], { duration: 420, delay: at });
+  el.querySelectorAll('.l').forEach((l, i) => A(l, [{ opacity: 0, translate: '0 5vh', filter: 'blur(6px)' }, { opacity: 1, translate: '0 0', filter: 'blur(0px)' }], { duration: 520 + i * 90, delay: at + 80 + i * 70 }));
+  A(el, [{ opacity: 1, translate: '0 0', filter: 'blur(0px)' }, { opacity: 0, translate: '-3vh 0', filter: 'blur(8px)' }], { duration: 300, delay: out, easing: EASE.launch, fill: 'forwards' });
+});
+
+// screen 1: the balance counts up, the bars grow, the delta pops
+const num = q('#balnum'), pc = q('#pcnum'), ease = easeFn('land');
+const fmt = (v) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+vawe.onFrame((s) => {
+  const ms = s * 1000;
+  const u = Math.min(1, Math.max(0, (ms - COUNT_AT) / COUNT_MS));
+  num.textContent = fmt(BALANCE * ease(u));
+  const r = Math.min(1, Math.max(0, (ms - RING_AT) / RING_MS));
+  pc.textContent = Math.round(PERCENT * ease(r)) + '%';
+});
+A(q('#delta'), [{ opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1 }], { duration: 400, delay: COUNT_AT + COUNT_MS - 200, easing: EASE.pop });
+A(q('#chart'), [{ opacity: 0, translate: '0 3vh' }, { opacity: 1, translate: '0 0' }], { duration: 520, delay: 300 });
+all('#bars i').forEach((b, i) => A(b, [{ scale: '1 0' }, { scale: '1 1' }], { duration: 640, delay: 650 + i * 70, easing: EASE.pop }));
+A(q('#pair'), [{ opacity: 0, translate: '0 3vh' }, { opacity: 1, translate: '0 0' }], { duration: 520, delay: 1100 });
+
+// screen 2: rows slide in on a stagger after the push
+['#r1', '#r2', '#r3', '#r4'].forEach((id, i) => A(q(id), [{ opacity: 0, translate: '4vh 0' }, { opacity: 1, translate: '0 0' }], { duration: 440 + (i % 2) * 120, delay: PUSH1 + 200 + i * 90, easing: i % 2 ? EASE.landSoft : EASE.land }));
+
+// screen 3: the ring fills, the goal rows grow
+A(q('#goal'), [{ opacity: 0, translate: '0 3vh' }, { opacity: 1, translate: '0 0' }], { duration: 520, delay: PUSH2 + 250 });
+q('#ringfg').style.strokeDasharray = C;
+A(q('#ringfg'), [{ strokeDashoffset: C }, { strokeDashoffset: C * (1 - PERCENT / 100) }], { duration: RING_MS, delay: RING_AT, easing: EASE.land });
+A(q('#gl'), [{ opacity: 0, translate: '0 3vh' }, { opacity: 1, translate: '0 0' }], { duration: 520, delay: PUSH2 + 500 });
+all('#gl .bar i').forEach((b, i) => A(b, [{ scale: '0 1' }, { scale: '1 1' }], { duration: 700, delay: RING_AT + 300 + i * 120 }));
+A(q('.ring'), [{ scale: 1 }, { scale: 1.05 }, { scale: 1 }], { duration: 560, delay: RING_AT + RING_MS - 100, easing: EASE.nudge });
+
+// callouts: a pin on the live part, a line, a chip; each leaves faster than it arrived
+[[1, 1300, PUSH1 - 100], [2, PUSH1 + 800, PUSH2 - 100], [3, RING_AT + 400, LEAVE_AT - 150]].forEach(([n, at, out]) => {
+  A(q('#pin' + n), [{ scale: 0, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 320, delay: at, easing: EASE.pop });
+  A(q('#lead' + n), [{ scale: '0 1' }, { scale: '1 1' }], { duration: 420, delay: at + 120, easing: EASE.land });
+  A(q('#chip' + n), [{ opacity: 0, translate: '3vh 0', scale: 0.92 }, { opacity: 1, translate: '0 0', scale: 1 }], { duration: 480, delay: at + 320, easing: EASE.land });
+  const gone = [q('#pin' + n), q('#lead' + n), q('#chip' + n)];
+  gone.forEach((e) => e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: out, easing: EASE.launch, fill: 'forwards' }));
+});
+breathe(q('#chip1'), { at: 2.7, dur: 0.4, scale: 0.03, glow: 0 });
+
+// end card: the brand, the line and the pill land on a stagger as the phone moves left
+['#logo', '#tag', '#badge', '#rate'].forEach((id, i) => A(q(id), [{ opacity: 0, translate: '5vh 0', filter: 'blur(8px)' }, { opacity: 1, translate: '0 0', filter: 'blur(0px)' }], { duration: 600, delay: LEAVE_AT + 260 + i * 110 }));
+breathe(q('#badge'), { at: 9.4, dur: 0.6, scale: 0.03, glow: 0.1, period: 0.6 });
+</script>
+</body>
+</html>

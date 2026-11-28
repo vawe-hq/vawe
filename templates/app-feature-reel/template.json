@@ -1,0 +1,32 @@
+{
+  "id": "app-feature-reel",
+  "title": "App feature reel",
+  "summary": "A mobile app feature reel: a phone turns slowly in 3D while three screens push past, each with its own headline and a call-out chip, then the brand and a store pill.",
+  "category": "product",
+  "tier": "free",
+  "length": 10,
+  "aspect": "16:9",
+  "structure": "a phone on a soft two-tone ground with blurred colour blobs, three screens push in one after another (a balance that counts up with a bar chart, a list whose rows slide in, a goal ring that fills), a headline on the left and a call-out chip on the right change with each screen, the phone slides left and the brand with a store pill lands",
+  "inputs": [
+    { "key": "brand", "label": "Product name", "default": "Tally", "where": "#brand, world reel" },
+    { "key": "tagline", "label": "End card line", "default": "Budgeting that finally keeps up with you.", "where": "#tag, world reel" },
+    { "key": "cta", "label": "Store pill text", "default": "Get Tally", "where": "#cta, world reel" },
+    { "key": "headline1", "label": "Headline for screen 1 (the accent word is the em)", "default": "Know where your money goes", "where": "#h1, world reel" },
+    { "key": "headline2", "label": "Headline for screen 2", "default": "Every spend, sorted on its own", "where": "#h2, world reel" },
+    { "key": "headline3", "label": "Headline for screen 3", "default": "Goals that actually happen", "where": "#h3, world reel" },
+    { "key": "balance", "label": "Balance that counts up (a number)", "default": "12480.5", "where": "BALANCE in the script" },
+    { "key": "row1", "label": "Transaction row 1 name", "default": "Cafe Nori", "where": "#r1 .n, world reel" },
+    { "key": "amount1", "label": "Transaction row 1 amount", "default": "-$4.50", "where": "#r1 .am, world reel" },
+    { "key": "row2", "label": "Transaction row 2 name (the one the chip points at)", "default": "Greenleaf", "where": "#r2 .n, world reel" },
+    { "key": "amount2", "label": "Transaction row 2 amount", "default": "-$62.18", "where": "#r2 .am, world reel" },
+    { "key": "row3", "label": "Transaction row 3 name", "default": "Metro Rail", "where": "#r3 .n, world reel" },
+    { "key": "amount3", "label": "Transaction row 3 amount", "default": "-$2.90", "where": "#r3 .am, world reel" },
+    { "key": "goal", "label": "Goal name", "default": "Trip to Lisbon", "where": "#goalname, world reel" },
+    { "key": "percent", "label": "Goal percent (a number)", "default": "62", "where": "PERCENT in the script" },
+    { "key": "accent", "label": "Accent colour", "default": "#5b4bf5", "where": "--accent on :root" },
+    { "key": "groundA", "label": "Ground colour A", "default": "#f1edff", "where": "--ground-a on :root" },
+    { "key": "groundB", "label": "Ground colour B", "default": "#ffe6dc", "where": "--ground-b on :root" }
+  ],
+  "slots": [],
+  "tags": ["product", "app", "phone", "mobile", "feature-reel", "3d"]
+}

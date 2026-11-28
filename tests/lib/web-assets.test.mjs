@@ -56,3 +56,22 @@ test('audit reports unlisted, missing, unused and credit due', () => {
   assert.deepEqual(a.needsCredit, ['a.jpg']);
   assert.equal(a.media, 3);
 });
+
+test('imageSize reads PNG, JPEG and WebP headers and nothing else', async () => {
+  const { imageSize } = await import('../../harness/lib/web-assets.mjs');
+  const png = Buffer.alloc(32); png.writeUInt32BE(0x89504e47, 0); png.writeUInt32BE(640, 16); png.writeUInt32BE(480, 20);
+  assert.deepEqual(imageSize(png), { width: 640, height: 480 });
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x03, 0xe8, 0x07, 0xd0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(imageSize(jpg), { width: 2000, height: 1000 });
+  const webp = Buffer.alloc(40); webp.write('RIFF', 0); webp.write('WEBP', 8); webp.write('VP8X', 12); webp.writeUIntLE(1199, 24, 3); webp.writeUIntLE(1499, 27, 3);
+  assert.deepEqual(imageSize(webp), { width: 1200, height: 1500 });
+  assert.equal(imageSize(Buffer.from('<svg></svg> padding padding padding')), null);
+});
+
+test('sizeNote warns only when the file is clearly smaller than the search row', async () => {
+  const { sizeNote } = await import('../../harness/lib/web-assets.mjs');
+  assert.match(sizeNote({ width: 4000, height: 3000 }, { width: 1024, height: 768 }), /4000x3000.*1024x768/);
+  assert.equal(sizeNote({ width: 4000, height: 3000 }, { width: 3800, height: 2850 }), null);
+  assert.equal(sizeNote({ width: null }, { width: 10, height: 10 }), null);
+  assert.equal(sizeNote({ width: 4000, height: 3000 }, null), null);
+});

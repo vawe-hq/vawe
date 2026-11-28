@@ -13,7 +13,7 @@ import { seeProblem } from '../media/see/one-math.mjs';
 import { filmKey, freshImages, summaryLines } from '../lib/critique-summary.mjs';
 import { readFindings } from '../lib/findings.mjs';
 import { scratch } from '../lib/scratch.mjs';
-import { refsDir, refsEmpty } from '../lib/refs.mjs';
+import { refsDir, refsEmpty, refVideo } from '../lib/refs.mjs';
 import { isClipDemo } from '../lib/clip-demo.mjs';
 import { planAdvice } from '../lib/dev-window.mjs';
 import { STEP, WAIT_STEP, nextStep } from '../live/stage-say.mjs';
@@ -63,8 +63,9 @@ const critiqueFindingsFile = (page) => path.join(scratch('critique', filmKey(pag
 function seeSpec(v, film) {
   const specOnly = ['fps', 'elements', 'fast'].find((f) => v[f] !== undefined);
   if (specOnly && !v.spec) throw new UsageError(`--${specOnly} needs --spec`);
-  if (!film.endsWith('.mp4')) throw new UsageError('--spec measures a reference mp4: usage: vawe see <ref.mp4> --spec');
-  return [{ script: 'harness/media/ref-spec.mjs', args: [film, ...opt('--out', v.out), ...opt('--fps', v.fps), ...opt('--elements', v.elements), ...(v['no-ocr'] ? [] : ['--ocr']), ...(v.fast ? ['--fast'] : []), ...(v['no-cache'] ? ['--no-cache'] : [])] }];
+  const video = film.endsWith('.mp4') ? film : refVideo(refsDir(), film);
+  if (!video) throw new UsageError('--spec measures a reference: usage: vawe see <ref.mp4 | ref-id> --spec (ids: vawe refs list)');
+  return [{ script: 'harness/media/ref-spec.mjs', args: [video, ...opt('--out', v.out), ...opt('--fps', v.fps), ...opt('--elements', v.elements), ...(v['no-ocr'] ? [] : ['--ocr']), ...(v.fast ? ['--fast'] : []), ...(v['no-cache'] ? ['--no-cache'] : [])] }];
 }
 
 function seeProbe(v, film) {

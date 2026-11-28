@@ -1,0 +1,244 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="5">
+<meta name="aspect" content="16:9">
+<meta name="message" content="halden: motion for small teams">
+<meta name="spectacle" content="2.5">
+<meta name="signature" content="band=professional; ease=land; stagger=0; seam=pixel; palette=photo+blue+grey; thread=the mark">
+<title>Pixel logo sting</title>
+<!-- a logo sting: ten looks flash behind one mark every 0.1 s, the mark turns black to white at 2.5 s, then the picture breaks into growing pixel blocks and smeared rows and settles to a near-black end frame.
+  Replace the mark text, the tagline, the logo picture (assets/logo-mark.png, white or black ink on transparent) and the two photos (assets/photo-landscape.webp, assets/photo-texture.webp, 1600x900). The state colours are the :root properties below. -->
+<style>
+  @font-face { font-family: "Inter"; src: url("assets/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --flip: 2.5s;           /* the mark turns black to white; the picture starts to break */
+    --c-blue: #1450ff;      /* grid state, first pass */
+    --c-grey: #8e8e90;      /* flat state, first pass */
+    --sw-1: #1450ff;        /* swatch card, first pass */
+    --sw-2: #101426;
+    --sw-3: #e9e6f2;
+    --sw-4: #ffffff;
+    --c-blue-b: #ff5a1f;    /* grid state, second pass */
+    --c-grey-b: #cfd0d2;    /* flat state, second pass */
+    --sw-1-b: #ff5a1f;      /* swatch card, second pass */
+    --sw-2-b: #1b0d08;
+    --sw-3-b: #f4ece4;
+    --sw-4-b: #000000;
+    --c-end: #0e0e10;       /* the end frame */
+    --ink-start: #000000;   /* the mark before the flip */
+    --ink-end: #ffffff;     /* the mark after the flip */
+  }
+  html, body { margin: 0; height: 100%; background: var(--c-end); overflow: clip; }
+  section { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .vig { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 85% at 50% 50%, transparent 45%, rgba(0, 0, 0, 0.5) 100%); }
+  .mark { position: absolute; left: 0; right: 0; top: 50%; display: flex; align-items: center; justify-content: center; gap: calc(var(--vh) * 0.045); translate: 0 -50%; transform-origin: 50% 50%; }
+  .mark img { height: calc(var(--vh) * 0.17); width: auto; display: block; }
+  .mark span { font-size: calc(var(--vh) * 0.15); font-weight: 800; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; }
+  .tag { position: absolute; left: 0; right: 0; top: 66%; margin: 0; text-align: center; font-size: calc(var(--vh) * 0.046); font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-end); opacity: 0; }
+  .rule { position: absolute; left: 50%; top: 63%; width: calc(var(--vw) * 0.09); height: calc(var(--vh) * 0.004); margin-left: calc(var(--vw) * -0.045); background: var(--ink-end); transform-origin: 50% 50%; scale: 0 1; opacity: 0.7; }
+  .src { display: none; }
+</style>
+</head>
+<body>
+<section data-world="sting">
+  <canvas id="c" width="960" height="540"></canvas>
+  <div class="vig"></div>
+  <div class="mark" id="mark"><img id="logo" src="assets/logo-mark.png" alt=""><span id="word">Halden</span></div>
+  <div class="rule" id="rule"></div>
+  <p class="tag" id="tag" data-ui>Motion for small teams</p>
+  <img class="src" id="photo-landscape" src="assets/photo-landscape.webp" alt="">
+  <img class="src" id="photo-texture" src="assets/photo-texture.webp" alt="">
+</section>
+<script>
+const W = 960, H = 540, FPS = 30;
+const FLIP_F = 75;            // frame of the flip and the start of the break
+const FADE_F = 108;           // frame where the blocks start to sink into the end colour
+const END_F = 120;            // first frame of the end frame
+const PUNCH = [0.28, 1.1];    // seconds, start scale: the mark punches in at the flip
+const POP = [0.3, 0.92];      // seconds, start scale: the mark pops in at 0
+const DRIFT = 0.035;          // the mark grows this much over the loop
+const TAG_AT = 4.15, RULE_AT = 4.05;   // seconds
+const BLOCKS = [2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96, 120, 150, 190, 240];  // block px per frame from FLIP_F
+const AFTER = [5, 6, 0, 1, 2, 5, 0, 3, 4, 9, 6, 1, 7, 8, 5];  // state per 0.1 s after the flip: photos first, so the break shows on a picture
+const SMEAR = [[79, 3, 60], [80, 3, 60], [83, 4, 100], [86, 4, 120], [87, 5, 150], [91, 5, 180], [92, 6, 200], [96, 6, 240], [97, 7, 260], [100, 7, 300], [103, 8, 340], [105, 8, 340], [108, 6, 400], [111, 5, 400]];  // [frame, rows, max shift px]
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const buf = Object.assign(document.createElement('canvas'), { width: W, height: H });
+const b = buf.getContext('2d');
+const tmpA = document.createElement('canvas'), tmpB = document.createElement('canvas');
+const small = document.createElement('canvas');
+const sm = small.getContext('2d');
+const root = getComputedStyle(document.documentElement);
+const v = (name) => root.getPropertyValue(name).trim();
+
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+
+function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mix(hexA, hexB, k) { const a = rgb(hexA), c = rgb(hexB); return `rgb(${a.map((x, i) => Math.round(x + (c[i] - x) * k)).join(',')})`; }
+function inkOn(hex) { const [r, g, bl] = rgb(hex); return 0.299 * r + 0.587 * g + 0.114 * bl > 150 ? '#111' : '#fff'; }
+function cmyk(hex) {
+  const [r, g, bl] = rgb(hex).map((x) => x / 255), k = 1 - Math.max(r, g, bl);
+  if (k === 1) return '0, 0, 0, 100';
+  return [(1 - r - k) / (1 - k), (1 - g - k) / (1 - k), (1 - bl - k) / (1 - k), k].map((x) => Math.round(x * 100)).join(', ');
+}
+
+function cover(c, img) {
+  const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
+  const w = img.naturalWidth * s, h = img.naturalHeight * s;
+  c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+}
+
+function grid(c, base) {
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, base); g.addColorStop(1, mix(base, '#000000', 0.5));
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  const STEP = 30;
+  for (let i = 0; i * STEP <= W; i++) {
+    c.strokeStyle = i % 5 === 0 ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.2)'; c.lineWidth = i % 5 === 0 ? 1.5 : 1;
+    c.beginPath(); c.moveTo(i * STEP + 0.5, 0); c.lineTo(i * STEP + 0.5, H); c.stroke();
+  }
+  for (let i = 0; i * STEP <= H; i++) {
+    c.strokeStyle = i % 5 === 0 ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.2)'; c.lineWidth = i % 5 === 0 ? 1.5 : 1;
+    c.beginPath(); c.moveTo(0, i * STEP + 0.5); c.lineTo(W, i * STEP + 0.5); c.stroke();
+  }
+  c.fillStyle = '#fff'; c.font = '600 11px Inter, sans-serif'; c.textBaseline = 'top';
+  for (let i = 5; i * STEP < W; i += 5) c.fillText(String(i * STEP), i * STEP + 5, 6);
+  for (let i = 5; i * STEP < H; i += 5) c.fillText(String(i * STEP), 6, i * STEP + 5);
+}
+
+const LABEL = ['PRIMARY', 'LIGHT', 'DARK', 'DEEP'];
+function swatches(c, colors) {
+  const cw = W / 4;
+  colors.forEach((hex, i) => {
+    const x = i * cw, ink = inkOn(hex);
+    c.fillStyle = hex; c.fillRect(x, 0, cw + 1, H);
+    c.fillStyle = ink; c.textBaseline = 'middle'; c.textAlign = 'left';
+    c.font = '700 18px Inter, sans-serif'; c.fillText('↓ ' + LABEL[i], x + 10, 22);
+    c.globalAlpha = 0.7; c.strokeStyle = ink; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(x + cw - 20, 22, 8, 0, 6.3); c.stroke();
+    c.font = '600 10px Inter, sans-serif'; c.textAlign = 'center'; c.fillText(String(i + 1), x + cw - 20, 23); c.textAlign = 'left';
+    c.globalAlpha = 1;
+    [['HEX', hex.toUpperCase(), 476], ['RGB', rgb(hex).join(', '), 494], ['CMYK', cmyk(hex), 512]].forEach(([k, val, y]) => {
+      c.globalAlpha = 0.55; c.font = '500 10px Inter, sans-serif'; c.fillText(k, x + 10, y);
+      c.globalAlpha = 1; c.font = '600 11px Inter, sans-serif'; c.fillText(val, x + 56, y);
+    });
+  });
+}
+
+function paintState(c, k) {
+  const second = k >= 5, kind = k % 5;
+  const img = document.getElementById(second ? 'photo-texture' : 'photo-landscape');
+  if (kind === 0 || kind === 1) {
+    if (!img.complete || !img.naturalWidth) return false;
+    if (kind === 1) c.filter = 'invert(1)';
+    cover(c, img); c.filter = 'none';
+  } else if (kind === 2) grid(c, v(second ? '--c-blue-b' : '--c-blue'));
+  else if (kind === 3) { c.fillStyle = v(second ? '--c-grey-b' : '--c-grey'); c.fillRect(0, 0, W, H); }
+  else {
+    if (!document.fonts.check('700 18px Inter')) return false;
+    swatches(c, ['--sw-1', '--sw-2', '--sw-3', '--sw-4'].map((n) => v(second ? n + '-b' : n)));
+  }
+  return true;
+}
+
+const CACHE = {};
+function drawState(k) {
+  if (!CACHE[k]) {
+    const cc = Object.assign(document.createElement('canvas'), { width: W, height: H });
+    if (!paintState(cc.getContext('2d'), k)) { b.clearRect(0, 0, W, H); paintState(b, k); return; }
+    CACHE[k] = cc;
+  }
+  b.clearRect(0, 0, W, H); b.drawImage(CACHE[k], 0, 0);
+}
+
+// area-average the picture down in halves, then one last step to the cell grid; a single big step would skip pixels
+function mosaic(block) {
+  const w = Math.ceil(W / block), h = Math.ceil(H / block);
+  let src = buf, sw = W, sh = H, flip = false;
+  while (sw / 2 >= w * 2) {
+    const dst = flip ? tmpA : tmpB; flip = !flip;
+    dst.width = Math.ceil(sw / 2); dst.height = Math.ceil(sh / 2);
+    const d = dst.getContext('2d'); d.imageSmoothingEnabled = true; d.drawImage(src, 0, 0, sw, sh, 0, 0, dst.width, dst.height);
+    src = dst; sw = dst.width; sh = dst.height;
+  }
+  small.width = w; small.height = h;
+  sm.imageSmoothingEnabled = true;
+  sm.drawImage(src, 0, 0, sw, sh, 0, 0, w, h);
+  ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(small, 0, 0, w, h, 0, 0, W, H);
+}
+
+function smear(f, rows, shift) {
+  const r = rng(f * 17 + 3);
+  for (let i = 0; i < rows; i++) {
+    const y = Math.floor(r() * H), hh = 6 + Math.floor(r() * 60), dx = Math.round((r() - 0.5) * 2 * shift);
+    ctx.drawImage(cv, 0, y, W, hh, dx, y, W, hh);
+  }
+}
+
+const GRAIN = Object.assign(document.createElement('canvas'), { width: 240, height: 135 });
+function grain(f, alpha) {
+  const g = GRAIN.getContext('2d'), d = g.createImageData(240, 135), r = rng(f * 31 + 5);
+  for (let i = 0; i < d.data.length; i += 4) { const x = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = x; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0);
+  ctx.save(); ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = false; ctx.drawImage(GRAIN, 0, 0, W, H); ctx.restore();
+}
+
+function endFrame(f) {
+  ctx.fillStyle = v('--c-end'); ctx.fillRect(0, 0, W, H);
+  const gx = W * (0.3 + 0.4 * (f - END_F) / (5 * FPS - END_F));  // the glow slides across the held frame
+  const g = ctx.createRadialGradient(gx, H / 2, 10, gx, H / 2, W * 0.45);
+  g.addColorStop(0, 'rgba(90,96,122,.55)'); g.addColorStop(1, 'rgba(70,74,92,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  grain(f, 0.05);
+}
+
+function paint(f) {
+  cv.style.imageRendering = f >= FLIP_F ? 'pixelated' : 'auto';
+  if (f >= END_F) { endFrame(f); return; }
+  const n = Math.floor(f / 3);
+  drawState(f >= FLIP_F ? AFTER[Math.min(n - FLIP_F / 3, AFTER.length - 1)] : n % 10);
+  if (f < FLIP_F) { ctx.clearRect(0, 0, W, H); ctx.drawImage(buf, 0, 0); return; }
+  mosaic(BLOCKS[Math.min(f - FLIP_F, BLOCKS.length - 1)]);
+  const s = SMEAR.find((row) => row[0] === f);
+  if (s) smear(f, s[1], s[2]);
+  if (f >= FADE_F) {
+    const a = (f - FADE_F) / (END_F - FADE_F);
+    ctx.globalAlpha = a; ctx.fillStyle = v('--c-end'); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+    grain(f, 0.05 * a);
+  }
+}
+
+const mark = document.getElementById('mark'), logo = document.getElementById('logo'), word = document.getElementById('word');
+const tag = document.getElementById('tag'), rule = document.getElementById('rule');
+function paintMark(t) {
+  const flip = FLIP_F / FPS, after = t >= flip;
+  const pop = POP[1] + (1 - POP[1]) * easeOut(t / POP[0]);
+  const drift = 1 + DRIFT * clamp01(t / flip) + 0.02 * clamp01((t - flip) / (5 - flip));
+  const punch = after ? 1 + (PUNCH[1] - 1) * (1 - easeOut((t - flip) / PUNCH[0])) : 1;
+  mark.style.scale = String(pop * drift * punch);
+  const ink = after ? v('--ink-end') : v('--ink-start');
+  const shadow = after ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.4)';
+  logo.style.filter = `${after ? 'brightness(0) invert(1)' : 'brightness(0)'} drop-shadow(0 calc(var(--vh) * 0.006) calc(var(--vh) * 0.02) ${shadow})`;
+  word.style.color = ink;
+  word.style.textShadow = `0 calc(var(--vh) * 0.006) calc(var(--vh) * 0.02) ${shadow}`;
+  word.style.letterSpacing = `${-0.02 - 0.015 * clamp01((t - flip) / (5 - flip))}em`;
+  tag.style.opacity = String(easeOut((t - TAG_AT) / 0.5));
+  tag.style.translate = `0 ${(1 - easeOut((t - TAG_AT) / 0.5)) * 0.6}em`;
+  rule.style.scale = `${easeOut((t - RULE_AT) / 0.45)} 1`;
+}
+
+window.seek = (t) => {
+  paint(Math.floor(t * FPS + 0.5));
+  paintMark(t);
+};
+window.seek(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "id": "feature-stack",
+  "title": "Feature stack",
+  "summary": "An 8 s product features piece: hard cuts to flat colour grounds, one feature card lands per beat, the stack lifts and tilts in 3D, then a big hero line.",
+  "category": "product",
+  "tier": "free",
+  "length": 8,
+  "aspect": "16:9",
+  "structure": "five beats each add a feature card on a new colour ground, the stack lifts and tilts in 3D and spreads in layers, the hero line rises letter by letter over the stack with the brand mark",
+  "inputs": [
+    { "key": "brand", "label": "Brand name", "default": "Orbit Labs", "where": "#brand-name" },
+    { "key": "title-1", "label": "Feature 1 title", "default": "Live sync", "where": "h3 in card 1, .card" },
+    { "key": "line-1", "label": "Feature 1 line", "default": "Every device agrees in a second.", "where": "p in card 1, .card" },
+    { "key": "title-2", "label": "Feature 2 title", "default": "Private by default", "where": "h3 in card 2, .card" },
+    { "key": "line-2", "label": "Feature 2 line", "default": "Keys never leave your team.", "where": "p in card 2, .card" },
+    { "key": "title-3", "label": "Feature 3 title (has the counter)", "default": "Live pulse", "where": "h3 in card 3, .card" },
+    { "key": "counter", "label": "Counter end value (a whole number)", "default": "12480", "where": "#count, the data-to attribute" },
+    { "key": "line-3", "label": "Feature 3 text after the counter", "default": "events a second, tracked live", "where": "#count-line" },
+    { "key": "title-4", "label": "Feature 4 title", "default": "Auto flows", "where": "h3 in card 4, .card" },
+    { "key": "line-4", "label": "Feature 4 line", "default": "Turn a chore into a one click flow.", "where": "p in card 4, .card" },
+    { "key": "title-5", "label": "Feature 5 title", "default": "Shared spaces", "where": "h3 in card 5, .card" },
+    { "key": "line-5", "label": "Feature 5 line", "default": "Invite a team and ship together.", "where": "p in card 5, .card" },
+    { "key": "hero-1", "label": "Hero line, first part", "default": "Everything in", "where": "#hero-a" },
+    { "key": "hero-2", "label": "Hero word (its letters rise on a wave)", "default": "orbit.", "where": "#hero-b" },
+    { "key": "tone-1", "label": "Palette tone 1", "default": "#5b3df5", "where": ":root --tone-1" },
+    { "key": "tone-2", "label": "Palette tone 2", "default": "#ffcb2e", "where": ":root --tone-2" },
+    { "key": "tone-3", "label": "Palette tone 3", "default": "#ff6a4a", "where": ":root --tone-3" },
+    { "key": "tone-4", "label": "Palette tone 4", "default": "#0e1b3d", "where": ":root --tone-4" }
+  ],
+  "tags": ["product", "features", "cards", "3d", "colour cuts"]
+}

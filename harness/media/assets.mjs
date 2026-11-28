@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // `vawe check assets`: free images and sounds from the web for a film, with the licence kept.
-//   node harness/media/assets.mjs --search "<words>" [--kind image|audio] [--n 8]       list hits (CC0, public domain, CC BY only)
+//   node harness/media/assets.mjs --search "<words>" [--kind image|audio] [--n 8] [--source wikimedia]       list hits (a source such as wikimedia gives full-size files, others often stop at 1024 px) (CC0, public domain, CC BY only)
 //   node harness/media/assets.mjs --get <id> --film films/<name> [--kind image|audio] [--query "<words>"]   download into films/<name>/assets/web/, add a manifest row and CREDITS.md
 //   node harness/media/assets.mjs <page.html>                                           audit: files the page uses, unlisted, missing, unused, credit due
 // Source: Openverse (no key). Exit 2 on a wrong argument, 1 when a network step fails.
 import fs from 'node:fs';
 import path from 'node:path';
-import { searchUrl, itemUrl, hitOf, hitsOf, hitLine, safeUrl, fileName, manifestRow, mergeManifest, creditsMarkdown, auditPage, MANIFEST, ASSET_DIR, MAX_BYTES } from '../lib/web-assets.mjs';
+import { imageSize, sizeNote, searchUrl, itemUrl, hitOf, hitsOf, hitLine, safeUrl, fileName, manifestRow, mergeManifest, creditsMarkdown, auditPage, MANIFEST, ASSET_DIR, MAX_BYTES } from '../lib/web-assets.mjs';
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
 const die = (m, code = 1) => { console.error(`vawe check assets: ${m}`); process.exit(code); };
@@ -19,16 +19,26 @@ async function getJson(url) {
 }
 
 async function search() {
-  const hits = hitsOf(await getJson(searchUrl(kind, arg('--search'), Number(arg('--n') ?? 8))));
+  const hits = hitsOf(await getJson(searchUrl(kind, arg('--search'), Number(arg('--n') ?? 8), arg('--source') ?? '')));
   if (!hits.length) die(`no free ${kind} for "${arg('--search')}"; try other words`);
   console.log(hits.map(hitLine).join('\n'));
   console.log(`next: node harness/media/assets.mjs --get <id> --kind ${kind} --film films/<name>`);
 }
 
+// Wikimedia answers 429 to a quick run of downloads; wait as long as it asks (or 5, 15 s) and try again.
+async function download(url) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(url, { headers: { 'User-Agent': 'vawe-assets' }, signal: AbortSignal.timeout(120000) });
+    if (res.status !== 429 || attempt === 3) return res;
+    const asked = Number(res.headers.get('retry-after'));
+    await new Promise((r) => setTimeout(r, (asked > 0 && asked <= 60 ? asked : attempt * 5 + (attempt - 1) * 5) * 1000));
+  }
+}
+
 async function get() {
   const film = arg('--film') ?? die('--get needs --film films/<name>', 2);
   const hit = hitOf(await getJson(itemUrl(kind, arg('--get')))) ?? die('that item is not CC0, public domain or CC BY');
-  const res = await fetch(safeUrl(hit.url), { headers: { 'User-Agent': 'vawe-assets' }, signal: AbortSignal.timeout(120000) });
+  const res = await download(safeUrl(hit.url));
   if (!res.ok) die(`download answered ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > MAX_BYTES) die(`file is ${(buf.length / 1048576).toFixed(0)} MB, over the ${MAX_BYTES / 1048576} MB limit`);
@@ -42,6 +52,8 @@ async function get() {
   fs.writeFileSync(manifestPath, `${JSON.stringify(merged, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, 'CREDITS.md'), creditsMarkdown(merged));
   console.log(`${path.join(film, ASSET_DIR, file)}  ${hit.license.toUpperCase()}  "${hit.title}" by ${hit.creator}\nuse it in the page as assets/web/${file}`);
+  const note = kind === 'image' ? sizeNote(hit, imageSize(buf)) : null;
+  if (note) console.log(`~ ${note}`);
 }
 
 function audit(page) {

@@ -10,6 +10,7 @@ test('kindOfFile reads the extension, any case', () => {
   assert.equal(kindOfFile('a/b.PNG'), 'image');
   assert.equal(kindOfFile('shot.jpeg'), 'image');
   assert.equal(kindOfFile('a.webp'), 'image');
+  assert.equal(kindOfFile('logo.SVG'), 'image');
   assert.equal(kindOfFile('take.MOV'), 'video');
   assert.equal(kindOfFile('notes.txt'), null);
   assert.equal(kindOfFile('png'), null);
@@ -74,7 +75,7 @@ test('a template with no slots says so', () => {
 });
 
 test('a wrong kind says what the slot takes and what it got', () => {
-  assert.throws(() => planSlots(card, [{ key: 'screen-1', path: 'take.mp4' }]), /slot screen-1 takes an image \(png, jpg, jpeg, webp\), but take\.mp4 is a video/);
+  assert.throws(() => planSlots(card, [{ key: 'screen-1', path: 'take.mp4' }]), /slot screen-1 takes an image \(png, jpg, jpeg, webp, svg\), but take\.mp4 is a video/);
   assert.throws(() => planSlots(card, [{ key: 'clip-1', path: 'shot.png' }]), /slot clip-1 takes a video .*but shot\.png is an image/);
   assert.throws(() => planSlots(card, [{ key: 'clip-1', path: 'notes.txt' }]), /notes\.txt is not a file type vawe reads/);
 });

@@ -136,6 +136,9 @@ do not count, and nor does one reason copied to 3 or more waivers. The draft lis
 4. A layout in fixed pixels for 16:9. Use `--vw`/`--vh`, container units and `[data-aspect]` selectors, then draft `--aspect 9:16` once before the final.
 5. `fill: both` (or `backwards`) on an animation with a delay shows its first keyframe from frame 0; use `forwards` unless it should sit there before it starts.
 6. A capture scaled below 0.6 loses its type: crop instead.
+7. A hidden world still runs its animations from t=0. Every `delay` in a later world is its own start plus the world's start.
+8. A `visibility` keyframe with an offset above 1 throws "Offsets must be monotonically non-decreasing" and does not name the element. Look for the one you wrote with `offset: 1.0x`.
+9. Small text that is the subject (a copied product UI) goes in a `data-ui` element (floor 3% cap height; `data-chrome` 2.5%). Without it the 6% rule flags every line.
 
 ## Where to look
 

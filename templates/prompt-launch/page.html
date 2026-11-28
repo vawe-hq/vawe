@@ -1,0 +1,250 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="8">
+<meta name="aspect" content="16:9">
+<meta name="message" content="type a prompt and Halo builds it">
+<meta name="spectacle" content="6.3">
+<title>Prompt launch</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/InterVariable.woff2") format("woff2"); }
+  @font-face { font-family: "Geist Mono"; font-weight: 100 900; src: url("assets/GeistMono.woff2") format("woff2"); }
+  :root {
+    --u: calc(var(--vh) / 100);
+    --grad-a: #fda26a; --grad-b: #c9a6f2;
+    --ink: #17120f; --muted: #7d726b; --surface: #fffdfb; --line: rgb(40 20 10 / 0.07);
+    --sans: "Inter", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+    --sh-lo: 0 calc(var(--u) * 0.15) calc(var(--u) * 0.4) rgb(90 40 10 / 0.08);
+    --sh-mid: 0 calc(var(--u) * 0.8) calc(var(--u) * 2) rgb(90 40 10 / 0.1);
+    --sh-hi: 0 calc(var(--u) * 3) calc(var(--u) * 8) rgb(90 40 10 / 0.14);
+    --shadow: 0 0 0 1px var(--line), var(--sh-lo), var(--sh-mid), var(--sh-hi);
+    --t-big: calc(var(--u) * 4.6); --t-mid: calc(var(--u) * 4); --t-small: calc(var(--u) * 4.2);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fcd9c4; font-family: var(--sans); color: var(--ink); }
+  #mesh { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(calc(var(--u) * 1.2)); scale: 1.04; }
+  .grain { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(80 30 10 / 0.1)); pointer-events: none; }
+  [data-world] { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+  .cam { position: absolute; inset: 0; transform-origin: calc(var(--u) * 138.9) calc(var(--u) * 50); }
+
+  .bar { position: absolute; left: calc(var(--u) * 33.9); top: calc(var(--u) * 43); width: calc(var(--u) * 112); height: calc(var(--u) * 14); border-radius: calc(var(--u) * 4.2); background: var(--surface); box-shadow: var(--shadow); display: flex; align-items: center; }
+  .bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgb(255 255 255 / 0.9), transparent 40%); pointer-events: none; opacity: 0.5; }
+  .plus { position: relative; margin-left: calc(var(--u) * 3.2); width: calc(var(--u) * 3.4); height: calc(var(--u) * 3.4); flex: none; stroke: #9b8f87; }
+  .field { position: relative; margin-left: calc(var(--u) * 2.4); flex: 1; font-size: var(--t-big); font-weight: 500; letter-spacing: -0.012em; white-space: nowrap; display: flex; align-items: center; }
+  .caret { display: inline-block; width: calc(var(--u) * 0.28); height: calc(var(--u) * 5.4); margin-left: calc(var(--u) * 0.3); background: var(--ink); border-radius: 1px; }
+  .ph { position: absolute; left: 0; color: #b4a8a0; }
+  .send { position: absolute; right: calc(var(--u) * 2.2); top: calc(var(--u) * 2.2); width: calc(var(--u) * 9.6); height: calc(var(--u) * 9.6); border-radius: 50%; background: #17120f; box-shadow: 0 calc(var(--u) * 0.5) calc(var(--u) * 1.2) rgb(20 10 5 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.18); display: grid; place-items: center; }
+  .send svg { width: 52%; height: 52%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .ring { position: absolute; right: calc(var(--u) * 2.2); top: calc(var(--u) * 2.2); width: calc(var(--u) * 9.6); height: calc(var(--u) * 9.6); border-radius: 50%; box-shadow: 0 0 0 calc(var(--u) * 0.25) rgb(23 18 15 / 0.5); opacity: 0; }
+  .cursor { position: absolute; left: 0; top: 0; width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); filter: drop-shadow(0 calc(var(--u) * 0.3) calc(var(--u) * 0.5) rgb(0 0 0 / 0.35)); }
+  .hint { position: absolute; left: calc(var(--u) * 33.9); top: calc(var(--u) * 61); width: calc(var(--u) * 112); text-align: center; font-size: var(--t-small); color: rgb(60 30 15 / 0.55); font-weight: 500; }
+
+  .panel { position: absolute; left: calc(var(--u) * 28.9); top: calc(var(--u) * 7); width: calc(var(--u) * 120); height: calc(var(--u) * 86); border-radius: calc(var(--u) * 2.6); background: var(--surface); box-shadow: var(--shadow); overflow: hidden; }
+  .chiprow { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 4); }
+  .chip { display: inline-block; max-width: calc(var(--u) * 90); padding: calc(var(--u) * 1.5) calc(var(--u) * 3); border-radius: calc(var(--u) * 2.6) calc(var(--u) * 2.6) calc(var(--u) * 0.7) calc(var(--u) * 2.6); background: #17120f; color: #fff; font-size: var(--t-mid); font-weight: 500; letter-spacing: -0.01em; box-shadow: var(--sh-lo), var(--sh-mid); }
+  .agent { position: absolute; left: calc(var(--u) * 4); top: calc(var(--u) * 15); display: flex; align-items: center; gap: calc(var(--u) * 1.4); font-size: var(--t-big); font-weight: 650; letter-spacing: -0.015em; }
+  .logo { width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); border-radius: 50%; background: conic-gradient(from 20deg, var(--grad-a), var(--grad-b), var(--grad-a)); box-shadow: var(--sh-lo), var(--sh-mid); position: relative; }
+  .logo::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: #fff; }
+  .think { position: absolute; left: calc(var(--u) * 4); top: calc(var(--u) * 25); font-size: var(--t-mid); color: var(--muted); font-weight: 500; }
+  .steps { position: absolute; left: calc(var(--u) * 4); top: calc(var(--u) * 31.5); font-size: var(--t-mid); font-weight: 500; }
+  .step { display: flex; align-items: center; gap: calc(var(--u) * 1.4); height: calc(var(--u) * 5.6); }
+  .dot { position: relative; width: calc(var(--u) * 3); height: calc(var(--u) * 3); flex: none; }
+  .dot svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .spin { stroke: var(--ink); stroke-width: 2.6; }
+  .tick { stroke: #2b9a5b; stroke-width: 3; }
+  .card { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: calc(var(--u) * 46); height: calc(var(--u) * 38); border-radius: calc(var(--u) * 1.8); background: #fbf7f3; box-shadow: 0 0 0 1px var(--line), var(--sh-lo), var(--sh-mid); overflow: hidden; }
+    .cardhead { display: flex; justify-content: space-between; align-items: center; padding: calc(var(--u) * 2.2) calc(var(--u) * 3) calc(var(--u) * 1.6); font-family: var(--mono); font-size: var(--t-small); color: var(--muted); border-bottom: 1px solid var(--line); }
+  .cardhead b { color: var(--ink); font-weight: 600; }
+  .cardhead .add { color: #2b9a5b; }
+  .code { padding: calc(var(--u) * 1.6) calc(var(--u) * 3); font-family: var(--mono); font-size: var(--t-small); color: #3b302a; }
+  .code div { height: calc(var(--u) * 6); line-height: calc(var(--u) * 6); white-space: pre; }
+  .code .ln { display: inline-block; width: calc(var(--u) * 4.6); color: #7d716a; }
+  .sweep { position: absolute; top: 0; bottom: 0; width: calc(var(--u) * 24); left: 0; background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.8), transparent); opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="mesh" width="384" height="216"></canvas>
+<div class="grain"></div>
+
+<section id="w1" data-world="type" data-key="1.6">
+  <div class="cam" id="cam1">
+    <div class="bar" data-ui>
+      <svg class="plus" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>
+      <div class="field"><span class="ph" id="ph">Ask Halo to make anything</span><span id="typed"></span><i class="caret" id="caret"></i></div>
+      <div class="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div>
+    </div>
+    <div class="hint" data-ui id="hint">Halo can build, write and ship</div>
+  </div>
+</section>
+
+<section id="w2" data-world="send" data-key="3.4">
+  <div class="cam" id="cam2">
+    <div class="bar" data-ui>
+      <svg class="plus" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>
+      <div class="field"><span id="typed2"></span></div>
+      <div class="ring" id="ring"></div>
+      <div class="send" id="send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div>
+    </div>
+    <svg class="cursor" id="cursor" viewBox="0 0 90 90" fill="#fff" stroke="#17120f" stroke-width="5" stroke-linejoin="round"><path d="M10 6 L10 62 L26 48 L36 72 L48 66 L38 44 L60 42 Z"/></svg>
+  </div>
+</section>
+
+<section id="w3" data-world="agent" data-key="6.3">
+  <div class="cam" id="cam3" style="transform-origin: 50% 50%">
+    <div class="panel" data-ui id="panel">
+      <div class="chiprow"><span class="chip" id="chip">Make a launch video for my app</span></div>
+      <div class="agent" id="agent"><i class="logo"></i><span id="agentname">Halo Agent</span></div>
+      <div class="think" id="think">Thinking it through</div>
+      <div class="steps">
+        <div class="step" id="s1"><span class="dot"><svg viewBox="0 0 24 24" class="spin-wrap"><circle cx="12" cy="12" r="9" class="spin" stroke-dasharray="40 100" id="sp1"/></svg><svg viewBox="0 0 24 24" class="tickwrap" id="tk1"><path d="M5 12.5l4.5 4.5L19 7.5" class="tick"/></svg></span><span id="b1">Reading your brand and screens</span></div>
+        <div class="step" id="s2"><span class="dot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" class="spin" stroke-dasharray="40 100" id="sp2"/></svg><svg viewBox="0 0 24 24" id="tk2"><path d="M5 12.5l4.5 4.5L19 7.5" class="tick"/></svg></span><span id="b2">Building the camera and scenes</span></div>
+      </div>
+      <div class="card" id="card">
+        <div class="cardhead"><b id="rtitle">launch.js</b><span id="rcount">4 lines <span class="add">+4</span></span></div>
+        <div class="code">
+          <div><span class="ln">1</span><span class="cl" id="c1">const film = halo.film({ length: 8 });</span></div>
+          <div><span class="ln">2</span><span class="cl" id="c2">film.scene("hero").push("the app");</span></div>
+          <div><span class="ln">3</span><span class="cl" id="c3">film.music("warm", { fade: 1 });</span></div>
+          <div><span class="ln">4</span><span class="cl" id="c4">film.render("launch.mp4");</span></div>
+        </div>
+        <div class="sweep" id="sweep"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="application/json" id="authoring">{"allow": ["world-held@0-8", "text-breathing", "spectacle-weak", "anticipation", "static-window@7-8"], "_why": {"world-held@0-8": "world agent holds a product screen 4 s while rows stagger in and the code types", "text-breathing": "world agent shows text 100% of 4.0 s: tried an icon-only panel and kept the words because the product is a text prompt", "spectacle-weak": "the result card lands at 6.3 s with a light sweep over 0.6 s: tried a larger card and kept the sweep because the card is the answer", "anticipation": "world agent lands the card at 6.3 s over 0.64 s with no wind-up: tried a dip and kept none because the ticks at 5.9 s lead into it", "static-window@7-8": "world agent at 7 s: the finished card holds for the last second as the product does while the logo ring turns"}}</script>
+
+<script type="module">
+import '../../core/engine/page-api.js';
+import { springLinear, springDuration } from '../../core/motion/springs.js';
+import { EASE } from '../../core/motion/presets.js';
+const q = (s) => document.querySelector(s);
+const U = 'var(--u)';
+const land = EASE.land, launch = EASE.launch, glide = EASE.glide;
+
+// the world windows in ms: each fades in with the move before it, so a cut is always hidden by blur
+const W = [[0, 2600], [2480, 4150], [3980, 8000]];
+['w1', 'w2', 'w3'].forEach((id, i) => {
+  const [a, b] = W[i];
+  q('#' + id).animate([{ opacity: i ? 0 : 1 }, { opacity: 1, offset: 0.001 }, { opacity: 1, offset: 0.999 }, { opacity: 0 }], { duration: b - a, delay: a, fill: 'both' });
+});
+
+// shot 1: the prompt types, the camera pushes to the send button and blurs as it speeds up
+const PROMPT = 'Make a launch video for my app';
+const TYPE_AT = 450, CPS = 20;
+const typed = q('#typed'), typed2 = q('#typed2'), ph = q('#ph'), caret = q('#caret');
+typed2.textContent = PROMPT;
+const PUSH_AT = 1950, PUSH_MS = 650;
+q('#cam1').animate([
+  { translate: '0 0', scale: 1, filter: 'blur(0)', easing: glide },
+  { translate: `calc(${U} * -4) 0`, scale: 1.05, filter: 'blur(0)', offset: PUSH_AT / 2600, easing: 'cubic-bezier(0.6, 0, 0.2, 1)' },
+  { translate: `calc(${U} * -50) 0`, scale: 5, filter: `blur(calc(${U} * 1.6))` },
+], { duration: 2600, easing: 'linear', fill: 'both' });
+q('#hint').animate([{ opacity: 0, translate: `0 calc(${U} * 1.5)` }, { opacity: 1, translate: '0 0' }], { duration: 600, delay: 900, easing: land, fill: 'both' });
+q('#hint').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 1750, easing: launch, fill: 'forwards' });
+q('#w1 .bar').animate([{ scale: 0.95, translate: `0 calc(${U} * 2)` }, { scale: 1, translate: '0 0' }], { duration: 650, easing: land, fill: 'both' });
+
+// shot 2: zoomed on the button; blur eases out, the cursor arrives, the press springs
+q('#cam2').animate([
+  { translate: `calc(${U} * -50) 0`, scale: 5, filter: `blur(calc(${U} * 1.6))`, easing: land },
+  { translate: `calc(${U} * -50) 0`, scale: 5.1, filter: 'blur(0)', offset: 0.25, easing: glide },
+  { translate: `calc(${U} * -50) 0`, scale: 5.4, filter: 'blur(0)', offset: 0.62, easing: 'cubic-bezier(0.6, 0, 0.9, 0.4)' },
+  { translate: `calc(${U} * -50) 0`, scale: 8, filter: `blur(calc(${U} * 2.4))` },
+], { duration: 1670, delay: 2480, easing: 'linear', fill: 'both' });
+const CLICK = 3350;
+const SK = 520, SD = 15;
+q('#send').animate([{ scale: 1 }, { scale: 0.8, offset: 0.2 }, { scale: 1 }], { duration: springDuration(SK, SD) * 1000 + 160, delay: CLICK, easing: springLinear(SK, SD), fill: 'both' });
+q('#ring').animate([{ opacity: 0.9, scale: 1 }, { opacity: 0, scale: 2.2 }], { duration: 560, delay: CLICK, easing: launch, fill: 'both' });
+q('#cursor').animate([
+  { translate: `calc(${U} * 160) calc(${U} * 70)`, opacity: 0 },
+  { opacity: 1, offset: 0.2 },
+  { translate: `calc(${U} * 138.9) calc(${U} * 52)`, opacity: 1 },
+], { duration: 800, delay: 2560, easing: glide, fill: 'both' });
+q('#cursor').animate([{ scale: 1 }, { scale: 0.85 }, { scale: 1 }], { duration: 260, delay: CLICK - 40, fill: 'both' });
+q('#cursor').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 3600, fill: 'forwards' });
+
+// shot 3: the agent panel arrives out of the push, rows stagger in, the code types
+const A3 = 3980;
+q('#cam3').animate([
+  { scale: 1.1, filter: `blur(calc(${U} * 1.8))`, opacity: 0.6, easing: land },
+  { scale: 1.03, filter: 'blur(0)', opacity: 1, offset: 0.14, easing: glide },
+  { scale: 1.0 },
+], { duration: 4020, delay: A3, easing: 'linear', fill: 'both' });
+const rise = (el, at, ms = 520, dy = 2.4, blur = 0.5) => el.animate([
+  { opacity: 0, translate: `0 calc(${U} * ${dy})`, filter: `blur(calc(${U} * ${blur}))` },
+  { opacity: 1, translate: '0 0', filter: 'blur(0)' },
+], { duration: ms, delay: at, easing: land, fill: 'both' });
+rise(q('#panel'), 4060, 700, 3, 0);
+rise(q('#chip'), 4260);
+rise(q('#agent'), 4620);
+rise(q('#think'), 4880);
+rise(q('#s1'), 5160);
+rise(q('#s2'), 5480);
+
+// spinners turn as a pure function of time; each becomes a tick, then the result card lands
+const sp = [q('#sp1'), q('#sp2')], tk = [q('#tk1'), q('#tk2')];
+const T = { done1: 5880, done2: 6180 };
+tk.forEach((el, i) => el.animate([{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1 }], { duration: 360, delay: i ? T.done2 : T.done1, easing: EASE.pop, fill: 'both' }));
+sp.forEach((el, i) => el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: i ? T.done2 : T.done1, fill: 'forwards' }));
+const thinkEl = q('#think');
+const CARD_AT = 6300;
+thinkEl.animate([{ opacity: 1 }, { opacity: 0.45 }], { duration: 400, delay: CARD_AT, easing: land, fill: 'forwards' });
+const card = q('#card');
+card.animate([
+  { opacity: 0, translate: `0 calc(${U} * 5)`, scale: 0.96, filter: `blur(calc(${U} * 1.2))` },
+  { opacity: 1, translate: `0 calc(${U} * -0.5)`, scale: 1.01, filter: 'blur(0)', offset: 0.7 },
+  { opacity: 1, translate: '0 0', scale: 1 },
+], { duration: 640, delay: CARD_AT, easing: land, fill: 'both' });
+q('#sweep').animate([{ opacity: 0.9, translate: `calc(${U} * -26) 0` }, { opacity: 0.9, translate: `calc(${U} * 104) 0` }], { duration: 760, delay: CARD_AT + 180, easing: glide, fill: 'both' });
+q('#sweep').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: CARD_AT + 960, fill: 'forwards' });
+q('#agent .logo').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 4000, delay: A3, easing: glide, fill: 'both' });
+// the result code types in, line after line, on the clock
+const LINES = ['c1', 'c2', 'c3', 'c4'].map((id, i) => ({ el: q('#' + id), full: q('#' + id).textContent, at: 6500 + i * 250 }));
+const CODE_CPS = 70;
+const mono = (text, n) => text.slice(0, n);
+LINES.forEach((l) => { l.el.textContent = ''; });
+const phs = ph;
+vawe.onFrame((s) => {
+  const ms = s * 1000;
+  const n = Math.max(0, Math.min(PROMPT.length, Math.floor((ms - TYPE_AT) / 1000 * CPS)));
+  typed.textContent = PROMPT.slice(0, n);
+  phs.style.visibility = n === 0 ? 'visible' : 'hidden';
+  caret.style.visibility = Math.floor(ms / 530) % 2 === 0 || n < PROMPT.length ? 'visible' : 'hidden';
+  LINES.forEach((l) => { l.el.textContent = mono(l.full, Math.max(0, Math.floor((ms - l.at) / 1000 * CODE_CPS))); });
+});
+
+// the mesh gradient: soft blobs on a low-res canvas, a pure function of t; the colours slide from shot one to shot two
+const cv = q('#mesh'), ctx = cv.getContext('2d');
+const hex = (c) => { const v = c.trim().replace('#', ''); return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)); };
+const root = getComputedStyle(document.documentElement);
+const CA = hex(root.getPropertyValue('--grad-a')), CB = hex(root.getPropertyValue('--grad-b'));
+const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+const lighten = (c, k) => mix(c, [255, 244, 236], k);
+const smooth = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+const BLOBS = [[0.2, 0.3, 0.55, 0.0, 1.0], [0.8, 0.25, 0.5, 1.6, 0.9], [0.65, 0.8, 0.55, 3.1, 1.1], [0.3, 0.85, 0.45, 4.4, 0.8], [0.5, 0.5, 0.4, 5.6, 0.7]];
+function paint(s) {
+  const w = cv.width, h = cv.height;
+  const shift = smooth((s - 3.2) / 1.2);
+  const a = mix(CA, CB, shift * 0.65), b = mix(CB, CA, shift * 0.65);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = `rgb(${lighten(mix(a, b, 0.5), 0.62)})`;
+  ctx.fillRect(0, 0, w, h);
+  BLOBS.forEach(([x, y, r, ph0, sp], i) => {
+    const ang = s * 0.55 * sp + ph0;
+    const cx = (x + 0.14 * Math.cos(ang) + 0.05 * Math.sin(ang * 2.1)) * w;
+    const cy = (y + 0.16 * Math.sin(ang * 0.9 + 1) + 0.04 * Math.cos(ang * 1.7)) * h;
+    const col = i % 2 ? b : a;
+    const soft = i === 4 ? lighten(col, 0.55) : lighten(col, 0.08 * i);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * h * 1.1);
+    g.addColorStop(0, `rgba(${soft},0.95)`);
+    g.addColorStop(1, `rgba(${soft},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+}
+vawe.onFrame((s) => { if (!vawe.layoutSeek) paint(s); });
+paint(0);
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 import path from 'node:path';
 import os from 'node:os';
 
-export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp'];
+export const IMAGE_EXT = ['png', 'jpg', 'jpeg', 'webp', 'svg'];
 export const VIDEO_EXT = ['mp4', 'mov', 'm4v', 'webm', 'mkv'];
 const KINDS = ['image', 'video'];
 const SIZE = /^([1-9]\d{1,4})x([1-9]\d{1,4})$/;

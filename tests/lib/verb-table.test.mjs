@@ -1,5 +1,6 @@
 import test from 'node:test';
 import fs from 'node:fs';
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import path from 'node:path';
@@ -104,11 +105,22 @@ test('sound --sfx and --lab take the place of sfx and sound-lab', () => {
   assert.equal(verb('sound').build({}, [])[0].script, 'harness/dev/list-assets.mjs');
 });
 
+test('see --spec takes a ref id and measures that ref video', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refs-'));
+  fs.writeFileSync(path.join(dir, 'abc.mp4'), '');
+  process.env.VAWE_REFS_DIR = dir;
+  try {
+    const [spec] = verb('see').build({ spec: true, 'no-ocr': true }, ['abc']);
+    assert.equal(spec.args[0], path.join(dir, 'abc.mp4'));
+    assert.throws(() => verb('see').build({ spec: true }, ['nope']), /ref-id/);
+  } finally { delete process.env.VAWE_REFS_DIR; }
+});
+
 test('see --spec and --sync-brief take the place of spec and spec-sync', () => {
   const [spec] = verb('see').build({ spec: true, fast: true, 'no-ocr': true }, ['ref.mp4']);
   assert.equal(spec.script, 'harness/media/ref-spec.mjs');
   assert.deepEqual(spec.args, ['ref.mp4', '--fast']);
-  assert.throws(() => verb('see').build({ spec: true }, ['p.html']), /measures a reference mp4/);
+  assert.throws(() => verb('see').build({ spec: true }, ['p.html']), /measures a reference/);
   assert.throws(() => verb('see').build({ fast: true }, ['ref.mp4']), /--fast needs --spec/);
   const [sync] = verb('see').build({ 'sync-brief': true }, ['p.html']);
   assert.deepEqual([sync.script, sync.args], ['harness/media/spec-sync.mjs', ['p.html']]);

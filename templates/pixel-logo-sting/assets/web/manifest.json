@@ -1,0 +1,28 @@
+[
+  {
+    "file": "free-desert-photo-93cd1a.webp",
+    "sha256": "311512c622340e2446db6e344240d32a73956754a16ac05901dbab7e70b8ac41",
+    "bytes": 515592,
+    "query": "free desert photo",
+    "id": "93cd1a3d-81cc-450a-b95f-d0f26f254a0d",
+    "title": "Free desert photo",
+    "creator": "unknown",
+    "license": "cc0",
+    "licenseVersion": "1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.rawpixel.com/image/5907514/photo-image-public-domain-nature-patterns"
+  },
+  {
+    "file": "free-snow-ice-crystals-closeup-208372.webp",
+    "sha256": "863c5c27faaf3a138c62dd0887849a4e27abaf122de34c7cf0cd9db881580996",
+    "bytes": 328054,
+    "query": "ice crystals closeup",
+    "id": "208372fb-1727-484a-9c97-90ea9a7b1cf6",
+    "title": "Free snow ice crystals closeup",
+    "creator": "unknown",
+    "license": "cc0",
+    "licenseVersion": "1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.rawpixel.com/image/5904289/photo-image-public-domain-ice-snow"
+  }
+]

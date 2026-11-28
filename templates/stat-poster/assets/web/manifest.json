@@ -1,0 +1,28 @@
+[
+  {
+    "file": "mount-rainier-national-park-hcp--4ca974.jpg",
+    "sha256": "e05f8c090c6e48c956dd0821f0ab1863c228b82bc22b1bd08f0a3329c50f00df",
+    "bytes": 9550900,
+    "query": "mount rainier",
+    "id": "4ca97491-0a97-485a-b2ec-d601c00da88a",
+    "title": "Mount Rainier National Park - HCP - October 17, 2022 - 01 - Mazama Ridge Trail",
+    "creator": "Vulturesong",
+    "license": "cc0",
+    "licenseVersion": "1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en/",
+    "source": "https://commons.wikimedia.org/w/index.php?curid=164781444"
+  },
+  {
+    "file": "snowy-mountain-landscape-sunrise-a2b274.webp",
+    "sha256": "1b5d0a432af63aaf0bd3051e583bfa94214afdd540d645e1fbcd2b3423d4ba1f",
+    "bytes": 310152,
+    "query": "mountain landscape sunrise",
+    "id": "a2b27420-f870-4014-a17d-ff4215156ec7",
+    "title": "Snowy mountain landscape sunrise",
+    "creator": "unknown",
+    "license": "cc0",
+    "licenseVersion": "1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.rawpixel.com/image/3288540/free-photo-image-cc0-creative-commons"
+  }
+]

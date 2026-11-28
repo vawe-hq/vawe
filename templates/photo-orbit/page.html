@@ -1,0 +1,134 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<meta name="aspect" content="16:9">
+<meta name="message" content="carry the day">
+<meta name="spectacle" content="3.9">
+<meta name="signature" content="band=gravity; ease=land; stagger=0.12; seam=none; palette=chalk navy cobalt; thread=orbit">
+<title>Photo orbit</title>
+<!-- A photo showreel: five portrait cards turn on a ring that faces the viewer, three rows of headline behind, one card swings to the front and holds.
+  Swap the pictures in the five .card img tags (4:5, 560x700), the words in the three .t spans and the .cap spans, the accent in --key. -->
+<style>
+  @font-face { font-family: "Inter"; src: url("assets/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+  :root { --ground: #e9e8e4; --ink: #14203a; --key: #1f4fd8; --warm: #f3d9c4; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  #stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: var(--ground); font-family: "Inter", sans-serif; color: var(--ink); }
+  .world { position: absolute; inset: 0; isolation: isolate; }
+  .ground { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(180deg, #efeeea 0%, #e3e2de 100%); }
+  .ground i { position: absolute; border-radius: 50%; filter: blur(calc(var(--vh) * 0.09)); will-change: translate; }
+  .g1 { width: calc(var(--vh) * 1.2); height: calc(var(--vh) * 1.2); left: 52%; top: -50%; background: #ffffff; opacity: 0.8; }
+  .g2 { width: calc(var(--vh) * 1.1); height: calc(var(--vh) * 0.9); left: -10%; top: 62%; background: var(--key); opacity: 0.1; }
+  .g3 { width: calc(var(--vh) * 0.9); height: calc(var(--vh) * 0.9); left: 76%; top: 58%; background: var(--warm); opacity: 0.9; }
+  .words { position: absolute; inset: 0; display: grid; align-content: center; }
+  .words b { display: flex; width: max-content; white-space: nowrap; font-weight: 900; font-size: calc(var(--vh) * 0.27); line-height: 0.86; letter-spacing: -0.045em; text-transform: uppercase; color: var(--ink); will-change: translate; }
+  .words b span { padding-right: 0.32em; }
+  .words b.o { color: transparent; -webkit-text-stroke: calc(var(--vh) * 0.004) var(--ink); }
+  .words b.k { color: var(--key); }
+  #scene { position: absolute; inset: 0; perspective: calc(var(--vh) * 2.2); }
+  #tilt { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+  .slot { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+  .card { position: absolute; width: calc(var(--vh) * 0.42); height: calc(var(--vh) * 0.525); left: calc(var(--vh) * -0.21); top: calc(var(--vh) * -0.2625); }
+  .face { position: absolute; inset: 0; border-radius: calc(var(--vh) * 0.012); overflow: hidden; background: #cfd2d8; box-shadow: 0 calc(var(--vh) * 0.03) calc(var(--vh) * 0.06) rgba(20, 32, 58, 0.35); }
+  .face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .face i { position: absolute; left: calc(var(--vh) * 0.016); bottom: calc(var(--vh) * 0.014); font-style: normal; font-weight: 800; font-size: calc(var(--vh) * 0.036); letter-spacing: 0.02em; color: #fff; text-shadow: 0 0 calc(var(--vh) * 0.012) rgba(0, 0, 0, 0.5); }
+  .rf { position: absolute; left: 0; width: 100%; top: calc(100% + var(--vh) * 0.012); height: 34%; overflow: hidden; transform: scaleY(-1); border-radius: calc(var(--vh) * 0.012); -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.4), transparent 85%); mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.4), transparent 85%); }
+  .rf img { position: absolute; left: 0; bottom: 0; width: 100%; height: 294%; object-fit: cover; display: block; }
+  .caption { position: absolute; left: calc(var(--vw) * 0.055); right: calc(var(--vw) * 0.055); bottom: calc(var(--vh) * 0.045); display: flex; justify-content: space-between; font-weight: 700; font-size: calc(var(--vh) * 0.046); letter-spacing: 0.05em; text-transform: uppercase; }
+  .caption span { display: block; will-change: translate; }
+  .caption span:nth-child(2) { color: var(--key); }
+  svg.defs { position: absolute; width: 0; height: 0; }
+</style>
+<script type="module">
+import { easeFn } from '../../core/motion/presets.js';
+const $ = (s) => document.querySelector(s);
+const land = easeFn('land'), glide = easeFn('glide');
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const N = 5, STEP = 360 / N, HERO = 3;
+const TURN_AT = 0.35, TURN_FOR = 3.5, HERO_AT = 3.9;
+const slots = [...document.querySelectorAll('.slot')];
+const blurs = [...document.querySelectorAll('feGaussianBlur')];
+const rows = [...document.querySelectorAll('.words b')];
+const caps = [...document.querySelectorAll('.caption span')];
+const blobs = [...document.querySelectorAll('.ground i')];
+const wrap = (a) => ((a % 360) + 540) % 360 - 180;
+const spin = (t) => -glide(clamp((t - TURN_AT) / TURN_FOR)) * (360 + HERO * STEP);
+
+rows.forEach((b) => {
+  const t = b.querySelector('.t');
+  for (let k = 0; k < 6; k++) { const c = t.cloneNode(true); c.removeAttribute('class'); c.setAttribute('aria-hidden', 'true'); b.appendChild(c); }
+});
+
+function draw(t) {
+  const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh'));
+  const RX = vh * 0.68, RZ = vh * 0.3;
+  const heroK = land(clamp((t - HERO_AT) / 0.8));
+  const sp = spin(t);
+  const omega = Math.abs(spin(t + 0.02) - spin(t - 0.02)) / 0.04 * Math.PI / 180;
+  const drift = Math.sin(t * 0.7);
+  $('#tilt').style.transform = `translateZ(${(t * 0.02 + heroK * 0.02) * vh}px) rotateX(${-6 + 1.4 * drift}deg) rotateY(${1.6 * Math.sin(t * 0.5 + 1)}deg)`;
+  $('#scene').style.perspectiveOrigin = `${50 + 2 * Math.sin(t * 0.45)}% ${46 + 1.5 * Math.cos(t * 0.6)}%`;
+  slots.forEach((s, i) => {
+    const a = i * STEP + sp;
+    const w = wrap(a), rad = a * Math.PI / 180;
+    const inT = land(clamp((t - 0.1 - i * 0.12) / 0.9));
+    const hero = i === HERO ? heroK : 0;
+    const x = RX * Math.sin(rad) * (0.15 + 0.85 * inT);
+    const z = RZ * Math.cos(rad) * inT + hero * vh * 0.07;
+    const y = -vh * 0.075 + (1 - inT) * vh * 0.22;
+    s.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${(-w * 0.28 * (1 - hero)).toFixed(2)}deg) scale(${1 + 0.03 * hero})`;
+    const far = Math.pow(Math.abs(w) / 180, 1.1) * 0.8;
+    const by = far * 3.4 * (1 - hero) + (1 - inT) * 6 + (i === HERO ? 0 : heroK * 1.2);
+    const vx = RX * Math.abs(Math.cos(rad)) * omega;
+    const bx = Math.min(8, vx * 0.0022) + by * 0.6;
+    blurs[i].setAttribute('stdDeviation', `${bx.toFixed(2)} ${by.toFixed(2)}`);
+    s.firstElementChild.style.opacity = String(inT * (i === HERO ? 1 : 1));
+  });
+  rows.forEach((b, i) => {
+    const dir = i % 2 ? 1 : -1;
+    const e = land(clamp((t - i * 0.12) / 0.7));
+    b.style.translate = `calc(-30% + ${(dir * t * 0.22 * vh + (1 - e) * dir * vh * 1.2).toFixed(1)}px) 0`;
+    b.style.opacity = String(e);
+  });
+  caps.forEach((c, i) => {
+    const e = land(clamp((t - 0.7 - i * 0.14) / 0.6));
+    c.style.translate = `0 ${((1 - e) * vh * 0.08).toFixed(1)}px`;
+    c.style.opacity = String(e);
+  });
+  blobs.forEach((c, i) => { c.style.translate = `${(Math.sin(t * 0.5 + i * 2) * vh * 0.12).toFixed(1)}px ${(Math.cos(t * 0.4 + i) * vh * 0.08).toFixed(1)}px`; });
+}
+await document.fonts.ready;
+vawe.onFrame((t) => draw(t));
+draw(0);
+window.seek = (t) => draw(t);
+</script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <filter id="mb0" x="-60%" y="-20%" width="220%" height="190%"><feGaussianBlur stdDeviation="0 0"/></filter>
+  <filter id="mb1" x="-60%" y="-20%" width="220%" height="190%"><feGaussianBlur stdDeviation="0 0"/></filter>
+  <filter id="mb2" x="-60%" y="-20%" width="220%" height="190%"><feGaussianBlur stdDeviation="0 0"/></filter>
+  <filter id="mb3" x="-60%" y="-20%" width="220%" height="190%"><feGaussianBlur stdDeviation="0 0"/></filter>
+  <filter id="mb4" x="-60%" y="-20%" width="220%" height="190%"><feGaussianBlur stdDeviation="0 0"/></filter>
+</svg>
+<div id="stage">
+<div class="world" data-world="orbit">
+  <div class="ground" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i></div>
+  <div class="words" aria-hidden="true" data-texture="repeating headline rows behind the ring">
+    <b><span class="t">Everyday carry</span></b>
+    <b class="o"><span class="t">Carry the day</span></b>
+    <b class="k"><span class="t">Spring edit</span></b>
+  </div>
+  <div id="scene"><div id="tilt">
+    <div class="slot"><div class="card" style="filter: url(#mb0)"><div class="face"><img src="assets/photo-1.jpg" alt="black leather handbag" style="object-position: 28% 50%"></div><div class="rf"><img src="assets/photo-1.jpg" alt="" style="object-position: 28% 50%"></div></div></div>
+    <div class="slot"><div class="card" style="filter: url(#mb1)"><div class="face"><img src="assets/photo-2.jpg" alt="blue weave bag" style="object-position: 68% 50%"></div><div class="rf"><img src="assets/photo-2.jpg" alt="" style="object-position: 68% 50%"></div></div></div>
+    <div class="slot"><div class="card" style="filter: url(#mb2)"><div class="face"><img src="assets/photo-3.jpg" alt="black leather handbag"></div><div class="rf"><img src="assets/photo-3.jpg" alt=""></div></div></div>
+    <div class="slot"><div class="card" style="filter: url(#mb3)"><div class="face"><img src="assets/photo-4.jpg" alt="blue weave bag"></div><div class="rf"><img src="assets/photo-4.jpg" alt=""></div></div></div>
+    <div class="slot"><div class="card" style="filter: url(#mb4)"><div class="face"><img src="assets/photo-5.jpg" alt="woven shoulder bag"></div><div class="rf"><img src="assets/photo-5.jpg" alt=""></div></div></div>
+  </div></div>
+  <div class="caption"><span>Leather goods</span><span>Spring carry</span><span>Nairobi, 2015</span></div>
+</div>
+</div>
+</body>
+</html>

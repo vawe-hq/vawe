@@ -1,0 +1,31 @@
+{
+  "id": "stat-poster",
+  "title": "Stat poster",
+  "summary": "A 7 s results poster: one huge number counts up beside a masked photo, an accent disc wipes across, then three stats, a 12 month bar chart, a quote and the brand.",
+  "category": "brand",
+  "tier": "free",
+  "length": 7,
+  "aspect": "16:9",
+  "structure": "huge number counts up on a spring with the photo pushing in, accent disc wipes from corner to corner, three stats drop in on a stagger, twelve bars grow and a playhead reads them, quote and brand hold",
+  "inputs": [
+    { "key": "brand", "label": "Brand name (shown three times)", "default": "Northwind", "where": ".brandname, 3 places, worlds number and stats" },
+    { "key": "kicker", "label": "Top right line", "default": "Year in review 2026", "where": ".kicker, both worlds" },
+    { "key": "big-number", "label": "Big number (counts up; prefix and suffix are kept)", "default": "2.4M", "where": "#big, world number" },
+    { "key": "unit", "label": "Unit line", "default": "projects shipped", "where": "#unit, world number" },
+    { "key": "label", "label": "Label line (the bold part is the accent)", "default": "Up <b>38%</b> on 2025, in every region", "where": "#sub, world number" },
+    { "key": "stat-1-value", "label": "Stat 1 value (counts up)", "default": "412k", "where": "#v1, world stats" },
+    { "key": "stat-1-label", "label": "Stat 1 label", "default": "new builders", "where": "#l1, world stats" },
+    { "key": "stat-2-value", "label": "Stat 2 value (counts up)", "default": "99.98%", "where": "#v2, world stats" },
+    { "key": "stat-2-label", "label": "Stat 2 label", "default": "uptime, all year", "where": "#l2, world stats" },
+    { "key": "stat-3-value", "label": "Stat 3 value (counts up)", "default": "31", "where": "#v3, world stats" },
+    { "key": "stat-3-label", "label": "Stat 3 label", "default": "countries reached", "where": "#l3, world stats" },
+    { "key": "chart-title", "label": "Chart title", "default": "Projects shipped per month", "where": "#chartTitle, world stats" },
+    { "key": "quote", "label": "Quote line", "default": "Less setup, more shipping.", "where": "#quote q, world stats" },
+    { "key": "accent", "label": "Accent colour", "default": "#ff4b1f", "where": ":root --accent" },
+    { "key": "ground", "label": "Ground colour", "default": "#efe8dc", "where": ":root --ground" }
+  ],
+  "slots": [
+    { "key": "photo", "label": "Photo in the arch (4:5, pushes in slowly)", "where": ".photo img, world number", "kind": "image", "size": "1200x1500", "file": "assets/photo.jpg" }
+  ],
+  "tags": ["stats", "poster", "year in review", "count up", "bar chart", "photo"]
+}

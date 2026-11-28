@@ -1,0 +1,20 @@
+{
+  "id": "pixel-logo-sting",
+  "title": "Pixel logo sting",
+  "summary": "A 5 s logo sting: ten looks flash behind your mark, the mark turns white, the picture breaks into pixel blocks and settles to a dark end frame.",
+  "category": "brand",
+  "tier": "free",
+  "length": 5,
+  "aspect": "16:9",
+  "structure": "0.1 s loop of photo, inverted photo, grid, flat grey and swatch card behind a black mark, the mark turns white at 2.5 s, the picture breaks into growing pixel blocks and smeared rows, a near-black end frame holds the mark and a tagline",
+  "inputs": [
+    { "key": "mark-text", "label": "Mark text (next to the logo)", "default": "Halden", "where": "span#word in .mark" },
+    { "key": "tagline", "label": "Tagline (end frame)", "default": "Motion for small teams", "where": "p#tag" }
+  ],
+  "slots": [
+    { "key": "photo-landscape", "label": "Photo for the first pass (a landscape)", "kind": "image", "size": "1600x900", "file": "assets/photo-landscape.webp", "where": "img#photo-landscape" },
+    { "key": "photo-texture", "label": "Photo for the second pass (a texture)", "kind": "image", "size": "1600x900", "file": "assets/photo-texture.webp", "where": "img#photo-texture" },
+    { "key": "logo", "label": "Logo symbol (any ink on transparent, it is tinted black then white)", "kind": "image", "size": "512x512", "file": "assets/logo-mark.png", "where": "img#logo in .mark" }
+  ],
+  "tags": ["logo", "sting", "pixel", "glitch", "brand"]
+}

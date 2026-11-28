@@ -1,0 +1,318 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="7">
+<meta name="aspect" content="16:9">
+<meta name="message" content="2.4M projects shipped in 2026">
+<meta name="spectacle" content="3.5">
+<meta name="signature" content="band=professional; ease=land; stagger=120; seam=wipe; palette=warm neutral; thread=accent">
+<title>Stat poster</title>
+<!-- A results poster: one huge number counts up beside a masked photo, an accent quarter-circle sweeps across, then three stats, a 12 month bar chart, a quote and the brand.
+  Swap the words in the text nodes, the colours in :root, the picture in .photo img (4:5, 1200x1500). The number may carry a prefix or suffix ("2.4M", "$18k"). -->
+<style>
+  @font-face { font-family: "Inter"; src: url("assets/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --accent: #ff4b1f;
+    --ground: #efe8dc;
+    --ground-lit: #faf6ee;
+    --ink: #1b1714;
+    --u: calc(var(--vh) / 100);
+    --m: calc(var(--u) * 11.5);
+    --xl: calc(var(--u) * 50);
+    --md: calc(var(--u) * 8.7);
+    --sm: calc(var(--u) * 4.6);
+  }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: clip; }
+  .frame { position: absolute; inset: 0; overflow: hidden; font-family: "Inter", sans-serif; color: var(--ink); background: radial-gradient(circle farthest-corner at 28% 22%, var(--ground-lit) 0, var(--ground) 58%, color-mix(in srgb, var(--ground) 86%, #7a6a55) 100%); }
+  .glow { position: absolute; border-radius: 50%; filter: blur(calc(var(--u) * 9)); pointer-events: none; will-change: translate; }
+  .g1 { width: calc(var(--u) * 90); height: calc(var(--u) * 90); left: 48%; top: -48%; background: #fff; opacity: 0.75; }
+  .g2 { width: calc(var(--u) * 80); height: calc(var(--u) * 60); left: -8%; top: 66%; background: var(--accent); opacity: 0.1; }
+  .world { position: absolute; inset: 0; }
+  .world > * { position: absolute; margin: 0; }
+  .t { font-weight: 800; letter-spacing: -0.03em; line-height: 1; white-space: nowrap; }
+  .sm { font-size: var(--sm); font-weight: 600; letter-spacing: 0.02em; line-height: 1.2; }
+  .md { font-size: var(--md); font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
+  .top { left: var(--m); top: calc(var(--u) * 6); right: var(--m); display: flex; justify-content: space-between; align-items: center; }
+  .top .brand { display: flex; align-items: center; gap: calc(var(--u) * 1.4); font-weight: 800; letter-spacing: -0.01em; }
+  .mark { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); border-radius: 50% 50% 50% 0; background: var(--accent); display: inline-block; }
+  .top .kicker { opacity: 0.75; font-weight: 600; }
+  .big { left: var(--m); top: calc(var(--u) * 21); font-size: var(--xl); font-weight: 800; letter-spacing: -0.065em; line-height: 0.86; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "ss01" 1; display: flex; align-items: baseline; z-index: 4; text-shadow: 0 calc(var(--u) * 1.2) calc(var(--u) * 3) rgba(60, 30, 10, 0.18); }
+  .big .n { color: var(--accent); display: inline-block; text-align: left; }
+  .big .s { color: var(--ink); }
+  .rule1 { left: var(--m); top: calc(var(--u) * 69); width: calc(var(--u) * 80); height: calc(var(--u) * 0.35); background: var(--ink); transform-origin: 0 50%; z-index: 4; }
+  .unit { left: var(--m); top: calc(var(--u) * 72.5); z-index: 4; }
+  .sub { left: var(--m); top: calc(var(--u) * 84); z-index: 4; opacity: 0.62; }
+  .sub b { color: var(--accent); font-weight: 800; }
+  .photo { right: var(--m); top: calc(var(--u) * 12); width: calc(var(--u) * 64); height: calc(var(--u) * 80); z-index: 2; border-radius: calc(var(--u) * 32) calc(var(--u) * 32) calc(var(--u) * 3) calc(var(--u) * 3); box-shadow: 0 calc(var(--u) * 0.6) calc(var(--u) * 1) rgba(40, 20, 8, 0.18), 0 calc(var(--u) * 2.4) calc(var(--u) * 4) rgba(40, 20, 8, 0.2), 0 calc(var(--u) * 7) calc(var(--u) * 12) rgba(40, 20, 8, 0.28); }
+  .photo .clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: #cfc6b8; }
+  .photo img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; display: block; transform-origin: 50% 60%; }
+  .photo .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0, transparent 30%, rgba(30, 14, 4, 0.28) 100%); }
+  .stat { top: calc(var(--u) * 17); width: calc((var(--vw) - var(--m) * 2 - var(--u) * 5.6) / 3); }
+  .stat .r { height: calc(var(--u) * 0.35); background: var(--ink); transform-origin: 0 50%; margin-bottom: calc(var(--u) * 2.4); }
+  .stat .v { display: block; font-size: var(--md); font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+  .stat .l { display: block; margin-top: calc(var(--u) * 0.8); opacity: 0.72; font-weight: 500; }
+  .s1 { left: var(--m); }
+  .s2 { left: calc(var(--m) + (var(--vw) - var(--m) * 2 - var(--u) * 5.6) / 3 + var(--u) * 2.8); }
+  .s3 { left: calc(var(--m) + (var(--vw) - var(--m) * 2 - var(--u) * 5.6) / 3 * 2 + var(--u) * 5.6); }
+  .chartHead { left: var(--m); right: var(--m); top: calc(var(--u) * 40); display: flex; justify-content: space-between; opacity: 0.72; font-weight: 500; }
+  .chart { left: var(--m); right: var(--m); top: calc(var(--u) * 47); height: calc(var(--u) * 26); display: flex; align-items: flex-end; gap: calc(var(--u) * 1.6); }
+  .play { position: absolute; top: -6%; bottom: 0; width: calc(var(--u) * 0.35); background: var(--ink); border-radius: 99px; z-index: 3; box-shadow: 0 0 calc(var(--u) * 3) rgba(255, 75, 31, 0.5); }
+  .bar { flex: 1; height: 100%; position: relative; display: flex; align-items: flex-end; }
+  .bar i { display: block; width: 100%; background: var(--accent); border-radius: calc(var(--u) * 1) calc(var(--u) * 1) calc(var(--u) * 0.25) calc(var(--u) * 0.25); transform-origin: 50% 100%; box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 2) rgba(255, 75, 31, 0.18); }
+  .tag { position: absolute; transform: translate(-50%, -100%); font-weight: 800; white-space: nowrap; z-index: 4; padding-bottom: calc(var(--u) * 1); }
+  .axis { left: var(--m); right: var(--m); top: calc(var(--u) * 73); height: calc(var(--u) * 0.3); background: var(--ink); transform-origin: 0 50%; }
+  .months { left: var(--m); right: var(--m); top: calc(var(--u) * 74.6); display: flex; gap: calc(var(--u) * 1.6); opacity: 0.55; font-weight: 600; }
+  .months span { flex: 1; text-align: center; }
+  .quote { left: var(--m); top: calc(var(--u) * 83); white-space: nowrap; font-weight: 700; }
+  .quote q { quotes: none; }
+  .qline { left: var(--m); top: calc(var(--u) * 94); width: calc(var(--u) * 80); height: calc(var(--u) * 0.5); background: var(--accent); transform-origin: 0 50%; border-radius: 99px; }
+  .quote .qm { color: color-mix(in srgb, var(--accent) 72%, var(--ink)); font-weight: 800; margin-right: 0.18em; }
+  .brandEnd { right: var(--m); bottom: calc(var(--u) * 7); display: flex; align-items: center; gap: calc(var(--u) * 1.4); font-weight: 800; }
+  .wipe { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--accent); z-index: 20; pointer-events: none; background-image: radial-gradient(circle at 30% 70%, rgba(255, 255, 255, 0.2) 0, transparent 55%); box-shadow: 0 0 calc(var(--u) * 8) rgba(80, 20, 0, 0.35); will-change: translate; }
+  .paper { position: absolute; inset: 0; z-index: 30; pointer-events: none; mix-blend-mode: multiply; opacity: 0.5; background-size: 512px 512px; }
+  .grain { position: absolute; inset: 0; z-index: 31; pointer-events: none; mix-blend-mode: overlay; opacity: 0.12; background-size: 256px 256px; }
+  .vig { position: absolute; inset: 0; z-index: 32; pointer-events: none; background: radial-gradient(circle farthest-corner at 50% 45%, transparent 55%, rgba(60, 40, 20, 0.16) 100%); }
+</style>
+</head>
+<body>
+<div class="frame" id="frame">
+  <i class="glow g1"></i><i class="glow g2"></i>
+
+  <div class="world" id="w1" data-world="number">
+    <div class="top"><span class="brand sm"><i class="mark"></i><span class="brandname">Northwind</span></span><span class="kicker sm">Year in review 2026</span></div>
+    <div class="photo"><div class="clip"><img src="assets/photo.jpg" alt=""><i class="shade"></i></div></div>
+    <h1 class="big t" id="big"><span class="n">2.4</span><span class="s">M</span></h1>
+    <i class="rule1"></i>
+    <p class="unit md" id="unit">projects shipped</p>
+    <p class="sub sm" id="sub">Up <b>38%</b> on 2025, in every region</p>
+  </div>
+
+  <div class="world" id="w2" data-world="stats">
+    <div class="top"><span class="brand sm"><i class="mark"></i><span class="brandname">Northwind</span></span><span class="kicker sm">Year in review 2026</span></div>
+    <div class="stat s1"><i class="r"></i><b class="v" id="v1">412k</b><span class="l sm" id="l1">new builders</span></div>
+    <div class="stat s2"><i class="r"></i><b class="v" id="v2">99.98%</b><span class="l sm" id="l2">uptime, all year</span></div>
+    <div class="stat s3"><i class="r"></i><b class="v" id="v3">31</b><span class="l sm" id="l3">countries reached</span></div>
+    <div class="chartHead sm"><span id="chartTitle">Projects shipped per month</span></div>
+    <div class="chart" id="chart"><i class="play"></i></div>
+    <i class="axis"></i>
+    <div class="months sm" id="months"></div>
+    <p class="quote md" id="quote"><span class="qm">&ldquo;</span><q>Less setup, more shipping.</q></p>
+    <i class="qline"></i>
+    <div class="brandEnd sm"><i class="mark"></i><span class="brandname">Northwind</span></div>
+  </div>
+
+  <div class="wipe" id="wipe"></div>
+  <i class="paper" id="paper"></i><i class="grain" id="grain"></i><i class="vig"></i>
+</div>
+<audio data-synth="tick" data-at="1.7"></audio>
+<audio data-synth="sub-thump" data-at="3.3"></audio>
+<audio data-synth="tap" data-at="3.75"></audio>
+<script type="module">
+import { easeFn } from '../../core/motion/presets.js';
+import { spring, rng } from '../../core/motion/springs.js';
+await document.fonts.load('800 1em "Inter"');
+await document.fonts.load('600 1em "Inter"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const land = easeFn('land'), glide = easeFn('glide'), launch = easeFn('launch');
+const prog = (t, at, dur) => clamp((t - at) / dur);
+const root = document.documentElement;
+const px = (name) => parseFloat(getComputedStyle(root).getPropertyValue(name));
+
+// literals the studio edits: seconds and numbers
+const COUNT = { at: 0.45, k: 55, d: 8 };   // count-up spring: starts, stiffness, damping (a small overshoot, then settle)
+const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+const GROWTH = [0.16, 0.2, 0.24, 0.3, 0.34, 0.4, 0.46, 0.55, 0.63, 0.74, 0.86, 1];
+const STAT_AT = [3.6, 3.72, 3.84];  // each stat drops in
+const BAR_AT = 4.0, BAR_GAP = 0.05;
+const QUOTE_AT = 5.0;
+const WIPE = { at: 3.05, dur: 0.9 };   // the disc is on the frame from at to at + dur
+let lo = 0, hi = 1;
+for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (glide(m) < 0.5) lo = m; else hi = m; }
+const CUT = WIPE.at + WIPE.dur * hi;   // the disc covers the frame here, the shots swap
+
+// the big number: prefix, digits, suffix
+const big = $('#big');
+const parts = /^(\D*?)([\d][\d.,]*)(.*)$/.exec(big.textContent.trim());
+const pre = parts?.[1] ?? '', numText = parts?.[2] ?? big.textContent, post = parts?.[3] ?? '';
+const target = parseFloat(numText.replace(/,/g, ''));
+const decimals = (numText.split('.')[1] ?? '').length;
+const grouped = numText.includes(',');
+const fmt = (v) => (grouped ? v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : v.toFixed(decimals));
+big.textContent = '';
+const spanPre = document.createElement('span'); spanPre.className = 's'; spanPre.textContent = pre;
+const spanN = document.createElement('span'); spanN.className = 'n';
+const spanPost = document.createElement('span'); spanPost.className = 's'; spanPost.textContent = post;
+big.append(spanPre, spanN, spanPost);
+// reserve the final width so the line does not shift while it counts
+spanN.textContent = fmt(target);
+const nWidth = spanN.getBoundingClientRect().width;
+spanN.style.minWidth = nWidth + 'px';
+
+// a value that counts up from 0 to the number inside it, keeping its prefix, suffix, decimals and width
+function counter(el) {
+  const m = /^(\D*?)(\d[\d.,]*)(.*)$/.exec(el.textContent.trim());
+  if (!m) return () => {};
+  const [, a, digits, z] = m;
+  const goal = parseFloat(digits.replace(/,/g, '')), dec = (digits.split('.')[1] ?? '').length, comma = digits.includes(',');
+  const f = (v) => (comma ? v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) : v.toFixed(dec));
+  el.textContent = '';
+  const pa = document.createElement('span'), n = document.createElement('span'), pz = document.createElement('span');
+  pa.textContent = a; pz.textContent = z; n.textContent = f(goal);
+  el.append(pa, n, pz);
+    return (k) => { n.textContent = f(goal * k); };
+}
+
+// the 12 month chart and axis
+const chart = $('#chart'), months = $('#months');
+const bars = GROWTH.map((g) => {
+  const b = document.createElement('div'); b.className = 'bar';
+  const i = document.createElement('i'); i.style.height = (g * 86) + '%'; i.style.opacity = String(0.28 + g * 0.72);
+  b.appendChild(i); chart.appendChild(b); return i;
+});
+const tag = document.createElement('span'); tag.className = 'tag sm'; tag.dataset.ui = '';
+chart.appendChild(tag);
+MONTHS.forEach((m) => { const s = document.createElement('span'); s.textContent = m; months.appendChild(s); });
+document.querySelectorAll('.sm, .stat .l, .chartHead, .months').forEach((el) => el.setAttribute('data-ui', ''));
+
+// seeded paper fibres and grain at 1:1 pixels
+const rand = rng(11);
+const makeTile = (size, paint) => { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); paint(g, size); return c.toDataURL(); };
+$('#paper').style.backgroundImage = `url(${makeTile(512, (g, s) => {
+  g.fillStyle = '#fff'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 2600; i++) {
+    const x = rand() * s, y = rand() * s, a = rand() * Math.PI, l = 3 + rand() * 9, v = 205 + rand() * 40;
+    g.strokeStyle = `rgba(${v},${v - 6},${v - 18},${0.25 + rand() * 0.4})`; g.lineWidth = 0.6 + rand() * 0.6;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+})})`;
+$('#grain').style.backgroundImage = `url(${makeTile(256, (g, s) => {
+  const img = g.createImageData(s, s);
+  for (let i = 0; i < img.data.length; i += 4) { const v = rand() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  g.putImageData(img, 0, 0);
+})})`;
+
+const w1 = $('#w1'), w2 = $('#w2'), wipe = $('#wipe');
+const photo = $('.photo'), photoImg = $('.photo img'), clipEl = $('.photo .clip');
+const rule1 = $('.rule1'), unit = $('#unit'), sub = $('#sub');
+const stats = [...document.querySelectorAll('.stat')];
+const counters = stats.map((el) => counter(el.querySelector('.v')));
+const tops = [...document.querySelectorAll('.top')];
+const chartHead = $('.chartHead'), axis = $('.axis'), monthsEl = $('#months'), quote = $('#quote'), brandEnd = $('.brandEnd');
+const glows = [$('.g1'), $('.g2')];
+const playhead = $('.play'), qLine = $('.qline');
+
+// an element that drops/rises in: opacity, offset in em of the element, blur that clears
+const show = (el, t, at, dur, { y = 0.5, x = 0, blur = 0.6, ease = land } = {}) => {
+  const k = ease(prog(t, at, dur));
+  el.style.opacity = String(clamp(k * 1.6));
+  el.style.translate = `${(1 - k) * x}em ${(1 - k) * y}em`;
+  el.style.filter = blur && k < 1 ? `blur(${((1 - k) * blur * px('--u')).toFixed(2)}px)` : 'none';
+};
+
+vawe.onFrame((t) => {
+  const u = px('--u');
+  const vw = px('--vw'), vh = px('--vh');
+  const first = t < CUT;
+  w1.style.visibility = first ? 'visible' : 'hidden';
+  w2.style.visibility = first ? 'hidden' : 'visible';
+
+  // soft light blobs drift (the ground is never still)
+  glows[0].style.translate = `${Math.sin(t * 0.5) * 6 * u}px ${Math.cos(t * 0.4) * 4 * u}px`;
+  glows[1].style.translate = `${Math.cos(t * 0.45) * 8 * u}px ${Math.sin(t * 0.5) * 3 * u}px`;
+
+  // ---- shot 1: number and photo
+  // the whole shot pushes in slowly, and leaves faster than it came
+  const push = 1 + 0.035 * glide(prog(t, 0, CUT));
+  w1.style.transformOrigin = '30% 55%';
+  w1.style.scale = String(push);
+
+  // photo: clip reveal up from the bottom, soft rise, and a slow push on the picture inside
+  const pk = land(prog(t, 0.15, 1.0));
+  photo.style.opacity = String(clamp(pk * 3));
+  photo.style.translate = `0 ${(1 - pk) * 6 * u}px`;
+  clipEl.style.clipPath = `inset(${(1 - pk) * 100}% 0 0 0 round ${u * 3}px)`;
+  const kb = glide(prog(t, 0.15, CUT - 0.15));
+  photoImg.style.scale = String(1.02 + 0.2 * kb);
+  photoImg.style.translate = `${-1.2 * kb}% ${0.8 * kb}%`;
+
+  // the number counts up on a spring and settles
+  const c = spring(t - COUNT.at, COUNT.k, COUNT.d);
+  const shown = target * clamp(c, 0, 1.08);
+  spanN.textContent = t < COUNT.at ? fmt(0) : fmt(shown);
+  const nk = land(prog(t, 0.3, 0.7));
+  big.style.opacity = String(clamp(nk * 2));
+  big.style.translate = `0 ${(1 - nk) * 0.12}em`;
+  big.style.scale = String(1 + 0.025 * (1 - clamp(c, 0, 1)));
+  big.style.transformOrigin = '0 80%';
+
+  rule1.style.scale = `${land(prog(t, 1.5, 0.8))} 1`;
+  show(unit, t, 1.7, 0.7, { y: 0.45 });
+  show(sub, t, 1.95, 0.7, { y: 0.45 });
+  tops.forEach((el, i) => { if (i === 0) show(el, t, 0.1, 0.6, { y: -0.4, blur: 0 }); });
+
+  // exit: leaves faster than it entered, under the wipe
+  const ex = launch(prog(t, 3.0, 0.45));
+  w1.style.opacity = String(1 - 0.9 * ex);
+
+  // ---- the wipe: one accent disc travels from the bottom left to the top right and covers the frame at the cut
+  const R = Math.hypot(vw, vh) * 0.56;
+  const wk = glide(prog(t, WIPE.at, WIPE.dur));
+  wipe.style.width = wipe.style.height = (R * 2) + 'px';
+  const from = [-0.72 * R, vh + 0.72 * R], to = [vw + 0.72 * R, -0.72 * R];
+  const mid = [vw / 2, vh / 2];
+  const cx = wk < 0.5 ? from[0] + (mid[0] - from[0]) * (wk * 2) : mid[0] + (to[0] - mid[0]) * (wk * 2 - 1);
+  const cy = wk < 0.5 ? from[1] + (mid[1] - from[1]) * (wk * 2) : mid[1] + (to[1] - mid[1]) * (wk * 2 - 1);
+  wipe.style.translate = `${(cx - R).toFixed(1)}px ${(cy - R).toFixed(1)}px`;
+  wipe.style.visibility = t < WIPE.at || t > WIPE.at + WIPE.dur ? 'hidden' : 'visible';
+
+  // ---- shot 2: stats, chart, quote, brand
+  const push2 = 1 + 0.06 * prog(t, CUT, 7 - CUT);
+  w2.style.transformOrigin = '50% 50%';
+  w2.style.scale = String(push2);
+  show(tops[1], t, CUT + 0.1, 0.5, { y: -0.4, blur: 0 });
+  const drift = glide(prog(t, 5.2, 1.8));   // the hold is never still: rows slide apart
+  stats.forEach((el, i) => {
+    const at = STAT_AT[i];
+    counters[i](land(prog(t, at + 0.1, 1.3)));
+    const k = land(prog(t, at, 0.8));
+    // drops in from above with a settle
+    el.style.opacity = String(clamp(k * 2));
+    el.style.translate = `${(-2.2 * drift * u).toFixed(2)}px ${((1 - k) * -9 * u).toFixed(2)}px`;
+    el.style.filter = k < 1 ? `blur(${((1 - k) * 0.8 * u).toFixed(2)}px)` : 'none';
+    el.querySelector('.r').style.scale = `${land(prog(t, at + 0.05, 0.7))} 1`;
+  });
+  show(chartHead, t, 3.95, 0.6, { y: 0.4 });
+  axis.style.scale = `${land(prog(t, 3.95, 0.9))} 1`;
+  show(monthsEl, t, 4.2, 0.6, { y: 0.4, blur: 0 });
+  bars.forEach((b, i) => {
+    const k = land(prog(t, BAR_AT + i * BAR_GAP, 0.9));
+    b.style.scale = `1 ${k}`;
+  });
+  tag.style.opacity = String(clamp(prog(t, 5.15, 0.3)));
+  show(quote, t, QUOTE_AT, 0.8, { y: 0.5 });
+  tops[1].style.translate = `0 ${(-1.2 * drift).toFixed(2)}em`;
+  chart.style.translate = `${(2.4 * drift * u).toFixed(2)}px 0`;
+  qLine.style.scale = `${0.25 * land(prog(t, 5.6, 0.9)) + 0.75 * glide(prog(t, 6.2, 0.8))} 1`;
+  // a playhead walks the months; the bar under it lights up
+  const walk = prog(t, 5.1, 1.7), at12 = walk * 12;
+  playhead.style.left = (walk * 100) + '%';
+  const gi = clamp(walk * 12 - 0.5, 0, 11), g0 = Math.floor(gi), g1 = Math.min(11, g0 + 1);
+  const gh = GROWTH[g0] + (GROWTH[g1] - GROWTH[g0]) * (gi - g0);
+  tag.style.left = (clamp(walk, 0.04, 0.96) * 100) + '%';
+  tag.style.bottom = (gh * 86) + '%';
+  tag.textContent = pre + fmt(target * gh) + post;
+  playhead.style.opacity = String(clamp(walk * 6) * (1 - clamp((walk - 0.97) * 30)));
+  bars.forEach((b, i) => {
+    const near = walk > 0 ? Math.max(0, 1 - Math.abs(at12 - (i + 0.5)) / 1.6) : 0;
+    b.style.opacity = String(Math.min(1, 0.28 + GROWTH[i] * 0.72 + near * 0.5));
+    b.style.filter = near ? `saturate(${(1 + near * 0.4).toFixed(2)})` : 'none';
+  });
+  show(brandEnd, t, QUOTE_AT + 0.2, 0.7, { y: 0.5 });
+  // end exit: the whole poster dims a little under the last hold
+});
+</script>
+</body>
+</html>

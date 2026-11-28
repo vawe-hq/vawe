@@ -1,0 +1,252 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="8">
+<meta name="aspect" content="16:9">
+<meta name="message" content="five features, one stack, all in orbit">
+<meta name="spectacle" content="4.0">
+<meta name="signature" content="band=energy; ease=pop; stagger=70; seam=cut; palette=saturated; thread=the stack">
+<title>Feature stack</title>
+<!-- A feature stack: hard cuts to flat colour grounds on a beat grid, one feature card lands per beat, the stack lifts and tilts in 3D, then the hero line.
+  Edit the words in the cards, the hero line and the brand; edit the four tones and beats in :root. Each beat is one world. -->
+<style>
+  @font-face { font-family: "Inter"; src: url("assets/InterVariable.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --beat-1: 0s;    /* card 1 */
+    --beat-2: 0.7s;  /* card 2 */
+    --beat-3: 1.4s;  /* card 3, the counter ticks */
+    --beat-4: 2.1s;  /* card 4 */
+    --beat-5: 2.8s;  /* card 5 */
+    --beat-6: 3.5s;  /* the stack lifts and tilts */
+    --beat-7: 4.5s;  /* the layers spread */
+    --beat-8: 5.5s;  /* the hero line */
+    --beat-9: 6.7s;  /* the hero holds on a new ground */
+    --tone-1: #5b3df5;
+    --tone-2: #ffcb2e;
+    --tone-3: #ff6a4a;
+    --tone-4: #0e1b3d;
+    --on-1: #ffffff;
+    --on-2: #0e1b3d;
+    --on-3: #0e1b3d;
+    --on-4: #ffffff;
+    --ink: #0e1020;
+    --muted: #5b5f78;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--tone-1); font-family: "Inter", system-ui, sans-serif; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; --fg: var(--on-1); }
+  #stage[data-tone="2"] { --fg: var(--on-2); }
+  #stage[data-tone="3"] { --fg: var(--on-3); }
+  #stage[data-tone="4"] { --fg: var(--on-4); }
+  #cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  .world { position: absolute; inset: 0; overflow: hidden; visibility: hidden; color: var(--fg); }
+  .world[data-tone="1"] { background: var(--tone-1); --fg: var(--on-1); }
+  .world[data-tone="2"] { background: var(--tone-2); --fg: var(--on-2); }
+  .world[data-tone="3"] { background: var(--tone-3); --fg: var(--on-3); }
+  .world[data-tone="4"] { background: var(--tone-4); --fg: var(--on-4); }
+  .world::before { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 90% at 78% 40%, rgb(255 255 255 / 0.16), transparent 70%), radial-gradient(60% 60% at 0% 100%, rgb(0 0 0 / 0.12), transparent 70%); }
+  .world::after { content: ""; position: absolute; inset: 0; opacity: 0.1; background-image: radial-gradient(currentColor 2px, transparent 2.5px); background-size: 48px 48px; }
+  .num { position: absolute; left: 96px; top: 300px; font-size: 400px; font-weight: 800; line-height: 0.8; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
+  .of { position: absolute; left: 112px; top: 664px; font-size: 56px; font-weight: 600; letter-spacing: -0.01em; opacity: 0.85; }
+  .seg { position: absolute; left: 112px; top: 770px; display: flex; gap: 14px; }
+  .seg i { position: relative; width: 84px; height: 12px; border-radius: 6px; background: rgb(127 127 127 / 0.3); overflow: hidden; }
+  .seg i::after { content: ""; position: absolute; inset: 0; border-radius: 6px; background: var(--fg); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); }
+
+  #lock { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 18px; color: var(--fg); transform-origin: 0 0; white-space: nowrap; }
+  #lock svg { width: 64px; height: 64px; }
+  #brand-name { font-size: 44px; font-weight: 700; letter-spacing: -0.03em; }
+
+  #rings { position: absolute; left: 600px; top: -160px; width: 1400px; height: 1400px; color: var(--fg); }
+  #persp { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 50% 50%; }
+  #stack { position: absolute; left: 860px; top: 0; width: 840px; height: 1080px; transform-style: preserve-3d; transform-origin: 420px 540px; }
+  .floor { position: absolute; left: 20px; top: 100px; width: 800px; height: 880px; border-radius: 60px; background: rgb(6 8 30 / 0.3); filter: blur(46px); }
+  .card { position: absolute; left: 0; top: 0; width: 840px; height: 176px; box-sizing: border-box; border-radius: 36px; background: linear-gradient(180deg, #ffffff, #f6f6fb);
+          box-shadow: 0 0 0 1px rgb(14 16 40 / 0.06), 0 1px 1px rgb(14 16 40 / 0.08), 0 8px 16px -4px rgb(14 16 40 / 0.16), 0 28px 56px -12px rgb(14 16 40 / 0.4); will-change: transform; }
+  .card::before { content: ""; position: absolute; inset: 0; border-radius: 36px; box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.95); pointer-events: none; }
+  .tile { position: absolute; left: 34px; top: 34px; width: 108px; height: 108px; border-radius: 30px; display: grid; place-items: center; background: var(--tile); box-shadow: inset 0 -6px 12px rgb(0 0 0 / 0.14), inset 0 2px 0 rgb(255 255 255 / 0.3), 0 8px 16px -6px var(--tile); }
+  .tile svg { width: 62px; height: 62px; fill: none; stroke: var(--glyph); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+  .txt { position: absolute; left: 172px; top: 36px; right: 30px; }
+  .card h3 { margin: 0; font-size: 50px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; }
+  .card p { margin: 12px 0 0; font-size: 30px; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .card p b { font-weight: 700; }
+
+  #hero { position: absolute; left: 132px; top: 200px; color: var(--fg); opacity: 0; font-weight: 800; letter-spacing: -0.04em; line-height: 0.98; white-space: nowrap; }
+  #hero .l1 { display: block; font-size: 170px; letter-spacing: -0.035em; }
+  #hero .l2 { display: block; font-size: 270px; }
+  #hero .l2 span { display: inline-block; }
+  #hero .hot { color: var(--tone-2); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cam">
+    <section class="world" data-world="first" data-tone="1"><div class="num">01</div><div class="of" data-ui>of 05</div><div class="seg"><i></i><i></i><i></i><i></i><i></i></div></section>
+    <section class="world" data-world="second" data-tone="2"><div class="num">02</div><div class="of" data-ui>of 05</div><div class="seg"><i></i><i></i><i></i><i></i><i></i></div></section>
+    <section class="world" data-world="third" data-tone="3"><div class="num">03</div><div class="of" data-ui>of 05</div><div class="seg"><i></i><i></i><i></i><i></i><i></i></div></section>
+    <section class="world" data-world="fourth" data-tone="4"><div class="num">04</div><div class="of" data-ui>of 05</div><div class="seg"><i></i><i></i><i></i><i></i><i></i></div></section>
+    <section class="world" data-world="fifth" data-tone="1"><div class="num">05</div><div class="of" data-ui>of 05</div><div class="seg"><i></i><i></i><i></i><i></i><i></i></div></section>
+    <section class="world" data-world="lift" data-tone="2"><div class="num">5×</div><div class="of" data-ui>lifted off</div></section>
+    <section class="world" data-world="spread" data-tone="3"><div class="num">5×</div><div class="of" data-ui>layer by layer</div></section>
+    <section class="world" data-world="hero" data-tone="4"></section>
+    <section class="world" data-world="close" data-tone="1"></section>
+
+    <svg id="rings" viewBox="-700 -700 1400 1400"><g fill="none" stroke="currentColor" stroke-width="3"><circle r="360" opacity="0.2"/><circle r="520" opacity="0.14" stroke-dasharray="4 18"/><circle r="680" opacity="0.1"/></g><g fill="currentColor"><circle id="d1" r="12" opacity="0.7"/><circle id="d2" r="9" opacity="0.5"/><circle id="d3" r="16" opacity="0.4"/></g></svg>
+    <div id="persp"><div id="stack">
+      <div class="floor"></div>
+      <div class="card" style="--tile: #5b3df5; --glyph: #ffffff">
+        <div class="tile"><svg viewBox="0 0 24 24"><path pathLength="1" d="M20 11a8 8 0 0 0-14-4L4 9"/><path pathLength="1" d="M4 4v5h5"/><path pathLength="1" d="M4 13a8 8 0 0 0 14 4l2-2"/><path pathLength="1" d="M20 20v-5h-5"/></svg></div>
+        <div class="txt" data-ui><h3>Live sync</h3><p>Every device agrees in a second.</p></div>
+      </div>
+      <div class="card" style="--tile: #ff6a4a; --glyph: #ffffff">
+        <div class="tile"><svg viewBox="0 0 24 24"><path pathLength="1" d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/><path pathLength="1" d="M9 12l2.2 2.2L15.5 10"/></svg></div>
+        <div class="txt" data-ui><h3>Private by default</h3><p>Keys never leave your team.</p></div>
+      </div>
+      <div class="card" style="--tile: #0e1b3d; --glyph: #ffcb2e">
+        <div class="tile"><svg viewBox="0 0 24 24"><path pathLength="1" d="M3 12h4l3-7 4 14 3-7h4"/></svg></div>
+        <div class="txt" data-ui><h3>Live pulse</h3><p><b id="count" data-to="12480">12,480</b> <span id="count-line">events a second, tracked live</span></p></div>
+      </div>
+      <div class="card" style="--tile: #ffcb2e; --glyph: #0e1b3d">
+        <div class="tile"><svg viewBox="0 0 24 24"><path pathLength="1" d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <div class="txt" data-ui><h3>Auto flows</h3><p>Turn a chore into a one click flow.</p></div>
+      </div>
+      <div class="card" style="--tile: #5b3df5; --glyph: #ffffff">
+        <div class="tile"><svg viewBox="0 0 24 24"><path pathLength="1" d="M16 20v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><path pathLength="1" d="M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6"/><path pathLength="1" d="M20 20v-2a4 4 0 0 0-3-3.9"/><path pathLength="1" d="M15 4.1a3 3 0 0 1 0 5.8"/></svg></div>
+        <div class="txt" data-ui><h3>Shared spaces</h3><p>Invite a team and ship together.</p></div>
+      </div>
+    </div></div>
+
+    <div id="hero"><span class="l1" id="hero-a">Everything in</span><span class="l2" id="hero-b">orbit.</span></div>
+    <div id="lock">
+      <svg viewBox="0 0 64 64"><ellipse cx="32" cy="32" rx="28" ry="11" fill="none" stroke="currentColor" stroke-width="4" transform="rotate(-24 32 32)"/><circle cx="32" cy="32" r="9" fill="currentColor"/><circle id="sat" cx="32" cy="32" r="5.5" fill="var(--tone-2)" stroke="var(--fg)" stroke-width="0"/></svg>
+      <span id="brand-name" data-ui>Orbit Labs</span>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { spring, track } from '../../core/motion/springs.js';
+await document.fonts.load('800 1em "Inter"');
+await document.fonts.load('700 1em "Inter"');
+await document.fonts.load('500 1em "Inter"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const cs = getComputedStyle(document.documentElement);
+const B = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => parseFloat(cs.getPropertyValue('--beat-' + n)));
+const vh = parseFloat(cs.getPropertyValue('--vh')) || innerHeight;
+const stage = $('#stage');
+stage.style.transform = `scale(${vh / 1080})`;
+stage.style.left = `${(innerWidth - 1920 * vh / 1080) / 2}px`;
+
+// hard cuts: each world shows from its beat until the next one covers it
+const worlds = [...document.querySelectorAll('[data-world]')];
+const cutTo = (el, visibility, at, fill) => el.animate([{ visibility: visibility === 'visible' ? 'hidden' : 'visible' }, { visibility }], { delay: at * 1000, duration: 1, fill });
+worlds.forEach((w, i) => {
+  if (i) cutTo(w, 'visible', B[i], 'both');
+  else w.style.visibility = 'visible';
+  if (i + 1 < worlds.length) cutTo(w, 'hidden', B[i + 1], 'forwards');
+});
+
+// the cards land 0.03 s after each cut
+const ARRIVE = [0.03, 0.73, 1.43, 2.13, 2.83];
+const PITCH = 190;
+const cards = [...document.querySelectorAll('.card')];
+const paths = cards.map((c) => [...c.querySelectorAll('path')]);
+const tiles = cards.map((c) => c.querySelector('.tile'));
+
+// the counter on card 3 ticks up from 0.2 s after it lands, for 1.9 s
+const count = $('#count');
+const COUNT_FROM = ARRIVE[2] + 0.2;
+const COUNT_FOR = 1.9;
+const target = Number(count.dataset.to);
+
+// the hero word: one span per letter
+const heroB = $('#hero-b');
+const word = heroB.textContent;
+heroB.textContent = '';
+const letters = [...word].map((ch) => { const s = document.createElement('span'); s.textContent = ch; heroB.appendChild(s); return s; });
+const HERO_AT = B[7] + 0.05;
+
+// the lockup rests top left, then moves under the hero line
+const lock = $('#lock');
+const sat = $('#sat');
+const hero = $('#hero');
+const segs = worlds.slice(0, 5).map((w) => [...w.querySelectorAll('.seg i')]);
+
+vawe.onFrame((t) => {
+  let wi = 0;
+  B.forEach((b, i) => { if (t >= b) wi = i; });
+  stage.dataset.tone = worlds[wi].dataset.tone;
+
+  // camera: one gentle push across the whole shot
+  const cp = clamp(t / 8, 0, 1);
+  const ce = cp * cp * (3 - 2 * cp);
+  $('#cam').style.transform = `translate(${(-40 * ce).toFixed(2)}px, ${(16 * ce).toFixed(2)}px) scale(${(1 + 0.14 * ce).toFixed(4)})`;
+
+  // beat progress bars
+  segs.forEach((row, w) => row.forEach((bar, i) => { bar.style.setProperty('--p', i < w ? 1 : i === w ? clamp((t - B[w]) / 0.3, 0, 1).toFixed(3) : 0); }));
+
+  // stack centre: the group of cards stays centred as each one lands
+  const settled = ARRIVE.map((a) => spring(t - a, 170, 24));
+  const have = settled.reduce((a, b) => a + b, 0);
+  const top = 540 - (have * PITCH - 14) / 2;
+  const spread = track(t, [[0, 0], [B[5], 50], [B[6], 95], [B[7], 60]], 110, 20) + (t > B[7] ? 14 * Math.sin((t - B[7]) * 2.2) : 0);
+
+  cards.forEach((card, i) => {
+    const s = spring(t - ARRIVE[i], 260, 19);
+    const age = t - ARRIVE[i];
+    const gone = age < 0;
+    const move = 1 - clamp(s, 0, 1);
+    const flip = i % 2 ? 1 : -1;
+    const y = top + i * PITCH + move * 150;
+    const z = (i - 2) * spread;
+    card.style.opacity = gone ? 0 : clamp(age / 0.07, 0, 1);
+    card.style.transform = `translate3d(0px, ${y.toFixed(2)}px, ${z.toFixed(2)}px) rotate(${(flip * 3 * move).toFixed(3)}deg) scale(${(0.9 + 0.1 * s).toFixed(4)})`;
+    card.style.filter = move > 0.002 ? `blur(${(7 * move * move).toFixed(2)}px)` : 'none';
+    paths[i].forEach((p, j) => {
+      const d = clamp((age - 0.16 - 0.09 * j) / 0.42, 0, 1);
+      p.style.strokeDasharray = '1';
+      p.style.strokeDashoffset = (1 - (1 - (1 - d) ** 3)).toFixed(4);
+    });
+    const ts = spring(age - 0.05, 300, 17);
+    tiles[i].style.transform = `scale(${(0.7 + 0.3 * ts).toFixed(4)})`;
+  });
+  const orb = (id, r, w, ph) => { const a = t * w + ph; $(id).setAttribute('cx', (r * Math.cos(a)).toFixed(1)); $(id).setAttribute('cy', (r * Math.sin(a)).toFixed(1)); };
+  orb('#d1', 360, 0.9, 0.5); orb('#d2', 520, -0.6, 2.4); orb('#d3', 680, 0.4, 4.4);
+  $('.floor').style.opacity = clamp((t - B[5]) / 0.3, 0, 1).toFixed(3);
+
+  count.textContent = Math.round(target * (1 - (1 - clamp((t - COUNT_FROM) / COUNT_FOR, 0, 1)) ** 3)).toLocaleString('en-US');
+
+  // lift and tilt: the plane tips back and turns; it keeps turning slowly after
+  const rx = track(t, [[0, 0], [B[5] - 0.14, -5], [B[5], 54], [B[7], 44]], 120, 20);
+  const rz = track(t, [[0, 0], [B[5], -38], [B[7], -22]], 120, 20) - clamp(t - B[5], 0, 5) * 3.4;
+  const gs = track(t, [[0, 1], [B[5] - 0.14, 1.03], [B[5], 0.92], [B[7], 0.78]], 120, 20);
+  const gx = track(t, [[0, 0], [B[5], -30], [B[7], 70]], 110, 22);
+  const gy = track(t, [[0, 0], [B[7], 30]], 110, 22);
+  $('#stack').style.transform = `translate(${gx.toFixed(2)}px, ${gy.toFixed(2)}px) rotateX(${rx.toFixed(3)}deg) rotateZ(${rz.toFixed(3)}deg) scale(${gs.toFixed(4)})`;
+
+  // the lockup moves under the hero line
+  const lm = spring(t - B[7], 70, 17);
+  lock.style.transform = `translate(${(112 + 0 * lm).toFixed(2)}px, ${(84 + 780 * lm).toFixed(2)}px) scale(${(1 + 0.5 * lm).toFixed(4)})`;
+  const a = t * 2 * Math.PI * 0.7;
+  sat.setAttribute('cx', (32 + 28 * Math.cos(a) * Math.cos(-0.42) - 11 * Math.sin(a) * Math.sin(-0.42)).toFixed(2));
+  sat.setAttribute('cy', (32 + 28 * Math.cos(a) * Math.sin(-0.42) + 11 * Math.sin(a) * Math.cos(-0.42)).toFixed(2));
+
+  // hero line: the first line rises, then the letters of the last word rise on a wave
+  const h1 = spring(t - HERO_AT, 150, 22);
+  hero.style.opacity = t >= HERO_AT ? 1 : 0;
+  $('#hero-a').style.transform = `translateY(${((1 - h1) * 90).toFixed(2)}px)`;
+  $('#hero-a').style.opacity = clamp((t - HERO_AT) / 0.12, 0, 1);
+  letters.forEach((l, i) => {
+    const age = t - (HERO_AT + 0.08 + i * 0.065);
+    const s = spring(age, 190, 15);
+    const wave = age > 0.5 ? Math.sin((age - 0.5) * 3.4 - i * 0.7) * 16 * clamp((age - 0.5) / 0.4, 0, 1) : 0;
+    const k = 1 - s;
+    l.style.opacity = clamp(age / 0.06, 0, 1);
+    l.style.transform = `translateY(${(k * 170 + wave).toFixed(2)}px) rotate(${(k * (i % 2 ? 9 : -9)).toFixed(2)}deg)`;
+    l.style.color = 'var(--tone-2)';
+  });
+});
+</script>
+</body>
+</html>
