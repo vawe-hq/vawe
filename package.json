@@ -6,6 +6,13 @@
   "bin": {
     "vawe": "bin/vawe"
   },
+  "exports": {
+    "./api": {
+      "types": "./harness/api.d.ts",
+      "default": "./harness/api.mjs"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
     "bin/vawe",
     "bin/vawe-dev",

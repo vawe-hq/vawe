@@ -1,0 +1,15 @@
+.git
+.github
+.claude
+node_modules
+out
+.vawe
+**/.DS_Store
+films/*
+!films/examples
+research
+research_notes
+studio
+site
+Dockerfile
+.dockerignore

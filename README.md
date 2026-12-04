@@ -198,6 +198,14 @@ VAWE_UNATTENDED=1 npx vawe ship films/my-film/page.html --out dist/my-film.mp4 -
 
 `--out` names the file. `--wait` holds the command until the render ends, so the exit code is the result. Without it, `ship` starts the render and returns. The codes: 0 ok, 1 other error, 2 bad flag or argument, 3 the page breaks the contract, 4 browser or render slot, 5 file or IO, 6 refused by a gate. Code 6 means the variable is not set.
 
+From Node, `import { render } from '@vawe/cli/api'` and `await render({ page, data, out, aspect, final })`. It returns the `--json` result as an object and never exits the process.
+
+`vawe batch films/my-film/page.html --data-dir rows --jobs 2 --json` renders the page once per `*.json` file, in name order. A failed row does not stop the rest. The exit code is non-zero if any row failed. `--jobs` is capped by `VAWE_RENDER_SLOTS`.
+
+The `Dockerfile` has Node 22, ffmpeg, fonts and Chrome, and runs as a non-root user: `docker build -t vawe . && docker run --init -v "$PWD:/work" vawe dev films/my-film/page.html --json`.
+
+In GitHub Actions: `uses: vawe-hq/vawe@main` with `args: ship films/my-film/page.html --wait --out dist/film.mp4`. It sets `VAWE_UNATTENDED=1` and gives the outputs `ok`, `out` and `result`.
+
 ## Install
 
 From source: Node 22+, git, ffmpeg (with libx264 and drawtext), and tesseract (optional, for OCR).

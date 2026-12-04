@@ -12,6 +12,7 @@ import { closest, parseArgs, topHelp, UsageError, verbHelp } from '../harness/cl
 import { ALIASES, DEV_ALIASES, aliasNotice, aliasKey } from '../harness/cli/aliases.mjs';
 import { VERBS, IN_PROCESS, SERVED_VERBS, ALIAS_TARGETS, siteStep, stripChromeNoise, commitsBehind, staleNote } from '../harness/cli/verbs.mjs';
 import { newFilm, newFilmLines, readDetails, questionsJson, gatherFootage } from '../harness/cli/new.mjs';
+import { BATCH_VERB, runBatch } from '../harness/cli/batch.mjs';
 import { templateFilm } from '../harness/cli/template.mjs';
 import { markRunning } from '../harness/lib/render-wait.mjs';
 import { appendRun, readAllRuns, readRuns, filmKeyOf } from '../harness/lib/runlog.mjs';
@@ -242,6 +243,11 @@ async function main(args) {
   const hooksLine = CHECKOUT ? ensureHooks(gitAt(ROOT)) : '';
   if (hooksLine) console.error(hooksLine);
   if (name === 'mcp') return (await import('../harness/mcp/server.mjs')).serve();
+  if (name === 'batch') {
+    if (rest.includes('--help') || rest.includes('-h')) return console.log(verbHelp(BATCH_VERB));
+    process.exitCode = await runBatch(rest);
+    return;
+  }
   if (name === 'agent') {
     process.exitCode = await (await import('../pi/agent.mjs')).runAgent(rest).catch((e) => { console.error(`vawe: ${e.message}`); return 1; });
     return;
