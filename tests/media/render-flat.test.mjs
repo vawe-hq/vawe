@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { frameProblems, oneFlatColour } from '../../harness/media/render-page.mjs';
+import { frameProblems, oneFlatColour, parseBlankRanges } from '../../harness/media/render-page.mjs';
 
 const PAGE = 'tests/fixtures/flat/missing-font.html';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-flat-'));
@@ -50,4 +50,11 @@ test('a declared blank film is not refused, and a half-flat film only advises', 
   const opts = { frames: 4, fps: 4, from: 0 };
   assert.deepEqual(frameProblems([true, true, true, true], { ...opts, declared: [[0, 1]] }), []);
   assert.equal(frameProblems([true, true, false, false], { ...opts, declared: [] }).some((l) => l.startsWith('every frame')), false);
+});
+
+test('parseBlankRanges reads every blank meta and data-blank', () => {
+  const html = '<html data-blank="9-10"><meta name="blank" content="0-0.4"><meta name="blank" content="4.8-5, 6-7">';
+  assert.deepEqual(parseBlankRanges(html), [[0, 0.4], [4.8, 5], [6, 7], [9, 10]]);
+  assert.deepEqual(parseBlankRanges('<meta name="blank" content="1-2">'), [[1, 2]]);
+  assert.deepEqual(parseBlankRanges('<p>none</p>'), []);
 });

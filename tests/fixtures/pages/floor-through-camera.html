@@ -1,0 +1,9 @@
+<!DOCTYPE html><html data-aspect="16:9"><head><meta charset="utf-8"><meta name="duration" content="1">
+<style>*{margin:0}html,body{background:#000;overflow:hidden;height:100%}
+#stage{position:absolute;inset:0;perspective:600px;perspective-origin:50% 42%}
+#world{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
+.floor{position:absolute;left:-1500px;top:-1000px;width:3000px;height:2000px;transform:translateY(100px) rotateX(90deg);background:#e22}
+</style></head><body><div id="stage"><div id="world"><div class="floor"></div></div></div>
+<script>
+document.getElementById('world').animate([{transform:'rotateX(6deg)'},{transform:'rotateX(6deg)'}],{duration:1000,fill:'both'});document.getElementById("stage").animate([{filter:"blur(0)"},{filter:"blur(0)"}],{duration:1000,fill:"both"});
+</script></body></html>

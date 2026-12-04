@@ -175,7 +175,7 @@ function windUp(points, sizes) {
   return { counter: back / length, dip: grows ? Math.max(0, 1 - Math.min(...sizes) / sizes[0]) : 0 };
 }
 
-/** The runs of motion of one element in its parent's frame: { label, from, to, score (frame heights moved plus size change), counter, dip }. */
+/** The runs of motion of one element in its parent's frame: { label, el (track index), thin (a line shape), from, to, score (frame heights moved plus size change), counter, dip }. */
 function runsOf(boxes, i) {
   const track = boxes.tracks[i];
   const own = ownTrack(track, boxes.tracks[boxes.parent[i]]);
@@ -184,7 +184,8 @@ function runsOf(boxes, i) {
     const score = moveScore(trackPoints(boxes.times.slice(a, b + 2), part), boxes.height);
     const atmosphere = Math.max(...part.map((p) => p[2] * p[3])) >= WIND.atmosphere_share * boxes.area;
     const wind = atmosphere ? null : windUp(part.map(centre), part.map((p) => Math.sqrt(Math.max(0, p[2] * p[3]))));
-    return score > STAGE.mover_floor ? [{ label: boxes.labels[i], from: boxes.times[a], to: boxes.times[b + 1], score: n3(score), counter: wind ? n3(wind.counter) : null, dip: wind ? n3(wind.dip) : null }] : [];
+    const thin = Math.min(part[0][2], part[0][3]) <= THIN_MAX * Math.max(part[0][2], part[0][3]) && part[0][2] * part[0][3] <= WIND.atmosphere_share * boxes.area;
+    return score > STAGE.mover_floor ? [{ label: boxes.labels[i], el: i, thin, from: boxes.times[a], to: boxes.times[b + 1], score: n3(score), counter: wind ? n3(wind.counter) : null, dip: wind ? n3(wind.dip) : null }] : [];
   });
 }
 
@@ -248,12 +249,25 @@ export function staging(runs) {
   });
 }
 
+const SWARM_MIN = 3;
+const THIN_MAX = 0.05;
+
+/** The runs that can carry a beat: SWARM_MIN or more distinct elements with one label, no text and a thin line shape (wind streaks, rain) are ambient, unless nothing else moves. A bar, a tile or one element moving in bursts is not. */
+function carriers(runs) {
+  const elements = new Map();
+  for (const r of runs) if (r.thin && !r.label.includes('"')) elements.set(r.label, new Set([...(elements.get(r.label) ?? []), r.el]));
+  const solo = runs.filter((r) => (elements.get(r.label)?.size ?? 0) < SWARM_MIN);
+  return solo.length ? solo : runs;
+}
+
+const strongest = (runs) => runs.reduce((m, r) => (r.score > m.score ? r : m), runs[0]);
+
 /** The spectacle move with no wind-up: the strongest run near the spectacle second has no counter-move or size dip in the ranges of rule anticipation. `runs` is boxMotion's. */
 export function anticipation(runs, spectacle, span) {
   if (spectacle == null || !runs?.length || (span && (spectacle < span[0] || spectacle > span[1]))) return [];
   const near = runs.filter((r) => r.from <= spectacle + SPECTACLE.window_s && r.to >= spectacle - SPECTACLE.window_s);
   if (!near.length) return [finding('anticipation', spectacle, `no element moves within ${SPECTACLE.window_s} s of the spectacle second ${n1(spectacle)} s`, 'put the one big move on that second, with its wind-up')];
-  const hero = near.reduce((m, r) => (r.score > m.score ? r : m), near[0]);
+  const hero = strongest(carriers(near));
   if (hero.counter === null) return [];
   const counter = hero.counter >= WIND.counter_floor_pct / 100 && hero.counter <= WIND.counter_travel_pct_max / 100;
   const dips = (r) => r.dip !== null && r.dip >= WIND.dip_pct_min / 100;

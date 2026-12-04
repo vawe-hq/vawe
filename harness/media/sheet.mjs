@@ -16,7 +16,8 @@ import { writeArtboardSheet } from './artboard-sheet.mjs';
 import { durationOf } from '../lib/contact-sheet.mjs';
 import { worldAt, worldRows } from '../lib/timeline.mjs';
 import { REPO_ROOT } from '../lib/render-harness.mjs';
-import { drewNothingHint } from '../lib/ensure-fonts.mjs';
+import { cameraPlaneLine, sampleCameraPlanes } from '../lib/camera-plane.mjs';
+import { drewNothingHint, missingFontsLine } from '../lib/ensure-fonts.mjs';
 import { parseAt } from './compare-frames.mjs';
 import { filmNameOf } from './see/strip-math.mjs';
 import { resolveDuration } from './page-duration.mjs';
@@ -68,7 +69,9 @@ async function pageTiles(pagePath, at, withWorlds, dir) {
     }
     const tiles = shots.map((s) => probeStats(s.png)[0]);
     if (tiles.some((t) => !t)) throw new Error('a tile has no frame stats: ffmpeg did not read its screenshot');
-    if (shots.length > 1 && oneFlatColour(tiles)) throw new Error(`every tile is one flat colour: the page drew nothing; ${drewNothingHint(REPO_ROOT, pagePath)}`);
+    const camera = cameraPlaneLine(await sampleCameraPlanes(opened.page, shots.map((s) => s.t), (ms) => opened.page.evaluate((t) => window.__pageSeek(t / 1000, window, true), ms)));
+    if (shots.length > 1 && oneFlatColour(tiles)) throw new Error(`every tile is one flat colour: the page drew nothing; ${[camera, missingFontsLine(REPO_ROOT, pagePath)].filter(Boolean).join('; ') || drewNothingHint(REPO_ROOT, pagePath)}`);
+    if (camera) console.error(`note: ${camera}`);
     return { shots, size: { w: frame.width, h: frame.height } };
   } finally {
     await opened.close();
