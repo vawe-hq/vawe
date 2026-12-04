@@ -1,0 +1,430 @@
+{
+ "tools": [
+  {
+   "name": "vawe_status",
+   "description": "Use first, and after every step: the stage the film is at, why, and the one next step.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     }
+    },
+    "required": [
+     "film"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_new_film",
+   "description": "Use once to start a film: writes films/<name>/brief.md and a starter page.html. Refuses when the name exists.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "request": {
+      "type": "string",
+      "description": "the ask in its own words"
+     },
+     "aspect": {
+      "type": "string",
+      "enum": [
+       "16:9",
+       "9:16",
+       "1:1",
+       "4:5",
+       "4:3"
+      ]
+     }
+    },
+    "required": [
+     "name",
+     "request"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_write_doc",
+   "description": "Use to write a film doc whole: file is brief.md (Ideas, Board, Motion pass), DESIGN.md or a path under kit/. No other file. Returns the plan findings as advice.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "file": {
+      "type": "string",
+      "description": "brief.md | DESIGN.md | kit/<path>"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "film",
+     "file",
+     "text"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_edit_doc",
+   "description": "Use for a small change to brief.md, DESIGN.md or a kit/ file: one exact replace of old by new. Refuses when old is missing or not unique.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "file": {
+      "type": "string",
+      "description": "brief.md | DESIGN.md | kit/<path>"
+     },
+     "old": {
+      "type": "string"
+     },
+     "new": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "film",
+     "file",
+     "old",
+     "new"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_read_rules",
+   "description": "Use before you write a beat: the taste and contract lines for this film stage; topic narrows to type, colour, motion, cuts, sound, layout or story; kit lists the kit parts and moves to build from.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "topic": {
+      "description": "type | colour | motion | cuts | sound | layout | story",
+      "type": "string"
+     }
+    },
+    "required": [
+     "film"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_write_page",
+   "description": "Use to write the whole films/<name>/page.html. Refuses (writes nothing) when the page contract breaks: no duration meta, no data-world, an absolute path. Other findings advise.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "html": {
+      "type": "string",
+      "description": "the full page"
+     }
+    },
+    "required": [
+     "film",
+     "html"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_edit_page",
+   "description": "Use for a small change: one exact replace of old by new in page.html. Refuses when old is missing or not unique, or the result breaks the page contract.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "old": {
+      "type": "string"
+     },
+     "new": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "film",
+     "old",
+     "new"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_frame",
+   "description": "Use to see the film as pictures: world (a key state per beat, after the page exists), board (the plan board), directions (the directions board to show the person), cuts or moment (read from a draft; moment needs t).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "world",
+       "board",
+       "cuts",
+       "moment",
+       "directions"
+      ]
+     },
+     "t": {
+      "type": "number",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "film",
+     "mode"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_render_draft",
+   "description": "Use to render a half-size draft with sound; from and to render only those seconds. Refused until the brief Ideas and Board are filled. The first draft replies with fix_first: the top problems to fix in one round.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "from": {
+      "type": "number",
+      "minimum": 0
+     },
+     "to": {
+      "type": "number",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "film"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_ui_skills",
+   "description": "Use at the design step: start prints the routing skill, categories and list (with category) show the registry, get (slug owner/name) prints one skill in full. film logs each get.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "start",
+       "categories",
+       "list",
+       "get"
+      ]
+     },
+     "category": {
+      "description": "with list: a name from categories",
+      "type": "string"
+     },
+     "slug": {
+      "description": "with get: owner/name",
+      "type": "string"
+     },
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_look",
+   "description": "Use to read a draft at full size: one still at each second in t (at most 4). Needs a draft.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     },
+     "t": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+       "type": "number",
+       "minimum": 0
+      }
+     }
+    },
+    "required": [
+     "film",
+     "t"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_refs",
+   "description": "Use for the reference study, before the design: list shows the reference films, frames prints and shows the settled frame of each shot of one film (id), cuts shows how a reference film moves through each cut (id). Needs no film.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "frames",
+       "cuts"
+      ]
+     },
+     "id": {
+      "description": "the reference film id from list; frames without it covers every film",
+      "type": "string",
+      "pattern": "^[\\w-]+$"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_critique",
+   "description": "Use after the motion pass: starts a fresh critic session (not this one) that writes out/<film>.critique-<n>.md. Takes 1 to 15 minutes.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     }
+    },
+    "required": [
+     "film"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_wait",
+   "description": "Use after vawe_ship, vawe_critique or a long draft: waits up to 100 seconds for the running job. On STILL RUNNING call it again. Refused when nothing runs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     }
+    },
+    "required": [
+     "film"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  },
+  {
+   "name": "vawe_ship",
+   "description": "Use only when the person has approved: starts the final render. Refused without a fresh critique and the person's OK; never approve for them.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "film": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "film name, as in films/<name>"
+     }
+    },
+    "required": [
+     "film"
+    ],
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   },
+   "execution": {
+    "taskSupport": "forbidden"
+   }
+  }
+ ]
+}

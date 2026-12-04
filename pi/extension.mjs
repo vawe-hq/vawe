@@ -1,7 +1,5 @@
 // pi extension: the vawe tools and the film guard, for pi 1.5.x (@earendil-works/pi-coding-agent). pi loads .mjs without a build step.
-// The tools are the MCP server's own handlers, reached through an in-process MCP client, so pi and Claude Code run the same code.
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+// The tools are the MCP server's own handlers, called in this process, so pi and Claude Code run the same code.
 import { createServer, TOOL_NAMES } from '../harness/mcp/server.mjs';
 import { denial } from '../harness/live/film-guard.mjs';
 
@@ -22,33 +20,24 @@ export function guardCall(toolName, input = {}) {
 
 const asPiResult = (result) => ({ content: result.content, details: { isError: result.isError === true } });
 
-async function connectVawe(work) {
-  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
-  await createServer(work ? { work } : undefined).connect(serverSide);
-  const client = new Client({ name: 'vawe-pi', version: '1.0.0' });
-  await client.connect(clientSide);
-  return client;
-}
-
-/** Registers the vawe tools on `pi`, each calling the MCP server in this process. Returns the client so a host can close it. */
-export async function registerVaweTools(pi, { work } = {}) {
-  const client = await connectVawe(work);
-  const { tools } = await client.listTools();
-  for (const tool of tools) {
+/** Registers the vawe tools on `pi`, each calling the MCP server in this process. Returns the server. */
+export function registerVaweTools(pi, { work } = {}) {
+  const server = createServer(work ? { work } : undefined);
+  for (const tool of server.listTools()) {
     pi.registerTool({
       name: tool.name,
       label: tool.name,
       description: tool.description ?? tool.name,
       parameters: tool.inputSchema,
       async execute(_id, params) {
-        return asPiResult(await client.callTool({ name: tool.name, arguments: params }));
+        return asPiResult(await server.callTool(tool.name, params));
       },
     });
   }
-  return client;
+  return server;
 }
 
 export default async function vawePi(pi) {
-  await registerVaweTools(pi);
+  registerVaweTools(pi);
   pi.on('tool_call', (event) => guardCall(event.toolName, event.input));
 }

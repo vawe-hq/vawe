@@ -1,5 +1,5 @@
 // node --test tests/mcp/server.test.mjs
-// The MCP server driven through the SDK client over stdio. VAWE_WORK points the workspace at a temp folder, so the test film and its out/
+// The MCP server driven over stdio. VAWE_WORK points the workspace at a temp folder, so the test film and its out/
 // never touch the checkout.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,8 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StdioClient } from './stdio-client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-mcp-'));
@@ -23,13 +22,13 @@ const IDEAS = '## Ideas\n\n| at | meaning | i1 | i2 | i3 | i4 | chosen | why |\n
 let client;
 
 const call = async (name, args) => {
-  const r = await client.callTool({ name, arguments: args }, undefined, { timeout: 120000 });
+  const r = await client.callTool({ name, arguments: args });
   return { ...JSON.parse(r.content[0].text), isError: r.isError === true, content: r.content };
 };
 
 before(async () => {
-  client = new Client({ name: 'mcp-test', version: '1.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(ROOT, 'bin', 'vawe'), 'mcp'], cwd: ROOT, env: { ...process.env, VAWE_WORK: WORK }, stderr: 'ignore' }));
+  client = new StdioClient(process.execPath, [path.join(ROOT, 'bin', 'vawe'), 'mcp'], { cwd: ROOT, env: { ...process.env, VAWE_WORK: WORK } });
+  await client.connect();
 });
 
 after(async () => {
@@ -185,7 +184,7 @@ test('vawe_refs: cuts needs an id, and an id with a path in it is rejected', asy
   const none = await call('vawe_refs', { action: 'cuts' });
   assert.equal(none.ok, false);
   assert.equal(none.findings[0].code, 'missing-id');
-  const bad = await client.callTool({ name: 'vawe_refs', arguments: { action: 'frames', id: '../x' } }).catch((e) => ({ isError: true, content: [{ text: String(e) }] }));
+  const bad = await client.callTool({ name: 'vawe_refs', arguments: { action: 'frames', id: '../x' } });
   assert.equal(bad.isError, true);
 });
 

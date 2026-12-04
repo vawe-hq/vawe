@@ -39,7 +39,8 @@ jobs:
           path: ~/.cache/puppeteer
           key: puppeteer-${{ runner.os }}-${{ hashFiles('package-lock.json', '.puppeteerrc.cjs') }}
       - run: command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; }
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npx puppeteer browsers install chrome
       - name: static gates
         run: |
           for g in no-emdash rule-length skill-reach; do
@@ -66,7 +67,8 @@ jobs:
           path: ~/.cache/puppeteer
           key: puppeteer-${{ runner.os }}-${{ hashFiles('package-lock.json', '.puppeteerrc.cjs') }}
       - run: command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; }
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      - run: npx puppeteer browsers install chrome
       - name: fetch the locked faces
         run: node generators/media/fonts.mjs
       - run: node bin/vawe-dev e2e
