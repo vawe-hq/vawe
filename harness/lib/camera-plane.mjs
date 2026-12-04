@@ -51,8 +51,10 @@ export function cameraPlaneLine(found) {
   return `a 3D plane crosses the camera plane: ${names}. Chrome can drop the whole 3D layer then, so the scene may not be drawn. Raise \`perspective\` above ${top.reach} px or shorten the plane's depth so its far edge stays under ${top.perspective} px`;
 }
 
-/** Samples the page's camera-plane crossings at each of `seconds` (seek is async) and returns the rows. */
+/** Samples the page's camera-plane crossings at each of `seconds` (`seek` is a layout-only seek, async) and returns the rows; no seek when the page has no perspective. */
 export async function sampleCameraPlanes(page, seconds, seek) {
+  const hasPerspective = await page.evaluate(() => [...document.querySelectorAll('*')].some((el) => getComputedStyle(el).perspective !== 'none'));
+  if (!hasPerspective) return [];
   const found = [];
   for (const t of seconds) {
     await seek(t * 1000);
