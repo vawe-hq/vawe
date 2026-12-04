@@ -46,6 +46,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { scratch } from '../lib/scratch.mjs';
+import { cameraPlaneLine, sampleCameraPlanes } from '../lib/camera-plane.mjs';
 import { drewNothingHint, ensurePageFonts, missingFontsLine } from '../lib/ensure-fonts.mjs';
 import { BLANK_RETRY_WAIT_MS, isBlankShot, shouldRetake } from '../lib/blank-shot.mjs';
 import { installPageClock } from '../../core/engine/page-clock.js';
@@ -1098,6 +1099,9 @@ function motionAdvice(pagePath, motion) {
 // Text and spec probes read layout only, so their seeks skip the paint barrier that a screenshot needs.
 const seekLayout = (page) => (ms) => page.evaluate((t) => window.__pageSeek(t / 1000, window, true), ms);
 
+/** The camera-plane line of a whole film (12 seeks), '' for a window (`whole` false). */
+const cameraPlanesNote = async (page, dur, whole) => (whole ? cameraPlaneLine(await sampleCameraPlanes(page, lintTimes(dur, 12), seekLayout(page))) : '');
+
 /**
  * The live page's motion records and text samples: what the draft check reads besides the video. `checks` (harness/lib/check-runner.mjs)
  * gates each probe by tier and caches it; the default runs every tier with no cache. `from` is the film second the
@@ -1118,10 +1122,11 @@ export async function probePage(page, dur, pagePath, { checks: all = createCheck
   const contrast = await checks.run('contrast', () => sampleContrast(page, text.samples, (ms) => seekAll(page, ms)), window);
   const layout = await checks.run('layout', () => sampleLayout(page, layoutTimes(text.samples, window), seekLayout(page)), window);
   const lens = whole ? await checks.run('lens', () => sampleLens(page, dur, (ms) => seekAll(page, ms)), window) : null;
+  const cameraPlanes = await cameraPlanesNote(page, dur, whole);
   const specKey = { tables, dur };
   const spec = whole ? await checks.run('spec', () => sampleSpec(page, tables, seekLayout(page), dur, { objects: false }), specKey) : null;
   const objects = spec && tables.objects.length ? reviveObjects(await checks.run('objects', () => sampleObjects(page, tables, spec, dur), specKey)) : undefined;
-  return { motion: { ...found, ...(boxes ? { boxes } : {}) }, probe: { ...text, length, canvasFilm, motionText: motionText?.samples, whole, speed, contrast, layout, worlds, tail, lens, spec: spec && { ...spec, objects: objects ?? null } } };
+  return { motion: { ...found, ...(boxes ? { boxes } : {}) }, probe: { ...text, length, canvasFilm, cameraPlanes, motionText: motionText?.samples, whole, speed, contrast, layout, worlds, tail, lens, spec: spec && { ...spec, objects: objects ?? null } } };
 }
 
 /** The cut-off-beat advice of a page with a music bed; [] for a window, a waiver with its reason, no bed, or a bed that cannot be read (advice must never stop a draft). */
@@ -1145,7 +1150,7 @@ const earlierWaiverAdvice = (pagePath, authoring) => waiverAdvice(authoring, rea
 export function probeAdvice(pagePath, { probe, motion }) {
   const authoring = pageAuthoring(pagePath);
   const contrast = contrastLines(unwaivedContrast(probe.contrast, authoring));
-  return [...(probe.canvasFilm ? [canvasFilmNote()] : []), ...waiverProblems(authoring), ...earlierWaiverAdvice(pagePath, authoring), ...frameUnitLines(probe.samples, probe), ...hiddenTextLines(probe.hidden), ...textCollisionLines(probe.samples, probe.motionText), ...contrast, ...unseenMotionLines(motion), ...motionAdvice(pagePath, motion), ...slideshowAdvice(pagePath, motion, probe, authoring), ...barAdvice(pagePath, motion, probe), ...lintLines(layoutFindings(pagePath, probe))];
+  return [...(probe.canvasFilm ? [canvasFilmNote()] : []), ...(probe.cameraPlanes ? [probe.cameraPlanes] : []), ...waiverProblems(authoring), ...earlierWaiverAdvice(pagePath, authoring), ...frameUnitLines(probe.samples, probe), ...hiddenTextLines(probe.hidden), ...textCollisionLines(probe.samples, probe.motionText), ...contrast, ...unseenMotionLines(motion), ...motionAdvice(pagePath, motion), ...slideshowAdvice(pagePath, motion, probe, authoring), ...barAdvice(pagePath, motion, probe), ...lintLines(layoutFindings(pagePath, probe))];
 }
 
 /** The draft-check advice that needs the live page but no video: { text, brief, lines }, waivers applied. */
