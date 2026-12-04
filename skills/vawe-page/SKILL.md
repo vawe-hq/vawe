@@ -94,12 +94,12 @@ document.documentElement.style.setProperty('--ease-land', EASE.land); // CSS: an
 `SPRINGS.snappy` for leading edges, `heavy` for big type and logos, `playful` only when the brief
 asks for overshoot. Full reference: `core/motion/README.md`.
 
-| Timing default | Seconds | Use |
+| Timing default | Seconds, or k/d | Use |
 |---|---|---|
 | entrance of a part or label | 0.3 to 0.6 (a title 0.5 to 0.8) | `enter()`, `EASE.land` |
-| exit | 0.2 to 0.3, always shorter than its entrance | `leave()`, `EASE.launch` |
+| exit | 0.35 to 0.6 of its entrance (`leave()` uses 0.6); 0.18 to 0.3 when the entrance is unknown | `leave()`, `EASE.launch` |
 | stagger | 0.03 to 0.08 a row (0.08 to 0.12 for a calm list) | `stagger()` |
-| spring, snappy / gentle / bouncy | k/d 300/26, 150/18, 220/12 | `SPRINGS.snappy` (400/32), `SPRINGS.default` (170/26), `SPRINGS.playful` (220/12, only when the brief asks) |
+| spring | `SPRINGS.snappy` 400/32, `default` 170/26, `heavy` 90/22 (big type, logos), `playful` 220/12 (only when the brief asks) | `springLinear(k, d)` |
 
 ## Before the first draft
 
@@ -130,7 +130,7 @@ A person's clip is `<video src="footage/<slug>.mp4" data-at="2" data-trim="5.2" 
 
 A rule broken for cause is declared in the page with its reason, nowhere else. Checks advise; only determinism, banned items
 and a reason that does not count refuse. One code per check, scoped to the seconds: `static-window@a-b`, `tile-run@a-b`,
-`tail-tiles@a-b`, `world-held@a-b` (the old `dead-air` waives nothing). A reason names where (a world id of the page or a second)
+`tail-tiles@a-b`, `world-held@a-b`, `pops@a-b` for a hard appear or jump that is the point of the shot (the old `dead-air` waives nothing). A reason names where (a world id of the page or a second)
 and what was measured (a number with its unit). "intentional", "by design", "deliberate", "stylistic", "fine", "ok" and "as intended"
 do not count, and nor does one reason copied to 3 or more waivers. The draft lists every refused waiver; the judge sees every waiver.
 `<script type="application/json" id="authoring">{"allow": ["world-held@3.5-6.2"], "_why": {"world-held@3.5-6.2": "world s4, 2.7 s: the wordmark is the last beat and a caret ticks on it"}}</script>`

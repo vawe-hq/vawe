@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findPops, popLine } from '../../harness/lib/pops.mjs';
+import { confirmPops, findPops, groupPops, popLine } from '../../harness/lib/pops.mjs';
 
 const W = 1920, H = 1080, FPS = 30, N = 12;
 const frame = (tracks, parent = tracks.map(() => -1)) => ({
@@ -65,14 +65,38 @@ test('findPops: a hairline, a hidden element and a full-frame ground are not rea
   assert.deepEqual(findPops(frame([dot, ground, still({ alpha: 0 })]), { fps: FPS }), []);
 });
 
-test('findPops: an element that pops three times or more is one row with its times', () => {
-  const blink = findPops(frame([alphaAt((k) => (k % 2 ? 1 : 0))]), { fps: FPS });
-  assert.equal(blink.length, 1);
-  assert.ok(blink[0].times.length >= 3);
-  assert.match(popLine(blink[0], FPS), /times .*fine for a blink or a typed line/);
-});
-
 test('popLine: names the second, the frame, the element and what jumped by how much', () => {
   const [p] = findPops(frame([xAt((k) => (k < 6 ? 400 : 700))]), { fps: FPS });
-  assert.equal(popLine(p, FPS), '0.20 s (f6)  el0  jumps 300 px in one frame');
+  assert.equal(popLine(groupPops([p])[0], FPS), '0.20 s (f6)  el0  jumps 300 px in one frame');
+});
+
+const letter = (k0) => Array.from({ length: N }, (_, k) => [100 + k0 * 60, 300, 58, 60, k < k0 ? 0 : 1, 1]);
+
+test('groupPops: a typed line of letters in one parent is one row, however many letters', () => {
+  const line = Array.from({ length: N }, () => [100, 300, 300, 40, 1, 1]);
+  const letters = [3, 4, 5, 6, 7].map(letter);
+  const boxes = { ...frame([line, ...letters], [-1, 0, 0, 0, 0, 0]), labels: ['p.line', ...letters.map(() => 'span.g "a"')] };
+  const rows = groupPops(findPops(boxes, { fps: FPS }));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].n, 5);
+  assert.match(popLine(rows[0], FPS), /5 x span\.g to /);
+});
+
+test('groupPops: one element that appears and later vanishes is two rows, never one row of mixed kinds', () => {
+  const rows = groupPops(findPops(frame([alphaAt((k) => (k >= 3 && k < 6 ? 1 : 0))]), { fps: FPS }));
+  assert.deepEqual(rows.map((r) => r.kind), ['appears', 'vanishes']);
+});
+
+test('groupPops: pops more than 0.25 s apart are separate rows', () => {
+  const rows = groupPops([{ t: 0.1, k: 3, label: 'canvas#a', parent: '', kind: 'appears', by: 1 }, { t: 1.2, k: 36, label: 'canvas#a', parent: '', kind: 'appears', by: 1 }]);
+  assert.equal(rows.length, 2);
+});
+
+const series = (spike) => Array.from({ length: N - 1 }, (_, j) => ({ t: (j + 1) / FPS, v: spike[j + 1] ?? 0.02 }));
+
+test('confirmPops: a DOM pop whose frame shows no spike in the picture is dropped, a clear spike is kept', () => {
+  const pops = findPops(frame([alphaAt((k) => (k < 5 ? 0 : 1))]), { fps: FPS });
+  assert.equal(confirmPops(pops, series({ 4: 8.6, 5: 8.8, 6: 8.7 }), FPS).length, 0);
+  assert.equal(confirmPops(pops, series({ 5: 3.8 }), FPS).length, 1);
+  assert.equal(confirmPops(pops, series({ 5: 0.1 }), FPS).length, 0);
 });

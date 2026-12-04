@@ -1,6 +1,7 @@
 // Pops: an element that appears, vanishes or jumps in place, size or opacity between two consecutive frames with no
-// transition in between. Read from element boxes (harness/lib/box-track.mjs sampleBoxTracks 'visible') taken at every
-// frame of the render. Advice only: a pop that is the point of the shot (a typed line, a blink, a hard cut) is ignored.
+// transition in between. findPops reads the DOM boxes (harness/lib/box-track.mjs sampleBoxTracks 'visible') taken at every
+// frame of the render; confirmPops keeps the pops whose frame also shows a spike in the picture (a DOM opacity can change
+// with no pixel changing); groupPops folds a typed line or a blink into one row. Advice only.
 import LIMITS from '../../taste/build/limits.json' with { type: 'json' };
 import { ownTrack } from './motion-lint.mjs';
 
@@ -10,7 +11,9 @@ const SEEN = 0.05;
 const TINY_SHARE = 0.0005;     // of the frame area: hairlines and dots are not read as popping
 const FULL_FRAME = 0.6;
 const CUT_REACH_FRAMES = 1.5;
-const REPEAT = 3;              // the same element popping this often is a blink or a typed line, reported once
+const GROUP_GAP_S = 0.25;      // pops of one kind among the same siblings this close are one row (a typed line, a blink)
+const SPIKE_RATIO = 3;         // frame delta at the pop over the larger of its neighbours
+const SPIKE_FLOOR = 0.15;      // motionDeltaSeries units (0 to 255): under this the picture did not visibly change
 const ISOLATED = LIMITS['speed-bands'].isolated_ratio;
 const FADES = new Set(['appears', 'vanishes', 'opacity']);
 
@@ -35,9 +38,9 @@ const inCut = (t, cuts, fps) => cuts.some((c) => t >= (c.start ?? c.at) - CUT_RE
 
 /**
  * The pops of `boxes` (a sampleBoxTracks result at every frame of the render, `fps` of them a second), outside `cuts` ([{ at, start?, end? }], the declared
- * world changes): [{ t, label, kind, by, times? }] oldest first. `kind` is appears, vanishes, opacity, moves or resizes; `by` is the opacity or the px
- * changed. A data-world element (`boxes.world`) never pops: its change is a cut. A child of an element that pops in the same frame is not listed (it only inherits the pop). An element that pops REPEAT times or more is one
- * row with `times`. Pure.
+ * world changes): [{ t, k, label, parent, kind, by }] oldest first. `kind` is appears, vanishes, opacity, moves or resizes; `by` is the opacity or the px
+ * changed. A data-world element (`boxes.world`) never pops: its change is a cut. A child of an element that pops in the same frame is not listed (it only
+ * inherits the pop). Pure.
  */
 export function findPops(boxes, { cuts = [], fps }) {
   const { tracks, times, height, area: frameArea } = boxes;
@@ -46,28 +49,51 @@ export function findPops(boxes, { cuts = [], fps }) {
   tracks.forEach((track, i) => {
     const own = ownTrack(track, tracks[boxes.parent[i]]);
     const travel = (k) => (k >= 1 && k < track.length ? jumpOf(own[k - 1], own[k]).px : 0);
+    const at = (k, kind, by) => found.push({ i, k, t: times[k], label: boxes.labels[i], parent: boxes.parent[i] >= 0 ? boxes.labels[boxes.parent[i]] : '', kind, by });
     for (let k = 1; k < track.length; k++) {
       const [a, b] = [track[k - 1], track[k]];
       if (inCut(times[k], cuts, fps) || Math.max(area(a), area(b)) < TINY_SHARE * frameArea) continue;
       const fade = alphaPop(a, b);
       if (fade) {
-        found.push({ i, k, t: times[k], label: boxes.labels[i], kind: fade.kind, by: +fade.by.toFixed(2) });
+        at(k, fade.kind, +fade.by.toFixed(2));
         poppedFade.add(`${i}:${k}`);
         continue;
       }
       if (a[4] < SEEN || b[4] < SEEN || Math.max(area(a), area(b)) >= FULL_FRAME * frameArea) continue;
       const j = jumpOf(own[k - 1], own[k]);
-      if (j.px >= JUMP_SHARE * height && j.px > ISOLATED * Math.max(travel(k - 1), travel(k + 1))) {
-        found.push({ i, k, t: times[k], label: boxes.labels[i], kind: j.move >= j.size ? 'moves' : 'resizes', by: Math.round(j.px) });
-      }
+      if (j.px >= JUMP_SHARE * height && j.px > ISOLATED * Math.max(travel(k - 1), travel(k + 1))) at(k, j.move >= j.size ? 'moves' : 'resizes', Math.round(j.px));
     }
   });
   const inherited = (p) => { for (let a = boxes.parent[p.i]; a >= 0; a = boxes.parent[a]) if (poppedFade.has(`${a}:${p.k}`)) return true; return false; };
-  const own = found.filter((p) => !boxes.world?.[p.i] && !(FADES.has(p.kind) && inherited(p)));
-  const byElement = new Map();
-  for (const p of own) byElement.set(p.i, [...(byElement.get(p.i) ?? []), p]);
-  const rows = [...byElement.values()].flatMap((list) => (list.length >= REPEAT ? [{ ...list[0], times: list.map((p) => p.t) }] : list));
-  return rows.sort((x, y) => x.t - y.t).map(({ i, k, ...row }) => row);
+  return found.filter((p) => !boxes.world?.[p.i] && !(FADES.has(p.kind) && inherited(p))).sort((x, y) => x.t - y.t).map(({ i, ...pop }) => pop);
+}
+
+/** The spike of the picture at each frame: frame index to the delta against the frame before (`series` is motionDeltaSeries). Pure. */
+const deltaByFrame = (series, fps) => new Map(series.map((p) => [Math.round(p.t * fps), p.v]));
+
+/**
+ * The pops whose frame also shows in the picture: the frame delta at the pop is at least SPIKE_FLOOR and SPIKE_RATIO times the larger delta of the frames
+ * either side. A DOM opacity or clip that changes while no pixel does (a copy under the same colour, a canvas drawing the same picture) is dropped. Pure.
+ */
+export function confirmPops(pops, series, fps) {
+  const delta = deltaByFrame(series, fps);
+  return pops.filter((p) => {
+    const here = delta.get(p.k);
+    return here !== undefined && here >= SPIKE_FLOOR && here >= SPIKE_RATIO * Math.max(delta.get(p.k - 1) ?? 0, delta.get(p.k + 1) ?? 0);
+  });
+}
+
+const classOf = (label) => label.replace(/ ".*"$/, '');
+
+/** Pops of one kind from the same kind of element in the same kind of parent, each within GROUP_GAP_S of the one before, as one row: { t, to, n, label, parent, kind, by (the largest) }. A typed line of letters is one row. Pure. */
+export function groupPops(pops) {
+  const rows = [];
+  for (const p of pops) {
+    const key = `${classOf(p.parent)}|${classOf(p.label)}|${p.kind}`;
+    const row = rows.findLast((r) => r.key === key && p.t - r.to <= GROUP_GAP_S + 1e-9);
+    if (row) { row.to = p.t; row.n += 1; row.by = Math.max(row.by, p.by); } else rows.push({ key, t: p.t, to: p.t, n: 1, label: p.label, parent: p.parent, kind: p.kind, by: p.by });
+  }
+  return rows.map(({ key, ...row }) => row);
 }
 
 const WHAT = {
@@ -78,10 +104,10 @@ const WHAT = {
   resizes: (p) => `changes size by ${p.by} px in one frame`,
 };
 
-/** One line for a pop: `4.23 s (f127)  h1 "Zero fees"  appears in one frame (opacity 0 to 1)`. Pure. */
+/** One line for a row: `4.23 s (f127)  h1 "Zero fees"  appears in one frame (opacity 0 to 1)`; a group names its count and its last second. Pure. */
 export function popLine(p, fps) {
-  const again = p.times ? `, ${p.times.length} times (${p.times.slice(0, 4).map((t) => t.toFixed(2)).join(', ')}${p.times.length > 4 ? ', ...' : ''} s): fine for a blink or a typed line` : '';
-  return `${p.t.toFixed(2)} s (f${Math.round(p.t * fps)})  ${p.label}  ${WHAT[p.kind](p)}${again}`;
+  const group = p.n > 1 ? `${p.n} x ${p.label.replace(/ ".*"$/, '')} to ${p.to.toFixed(2)} s: ` : '';
+  return `${p.t.toFixed(2)} s (f${Math.round(p.t * fps)})  ${p.n > 1 ? group : `${p.label}  `}${WHAT[p.kind](p)}`;
 }
 
-export const POP_FIX = 'give it a 0.2 to 0.3 s fade or move (enter() and leave() in core/motion/presets.js), or put it on a world change (data-world) so it reads as a cut; leave it if the jump is the point of the shot';
+export const POP_FIX = 'give it a 0.2 to 0.3 s fade or move (enter() and leave() in core/motion/presets.js), or put it on a world change (data-world) so it reads as a cut; if the jump is the point of the shot, waive it with "pops@a-b" and a measured reason in the authoring script';

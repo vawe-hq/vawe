@@ -12,9 +12,10 @@ export async function trackBoxes(times, scope) {
   const SKIP = new Set(['SCRIPT', 'STYLE', 'AUDIO', 'VIDEO', 'SOURCE', 'META', 'LINK', 'TEMPLATE', 'BR', 'TITLE', 'HEAD']);
   const MAX_ELEMENTS = 300;
   const found = scope.selectors ? scope.selectors.map((s) => document.querySelector(s)) : null;
+  const every = found || scope === 'animated' ? null : [...document.body.querySelectorAll('*')].filter((el) => !SKIP.has(el.tagName) && !el.closest('svg defs, svg mask, svg clipPath'));
   const els = found ? found.filter(Boolean) : scope === 'animated'
     ? [...new Set(document.getAnimations().map((a) => a.effect && a.effect.target).filter((t) => t && t.getBoundingClientRect))]
-    : [...document.body.querySelectorAll('*')].filter((el) => !SKIP.has(el.tagName) && !el.closest('svg defs, svg mask, svg clipPath')).slice(0, MAX_ELEMENTS);
+    : every.slice(0, MAX_ELEMENTS);
   const index = new Map(els.map((el, i) => [el, i]));
   const parentOf = (el) => { for (let p = el.parentElement; p; p = p.parentElement) if (index.has(p)) return index.get(p); return -1; };
   const own = (el) => { const cs = getComputedStyle(el); return cs.visibility === 'hidden' || cs.display === 'none' ? 0 : Number(cs.opacity); };
@@ -38,7 +39,7 @@ export async function trackBoxes(times, scope) {
     return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : cls}${text ? ` "${text}"` : ''}`;
   };
   return {
-    times, tracks, labels: els.map(label), parent: els.map(parentOf), world: els.map((el) => el.hasAttribute('data-world')),
+    times, tracks, labels: els.map(label), parent: els.map(parentOf), world: els.map((el) => el.hasAttribute('data-world')), capped: every ? every.length > MAX_ELEMENTS : false,
     area: innerWidth * innerHeight, width: innerWidth, height: innerHeight,
     canvas: document.querySelectorAll('canvas').length,
     matched: found ? found.map((el) => (el ? els.indexOf(el) : -1)) : undefined,
