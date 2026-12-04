@@ -95,7 +95,7 @@ test('runBatch renders every file in order, goes on after a failed row, prints a
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-batch-'));
   const page = path.join(dir, 'page.html');
   fs.writeFileSync(page, '<section data-world="a"></section>');
-  for (const n of ['2.json', '1.json', '3.json']) fs.writeFileSync(path.join(dir, n), '{}');
+  for (const n of ['2.json', '1.json', '3.json']) fs.writeFileSync(path.join(dir, n), JSON.stringify({ n }));
   const calls = [];
   const render = async ({ page: p, data, final }) => {
     calls.push(path.basename(data));
@@ -109,6 +109,27 @@ test('runBatch renders every file in order, goes on after a failed row, prints a
     assert.deepEqual(lines.slice(0, 3).map((l) => l.ok), [true, false, true]);
     assert.deepEqual(lines[3], { summary: true, ok: false, page, total: 3, failed: 1, jobs: 1, exitCode: 3 });
     assert.equal(code, 3);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('runBatch renders files with the same content once and reports both rows', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-batch-'));
+  const page = path.join(dir, 'page.html');
+  fs.writeFileSync(page, '<section data-world="a"></section>');
+  fs.writeFileSync(path.join(dir, 'a.json'), '{"x":1,"y":2}');
+  fs.writeFileSync(path.join(dir, 'b.json'), '{ "y": 2, "x": 1 }');
+  fs.writeFileSync(path.join(dir, 'c.json'), '{"x":3}');
+  const calls = [];
+  const render = async ({ data }) => { calls.push(path.basename(data)); return OK_LINE; };
+  try {
+    const { code, out, err } = await batchOver([page, '--data-dir', dir, '--jobs', '2', '--json'], render);
+    assert.equal(code, 0);
+    assert.deepEqual(calls.sort(), ['a.json', 'c.json']);
+    const rows = out.map((l) => JSON.parse(l));
+    assert.equal(rows.length, 4);
+    assert.equal(path.basename(rows[1].duplicateOf), 'a.json');
+    assert.equal(rows[1].out, rows[0].out);
+    assert.match(err.join('\n'), /b\.json has the same content as .*a\.json/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

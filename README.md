@@ -200,9 +200,9 @@ VAWE_UNATTENDED=1 npx vawe ship films/my-film/page.html --out dist/my-film.mp4 -
 
 From Node, `import { render } from '@vawe/cli/api'` and `await render({ page, data, out, aspect, final })`. It returns the `--json` result as an object and never exits the process.
 
-`vawe batch films/my-film/page.html --data-dir rows --jobs 2 --json` renders the page once per `*.json` file, in name order. A failed row does not stop the rest. The exit code is non-zero if any row failed. `--jobs` is capped by `VAWE_RENDER_SLOTS`.
+`vawe batch films/my-film/page.html --data-dir rows --jobs 2 --json` renders the page once per `*.json` file, in name order. Files with the same content render once. A failed row does not stop the rest. The exit code is non-zero if any row failed. `--jobs` is capped by `VAWE_RENDER_SLOTS`.
 
-The `Dockerfile` has Node 22, ffmpeg, fonts and Chrome, and runs as a non-root user: `docker build -t vawe . && docker run --init -v "$PWD:/work" vawe dev films/my-film/page.html --json`.
+The `Dockerfile` has Node 22, ffmpeg, fonts and Chrome, and runs as a non-root user: `docker build -t vawe . && docker run --init --user "$(id -u):$(id -g)" -v "$PWD:/work" vawe dev films/my-film/page.html --json`. The `--user` flag makes the mounted folder writable on Linux. For a final render add `-e VAWE_UNATTENDED=1` and use `ship ... --wait`.
 
 In GitHub Actions: `uses: vawe-hq/vawe@main` with `args: ship films/my-film/page.html --wait --out dist/film.mp4`. It sets `VAWE_UNATTENDED=1` and gives the outputs `ok`, `out` and `result`.
 

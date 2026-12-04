@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { render as renderOne } from '../api.mjs';
 import { EXIT, ExitError } from '../lib/exit-codes.mjs';
+import { dataKey, dataValue, DATA_ENV } from '../lib/page-params.mjs';
 import { slotCount } from '../lib/render-slots.mjs';
 import { parseArgs, UsageError } from './parse.mjs';
 import { PAGE } from './helpers.mjs';
@@ -32,6 +33,11 @@ export function dataFiles(dir) {
   if (!files.length) throw new UsageError(`--data-dir ${dir} holds no *.json file`, 'put one JSON file per video in the directory');
   return files;
 }
+
+// Two files with one canonical content share one output name, so two renders at once would write the same file.
+const contentKey = (file) => {
+  try { return dataKey({ [DATA_ENV]: dataValue(file) }); } catch { return file; }
+};
 
 /** The jobs that really run: the flag, at least 1, at most the render slots a final may take. */
 export function effectiveJobs(requested, { final = false, env = process.env } = {}) {
@@ -85,7 +91,14 @@ export async function runBatch(argv, { render = renderOne, out = (t) => console.
   const final = Boolean(values.final);
   const jobs = effectiveJobs(values.jobs, { final, env });
   if (jobs < (values.jobs ?? 1)) err(`vawe: --jobs ${values.jobs} lowered to ${jobs}: the machine has ${slotCount(env)} render slots`);
-  const rowOf = async (file) => ({ data: file, ...(await render({ page, data: file, final })) });
+  const first = new Map();
+  const rowOf = async (file) => {
+    const key = contentKey(file);
+    if (!first.has(key)) first.set(key, { file, result: render({ page, data: file, final }) });
+    const { file: original, result } = first.get(key);
+    if (original !== file) err(`vawe: ${file} has the same content as ${original}: rendered once, one output for both rows`);
+    return { data: file, ...(await result), ...(original !== file ? { duplicateOf: original } : {}) };
+  };
   const show = (row) => out(values.json ? JSON.stringify(row) : `${row.ok ? 'ok    ' : 'FAILED'} ${path.basename(row.data)} ${row.ok ? row.out ?? '' : row.reason}`);
   const rows = await runRows(files, jobs, rowOf, show);
   const failed = rows.filter((r) => !r.ok).length;

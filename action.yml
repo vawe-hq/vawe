@@ -23,7 +23,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: ${{ inputs.node-version }}
     - name: Install ffmpeg and fonts
@@ -38,7 +38,7 @@ runs:
     - name: Install Chrome
       shell: bash
       working-directory: ${{ github.action_path }}
-      run: npx puppeteer browsers install chrome --install-deps
+      run: npx puppeteer browsers install chrome
     - name: Run vawe
       id: run
       shell: bash
@@ -50,7 +50,8 @@ runs:
         VAWE_ARGS: ${{ inputs.args }}
       run: |
         set +e
-        node "$GITHUB_ACTION_PATH/bin/vawe" $VAWE_ARGS --json > "$RUNNER_TEMP/vawe-result.txt"
+        read -ra argv <<< "$VAWE_ARGS"
+        node "$GITHUB_ACTION_PATH/bin/vawe" "${argv[@]}" --json > "$RUNNER_TEMP/vawe-result.txt"
         code=$?
         line=$(tail -n 1 "$RUNNER_TEMP/vawe-result.txt")
         echo "result=$line" >> "$GITHUB_OUTPUT"
