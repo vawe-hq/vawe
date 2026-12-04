@@ -7,6 +7,8 @@ import { burstsOfMoves, cameraWords, grainOf, layoutTilt, maskFlashes, separateF
 import { peakSpeed, arcOf } from '../../harness/media/see/one-measure.mjs';
 import { compareSides, vsLines } from '../../harness/media/see/one-vs.mjs';
 import { notMeasured, shotAccount } from '../../harness/media/see/one-report.mjs';
+import { parseAtList } from '../../harness/media/see/at-problem.mjs';
+import { pairMoments } from '../../harness/media/see/one-pairs.mjs';
 
 const series = (values, dt = 1 / 30) => values.map((v, i) => ({ t: +(i * dt).toFixed(4), v }));
 
@@ -108,6 +110,21 @@ test('seeProblem names the first bad argument', () => {
   assert.match(seeProblem({ at: 'x' }), /--at/);
   assert.match(seeProblem({ atB: '1' }), /--at-b needs --vs/);
   assert.match(seeProblem({ from: '3', to: '2' }), /--to must be after --from/);
+});
+
+test('see --at takes one second or a comma list', () => {
+  assert.equal(seeProblem({ at: '1.2,3.4' }), null);
+  assert.equal(seeProblem({ at: '1.2' }), null);
+  assert.match(seeProblem({ at: '1.2,x' }), /--at/);
+  assert.match(seeProblem({ at: '1,,2' }), /--at/);
+  assert.deepEqual(parseAtList('1.2,3.4'), [1.2, 3.4]);
+  assert.deepEqual(parseAtList('2'), [2]);
+});
+
+test('pairMoments pairs each --at second with its --at-b second or itself', () => {
+  const m = { look: { flashes: [] }, media: { duration: 10 } };
+  assert.deepEqual(pairMoments(m, m, { at: [1.2, 3.4] }).map((p) => [p.ta, p.tb]), [[1.2, 1.2], [3.4, 3.4]]);
+  assert.deepEqual(pairMoments(m, m, { at: [1.2, 3.4], atB: [2] }).map((p) => [p.ta, p.tb]), [[1.2, 2], [3.4, 3.4]]);
 });
 
 const side = (over = {}) => ({

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { parseAtList } from './at-problem.mjs';
 import { defaultOutDir, die, parseRange, probeVideo } from './core.mjs';
 import { runCompare, runMeasure, runSheetCheck, runShot } from './compare.mjs';
 import { runDom, runRequiredMotionMatch } from './dom.mjs';
@@ -77,11 +78,11 @@ export function dispatchWordEvents(video, positional, filmVideo, flag) {
 }
 
 export function dispatchProbe(video, positional, flag) {
-  const at = Number(flag('--at', 0));
+  const times = parseAtList(flag('--at', 0));
   const sel = flag('--sel', null);
   if (!sel) die('usage: node harness/media/see.mjs <html> --probe --at <s> --sel <css>');
   const outDir = path.join(path.resolve(positional[1] || defaultOutDir(video)), 'probe');
-  return runProbe(video, at, sel, outDir);
+  return times.reduce((done, at) => done.then(() => runProbe(video, at, sel, times.length > 1 ? `${outDir}-${at}` : outDir)), Promise.resolve());
 }
 
 export function dispatchLook(video, positional, flag) {
