@@ -272,6 +272,18 @@ test('anticipation: the spectacle move needs a counter-move or a dip; a straight
   assert.match(anticipation(straight.runs, 5, [0, 10])[0].what, /no element moves within 0\.75 s of the spectacle second 5 s/, 'a spectacle second with no move is named, not passed');
 });
 
+test('anticipation: a swarm of unlabelled identical movers is ambient, so the hero is the one move that carries the beat', () => {
+  const streak = (y) => at([0, 100, 250, 450, 700, 1000, 1000, 1000, 1000, 1000, 1000], { y, w: 300, h: 8 });
+  const heroTrack = at([100, 97, 95, 100, 120, 150, 180, 200, 200, 200, 200], { y: 600 });
+  const f = frame([streak(100), streak(200), streak(300), heroTrack]);
+  const named = { ...f, labels: ['i.streak', 'i.streak', 'i.streak', 'div.edge'] };
+  assert.deepEqual(anticipation(boxMotion(named).runs, 0.1, boxMotion(named).span), []);
+  const lone = { ...f, labels: ['i.streak', 'i.streak', 'i.streak', 'i.streak'] };
+  assert.equal(anticipation(boxMotion(lone).runs, 0.1, boxMotion(lone).span).length, 1, 'with no other mover the swarm is all there is');
+  const letters = { ...f, labels: ['span "a"', 'span "b"', 'span "c"', 'div.edge'] };
+  assert.equal(anticipation(boxMotion(letters).runs, 0.1, boxMotion(letters).span).length, 1, 'lettered movers are content, not ambient');
+});
+
 test('anticipation: a dip that every mover shares winds up nothing; the hero alone dipping passes', () => {
   const grow = (sizes, y) => sizes.map((w, k) => [100 + k * 20, y, w, w, 1, 1]);
   const dip = [100, 97, 96, 100, 110, 125, 140, 150, 150, 150, 150];

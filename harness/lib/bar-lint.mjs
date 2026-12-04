@@ -248,12 +248,25 @@ export function staging(runs) {
   });
 }
 
+const SWARM_MIN = 3;
+const swarmKey = (label) => (label.includes('"') ? null : label);
+
+/** The runs that can carry a beat: a swarm of SWARM_MIN or more movers with one label and no text (wind streaks, particles) is ambient, unless nothing else moves. */
+function carriers(runs) {
+  const count = new Map();
+  for (const r of runs) if (swarmKey(r.label)) count.set(r.label, (count.get(r.label) ?? 0) + 1);
+  const solo = runs.filter((r) => (count.get(r.label) ?? 0) < SWARM_MIN);
+  return solo.length ? solo : runs;
+}
+
+const strongest = (runs) => runs.reduce((m, r) => (r.score > m.score ? r : m), runs[0]);
+
 /** The spectacle move with no wind-up: the strongest run near the spectacle second has no counter-move or size dip in the ranges of rule anticipation. `runs` is boxMotion's. */
 export function anticipation(runs, spectacle, span) {
   if (spectacle == null || !runs?.length || (span && (spectacle < span[0] || spectacle > span[1]))) return [];
   const near = runs.filter((r) => r.from <= spectacle + SPECTACLE.window_s && r.to >= spectacle - SPECTACLE.window_s);
   if (!near.length) return [finding('anticipation', spectacle, `no element moves within ${SPECTACLE.window_s} s of the spectacle second ${n1(spectacle)} s`, 'put the one big move on that second, with its wind-up')];
-  const hero = near.reduce((m, r) => (r.score > m.score ? r : m), near[0]);
+  const hero = strongest(carriers(near));
   if (hero.counter === null) return [];
   const counter = hero.counter >= WIND.counter_floor_pct / 100 && hero.counter <= WIND.counter_travel_pct_max / 100;
   const dips = (r) => r.dip !== null && r.dip >= WIND.dip_pct_min / 100;
