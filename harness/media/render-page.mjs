@@ -116,7 +116,7 @@ import { bedLine } from '../lib/bed-motion.mjs';
 import { watchPageErrors, pageErrorLines } from '../lib/page-errors.mjs';
 import { readPageVideos } from './page-video.mjs';
 import { watchLoad, loadStallLines } from '../lib/load-stall.mjs';
-import { canvasCoversFrame, CANVAS_SHARE, DOM_PICTURE_CHECKS, canvasFilmNote } from '../lib/canvas-film.mjs';
+import { canvasFilmAt, DOM_PICTURE_CHECKS, canvasFilmNote } from '../lib/canvas-film.mjs';
 import { takeRenderSlot, slotsInUse } from '../lib/render-slots.mjs';
 import { noteVerb } from '../lib/verb-log.mjs';
 import { createPhaseTimer } from '../lib/phase-timer.mjs';
@@ -1109,7 +1109,7 @@ const cameraPlanesNote = async (page, dur, whole) => (whole ? cameraPlaneLine(aw
  */
 export async function probePage(page, dur, pagePath, { checks: all = createChecks({ pagePath, mode: 'full', cache: false }), from = 0, whole = true, length = dur } = {}) {
   const window = { from, dur };
-  const canvasFilm = await page.evaluate(canvasCoversFrame, CANVAS_SHARE);
+  const canvasFilm = await canvasFilmAt(page, lintTimes(dur, 5).map((t) => +(from + t).toFixed(4)), seekLayout(page));
   const checks = canvasFilm ? { ...all, run: (check, fn, settings) => (DOM_PICTURE_CHECKS.has(check) ? null : all.run(check, fn, settings)) } : all;
   const tables = dropGuesses(parseBriefTables(readBrief(pagePath))).set;
   const found = await checks.run('motion', () => runMotionCollector(page), window);
