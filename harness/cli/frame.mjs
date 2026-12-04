@@ -194,7 +194,7 @@ one frame or a sheet (no mode flag):
   --vs ref.mp4 --at 2.5,3   the reference left, yours right, same seconds
 key states and cuts:
   --world all | s3,s5       a still of each world's key state. --full full size, --sharp
-  --cuts                    one grid per cut, then the pops (an element that appears, vanishes or jumps in one frame outside a cut), each with an onion PNG (blind to canvas or WebGL drawing and clip-path or mask reveals; waive with pops@a-b). --limit n keeps n cuts spread over the film
+  --cuts                    one grid per cut, then pops (one-frame jumps; blind to canvas, clip-path and mask; waive pops@a-b). --limit n keeps n cuts spread over the film
 a move (a page needs a draft: run vawe dev first):
   --moment 8.4              frames through that second. --span (default ${STRIP_SPAN} s), --fps (default ${STRIP_FPS})
   --moment 8.4 --onion      one blended image of the path. --span default ${ONION_SPAN} s, --n
