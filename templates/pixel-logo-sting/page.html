@@ -52,7 +52,9 @@
   <img class="src" id="photo-landscape" src="assets/photo-landscape.webp" alt="">
   <img class="src" id="photo-texture" src="assets/photo-texture.webp" alt="">
 </section>
-<script>
+<script type="module">
+import '../../core/engine/page-api.js';
+import { mosaic } from '../../core/surfaces/material.js';
 const W = 960, H = 540, FPS = 30;
 const FLIP_F = 75;            // frame of the flip and the start of the break
 const FADE_F = 108;           // frame where the blocks start to sink into the end colour
@@ -69,9 +71,6 @@ const cv = document.getElementById('c');
 const ctx = cv.getContext('2d');
 const buf = Object.assign(document.createElement('canvas'), { width: W, height: H });
 const b = buf.getContext('2d');
-const tmpA = document.createElement('canvas'), tmpB = document.createElement('canvas');
-const small = document.createElement('canvas');
-const sm = small.getContext('2d');
 const root = getComputedStyle(document.documentElement);
 const v = (name) => root.getPropertyValue(name).trim();
 
@@ -157,23 +156,6 @@ function drawState(k) {
   b.clearRect(0, 0, W, H); b.drawImage(CACHE[k], 0, 0);
 }
 
-// area-average the picture down in halves, then one last step to the cell grid; a single big step would skip pixels
-function mosaic(block) {
-  const w = Math.ceil(W / block), h = Math.ceil(H / block);
-  let src = buf, sw = W, sh = H, flip = false;
-  while (sw / 2 >= w * 2) {
-    const dst = flip ? tmpA : tmpB; flip = !flip;
-    dst.width = Math.ceil(sw / 2); dst.height = Math.ceil(sh / 2);
-    const d = dst.getContext('2d'); d.imageSmoothingEnabled = true; d.drawImage(src, 0, 0, sw, sh, 0, 0, dst.width, dst.height);
-    src = dst; sw = dst.width; sh = dst.height;
-  }
-  small.width = w; small.height = h;
-  sm.imageSmoothingEnabled = true;
-  sm.drawImage(src, 0, 0, sw, sh, 0, 0, w, h);
-  ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, W, H);
-  ctx.drawImage(small, 0, 0, w, h, 0, 0, W, H);
-}
-
 function smear(f, rows, shift) {
   const r = rng(f * 17 + 3);
   for (let i = 0; i < rows; i++) {
@@ -183,7 +165,7 @@ function smear(f, rows, shift) {
 }
 
 const GRAIN = Object.assign(document.createElement('canvas'), { width: 240, height: 135 });
-function grain(f, alpha) {
+function blockNoise(f, alpha) {
   const g = GRAIN.getContext('2d'), d = g.createImageData(240, 135), r = rng(f * 31 + 5);
   for (let i = 0; i < d.data.length; i += 4) { const x = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = x; d.data[i + 3] = 255; }
   g.putImageData(d, 0, 0);
@@ -196,7 +178,7 @@ function endFrame(f) {
   const g = ctx.createRadialGradient(gx, H / 2, 10, gx, H / 2, W * 0.45);
   g.addColorStop(0, 'rgba(90,96,122,.55)'); g.addColorStop(1, 'rgba(70,74,92,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  grain(f, 0.05);
+  blockNoise(f, 0.05);
 }
 
 function paint(f) {
@@ -205,13 +187,13 @@ function paint(f) {
   const n = Math.floor(f / 3);
   drawState(f >= FLIP_F ? AFTER[Math.min(n - FLIP_F / 3, AFTER.length - 1)] : n % 10);
   if (f < FLIP_F) { ctx.clearRect(0, 0, W, H); ctx.drawImage(buf, 0, 0); return; }
-  mosaic(BLOCKS[Math.min(f - FLIP_F, BLOCKS.length - 1)]);
+  mosaic(cv, buf, BLOCKS[Math.min(f - FLIP_F, BLOCKS.length - 1)]);
   const s = SMEAR.find((row) => row[0] === f);
   if (s) smear(f, s[1], s[2]);
   if (f >= FADE_F) {
     const a = (f - FADE_F) / (END_F - FADE_F);
     ctx.globalAlpha = a; ctx.fillStyle = v('--c-end'); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
-    grain(f, 0.05 * a);
+    blockNoise(f, 0.05 * a);
   }
 }
 

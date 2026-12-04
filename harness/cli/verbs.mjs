@@ -319,15 +319,19 @@ export const VERBS = [
   {
     tier: 'core',
     name: 'refs', summary: 'use when you study references before you design: list them, print the settled frame of every shot, add a film',
-    positional: [{ name: 'action', required: true, help: 'list, index (build refs.json from the folder), add, or frames (the settled full-size frame of each shot, into frames/<id>/ with a frames.json manifest; prints every absolute path)' }, { name: 'source', help: 'with add: an mp4 file or a URL (yt-dlp, 360p); with frames: one film id (default: every film in scope); with list: one film id, whose frame paths it prints' }],
+    positional: [{ name: 'action', required: true, help: 'list, index (build refs.json from the folder), add, find (search yt-dlp for short reference films, never downloads), or frames (the settled full-size frame of each shot, into frames/<id>/ with a frames.json manifest; prints every absolute path)' }, { name: 'source', help: 'with add: an mp4 file or a URL (yt-dlp, 360p); with find: the search words; with frames: one film id (default: every film in scope); with list: one film id, whose frame paths it prints' }],
     flags: [
       { name: 'type', type: 'string', help: 'with add: product (product and UI launch films) or brand (idents, brand and studio films); left out, the film is added with no type and a brief does not pick it' },
       { name: 'title', type: 'string', help: 'with add: the film title' },
+      { name: 'kind', type: 'string', help: 'with find: a template kind from harness/data/ref-keywords.json (runs up to 3 of its phrases)' },
+      { name: 'all', type: 'bool', help: 'with find --kind: run every phrase of the kind' },
+      { name: 'max-s', type: 'string', help: 'with find: longest film in seconds (default 45)' },
+      { name: 'n', type: 'string', help: 'with find: results asked per phrase (default 8)' },
       { name: 'no-measure', type: 'bool', help: 'with add: only download and record the film (no ref-spec, no OCR); measure it later with vawe see <id>' },
     ],
-    example: 'vawe refs list [id]   |   vawe refs frames u6iro1jHujs   |   vawe refs add https://youtu.be/xxxx --type product --title "Linear Agent"   |   vawe refs add <url> --no-measure',
-    build: (v, [action, source]) => [{ script: 'harness/dev/refs.mjs', args: [action, ...(source ? [source] : []), ...opt('--type', v.type), ...opt('--title', v.title), ...(v['no-measure'] ? ['--no-measure'] : [])] }],
-    next: asText((v, [action]) => (action === 'add' ? say`${vawe('see', '<id>', '--spec')} (the id is on the added line); ${vawe('refs', 'list')}` : action === 'list' && refsEmpty(refsDir()) ? say`${vawe('frame', 'films/examples/colour-sting/page.html', '--world', 'all', '--full')}, then Read the stills at full size before you design` : action === 'list' ? say`${vawe('refs', 'frames')}, then Read the absolute paths it prints (one per frame) at full size before you design; ${vawe('frame', '<id>', '--cuts')} shows how the film moves through each cut` : action === 'frames' ? 'Read the frames at full size; write what you take from which frame before you design' : vawe('refs', 'list'))),
+    example: 'vawe refs find "kinetic typography promo" --max-s 30   |   vawe refs find --kind logo-sting   |   vawe refs list [id]   |   vawe refs frames u6iro1jHujs   |   vawe refs add https://youtu.be/xxxx --type product --title "Linear Agent"   |   vawe refs add <url> --no-measure',
+    build: (v, [action, source]) => [{ script: 'harness/dev/refs.mjs', args: [action, ...(source ? [source] : []), ...opt('--type', v.type), ...opt('--title', v.title), ...opt('--kind', v.kind), ...(v.all ? ['--all'] : []), ...opt('--max-s', v['max-s']), ...opt('--n', v.n), ...(v['no-measure'] ? ['--no-measure'] : [])] }],
+    next: asText((v, [action]) => (action === 'find' ? say`${vawe('refs', 'add', '<url>')} for the top row, then ${vawe('see', '<id>', '--spec')}` : action === 'add' ? say`${vawe('see', '<id>', '--spec')} (the id is on the added line); ${vawe('refs', 'list')}` : action === 'list' && refsEmpty(refsDir()) ? say`${vawe('frame', 'films/examples/colour-sting/page.html', '--world', 'all', '--full')}, then Read the stills at full size before you design` : action === 'list' ? say`${vawe('refs', 'frames')}, then Read the absolute paths it prints (one per frame) at full size before you design; ${vawe('frame', '<id>', '--cuts')} shows how the film moves through each cut` : action === 'frames' ? 'Read the frames at full size; write what you take from which frame before you design' : vawe('refs', 'list'))),
   },
   {
     tier: 'core',
@@ -359,12 +363,14 @@ export const VERBS = [
       { name: 'peak', type: 'number', help: 'with --sfx: set the loudest sample to this dBFS, for example -6 (not with --gain)' },
       { name: 'name', type: 'string', help: 'with --sfx: the output name (default: the input name)' },
       { name: 'index', type: 'bool', help: 'instead of reading: the recorded effects in sounds/index.json; alone, each action with its count; with an action as <input> (tap, click, pour, whoosh, pop, type, swell), a picked file and the <audio> line' },
+      { name: 'measure', type: 'bool', help: 'with --index: measure every file (length, peak, leading and trailing silence) and store it in sounds/index.json' },
       { name: 'lab', type: 'bool', help: 'instead of reading: render every synth cue to out/sound-lab/*.wav and open the lab to listen and mark verdicts' },
     ],
     example: 'vawe sound assets/bed.m4a --cuts films/my-launch/page.html   |   vawe sound films/my-launch/page.html   |   vawe sound films/my-launch/page.html --at 0.8,2.75   |   vawe sound ~/Downloads/click.wav --sfx --film films/my-launch/page.html --trim 0.05,0.4 --fade-out 0.08 --pitch 3 --peak -6 --name click-high   |   vawe sound   |   vawe sound --index [tap]   |   vawe sound --lab',
     build: (v, [input]) => {
       if (v.lab) return [{ script: 'harness/dev/sound-lab.mjs', args: [] }];
-      if (v.index) return [{ script: 'harness/lib/sound-index.mjs', args: input ? [input] : [] }];
+      if (v.measure && !v.index) throw new UsageError('--measure needs --index: usage: vawe sound --index --measure');
+      if (v.index) return [{ script: 'harness/lib/sound-index.mjs', args: [...(input ? [input] : []), ...(v.measure ? ['--measure'] : [])] }];
       const sfxFlag = ['film', 'trim', 'fade-in', 'fade-out', 'pitch', 'gain', 'peak', 'name'].find((f) => v[f] !== undefined);
       if (v.sfx) {
         if (!input) throw new UsageError('missing <input>; usage: vawe sound <file> --sfx --film films/my-launch/page.html [--trim a,b] [--fade-in s] [--fade-out s] [--pitch st] [--gain dB | --peak dB]');

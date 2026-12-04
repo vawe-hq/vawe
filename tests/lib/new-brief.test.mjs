@@ -55,11 +55,11 @@ test('Shots has one row per starter world with its span; Words and Objects one g
   const { text } = briefFor('beat-sheet.md', { length: 30, title: 'Ship faster' });
   const spec = text.split('## Spec')[1].split('## Acceptance')[0];
   const rows = spec.split('\n').filter((l) => l.includes(GUESS));
-  assert.equal(rows.length, 8);
-  assert.match(rows[0], /^\| s1 \| 0 \| 5 \| Ship faster \(guess: change me\) \|/);
-  assert.match(rows[2], /^\| s3 \| 10 \| 15 \| one fact \(guess: change me\) \|/);
-  assert.match(rows[3], /^\| s4 \| 15 \| 20 \| no words: the ground carries it \(guess: change me\) \| ground bloom \|/);
-  assert.match(rows[6], /^\| Ship faster \(guess: change me\) \| s1 \|/);
+  assert.equal(rows.length, 9);
+  assert.match(rows[0], /^\| s1 \| 0 \| 3 \| Ship faster \(guess: change me\) \|/);
+  assert.match(rows[2], /^\| s3 \| 7\.4 \| 11\.8 \| one fact \(guess: change me\) \|/);
+  assert.match(rows[3], /^\| s4 \| 11\.8 \| 16\.8 \| no words: the ground carries it \(guess: change me\) \| ground bloom \|/);
+  assert.match(rows[7], /^\| Ship faster \(guess: change me\) \| s1 \|/);
 });
 
 test('every field the request does not answer is a marked guess, and one line names them', () => {

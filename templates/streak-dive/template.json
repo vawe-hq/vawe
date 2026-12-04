@@ -1,0 +1,24 @@
+{
+  "id": "streak-dive",
+  "title": "Streak dive",
+  "summary": "A 15 s feature film: a tilted app window on a mesh gradient, a sidebar highlight hops to your new feature, the camera whips into its page and counts a number up, then white kinetic type introduces the feature.",
+  "category": "product",
+  "tier": "free",
+  "length": 15.4,
+  "aspect": "16:9",
+  "structure": "tilted 3D app window lands and pushes in on its sidebar, the list scrolls and a highlight hops to the new item, a fast whip into the feature page with a count-up and a pan to the lower row, a pull back, the page folds into white paper, three type lines with a stepped baseline, then the logo",
+  "inputs": [
+    { "key": "workspace", "label": "Workspace chip", "default": "Studio", "where": "#ws" },
+    { "key": "feature", "label": "Feature name in the sidebar", "default": "Streaks", "where": "#feat" },
+    { "key": "page-title", "label": "Feature page title", "default": "Marlow Streaks", "where": "#ptitle" },
+    { "key": "page-sub", "label": "Feature page subtitle", "default": "Show up each day to build a streak.", "where": "#psub" },
+    { "key": "count", "label": "Number that counts up", "default": "28", "where": "DAYS in the script" },
+    { "key": "intro", "label": "First type line", "default": "Introducing", "where": "#intro" },
+    { "key": "brand", "label": "Brand word, second line", "default": "Marlow", "where": "#brandw" },
+    { "key": "feature-word", "label": "Feature word, second line", "default": "Streaks", "where": "#featw" },
+    { "key": "line", "label": "Stepped line (five words)", "default": "Earn credit for showing up", "where": "#l3" },
+    { "key": "logo", "label": "Logotype (end frame)", "default": "Marlow", "where": "#logo" }
+  ],
+  "slots": [],
+  "tags": ["product", "feature", "3d", "camera", "app", "launch", "type"]
+}

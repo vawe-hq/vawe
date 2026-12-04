@@ -19,7 +19,7 @@ with 1.5 s of quiet before it).
 - what: A 5 s title sting for any product name. Fictional brand Northwind with a one-line tagline. 16:9. Own direction, replaceable text.
 - for: people who see it once, muted, in a feed (guess: change me)
 - message: named in what
-- spectacle: 1.7 s
+- spectacle: 3.2 s, the edge turns the night ground to paper
 
 ## Taken from
 
@@ -157,7 +157,7 @@ Rhythm: cut lengths and holds are NOT all equal. At least one cut under 0.4 s, o
 | line | 2.4 | 0.8 | 3.2 (0.45 s wipe) |
 | tag | 3.2 | 1.8 | 5.0 |
 
-Spectacle: the one big moment at 1.7 s (also `<meta name="spectacle">`). Quiet before it: streaks and one needle, 1.3 s. Release after: the row settles, the tagline rises, the needle keeps swinging. Build it from recipe 15 in prompts/moves/RECIPES.md.
+Spectacle: the one big moment at 3.2 s (also `<meta name="spectacle">`). Quiet before it: streaks and one needle, 1.3 s. Release after: the row settles, the tagline rises, the needle keeps swinging. Build it from recipe 15 in prompts/moves/RECIPES.md.
 
 | cut | move (prompts/moves) | what carries the eye | what leaves first | overlap s | camera (push, drift, whip, none) | depth | overshoots (EASE.nudge, one EASE.pop) | handoff (family: object) |
 |---|---|---|---|---|---|---|---|---|

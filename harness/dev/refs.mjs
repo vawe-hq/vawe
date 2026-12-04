@@ -1,4 +1,4 @@
-// vawe refs list [id] | index | add <mp4-or-url> [--type product|brand] [--title t] | frames [id]: the reference films an agent
+// vawe refs list [id] | index | add <mp4-or-url> [--type product|brand] [--title t] | frames [id] | find <keywords>|--kind <kind>: the reference films an agent
 // studies and the fresh judge compares a film with (harness/lib/refs.mjs). They live in $VAWE_REFS_DIR (default ~/.vawe/refs),
 // never in the repo. `frames` writes the settled full-size frames of each shot, from the 1080p copy in hd/ when there is one.
 import fs from 'node:fs';
@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { refCard } from '../lib/ref-card.mjs';
 import { addPlan, positionals, refsDir, ytDlpArgs, downscaleFilter, parseVerified, readRegistry, writeRegistry, listLines, frameManifest, readFrameManifest, frameLines, refVideo, refSharpVideo, refShots, refsEmpty, noRefsLines, FRAMES, FRAMES_MANIFEST, SHEETS, VERIFIED, TYPES } from '../lib/refs.mjs';
 import { probeSize } from '../lib/frame-forensics.mjs';
+import { kindPhrases, rankRows, parseRows, searchArgs, tableLines } from '../lib/ref-find.mjs';
 import { contactSheet, durationOf, keyFrameFiles } from '../lib/contact-sheet.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -147,6 +148,27 @@ function list() {
   console.log(`${registry.filter((r) => r.inScope).length} in scope of ${registry.length}, in ${dir}; a film with no frame lines needs: vawe refs frames <id>`);
 }
 
-const actions = { list, index, add, frames };
-if (!actions[action]) die('usage: vawe refs list [id] | index | add <mp4-or-url> --type product|brand [--title t] | frames [id]');
+function find() {
+  const kind = flag('--kind');
+  if (!kind && !source) die('usage: vawe refs find "<keywords>" [--max-s 45] [--n 8] | find --kind <kind> [--all]');
+  let phrases = [source];
+  if (kind) {
+    try { phrases = kindPhrases(kind, { all: process.argv.includes('--all') }); } catch (e) { die(e.message); }
+  }
+  const maxS = Number(flag('--max-s') ?? 45);
+  const n = Number(flag('--n') ?? 8);
+  if (!(maxS > 0) || !Number.isInteger(n) || n < 1) die('--max-s needs a positive number and --n a whole number of 1 or more');
+  const rows = [];
+  for (const phrase of phrases) {
+    const r = spawnSync('yt-dlp', searchArgs(phrase, n), { encoding: 'utf8' });
+    if (r.error?.code === 'ENOENT') die('yt-dlp is not installed: brew install yt-dlp');
+    if (r.status !== 0) die(`yt-dlp search failed for "${phrase}": ${String(r.stderr).split('\n').filter(Boolean).slice(-2).join(' ')}`);
+    rows.push(...parseRows(r.stdout));
+  }
+  const knownIds = (readRegistry(dir) ?? []).map((x) => x.id);
+  console.log(tableLines(rankRows(rows, { maxS, knownIds })).join('\n'));
+}
+
+const actions = { list, index, add, frames, find };
+if (!actions[action]) die('usage: vawe refs list [id] | index | add <mp4-or-url> --type product|brand [--title t] | frames [id] | find "<keywords>" | find --kind <kind>');
 actions[action]();

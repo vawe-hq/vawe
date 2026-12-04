@@ -4,8 +4,8 @@ Template: prompts/reference-rebuild.md. Shape: prompts/ANATOMY.md. Replace each 
 
 ## Inputs
 
-- request: An 8 s kinetic type piece that sets one short quote word by word. Take structure and motion from reference 521432463128991396 (focus kinetic type); own words, own brand. 16:9. Replaceable text.
-- length: 8 s
+- request: A 10 s kinetic type piece that sets one short quote word by word. Take structure and motion from reference 521432463128991396 (focus kinetic type); own words, own brand. 16:9. Replaceable text.
+- length: 10 s
 - aspect: 16:9
 - Reference: `quality/refs/kinetic-promo/source.mp4` [unanswered: default taken]
 - Privacy: private; references are in-house and never published [unanswered: default taken]
@@ -18,10 +18,10 @@ Template: prompts/reference-rebuild.md. Shape: prompts/ANATOMY.md. Replace each 
 Reference: quality/refs/<ref>/source.mp4. One line: what it is, who sees our film, the message, the
 spectacle second. Do not write page code yet.
 
-- what: An 8 s kinetic type piece that sets one short quote word by word. Take structure and motion from reference 521432463128991396 (focus kinetic type); own words, own brand. 16:9. Replaceable text.
+- what: A 10 s kinetic type piece that sets one short quote word by word. Take structure and motion from reference 521432463128991396 (focus kinetic type); own words, own brand. 16:9. Replaceable text.
 - for: people who see it once, muted, in a feed (guess: change me)
 - message: Say the one thing (guess: change me)
-- spectacle: 4.8 s (guess: change me)
+- spectacle: 6.4 s (guess: change me)
 
 ## Taken from
 
@@ -159,7 +159,7 @@ Phase 5, first part: after the states and before the Board. One row per beat (th
 | make | the sentence turns to action | literal: stack of words, 0.8 | transformation: two words tilt in from two sides, 0.4 | metaphor: a hand places each word, 0.6 | reversal: the words leave, 0.5 | 2 | because the tilt prepares the big tilted finale |
 | move | the payoff word fills the frame | literal: a big word fades in, 0.8 | scale shift: five letters land huge and tilted, 0.3 | transformation: the word moves apart, 0.5 | collision: letters crash together, 0.5 | 2 | because the word names the film and the letters move |
 | credit | the end: who said it | literal: small credit fades in, 0.9 | show the invisible: the credit is typed, 0.4 | personification: the caret signs it, 0.5 | reversal: the credit leads, 0.4 | 2 | because it echoes the first beat and closes the frame |
-| say to less, less to mean, mean to make, make to move, move to credit | hard cuts on motion | deliberate cut, 0.5 | wipe, 0.7 | whip, 0.6 | dissolve, 0.9 | 1 | because the reference cuts hard and fast |
+| say to less, less to mean, mean to make, make to move, move to credit | hard cuts on motion | collision: a hard cut on the move, 0.5 | transformation: a wipe, 0.7 | metaphor: a whip, 0.6 | literal: a dissolve, 0.9 | 1 | because the reference cuts hard and fast |
 
 ## Board
 
@@ -169,14 +169,14 @@ Rhythm: cut lengths and holds are NOT all equal. At least one cut under 0.4 s, o
 
 | beat | in s | hold s | cut out s (length) |
 |---|---|---|---|
-| say | 0 | 1.3 | 1.3 |
-| less | 1.3 | 1.3 | 2.6 |
-| mean | 2.6 | 1.3 | 3.9 |
-| make | 3.9 | 1.1 | 5.0 |
-| move | 5.0 | 1.6 | 6.6 |
-| credit | 6.6 | 1.4 | 8 |
+| say | 0 | 1.5 | 1.5 |
+| less | 1.5 | 1.3 | 2.8 |
+| mean | 2.8 | 1.8 | 4.6 |
+| make | 4.6 | 1.8 | 6.4 |
+| move | 6.4 | 1.6 | 8 |
+| credit | 8 | 2 | 10 |
 
-Spectacle: the one big moment at 4.6 s (also `<meta name="spectacle">`). Quiet before it: two words, tilted in, on light. Release after: the letters drift, then a plain credit is typed. Build it from recipe 15 in prompts/moves/RECIPES.md.
+Spectacle: the one big moment at 6.4 s (also `<meta name="spectacle">`). Quiet before it: two words, tilted in, on light. The ground flips to a colour field as the letters land. Release after: the letters drift, then a plain credit is typed on a calm ground. Build it from recipe 15 in prompts/moves/RECIPES.md.
 
 | cut | move (prompts/moves) | what carries the eye | what leaves first | overlap s | camera (push, drift, whip, none) | depth | overshoots (EASE.nudge, one EASE.pop) | handoff (family: object) |
 |---|---|---|---|---|---|---|---|---|
@@ -198,12 +198,12 @@ Gain: leave the column empty to take the voice's default (`bin/vawe sound` lists
 
 | at s | voice | gain dB | for |
 |---|---|---|---|
-| 0.1 | tick | | the first typed letter |
-| 0.8 | tap | | the decode starts |
-| 2.1 | tap | | the dark slam |
-| 3.4 | tap | | the tilt |
-| 4.4 | sub-thump | | the spectacle |
-| 6.1 | tick | | the credit is typed |
+| 0.05 | recorded key | -10 | the first typed letter |
+| 1.72 | recorded click | -8 | the decode lands |
+| 2.82 | recorded pop | -8 | the dark slam |
+| 4.6 | recorded click | -8 | the tilt |
+| 6.4 | recorded swell | -8 | the spectacle |
+| 8.1 | recorded key | -12 | the credit is typed |
 
 ## Motion pass
 
@@ -251,33 +251,33 @@ down when the reference disagrees.
 
 | id | start s | end s | the viewer notices | move in | move out | camera | ground |
 |---|---|---|---|---|---|---|---|
-| say | 0 | 1.33 | the word Say is typed | letters step in | hard cut | static | #f2eff3 |
-| less | 1.33 | 2.63 | less. decodes from noise | glyphs roll, then land | hard cut | static | #f2eff3 |
-| mean | 2.63 | 3.73 | Mean it. slams in on dark | scale 1.6 to 1 | hard cut | static | #f2eff3 |
-| make | 3.73 | 4.63 | Make it tilts in | rotate and slide | hard cut | static | #f2eff3 |
-| move | 4.63 | 6.43 | MOVE. fills the frame | five letters land, 70 ms apart | hard cut | static | #f2eff3 |
-| credit | 6.43 | 8 | the credit is typed | letters step in | none | static | #f2eff3 |
+| say | 0 | 1.5 | the word Say is typed | letters step in | hard cut | slow push | warm mesh |
+| less | 1.5 | 2.8 | less. decodes from noise | glyphs roll, then land | hard cut | slow pull | lilac mesh |
+| mean | 2.8 | 4.6 | Mean it. slams in on dark | scale 1.6 to 1 | hard cut | slow push | dark violet mesh |
+| make | 4.6 | 6.4 | Make it tilts in | rotate and slide | hard cut | slow pull | rose mesh |
+| move | 6.4 | 8 | MOVE. fills the frame | five letters drop in, 80 ms apart | hard cut | none | orange field |
+| credit | 8 | 10 | the credit is typed | letters step in | none | slow rise | warm mesh |
 
 ### Words
 
 | text | shot | appear s | settle s | cap % | x % | y % | weight | colour |
 |---|---|---|---|---|---|---|---|---|
-| Say | say | 0.33 | 0.33 | 7 | 50 | 50 | 800 | #151317 |
-| less. | less | 1.8 | 1.93 | 29 | 50 | 50 | 800 | #151317 |
-| Mean | mean | 2.63 | 2.63 | 21 | 35 | 52 | 800 | #f2eff3 |
-| it. | mean | 3.03 | 3.4* | 21 | 65 | 52 | 800 | #f2eff3 |
-| Make | make | 3.73 | 4.3* | 21 | 20 | 30 | 800 | #151317 |
-| it | make | 4.07 | 4.2 | 21 | 62 | 62 | 800 | #151317 |
-| move. | move | 4.93 | 5.0 | 40 | 50 | 50 | 900 | #151317 |
-| Northwind Type Studio | credit | 7.13 | 7.13 | 7 | 50 | 50 | 500 | #151317 |
+| Say | say | 0.05 | 0.3 | 14 | 50 | 50 | 800 | #15121a |
+| less. | less | 1.74 | 2.16 | 29 | 50 | 50 | 800 | #15121a |
+| Mean | mean | 2.8 | 3.3 | 21 | 35 | 52 | 800 | #f4efe9 |
+| it. | mean | 3.0 | 3.7 | 21 | 65 | 52 | 800 | #f4efe9 |
+| Make | make | 4.6 | 5.3 | 21 | 20 | 30 | 800 | #15121a |
+| it | make | 4.9 | 5.6 | 21 | 62 | 62 | 800 | #15121a |
+| move. | move | 6.4 | 7.2 | 40 | 50 | 50 | 900 | #f4efe9 |
+| Northwind Type Studio | credit | 8.1 | 9.5 | 8 | 50 | 50 | 500 | #15121a |
 
 ### Objects
 
 | id | selector | shot | in s | settle s | out s |
 |---|---|---|---|---|---|
-| caret | .caret | say | 0.1 | 0.4 | 0.8 |
-| glyphs | #less span | less | 0.8 | 1.8 | 2.1 |
-| letters | .L | move | 4.43 | 5.0 | 6.0 |
+| caret | .caret | say | 0.05 | 0.3 | 1.5 |
+| glyphs | #less span | less | 1.5 | 2.16 | 2.8 |
+| letters | .L | move | 6.4 | 7.2 | 8 |
 
 ## Acceptance
 

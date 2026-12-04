@@ -37,6 +37,7 @@ music-led structure are aural.
 
 `sounds/index.json` lists recorded CC0 effects by action (click, tap, pour, whoosh, pop, type, swell).
 - `bin/vawe sound --index` counts them per action; `bin/vawe sound --index tap` picks one and prints the `<audio>` line.
+- `--index` also prints advice: actions with fewer than 3 effects, and per file clipping, over 40 percent silence, over 0.15 s leading silence. `--index --measure` stores each file's measure in the index; trim a flagged file with `--sfx --trim`.
 - Copy the file into `films/<name>/assets/sfx/`, then set `data-at` to the frame of the action.
 - No match: search with `bin/vawe check assets --kind audio`, add the CC0 file to the index, or leave the action silent.
 - Small effects on actions only. No bed.

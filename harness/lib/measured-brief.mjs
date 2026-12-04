@@ -2,6 +2,7 @@
 // Acceptance, Gates, Pitfalls, Deliver, and Keep and swap for a reference film. A field the request does not
 // answer holds a stated guess that ends in GUESS. Pure: no I/O.
 import { starterBeats } from './worlds.mjs';
+import { keepSwapRows } from './ref-study.mjs';
 import { LOOKS } from '../../core/surfaces/lens.js';
 
 export const GUESS = '(guess: change me)';
@@ -170,8 +171,9 @@ function specText({ title, length, beats = starterBeats(length, [title, STARTER_
   ].join('\n\n');
 }
 
-const swapText = () => `${table(['item', 'keep or swap', 'what replaces it'], [
-  ['light map', `KEEP ${GUESS}`, 'nothing'],
+const swapText = (study) => `${table(['item', 'keep or swap', 'what replaces it'], [
+  ...(study ? keepSwapRows(study) : []),
+  ...(study?.light ? [] : [['light map', `KEEP ${GUESS}`, 'nothing']]),
   ['strings', 'SWAP', 'our own copy'],
   ['captures', 'SWAP', 'our own captures'],
 ])}\n\nMark every line of the reference's SPEC.md KEEP or SWAP. An unmarked line is a bug.`;
@@ -200,7 +202,7 @@ const deliverText = (name) => `- out/${name}.mp4 from \`bin/vawe ship\`.
  * The skeleton's sections as text, and the names of the fields that hold a guess.
  * `swap` is present only for a reference film.
  */
-export function measuredSections({ name, request, title = DEFAULT_TITLE, length = DEFAULT_LENGTH, beats, face, reference = false, details = {}, answered = new Set() }) {
+export function measuredSections({ name, request, title = DEFAULT_TITLE, length = DEFAULT_LENGTH, beats, face, reference = false, study = null, details = {}, answered = new Set() }) {
   const guesses = [];
   const guess = (key, value) => { guesses.push(key); return `${value} ${GUESS}`; };
   const input = { request, title, length, beats, face, details, answered };
@@ -215,7 +217,7 @@ export function measuredSections({ name, request, title = DEFAULT_TITLE, length 
   };
   guesses.push('shots', 'words', 'objects');
   if (reference) {
-    sections.swap = swapText();
+    sections.swap = swapText(study);
     guesses.push('keep and swap');
   }
   return { sections, guesses };

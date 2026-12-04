@@ -3,7 +3,7 @@
 // and entrances that never overlap. Pure. Each number is read
 // from taste/build/limits.json; a scene is a run of entrances with no gap over scene-budget.scene_gap_s between two of them.
 import LIMITS from '../../taste/build/limits.json' with { type: 'json' };
-import { CUT, moves, entering, measured, easeName, moveDirection, translateXY, byTarget } from './motion-records.mjs';
+import { CUT, moves, entering, exiting, measured, easeName, moveDirection, translateXY, byTarget } from './motion-records.mjs';
 
 const s2 = (x) => x.toFixed(2);
 const own = (records) => records.filter((r) => !r.decorative && r.duration > CUT);
@@ -104,12 +104,21 @@ export function repeatRun(records) {
 const TRAIL = LIMITS['follow-through'];
 const OVERLAP = LIMITS['arrival-rhythm'];
 
-/** Elements whose entrance properties all end on one frame (animation records only: a run read from boxes carries its fade and move as one): two or more properties, no trailing one (rule follow-through). One finding for the film, naming the first elements. */
+// The records of one element that belong to its arrival: the entering ones, and any other that starts before the last of them ends and does not fade out (a scale that settles on its own animation, with no opacity of its own).
+const arrival = (rs) => {
+  const ins = rs.filter(entering);
+  if (!ins.length) return [];
+  const end = Math.max(...ins.map((r) => r.delay + r.duration));
+  return rs.filter((r) => entering(r) || (!exiting(r) && r.delay <= end + 1e-9));
+};
+
+/** Elements whose entrance properties all end on one frame (animation records only: a run read from boxes carries its fade and move as one): two or more properties, no trailing one (rule follow-through). A trailing property on its own animation counts. One finding for the film, naming the first elements. */
 export function followThrough(records) {
-  const same = byTarget(own(records).filter((r) => entering(r) && !r.step)).flatMap((rs) => {
+  const same = byTarget(own(records).filter((r) => !r.step)).flatMap((all) => {
+    const rs = arrival(all);
     const props = new Set(rs.flatMap((r) => r.props));
     const ends = rs.map((r) => r.delay + r.duration);
-    return props.size >= 2 && spread(ends) <= TRAIL.end_spread_max_s ? [{ label: rs[0].label, at: Math.min(...rs.map((r) => r.delay)), end: Math.max(...ends) }] : [];
+    return rs.length && props.size >= 2 && spread(ends) <= TRAIL.end_spread_max_s ? [{ label: rs[0].label, at: Math.min(...rs.map((r) => r.delay)), end: Math.max(...ends) }] : [];
   }).sort((a, b) => a.at - b.at);
   if (!same.length) return [];
   return [{ code: 'follow-through', rule: 'follow-through', at: same[0].at,

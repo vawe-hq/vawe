@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import LIMITS from '../../taste/build/limits.json' with { type: 'json' };
 import { waiverHint } from '../../harness/lib/waivers.mjs';
 import { HOLD_RULE } from '../../harness/lib/read-hold.mjs';
 import { worldIds, worldSpans, stillTime, heldWorlds, mergeSameContent, worldLimit, readNeed, READ_MARGIN_S, TURN_SECONDS_MAX, SCENE_SECONDS } from '../../harness/lib/worlds.mjs';
@@ -38,7 +39,7 @@ test('the starter has one data-world element per beat, with ids s1, s2, ...', as
   assert.equal(worldCount(1), 2);
   const ids = [...starterPage({ length: 12 }).matchAll(/data-world="([a-z0-9-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ids, ['s1', 's2', 's3']);
-  assert.match(starterPage({ length: 12 }), /--beat-2: 5s/);
+  assert.match(starterPage({ length: 12 }), /--beat-2: 4.2s/);
 });
 
 test('no starter world is longer than one scene (5 s), for any length', async () => {
@@ -83,10 +84,13 @@ test('a world may stay 7 s, and its read time never lowers that', async () => {
   assert.equal(heldWorlds([{ id: 's2', start: 0, end: TURN_SECONDS_MAX + 0.5, readNeed: 0 }]).length, 1);
 });
 
-test('the starter gives its first world a scene, or the read time of the headline and its line when that is longer', async () => {
-  const { starterBeats, readNeed, READ_MARGIN_S } = await import('../../harness/lib/worlds.mjs');
-  const [first, ...rest] = starterBeats(12, ['Say the one thing', 'why it matters']);
-  assert.equal(first.end, Math.max(SCENE_SECONDS, readNeed(['Say the one thing', 'why it matters']) + READ_MARGIN_S));
+test('the starter holds its first world no longer than its text may stay on screen (rule readable-hold)', async () => {
+  const { starterBeats, readNeed } = await import('../../harness/lib/worlds.mjs');
+  const texts = ['Say the one thing', 'why it matters'];
+  const [first, ...rest] = starterBeats(12, texts);
+  const ceiling = Math.max(LIMITS['readable-hold'].hold_ref_p90_s, readNeed(texts) + LIMITS['readable-hold'].read_margin_s);
+  assert.ok(first.end <= ceiling && first.end > ceiling - 0.1, `${first.end} s against ${ceiling} s`);
+  assert.equal(starterBeats(4, texts)[0].end, 2);
   for (const b of rest) assert.ok(b.end - b.start <= SCENE_SECONDS + 1e-9);
   assert.equal(rest.at(-1).end, 12);
 });
@@ -98,18 +102,21 @@ test('a flat run inside worlds that show text is not blank; a run past them is',
   assert.equal(insideTextWorlds(spans, { a: 5, b: 7.5 }), false);
 });
 
-test('the starter rests the eye: every fourth world after the first three, never the last, shows no words and lasts one scene', async () => {
+test('the starter rests the eye: a film of 10 s or more has a wordless world, never the last', async () => {
   const { starterBeats } = await import('../../harness/lib/worlds.mjs');
-  const quiet = (length) => starterBeats(length).filter((b) => b.wordless);
+  const quiet = (length) => starterBeats(length).filter((b) => b.wordless).map((b) => b.id);
   assert.deepEqual(quiet(8), []);
-  assert.deepEqual(quiet(20), []);
-  assert.deepEqual(quiet(30).map((b) => b.id), ['s4']);
-  assert.deepEqual(quiet(50).map((b) => b.id), ['s4', 's8']);
+  assert.deepEqual(quiet(9.9), []);
+  assert.deepEqual(quiet(10), ['s2']);
+  assert.deepEqual(quiet(12), ['s2']);
+  assert.deepEqual(quiet(20), ['s4']);
+  assert.deepEqual(quiet(30), ['s4']);
+  assert.deepEqual(quiet(50), ['s4', 's8']);
   for (const length of [10, 12, 20, 30, 61]) {
     const beats = starterBeats(length);
     assert.equal(beats.at(-1).wordless, false);
     assert.equal(beats.at(-1).end, length);
-    for (const b of quiet(length)) assert.equal(+(b.end - b.start).toFixed(2), SCENE_SECONDS);
+    assert.ok(beats.some((b) => b.wordless), `${length} s`);
     beats.slice(1).forEach((b, i) => assert.equal(b.start, beats[i].end));
   }
 });

@@ -199,7 +199,7 @@ Words and Objects row its times in seconds. Then build from the tables; never wa
 |---|---|---|---|---|---|---|---|---|
 | Save for a €30k car in 2 years? | chat | 2.2 | 2.2 | 3.0 | 64 | 14 | 400 | #17140f |
 | €1,250 a month | chat | 4.47 | 4.47 | 6.0 | 49 | 58 | 700 | #17140f |
-| Your goal | chat | 7.03* | 7.03* | 2.8 | 75 | 61 | 600 | #ffffff |
+| Your goal | chat | 7.03 | 7.03 | 2.8 | 75 | 61 | 600 | #ffffff |
 
 ### Objects
 

@@ -4,121 +4,282 @@
     {
       "action": "click",
       "file": "sounds/button-click-641e51.mp3",
-      "durationS": 0.58,
+      "durationS": 0.582,
       "licence": "cc0",
-      "credit": "\"Button click\" by rolandseer, https://freesound.org/people/rolandseer/sounds/489008, CC0 1.0"
+      "credit": "\"Button click\" by rolandseer, https://freesound.org/people/rolandseer/sounds/489008, CC0 1.0",
+      "measure": {
+        "durationS": 0.582,
+        "peakDb": -2.5,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.011,
+        "silenceShare": 0.232
+      }
     },
     {
       "action": "click",
       "file": "sounds/sfx-ui-button-click-ea9dc4.mp3",
-      "durationS": 0.16,
+      "durationS": 0.159,
       "licence": "cc0",
-      "credit": "\"SFX UI Button Click\" by suntemple, https://freesound.org/people/suntemple/sounds/253168, CC0 1.0"
+      "credit": "\"SFX UI Button Click\" by suntemple, https://freesound.org/people/suntemple/sounds/253168, CC0 1.0",
+      "measure": {
+        "durationS": 0.159,
+        "peakDb": -24.7,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.022,
+        "silenceShare": 0.136
+      }
     },
     {
       "action": "click",
       "file": "sounds/soft-ui-button-click-aa763a.mp3",
-      "durationS": 0.24,
+      "durationS": 0.08,
       "licence": "cc0",
-      "credit": "\"Soft UI Button Click\" by Jummit, https://freesound.org/people/Jummit/sounds/528561, CC0 1.0"
+      "credit": "\"Soft UI Button Click\" by Jummit, https://freesound.org/people/Jummit/sounds/528561, CC0 1.0",
+      "measure": {
+        "durationS": 0.08,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      }
     },
     {
       "action": "pop",
       "file": "sounds/cartoon-pop-or-drip-784e23.mp3",
-      "durationS": 0.14,
+      "durationS": 0.145,
       "licence": "cc0",
-      "credit": "\"cartoon pop or drip\" by AlaskaRobotics, https://freesound.org/people/AlaskaRobotics/sounds/221091, CC0 1.0"
+      "credit": "\"cartoon pop or drip\" by AlaskaRobotics, https://freesound.org/people/AlaskaRobotics/sounds/221091, CC0 1.0",
+      "measure": {
+        "durationS": 0.145,
+        "peakDb": -5.2,
+        "leadingSilenceS": 0.013,
+        "trailingSilenceS": 0.024,
+        "silenceShare": 0.256
+      }
     },
     {
       "action": "pop",
       "file": "sounds/pop-2-7b1f82.mp3",
-      "durationS": 0.14,
+      "durationS": 0.138,
       "licence": "cc0",
-      "credit": "\"Pop 2\" by greenvwbeetle, https://freesound.org/people/greenvwbeetle/sounds/244654, CC0 1.0"
+      "credit": "\"Pop 2\" by greenvwbeetle, https://freesound.org/people/greenvwbeetle/sounds/244654, CC0 1.0",
+      "measure": {
+        "durationS": 0.138,
+        "peakDb": -1.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      }
     },
     {
       "action": "pop",
       "file": "sounds/pop-5-6ff2d0.mp3",
-      "durationS": 0.13,
+      "durationS": 0.126,
       "licence": "cc0",
-      "credit": "\"Pop 5\" by greenvwbeetle, https://freesound.org/people/greenvwbeetle/sounds/244657, CC0 1.0"
+      "credit": "\"Pop 5\" by greenvwbeetle, https://freesound.org/people/greenvwbeetle/sounds/244657, CC0 1.0",
+      "measure": {
+        "durationS": 0.126,
+        "peakDb": -1.6,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      }
     },
     {
       "action": "pour",
       "file": "sounds/water-pouring-into-glass-aif-c30a8f.mp3",
-      "durationS": 2.48,
+      "durationS": 1.6,
       "licence": "cc0",
-      "credit": "\"Water pouring into glass.aif\" by carroll27, https://freesound.org/people/carroll27/sounds/151895, CC0 1.0"
+      "credit": "\"Water pouring into glass.aif\" by carroll27, https://freesound.org/people/carroll27/sounds/151895, CC0 1.0",
+      "measure": {
+        "durationS": 1.6,
+        "peakDb": -3.9,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.055,
+        "silenceShare": 0.072
+      }
     },
     {
       "action": "swell",
       "file": "sounds/bass-swell-fade-wav-b29301.mp3",
-      "durationS": 0.6,
+      "durationS": 0.29,
       "licence": "cc0",
-      "credit": "\"Bass swell fade.wav\" by SpeedY, https://freesound.org/people/SpeedY/sounds/62900, CC0 1.0"
+      "credit": "\"Bass swell fade.wav\" by SpeedY, https://freesound.org/people/SpeedY/sounds/62900, CC0 1.0",
+      "measure": {
+        "durationS": 0.29,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.023,
+        "silenceShare": 0.081
+      }
     },
     {
       "action": "tap",
       "file": "sounds/cartoon-tap-tv-screen-aiff-979db3.mp3",
-      "durationS": 1.35,
+      "durationS": 1.353,
       "licence": "cc0",
-      "credit": "\"cartoon tap tv screen.aiff\" by martian, https://freesound.org/people/martian/sounds/19305, CC0 1.0"
-    },
-    {
-      "action": "tap",
-      "file": "sounds/tap-1-ed6387.mp3",
-      "durationS": 2,
-      "licence": "cc0",
-      "credit": "\"Tap 1\" by SpiceProgram, https://freesound.org/people/SpiceProgram/sounds/387219, CC0 1.0"
+      "credit": "\"cartoon tap tv screen.aiff\" by martian, https://freesound.org/people/martian/sounds/19305, CC0 1.0",
+      "measure": {
+        "durationS": 1.353,
+        "peakDb": -2.5,
+        "leadingSilenceS": 0.022,
+        "trailingSilenceS": 0.159,
+        "silenceShare": 0.393
+      }
     },
     {
       "action": "type",
       "file": "sounds/enter-key-press-mechanical-keybo-9c14f3.mp3",
-      "durationS": 0.18,
+      "durationS": 0.183,
       "licence": "cc0",
-      "credit": "\"Enter Key Press Mechanical Keyboard\" by alpinemesh, https://freesound.org/people/alpinemesh/sounds/627647, CC0 1.0"
+      "credit": "\"Enter Key Press Mechanical Keyboard\" by alpinemesh, https://freesound.org/people/alpinemesh/sounds/627647, CC0 1.0",
+      "measure": {
+        "durationS": 0.183,
+        "peakDb": -7.9,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      }
     },
     {
       "action": "type",
       "file": "sounds/keyboard5-wav-8966b2.mp3",
       "durationS": 0.4,
       "licence": "cc0",
-      "credit": "\"keyboard5.wav\" by jim-ph, https://freesound.org/people/jim-ph/sounds/194799, CC0 1.0"
+      "credit": "\"keyboard5.wav\" by jim-ph, https://freesound.org/people/jim-ph/sounds/194799, CC0 1.0",
+      "measure": {
+        "durationS": 0.4,
+        "peakDb": -1.5,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      }
     },
     {
       "action": "type",
       "file": "sounds/typewriter-single-key-type-1-wav-fafa91.mp3",
-      "durationS": 0.28,
+      "durationS": 0.279,
       "licence": "cc0",
-      "credit": "\"Typewriter - single key - type 1.wav\" by yottasounds, https://freesound.org/people/yottasounds/sounds/380138, CC0 1.0"
+      "credit": "\"Typewriter - single key - type 1.wav\" by yottasounds, https://freesound.org/people/yottasounds/sounds/380138, CC0 1.0",
+      "measure": {
+        "durationS": 0.279,
+        "peakDb": -1.6,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      }
     },
     {
       "action": "type",
       "file": "sounds/typewriter-single-key-type-2-wav-ac715c.mp3",
-      "durationS": 0.27,
+      "durationS": 0.275,
       "licence": "cc0",
-      "credit": "\"Typewriter - single key - type 2.wav\" by yottasounds, https://freesound.org/people/yottasounds/sounds/380137, CC0 1.0"
+      "credit": "\"Typewriter - single key - type 2.wav\" by yottasounds, https://freesound.org/people/yottasounds/sounds/380137, CC0 1.0",
+      "measure": {
+        "durationS": 0.275,
+        "peakDb": -1.7,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      }
     },
     {
       "action": "whoosh",
       "file": "sounds/13th-whoosh-swing-sound-416a41.mp3",
-      "durationS": 0.52,
+      "durationS": 0.522,
       "licence": "cc0",
-      "credit": "\"13th Whoosh Swing Sound\" by qubodup, https://freesound.org/people/qubodup/sounds/60000, CC0 1.0"
+      "credit": "\"13th Whoosh Swing Sound\" by qubodup, https://freesound.org/people/qubodup/sounds/60000, CC0 1.0",
+      "measure": {
+        "durationS": 0.522,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.038,
+        "silenceShare": 0.072
+      }
     },
     {
       "action": "whoosh",
       "file": "sounds/swipe-whoosh-b7ae78.mp3",
-      "durationS": 0.45,
+      "durationS": 0.448,
       "licence": "cc0",
-      "credit": "\"Swipe Whoosh\" by qubodup, https://freesound.org/people/qubodup/sounds/60007, CC0 1.0"
+      "credit": "\"Swipe Whoosh\" by qubodup, https://freesound.org/people/qubodup/sounds/60007, CC0 1.0",
+      "measure": {
+        "durationS": 0.448,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.033,
+        "silenceShare": 0.157
+      }
     },
     {
       "action": "whoosh",
       "file": "sounds/swosh-swoosh-whoosh-air-sound-fr-f1dc60.mp3",
       "durationS": 0.49,
       "licence": "cc0",
-      "credit": "\"Swosh swoosh whoosh air sound, free, high quality\" by qubodup, https://freesound.org/people/qubodup/sounds/60026, CC0 1.0"
+      "credit": "\"Swosh swoosh whoosh air sound, free, high quality\" by qubodup, https://freesound.org/people/qubodup/sounds/60026, CC0 1.0",
+      "measure": {
+        "durationS": 0.49,
+        "peakDb": -7.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      }
+    },
+    {
+      "action": "pour",
+      "file": "sounds/pouring-liquid-into-a-cup-wav-57ef83.mp3",
+      "licence": "cc0",
+      "credit": "\"pouring liquid into a cup.wav\" by nuncaconoci, https://freesound.org/people/nuncaconoci/sounds/693092, CC0 1.0",
+      "measure": {
+        "durationS": 2.17,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.363,
+        "silenceShare": 0.167
+      },
+      "durationS": 2.17
+    },
+    {
+      "action": "pour",
+      "file": "sounds/pouring-liquid-mastered-mixdown--4ce065.mp3",
+      "licence": "cc0",
+      "credit": "\"Pouring liquid Mastered_mixdown.mp3\" by 12065137, https://freesound.org/people/12065137/sounds/502458, CC0 1.0",
+      "measure": {
+        "durationS": 2.293,
+        "peakDb": -23.3,
+        "leadingSilenceS": 0.017,
+        "trailingSilenceS": 0.557,
+        "silenceShare": 0.319
+      },
+      "durationS": 2.293
+    },
+    {
+      "action": "swell",
+      "file": "sounds/reverse-bass-wav-2601f1.mp3",
+      "licence": "cc0",
+      "credit": "\"reverse bass.wav\" by neezen., https://freesound.org/people/neezen./sounds/503812, CC0 1.0",
+      "measure": {
+        "durationS": 1.707,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0.064,
+        "trailingSilenceS": 0,
+        "silenceShare": 0.038
+      },
+      "durationS": 1.707
+    },
+    {
+      "action": "swell",
+      "file": "sounds/reverse-fx-9-wav-2ee8ca.mp3",
+      "licence": "cc0",
+      "credit": "\"reverse fx 9.wav\" by neezen., https://freesound.org/people/neezen./sounds/503799, CC0 1.0",
+      "measure": {
+        "durationS": 1.846,
+        "peakDb": -2.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 1.846
     }
   ]
 }

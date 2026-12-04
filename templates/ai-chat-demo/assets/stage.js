@@ -16,7 +16,7 @@ export function leave(el, clipMs, drift = UI.exit.drift) {
   el.animate([{ opacity: 0, translate: `0 ${drift}` }], { duration: ms, delay: clipMs - endGapMs - ms, easing: EASE.launch, fill: 'forwards' });
 }
 
-// A UI arrival: fades in and rises on EASE.land. The reference clips (everestchris ai-component-library) fade a panel in 0.12 to 0.3 s and a row in 0.15 to 0.3 s.
+// A UI arrival: fades in and rises on EASE.land. A panel fades in over 0.12 to 0.3 s and a row over 0.15 to 0.3 s.
 export function arrive(el, atMs, { ms = UI.row.fadeMs, from = UI.row.rise, ease = EASE.land, blur = 0 } = {}) {
   const soft = blur ? (px) => ({ filter: `blur(${px}px)` }) : () => ({});
   return el.animate(

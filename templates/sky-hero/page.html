@@ -1,0 +1,195 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="7.5">
+<meta name="aspect" content="16:9">
+<meta name="message" content="three months of Cirro Pro, on us">
+<meta name="spectacle" content="6.5">
+<title>Sky hero</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/InterVariable.woff2") format("woff2"); }
+  :root {
+    --u: calc(var(--vh) / 100);
+    --sky-top: #3f3fd6; --sky-mid: #8f86ee; --sky-low: #ffc9b8; --sky-glow: #fff1e4;
+    --ink: #170f43; --muted: #5a4f8f; --accent: #5b3df5; --cloud: #fffaf6; --cloud-shade: #cfc3e6;
+    --sans: "Inter", system-ui, sans-serif;
+    --t-big: calc(var(--u) * 12); --t-mid: calc(var(--u) * 4.2); --t-small: calc(var(--u) * 3.4);
+    --sh-lo: 0 calc(var(--u) * 0.15) calc(var(--u) * 0.4) rgb(40 20 110 / 0.1);
+    --sh-mid: 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgb(40 20 110 / 0.14);
+    --sh-hi: 0 calc(var(--u) * 3.4) calc(var(--u) * 8) rgb(40 20 110 / 0.2);
+    --shadow: 0 0 0 1px rgb(255 255 255 / 0.5) inset, var(--sh-lo), var(--sh-mid), var(--sh-hi);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky-top); font-family: var(--sans); color: var(--ink); }
+  [data-world] { position: absolute; inset: 0; }
+  .cam, .layer { position: absolute; left: 0; top: 0; width: 100%; }
+  .cam { height: 100%; transform-origin: 50% 40%; }
+  #sky { height: calc(var(--u) * 420); background: linear-gradient(180deg, var(--sky-top) 0, var(--sky-top) 8%, var(--sky-mid) 40%, var(--sky-low) 78%, var(--sky-glow) 100%); }
+  #glow { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: soft-light; opacity: 0.7; }
+  .cloud { position: absolute; border-radius: 50%; background: radial-gradient(ellipse at 50% 38%, var(--cloud) 0, var(--cloud) 38%, rgb(255 250 246 / 0) 72%); }
+  .cloud.shade { background: radial-gradient(ellipse at 50% 60%, var(--cloud-shade) 0, rgb(207 195 230 / 0) 70%); }
+  #far { height: calc(var(--u) * 420); }
+  #mid { height: calc(var(--u) * 520); filter: blur(calc(var(--u) * 0.9)); }
+  #near { height: calc(var(--u) * 720); filter: blur(calc(var(--u) * 2.2)); }
+  #grain { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: soft-light; opacity: 0.7; pointer-events: none; }
+
+  .copy { position: absolute; left: 0; right: 0; top: calc(var(--u) * 9); text-align: center; }
+  .chip { display: inline-flex; align-items: center; gap: calc(var(--u) * 1); padding: calc(var(--u) * 0.9) calc(var(--u) * 2) calc(var(--u) * 0.9) calc(var(--u) * 1.2); border-radius: 999px; background: rgb(255 255 255 / 0.55); box-shadow: var(--shadow); font-size: var(--t-small); font-weight: 600; letter-spacing: 0.01em; }
+  .chip svg { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); padding: calc(var(--u) * 0.5); box-sizing: border-box; border-radius: 50%; background: var(--accent); fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  h1 { margin: calc(var(--u) * 2.6) 0 0; font-size: var(--t-big); line-height: 1.02; font-weight: 700; letter-spacing: -0.04em; }
+  h1 .line { display: block; }
+  h1 .w { display: inline-block; margin: 0 0.12em; }
+  h1 .acc { color: var(--accent); }
+  .sub { margin: calc(var(--u) * 2.4) 0 0; font-size: var(--t-mid); font-weight: 500; color: var(--muted); letter-spacing: -0.01em; }
+
+  .card { position: absolute; left: calc(var(--u) * 33.9); top: calc(var(--u) * 61); width: calc(var(--u) * 110); height: calc(var(--u) * 33); border-radius: calc(var(--u) * 3.2); background: rgb(255 255 255 / 0.66); backdrop-filter: blur(calc(var(--u) * 2.4)); box-shadow: var(--shadow); display: flex; }
+  .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgb(255 255 255 / 0.7), transparent 38%); opacity: 0.5; pointer-events: none; }
+  .left { position: relative; width: 44%; padding: calc(var(--u) * 3.4) calc(var(--u) * 3.6); box-sizing: border-box; display: flex; flex-direction: column; }
+  .label { font-size: var(--t-small); font-weight: 600; color: var(--muted); }
+  .num { margin-top: calc(var(--u) * 0.8); font-size: calc(var(--u) * 11); font-weight: 700; letter-spacing: -0.045em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .num small { font-size: var(--t-mid); font-weight: 600; letter-spacing: -0.01em; color: var(--muted); margin-left: calc(var(--u) * 0.8); }
+  .bar { margin-top: auto; height: calc(var(--u) * 1); border-radius: 99px; background: rgb(91 61 245 / 0.16); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; border-radius: inherit; background: linear-gradient(90deg, #8c6dff, var(--accent)); transform-origin: 0 50%; }
+  .rows { position: relative; flex: 1; padding: calc(var(--u) * 3.4) calc(var(--u) * 3.6) calc(var(--u) * 3.4) 0; display: flex; flex-direction: column; justify-content: space-between; border-left: 0; }
+  .row { display: flex; align-items: center; gap: calc(var(--u) * 1.6); font-size: var(--t-mid); font-weight: 600; letter-spacing: -0.01em; }
+  .tick { flex: none; width: calc(var(--u) * 4.6); height: calc(var(--u) * 4.6); border-radius: 50%; background: var(--accent); display: grid; place-items: center; box-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 1) rgb(91 61 245 / 0.35); }
+  .tick svg { width: 56%; height: 56%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .row em { margin-left: auto; font-style: normal; font-size: var(--t-small); color: var(--muted); font-weight: 500; }
+
+  .end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: calc(var(--u) * 2.4); }
+  .mark { display: flex; align-items: center; gap: calc(var(--u) * 2); font-size: calc(var(--u) * 11); font-weight: 700; letter-spacing: -0.05em; color: var(--ink); }
+  .mark svg { width: calc(var(--u) * 11); height: calc(var(--u) * 11); }
+  .tag { font-size: var(--t-mid); font-weight: 600; color: var(--muted); letter-spacing: 0.01em; }
+</style>
+</head>
+<body>
+
+<audio data-at="4.46" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+<audio data-at="4.76" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+<audio data-at="5.06" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+<audio data-at="6.32" src="assets/sfx/swipe-whoosh-b7ae78.mp3"></audio>
+
+<div class="cam" id="cam">
+  <div class="layer" id="sky"><canvas id="glow" width="320" height="180"></canvas></div>
+  <div class="layer" id="far"></div>
+  <div class="layer" id="mid"></div>
+  <div class="layer" id="near"></div>
+</div>
+
+<section data-world="notice" id="notice">
+  <div class="copy" id="copy">
+    <div class="chip" id="chip"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span data-ui>Welcome gift</span></div>
+    <h1 id="h1">
+      <span class="line"><span class="w">Three</span><span class="w">months</span><span class="w">of</span></span>
+      <span class="line"><span class="w acc">Cirro</span><span class="w acc">Pro,</span><span class="w">on</span><span class="w">us</span></span>
+    </h1>
+    <p class="sub" id="sub" data-ui>Starts today. No card needed.</p>
+  </div>
+  <div class="card" id="card">
+    <div class="left">
+      <div class="label" data-ui>Pro plan, free for</div>
+      <div class="num"><span id="days">0</span><small data-ui>days</small></div>
+      <div class="bar"><i id="fill"></i></div>
+    </div>
+    <div class="rows">
+      <div class="row" id="r1"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-ui>Unlimited projects</span><em data-ui>on</em></div>
+      <div class="row" id="r2"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-ui>Priority support</span><em data-ui>on</em></div>
+      <div class="row" id="r3"><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-ui>Team seats</span><em data-ui>10</em></div>
+    </div>
+  </div>
+</section>
+
+<div id="coverdiv" class="layer" style="height:100%;filter:blur(calc(var(--u) * 2))"></div>
+
+<section data-world="close" id="close">
+  <div class="end" id="end">
+    <div class="mark" id="mark"><svg viewBox="0 0 48 48"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8c6dff"/><stop offset="1" stop-color="#5b3df5"/></linearGradient></defs><path d="M10 33a9 9 0 0 1 3-17.4A12 12 0 0 1 36 18a8 8 0 0 1 1 15z" fill="url(#lg)"/><path d="M17 27l5 5 9-10" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-ui id="brand">Cirro</span></div>
+    <div class="tag" id="tag" data-ui>Work that floats</div>
+  </div>
+</section>
+<canvas id="grain" width="320" height="180"></canvas>
+
+<script type="application/json" id="authoring">{"allow": ["world-held@0-8", "text-breathing", "spectacle-weak", "anticipation", "static-window@7-8"], "_why": {"world-held@0-8": "the sky is one continuous camera descent the whole film, as a real fall through cloud is", "text-breathing": "the headline is the message: tried an icon-only hero and kept the words", "spectacle-weak": "the cloud cover at 6.5 s is the one big moment: tried a larger wipe and kept the blur-in", "anticipation": "the camera starts at speed as a cut into a fall: tried a dip and kept none", "static-window@7-8": "the logo holds the last half second while clouds drift"}}</script>
+
+<script type="module">
+import '../../core/engine/page-api.js';
+import { EASE } from '../../core/motion/presets.js';
+import { meshGradient, grain } from '../../core/surfaces/material.js';
+const q = (s) => document.querySelector(s);
+const U = 'var(--u)';
+const land = EASE.land, launch = EASE.launch, glide = EASE.glide;
+
+// clouds: [x u, y u, width u, height u, opacity, shade]
+const FAR = [[-10, 60, 70, 26, 0.7, 0], [120, 90, 80, 30, 0.7, 0], [40, 170, 90, 30, 0.8, 0], [140, 230, 70, 26, 0.8, 0], [-5, 290, 80, 28, 0.85, 0], [70, 350, 110, 36, 0.9, 0]];
+const MID = [[30, 80, 60, 24, 0.85, 0], [140, 150, 60, 22, 0.85, 0], [-15, 210, 75, 28, 0.9, 0], [100, 280, 90, 30, 0.9, 0], [20, 370, 100, 34, 0.95, 0], [135, 440, 70, 28, 0.95, 0]];
+const NEAR = [[-30, 150, 90, 40, 0.8, 1], [-30, 150, 80, 34, 0.95, 0], [125, 290, 100, 44, 0.8, 1], [125, 290, 90, 38, 0.95, 0], [-20, 470, 110, 46, 0.85, 1], [-20, 470, 100, 40, 0.97, 0], [90, 600, 120, 50, 0.97, 0]];
+const build = (host, list) => list.forEach(([x, y, w, h, o, sh]) => {
+  const d = document.createElement('div');
+  d.className = 'cloud' + (sh ? ' shade' : '');
+  d.style.cssText = `left:calc(${U} * ${x});top:calc(${U} * ${y});width:calc(${U} * ${w});height:calc(${U} * ${h});opacity:${o}`;
+  host.appendChild(d);
+});
+build(q('#far'), FAR); build(q('#mid'), MID); build(q('#near'), NEAR);
+
+// the cover: big clouds that rise from below and fill the frame for the last shot
+const COVER = [[-20, 40, 90, 70, 1], [50, 55, 100, 70, 1], [110, 30, 90, 80, 1], [30, 80, 120, 50, 1], [-10, 10, 70, 60, 0.95], [120, 85, 80, 40, 1]];
+const cd = q('#coverdiv');
+build(cd, COVER);
+cd.querySelectorAll('.cloud').forEach((c) => { c.style.background = 'radial-gradient(ellipse at 50% 45%, #ffffff 0, #fffaf6 45%, rgb(255 250 246 / 0) 74%)'; });
+cd.animate([{ translate: `0 calc(${U} * 110)`, opacity: 0 }, { translate: `0 calc(${U} * 6)`, opacity: 1, offset: 0.7 }, { translate: `0 0`, opacity: 1 }], { duration: 760, delay: 6280, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' });
+
+// the camera descends: layers move up at different rates, fast at the start, then a slow drift; blur eases out with the speed
+const FALL = (dist, blur) => [
+  { translate: `0 0`, filter: `blur(calc(${U} * ${blur}))`, easing: 'cubic-bezier(0.1, 0.65, 0.2, 1)' },
+  { translate: `0 calc(${U} * ${-dist * 0.55})`, filter: `blur(calc(${U} * ${blur * 0.5}))`, offset: 0.1, easing: 'linear' },
+  { translate: `0 calc(${U} * ${-dist})`, filter: `blur(calc(${U} * ${blur * 0.5}))` },
+];
+q('#sky').animate(FALL(260, 0), { duration: 7500, fill: 'both' });
+q('#far').animate(FALL(300, 0.6), { duration: 7500, fill: 'both', easing: 'linear' });
+q('#mid').animate(FALL(400, 0.9), { duration: 7500, fill: 'both', easing: 'linear' });
+q('#near').animate(FALL(560, 2.2), { duration: 7500, fill: 'both', easing: 'linear' });
+q('#cam').animate([{ scale: 1, easing: 'cubic-bezier(0.1, 0.65, 0.2, 1)' }, { scale: 1.45, offset: 0.1, easing: 'linear' }, { scale: 1.9 }], { duration: 7500, fill: 'both' });
+
+const rise = (el, at, ms = 620, dy = 2.6, blur = 0.8) => el.animate([
+  { opacity: 0, translate: `0 calc(${U} * ${dy})`, filter: `blur(calc(${U} * ${blur}))` },
+  { opacity: 1, translate: '0 0', filter: 'blur(0)' },
+], { duration: ms, delay: at, easing: land, fill: 'both' });
+
+// copy: chip, then headline word by word (260 ms apart), then the sub line
+rise(q('#chip'), 900);
+[...document.querySelectorAll('#h1 .w')].forEach((w, i) => rise(w, 1700 + i * 260, 600, 3.2, 1));
+rise(q('#sub'), 3700, 600, 2);
+
+// card, rows tick on a beat, bar fills, days count up
+rise(q('#card'), 4000, 760, 5, 1);
+[['#r1', 4400], ['#r2', 4700], ['#r3', 5000]].forEach(([id, at]) => {
+  rise(q(id), at, 440, 1.6, 0.4);
+  q(id + ' .tick').animate([{ scale: 0.4 }, { scale: 1.12, offset: 0.6 }, { scale: 1 }], { duration: 420, delay: at + 160, easing: EASE.pop, fill: 'both' });
+});
+q('#fill').animate([{ scale: '0 1' }, { scale: '1 1' }], { duration: 1500, delay: 4300, easing: glide, fill: 'both' });
+const DAYS = 90, COUNT_AT = 4300, COUNT_MS = 1500;
+const days = q('#days');
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+vawe.onFrame((s) => { days.textContent = Math.round(DAYS * ease((s * 1000 - COUNT_AT) / COUNT_MS)); });
+
+// the copy and the card leave fast (320 ms), upward, then the clouds close over the frame
+q('#copy').animate([{ opacity: 1, translate: '0 0', filter: 'blur(0)' }, { opacity: 0, translate: `0 calc(${U} * -6)`, filter: `blur(calc(${U} * 1.4))` }], { duration: 320, delay: 6100, easing: launch, fill: 'forwards' });
+q('#card').animate([{ opacity: 1, translate: '0 0', filter: 'blur(0)' }, { opacity: 0, translate: `0 calc(${U} * -5)`, filter: `blur(calc(${U} * 1.4))` }], { duration: 320, delay: 6160, easing: launch, fill: 'forwards' });
+
+// close: the mark rises out of the cloud
+rise(q('#mark'), 6700, 640, 3, 1);
+rise(q('#tag'), 6900, 560, 2, 0.6);
+q('#close').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: 6600, fill: 'both' });
+
+// the colour wash and grain: pure functions of t
+const glow = q('#glow'), gr = q('#grain');
+vawe.onFrame((s) => {
+  if (vawe.layoutSeek) return;
+  meshGradient(glow, s, { colors: ['#7c5cff', '#ff9fb2', '#ffd1a1'], seed: 3, speed: 0.6 });
+  const ctx = gr.getContext('2d'); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, gr.width, gr.height);
+  grain(gr, s, { amount: 0.1 });
+});
+meshGradient(glow, 0, { colors: ['#7c5cff', '#ff9fb2', '#ffd1a1'], seed: 3 });
+</script>
+</body>
+</html>

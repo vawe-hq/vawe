@@ -1,0 +1,235 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="10.8">
+<meta name="aspect" content="16:9">
+<meta name="message" content="Tap your Marlow card and it is paid">
+<meta name="spectacle" content="3">
+<title>Wallet card flow</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/InterVariable.woff2") format("woff2"); }
+  :root {
+    --u: calc(var(--vh) / 100);
+    --accent: #2fe6a6; --deep: #0a5a45; --ground: #021410;
+    --ink: #eafff7; --muted: rgb(210 245 232 / 0.58); --line: rgb(190 255 230 / 0.14);
+    --sans: "Inter", system-ui, sans-serif;
+    --t-big: calc(var(--u) * 9.4); --t-mid: calc(var(--u) * 3.8); --t-small: calc(var(--u) * 2.8);
+    --hero: cubic-bezier(0.55, 0.05, 0.25, 1);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); font-family: var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; }
+  #mesh { position: absolute; inset: 0; width: 100%; height: 100%; filter: brightness(0.36) saturate(2.1) contrast(1.25); }
+  .keylight { position: absolute; left: 10%; right: 10%; top: -30%; height: 70%; background: radial-gradient(ellipse at 50% 0%, rgb(120 255 210 / 0.38), transparent 70%); pointer-events: none; }
+  .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 22%, rgb(0 4 3 / 0.93) 100%); pointer-events: none; }
+  [data-world] { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+  .stage { position: absolute; inset: 0; perspective: calc(var(--u) * 150); perspective-origin: 50% 50%; }
+
+  .card { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 80); height: calc(var(--u) * 50.4); margin: calc(var(--u) * -25.2) 0 0 calc(var(--u) * -40); transform-origin: 50% 50%; }
+  .card::before { content: ""; position: absolute; inset: calc(var(--u) * -4); border-radius: calc(var(--u) * 8); background: radial-gradient(closest-side, rgb(47 230 166 / 0.4), transparent); filter: blur(calc(var(--u) * 3)); }
+  .face { position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--u) * 4); background: linear-gradient(145deg, #1d2e2a 0%, #0a1311 52%, #15231f 100%);
+          box-shadow: 0 0 0 calc(var(--u) * 0.18) rgb(190 255 230 / 0.22), 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgb(0 0 0 / 0.5), 0 calc(var(--u) * 4) calc(var(--u) * 10) rgb(0 0 0 / 0.45); }
+  .face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgb(255 255 255 / 0.2), transparent 32%); pointer-events: none; }
+  .holo { position: absolute; right: calc(var(--u) * -12); bottom: calc(var(--u) * -18); width: calc(var(--u) * 52); height: calc(var(--u) * 52); border-radius: 50%; background: conic-gradient(from 40deg, rgb(47 230 166 / 0.55), rgb(190 255 120 / 0.4), rgb(40 160 255 / 0.35), rgb(47 230 166 / 0.55)); filter: blur(calc(var(--u) * 4)); opacity: 0.7; }
+  .sheen { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; opacity: 0.8; }
+  .mark { position: absolute; left: calc(var(--u) * 5); top: calc(var(--u) * 5); display: flex; align-items: center; gap: calc(var(--u) * 1.4); font-size: var(--t-mid); font-weight: 650; letter-spacing: -0.01em; }
+  .mark i { width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); border-radius: 50%; background: conic-gradient(from 0deg, var(--accent), #b4ff7a, var(--accent)); position: relative; }
+  .mark i::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: #0a1311; }
+  .nfc { position: absolute; right: calc(var(--u) * 5); top: calc(var(--u) * 4.6); width: calc(var(--u) * 5); height: calc(var(--u) * 5); fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; opacity: 0.85; }
+  .chipart { position: absolute; left: calc(var(--u) * 5); top: calc(var(--u) * 17); width: calc(var(--u) * 8.6); height: calc(var(--u) * 6.6); border-radius: calc(var(--u) * 1.2); background: linear-gradient(135deg, #f0e2b0, #b9a05a 60%, #e0cd8a); box-shadow: inset 0 0 0 calc(var(--u) * 0.12) rgb(60 40 0 / 0.5); }
+  .chipart::before { content: ""; position: absolute; inset: 22% 0; border-top: calc(var(--u) * 0.12) solid rgb(60 40 0 / 0.45); border-bottom: calc(var(--u) * 0.12) solid rgb(60 40 0 / 0.45); }
+  .chipart::after { content: ""; position: absolute; left: 36%; right: 36%; top: 0; bottom: 0; border-left: calc(var(--u) * 0.12) solid rgb(60 40 0 / 0.45); border-right: calc(var(--u) * 0.12) solid rgb(60 40 0 / 0.45); }
+  .balwrap { position: absolute; right: calc(var(--u) * 5); top: calc(var(--u) * 15.4); text-align: right; }
+  .balwrap small { display: block; font-size: var(--t-small); color: var(--muted); font-weight: 500; }
+  .balwrap .bal { display: block; font-size: calc(var(--u) * 6.4); font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
+  .num { position: absolute; left: calc(var(--u) * 5); bottom: calc(var(--u) * 9.4); font-size: var(--t-mid); font-weight: 560; letter-spacing: 0.14em; white-space: nowrap; }
+  .num .dots { font-size: 0.8em; letter-spacing: 0.12em; font-weight: 700; vertical-align: 0.25em; }
+  .holder { position: absolute; left: calc(var(--u) * 5); bottom: calc(var(--u) * 4.4); font-size: var(--t-small); font-weight: 560; letter-spacing: 0.1em; color: var(--muted); }
+  .exp { position: absolute; right: calc(var(--u) * 5); bottom: calc(var(--u) * 4.4); font-size: var(--t-small); font-weight: 560; letter-spacing: 0.06em; color: var(--muted); }
+
+  .toast { position: absolute; left: calc(var(--u) * 40); top: calc(var(--u) * 11); width: calc(var(--u) * 118); height: calc(var(--u) * 22); border-radius: calc(var(--u) * 4.6); background: rgb(14 40 33 / 0.72); box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgb(0 0 0 / 0.4), 0 calc(var(--u) * 4) calc(var(--u) * 10) rgb(0 0 0 / 0.4); backdrop-filter: blur(calc(var(--u) * 3)); display: flex; align-items: center; }
+  .av { margin-left: calc(var(--u) * 3); width: calc(var(--u) * 10); height: calc(var(--u) * 10); flex: none; border-radius: 50%; background: linear-gradient(145deg, #3a5d52, #1b332c); display: grid; place-items: center; font-size: var(--t-mid); font-weight: 700; }
+  .tx { margin-left: calc(var(--u) * 2.6); flex: 1; }
+  .tx b { display: block; font-size: calc(var(--u) * 4.6); font-weight: 620; letter-spacing: -0.01em; }
+  .tx span { display: block; font-size: calc(var(--u) * 3.2); color: var(--muted); font-weight: 500; margin-top: calc(var(--u) * 0.5); }
+  .amt { margin-right: calc(var(--u) * 3); text-align: right; }
+  .amt b { display: block; font-size: calc(var(--u) * 4.6); font-weight: 650; }
+  .badge { position: relative; height: calc(var(--u) * 3.8); margin-top: calc(var(--u) * 0.8); font-size: calc(var(--u) * 3.2); font-weight: 620; }
+  .badge > span { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: calc(var(--u) * 0.8); white-space: nowrap; line-height: calc(var(--u) * 3.8); }
+  .badge svg { width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
+  .pend { color: #ffc86b; } .pend svg { stroke: #ffc86b; }
+  .ok { color: var(--accent); } .ok svg { stroke: var(--accent); }
+  .ring { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 calc(var(--u) * 0.3) var(--accent), 0 0 calc(var(--u) * 6) rgb(47 230 166 / 0.55); opacity: 0; }
+
+  .kick { position: absolute; left: calc(var(--u) * 10); top: calc(var(--u) * 15); font-size: var(--t-mid); font-weight: 620; color: var(--accent); display: flex; align-items: center; gap: calc(var(--u) * 1.4); }
+  .kick i { display: block; width: calc(var(--u) * 5); height: calc(var(--u) * 0.45); border-radius: 9px; background: var(--accent); }
+  .head { position: absolute; left: calc(var(--u) * 10); top: calc(var(--u) * 20); font-size: var(--t-big); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; white-space: nowrap; }
+  .panel { position: absolute; left: calc(var(--u) * 10); top: calc(var(--u) * 40); width: calc(var(--u) * 70); border-radius: calc(var(--u) * 3.4); background: rgb(14 40 33 / 0.6); box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 4) calc(var(--u) * 10) rgb(0 0 0 / 0.4); backdrop-filter: blur(calc(var(--u) * 3)); padding: calc(var(--u) * 2.4) calc(var(--u) * 3); box-sizing: border-box; }
+  .phead { display: flex; justify-content: space-between; height: calc(var(--u) * 5); align-items: center; font-size: var(--t-small); font-weight: 600; color: var(--muted); }
+  .phead .all { color: var(--accent); }
+  .row { display: flex; align-items: center; height: calc(var(--u) * 9.4); border-top: 1px solid var(--line); font-size: var(--t-mid); }
+  .row .av { margin-left: 0; width: calc(var(--u) * 6.4); height: calc(var(--u) * 6.4); font-size: var(--t-small); }
+  .row .n { margin-left: calc(var(--u) * 2.2); flex: 1; font-weight: 600; letter-spacing: -0.01em; }
+  .row .a { font-weight: 650; }
+  .row .a.in { color: var(--accent); }
+</style>
+</head>
+<body>
+<canvas id="mesh" width="320" height="180"></canvas>
+<div class="keylight"></div>
+
+<section id="w1" data-world="rise" data-key="2.4">
+  <div class="stage"><div class="card" id="card1">
+    <div class="face">
+      <div class="holo"></div>
+      <div class="mark" data-ui><i></i><span id="brand">Marlow</span></div>
+      <svg class="nfc" viewBox="0 0 24 24"><path d="M6 8c2 2.4 2 5.6 0 8M10 5.5c3.6 3.6 3.6 9.4 0 13M14.4 3c5 5 5 13 0 18"/></svg>
+      <div class="chipart"></div>
+      <div class="balwrap" data-ui><small id="ballabel">Available</small><span class="bal" id="balance">$2,480.00</span></div>
+      <div class="num" data-ui id="cardnum">4821 <b class="dots">&bull;&bull;&bull;&bull;</b> <b class="dots">&bull;&bull;&bull;&bull;</b> 0963</div>
+      <div class="holder" data-ui id="holder">AVA NAKAMURA</div>
+      <div class="exp" data-ui id="expiry">09/29</div>
+      <canvas class="sheen" width="160" height="100"></canvas>
+    </div>
+  </div></div>
+</section>
+
+<section id="w2" data-world="tap" data-key="5.7">
+  <div class="stage"><div class="card" id="card2"></div></div>
+  <div class="toast" data-ui id="toast">
+    <div class="av" id="avatar">K</div>
+    <div class="tx"><b id="merchant">Kettle &amp; Co</b><span>Balance <span class="bal" style="display:inline">$2,480.00</span></span></div>
+    <div class="amt"><b id="amount">-$12.40</b>
+      <div class="badge"><span id="state" class="pend"><svg viewBox="0 0 24 24" id="spin"><circle cx="12" cy="12" r="9" stroke-dasharray="30 100"/></svg><svg viewBox="0 0 24 24" id="tick" style="display:none"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i style="font-style:normal" id="statetext">Pending</i></span></div>
+    </div>
+    <div class="ring" id="tring"></div>
+  </div>
+</section>
+
+<section id="w3" data-world="list" data-key="9.4">
+  <div class="kick" data-ui id="kick"><i></i><span id="kicktext">Marlow Card</span></div>
+  <div class="head" data-ui id="headline">Paid in a tap.</div>
+  <div class="panel" data-ui id="panel">
+    <div class="phead"><span id="ptitle">Today</span><span class="all" id="pall">See all</span></div>
+    <div class="row"><div class="av">K</div><span class="n" id="r1n">Kettle &amp; Co</span><span class="a" id="r1a">-$12.40</span></div>
+    <div class="row"><div class="av">N</div><span class="n" id="r2n">Northline Rail</span><span class="a" id="r2a">-$2.90</span></div>
+    <div class="row"><div class="av">G</div><span class="n" id="r3n">Greenleaf Market</span><span class="a" id="r3a">-$62.18</span></div>
+    <div class="row"><div class="av">S</div><span class="n" id="r4n">Salary</span><span class="a in" id="r4a">+$3,200.00</span></div>
+  </div>
+  <div class="stage"><div class="card" id="card3"></div></div>
+</section>
+
+<div class="vig"></div>
+
+<audio data-at="0.1" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3"></audio>
+<audio data-at="4.45" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+<audio data-at="5.62" src="assets/sfx/pop-5-6ff2d0.mp3"></audio>
+<audio data-at="8.45" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+
+<script type="application/json" id="authoring">{"allow": [], "_why": {}}</script>
+
+<script type="module">
+import '../../core/engine/page-api.js';
+import { EASE } from '../../core/motion/presets.js';
+import { meshGradient, grain, sheen } from '../../core/surfaces/material.js';
+const q = (s) => document.querySelector(s);
+const qa = (s) => [...document.querySelectorAll(s)];
+const U = 'var(--u)';
+const land = EASE.land, launch = EASE.launch, glide = EASE.glide, pop = EASE.pop;
+
+// the card is drawn once in world rise; the other worlds copy it, so one edit changes all three
+const src = q('#card1');
+['#card2', '#card3'].forEach((id) => { q(id).innerHTML = src.innerHTML; });
+
+// shot lengths in ms: 3867, 3850, 3083 (the cuts are hard, as the shots are one beat each)
+const W = [[0, 3867], [3867, 7717], [7717, 10800]];
+['w1', 'w2', 'w3'].forEach((id, i) => {
+  const [a, b] = W[i];
+  q('#' + id).animate([{ opacity: i ? 0 : 1 }, { opacity: 1, offset: 0.001 }, { opacity: 1, offset: 0.999 }, { opacity: 0 }], { duration: b - a, delay: a, fill: 'both' });
+});
+
+const T = (x, y, rx, ry, rz, s) => `translate3d(calc(${U} * ${x}), calc(${U} * ${y}), 0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`;
+
+// shot 1: the card rises small from the corner and the camera pushes in on its top edge, then keeps drifting
+const HERO_MS = 2950;
+q('#card1').animate([
+  { transform: T(34, 36, 62, -22, -16, 0.3), easing: 'cubic-bezier(0.55, 0.05, 0.25, 1)' },
+  { transform: T(6, 28, 28, 6, -6, 2.3), offset: HERO_MS / 3867, easing: 'linear' },
+  { transform: T(2, 31, 25, 7, -7, 2.5) },
+], { duration: 3867, delay: 0, fill: 'both' });
+q('#card1').animate([
+  { filter: `blur(calc(${U} * 0.9))`, easing: launch },
+  { filter: 'blur(0)', offset: 0.3 },
+], { duration: 3867, fill: 'both' });
+const rise = (el, at, ms = 520, dy = 1.6, blur = 0.5) => el.animate([
+  { opacity: 0, translate: `0 calc(${U} * ${dy})`, filter: `blur(calc(${U} * ${blur}))` },
+  { opacity: 1, translate: '0 0', filter: 'blur(0)' },
+], { duration: ms, delay: at, easing: land, fill: 'both' });
+rise(q('#card1 .balwrap'), 1730, 640, 1.8, 0.6);
+rise(q('#card1 .chipart'), 900, 560);
+rise(q('#card1 .mark'), 1000, 560);
+
+// shot 2: macro on the number row, a slow push and a small turn, the payment toast goes pending then approved
+q('#card2').animate([
+  { transform: T(40, -50, 20, -10, -3, 3.0) },
+  { transform: T(42, -52, 17, -12, -8.6, 4.2) },
+], { duration: 3850, delay: 3867, easing: 'linear', fill: 'both' });
+rise(q('#toast'), 4400, 640, 3, 0.8);
+q('#toast').animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.97 }], { duration: 200, delay: 7500, easing: launch, fill: 'both' });
+q('#state').animate([{ scale: 0.7 }, { scale: 1 }], { duration: 420, delay: 5600, easing: pop, fill: 'both' });
+q('#tring').animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }], { duration: 900, delay: 5600, easing: land, fill: 'both' });
+q('#toast').animate([{ scale: 1 }, { scale: 1.03, offset: 0.25 }, { scale: 1 }], { duration: 520, delay: 5600, easing: land, fill: 'both' });
+q('#avatar').animate([{ rotate: '0deg' }, { rotate: '360deg' }], { duration: 1200, delay: 4400, easing: glide, fill: 'both' });
+q('#spin').animate([{ rotate: '0deg' }, { rotate: '1080deg' }], { duration: 1200, delay: 4400, easing: 'linear', fill: 'both' });
+q('#card2 .nfc').animate([{ opacity: 0.85 }, { opacity: 1 }, { opacity: 0.85 }], { duration: 900, delay: 4400, fill: 'both' });
+
+// shot 3: the card settles on the right, the list rows slide in right to left
+q('#card3').animate([
+  { transform: T(46, 40, 60, -30, -18, 0.25), easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+  { transform: T(38, 6, 14, -16, -4, 0.96), offset: 0.42, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+  { transform: T(38, 3, 12, -14, -3, 1.0) },
+], { duration: 3083, delay: 7717, fill: 'both' });
+q('#card3').animate([
+  { filter: `blur(calc(${U} * 0.8))`, easing: launch }, { filter: 'blur(0)', offset: 0.3 },
+], { duration: 3083, delay: 7717, fill: 'both' });
+const slide = (el, at, ms = 520) => el.animate([
+  { opacity: 0, translate: `calc(${U} * 3) 0`, filter: `blur(calc(${U} * 0.5))` },
+  { opacity: 1, translate: '0 0', filter: 'blur(0)' },
+], { duration: ms, delay: at, easing: land, fill: 'both' });
+rise(q('#kick'), 8000, 520);
+rise(q('#headline'), 8100, 640, 2.4, 0.6);
+rise(q('#panel'), 8250, 640, 2.4, 0.6);
+qa('#w3 .row').reverse().forEach((r, i) => slide(r, 8650 + i * 83, 560));
+slide(q('#pall'), 8450, 520);
+
+const BAL0 = 2480, BAL1 = 2467.6;
+const fmt = (v) => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ease = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+const sheens = qa('.sheen');
+const cv = q('#mesh');
+const hex = (c) => { const v = c.trim().replace('#', ''); return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)); };
+const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+const GA = [8, 150, 110], GB = [10, 70, 130];
+function paint(s) {
+  const k = ease((s - 3.867) / 0.001) * (1 - ease((s - 7.717) / 0.001));
+  meshGradient(cv, s, { colors: [mix(GA, GB, k * 0.5), mix(GB, GA, k * 0.3), GA] });
+  grain(cv, s, { amount: 0.05 });
+}
+vawe.onFrame((s) => {
+  const v = BAL0 + (BAL1 - BAL0) * ease((s - 5.7) / 0.45);
+  qa('.bal').forEach((el) => { el.textContent = fmt(v); });
+  sheens.forEach((c, i) => {
+    c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    sheen(c, s + i * 0.9, { angle: 30, softness: 0.14, strength: 0.28 });
+  });
+  const done = s >= 5.6;
+  const st = q('#state');
+  st.className = done ? 'ok' : 'pend';
+  q('#statetext').textContent = done ? 'Approved' : 'Pending';
+  q('#spin').style.display = done ? 'none' : '';
+  q('#tick').style.display = done ? '' : 'none';
+  if (!vawe.layoutSeek) paint(s);
+});
+paint(0);
+</script>
+</body>
+</html>

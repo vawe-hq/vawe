@@ -15,7 +15,7 @@ import { CUT, moves, entering, measured, byTarget } from './motion-records.mjs';
 import { ownTrack, inFrame } from './motion-lint.mjs';
 import { probeTracks, screenLines, MIN_TEXT_H } from './read-hold.mjs';
 import { moveScore, trackPoints } from '../media/see/velocity-math.mjs';
-import { cameraLoad } from './camera-moves.mjs';
+import { cameraLoad, isCameraMove } from './camera-moves.mjs';
 
 const SPEED = LIMITS['speed-bands'];
 const SHOOT = LIMITS.overshoot;
@@ -248,9 +248,18 @@ export function staging(runs) {
   });
 }
 
-/** The spectacle move with no wind-up: the strongest run near the spectacle second has no counter-move or size dip in the ranges of rule anticipation. `runs` is boxMotion's. */
-export function anticipation(runs, spectacle, span) {
-  if (spectacle == null || !runs?.length || (span && (spectacle < span[0] || spectacle > span[1]))) return [];
+// A whole-frame zoom is no element's run (its children keep their place in it), so its wind-up is read from its own scale stops: the zoom dips from an earlier peak before its biggest rise.
+const cameraWindsUp = (records, spectacle) => (records ?? []).some((r) => {
+  if (!isCameraMove(r) || !r.stops || spectacle < r.delay || spectacle > r.delay + r.duration) return false;
+  const scales = r.stops.filter((k) => k.scale != null).map((k) => parseFloat(k.scale));
+  const rise = scales.reduce((best, v, i) => (i && v - scales[i - 1] > (best.up ?? 0) ? { up: v - scales[i - 1], at: i - 1 } : best), {}).at;
+  if (!rise) return false;
+  return 1 - scales[rise] / Math.max(...scales.slice(0, rise)) >= WIND.dip_pct_min / 100;
+});
+
+/** The spectacle move with no wind-up: the strongest run near the spectacle second has no counter-move or size dip in the ranges of rule anticipation. A camera zoom over the spectacle second that dips before its biggest rise has one. `runs` is boxMotion's. */
+export function anticipation(runs, spectacle, span, records = []) {
+  if (spectacle == null || !runs?.length || (span && (spectacle < span[0] || spectacle > span[1])) || cameraWindsUp(records, spectacle)) return [];
   const near = runs.filter((r) => r.from <= spectacle + SPECTACLE.window_s && r.to >= spectacle - SPECTACLE.window_s);
   if (!near.length) return [finding('anticipation', spectacle, `no element moves within ${SPECTACLE.window_s} s of the spectacle second ${n1(spectacle)} s`, 'put the one big move on that second, with its wind-up')];
   const hero = near.reduce((m, r) => (r.score > m.score ? r : m), near[0]);
@@ -388,6 +397,6 @@ export function constantCamera(records, film, spectacle = null) {
 
 /** Every bar finding in time order. `camera` is the camera: line of DESIGN.md (still turns the constant-camera finding on; a camera that eases once per shot is the default and is never flagged). `boxes` is boxMotion of the sampled element boxes, or null when they were not sampled; `text` is { samples, ctx } or null for a window draft. */
 export function barLint({ records, boxes, text, spectacle = null, film = null, camera = null }) {
-  return [...(camera === 'still' ? constantCamera(records, film, spectacle) : []), ...speedCeiling(boxes?.peaks), ...spectacleWeak(boxes?.peaks, spectacle, boxes?.span, boxes?.scales), ...deadStop(boxes?.stops), ...staging(boxes?.runs), ...anticipation(boxes?.runs, spectacle, boxes?.span), ...overshootShare(records, boxes?.arrivals), ...(text ? [...textBreathing(text.samples, text.ctx), ...textLingers(text.samples, text.ctx)] : [])]
+  return [...(camera === 'still' ? constantCamera(records, film, spectacle) : []), ...speedCeiling(boxes?.peaks), ...spectacleWeak(boxes?.peaks, spectacle, boxes?.span, boxes?.scales), ...deadStop(boxes?.stops), ...staging(boxes?.runs), ...anticipation(boxes?.runs, spectacle, boxes?.span, records), ...overshootShare(records, boxes?.arrivals), ...(text ? [...textBreathing(text.samples, text.ctx), ...textLingers(text.samples, text.ctx)] : [])]
     .sort((a, b) => a.at - b.at);
 }

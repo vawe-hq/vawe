@@ -145,7 +145,7 @@ $('.thread').animate([{ rotate: '0deg' }, { rotate: '90deg' }], { delay: (beat(w
 const MOVES = {};
 // s1 hook: rises from below
 MOVES.s1 = () => {
-  layer($('h1'), $('.hook .line'), { at: T.hookAt, band: 'gravity', blur: T.hookBlur, from: '0 ' + T.hookRise + 'em', secondary: { blur: T.hookBlurLine } });
+  layer($('h1'), $('.hook .line'), { at: T.hookAt, band: 'gravity', blur: T.hookBlur, from: '0 ' + T.hookRise + 'em', secondary: { band: 'gravity', blur: T.hookBlurLine } });
 };
 
 // s2 the product working: the panel slides in from the right and its rows follow; the meter fills slowly and the statuses change together

@@ -1,0 +1,105 @@
+{
+  "id": "sky-hero",
+  "title": "Sky hero",
+  "summary": "A 7.5 s product announcement on a falling sky: the camera drops fast through layered clouds, a headline lands word by word, a glass plan card ticks its features on a click beat, then clouds close over the frame and the logo rises.",
+  "category": "product",
+  "tier": "free",
+  "length": 7.5,
+  "aspect": "16:9",
+  "structure": "one continuous camera descent (fast start, slow drift) through three cloud layers, headline stagger of 260 ms per word, glass card with count-up and three ticking rows, fast exit, clouds rise to cover, logo and tagline",
+  "inputs": [
+    {
+      "key": "eyebrow",
+      "label": "Chip above the headline",
+      "default": "Welcome gift",
+      "where": "#chip"
+    },
+    {
+      "key": "headline-1",
+      "label": "Headline line 1",
+      "default": "Three months of",
+      "where": "#h1 .line:nth-child(1)"
+    },
+    {
+      "key": "headline-2",
+      "label": "Headline line 2 (accent words, then plain)",
+      "default": "Cirro Pro, on us",
+      "where": "#h1 .line:nth-child(2)"
+    },
+    {
+      "key": "sub",
+      "label": "Line under the headline",
+      "default": "Starts today. No card needed.",
+      "where": "#sub"
+    },
+    {
+      "key": "card-label",
+      "label": "Card label",
+      "default": "Pro plan, free for",
+      "where": "#card .label"
+    },
+    {
+      "key": "days",
+      "label": "Number that counts up",
+      "default": "90",
+      "where": "DAYS in the script"
+    },
+    {
+      "key": "row-1",
+      "label": "Card row 1",
+      "default": "Unlimited projects",
+      "where": "#r1"
+    },
+    {
+      "key": "row-2",
+      "label": "Card row 2",
+      "default": "Priority support",
+      "where": "#r2"
+    },
+    {
+      "key": "row-3",
+      "label": "Card row 3",
+      "default": "Team seats",
+      "where": "#r3"
+    },
+    {
+      "key": "brand",
+      "label": "Closing brand name",
+      "default": "Cirro",
+      "where": "#brand"
+    },
+    {
+      "key": "tagline",
+      "label": "Closing tagline",
+      "default": "Work that floats",
+      "where": "#tag"
+    },
+    {
+      "key": "accent",
+      "label": "Accent colour",
+      "default": "#5b3df5",
+      "where": "--accent on :root"
+    },
+    {
+      "key": "sky-top",
+      "label": "Sky colour at the top",
+      "default": "#3f3fd6",
+      "where": "--sky-top on :root"
+    },
+    {
+      "key": "sky-low",
+      "label": "Sky colour at the horizon",
+      "default": "#ffc9b8",
+      "where": "--sky-low on :root"
+    }
+  ],
+  "slots": [],
+  "tags": [
+    "product",
+    "announcement",
+    "sky",
+    "clouds",
+    "launch",
+    "glass"
+  ]
+}

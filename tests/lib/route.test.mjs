@@ -86,7 +86,7 @@ test('the starter ground is three drifting blobs per world, one dark ground lit 
   assert.doesNotMatch(page, /--glow-\d: #/);
   assert.doesNotMatch(page, /ease: 'pop'/);
   assert.match(page, /blur: 10/);
-  assert.equal([...page.matchAll(/<ul class="facts">/g)].length, 2);
+  assert.equal([...page.matchAll(/<ul class="facts">/g)].length, 1);
 });
 
 test('the template and beat-sheet default lengths lie inside the ROUTING.md typical ranges', () => {

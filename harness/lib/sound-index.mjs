@@ -1,8 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { measureEffect } from './sound-measure.mjs';
 
 export const ACTIONS = ['tap', 'click', 'pour', 'whoosh', 'pop', 'type', 'swell', 'chime', 'drop', 'impact', 'tick'];
 export const LICENCES = ['cc0', 'pdm', 'by'];
+export const MIN_PER_ACTION = 3;
+export const LIMITS = { peakDb: -1, silenceShare: 0.4, leadingSilenceS: 0.15 };
 
 export function loadIndex(dir) {
   const file = path.join(dir, 'sounds', 'index.json');
@@ -40,6 +43,41 @@ export function problems(index, dir) {
   return out;
 }
 
+export function advice(index) {
+  const out = [];
+  for (const e of index.effects) {
+    const name = e.file ?? '(no file)';
+    const m = e.measure;
+    if (!m) { out.push(`${name}: no measure stored: run bin/vawe sound --index --measure`); continue; }
+    if (m.peakDb > LIMITS.peakDb) out.push(`${name}: clips (peak ${m.peakDb} dB, above ${LIMITS.peakDb} dB)`);
+    if (m.silenceShare > LIMITS.silenceShare) out.push(`${name}: ${Math.round(m.silenceShare * 100)} percent silence: trim it`);
+    if (m.leadingSilenceS > LIMITS.leadingSilenceS) out.push(`${name}: ${m.leadingSilenceS} s of leading silence, it lands late on its action: trim it`);
+  }
+  return out;
+}
+
+export function thinActions(index) {
+  const counts = new Map(actionCounts(index));
+  return ACTIONS.filter((a) => (counts.get(a) ?? 0) < MIN_PER_ACTION).map((a) => {
+    const n = counts.get(a) ?? 0;
+    return `${a} has ${n} effect${n === 1 ? '' : 's'}: add more with bin/vawe check assets --kind audio --search "${a} sound" ...`;
+  });
+}
+
+export function measureIndex(index, dir) {
+  for (const e of index.effects) {
+    if (e.file && fs.existsSync(path.join(dir, e.file))) {
+      e.measure = measureEffect(path.join(dir, e.file));
+      e.durationS = e.measure.durationS;
+    }
+  }
+  return index;
+}
+
+export function saveIndex(index, dir) {
+  fs.writeFileSync(path.join(dir, 'sounds', 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
+}
+
 export function audioLine(effect, at) {
   return `<audio data-at="${at}" src="assets/sfx/${path.basename(effect.file)}"></audio>`;
 }
@@ -49,8 +87,8 @@ const EMPTY = 'no recorded effects yet: add CC0 files with bin/vawe check assets
 
 export function indexReport(index, dir, action) {
   if (!index.effects.length) return EMPTY;
-  const bad = problems(index, dir).map((p) => `~ ${p}`);
-  if (!action) return [...actionCounts(index).map(([a, n]) => `${a}: ${n} effect${n === 1 ? '' : 's'}`), ...bad].join('\n');
+  const bad = [...problems(index, dir), ...advice(index)].map((p) => `~ ${p}`);
+  if (!action) return [...actionCounts(index).map(([a, n]) => `${a}: ${n} effect${n === 1 ? '' : 's'}`), ...thinActions(index).map((t) => `~ ${t}`), ...bad].join('\n');
   const effect = pick(index, action, `${action}:${process.env.VAWE_SOUND_SEED ?? 'vawe'}`);
   if (!effect) return `no effect for "${action}"; actions: ${actionCounts(index).map(([a]) => a).join(', ')}`;
   const length = effect.durationS === undefined ? '' : `  ${effect.durationS} s`;
@@ -58,5 +96,9 @@ export function indexReport(index, dir, action) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
-  console.log(indexReport(loadIndex(ROOT), ROOT, process.argv[2]));
+  const args = process.argv.slice(2);
+  const action = args.find((a) => !a.startsWith('--'));
+  const index = loadIndex(ROOT);
+  if (args.includes('--measure')) saveIndex(measureIndex(index, ROOT), ROOT);
+  console.log(indexReport(index, ROOT, action));
 }

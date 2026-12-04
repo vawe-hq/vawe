@@ -180,7 +180,7 @@ $('.thread').animate([{ rotate: '0deg' }, { rotate: '90deg' }], { delay: (beat(w
 const MOVES = {};
 // s1 the problem: rises from below
 MOVES.s1 = (i) => {
-  layer($('h1'), [...$$('.problem .line')], { at: T.hookAt, overlap: T.hookOverlap, band: 'gravity', blur: T.hookBlur, from: '0 ' + T.hookRise + 'em', secondary: { blur: T.hookBlurLine } });
+  layer($('h1'), [...$$('.problem .line')], { at: T.hookAt, overlap: T.hookOverlap, band: 'gravity', blur: T.hookBlur, from: '0 ' + T.hookRise + 'em', secondary: { band: 'gravity', blur: T.hookBlurLine } });
 };
 
 // s2 the mechanism: the steps arrive from the right and the links draw; the token runs step to step and each step lights as it arrives
@@ -196,7 +196,7 @@ MOVES.s2 = (i) => {
   keys($('.token'), 'translate', [[go, '0 0'], ...run.flatMap((x, k) => [[go + k * (HOP + REST) + HOP, x + 'px 0', { in: 'hang' }], [go + (k + 1) * (HOP + REST), x + 'px 0']])]);
   nodes.forEach((node, k) => {
     const lit = go + (k ? (k - 1) * (HOP + REST) + HOP : 0);
-    node.animate([{ backgroundColor: 'transparent', color: 'var(--ground)' }, { backgroundColor: 'color-mix(in srgb, var(--ground), white 40%)', color: 'var(--ink)' }], { delay: lit * 1000, duration: over(i, T.litOver) * 1000, easing: EASE.land, fill: 'both' });
+    node.animate([{ backgroundColor: 'transparent', opacity: 0 }, { backgroundColor: 'color-mix(in srgb, var(--ground), white 40%)', opacity: 1 }], { delay: lit * 1000, duration: over(i, T.litOver) * 1000, easing: EASE.land, fill: 'both' });
     if (k) node.animate([{ scale: '1' }, { scale: String(T.litScale) }, { scale: '1' }], { delay: lit * 1000, duration: over(i, T.litNudge) * 1000, easing: EASE.nudge, fill: 'both' });
   });
 };

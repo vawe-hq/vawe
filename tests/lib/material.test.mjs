@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { hash01, noise2, meshGradient, grain, sheen, steam, foam } from '../../core/surfaces/material.js';
+import { hash01, noise2, meshGradient, grain, sheen, steam, foam, mosaic } from '../../core/surfaces/material.js';
 
 function stubCanvas(w = 32, h = 18) {
   const log = [];
@@ -70,4 +70,33 @@ test('grain keeps pixel values in range', () => {
   grain(c, 0.0, { amount: 1, seed: 1 });
   const d = c.getContext('2d').getImageData().data;
   assert.ok(d.every((v) => v >= 0 && v <= 255));
+});
+
+function mosaicStubs(w, h) {
+  const made = [];
+  const canvas = stubCanvas(w, h);
+  canvas.ownerDocument = { createElement: () => { const c = stubCanvas(1, 1); made.push(c); return c; } };
+  return { canvas, made };
+}
+
+test('mosaic scales the picture to a ceil(size / block) grid and back up with no smoothing', () => {
+  const { canvas, made } = mosaicStubs(32, 18);
+  mosaic(canvas, { width: 32, height: 18 }, 5);
+  const last = canvas.log.filter((e) => e[0] === 'drawImage').at(-1);
+  assert.deepEqual(last.slice(2), [0, 0, 7, 4, 0, 0, 32, 18]);
+  assert.deepEqual([made.at(-1).width, made.at(-1).height], [7, 4]);
+  assert.ok(canvas.log.some((e) => e[0] === 'set' && e[1] === 'imageSmoothingEnabled'));
+});
+
+test('mosaic halves a big source in stages before the last step', () => {
+  const { canvas, made } = mosaicStubs(960, 540);
+  mosaic(canvas, { width: 960, height: 540 }, 120);
+  assert.deepEqual(made.map((c) => c.width), [480, 240, 120, 60, 30, 8]);
+});
+
+test('mosaic with a block of 1 draws the source as it is', () => {
+  const { canvas, made } = mosaicStubs(32, 18);
+  mosaic(canvas, { width: 32, height: 18 }, 1);
+  assert.equal(made.length, 0);
+  assert.equal(canvas.log.filter((e) => e[0] === 'drawImage').length, 1);
 });

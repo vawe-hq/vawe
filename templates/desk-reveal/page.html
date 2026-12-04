@@ -1,0 +1,246 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="10.6">
+<meta name="aspect" content="16:9">
+<meta name="message" content="plan your week in minutes">
+<meta name="spectacle" content="4.6">
+<title>Desk reveal</title>
+<style>
+  @property --lit { syntax: '<number>'; inherits: true; initial-value: 0; }
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/InterVariable.woff2") format("woff2"); }
+  :root {
+    --u: calc(var(--vh) / 100);
+    --ground: #04050a; --glow-a: #22d3c0; --glow-b: #3a52e8; --accent: #ffb454;
+    --ink: #f4f7fb; --muted: #8e9bb0; --line: rgb(255 255 255 / 0.09);
+    --sans: "Inter", system-ui, sans-serif;
+    --t-head: calc(var(--u) * 5.4); --t-sub: calc(var(--u) * 4.6); --t-ui: calc(var(--u) * 4.6);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); font-family: var(--sans); color: var(--ink); }
+  #stage { position: absolute; inset: 0; perspective: calc(var(--u) * 140); perspective-origin: 50% 42%; }
+  #world, .p3 { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+  .face { position: absolute; backface-visibility: hidden; overflow: hidden; }
+  .face > .fl { position: absolute; inset: 0; opacity: var(--lit); background: linear-gradient(0deg, rgb(34 211 192 / 0.3), rgb(58 82 232 / 0.08) 70%, transparent); }
+  .floor { position: absolute; left: calc(var(--u) * -240); top: calc(var(--u) * -75); width: calc(var(--u) * 480); height: calc(var(--u) * 150); transform: translateY(calc(var(--u) * 16.3)) rotateX(90deg); background: radial-gradient(ellipse 40% 36% at 50% 52%, #1b2433, #090c13 70%, #030408); }
+  .rimL { position: absolute; left: calc(var(--u) * -120); top: calc(var(--u) * -40); width: calc(var(--u) * 170); height: calc(var(--u) * 80); transform: translateY(calc(var(--u) * 16.2)) rotateX(90deg); background: radial-gradient(ellipse at 50% 50%, rgb(110 150 210 / 0.42), transparent 68%); }
+  .pool { position: absolute; left: calc(var(--u) * -90); top: calc(var(--u) * -20); width: calc(var(--u) * 180); height: calc(var(--u) * 100); transform: translateY(calc(var(--u) * 16.1)) rotateX(90deg); background: radial-gradient(ellipse at 50% 38%, rgb(34 211 192 / 0.62), rgb(58 82 232 / 0.22) 45%, transparent 70%); opacity: 0; }
+  .halo { position: absolute; left: calc(var(--u) * -62); top: calc(var(--u) * -78); width: calc(var(--u) * 124); height: calc(var(--u) * 100); transform: translateZ(calc(var(--u) * -1.5)); background: radial-gradient(ellipse at 50% 52%, rgb(34 211 192 / 0.55), rgb(58 82 232 / 0.2) 50%, transparent 72%); opacity: 0; }
+
+  .screen { left: calc(var(--u) * -36); top: calc(var(--u) * -23); width: calc(var(--u) * 72); height: calc(var(--u) * 46); background: #05070c; border-radius: calc(var(--u) * 1); }
+  .disp { position: absolute; left: calc(var(--u) * 1.6); top: calc(var(--u) * 1.6); width: calc(var(--u) * 68.8); height: calc(var(--u) * 42.8); border-radius: calc(var(--u) * 0.7); overflow: hidden; background: linear-gradient(160deg, #26324f, #070a12 60%); }
+  .screen canvas.wall { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(1.6) brightness(0.4); opacity: 0; }
+  .screen canvas.glass { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; opacity: 0; }
+  .boot { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 7); height: calc(var(--u) * 7); margin: calc(var(--u) * -3.5) 0 0 calc(var(--u) * -3.5); border-radius: 50%; background: conic-gradient(from 30deg, var(--glow-a), var(--glow-b), var(--accent), var(--glow-a)); opacity: 0; }
+  .boot::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; background: #05070c; }
+  .win { position: absolute; left: calc(var(--u) * 2.2); top: calc(var(--u) * 2); width: calc(var(--u) * 64.4); height: calc(var(--u) * 38.8); border-radius: calc(var(--u) * 1.8); background: #07090f; box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 1.5) calc(var(--u) * 4) rgb(0 0 0 / 0.5); overflow: hidden; opacity: 0; }
+  .nav { position: absolute; left: calc(var(--u) * 2.4); right: calc(var(--u) * 2.4); top: calc(var(--u) * 1.4); height: calc(var(--u) * 4.4); display: flex; align-items: center; font-size: var(--t-ui); font-weight: 500; color: var(--ink); }
+  .nav .brand { display: flex; align-items: center; gap: calc(var(--u) * 0.8); color: var(--ink); font-weight: 650; margin-right: auto; }
+  .nav .brand i { width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); border-radius: 50%; background: conic-gradient(from 30deg, var(--glow-a), var(--glow-b), var(--accent), var(--glow-a)); }
+  .nav span { margin-left: calc(var(--u) * 2); }
+    .nav .cta { white-space: nowrap; margin-left: calc(var(--u) * 3); padding: calc(var(--u) * 0.7) calc(var(--u) * 1.5); border-radius: calc(var(--u) * 1.2); background: var(--ink); color: #07090f; font-weight: 650; }
+  .copy { position: absolute; left: 0; right: 0; top: calc(var(--u) * 9.4); text-align: center; }
+  h1 { margin: 0; font-size: var(--t-head); line-height: 1.04; font-weight: 720; letter-spacing: -0.035em; color: #fff; }
+  h1 .l { display: block; }
+  h1 b { display: inline-block; font-weight: inherit; opacity: 0; }
+  .sub { margin-top: calc(var(--u) * 0.8); font-size: var(--t-sub); font-weight: 450; color: var(--muted); letter-spacing: -0.005em; opacity: 0; }
+  .btns { margin-top: calc(var(--u) * 1.2); display: flex; justify-content: center; gap: calc(var(--u) * 1); font-size: var(--t-ui); font-weight: 600; opacity: 0; }
+  .btns span { padding: calc(var(--u) * 0.8) calc(var(--u) * 1.8); border-radius: calc(var(--u) * 1.3); }
+  .btns .a { background: var(--ink); color: #07090f; }
+  .btns .b { background: rgb(255 255 255 / 0.1); color: var(--ink); }
+  .grid { position: absolute; left: calc(var(--u) * 3); right: calc(var(--u) * 3); top: calc(var(--u) * 8); height: calc(var(--u) * 24); }
+  .grid b { position: absolute; width: 16%; border-radius: calc(var(--u) * 1.2); opacity: 0; }
+  .chips { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: calc(var(--u) * 33.4); display: flex; gap: calc(var(--u) * 1.4); }
+  .chip { flex: 1; height: calc(var(--u) * 5.2); border-radius: calc(var(--u) * 1.4); background: transparent; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1); font-size: var(--t-ui); font-weight: 600; opacity: 0; white-space: nowrap; }
+  .chip i { width: calc(var(--u) * 1.6); height: calc(var(--u) * 1.6); border-radius: 50%; background: var(--glow-a); }
+  .load { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--u) * 0.5); background: linear-gradient(90deg, var(--glow-a), var(--glow-b)); transform-origin: left; opacity: 0; }
+  .led { background: var(--accent); border-radius: 50%; opacity: 0; box-shadow: 0 0 calc(var(--u) * 1.6) var(--accent); }
+  #grain { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: overlay; opacity: 0.22; pointer-events: none; }
+  .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 40%, rgb(0 0 0 / 0.7)); pointer-events: none; }
+  [data-world] { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<section data-world="desk" data-key="4.6">
+<div id="stage"><div id="world">
+  <div class="floor"></div>
+  <div class="p3" id="sweep"><div class="rimL"></div></div>
+  <div class="pool" id="pool"></div>
+  <div class="p3" id="props"></div>
+  <div class="p3" id="slabpivot">
+    <div class="p3" id="slab"><div class="halo" id="halo"></div></div>
+  </div>
+</div></div>
+</section>
+<canvas id="grain" width="480" height="270"></canvas>
+<div class="vig"></div>
+
+<template id="screen-tpl">
+  <div class="disp"><canvas class="wall" id="wall" width="288" height="180"></canvas>
+  <div class="boot" id="boot"></div>
+  <div class="win" id="win" data-ui>
+    <div class="nav" id="nav"><div class="brand"><i></i>Marlow</div><span>Pricing</span><span class="cta">Start</span></div>
+    <div class="copy">
+      <h1 id="head"><span class="l"><b>Plan</b> <b>your</b> <b>week</b></span><span class="l"><b>in</b> <b>minutes</b></span></h1>
+      <div class="sub" id="sub">Plan calm, ship more.</div>
+    </div>
+    <div class="grid" id="grid"><b style="left:2%;top:4%;height:34%;background:var(--glow-a)"></b><b style="left:2%;top:50%;height:26%;background:var(--glow-b)"></b><b style="left:22%;top:14%;height:42%;background:var(--accent)"></b><b style="left:42%;top:2%;height:28%;background:var(--glow-b)"></b><b style="left:42%;top:44%;height:38%;background:var(--glow-a)"></b><b style="left:62%;top:10%;height:36%;background:var(--glow-a)"></b><b style="left:62%;top:58%;height:22%;background:var(--accent)"></b><b style="left:82%;top:6%;height:48%;background:var(--glow-b)"></b></div>
+    <div class="chips"><span class="chip" id="c1"><i></i>Week</span><span class="chip" id="c2"><i style="background:var(--accent)"></i>Today</span><span class="chip" id="c3"><i style="background:var(--glow-b)"></i>Goals</span></div>
+    <div class="load" id="load"></div>
+  </div>
+  </div>
+  <canvas class="glass" id="glass" width="288" height="180"></canvas>
+</template>
+
+<audio data-at="2.55" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3"></audio>
+<audio data-at="3.95" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+<audio data-at="8.3" src="assets/sfx/swipe-whoosh-b7ae78.mp3"></audio>
+
+<script type="application/json" id="authoring">{"allow": ["staging", "tile-run@0-4.2", "spectacle-weak", "follow-through", "template-chrome"], "_why": {"staging": "desk: tried one hero per beat and kept the camera lead: at 2.47 s 77 faces move together, the camera moves every face of the scene at once, so no single element leads in those frames; the hero is the tablet lift at 2.6 s and the screen wake at 4.1 s, and the camera ease is the one thing that moves in the rest", "tile-run@0-4.2": "desk: 22 near-identical tiles over 4.2 s in the dark build: tried a 30u camera push, a light sweep over the desk and a blinking light, and kept the low key on purpose because the film opens in a dark room", "spectacle-weak": "desk: 4.6 s is the screen wake that floods the desk with light after the tablet lift (92 degrees in 1.1 s, peak at 3.3 s) and the camera snap before it; the 398.8 frame-heights-per-second peak at 10.4 s at 10.4 s is the camera drift measured on the floor plane, tried moving the spectacle there and kept 4.6 s", "follow-through": "desk: 13 elements stop on one frame at 5.35 s in the nav; tried a translate 1.5 times longer, a scale settle 1.9 times longer and a blur out 0.7 times shorter than the fade, and the check still reads the nav as one landing, kept as it is", "template-chrome": "desk: the window on the device screen is a copied product UI, a panel inside a panel at 9.34 s; tried dropping the chip fill and ring and kept the window because it is the subject"}}</script>
+
+<script type="module">
+import '../../core/engine/page-api.js';
+import { EASE } from '../../core/motion/presets.js';
+import { meshGradient, grain, sheen } from '../../core/surfaces/material.js';
+const q = (s) => document.querySelector(s);
+const U = 'var(--u)';
+const u = (n) => `calc(${U} * ${n})`;
+const land = EASE.land, launch = EASE.launch, glide = EASE.glide, pop = EASE.pop;
+const DUR = 10600;
+const el = (cls, parent, css = {}) => { const d = document.createElement('div'); d.className = cls; Object.assign(d.style, css); parent.appendChild(d); return d; };
+
+// 3D solids: a box and a cylinder are built from flat faces; x, y, z is the centre in u (the floor is y 16)
+function face(parent, w, h, tf, bg) {
+  const f = el('face', parent, { width: u(w), height: u(h), left: u(-w / 2), top: u(-h / 2), transform: tf, background: bg });
+  el('fl', f);
+  return f;
+}
+function box(parent, [x, y, z], [w, h, d], rotY, c) {
+  const p = el('p3', parent, { transform: `translate3d(${u(x)}, ${u(y)}, ${u(z)}) rotateY(${rotY}deg)` });
+  face(p, w, h, `translateZ(${u(d / 2)})`, c.front);
+  face(p, w, h, `rotateY(180deg) translateZ(${u(d / 2)})`, c.back);
+  face(p, d, h, `rotateY(90deg) translateZ(${u(w / 2)})`, c.right);
+  face(p, d, h, `rotateY(-90deg) translateZ(${u(w / 2)})`, c.left);
+  face(p, w, d, `rotateX(90deg) translateZ(${u(h / 2)})`, c.top);
+  face(p, w, d, `rotateX(-90deg) translateZ(${u(h / 2)})`, c.bottom);
+  return p;
+}
+function cyl(parent, [x, y, z], r, h, side, cap, n = 28) {
+  const p = el('p3', parent, { transform: `translate3d(${u(x)}, ${u(y)}, ${u(z)})` });
+  const fw = (2 * Math.PI * r) / n * 1.03;
+  for (let i = 0; i < n; i++) face(p, fw, h, `rotateY(${(i * 360) / n}deg) translateZ(${u(r * Math.cos(Math.PI / n))})`, side(i, n));
+  face(p, 2 * r, 2 * r, `rotateX(90deg) translateZ(${u(h / 2)})`, cap).style.borderRadius = '50%';
+  return p;
+}
+
+// props: a stack of two books, a glass of water, a small speaker with an amber light
+const props = q('#props');
+const cover = { front: '#2a3d63', back: '#2a3d63', right: '#4a5f8c', left: '#233253', top: '#40578a', bottom: '#05070c' };
+const pages = { front: '#222a3a', back: '#222a3a', right: '#5d6678', left: '#161c2a', top: '#161c2a', bottom: '#05070c' };
+box(props, [-60, 14.4, 8], [28, 3.2, 20], -14, { ...cover, right: '#9aa4b8' });
+box(props, [-59, 11.3, 8], [25, 3, 18], 9, { front: '#5a4033', back: '#5a4033', right: '#9a7f66', left: '#43302a', top: '#74564a', bottom: '#05070c' });
+cyl(props, [-47, 10.5, 24], 5, 11, (i, n) => `linear-gradient(90deg, rgb(150 190 230 / ${0.05 + 0.2 * Math.max(0, Math.cos((i / n) * 6.283 - 2.4))}), rgb(90 130 190 / 0.06))`, 'rgb(140 180 220 / 0.18)');
+cyl(props, [-47, 12.6, 24], 4.4, 6.8, (i, n) => `linear-gradient(0deg, rgb(34 211 192 / ${0.12 + 0.1 * Math.max(0, Math.cos((i / n) * 6.283 - 2.4))}), rgb(34 140 192 / 0.1))`, 'rgb(34 211 192 / 0.22)');
+const spk = box(props, [56, 11.2, 4], [11, 9.6, 10], -16, { front: '#2a3144', back: '#1c2231', right: '#3c4760', left: '#1c2231', top: '#44506b', bottom: '#05070c' });
+const led = el('face led', spk, { width: u(1.3), height: u(1.3), left: u(-0.65), top: u(1.6), transform: `translateZ(${u(5.05)})` });
+
+// the tablet: a slab of two faces and four edges standing on its bottom edge; the screen is the front face
+const slab = q('#slab');
+const edge = '#39435a';
+const body = el('p3', slab, { transform: `translateY(${u(-23)})` });
+const F = (w, h, tf, bg) => face(body, w, h, tf, bg);
+const screen = F(72, 46, `translateZ(${u(0.7)})`, '#0b0f18');
+screen.classList.add('screen');
+screen.style.overflow = 'hidden';
+screen.appendChild(document.querySelector('#screen-tpl').content);
+F(72, 46, `rotateY(180deg) translateZ(${u(0.7)})`, '#2a3144');
+F(1.4, 46, `rotateY(90deg) translateZ(${u(36)})`, edge);
+F(1.4, 46, `rotateY(-90deg) translateZ(${u(36)})`, edge);
+F(72, 1.4, `rotateX(90deg) translateZ(${u(23)})`, '#59667f');
+F(72, 1.4, `rotateX(-90deg) translateZ(${u(23)})`, edge);
+q('#halo').style.top = u(-73);
+
+// camera: slow push in the dark, a one-frame-style snap at 2.63 s, a settle, then a long drift to the right
+const cam = (x, y, z, rx, ry) => `translate3d(${u(x)}, ${u(y)}, ${u(z)}) rotateX(${rx}deg) rotateY(${ry}deg)`;
+const K = [[0, cam(-14, -6, -52, -20, 15), 'cubic-bezier(0.3, 0, 0.5, 1)'], [2500, cam(-8, -6, -22, -16, 9), 'linear'], [2633, cam(-7, -7, -6, -15, 8), land],
+  [4100, cam(0, -6, 12, -12, 5), glide], [5300, cam(3, -5, 18, -11, 6), 'linear'], [7700, cam(11, -4, 26, -10, -5), glide], [DUR, cam(14, -3, 31, -9, -9), 'linear']];
+q('#world').animate(K.map(([t, tr, easing]) => ({ transform: tr, offset: t / DUR, easing })), { duration: DUR, fill: 'both' });
+const blurStage = (a, b, px) => q('#stage').animate([{ filter: 'blur(0)' }, { filter: `blur(${u(px)})`, offset: 0.5 }, { filter: 'blur(0)' }], { duration: b - a, delay: a, easing: 'linear', fill: 'both' });
+blurStage(2480, 2900, 0.5);
+blurStage(2700, 4100, 0.35);
+
+// hero move: the tablet lifts from flat on the desk to standing, leans back a little and rests
+const lift = [90, 90, 3, 12];
+q('#slabpivot').animate([
+  { transform: `translateY(${u(15.3)}) rotateX(90deg)` },
+  { transform: `translateY(${u(15.3)}) rotateX(91.2deg)`, offset: 2480 / DUR, easing: 'ease-in-out' },
+  { transform: `translateY(${u(15.3)}) rotateX(90deg)`, offset: 2630 / DUR, easing: 'cubic-bezier(0.5, 0.1, 0.35, 1)' },
+  { transform: `translateY(${u(15.3)}) rotateX(-2deg)`, offset: 3750 / DUR, easing: 'cubic-bezier(0.3, 0, 0.3, 1)' },
+  { transform: `translateY(${u(15.3)}) rotateX(12deg)` },
+], { duration: DUR, fill: 'both' });
+// anticipation: a tiny dip at the far edge before it lifts
+q('#slab').animate([{ translate: `0 0 0` }, { translate: `0 ${u(0.5)} 0`, offset: 0.5 }, { translate: `0 0 0` }], { duration: 300, delay: 2330, easing: 'ease-in-out', fill: 'both' });
+
+q('#sweep').animate([{ transform: `translate3d(${u(-70)}, 0, ${u(-6)})` }, { transform: `translate3d(${u(50)}, 0, ${u(-6)})` }], { duration: 4200, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'both' });
+
+// light: the screen wakes at 4.1 s and floods the desk, then the props pick it up
+const fade = (node, at, ms, from, to, ease = glide) => node.animate([{ opacity: from }, { opacity: to }], { duration: ms, delay: at, easing: ease, fill: 'both' });
+fade(q('#pool'), 4100, 1500, 0, 1);
+fade(q('#halo'), 4100, 1300, 0, 1);
+q('#world').animate([{ '--lit': 0 }, { '--lit': 1 }], { duration: 1600, delay: 4200, easing: glide, fill: 'both' });
+fade(q('#wall'), 4100, 500, 0, 1, launch);
+q('#wall').animate([{ filter: 'saturate(1.6) brightness(1.6)' }, { filter: 'saturate(1.6) brightness(0.4)' }], { duration: 900, delay: 4100, easing: land, fill: 'both' });
+fade(q('#glass'), 4300, 900, 0, 1);
+q('.led').animate([{ opacity: 0.1 }, { opacity: 0.7, offset: 0.07 }, { opacity: 0.1, offset: 0.14 }, { opacity: 0.7, offset: 0.21 }, { opacity: 0.1, offset: 0.28 }, { opacity: 0.7, offset: 0.35 }, { opacity: 0.1, offset: 0.42 }, { opacity: 0.8, offset: 0.5 }, { opacity: 0.3, offset: 0.58 }, { opacity: 1, offset: 0.66 }, { opacity: 0.75 }], { duration: 6000, delay: 0, easing: 'ease-in-out', fill: 'both' });
+
+// screen content: boot mark, window, nav, cards, then the headline words jumble in and reflow
+const rise = (node, at, ms = 520, dy = 1.6, blur = 0.4) => {
+  node.animate([{ opacity: 0, filter: `blur(${u(blur)})` }, { opacity: 1, filter: 'blur(0)' }], { duration: ms * 0.7, delay: at, easing: land, fill: 'both' });
+  node.animate([{ translate: `0 ${u(dy)}` }, { translate: '0 0' }], { duration: ms * 1.5, delay: at, easing: land, fill: 'both' });
+  node.animate([{ scale: 0.96 }, { scale: 1.015, offset: 0.7 }, { scale: 1 }], { duration: ms * 1.9, delay: at, easing: glide, fill: 'both' });
+};
+q('#boot').animate([{ opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, offset: 0.4 }, { opacity: 1, scale: 1, offset: 0.7 }, { opacity: 0, scale: 0.7 }], { duration: 1200, delay: 4300, easing: land, fill: 'both' });
+q('#boot').animate([{ rotate: '0deg' }, { rotate: '200deg' }], { duration: 1200, delay: 4300, easing: glide, fill: 'both' });
+fade(q('#win'), 4950, 450, 0, 1, land);
+q('#win').animate([{ scale: 0.94 }, { scale: 1 }], { duration: 800, delay: 4950, easing: land, fill: 'both' });
+[...q('#nav').children].forEach((n, i) => rise(n, 5000 + i * 90, 480, 0.8, 0.2));
+[...q('#grid').children].forEach((b, i) => {
+  rise(b, 5150 + i * 110, 560, 2.4, 0.3);
+});
+q('#grid').animate([{ opacity: 0.55 }, { opacity: 0.55, offset: 0.001 }, { opacity: 0.09 }], { duration: 700, delay: 6600, easing: glide, fill: 'forwards' });
+q('#grid').style.opacity = 0.55;
+[q('#c1'), q('#c2'), q('#c3')].forEach((c, i) => rise(c, 5300 + i * 130, 620, 3, 0.4));
+q('#load').animate([{ opacity: 1, scale: '0 1' }, { opacity: 1, scale: '1 1', offset: 0.7 }, { opacity: 0, scale: '1 1' }], { duration: 1700, delay: 4950, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' });
+rise(q('#sub'), 8900, 600, 1.2, 0.2);
+
+// word table: dx, dy (u) and scale while jumbled, the second the word shows, the second it flows home
+const JUMBLE = [[-10, 4, 0.92, 7100], [23, 4, 0.92, 7300], [-13, 1.8, 1.5, 6600], [1, 4.5, 0.85, 7170], [1, 4.5, 0.85, 6800], [0, 0, 1, 7400]];
+const FLOW = 8330, FLOW_MS = 560, FLOW_STAGGER = 70;
+[...q('#head').querySelectorAll('b')].forEach((w, i) => {
+  const [dx, dy, s, at] = JUMBLE[i];
+  const home = FLOW + i * FLOW_STAGGER, end = home + FLOW_MS;
+  const stop = (home - at) / (end - at);
+  const hold = { opacity: 1, translate: `${u(dx)} ${u(dy)}`, scale: s, filter: 'blur(0)' };
+  w.animate([
+    { opacity: 0, translate: `${u(dx)} ${u(dy + 2.4)}`, scale: s, filter: `blur(${u(0.7)})`, easing: land },
+    { ...hold, offset: 520 / (end - at) },
+    { ...hold, offset: stop, easing: 'cubic-bezier(0.6, 0, 0.2, 1)' },
+    { opacity: 1, translate: '0 0', scale: 1, filter: 'blur(0)' },
+  ], { duration: end - at, delay: at, fill: 'both' });
+});
+
+// light on the glass, grain over everything: pure functions of t
+const wall = q('#wall'), glass = q('#glass'), gr = q('#grain');
+vawe.onFrame((s) => {
+  meshGradient(wall, s, { colors: [[34, 211, 192], [58, 82, 232], [20, 120, 200]], speed: 0.6 });
+  const g = glass.getContext('2d');
+  g.clearRect(0, 0, glass.width, glass.height);
+  sheen(glass, s, { angle: 28, softness: 0.14, strength: 0.16 });
+  const c = gr.getContext('2d');
+  c.fillStyle = '#808080';
+  c.fillRect(0, 0, gr.width, gr.height);
+  grain(gr, s, { amount: 0.35 });
+});
+</script>
+</body>
+</html>

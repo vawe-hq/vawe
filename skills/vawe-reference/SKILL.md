@@ -13,6 +13,15 @@ Use when a reference film exists and the deliverable must match its light, pacin
 Not for "inspired by"; that is a director's brief (`prompts/directors-brief-long-form.md`).
 References are in-house and never published. Length is the reference's length, never longer.
 
+## 0. Find a reference
+
+```bash
+bin/vawe refs find "kinetic typography promo 15 seconds"   # or: refs find --kind logo-sting (kinds: harness/data/ref-keywords.json)
+bin/vawe refs add <url>                  # the top row; then bin/vawe see <id> --spec
+```
+
+Then build the page from SPEC.md (section 1). `find` never downloads and hides films you already hold. Refs stay private: never commit one.
+
 ## 1. Start and study
 
 ```bash
@@ -32,9 +41,11 @@ SPEC.md's "On-screen text" table lists every line on screen every 0.25 s for the
 by row before you call a rebuild done: a word the table has and your page lacks is a missed section.
 
 `--spec` also writes `study.json` next to SPEC.md: id, durationS, fps, aspect, shots (startS, endS), palette,
-keyMove (curve, durationS). A key that was not measured is left out, never defaulted.
+keyMove (curve, durationS), light (direction {x, y} from the centre toward the brighter side, y down;
+softness 0 hard to 1 soft). A key that was not measured is left out, never defaulted (light needs 3 frames with a visible spread).
 `bin/vawe see <ref-id> --study` prints it as `:root` literals (`--study-palette-1`, `--study-shot-1`,
-`--study-key-curve`) to paste into the page and edit.
+`--study-key-curve`, `--study-light-x`, `-y`, `-softness`) to paste into the page and edit.
+`bin/vawe new` fills the measured rows of the brief's KEEP/SWAP table from study.json when the request names a measured ref id; the SWAP cell is yours.
 
 `bin/vawe see <ref.mp4> --spec` writes `quality/refs/<ref>/SPEC.md` with the measured cut list and, at every cut and hold:
 

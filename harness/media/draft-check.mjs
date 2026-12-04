@@ -54,25 +54,35 @@ export function sheetTileDiffs(mp4) {
   return { diffs, fps };
 }
 
+// The size an element's individual `scale` property (a camera push is often one) gives it; the transform's own scale is read apart.
+function ownScale(s) {
+  if (!s.scale || s.scale === 'none') return 1;
+  const [x, y = x] = s.scale.split(' ').map(Number);
+  return Math.sqrt(Math.abs(x * y)) || 1;
+}
+
 // Run inside the page with visibleLines (LINES_SOURCE). What the elements above a text do to it: { opacity, scale (a transform's size), turned
-// (a rotation or skew), clip (the box an overflow:hidden, clip, auto or scroll ancestor cuts it to, or null) }.
+// (a rotation or skew), tilt (the summed 2D rotation in radians), clip (the box an overflow:hidden, clip, auto or scroll ancestor cuts it to, or null) }.
 function textAncestry(el) {
-  let opacity = 1, scale = 1, turned = false, clip = null;
+  let opacity = 1, scale = 1, turned = false, tilt = 0, clip = null;
   for (let n = el; n; n = n.parentElement) {
     const s = getComputedStyle(n);
-    if (s.display === 'none') return { opacity: 0, scale, turned, clip };
+    if (s.display === 'none') return { opacity: 0, scale, turned, tilt, clip };
     opacity *= Number(s.opacity);
+    scale *= ownScale(s);
     if (s.transform !== 'none') {
       const m = new DOMMatrix(s.transform);
       scale *= Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
       turned = turned || Math.abs(m.b) > 0.001 || Math.abs(m.c) > 0.001;
+      tilt += Math.atan2(m.b, m.a);
     }
     turned = turned || s.rotate !== 'none';
+    if (s.rotate !== 'none' && /deg$/.test(s.rotate)) tilt += (parseFloat(s.rotate.split(' ').pop()) * Math.PI) / 180;
     const cuts = n !== el && n !== document.documentElement && n !== document.body && /(hidden|clip|scroll|auto)/.test(s.overflowX + s.overflowY);
     const box = cuts ? n.getBoundingClientRect() : s.clipPath.startsWith('inset(') ? insetBox(n, s.clipPath) : null;
     if (box) clip = clip ? [Math.max(clip[0], box.left), Math.max(clip[1], box.top), Math.min(clip[2], box.right), Math.min(clip[3], box.bottom)] : [box.left, box.top, box.right, box.bottom];
   }
-  return { opacity, scale, turned, clip };
+  return { opacity, scale, turned, tilt, clip };
 }
 
 // The box a clip-path inset(top right bottom left [round ...]) leaves on element `n`, in px: { left, top, right, bottom }. A percent is of the element's own width or height.
@@ -90,14 +100,14 @@ function shownShare(r, clip) {
   return (Math.max(0, Math.min(r.right, clip[2]) - Math.max(r.left, clip[0])) * Math.max(0, Math.min(r.bottom, clip[3]) - Math.max(r.top, clip[1]))) / (r.width * r.height);
 }
 
-// A font's ink inside its text box, in em, measured on "H": { top: the box top to the cap top, bottom: the baseline to the box bottom }, or null when the font has no metrics. `memo` is one Map per probe.
+// A font's ink inside its text box, in em, measured on "H": { top: the box top to the cap top, bottom: the baseline to the box bottom, line: the box height }, or null when the font has no metrics. `memo` is one Map per probe.
 function inkOf(cs, memo) {
   const key = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontFamily}`;
   if (!memo.has(key)) {
     const ctx = document.createElement('canvas').getContext('2d');
     ctx.font = `${cs.fontStyle} ${cs.fontWeight} 1000px ${cs.fontFamily}`;
     const m = ctx.measureText('H');
-    memo.set(key, m.fontBoundingBoxAscent > 0 ? { top: (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) / 1000, bottom: m.fontBoundingBoxDescent / 1000 } : null);
+    memo.set(key, m.fontBoundingBoxAscent > 0 ? { top: (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) / 1000, bottom: m.fontBoundingBoxDescent / 1000, line: (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) / 1000 } : null);
   }
   return memo.get(key);
 }
@@ -151,21 +161,22 @@ export function visibleLines(decorative, chrome, lineage = false, texture = { ca
     const cs = getComputedStyle(el);
     const clipped = cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text';
     if (cs.visibility === 'hidden' || (/^rgba\(.*, 0\)$/.test(cs.color) && !clipped)) continue;
-    const { opacity, scale, turned, clip } = textAncestry(el);
+    const { opacity, scale, turned, tilt, clip } = textAncestry(el);
     const range = document.createRange();
     range.selectNodeContents(node);
     const r = range.getBoundingClientRect();
     const inside = r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && shownShare(r, clip) >= 0.5;
     if (!(opacity > 0.5 && inside)) continue;
     const fontPx = parseFloat(cs.fontSize) * scale;
-    const ink = turned ? null : inkOf(cs, inks);
+    const fontInk = inkOf(cs, inks);
+    const ink = turned ? null : fontInk;
     const rects = [...range.getClientRects()].filter((q) => q.width > 0 && q.height > 0).map((q) => [q.x, q.y, q.width, q.height]);
     const world = el.closest('[data-world]')?.dataset.world;
     const source = lineage ? sourceOf(el) : null;
     const block = blockOf(el);
     before.right = r.right;
     const glued = Boolean(prev && prev.el && blockOf(prev.el) === block && (prev.right == null || r.left - prev.right < 0.25 * fontPx) && !/\s$/.test(prev.raw) && !/^\s/.test(node.nodeValue));
-    out.push({ text, fontPx, family: cs.fontFamily, weight: cs.fontWeight, box: [r.x, r.y, r.width, r.height], color: cs.color, opacity, block, ...(glued ? { glued } : {}), ...(ink ? { ink } : {}),
+    out.push({ text, fontPx, family: cs.fontFamily, weight: cs.fontWeight, box: [r.x, r.y, r.width, r.height], color: cs.color, opacity, block, ...(glued ? { glued } : {}), ...(ink ? { ink } : {}), ...(turned && fontInk && Math.abs(tilt) > 0.001 ? { tilted: { angle: tilt, ink: fontInk } } : {}),
       ...(rects.length > 1 ? { rects } : {}), ...(world ? { world } : {}), ...(el.closest(chrome) && isTexture(node) ? { chrome: true } : {}), ...(el.closest('[data-ui]') ? { ui: true } : {}),
       ...(lineage ? { own: docOrder.get(el), up: ancestorsOf(el), ...(source ? { source } : {}) } : {}) });
     for (let a = el; a && a !== document.documentElement; a = a.parentElement) {
@@ -215,6 +226,7 @@ function layoutFrame(w, h) {
     for (let n = el; n && opacity > 0; n = n.parentElement) {
       const s = getComputedStyle(n);
       opacity *= s.display === 'none' ? 0 : Number(s.opacity);
+      scale *= ownScale(s);
       if (s.transform !== 'none') { const m = new DOMMatrix(s.transform); scale *= Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1; }
       if (n !== el && n !== document.documentElement && /(hidden|clip|scroll|auto)/.test(s.overflowX + s.overflowY)) clip = clipTo(clip, n);
     }
@@ -231,9 +243,10 @@ function layoutFrame(w, h) {
 function layoutTexts(env) {
   const { rgba, frame, decorative, chrome } = env;
   const blocks = [], blockIndex = new Map();
+  const oneRow = (el) => { const s = el && el !== document.body && getComputedStyle(el); return Boolean(s) && /flex$/.test(s.display) && s.flexDirection.startsWith('row') && s.flexWrap === 'nowrap'; };
   const blockElement = (el) => {
     let b = el;
-    while (b !== document.body && /^(inline|contents)/.test(getComputedStyle(b).display)) b = b.parentElement;
+    while (b !== document.body && (/^(inline|contents)/.test(getComputedStyle(b).display) || oneRow(b.parentElement))) b = b.parentElement;
     return b;
   };
   const joinBlock = (el, r) => {
@@ -359,13 +372,13 @@ function layoutSample(decorative, chrome) {
   return { w, h, accent: accent ? rgba(accent) : null, palette, ...layoutTexts(env), boxes: layoutBoxes(env) };
 }
 
-const LINES_SOURCE = [textAncestry, insetBox, shownShare, inkOf, visibleLines].map((fn) => fn.toString()).join('\n');
+const LINES_SOURCE = [ownScale, textAncestry, insetBox, shownShare, inkOf, visibleLines].map((fn) => fn.toString()).join('\n');
 
 /** visibleLines on the live page: { lines, blocks, hidden }. `lineage` adds each line's element lineage. */
 export const readLines = (page, lineage = false) => page.evaluate(
   (src, d, c, l, t) => new Function(`${src}\nreturn visibleLines(${JSON.stringify(d)}, ${JSON.stringify(c)}, ${l}, ${JSON.stringify(t)});`)(), LINES_SOURCE, DECORATIVE, CHROME, lineage, TEXTURE);
 
-const LAYOUT_SOURCE = [layoutColours, layoutFrame, layoutTexts, layoutBoxes, rootPalette, layoutSample].map((fn) => fn.toString()).join('\n');
+const LAYOUT_SOURCE = [ownScale, layoutColours, layoutFrame, layoutTexts, layoutBoxes, rootPalette, layoutSample].map((fn) => fn.toString()).join('\n');
 const readLayout = (page) => page.evaluate((src, d, c) => new Function(`${src}\nreturn layoutSample(${JSON.stringify(d)}, ${JSON.stringify(c)});`)(), LAYOUT_SOURCE, DECORATIVE, CHROME);
 
 /** Seek to each time and read the page's layout there. `seek(ms)` is a layout seek: layout needs no paint. */

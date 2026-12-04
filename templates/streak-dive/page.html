@@ -1,0 +1,266 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="15.4">
+<meta name="aspect" content="16:9">
+<meta name="message" content="Marlow Streaks pays you for showing up">
+<meta name="spectacle" content="3.9">
+<meta name="blank" content="3.97-4.1, 8.27-8.43">
+<title>Streak dive</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/InterVariable.woff2") format("woff2"); }
+  :root {
+    --u: calc(var(--vh) / 100);
+    --ground-a: #0c4a3f; --ground-b: #22bfa0; --ground-c: #d6f56b; --ground-d: #082a26;
+    --ink: #101a17; --muted: #6b7a75; --faint: #aab5b1; --accent: #12a37f; --accent-ink: #ffffff;
+    --paper: #fbfcfb; --panel: #ffffff; --line: #e6ebe9; --chip: #f0f3f2;
+    --sans: "Inter", system-ui, sans-serif;
+    --t-big: calc(var(--u) * 13); --t-mid: calc(var(--u) * 4.4); --t-ui: calc(var(--u) * 4.2);
+    --shadow: calc(var(--u) * -1.2) calc(var(--u) * 1.6) calc(var(--u) * 3) rgb(4 40 34 / 0.18), calc(var(--u) * -4) calc(var(--u) * 6) calc(var(--u) * 12) rgb(4 40 34 / 0.22), calc(var(--u) * -9) calc(var(--u) * 14) calc(var(--u) * 24) rgb(4 40 34 / 0.2);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground-d); font-family: var(--sans); color: var(--ink); }
+  [data-world], .fill { position: absolute; inset: 0; }
+  canvas.fill { width: 100%; height: 100%; }
+  #dots { position: absolute; inset: -20%; background-image: radial-gradient(rgb(255 255 255 / 0.28) calc(var(--u) * 0.22), transparent calc(var(--u) * 0.3)); background-size: calc(var(--u) * 4.2) calc(var(--u) * 4.2); }
+  #vig { background: radial-gradient(ellipse at 70% 12%, rgb(255 255 255 / 0.22), transparent 55%), radial-gradient(ellipse at 40% 110%, rgb(0 0 0 / 0.35), transparent 60%); }
+  .cam { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 50% 50%; }
+  .card { position: absolute; background: var(--panel); border-radius: calc(var(--u) * 3); box-shadow: var(--shadow); overflow: hidden; }
+  .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(215deg, rgb(255 255 255 / 0.9), transparent 30%); pointer-events: none; opacity: 0.6; }
+
+  #nav .card { width: calc(var(--u) * 130); height: calc(var(--u) * 80); left: calc(50% - var(--u) * 65); top: calc(50% - var(--u) * 40); display: flex; }
+  .side { position: relative; width: calc(var(--u) * 52); height: 100%; background: var(--paper); border-right: 1px solid var(--line); overflow: hidden; }
+  .side-in { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--u) * 4) calc(var(--u) * 3.6); }
+  .ws { display: inline-flex; align-items: center; gap: calc(var(--u) * 1.4); height: calc(var(--u) * 8); padding: 0 calc(var(--u) * 2.4) 0 calc(var(--u) * 1.4); border-radius: calc(var(--u) * 2); background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 0.5) calc(var(--u) * 1.4) rgb(4 40 34 / 0.1); font-size: var(--t-ui); font-weight: 650; letter-spacing: -0.01em; }
+  .ws b { width: calc(var(--u) * 5); height: calc(var(--u) * 5); border-radius: calc(var(--u) * 1.4); background: linear-gradient(135deg, #36d6b2, var(--accent)); }
+  .ws i { width: calc(var(--u) * 1.2); height: calc(var(--u) * 1.2); border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-15%); margin-left: calc(var(--u) * 0.6); }
+  .rows { position: relative; margin-top: calc(var(--u) * 5); }
+  .head { height: calc(var(--u) * 12); display: flex; align-items: flex-end; padding: 0 calc(var(--u) * 1.6) calc(var(--u) * 2.4); font-size: var(--t-mid); font-weight: 650; letter-spacing: -0.02em; }
+  .head:first-child { height: calc(var(--u) * 8); padding-bottom: calc(var(--u) * 2); }
+  .row { position: relative; height: calc(var(--u) * 8); display: flex; align-items: center; gap: calc(var(--u) * 2); padding: 0 calc(var(--u) * 2); font-size: var(--t-ui); font-weight: 560; color: var(--muted); letter-spacing: -0.01em; }
+  .row svg { flex: none; width: calc(var(--u) * 4.4); height: calc(var(--u) * 4.4); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .row em { margin-left: auto; font-style: normal; font-size: var(--t-ui); color: var(--faint); }
+  #hl { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 8); border-radius: calc(var(--u) * 2.4); background: linear-gradient(90deg, #eef2f0, rgb(238 242 240 / 0.2)); }
+  .row span, .row svg, .row em { position: relative; }
+  .main { position: relative; flex: 1; padding: calc(var(--u) * 4) calc(var(--u) * 4); }
+  .bar { display: flex; align-items: center; justify-content: space-between; height: calc(var(--u) * 8); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: calc(var(--u) * 7.2); padding: 0 calc(var(--u) * 2.8); border-radius: calc(var(--u) * 2); font-size: var(--t-ui); font-weight: 650; letter-spacing: -0.01em; background: var(--chip); color: var(--ink); }
+  .btn.pri { background: var(--accent); color: var(--accent-ink); box-shadow: 0 calc(var(--u) * 0.6) calc(var(--u) * 1.6) rgb(18 163 127 / 0.4); }
+  .tiles { display: flex; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * 5); }
+  .tile { flex: none; width: calc(var(--u) * 26); }
+  .thumb { height: calc(var(--u) * 24); border-radius: calc(var(--u) * 2.2); }
+  .thumb.a { background: linear-gradient(140deg, #3b4a46, #a8b3af); }
+  .thumb.b { background: linear-gradient(140deg, #b6efe0, #5cd0b4); }
+  .tile p { margin: calc(var(--u) * 1.6) 0 0; font-size: var(--t-ui); font-weight: 600; }
+  .tile small { display: block; margin-top: calc(var(--u) * 0.4); font-size: calc(var(--u) * 3.8); color: var(--faint); font-weight: 500; }
+
+  #streak .card { width: calc(var(--u) * 150); height: calc(var(--u) * 92); left: calc(50% - var(--u) * 75); top: calc(50% - var(--u) * 46); }
+  .crumb { position: absolute; left: calc(var(--u) * 7); top: calc(var(--u) * 3.4); font-size: calc(var(--u) * 4.2); color: var(--faint); font-weight: 560; }
+  .crumb b { color: var(--ink); font-weight: 650; }
+  .ptitle { position: absolute; left: calc(var(--u) * 15); top: calc(var(--u) * 8.4); }
+  .ptitle h2 { margin: 0; font-size: calc(var(--u) * 6.4); font-weight: 700; letter-spacing: -0.035em; }
+  .ptitle p { margin: calc(var(--u) * 1) 0 0; font-size: calc(var(--u) * 3.6); color: var(--muted); font-weight: 500; line-height: 1.35; }
+  .hero { position: absolute; left: calc(var(--u) * 15); right: calc(var(--u) * 15); top: calc(var(--u) * 31); height: calc(var(--u) * 32); border-radius: calc(var(--u) * 2.6); background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 1) calc(var(--u) * 3) rgb(4 40 34 / 0.1); }
+  .hero .lab { position: absolute; left: calc(var(--u) * 4.4); top: calc(var(--u) * 3.6); font-size: calc(var(--u) * 3.8); font-weight: 600; color: var(--muted); }
+  .hero .num { position: absolute; left: calc(var(--u) * 4.4); top: calc(var(--u) * 8.6); font-size: calc(var(--u) * 14); font-weight: 750; letter-spacing: -0.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hero .num small { font-size: calc(var(--u) * 4.4); font-weight: 600; letter-spacing: -0.01em; color: var(--muted); margin-left: calc(var(--u) * 1); }
+  .hero .conv { position: absolute; left: calc(var(--u) * 4.4); bottom: calc(var(--u) * 3.4); font-size: calc(var(--u) * 3.8); color: var(--faint); font-weight: 500; }
+  .hero .btns { position: absolute; right: calc(var(--u) * 4.4); top: calc(var(--u) * 4.2); display: flex; gap: calc(var(--u) * 1.6); }
+  .low { position: absolute; left: calc(var(--u) * 15); right: calc(var(--u) * 15); top: calc(var(--u) * 67); display: flex; gap: calc(var(--u) * 8); }
+  .low > div { flex: 1; }
+  .low h4 { margin: 0; font-size: calc(var(--u) * 4.2); font-weight: 650; display: flex; justify-content: space-between; letter-spacing: -0.01em; }
+  .low h4 span { color: var(--faint); font-weight: 500; font-size: calc(var(--u) * 3.8); }
+  .low p { margin: calc(var(--u) * 1) 0 0; font-size: calc(var(--u) * 3.6); color: var(--muted); line-height: 1.45; font-weight: 500; }
+  .track { margin-top: calc(var(--u) * 1.6); height: calc(var(--u) * 1.2); border-radius: 99px; background: var(--chip); overflow: hidden; }
+  .track i { display: block; height: 100%; width: 71%; border-radius: inherit; background: linear-gradient(90deg, #36d6b2, var(--accent)); transform-origin: 0 50%; }
+
+  #paper { background: var(--paper); clip-path: inset(100% 0 0 0); }
+  #title { display: flex; align-items: center; justify-content: center; }
+  .line { position: absolute; left: 0; right: 0; top: 50%; display: flex; justify-content: center; align-items: baseline; gap: 0.28em; font-size: var(--t-big); font-weight: 650; letter-spacing: -0.045em; line-height: 1; white-space: nowrap; transform: translateY(-50%); }
+  .line .w { display: inline-block; }
+  .ch { display: inline-block; }
+  #l2 .g { color: #0b8a6a; }
+  #l3 { font-size: calc(var(--u) * 11); }
+  .lock { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 3); }
+  .lock svg { width: calc(var(--u) * 15); height: calc(var(--u) * 15); }
+  .lock span { font-size: calc(var(--u) * 13); font-weight: 700; letter-spacing: -0.05em; }
+  #grain { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: soft-light; opacity: 0.6; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<audio data-at="3.3" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+<audio data-at="3.82" src="assets/sfx/swipe-whoosh-b7ae78.mp3"></audio>
+<audio data-at="7.5" src="assets/sfx/swipe-whoosh-b7ae78.mp3"></audio>
+<audio data-at="4.9" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+
+<canvas id="ground" class="fill" width="320" height="180"></canvas>
+<div class="fill" style="overflow:hidden"><div id="dots"></div></div>
+<div id="vig" class="fill"></div>
+
+<section data-world="nav" id="nav">
+  <div class="cam" id="cam1">
+    <div class="card" id="navcard">
+      <div class="side">
+        <div class="side-in" id="sidein">
+          <div class="ws"><b></b><span data-ui id="ws">Studio</span><i></i></div>
+          <div class="rows" id="rows">
+            <div id="hl"></div>
+            <div class="head"><span data-ui>Projects</span></div>
+            <div class="row" id="rAll"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M9 15l6-6"/></svg><span data-ui>All</span></div>
+            <div class="row"><svg viewBox="0 0 24 24"><path d="M3.5 8a2 2 0 0 1 2-2h4l2 2.4h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span data-ui>Drafts</span><em data-ui>4</em></div>
+            <div class="row"><svg viewBox="0 0 24 24"><path d="M3.5 8a2 2 0 0 1 2-2h4l2 2.4h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span data-ui>Clients</span><em data-ui>20</em></div>
+            <div class="head"><span data-ui>Library</span></div>
+            <div class="row"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M4 9.5h16"/></svg><span data-ui>Files</span></div>
+            <div class="row"><svg viewBox="0 0 24 24"><path d="M5 10v4M9 6v12M13 9v6M17 4v16M21 11v2"/></svg><span data-ui>Sounds</span></div>
+            <div class="row"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span data-ui>History</span></div>
+            <div class="row" id="rStreak"><svg viewBox="0 0 24 24"><path d="M13 3.5c.5 3.5-2.5 4.6-2.5 7.5 0 1.2.6 2 1.5 2.6-.3-1 .2-2 1.1-2.7C14.6 12 16 13.4 16 15.5a4.5 4.5 0 0 1-9 .3C7 11 13 9 13 3.5z"/></svg><span data-ui id="feat">Streaks</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="main">
+        <div class="bar"><span data-ui style="font-size:var(--t-mid);font-weight:650;letter-spacing:-0.02em">All projects</span><span class="btn pri" data-ui>+ New project</span></div>
+        <div class="tiles"><div class="tile"><div class="thumb a"></div><p data-ui>Untitled project</p><small data-ui>Oct 28</small></div><div class="tile"><div class="thumb b"></div><p data-ui>Spring promo</p><small data-ui>Oct 27</small></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section data-world="streak" id="streak">
+  <div class="cam" id="cam2">
+    <div class="card" id="pagecard">
+      <div class="crumb" data-ui>Studio &nbsp;/&nbsp; <b id="crumb">Streaks</b></div>
+      <div class="ptitle"><h2 id="ptitle" data-ui>Marlow Streaks</h2><p data-ui id="psub">Show up each day to build a streak.<br>Every day earns a credit you can spend on exports.</p></div>
+      <div class="hero" id="hero">
+        <div class="lab" data-ui>Current streak</div>
+        <div class="num"><span id="num">0</span><small data-ui>days</small></div>
+        <div class="conv" data-ui>1 day = 1 credit</div>
+        <div class="btns" id="btns"><span class="btn" data-ui>Freeze a day</span><span class="btn pri" data-ui>Redeem</span></div>
+      </div>
+      <div class="low" id="low">
+        <div><h4 data-ui>3 credits pending</h4><p data-ui>New credits land after about 24 hours.</p></div>
+        <div><h4><span style="color:var(--ink);font-weight:650" data-ui>This week</span><span data-ui id="wk">5 / 7</span></h4><div class="track"><i id="fill"></i></div><p data-ui>A full week adds 3 bonus credits.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="paper" class="fill"></div>
+
+<section data-world="title" id="title">
+  <div class="line" id="l1"><span class="w" id="intro" data-ui>Introducing</span></div>
+  <div class="line" id="l2"><span class="w" id="brandw">Marlow</span><span class="w g" id="featw">Streaks</span></div>
+  <div class="line" id="l3"><span class="w s" style="color:#101a17">Earn</span><span class="w s" style="color:#2a3430">credit</span><span class="w s" style="color:#3f4a46">for</span><span class="w s" style="color:#58645f">showing</span><span class="w s" style="color:#6f7b77">up</span></div>
+  <div class="lock" id="lock"><svg viewBox="0 0 48 48"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#36d6b2"/><stop offset="1" stop-color="#0c7d62"/></linearGradient></defs><rect x="3" y="3" width="42" height="42" rx="12" fill="url(#lg)"/><path d="M12 31l7-8 6 5 11-13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="logo">Marlow</span></div>
+</section>
+<canvas id="grain" width="320" height="180"></canvas>
+
+<script type="application/json" id="authoring">{"allow": []}</script>
+
+<script type="module">
+import '../../core/engine/page-api.js';
+import { EASE } from '../../core/motion/presets.js';
+import { meshGradient, grain } from '../../core/surfaces/material.js';
+const q = (s) => document.querySelector(s);
+const U = 'var(--u)';
+const u = (n) => `calc(${U} * ${n})`;
+const land = EASE.land, launch = EASE.launch, glide = EASE.glide;
+
+// camera pose: translate (u), rotate (deg), scale, perspective distance (u)
+const pose = ({ x = 0, y = 0, rx = 0, ry = 0, rz = 0, s = 1 }) => `perspective(${u(150)}) translate3d(${u(x)}, ${u(y)}, 0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`;
+const blur = (n) => `blur(${u(n)})`;
+const key = (el, frames, o) => el.animate(frames, { fill: 'both', ...o });
+
+// nav camera: 0 s tilted and small, 0.9 s lands, slow push on the sidebar, 3.9 s the whip into the page
+const B0 = blur(0);
+key(q('#cam1'), [
+  { transform: pose({ x: -16, y: 26, rx: 36, ry: -24, rz: -8, s: 0.78 }), filter: blur(1.2), offset: 0, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' },
+  { transform: pose({ x: -8, y: 6, rx: 15, ry: -10, rz: -3.4, s: 1.04 }), filter: B0, offset: 0.2, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' },
+  { transform: pose({ x: 29, y: -2, rx: 5, ry: -4, rz: -1, s: 1.45 }), filter: B0, offset: 0.6 },
+  { transform: pose({ x: 30, y: -3, rx: 4, ry: -3, rz: -0.6, s: 1.5 }), filter: B0, offset: 0.93, easing: 'cubic-bezier(0.4, 1, 1, -0.2)' },
+  { transform: pose({ x: 60, y: -30, rx: 0, ry: 0, rz: 8, s: 3.6 }), filter: blur(2), offset: 1 },
+], { duration: 4120 });
+key(q('#nav'), [{ opacity: 1 }, { opacity: 1, offset: 0.95 }, { opacity: 0 }], { duration: 4140 });
+
+// sidebar scrolls to the library, then the highlight hops to the new feature
+key(q('#sidein'), [{ translate: `0 0` }, { translate: `0 ${u(-47)}` }], { duration: 1100, delay: 1500, easing: glide });
+key(q('#hl'), [{ translate: `0 ${u(12)}` }, { translate: `0 ${u(76)}` }], { duration: 520, delay: 3000, easing: EASE.pop });
+q('#hl').animate([{ scale: '1 1' }, { scale: '1.02 0.92', offset: 0.5 }, { scale: '1 1' }], { duration: 360, delay: 3260, easing: EASE.land });
+const dim = (el, at, from, to) => el.animate([{ color: from }, { color: to }], { duration: 280, delay: at, fill: 'both', easing: 'ease-out' });
+dim(q('#rAll'), 3150, '#101a17', '#6b7a75');
+dim(q('#rStreak'), 3350, '#6b7a75', '#101a17');
+q('#rAll').style.color = '#101a17';
+
+// content of the main area rises as the camera lands
+[...document.querySelectorAll('#nav .tile, #nav .bar')].forEach((el, i) => key(el, [{ opacity: 0, translate: `0 ${u(3)}`, filter: blur(0.8) }, { opacity: 1, translate: '0 0', filter: blur(0) }], { duration: 640, delay: 250 + i * 120, easing: land }));
+[...document.querySelectorAll('#rows .row, #rows .head, .ws')].forEach((el, i) => key(el, [{ opacity: 0, translate: `${u(-2)} 0` }, { opacity: 1, translate: '0 0' }], { duration: 420, delay: 150 + i * 55, easing: land }));
+
+// page camera: crop on the number, pan to the lower row, pull back to the whole page, then it folds away
+key(q('#cam2'), [
+  { transform: pose({ x: 36, y: 8, rx: 10, ry: 9, rz: 5, s: 2.4 }), filter: blur(2.4), offset: 0, easing: 'cubic-bezier(0.1, 0.8, 0.2, 1)' },
+  { transform: pose({ x: 40, y: 2, rx: 6, ry: 5, rz: 2.5, s: 1.8 }), filter: B0, offset: 0.1, easing: 'cubic-bezier(0.4, 0, 0.3, 1)' },
+  { transform: pose({ x: 44, y: 0, rx: 4, ry: 3.5, rz: 1.6, s: 1.7 }), filter: B0, offset: 0.31, easing: 'cubic-bezier(0.5, 0, 0.3, 1)' },
+  { transform: pose({ x: 6, y: -36, rx: 2.5, ry: 2, rz: 1, s: 1.55 }), filter: B0, offset: 0.44, easing: 'cubic-bezier(0.3, 0, 0.5, 1)' },
+  { transform: pose({ x: 5, y: -38, rx: 2, ry: 1.6, rz: 0.8, s: 1.5 }), filter: B0, offset: 0.62, easing: 'cubic-bezier(0.3, 0, 0.1, 1)' },
+  { transform: pose({ x: 0, y: 0, rx: 0, ry: 0, rz: 0, s: 0.98 }), filter: B0, offset: 0.76, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+  { transform: pose({ x: 0, y: 1, rx: 0, ry: 0, rz: 0, s: 1 }), filter: B0, offset: 0.92, easing: 'cubic-bezier(0.4, 1, 1, -0.2)' },
+  { transform: pose({ x: 0, y: 18, rx: 0, ry: 0, rz: 0, s: 1 }), filter: B0, offset: 1 },
+], { duration: 4300, delay: 3880 });
+key(q('#streak'), [{ opacity: 0 }, { opacity: 1, offset: 0.02 }, { opacity: 1, offset: 0.97 }, { opacity: 0 }], { duration: 4440, delay: 3880 });
+key(q('#pagecard'), [{ scale: '1 1', transformOrigin: '50% 90%' }, { scale: '1 1', offset: 0.9 }, { scale: '1 0.04', offset: 1 }], { duration: 4300, delay: 3880, easing: 'cubic-bezier(0.4, 1, 1, -0.2)' });
+
+// page content
+const rise = (el, at, ms = 620, dy = 2.6, b = 0.8) => key(el, [{ opacity: 0, translate: `0 ${u(dy)}`, filter: blur(b) }, { opacity: 1, translate: '0 0', filter: blur(0) }], { duration: ms, delay: at, easing: land });
+rise(q('.crumb'), 3930, 500, 1);
+rise(q('.ptitle'), 3960, 640, 2);
+rise(q('#hero'), 3990, 700, 3, 1);
+rise(q('#btns'), 4760, 520, 2);
+rise(q('#low'), 5600, 680, 2.5, 0.8);
+key(q('#fill'), [{ scale: '0 1' }, { scale: '1 1' }], { duration: 1100, delay: 5900, easing: glide });
+const DAYS = 28, COUNT_AT = 4150, COUNT_MS = 1100;
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+vawe.onFrame((s) => { q('#num').textContent = Math.round(DAYS * ease((s * 1000 - COUNT_AT) / COUNT_MS)); });
+
+// the paper rises from the bottom as the page folds, then the type
+key(q('#paper'), [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0% 0 0 0)' }], { duration: 480, delay: 7760, easing: launch });
+
+// split the first line into letters (stagger 32 ms), the rest enters by word
+const intro = q('#intro');
+const text = intro.textContent;
+intro.textContent = '';
+[...text].forEach((c, i) => {
+  const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; intro.appendChild(s);
+  key(s, [{ opacity: 0, translate: `0 ${u(4)}`, filter: blur(1.4) }, { opacity: 1, translate: '0 0', filter: blur(0) }], { duration: 560, delay: 8250 + i * 32, easing: land });
+});
+const out = (el, at, dy = -4) => key(el, [{ opacity: 1, translate: '0 0', filter: blur(0) }, { opacity: 0, translate: `0 ${u(dy)}`, filter: blur(1.6) }], { duration: 260, delay: at, easing: launch });
+// the line fades with fill both, so keep it at zero before and after
+const gate = (el, from, to) => key(el, [{ opacity: 0 }, { opacity: 1, offset: 0.001 }, { opacity: 1, offset: 0.999 }, { opacity: 0 }], { duration: to - from, delay: from });
+gate(q('#l1'), 8230, 9560); out(q('#intro'), 9300);
+gate(q('#l2'), 9300, 11500);
+[q('#brandw'), q('#featw')].forEach((w, i) => { rise(w, 9380 + i * 150, 560, 5, 1.4); });
+out(q('#l2'), 11250);
+gate(q('#l3'), 11300, 14100);
+[...document.querySelectorAll('#l3 .s')].forEach((w, i) => {
+  key(w, [{ opacity: 0, translate: `0 ${u(7)}`, filter: blur(1.4) }, { opacity: 1, translate: `0 ${u(i * 2.2)}`, filter: blur(0) }], { duration: 560, delay: 11380 + i * 130, easing: land });
+});
+out(q('#l3'), 13840);
+// a slow push on each held line keeps the hold alive
+[['#l2', 9500, 1700], ['#l3', 11400, 2300]].forEach(([id, at, ms]) => key(q(id), [{ scale: 1 }, { scale: 1.035 }], { duration: ms, delay: at, easing: glide }));
+gate(q('#lock'), 14060, 15400);
+key(q('#lock svg'), [{ scale: 0.6, rotate: '-14deg', opacity: 0 }, { scale: 1.06, rotate: '0deg', opacity: 1, offset: 0.6 }, { scale: 1, rotate: '0deg', opacity: 1 }], { duration: 640, delay: 14080, easing: EASE.pop });
+rise(q('#logo'), 14200, 600, 3, 1);
+
+// ground: slow colour blobs and film grain, pure functions of t
+const cv = q('#ground'), gr = q('#grain');
+const colors = ['#0c4a3f', '#22bfa0', '#d6f56b', '#082a26'];
+vawe.onFrame((s) => {
+  if (vawe.layoutSeek) return;
+  meshGradient(cv, s, { colors, seed: 5, speed: 0.7 });
+  const ctx = gr.getContext('2d'); ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, gr.width, gr.height);
+  grain(gr, s, { amount: 0.1 });
+  q('#dots').style.translate = `${u(-(s * 1.8) % 4.2)} ${u((s * 1.1) % 4.2)}`;
+});
+meshGradient(cv, 0, { colors, seed: 5 });
+</script>
+</body>
+</html>

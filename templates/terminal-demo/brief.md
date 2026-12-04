@@ -106,7 +106,7 @@ The presets (enter, leave, stagger, layer) use band, ease and stagger as their d
 
 ## Look
 
-- ground: #0a1214 with two slow teal and blue lights
+- ground: #0a1214 under a slow teal and blue mesh gradient with film grain, dimmed, that flares once when the LIVE row prints and brightens again under the name
 - ink: #e6f0f1
 - accent: #46d6c6, on the caret, ticks, bar, LIVE badge, URL and the name's full stop
 - typeface: Geist Mono for the terminal, Geist 600 for the name
@@ -171,7 +171,10 @@ Gain: leave the column empty to take the voice's default (`bin/vawe sound` lists
 
 | at s | voice | gain dB | for |
 |---|---|---|---|
-| none | none | | silent: no recorded effect fits and the owner bans synth beds; keyboard ticks can be added by a remix |
+| 0.6, 1.45, 9.65 | typewriter key | -9 to -12 | key ticks on the first and the last typed words |
+| 2.05, 10.7 | enter key | -7, -8 | the command is sent |
+| 6.95, 7.2 | bass swell, soft click | -10, -11 | the LIVE row prints |
+| 8.5 | swipe whoosh | -10 | the window folds shut |
 
 ## Motion pass
 
@@ -193,7 +196,7 @@ Words and Objects row its times in seconds. Then build from the tables; never wa
 | id | start s | end s | the viewer notices | move in | move out | camera | ground |
 |---|---|---|---|---|---|---|---|
 | run | 0 | 8.83 | the command types, five steps tick, LIVE lands | none: on screen from frame 0 | fold 0.28 s | static | #0a1214 |
-| close | 8.63* | 12 | the name, then the install line typed | layer in 0.6 s | none: the film ends | static | #0a1214 |
+| close | 8.63 | 12 | the name, then the install line typed | layer in 0.6 s | none: the film ends | static | #0a1214 |
 
 ### Words
 
@@ -201,9 +204,9 @@ Words and Objects row its times in seconds. Then build from the tables; never wa
 |---|---|---|---|---|---|---|---|---|
 | halcyon deploy --env production | run | 1.7 | 1.7 | 3.5 | 37.6 | 19.4 | 400 | #e6f0f1 |
 | api deployed in 5.7s | run | 7.23 | 7.23 | 5.0 | 23.1 | 60 | 600 | #e6f0f1 |
-| halcyon. | close | 8.77* | 8.93* | 11.9 | 14 | 21 | 600 | #e6f0f1 |
-| Ship from the terminal. | close | 9.03* | 9.1* | 6 | 14 | 38 | 400 | #8fa6ab |
-| npm i -g halcyon | close | 10.33* | 10.33* | 3.6 | 14 | 58 | 400 | #e6f0f1 |
+| halcyon. | close | 8.77 | 8.93 | 14 | 50 | 11 | 600 | #e6f0f1 |
+| Ship from the terminal. | close | 9.03 | 9.1 | 6 | 50 | 38 | 400 | #8fa6ab |
+| npm i -g halcyon | close | 10.33 | 10.33 | 3.6 | 50 | 58 | 400 | #e6f0f1 |
 
 ### Objects
 

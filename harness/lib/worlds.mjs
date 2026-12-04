@@ -14,6 +14,8 @@ export const SPAN_SLACK_S = 0.1;
 export const READ_MARGIN_S = 0.8;
 
 const WORDLESS_EVERY = 4;
+const BREATH_FILM_MIN_S = LIMITS['text-breathing'].film_min_s;
+const LINGER = LIMITS['readable-hold'];
 
 const round = (n) => +n.toFixed(3);
 
@@ -111,17 +113,20 @@ export function heldWorlds(spans, max = TURN_SECONDS_MAX, authoring = {}) {
 }
 
 /**
- * The starter's beats: the first world lasts as long as its texts need to be read (at least one scene, at most half the film),
+ * The starter's beats: the first world lasts as long as its texts may stay on screen (rule readable-hold; at most half the film),
  * the rest split equally with none longer than one scene; at least 2 worlds: [{ id, start, end, wordless }]. Every fourth world after the
- * first three, never the last, shows no words and lasts one scene, so the eye rests (rule text-breathing). Pure.
+ * first three, never the last, shows no words and lasts one scene, so the eye rests (rule text-breathing). A film long enough for that rule
+ * with no such world gets its second world wordless. Pure.
  */
 export function starterBeats(length, firstTexts = []) {
-  const first = Math.min(length / 2, Math.max(SCENE_SECONDS, readNeed(firstTexts) + READ_MARGIN_S));
+  const need = readNeed(firstTexts);
+  const first = Math.min(length / 2, Math.floor(10 * Math.max(LINGER.hold_ref_p90_s, need + LINGER.read_margin_s)) / 10);
   const n = Math.max(1, Math.ceil((length - first) / SCENE_SECONDS - 1e-9));
-  const wordless = (i) => i % WORDLESS_EVERY === WORDLESS_EVERY - 1 && i < n;
   const quiet = Math.floor(n / WORDLESS_EVERY);
+  const restAt = quiet === 0 && length >= BREATH_FILM_MIN_S && n >= 2 ? 1 : null;
+  const wordless = (i) => (i % WORDLESS_EVERY === WORDLESS_EVERY - 1 && i < n) || i === restAt;
   const shared = (length - first - quiet * SCENE_SECONDS) / (n - quiet);
-  const lasts = Array.from({ length: n + 1 }, (_, i) => (i === 0 ? first : wordless(i) ? SCENE_SECONDS : shared));
+  const lasts = Array.from({ length: n + 1 }, (_, i) => (i === 0 ? first : wordless(i) && i !== restAt ? SCENE_SECONDS : shared));
   const ends = lasts.map((_, i) => (i === n ? length : +lasts.slice(0, i + 1).reduce((a, b) => a + b, 0).toFixed(2)));
   return ends.map((end, i) => ({ id: `s${i + 1}`, start: i === 0 ? 0 : ends[i - 1], end, wordless: wordless(i) }));
 }

@@ -1,0 +1,20 @@
+{
+  "id": "glow-type-sting",
+  "title": "Glow type sting",
+  "summary": "A 7 s type sting: a giant word types in over a warm horizon glow, shrinks into a three-step line that lights up word by word, then a flash cuts to your logotype with a light sweep.",
+  "category": "titles",
+  "tier": "free",
+  "length": 7.2,
+  "aspect": "16:9",
+  "structure": "giant gradient word types in on a glowing horizon, slides out left, a three word line slides in right to left and lights up as a rule fills, a flash cut to a black end frame where the logotype lands under a light sweep and a tagline",
+  "inputs": [
+    { "key": "headline", "label": "Giant word", "default": "Draft", "where": "h1#giant" },
+    { "key": "step-1", "label": "Step 1", "default": "sketch", "where": "span#wa" },
+    { "key": "step-2", "label": "Step 2", "default": "review", "where": "span#wb" },
+    { "key": "step-3", "label": "Step 3", "default": "ship", "where": "span#wc" },
+    { "key": "caption", "label": "Caption under the rule", "default": "Monday to Friday", "where": "div#tags" },
+    { "key": "brand", "label": "Brand name (end frame)", "default": "Oriel", "where": "h2#logo" },
+    { "key": "tagline", "label": "Tagline (end frame)", "default": "Draft to launch in one week", "where": "p#tag" }
+  ],
+  "tags": ["type", "sting", "glow", "gradient", "kinetic", "logo"]
+}

@@ -26,6 +26,8 @@ import { fontsLine } from '../lib/asset-lists.mjs';
 import { SEEDS, pickSeed, seedLine } from '../lib/palette-seeds.mjs';
 import { EDIT_TEMPLATE } from '../lib/plan-parts.mjs';
 import { drawConstraints } from '../lib/constraints.mjs';
+import { namedRef, refsDir } from '../lib/refs.mjs';
+import { readStudy } from '../lib/ref-study.mjs';
 
 const STARTER_TEMPLATE = `<!doctype html>
 <html data-aspect="{{aspect}}">
@@ -559,6 +561,12 @@ export function askLines(name, request, from, open, fromUrl) {
 }
 
 /** A pitched film with no site to capture is an invented subject: the router then skips the launch-from-URL template. */
+const studyNamedBy = (request) => {
+  const dir = refsDir();
+  const ref = namedRef({ dir, briefText: request });
+  return ref ? readStudy(ref.id, dir) : null;
+};
+
 const routedRequest = (request, fromUrl, card) => {
   if (fromUrl) return `${request ?? ''} website`;
   return card.message && !/https?:\/\//.test(request ?? '') ? `${request ?? ''} invented` : request;
@@ -657,7 +665,7 @@ export function newFilm(name, { from, fromUrl, siteWhere, footage, root, work = 
   fs.writeFileSync(path.join(dir, 'directions.html'), directionsPage(given));
   const answers = answersOf({ request, length, aspect, title });
   const sections = parseSections(markdown);
-  const measured = measuredSections({ name, request, title, length: pageLength, beats, face, reference: sections.some((s) => s.name === 'swap'), details, answered });
+  const measured = measuredSections({ name, request, title, length: pageLength, beats, face, reference: sections.some((s) => s.name === 'swap'), study: studyNamedBy(request), details, answered });
   const variety = varietyFor(recentFromDisk(work, name), namesBrandKit([request, title, ...Object.values(details)].join(' ')));
   fs.writeFileSync(path.join(dir, 'brief.md'), briefText(name, path.relative(root, template), questions, sections, answers, measured, route?.recipe, variety, edit, card, details));
   fs.writeFileSync(path.join(dir, 'page.html'), html);

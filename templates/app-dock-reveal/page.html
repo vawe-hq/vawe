@@ -1,0 +1,201 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<meta name="aspect" content="16:9">
+<meta name="message" content="Tidewell keeps your day in order">
+<meta name="spectacle" content="4.45">
+<title>App dock reveal</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/InterVariable.woff2") format("woff2"); }
+  :root {
+    --u: calc(var(--vh) / 100);
+    --night: #02070a;
+    --lime: #d4f56a; --mint: #36d6a0; --teal: #0e8f9c; --amber: #ffb347; --coral: #ff7a59;
+    --ink: #f4fbf8; --soft: rgb(244 251 248 / 0.62);
+    --sans: "Inter", system-ui, sans-serif;
+    --t-display: calc(var(--u) * 20); --t-word: calc(var(--u) * 14); --t-ui: calc(var(--u) * 4.4);
+    --sh-lo: 0 calc(var(--u) * 0.1) calc(var(--u) * 0.3) rgb(0 20 20 / 0.35);
+    --sh-mid: 0 calc(var(--u) * 0.5) calc(var(--u) * 1.4) rgb(0 20 20 / 0.3);
+    --sh-hi: 0 calc(var(--u) * 1.6) calc(var(--u) * 4) rgb(0 20 20 / 0.35);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); font-family: var(--sans); color: var(--ink); }
+  #mesh { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(2.3) contrast(1.2) brightness(1.1); }
+  #night { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--u) * 200); background: linear-gradient(180deg, var(--night) 0%, var(--night) 42%, rgb(2 7 10 / 0.55) 62%, rgb(2 7 10 / 0) 100%); }
+  #grain { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: soft-light; opacity: 0.6; pointer-events: none; }
+  [data-world] { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+  .word { position: absolute; left: 0; right: 0; top: 50%; margin: 0; text-align: center; font-weight: 700; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; translate: 0 -50%; }
+  .grad { color: var(--lime); }
+  #w1 { font-size: var(--t-display); }
+  #w2 { font-size: var(--t-display); }
+  #w3 { font-size: var(--t-word); font-weight: 500; color: var(--soft); letter-spacing: -0.02em; }
+  .lock { position: absolute; left: 50%; top: 50%; translate: -50% -56%; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2.6); }
+  .lockrow { display: flex; align-items: center; gap: calc(var(--u) * 2.4); }
+  .lockrow .mark { width: calc(var(--u) * 14); height: calc(var(--u) * 14); border-radius: calc(var(--u) * 3.6); box-shadow: var(--sh-lo), var(--sh-mid), var(--sh-hi); }
+  .lockname { font-size: var(--t-word); font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
+  .tag { font-size: var(--t-ui); font-weight: 500; letter-spacing: 0.01em; color: var(--soft); }
+  .eyebrow { position: absolute; left: calc(var(--u) * 8); top: calc(var(--u) * 7); font-size: var(--t-ui); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); display: flex; align-items: center; gap: calc(var(--u) * 1.2); }
+  .eyebrow i { width: calc(var(--u) * 1.2); height: calc(var(--u) * 1.2); border-radius: 50%; background: var(--mint); box-shadow: 0 0 calc(var(--u) * 1.4) var(--mint); }
+  .rule { position: absolute; left: calc(var(--u) * 8); right: calc(var(--u) * 8); bottom: calc(var(--u) * 7); height: calc(var(--u) * 0.25); background: rgb(244 251 248 / 0.14); border-radius: 9px; overflow: hidden; }
+  .rule i { position: absolute; inset: 0; background: linear-gradient(90deg, var(--lime), var(--mint)); transform-origin: 0 50%; }
+
+  .cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  .dock { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: flex; align-items: center; gap: calc(var(--u) * 1.4); padding: calc(var(--u) * 1.3); border-radius: calc(var(--u) * 3.8); background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03)); box-shadow: 0 0 0 calc(var(--u) * 0.08) rgb(255 255 255 / 0.16), var(--sh-mid), var(--sh-hi); }
+  .app { position: relative; width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: calc(var(--u) * 1.8); overflow: hidden; box-shadow: var(--sh-lo), var(--sh-mid); }
+  .app svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .app.cal { overflow: visible; }
+  .app.cal .face { position: absolute; inset: 0; border-radius: inherit; background: #fbfdfc; overflow: hidden; }
+  .app.cal .band { position: absolute; left: 0; right: 0; top: 0; height: 30%; background: linear-gradient(180deg, var(--coral), #ff6a4a); }
+  .app.cal .mon { position: absolute; left: 0; right: 0; top: 4%; text-align: center; font-size: calc(var(--u) * 1.2); font-weight: 700; letter-spacing: 0.12em; color: #fff; }
+  .app.cal .day { position: absolute; left: 0; right: 0; top: 26%; bottom: 0; display: grid; place-items: center; font-size: calc(var(--u) * 4.6); font-weight: 700; color: #11201f; letter-spacing: -0.04em; }
+  .ring { position: absolute; inset: 0; border-radius: calc(var(--u) * 1.5); box-shadow: 0 0 0 calc(var(--u) * 0.1) rgb(255 255 255 / 0.85); opacity: 0; }
+  .badge { position: absolute; right: calc(var(--u) * -0.8); top: calc(var(--u) * -0.8); min-width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); border-radius: 99px; background: #ff4d4d; color: #fff; font-size: calc(var(--u) * 1.7); font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 calc(var(--u) * 0.18) #fbfdfc, var(--sh-mid); }
+  .tip { position: absolute; left: 50%; bottom: calc(100% + var(--u) * 1.2); translate: -50% 0; white-space: nowrap; padding: calc(var(--u) * 0.6) calc(var(--u) * 1.1); border-radius: calc(var(--u) * 0.9); background: rgb(8 18 20 / 0.86); color: var(--ink); font-size: calc(var(--u) * 1.6); font-weight: 600; box-shadow: var(--sh-mid); }
+  .cap { position: absolute; left: 0; right: 0; top: calc(50% + var(--u) * 8.4); text-align: center; font-size: var(--t-ui); font-weight: 500; color: var(--soft); }
+  .refl { position: absolute; left: 50%; top: calc(50% + var(--u) * 5); width: calc(var(--u) * 40); height: calc(var(--u) * 4); translate: -50% 0; background: radial-gradient(ellipse at 50% 0, rgb(255 255 255 / 0.16), transparent 70%); }
+  .cursor { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 2.4); height: calc(var(--u) * 3.4); filter: drop-shadow(0 calc(var(--u) * 0.2) calc(var(--u) * 0.35) rgb(0 0 0 / 0.45)); }
+</style>
+</head>
+<body>
+<canvas id="mesh" width="384" height="216"></canvas>
+<div id="night"></div>
+<canvas id="grain" width="320" height="180"></canvas>
+
+<section id="wa" data-world="words" data-key="1.2">
+  <div class="eyebrow" data-ui><i></i><span id="eyebrow">Tidewell spring update</span></div>
+  <h1 class="word" id="w1">Plan</h1>
+  <h1 class="word grad" id="w2">calmer</h1>
+  <h1 class="word" id="w3">with</h1>
+  <div class="rule"><i id="prog"></i></div>
+</section>
+
+<section id="wb" data-world="brand" data-key="2.9">
+  <div class="lock" id="lock">
+    <div class="lockrow">
+      <svg class="mark" viewBox="0 0 100 100"><defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4f56a"/><stop offset="1" stop-color="#1fb58f"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#gm)"/><path d="M26 32h48v13H56v25H44V45H26z" fill="#06201c"/><path d="M26 74c9-6 15-6 24 0s15 6 24 0" fill="none" stroke="#06201c" stroke-width="6" stroke-linecap="round" opacity="0.55"/></svg>
+      <span class="lockname" id="brand">Tidewell</span>
+    </div>
+    <span class="tag" data-ui id="tagline">Your day, in order</span>
+  </div>
+</section>
+
+<section id="wc" data-world="dock" data-key="4.45">
+  <div class="cam" id="cam">
+    <div class="refl" id="refl"></div>
+    <div class="dock" data-ui id="dock">
+      <div class="app" id="a1"><svg viewBox="0 0 100 100"><defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fe0b0"/><stop offset="1" stop-color="#0c8f8a"/></linearGradient></defs><rect width="100" height="100" fill="url(#g1)"/><g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M20 38c10-8 20-8 30 0s20 8 30 0"/><path d="M20 56c10-8 20-8 30 0s20 8 30 0" opacity="0.8"/><path d="M20 74c10-8 20-8 30 0s20 8 30 0" opacity="0.55"/></g></svg></div>
+      <div class="app" id="a2"><svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#050909"/><path d="M26 30h48v14H56v28H44V44H26z" fill="#f4fbf8"/><path d="M26 76h48" stroke="#d4f56a" stroke-width="7" stroke-linecap="round"/></svg></div>
+      <div class="app cal" id="a3"><div class="face"><div class="band"></div><div class="day" id="day">14</div></div><i class="ring" id="ring"></i><span class="badge" id="badge">3</span><span class="tip" id="tip">3 events today</span></div>
+      <div class="app" id="a4"><svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#f7fbfa"/><path d="M18 24h44a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H40L26 74V62h-8a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8z" fill="#0e8f9c" transform="translate(4 0)"/><path d="M48 44h30a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-4v10L62 80H48a8 8 0 0 1-8-8V52a8 8 0 0 1 8-8z" fill="#c5ee5b" transform="translate(2 -4)"/></svg></div>
+      <div class="app" id="a5"><svg viewBox="0 0 100 100"><defs><linearGradient id="g5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3638"/><stop offset="1" stop-color="#10171a"/></linearGradient><linearGradient id="g5b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff8a4d"/></linearGradient></defs><rect width="100" height="100" fill="url(#g5)"/><rect x="22" y="52" width="14" height="26" rx="4" fill="url(#g5b)"/><rect x="43" y="36" width="14" height="42" rx="4" fill="url(#g5b)"/><rect x="64" y="22" width="14" height="56" rx="4" fill="url(#g5b)"/></svg></div>
+    </div>
+    <div class="cap" data-ui id="cap">Five apps, one calm day</div>
+    <svg class="cursor" id="cursor" viewBox="0 0 24 34"><path d="M2 2 L2 27 L8.5 21.5 L13 31.5 L18 29.2 L13.6 19.4 L22 19 Z" fill="#fff" stroke="#07100f" stroke-width="2.2" stroke-linejoin="round"/></svg>
+  </div>
+</section>
+
+<audio data-at="4.4" src="assets/sfx/swipe-whoosh-b7ae78.mp3"></audio>
+<audio data-at="5.25" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+
+<script type="module">
+import '../../core/engine/page-api.js';
+import { springLinear, springDuration } from '../../core/motion/springs.js';
+import { EASE } from '../../core/motion/presets.js';
+import { meshGradient, grain } from '../../core/surfaces/material.js';
+const q = (s) => document.querySelector(s);
+const U = 'var(--u)';
+const land = EASE.land, launch = EASE.launch, glide = EASE.glide, pop = EASE.pop;
+
+// world windows in ms; each opens under the move before it
+const W = [[0, 2480], [2380, 3420], [3340, 6000]];
+['wa', 'wb', 'wc'].forEach((id, i) => {
+  const [a, b] = W[i];
+  q('#' + id).animate([{ opacity: i ? 0 : 1 }, { opacity: 1, offset: 0.001 }, { opacity: 1, offset: 0.999 }, { opacity: 0 }], { duration: b - a, delay: a, fill: 'both' });
+});
+
+// shot 1: four words, each in its own direction; entrances 560 ms, exits 220 ms
+const word = (el, at, hold, from, out = ['0px', '0px'], blur = 1.4) => {
+  el.animate([
+    { opacity: 0, translate: `${from[0]} ${from[1]}`, filter: `blur(calc(${U} * ${blur}))` },
+    { opacity: 1, translate: '0 -50%', filter: 'blur(0)' },
+  ], { duration: 560, delay: at, easing: land, fill: 'both' });
+  el.animate([{ scale: 0.95 }, { scale: 1 }], { duration: 900, delay: at, easing: glide, fill: 'both' });
+  el.animate([{ opacity: 1, translate: '0 -50%' }, { opacity: 0, translate: `${out[0]} calc(${out[1]} - 50%)`, filter: `blur(calc(${U} * 0.9))` }], { duration: 220, delay: at + hold, easing: launch, fill: 'forwards' });
+};
+word(q('#w1'), -200, 780, ['0', `calc(${U} * 8 - 50%)`], [`calc(${U} * -9)`, '0px']);
+word(q('#w2'), 800, 1080, [`calc(${U} * 14)`, '-50%'], [`calc(${U} * 12)`, '0px']);
+word(q('#w3'), 1900, 500, ['0', `calc(${U} * -7 - 50%)`], ['0px', `calc(${U} * 6)`]);
+// a held word never freezes: a slow push on the whole world
+q('#wa').animate([{ scale: 1 }, { scale: 1.04 }], { duration: 2480, easing: glide, fill: 'both' });
+q('#prog').animate([{ scale: '0 1' }, { scale: '1 1' }], { duration: 3300, easing: glide, fill: 'both' });
+
+// the brand lockup: scale and blur in, mark first, then name, then tagline
+const L = 2380;
+q('#lock').animate([{ opacity: 0, scale: 0.9, filter: `blur(calc(${U} * 1.6))` }, { opacity: 1, scale: 1, filter: 'blur(0)' }], { duration: 440, delay: L + 60, easing: land, fill: 'both' });
+q('#lock .mark').animate([{ rotate: '-14deg', scale: 0.7 }, { rotate: '0deg', scale: 1 }], { duration: 700, delay: L + 60, easing: land, fill: 'both' });
+q('#tagline').animate([{ opacity: 0, translate: `0 calc(${U} * 1.6)` }, { opacity: 1, translate: '0 0' }], { duration: 520, delay: L + 480, easing: land, fill: 'both' });
+q('#lock').animate([{ scale: 1 }, { scale: 1.05 }], { duration: 900, delay: L + 700, easing: glide, fill: 'forwards' });
+q('#lock').animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: `blur(calc(${U} * 1.2))` }], { duration: 240, delay: 3140, easing: launch, fill: 'forwards' });
+
+// shots 2 to 4: the dock comes up small, creeps, whips to a close-up, then settles under the click
+const D = 3340;
+q('#dock').animate([
+  { opacity: 0, scale: 0.86, translate: `-50% calc(${U} * 3 - 50%)`, filter: `blur(calc(${U} * 0.5))` },
+  { opacity: 1, scale: 1, translate: '-50% -50%', filter: 'blur(0)' },
+], { duration: 640, delay: D + 40, easing: land, fill: 'both' });
+['a1', 'a2', 'a3', 'a4', 'a5'].forEach((id, i) => {
+  q('#' + id).animate([{ opacity: 0, translate: `0 calc(${U} * 1.6)`, scale: 0.8 }, { opacity: 1, translate: '0 0', scale: 1 }], { duration: 520, delay: D + 180 + i * 70, easing: land, fill: 'both' });
+});
+q('#cap').animate([{ opacity: 0, translate: `0 calc(${U} * 1.4)` }, { opacity: 1, translate: '0 0' }], { duration: 560, delay: D + 640, easing: land, fill: 'both' });
+q('#cap').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 4260, easing: launch, fill: 'forwards' });
+q('#refl').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: D + 430, easing: land, fill: 'both' });
+q('#cam').animate([
+  { scale: 1, filter: 'blur(0)', easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)' },
+  { scale: 1.05, filter: 'blur(0)', offset: 0.36, easing: 'ease-out' },
+  { scale: 1.02, filter: 'blur(0)', offset: 0.395, easing: 'cubic-bezier(0.85, 0, 0.1, 1)' },
+  { scale: 5.2, filter: `blur(calc(${U} * 0.4))`, offset: 0.55, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+  { scale: 4.95, filter: 'blur(0)', offset: 0.64, easing: 'cubic-bezier(0.3, 0, 0.5, 1)' },
+  { scale: 5.4, filter: 'blur(0)' },
+], { duration: 2660, delay: D, easing: 'linear', fill: 'both' });
+// the whip's blur peaks mid-move
+q('#dock').animate([{ filter: 'blur(0)' }, { filter: `blur(calc(${U} * 0.5))`, offset: 0.5 }, { filter: 'blur(0)' }], { duration: 340, delay: 4440, easing: 'linear', fill: 'none' });
+
+// the cursor drifts in small, nearly arrives, then makes the last short move under the close-up
+const C = 3900;
+q('#cursor').animate([
+  { translate: `calc(${U} * 24) calc(${U} * 16)`, opacity: 0 },
+  { opacity: 1, offset: 0.25 },
+  { translate: `calc(${U} * 5.5) calc(${U} * 4.6)`, opacity: 1 },
+], { duration: 780, delay: C, easing: glide, fill: 'both' });
+q('#cursor').animate([{ translate: `calc(${U} * 5.5) calc(${U} * 4.6)` }, { translate: `calc(${U} * 0.5) calc(${U} * 0.9)` }], { duration: 380, delay: 4780, easing: glide, fill: 'both' });
+const CLICK = 5250;
+q('#cursor').animate([{ scale: 1 }, { scale: 0.82 }, { scale: 1 }], { duration: 260, delay: CLICK - 40, easing: 'ease-in-out', fill: 'both' });
+const SK = 520, SD = 15;
+q('#a3 .face').animate([{ scale: 1 }, { scale: 0.93, offset: 0.2 }, { scale: 1 }], { duration: springDuration(SK, SD) * 1000 + 160, delay: CLICK, easing: springLinear(SK, SD), fill: 'both' });
+q('#ring').animate([{ opacity: 0.9, scale: 1 }, { opacity: 0, scale: 1.5 }], { duration: 620, delay: CLICK, easing: launch, fill: 'both' });
+q('#badge').animate([{ scale: 0, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 480, delay: CLICK + 140, easing: pop, fill: 'both' });
+q('#tip').animate([{ opacity: 0, translate: `-50% calc(${U} * 0.8)` }, { opacity: 1, translate: '-50% 0' }], { duration: 420, delay: CLICK + 260, easing: land, fill: 'both' });
+// the other icons dim a touch as the day opens
+['a1', 'a2', 'a4', 'a5'].forEach((id) => q('#' + id).animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: 500, delay: CLICK + 100, easing: land, fill: 'forwards' }));
+
+// light rises from below: a night veil slides up the frame; the mesh turns from cool to warm
+const rise = [[0, -20], [1300, -68], [2300, -90], [3200, -12], [4250, -16], [5300, -84], [6000, -92]];
+q('#night').animate(rise.map(([ms, v], i) => ({ translate: `0 calc(${U} * ${v})`, offset: ms / 6000, easing: i % 2 ? 'cubic-bezier(0.6, 0, 0.2, 1)' : 'cubic-bezier(0.3, 0, 0.6, 1)' })), { duration: 6000, easing: 'linear', fill: 'both' });
+
+const cv = q('#mesh'), gr = q('#grain');
+const hex = (c) => { const v = c.replace('#', ''); return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)); };
+const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+const smooth = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+const COOL = ['#0e8f9c', '#1fd3a0', '#3a7bff', '#6b4dff'].map(hex);
+const WARM = ['#ffb347', '#ffd166', '#1fd3a0', '#ff8a5c'].map(hex);
+function paint(s) {
+  const k = smooth((s - 4.3) / 1.0);
+  meshGradient(cv, s, { colors: COOL.map((c, i) => mix(c, WARM[i], k)), seed: 2, speed: 0.8 });
+  grain(gr, s, { amount: 0.08 });
+}
+vawe.onFrame((s) => { if (!vawe.layoutSeek) paint(s); });
+paint(0);
+</script>
+</body>
+</html>

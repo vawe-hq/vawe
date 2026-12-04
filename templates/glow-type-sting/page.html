@@ -1,0 +1,173 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="7.2">
+<meta name="aspect" content="16:9">
+<meta name="message" content="Oriel takes a draft to launch">
+<meta name="spectacle" content="5.1">
+<title>Glow type sting</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/InterVariable.woff2") format("woff2"); }
+  :root {
+    --u: calc(var(--vh) / 100);
+    --glow-a: #ff8a3d; --glow-b: #e0407a; --glow-c: #0a7d8f;
+    --ink: #ffffff; --dim: rgb(214 226 236 / 0.72);
+    --sans: "Inter", system-ui, sans-serif;
+    --t-giant: calc(var(--u) * 50); --t-line: calc(var(--u) * 9.5); --t-small: calc(var(--u) * 4.4);
+  }
+  h1, h2, p { margin: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #04060a; font-family: var(--sans); color: var(--ink); }
+  #horizon { position: absolute; inset: 0; transform-origin: 50% 100%; -webkit-mask-image: linear-gradient(0deg, #000 0%, rgb(0 0 0 / 0.85) 20%, transparent 50%); mask-image: linear-gradient(0deg, #000 0%, rgb(0 0 0 / 0.85) 16%, transparent 50%); }
+  #mesh { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(calc(var(--u) * 1.4)) saturate(2.6) brightness(0.62) contrast(1.6); scale: 1.06; }
+  [data-world] { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+  .cam { position: absolute; inset: 0; }
+  .ln { display: flex; justify-content: center; align-items: baseline; position: absolute; left: 0; right: 0; white-space: nowrap; }
+  .giant { top: calc(var(--u) * 24); font-size: var(--t-giant); font-weight: 600; letter-spacing: -0.045em; line-height: 1; }
+  .ch { display: inline-block; background: linear-gradient(180deg, #ffffff 8%, #ffe6cc 42%, rgb(255 150 110 / 0.1) 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .line { top: calc(var(--u) * 36); font-size: var(--t-line); font-weight: 600; letter-spacing: -0.03em; gap: calc(var(--u) * 2.6); }
+  .w { display: inline-block; color: var(--dim); }
+  .sep { display: inline-block; width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); margin-top: calc(var(--u) * 0.6); stroke: rgb(214 226 236 / 0.4); fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; align-self: center; }
+  .rule { position: absolute; left: calc(var(--u) * 38.9); width: calc(var(--u) * 100); top: calc(var(--u) * 52); height: calc(var(--u) * 0.45); border-radius: 999px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
+  .rule i { position: absolute; inset: 0; transform-origin: 0 50%; background: linear-gradient(90deg, var(--glow-c), var(--glow-a) 60%, #fff); box-shadow: 0 0 calc(var(--u) * 1.6) var(--glow-a); }
+  .tags { position: absolute; left: calc(var(--u) * 38.9); width: calc(var(--u) * 100); top: calc(var(--u) * 55); text-align: center; font-size: var(--t-small); font-weight: 500; letter-spacing: 0.02em; color: rgb(214 226 236 / 0.78); }
+  .logo { top: calc(var(--u) * 26); font-size: calc(var(--u) * 36); font-weight: 600; letter-spacing: -0.05em; line-height: 1; }
+  .logo .ch { background: linear-gradient(180deg, #ffffff 5%, #d6d2cc 38%, #a39d96 72%, #8a847d 100%); -webkit-background-clip: text; background-clip: text; }
+  .tag { top: calc(var(--u) * 65); font-size: var(--t-small); font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; color: rgb(255 226 200 / 0.78); }
+  #bloom { position: absolute; left: 0; top: calc(var(--u) * 50); width: calc(var(--u) * 80); height: calc(var(--u) * 26); margin: calc(var(--u) * -13) 0 0 calc(var(--u) * -40); border-radius: 50%; background: radial-gradient(circle, rgb(255 255 255 / 0.95), rgb(255 200 150 / 0.35) 38%, transparent 68%); mix-blend-mode: screen; opacity: 0; }
+  #flash { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 70%, rgb(255 236 214 / 0.95), rgb(255 150 90 / 0.5) 45%, transparent 80%); opacity: 0; mix-blend-mode: screen; }
+</style>
+</head>
+<body>
+<div id="horizon"><canvas id="mesh" width="384" height="216"></canvas></div>
+
+<section id="w1" data-world="word" data-key="0.9">
+  <div class="cam" id="cam1"><h1 class="ln giant" id="giant">Draft</h1></div>
+</section>
+
+<section id="w2" data-world="line" data-key="3.5">
+  <div class="cam" id="cam2">
+    <p class="ln line" id="line">
+      <span class="w" id="wa">sketch</span>
+      <svg class="sep" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+      <span class="w" id="wb">review</span>
+      <svg class="sep" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+      <span class="w" id="wc">ship</span>
+    </p>
+    <div class="rule" id="rule"><i id="fill"></i></div>
+    <div class="tags" data-ui id="tags">Monday to Friday</div>
+  </div>
+</section>
+
+<section id="w3" data-world="logo" data-key="5.9">
+  <div class="cam" id="cam3">
+    <h2 class="ln logo" id="logo">Oriel</h2>
+    <p class="ln tag" data-ui id="tag">Draft to launch in one week</p>
+    <div id="bloom"></div>
+  </div>
+</section>
+<div id="flash"></div>
+
+<audio data-at="1.72" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3"></audio>
+<audio data-at="3.92" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3"></audio>
+<audio data-at="4.6" src="assets/sfx/bass-swell-fade-wav-b29301.mp3"></audio>
+<audio data-at="5.08" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
+
+<script type="module">
+import '../../core/engine/page-api.js';
+import { EASE } from '../../core/motion/presets.js';
+import { meshGradient, grain } from '../../core/surfaces/material.js';
+const q = (s) => document.querySelector(s);
+const U = 'var(--u)';
+const land = EASE.land, launch = EASE.launch, glide = EASE.glide;
+const DUR = 7200;
+
+const W = [[0, 2150], [1780, 4450], [4120, DUR]];
+['w1', 'w2', 'w3'].forEach((id, i) => {
+  const [a, b] = W[i];
+  q('#' + id).animate([{ opacity: i ? 0 : 1 }, { opacity: 1, offset: 0.001 }, { opacity: 1, offset: 0.999 }, { opacity: 0 }], { duration: b - a, delay: a, fill: 'both' });
+});
+
+const split = (el) => {
+  const text = el.textContent;
+  el.textContent = '';
+  return [...text].map((c) => { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; el.append(s); return s; });
+};
+const rise = (el, at, ms, dy, blur) => el.animate([
+  { opacity: 0, translate: `0 calc(${U} * ${dy})`, filter: `blur(calc(${U} * ${blur}))` },
+  { opacity: 1, translate: '0 0', filter: 'blur(0)' },
+], { duration: ms, delay: at, easing: land, fill: 'both' });
+const slideOut = (el, at, ms, dx) => el.animate([
+  { translate: '0 0', filter: 'blur(0)', opacity: 1, easing: launch },
+  { translate: `calc(${U} * ${dx}) 0`, filter: `blur(calc(${U} * 1.6))`, opacity: 0 },
+], { duration: ms, delay: at, fill: 'both' });
+
+// shot 1: a giant word types in, the camera eases back, then it slides out fast to the left
+const G = split(q('#giant'));
+const GIANT_AT = 140, GIANT_STEP = 95;
+G.forEach((el, i) => {
+  rise(el, GIANT_AT + i * GIANT_STEP, 560 + (i % 3) * 60, 7 - (i % 2) * 3, 1.2);
+  el.animate([{ scale: 1.05 }, { scale: 1 }], { duration: 480, delay: GIANT_AT + i * GIANT_STEP + 320, easing: land, fill: 'both' });
+});
+q('#cam1').animate([{ scale: 1.14, easing: glide }, { scale: 1 }], { duration: 1900, fill: 'both' });
+slideOut(q('#giant'), 1700, 380, -70);
+
+// shot 2: the line slides in right to left, then the words light up one by one as the rule fills
+const WORDS = ['#wc', '#wb', '#wa'].map(q);
+const LINE_AT = 1880, LINE_STEP = 70;
+WORDS.forEach((el, i) => el.animate([
+  { translate: `calc(${U} * 40) 0`, opacity: 0, filter: `blur(calc(${U} * 1.4))` },
+  { translate: '0 0', opacity: 1, filter: 'blur(0)' },
+], { duration: 620, delay: LINE_AT + i * LINE_STEP, easing: land, fill: 'both' }));
+document.querySelectorAll('.sep').forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: LINE_AT + 240 + i * 80, fill: 'both' }));
+q('#cam2').animate([{ scale: 1.0 }, { scale: 1.09 }], { duration: 2200, delay: 1800, easing: glide, fill: 'both' });
+const LIT = [2900, 3250, 3600];
+['#wa', '#wb', '#wc'].forEach((id, i) => q(id).animate([
+  { color: 'rgb(214 226 236 / 0.5)', textShadow: '0 0 0 rgb(255 170 110 / 0)' },
+  { color: '#fff', textShadow: `0 0 calc(${U} * 2.4) rgb(255 170 110 / 0.75)` },
+], { duration: 300, delay: LIT[i], easing: land, fill: 'both' }));
+q('#fill').animate([{ scale: '0 1' }, { scale: '1 1' }], { duration: 1050, delay: 2850, easing: 'cubic-bezier(0.4, 0, 0.3, 1)', fill: 'both' });
+q('#rule').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: 2400, fill: 'both' });
+rise(q('#tags'), 2450, 500, 1.5, 0.5);
+slideOut(q('#cam2'), 4000, 330, -110);
+
+// the cut: a warm flash covers the swap, the horizon dims and then comes back under the logo
+q('#flash').animate([{ opacity: 0, easing: land }, { opacity: 0.9, offset: 0.4, easing: launch }, { opacity: 0 }], { duration: 520, delay: 3860, fill: 'both' });
+q('#horizon').animate([{ scale: '1 0.9', easing: glide }, { scale: '1 1.2' }], { duration: 4100, fill: 'both' });
+q('#horizon').animate([
+  { opacity: 0.6, easing: land },
+  { opacity: 1, offset: 1100 / DUR },
+  { opacity: 1, offset: 4000 / DUR, easing: launch },
+  { opacity: 0, offset: 4500 / DUR },
+  { opacity: 0, offset: 4900 / DUR, easing: glide },
+  { opacity: 0.6, offset: 6000 / DUR },
+  { opacity: 0.9 },
+], { duration: DUR, fill: 'both' });
+
+// shot 3: the logo letters arrive, a bloom crosses them, the tag fades up
+const L = split(q('#logo'));
+L.forEach((el, i) => {
+  rise(el, 4300 + i * 90, 600 + (i % 3) * 60, 6 - (i % 2) * 3, 1.2);
+  el.animate([{ scale: 1.05 }, { scale: 1 }], { duration: 480, delay: 4300 + i * 90 + 320, easing: land, fill: 'both' });
+});
+q('#cam3').animate([{ scale: 1.06, easing: glide }, { scale: 1.0 }], { duration: 2600, delay: 4500, fill: 'both' });
+q('#bloom').animate([
+  { translate: `calc(${U} * 56) 0`, opacity: 0, easing: land },
+  { translate: `calc(${U} * 52) 0`, opacity: 0.4, offset: 0.2, easing: launch },
+  { translate: `calc(${U} * 96) 0`, opacity: 1, offset: 0.5 },
+  { translate: `calc(${U} * 134) 0`, opacity: 0 },
+], { duration: 900, delay: 4650, easing: glide, fill: 'both' });
+rise(q('#tag'), 5500, 700, 2, 0.5);
+q('#logo').animate([{ scale: 1, filter: 'brightness(1)', easing: launch }, { scale: 0.975, filter: 'brightness(1)', offset: 0.22, easing: land }, { scale: 1.035, filter: 'brightness(1.7)', offset: 0.5, easing: glide }, { scale: 1, filter: 'brightness(1)' }], { duration: 1200, delay: 4500, fill: 'both' });
+
+// the horizon: a low-res mesh as a pure function of t, with film grain on top
+const cv = q('#mesh');
+function paint(s) {
+  meshGradient(cv, s, { colors: ['#ff6a1a', '#e0187a', '#0a8fa8', '#ff9a4a'], speed: 1.4 });
+  grain(cv, s, { amount: 0.05 });
+}
+vawe.onFrame((s) => { if (!vawe.layoutSeek) paint(s); });
+paint(0);
+</script>
+</body>
+</html>

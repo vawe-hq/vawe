@@ -1,12 +1,12 @@
 {
   "id": "kinetic-quote",
   "title": "Kinetic quote",
-  "summary": "An 8 s kinetic type piece that sets one short quote word by word, ending on one word that fills the frame.",
+  "summary": "A 10 s kinetic type piece that sets one short quote word by word on moving mesh grounds, ending on one word that fills a colour field.",
   "category": "titles",
   "tier": "free",
-  "length": 8,
+  "length": 10,
   "aspect": "16:9",
-  "structure": "typed word, decoded word, two words slam on dark, two words tilt in, last word fills the frame, typed credit",
+  "structure": "typed word, decoded word, two words slam on dark, two words tilt in, last word fills a colour field, typed credit",
   "inputs": [
     { "key": "word-1", "label": "Word 1 (typed)", "default": "Say", "where": "p#say in world say" },
     { "key": "word-2", "label": "Word 2 (decoded, up to 5 glyphs)", "default": "less.", "where": "h1#less in world less" },

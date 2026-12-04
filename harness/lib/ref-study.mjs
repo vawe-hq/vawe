@@ -38,7 +38,7 @@ export function studyOf(spec, id) {
     ...(aspect ? { aspect } : {}),
     shots: shots.map((s) => ({ startS: s.t0, endS: s.t1 })),
     ...(palette.length ? { palette } : {}),
-    ...(spec.light?.direction != null && spec.light?.softness != null ? { light: { direction: spec.light.direction, softness: spec.light.softness } } : {}),
+    ...(spec.light?.direction && spec.light.softness != null ? { light: { direction: { x: spec.light.direction.x, y: spec.light.direction.y }, softness: spec.light.softness } } : {}),
     ...(keyMove ? { keyMove } : {}),
   };
 }
@@ -53,6 +53,27 @@ export function studyCss(study) {
   (study.palette ?? []).forEach((hex, i) => lines.push(`--study-palette-${i + 1}: ${hex};`));
   (study.shots ?? []).forEach((s, i) => lines.push(`--study-shot-${i + 1}: ${s.startS};`, `--study-shot-${i + 1}-end: ${s.endS};`));
   if (study.keyMove) lines.push(`--study-key-curve: ${study.keyMove.curve};`, `--study-key-duration: ${study.keyMove.durationS}s;`);
-  if (study.light) lines.push(`--study-light-direction: ${study.light.direction};`, `--study-light-softness: ${study.light.softness};`);
+  if (study.light) lines.push(`--study-light-x: ${study.light.direction.x};`, `--study-light-y: ${study.light.direction.y};`, `--study-light-softness: ${study.light.softness};`);
   return `:root {\n${lines.map((l) => `  ${l}`).join('\n')}\n}`;
+}
+
+const SIDES = (d) => [d.y < -0.38 ? 'top' : d.y > 0.38 ? 'bottom' : '', d.x < -0.38 ? 'left' : d.x > 0.38 ? 'right' : ''].filter(Boolean).join('-');
+
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[s.length >> 1]; };
+
+/** The measured rows of the brief's keep and swap table: [item, KEEP value, ''] for each measured key only. The swap cell stays blank for the author. Pure. */
+export function keepSwapRows(study) {
+  const rows = [];
+  const lengths = (study.shots ?? []).map((s) => s.endS - s.startS);
+  if (lengths.length) rows.push(['shots', `KEEP ${lengths.length} shots, median ${Math.round(median(lengths) * 100) / 100} s each, ${study.durationS} s in all`, '']);
+  if (study.palette?.length) rows.push(['palette', `KEEP ${study.palette.join(' ')}`, '']);
+  if (study.keyMove) rows.push(['key move', `KEEP ${study.keyMove.curve} over ${study.keyMove.durationS} s`, '']);
+  if (study.light) rows.push(['light', `KEEP from the ${SIDES(study.light.direction) || 'centre'} (x ${study.light.direction.x}, y ${study.light.direction.y}), softness ${study.light.softness}`, '']);
+  return rows;
+}
+
+/** The study.json of a measured reference id under `dir`, or null when it was never measured. */
+export function readStudy(id, dir) {
+  const file = path.join(dir, 'spec', id, STUDY_FILE);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
 }

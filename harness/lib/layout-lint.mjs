@@ -30,11 +30,11 @@ export function fontFamilies(samples, { max = L['typeface-system'].faces_max } =
     'give each face a role and keep one to three')];
 }
 
-/** Display text (a headline size, not capitals) tracked outside the display range (rule type-setting). */
+/** Display text (a headline size, not capitals, not product UI on a surface) tracked outside the display range (rule type-setting). */
 export function displayTracking(samples) {
   const { display_px_min_1920: size, display_tracking_em_min: lo, display_tracking_em_max: hi, display_tracking_tol_em: tol } = L['type-setting'];
   for (const s of samples) {
-    const off = copy(s).filter((t) => t.fontPx >= scaled(size, s) && !t.caps && t.text.length >= 3 && (t.trackingEm < lo - tol || t.trackingEm > hi + tol));
+    const off = copy(s).filter((t) => t.fontPx >= scaled(size, s) && !onSurface(t, s) && !t.caps && t.text.length >= 3 && (t.trackingEm < lo - tol || t.trackingEm > hi + tol));
     if (!off.length) continue;
     const t = off[0];
     return [finding('display-tracking', 'type-setting', s.t, `"${t.text.slice(0, 30)}" is ${Math.round(t.fontPx)} px tracked ${t.trackingEm.toFixed(3)} em${off.length > 1 ? ` (${off.length} display texts)` : ''}; display tracking is ${lo} to ${hi} em`,

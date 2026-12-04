@@ -1,0 +1,24 @@
+{
+  "id": "app-dock-reveal",
+  "title": "App dock reveal",
+  "summary": "A 6 s product teaser: four words land one by one on a rising light, the brand shows, then a row of app icons whips into a close-up and one icon gets a click.",
+  "category": "product",
+  "tier": "free",
+  "length": 6,
+  "aspect": "16:9",
+  "structure": "three single words on a night-to-dawn gradient, a brand lockup, a small icon dock with a drifting cursor, a fast push-in whip, a click with a badge and a tooltip",
+  "inputs": [
+    { "key": "eyebrow", "label": "Small label top left", "default": "Tidewell spring update", "where": "#eyebrow" },
+    { "key": "word-1", "label": "Word 1", "default": "Plan", "where": "#w1" },
+    { "key": "word-2", "label": "Word 2 (lime)", "default": "calmer", "where": "#w2" },
+    { "key": "word-3", "label": "Word 3", "default": "with", "where": "#w3" },
+    { "key": "brand", "label": "Brand name", "default": "Tidewell", "where": "#brand" },
+    { "key": "tagline", "label": "Line under the brand", "default": "Your day, in order", "where": "#tagline" },
+    { "key": "caption", "label": "Line under the dock", "default": "Five apps, one calm day", "where": "#cap" },
+    { "key": "day", "label": "Number on the clicked icon", "default": "14", "where": "#day" },
+    { "key": "badge", "label": "Badge count", "default": "3", "where": "#badge" },
+    { "key": "tooltip", "label": "Tooltip after the click", "default": "3 events today", "where": "#tip" }
+  ],
+  "slots": [],
+  "tags": ["product", "launch", "dock", "icons", "cursor", "mesh-gradient", "kinetic-type"]
+}

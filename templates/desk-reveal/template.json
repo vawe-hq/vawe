@@ -1,0 +1,25 @@
+{
+  "id": "desk-reveal",
+  "title": "Desk reveal",
+  "summary": "A 10.6 s product reveal in a dark room: a slab lies on a desk, lifts and wakes, then a landing page assembles on its screen as the camera drifts round it.",
+  "category": "product",
+  "tier": "free",
+  "length": 10.6,
+  "aspect": "16:9",
+  "structure": "one 3D shot: slow push in the dark, a camera snap at 2.6 s, the tablet lifts from flat to standing, the screen floods the desk with light at 4.1 s, window and calendar blocks stagger in, five headline words jumble in at different sizes and flow home at 8.3 s, a long camera drift to the end",
+  "inputs": [
+    { "key": "brand", "label": "Product name in the screen nav", "default": "Marlow", "where": ".brand in #nav" },
+    { "key": "nav-link", "label": "Nav link", "default": "Pricing", "where": "#nav span (first)" },
+    { "key": "nav-button", "label": "Nav button", "default": "Start", "where": ".cta in #nav" },
+    { "key": "headline", "label": "Headline (five words in the first line, then the second line; keep five b elements)", "default": "Plan your week in minutes", "where": "#head b" },
+    { "key": "sub", "label": "Line under the headline", "default": "Plan calm, ship more.", "where": "#sub" },
+    { "key": "chip-1", "label": "Bottom tab 1", "default": "Week", "where": "#c1" },
+    { "key": "chip-2", "label": "Bottom tab 2", "default": "Today", "where": "#c2" },
+    { "key": "chip-3", "label": "Bottom tab 3", "default": "Goals", "where": "#c3" },
+    { "key": "glow-a", "label": "Screen glow colour A", "default": "#22d3c0", "where": "--glow-a on :root and the mesh colours in the script" },
+    { "key": "glow-b", "label": "Screen glow colour B", "default": "#3a52e8", "where": "--glow-b on :root and the mesh colours in the script" },
+    { "key": "accent", "label": "Accent colour (light and tab dot)", "default": "#ffb454", "where": "--accent on :root" }
+  ],
+  "slots": [],
+  "tags": ["product", "3d", "reveal", "dark", "landing-page", "camera"]
+}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="duration" content="12">
 <meta name="aspect" content="16:9">
-<meta name="message" content="halcyon ships your app from the terminal">
+<meta name="message" content="halcyon puts your app LIVE from the terminal">
 <meta name="spectacle" content="7.2">
 <meta name="signature" content="band=professional; ease=land; stagger=60; seam=moving; palette=mono plus accent; thread=the teal block caret">
 <title>Halcyon terminal demo</title>
@@ -15,13 +15,15 @@
           --line: rgba(230, 240, 241, 0.11); --accent: #46d6c6; --on-accent: #06201d; --mono: "Geist Mono", ui-monospace, monospace; --sans: "Geist", sans-serif; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); }
   .ground { position: absolute; inset: 0; overflow: hidden; background: var(--ground); }
-  .ground i { position: absolute; border-radius: 50%; width: calc(var(--vh) * 1.1); height: calc(var(--vh) * 1.1); }
-  .ground i:nth-child(1) { left: -8%; top: -42%; background: radial-gradient(closest-side, rgba(70, 214, 198, 0.16), transparent); }
-  .ground i:nth-child(2) { right: -10%; bottom: -55%; background: radial-gradient(closest-side, rgba(70, 150, 214, 0.12), transparent); }
+  #mesh { position: absolute; inset: 0; width: 100%; height: 100%; scale: 1.06; filter: blur(calc(var(--u) * 1.4)) saturate(1.5) brightness(0.42); }
+  .ground::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 38%, rgb(2 8 9 / 0.72) 100%); }
   .world { position: absolute; inset: 0; font-family: var(--mono); color: var(--ink); font-variant-ligatures: none; }
 
   .win { position: absolute; inset: 0; margin: auto; width: calc(var(--u) * 158); height: calc(var(--u) * 88); transform-origin: 50% 80%; display: flex; flex-direction: column; overflow: hidden;
-         border-radius: calc(var(--u) * 1.8); background: var(--win); box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 1) calc(var(--u) * 2) rgb(0 0 0 / 0.3), 0 calc(var(--u) * 4) calc(var(--u) * 9) rgb(0 0 0 / 0.5); }
+         border-radius: calc(var(--u) * 1.8); background: linear-gradient(180deg, #132226 0%, var(--win) 22%, #0d171a 100%); box-shadow: 0 0 0 1px var(--line), inset 0 1px 0 rgb(255 255 255 / 0.09), 0 calc(var(--u) * 1) calc(var(--u) * 2) rgb(0 0 0 / 0.3), 0 calc(var(--u) * 4) calc(var(--u) * 9) rgb(0 0 0 / 0.5), 0 calc(var(--u) * 10) calc(var(--u) * 22) rgb(0 0 0 / 0.45); }
+  .cam { position: absolute; inset: 0; }
+  .halo { position: absolute; inset: 0; margin: auto; width: calc(var(--u) * 150); height: calc(var(--u) * 80); border-radius: 50%; background: radial-gradient(closest-side, rgb(70 214 198 / 0.5), transparent); filter: blur(calc(var(--u) * 4)); opacity: 0.2; }
+  .sweep { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.1) 50%, transparent 62%); translate: -110% 0; }
   .tbar { flex: none; display: flex; align-items: center; height: calc(var(--u) * 6); padding: 0 calc(var(--u) * 2.6); background: var(--bar); box-shadow: 0 1px 0 var(--line); }
   .ttl { position: absolute; left: 0; right: 0; text-align: center; font-size: calc(var(--u) * 4.6); color: var(--muted); pointer-events: none; }
   .tbar { position: relative; }
@@ -53,21 +55,22 @@
   .strong { font-weight: 600; }
   .band span:first-child { background: var(--on-accent); color: var(--accent); padding: 0 1.2ch; border-radius: calc(var(--u) * 0.8); font-size: 0.62em; letter-spacing: 0.08em; line-height: 1.7; }
 
-  .mark { position: absolute; left: 14%; right: auto; top: 11%; margin: 0; text-align: left; font: 600 calc(var(--u) * 17) / 1 var(--sans); letter-spacing: -0.045em; color: var(--ink); }
+  .mark { position: absolute; left: 0; right: 0; top: 9%; margin: 0; text-align: center; font: 600 calc(var(--u) * 21) / 1 var(--sans); letter-spacing: -0.045em; color: var(--ink); text-shadow: 0 0 calc(var(--u) * 7) rgb(70 214 198 / 0.28); }
   .mark b { color: var(--accent); font-weight: 600; }
-  .tag { position: absolute; left: 14%; right: auto; top: 33%; margin: 0; text-align: left; font: 400 calc(var(--u) * 8.6) / 1.2 var(--sans); letter-spacing: -0.03em; color: var(--muted); }
-  .install { position: absolute; left: 14%; right: auto; top: 53%; margin: 0; width: max-content; box-sizing: border-box; padding: calc(var(--u) * 1.6) calc(var(--u) * 3.4); border-radius: calc(var(--u) * 1.6);
+  .tag { position: absolute; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font: 400 calc(var(--u) * 8.6) / 1.2 var(--sans); letter-spacing: -0.03em; color: var(--muted); }
+  .install { position: absolute; left: 0; right: 0; margin: auto; top: 54%; width: 38ch; box-sizing: border-box; padding: calc(var(--u) * 1.6) calc(var(--u) * 3.4); border-radius: calc(var(--u) * 1.6);
              font-size: calc(var(--u) * 4.9); }
   .install .gt { margin: 0 1ch 0 0; }
   .install .row { position: relative; }
-  .install .bg { position: absolute; left: 0; right: 0; top: 0; border-radius: calc(var(--u) * 1.6); background: var(--win); box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 2) calc(var(--u) * 5) rgb(0 0 0 / 0.4); }
+  .install .bg { position: absolute; left: 0; right: 0; top: 0; border-radius: calc(var(--u) * 1.6); background: linear-gradient(180deg, #132226, var(--win)); box-shadow: 0 0 0 1px var(--line), inset 0 1px 0 rgb(255 255 255 / 0.09), 0 calc(var(--u) * 2) calc(var(--u) * 5) rgb(0 0 0 / 0.4), 0 calc(var(--u) * 6) calc(var(--u) * 14) rgb(0 0 0 / 0.4); }
 </style>
-<script type="application/json" id="authoring">{"allow": ["world-held@0-8.833", "text-breathing", "dead-stop", "spectacle-weak", "anticipation", "static-window@6.3-7.1", "tile-run@0-7", "tail-tiles@8.8-11.8"], "_why": {"world-held@0-8.833": "world run holds 8.8 s: the command types to 2.0 s, rows print every 0.4 to 1.0 s to 7.4 s and the window folds shut at 8.55 s; tried a split into two worlds and kept one because the shell is one object", "text-breathing": "worlds run and close are one shell and its lockup: text shows 96% of the film, 8.5 s in one run, because a terminal always shows text; tried a wordless beat and kept the text because a terminal always shows text", "dead-stop": "world run steps typed text one character per frame as a real terminal does: 648 px/s at 0.84 s, no easing on text; tried easing the typed text and kept steps because a real terminal does not ease", "spectacle-weak": "world run has the big moment: the LIVE band at 7.2 s prints 12.5u tall across the window in one frame so nothing eases; tried a bigger band and a scroll, a real terminal has no wind-up, after 1.1 s of a turning spinner", "anticipation": "world run prints the LIVE band at 7.2 s in whole rows: a real terminal has no wind-up, the health check spinner is the 1.1 s lead-in; tried a wind-up and kept none because a terminal prints with no wind-up", "static-window@6.3-7.1": "world run holds 0.8 s on the health check while only the spinner turns in 45 degree steps", "tile-run@0-7": "world run changes by whole text rows of under 4% of the frame for 7.0 s, so 36 tiles look alike while the session prints; tried bigger rows and a scroll from 3.9 s", "tail-tiles@8.8-11.8": "world close holds the lockup and changes only by typed rows and a blinking caret: 16 near-identical tiles from 8.8 s to 11.8 s; tried a later output row at 11.55 s"}}</script>
+<script type="application/json" id="authoring">{"allow": ["world-held@0-8.833", "text-breathing", "dead-stop", "spectacle-weak", "anticipation", "tile-run@0-7", "tail-tiles@8.8-11.8"], "_why": {"world-held@0-8.833": "world run holds 8.8 s: the command types to 2.0 s, rows print every 0.4 to 1.0 s to 7.4 s and the window folds shut at 8.55 s; tried a split into two worlds and kept one because the shell is one object", "text-breathing": "worlds run and close are one shell and its lockup: text shows 96% of the film, 8.5 s in one run, because a terminal always shows text; tried a wordless beat and kept the text because a terminal always shows text", "dead-stop": "world run steps typed text one character per frame as a real terminal does: 648 px/s at 0.84 s, no easing on text; tried easing the typed text and kept steps because a real terminal does not ease", "spectacle-weak": "world run has the big moment: the LIVE band at 7.2 s prints 12.5u tall across the window in one frame so nothing eases; tried a bigger band and a scroll, a real terminal has no wind-up, after 1.1 s of a turning spinner", "anticipation": "world run prints the LIVE band at 7.2 s in whole rows: a real terminal has no wind-up, the health check spinner is the 1.1 s lead-in; tried a wind-up and kept none because a terminal prints with no wind-up", "tile-run@0-7": "world run changes by whole text rows of under 4% of the frame for 7.0 s, so 36 tiles look alike while the session prints; tried bigger rows and a scroll from 3.9 s", "tail-tiles@8.8-11.8": "world close holds the lockup and changes only by typed rows and a blinking caret: 16 near-identical tiles from 8.8 s to 11.8 s; tried a later output row at 11.55 s"}}</script>
 </head>
 <body>
-<div class="ground" aria-hidden="true"><i></i><i></i></div>
+<div class="ground" aria-hidden="true"><canvas id="mesh" width="384" height="216"></canvas></div>
 
 <section class="world" data-world="run">
+  <div class="cam" id="cam"><i class="halo" id="halo"></i>
   <div class="win" data-ui>
     <div class="tbar" data-chrome><span class="lights"><i></i><i></i><i></i></span><span class="ttl">acme/api: halcyon</span></div>
     <div class="body"><div class="log" id="log">
@@ -91,7 +94,8 @@
       <div class="row gap"></div>
       <div class="row" id="row2"><span class="dir">~/acme/api</span><span class="br"> main</span><span class="gt">❯</span><span class="cur" id="cur2" style="visibility:hidden"></span></div>
     </div></div>
-  </div>
+    <i class="sweep" id="sweep"></i>
+  </div></div>
 </section>
 
 <section class="world" data-world="close">
@@ -106,10 +110,20 @@
   </div>
 </section>
 <i class="cur" id="gcaret"></i>
+<audio data-at="0.6" src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-gain="-9"></audio>
+<audio data-at="1.45" src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-gain="-12"></audio>
+<audio data-at="2.05" src="assets/sfx/enter-key-press-mechanical-keybo-9c14f3.mp3" data-gain="-7"></audio>
+<audio data-at="6.95" src="assets/sfx/bass-swell-fade-wav-b29301.mp3" data-gain="-10"></audio>
+<audio data-at="7.2" src="assets/sfx/soft-ui-button-click-aa763a.mp3" data-gain="-11"></audio>
+<audio data-at="8.5" src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-gain="-10"></audio>
+<audio data-at="9.65" src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-gain="-11"></audio>
+<audio data-at="10.7" src="assets/sfx/enter-key-press-mechanical-keybo-9c14f3.mp3" data-gain="-8"></audio>
 
 <script type="module">
 import '../../core/engine/page-api.js';
 import { EASE } from '../../core/motion/presets.js';
+import { springLinear, springDuration } from '../../core/motion/springs.js';
+import { meshGradient, grain } from '../../core/surfaces/material.js';
 import { typeTimes, typedCount, show } from './assets/stage.js';
 const q = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)];
 const END = 12000;
@@ -145,9 +159,18 @@ const [runWorld, closeWorld] = all('[data-world]');
 show(closeWorld, 8600);
 show(runWorld, null, WORLD_SWAP);
 
-q('.win').animate([{ scale: 0.94 }, { scale: 1 }], { duration: 600, easing: EASE.land, fill: 'both' });
-// ground: two soft lights drift all film long
-all('.ground i').forEach((el, k) => el.animate([{ translate: '0 0' }, { translate: `calc(var(--vw) * ${k ? -0.06 : 0.08}) calc(var(--vh) * ${k ? -0.08 : 0.1})` }], { duration: END, easing: EASE.glide, fill: 'both' }));
+const SETTLE = { k: 170, d: 21 };
+q('.win').animate([{ scale: 0.92, translate: '0 calc(var(--vh) * 0.02)' }, { scale: 1, translate: '0 0' }], { duration: springDuration(SETTLE.k, SETTLE.d) * 1000, easing: springLinear(SETTLE.k, SETTLE.d), fill: 'both' });
+// camera: a slow push all session, a punch on the LIVE row that settles back, then a hold until the window folds
+q('#cam').animate([{ scale: 1, offset: 0, easing: EASE.glide }, { scale: 1.028, offset: RESULT_AT / 8550, easing: EASE.launch }, { scale: 1.05, offset: (RESULT_AT + 160) / 8550, easing: EASE.glide }, { scale: 1.038, offset: (RESULT_AT + 900) / 8550 }, { scale: 1.044, offset: 1 }], { duration: 8550, fill: 'both' });
+// LIVE lands: a light sweep crosses the window and the glow behind it flares and settles
+q('#sweep').animate([{ translate: '-110% 0' }, { translate: '110% 0' }], { duration: 1100, delay: RESULT_AT, easing: EASE.glide, fill: 'both' });
+q('#halo').animate([{ opacity: 0.2, offset: 0, easing: EASE.glide }, { opacity: 0.28, offset: (RESULT_AT - 50) / 8550, easing: EASE.launch }, { opacity: 0.95, offset: (RESULT_AT + 130) / 8550, easing: EASE.glide }, { opacity: 0.4, offset: (RESULT_AT + 1000) / 8550 }, { opacity: 0.4, offset: 1 }], { duration: 8550, fill: 'both' });
+q('#halo').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, delay: LEAVE_AT, easing: EASE.launch, fill: 'forwards' });
+// the ground brightens with the result and again under the name
+const BR = (ms, v, easing = EASE.glide) => ({ filter: `blur(calc(var(--vh) * 0.014)) saturate(1.5) brightness(${v})`, offset: ms / END, easing });
+q('#mesh').animate([BR(0, 0.42), BR(RESULT_AT - 50, 0.46, EASE.launch), BR(RESULT_AT + 130, 1.0), BR(RESULT_AT + 1100, 0.55), BR(MARK_AT, 0.5), BR(MARK_AT + 700, 0.82), BR(END, 0.62)], { duration: END, fill: 'both' });
+q('#mark').animate([{ textShadow: '0 0 calc(var(--vh) * 0.07) rgb(70 214 198 / 0)' }, { textShadow: '0 0 calc(var(--vh) * 0.07) rgb(70 214 198 / 0.55)', offset: 0.35 }, { textShadow: '0 0 calc(var(--vh) * 0.07) rgb(70 214 198 / 0.28)' }], { duration: 1600, delay: MARK_AT, easing: EASE.glide, fill: 'both' });
 
 // the command is typed: text is a pure function of t; a terminal never eases text
 const cmd = q('#cmd').textContent, inst = q('#inst').textContent;
@@ -155,7 +178,9 @@ const cmdTimes = typeTimes(cmd, TYPE_AT), instTimes = typeTimes(inst, INST_AT, 9
 const lit = (ms, since) => ms - since < 500 || Math.floor((ms - since) / 500) % 2 === 0;
 const lastKey = (times, ms) => times.filter((t) => t <= ms).pop() ?? 0;
 const gcaret = q('#gcaret');
+const mesh = q('#mesh');
 vawe.onFrame((s) => {
+  if (!vawe.layoutSeek) { meshGradient(mesh, s, { colors: ['#0e8f86', '#1b5fa8', '#0a2a2e', '#2fd0bd'], speed: 1.2 }); grain(mesh, s, { amount: 0.05 }); }
   const ms = s * 1000;
   q('#cmd').textContent = ms >= ENTER_AT ? cmd : cmd.slice(0, typedCount(cmdTimes, ms));
   q('#cur1').style.visibility = ms < ENTER_AT && lit(ms, lastKey(cmdTimes, ms)) ? 'visible' : 'hidden';
@@ -199,9 +224,12 @@ gcaret.animate([{ top: `${A.y}px` }, { top: `${B.y}px` }], { duration: FLIGHT_MS
 q('.win').animate([{ scale: '1 1', opacity: 1 }, { scale: '1 0.6', opacity: 0 }], { duration: 280, delay: LEAVE_AT, easing: EASE.launch, fill: 'forwards' });
 
 // the lockup: the name lands, the line follows, the install box takes its place and the command types
-move(q('#mark'), MARK_AT, 600, '0 calc(var(--vh) * 0.035)');
+const rise = (el, at, from) => { el.animate([{ opacity: 0, translate: from, scale: 0.97 }, { opacity: 1, translate: '0 0', scale: 1 }], { duration: springDuration(170, 19) * 1000, delay: at, easing: springLinear(170, 19), fill: 'both' }); };
+rise(q('#mark'), MARK_AT, '0 calc(var(--vh) * 0.04)');
 move(q('#tag'), TAG_AT, 450, '0 calc(var(--vh) * 0.02)');
-move(q('#install'), BOX_AT, 400, '0 calc(var(--vh) * 0.02)');
+q('#install').animate([{ translate: '0 calc(var(--vh) * 0.025)' }, { translate: '0 0' }], { duration: springDuration(170, 19) * 1000, delay: BOX_AT, easing: springLinear(170, 19), fill: 'both' });
+q('#install').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: BOX_AT, easing: EASE.land, fill: 'both' });
+q('#bg').animate([{ scale: 0.97 }, { scale: 1 }], { duration: springDuration(170, 19) * 1000, delay: BOX_AT + 110, easing: springLinear(170, 19), fill: 'both' });
 show(q('#ins2'), OUT2_AT);
 show(q('#ins3'), INIT_AT);
 show(q('#ins4'), NEXT_AT);

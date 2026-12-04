@@ -2,38 +2,38 @@
 <html data-aspect="16:9">
 <head>
 <meta charset="utf-8">
-<meta name="duration" content="8">
+<meta name="duration" content="10">
 <meta name="aspect" content="16:9">
 <meta name="message" content="say less, mean it, make it move">
-<meta name="spectacle" content="4.6">
-<meta name="signature" content="band=energy; ease=land; stagger=70; seam=cut; palette=mono plus accent; thread=type">
+<meta name="spectacle" content="6.4">
+<meta name="signature" content="band=energy; ease=land; stagger=80; seam=cut; palette=mono plus accent; thread=type">
 <title>Say less</title>
-<!-- a kinetic quote: one word at a time, each with its own way in (typed, decoded, slammed, tilted), then the last word fills the frame.
+<!-- a kinetic quote: one word at a time, each with its own way in (typed, decoded, slammed, tilted), then the last word fills the frame on a colour field.
   Replace the words and the credit; keep the beats. The finale reads the word in .giant and sets one letter per glyph. -->
 <style>
   @font-face { font-family: "Archivo"; src: url("assets/Archivo.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Fraunces"; src: url("assets/Fraunces.woff2") format("woff2"); font-weight: 100 900; }
   :root {
     --beat-1: 0s;      /* typed word */
-    --beat-2: 1.3s;    /* decoded word */
-    --beat-3: 2.6s;    /* dark ground, two words slam */
-    --beat-4: 3.7s;    /* light again, two words tilt in */
-    --beat-5: 4.6s;    /* the last word fills the frame */
-    --beat-6: 6.4s;    /* the credit is typed */
-    --paper: #f2eff3;
-    --paper-lit: #ffffff;
-    --ink: #151317;
-    --dark: #0b0a0c;
-    --dark-lit: #25212a;
+    --beat-2: 1.5s;    /* decoded word */
+    --beat-3: 2.8s;    /* dark ground, two words slam */
+    --beat-4: 4.6s;    /* light again, two words tilt in */
+    --beat-5: 6.4s;    /* the last word fills the frame on a colour field */
+    --beat-6: 8s;      /* the credit is typed */
+    --paper: #f4efe9;
+    --ink: #15121a;
     --accent: #ff3d2e;
   }
   html, body { margin: 0; height: 100%; background: var(--paper); overflow: clip; }
+  #ground { position: absolute; inset: 0; width: 100%; height: 100%; }
   .world { position: absolute; inset: 0; isolation: isolate; overflow: hidden; font-family: "Archivo", sans-serif; color: var(--ink); }
-  .light { background: radial-gradient(circle farthest-corner at var(--lx, 30%) var(--ly, 35%), var(--paper-lit) 0, var(--paper) 55%, #e4dfe6 100%); }
-  .dark { background: radial-gradient(circle farthest-corner at 65% 60%, var(--dark-lit) 0, var(--dark) 100%); color: var(--paper); }
-  .world h1, .world p { margin: 0; font-weight: 800; letter-spacing: -0.035em; line-height: 1; white-space: pre; }
+  .dark { color: var(--paper); }
+  .field { color: var(--paper); }
+  .world h1, .world p { margin: 0; font-weight: 800; letter-spacing: -0.04em; line-height: 1; white-space: pre; }
+  .light h1, .light p { text-shadow: 0 calc(var(--vh) * 0.006) calc(var(--vh) * 0.02) rgb(90 50 130 / 0.16); }
   .center { position: absolute; inset: 0; display: grid; place-content: center; }
-  .typed { position: relative; display: inline-block; font-size: calc(var(--vh) * 0.1); }
-  .caret { position: absolute; top: 6%; width: 0.07em; height: 88%; background: var(--accent); }
+  .typed { position: relative; display: inline-block; font-size: calc(var(--vh) * 0.2); }
+  .caret { position: absolute; top: 6%; width: 0.06em; height: 88%; background: var(--accent); }
   .scr { font-size: calc(var(--vh) * 0.42); display: flex; }
   .scr span { display: inline-block; text-align: center; transform-origin: 50% 70%; }
   .pair { font-size: calc(var(--vh) * 0.3); display: flex; gap: 0.22em; align-items: baseline; }
@@ -44,35 +44,44 @@
   .world .giant { position: absolute; inset: 0; margin: 0; text-transform: uppercase; font-weight: 900; }
   .L { position: absolute; left: var(--x); top: var(--y); font-size: calc(var(--vh) * var(--s)); line-height: 0.72; translate: -50% -50%; rotate: var(--r); }
   .L i { display: block; font-style: normal; }
-  .L.dot { color: var(--accent); }
-  .credit { font-weight: 500; }
-  .drift { position: absolute; left: -10%; top: 40%; width: calc(var(--vh) * 1.1); height: calc(var(--vh) * 1.1); border-radius: 50%; background: radial-gradient(closest-side, #d6cfe2, transparent); z-index: -1; }
-  .grain { position: absolute; inset: 0; opacity: 0.1; background-size: 256px 256px; mix-blend-mode: overlay; pointer-events: none; z-index: 9; }
+  .L.dot { color: var(--ink); }
+  .credit { font-family: "Fraunces", serif; font-weight: 500; font-size: calc(var(--vh) * 0.12); letter-spacing: -0.01em; }
+  .credit .caret { background: var(--accent); }
 </style>
+<script type="application/json" id="authoring">{"allow": ["text-breathing", "staging", "live-hold@1.6", "anticipation", "readable-hold"], "_why": {"text-breathing": "a kinetic quote is type for 10.0 s (100% of the film, reference films 84% or less): tried a beat of ground only and kept the words because the words are the film", "staging": "world less decodes five glyphs that move together at 1.53 s, the dot owning 26% of the motion: tried a longer stagger and kept 0.1 s per glyph because a decode lands left to right", "live-hold@1.6": "world less settles each glyph from a roll of random glyphs, 1015 px/s at 1.60 s: tried easing the roll and kept the steps because a decode is a lookup that snaps to its glyph", "anticipation": "the letters of MOVE appear on a hard cut at 6.4 s with 0% wind-up: tried a counter-move and kept none because nothing is on screen before the cut to wind up", "readable-hold": "worlds mean and make hold 0.8 s and 0.9 s after the last word settles, 0.4 s under the 1.2 s line: tried 2.2 s beats and kept 1.8 s because each pair stays on screen 1.8 s in all"}}</script>
 </head>
 <body>
-<div class="world light" data-world="say" style="--lx: 28%; --ly: 30%"><div class="center"><p class="typed" id="say">Say</p></div></div>
-<div class="world light" data-world="less" style="--lx: 70%; --ly: 62%"><div class="center"><h1 class="scr" id="less">less.</h1></div></div>
+<canvas id="ground" width="640" height="360" aria-hidden="true"></canvas>
+<div class="world light" data-world="say"><div class="center"><p class="typed" id="say">Say</p></div></div>
+<div class="world light" data-world="less"><div class="center"><h1 class="scr" id="less">less.</h1></div></div>
 <div class="world dark" data-world="mean"><div class="center"><h1 class="pair"><span class="m1">Mean</span><span class="m2">it.</span></h1></div></div>
-<div class="world light" data-world="make" style="--lx: 20%; --ly: 70%"><h1 class="k k1">Make</h1><h1 class="k k2">it</h1></div>
-<div class="world light" data-world="move" style="--lx: 50%; --ly: 45%"><h1 class="giant" id="giant">move.</h1></div>
-<div class="world light" data-world="credit" style="--lx: 75%; --ly: 30%"><i class="drift" aria-hidden="true"></i><div class="center"><p class="typed credit" id="credit">Northwind Type Studio</p></div></div>
-<div class="grain" aria-hidden="true"></div>
-<audio data-synth="tick" data-at="0.1"></audio>
-<audio data-synth="tap" data-at="1.3"></audio>
-<audio data-synth="tap" data-at="2.6"></audio>
-<audio data-synth="tap" data-at="3.7"></audio>
-<audio data-synth="sub-thump" data-at="4.6"></audio>
-<audio data-synth="tick" data-at="6.5"></audio>
+<div class="world light" data-world="make"><h1 class="k k1">Make</h1><h1 class="k k2">it</h1></div>
+<div class="world field" data-world="move"><h1 class="giant" id="giant">move.</h1></div>
+<div class="world light" data-world="credit"><div class="center"><p class="typed credit" id="credit">Northwind Type Studio</p></div></div>
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="0.05" data-gain="-10"></audio>
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="0.19" data-gain="-12"></audio>
+<audio src="assets/sfx/soft-ui-button-click-aa763a.mp3" data-at="1.72" data-gain="-8"></audio>
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="2.72" data-gain="-14"></audio>
+<audio src="assets/sfx/pop-5-6ff2d0.mp3" data-at="2.82" data-gain="-8"></audio>
+<audio src="assets/sfx/pop-5-6ff2d0.mp3" data-at="3.04" data-gain="-10"></audio>
+<audio src="assets/sfx/soft-ui-button-click-aa763a.mp3" data-at="4.6" data-gain="-8"></audio>
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="6.25" data-gain="-10"></audio>
+<audio src="assets/sfx/bass-swell-fade-wav-b29301.mp3" data-at="6.4" data-gain="-8"></audio>
+<audio src="assets/sfx/pop-5-6ff2d0.mp3" data-at="6.76" data-gain="-8"></audio>
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="8.1" data-gain="-12"></audio>
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="9.0" data-gain="-14"></audio>
 <script type="module">
-import { EASE, easeFn } from '../../core/motion/presets.js';
-import { rng } from '../../core/motion/springs.js';
+import '../../core/engine/page-api.js';
+import { EASE } from '../../core/motion/presets.js';
+import { springLinear, springDuration } from '../../core/motion/springs.js';
+import { meshGradient, grain, sheen, hash01 } from '../../core/surfaces/material.js';
 await document.fonts.load('800 1em "Archivo"');
 await document.fonts.load('900 1em "Archivo"');
-await document.fonts.load('500 1em "Archivo"');
+await document.fonts.load('500 1em "Fraunces"');
 const root = document.documentElement;
 const beat = (n) => parseFloat(getComputedStyle(root).getPropertyValue('--beat-' + n));
 const B = [1, 2, 3, 4, 5, 6].map(beat);
+const DUR = 10;
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -84,8 +93,17 @@ worlds.forEach((w, i) => {
   if (i + 1 < worlds.length) cutTo(w, 'hidden', B[i + 1], 'forwards');
 });
 
+// the camera: each world drifts in or out slowly over its whole time on screen
+worlds.forEach((w, i) => {
+  if (i === 4) return;
+  const end = i + 1 < worlds.length ? B[i + 1] : DUR;
+  const push = i % 2 === 0;
+  const frames = i === 5 ? [{ translate: '0 1.2vh' }, { translate: '0 0' }] : [{ scale: push ? 1 : 1.05 }, { scale: push ? 1.05 : 1 }];
+  w.animate(frames, { delay: B[i] * 1000, duration: (end - B[i]) * 1000, easing: EASE.glide, fill: 'both' });
+});
+
 // a typed line: [start s, seconds per letter]; the caret stands after the last letter typed, then blinks
-const typers = [[$('#say'), 0.1, 0.1], [$('#credit'), B[5] + 0.1, 0.03]].map(([el, at, step]) => {
+const typers = [[$('#say'), 0.05, 0.07], [$('#credit'), B[5] + 0.1, 0.065]].map(([el, at, step]) => {
   const text = el.textContent;
   el.textContent = '';
   const letters = [...text].map((ch) => { const s = document.createElement('span'); s.textContent = ch; el.appendChild(s); return s; });
@@ -107,7 +125,7 @@ const scr = $('#less');
 const word = scr.textContent;
 scr.textContent = '';
 const SET = 'ilrtfj1!:;|';
-const SETTLE = [1.46, 1.54, 1.62, 1.7, 1.8];   // when each glyph lands, in seconds
+const SETTLE = [0.24, 0.34, 0.44, 0.54, 0.66].map((d) => B[1] + d);   // when each glyph lands, in seconds
 const spans = [...word].map((ch) => { const s = document.createElement('span'); s.textContent = ch; scr.appendChild(s); return s; });
 spans.forEach((s) => { s.style.width = s.getBoundingClientRect().width + 'px'; });
 const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -116,31 +134,55 @@ const decode = (t) => spans.forEach((s, i) => {
   const f = Math.floor(t * 20);
   s.textContent = rolling ? SET[Math.floor(hash(i * 97 + f) * SET.length)] : word[i];
   s.style.color = rolling ? 'var(--accent)' : '';
-  const k = clamp((t - SETTLE[i]) / 0.2, 0, 1);
-  s.style.translate = rolling ? `0 ${((hash(i * 31 + f) - 0.5) * 0.12).toFixed(3)}em` : '0 0';
-  s.style.scale = String(1 + 0.08 * (1 - k) ** 2);
+  const k = clamp((t - SETTLE[i]) / 0.3, 0, 1);
+  s.style.translate = rolling ? '0 0.05em' : `0 ${(0.05 * (1 - k) ** 2).toFixed(3)}em`;
+  s.style.scale = String(1 + 0.1 * (1 - k) ** 2);
 });
 
-vawe.onFrame((t) => { typers.forEach((u) => u(t)); decode(t); });
+// the ground: a mesh and grain as a pure function of t; every world has its own palette and the cut changes it with the world
+const cv = $('#ground');
+const PALETTE = [
+  ['#f6ece0', '#e7d5f5', '#ffd9c7', '#fff7ec'],
+  ['#efe3f7', '#d8e4ff', '#ffe1d2', '#f9f2ee'],
+  ['#120b1e', '#2a1050', '#07050c', '#3d1236'],
+  ['#fbeede', '#f3d4e6', '#d9e3ff', '#fff6e8'],
+  ['#ff4a2e', '#ff8a2b', '#d6195a', '#ffb347'],
+  ['#f6ece0', '#e7d5f5', '#ffd9c7', '#fff7ec'],
+];
+const worldAt = (t) => B.filter((b) => t >= b + 0.002).length - 1;
+const SHEEN_AT = B[5] + 0.5, SHEEN_MS = 1300;
+const sweepZero = (1.6 - hash01(1, 3)) / 0.22, sweepSpan = 1.6 / 0.22;
+const paint = (t) => {
+  const w = clamp(worldAt(t), 0, 5);
+  cv.style.filter = w === 2 ? 'brightness(0.5) contrast(1.3)' : '';
+  meshGradient(cv, t, { colors: PALETTE[w], seed: w, speed: w === 4 ? 1.8 : 0.7 });
+  const p = (t - SHEEN_AT) / (SHEEN_MS / 1000);
+  if (w === 5 && p > 0 && p < 1) sheen(cv, sweepZero + p * sweepSpan, { angle: 18, softness: 0.14, strength: 0.28 });
+  grain(cv, t, { amount: 0.05 });
+};
+vawe.onFrame((t) => { typers.forEach((u) => u(t)); decode(t); if (!vawe.layoutSeek) paint(t); });
+paint(0);
 
-// "Mean it." slams in on the dark ground, one word then the other
+// "Mean it." slams in on the dark ground, one word then the other: the travel first, the scale settling after it as its own move
 const pop = (el, at, from, ease, { first = false, to = '0deg', until } = {}) => {
-  const frames = first ? [{ ...from }, { scale: 1, rotate: to, translate: '0 0' }] : [{ ...from, opacity: 0 }, { opacity: 1, offset: 0.2 }, { scale: 1, rotate: to, translate: '0 0', opacity: 1 }];
-  el.animate(frames, { delay: at * 1000, duration: 480, easing: ease, fill: 'both' });
-  el.animate([{ scale: 1 }, { scale: 1.05 }], { delay: (at + 0.48) * 1000, duration: (until - at - 0.48) * 1000, easing: EASE.glide, fill: 'both' });
+  const frames = first ? [{ rotate: from.rotate || '0deg', translate: from.translate || '0 0' }, { rotate: to, translate: '0 0' }] : [{ ...from, opacity: 0 }, { opacity: 1, offset: 0.2 }, { rotate: to, translate: '0 0', opacity: 1 }];
+  el.animate(frames.map((f) => { const { scale, ...rest } = f; return rest; }), { delay: at * 1000, duration: 480, easing: ease, fill: 'both' });
+  el.animate([{ scale: from.scale || 1, filter: 'blur(0.8vh)' }, { scale: 0.97, filter: 'blur(0)', offset: 0.55 }, { scale: 1, filter: 'blur(0)' }], { delay: at * 1000, duration: 720, easing: ease, fill: 'both' });
+  el.animate([{ scale: 1 }, { scale: 1.05 }], { delay: (at + 0.72) * 1000, duration: (until - at - 0.72) * 1000, easing: EASE.glide, fill: 'both' });
 };
 pop($('.m1'), B[2], { scale: 1.6, translate: '0 0' }, EASE.land, { first: true, until: B[3] });
-pop($('.m2'), B[2] + 0.4, { scale: 1, rotate: '-9deg', translate: '0 -0.5em' }, EASE.land, { until: B[3] });
+pop($('.m2'), B[2] + 0.2, { scale: 1, rotate: '-9deg', translate: '0 -0.5em' }, EASE.land, { until: B[3] });
 
 // "Make it" tilts in from two sides and keeps its tilt
 pop($('.k1'), B[3], { scale: 1, rotate: '-10deg', translate: '-0.7em 0' }, EASE.land, { first: true, to: '-3deg', until: B[4] });
-pop($('.k2'), B[3] + 0.35, { scale: 1, rotate: '8deg', translate: '0 0.9em' }, EASE.land, { to: '3deg', until: B[4] });
+pop($('.k2'), B[3] + 0.3, { scale: 1, rotate: '8deg', translate: '0 0.9em' }, EASE.land, { to: '3deg', until: B[4] });
 
-// the last word: one letter per glyph, [x, y, size in frame heights, rotation], each lands big and tilted, then drifts
+// the last word: one letter per glyph, [x, y, size in frame heights, rotation], each drops in big and tilted on the colour field, then drifts
 const giant = $('#giant');
 const gtext = giant.textContent;
 giant.textContent = '';
 const PLACE = [['23%', '30%', 0.5, -9], ['68%', '29%', 0.5, 7], ['22%', '76%', 0.52, 8], ['53%', '77%', 0.52, -6], ['82%', '78%', 0.5, 0]];
+const SK = 170, SD = 13;
 [...gtext].forEach((ch, i) => {
   const [x, y, s, r] = PLACE[i];
   const L = document.createElement('span');
@@ -152,20 +194,11 @@ const PLACE = [['23%', '30%', 0.5, -9], ['68%', '29%', 0.5, 7], ['22%', '76%', 0
   giant.appendChild(L);
   const dir = i % 2 ? 1 : -1;
   const at = B[4] * 1000 + i * 80;
-  L.animate([{ scale: 1.1, rotate: `${r + dir * 14}deg`, opacity: 0 }, { opacity: 1, offset: 0.01 }, { scale: 1, rotate: `${r}deg`, opacity: 1 }], { delay: at, duration: 520, easing: ch === '.' ? EASE.pop : EASE.land, fill: 'both' });
-  g.animate([{ rotate: '0deg', scale: 1 }, { rotate: `${-dir * 5}deg`, scale: 1.06 }], { delay: at + 520, duration: (B[5] - B[4]) * 1000 - 520, easing: EASE.glide, fill: 'both' });
+  L.animate([{ rotate: `${r + dir * 16}deg`, opacity: 0 }, { opacity: 1, offset: 0.01 }, { rotate: `${r}deg`, opacity: 1 }], { delay: at, duration: 520, easing: ch === '.' ? EASE.pop : EASE.land, fill: 'both' });
+  L.animate([{ scale: 1.18 }, { scale: 0.97, offset: 0.55 }, { scale: 1 }], { delay: at + 60, duration: 760, easing: EASE.land, fill: 'both' });
+  g.animate([{ translate: `0 ${dir * -0.9}em`, filter: 'blur(1.2vh)' }, { translate: '0 0', filter: 'blur(0)' }], { delay: at, duration: springDuration(SK, SD) * 1000, easing: springLinear(SK, SD), fill: 'both' });
+  g.animate([{ rotate: '0deg', scale: 1 }, { rotate: `${-dir * 5}deg`, scale: 1.06 }], { delay: at + 760, duration: (B[5] - B[4]) * 1000 - 760, easing: EASE.glide, fill: 'both' });
 });
-
-// the credit holds while a soft shade crosses the ground
-$('.drift').animate([{ translate: '0 0' }, { translate: 'calc(var(--vw) * 0.75) calc(var(--vh) * -0.3)' }], { delay: B[5] * 1000, duration: (8 - B[5]) * 1000, easing: EASE.glide, fill: 'both' });
-
-// seeded grain at 1:1 pixels so the gradients do not band
-const tile = document.createElement('canvas');
-tile.width = tile.height = 256;
-const g2 = tile.getContext('2d'), img = g2.createImageData(256, 256), rand = rng(5);
-for (let i = 0; i < img.data.length; i += 4) { const v = rand() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
-g2.putImageData(img, 0, 0);
-$('.grain').style.backgroundImage = `url(${tile.toDataURL()})`;
 </script>
 </body>
 </html>

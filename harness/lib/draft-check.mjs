@@ -66,15 +66,30 @@ export function layoutTimes(samples, { dur, from = 0 }) {
 
 const keyOf = (text) => text.replace(/\s+/g, ' ').trim().slice(0, 40);
 
+// The size a run sustains: the largest of the smallest caps over any window of holdSec (two samples at least), with the time of that window's smallest sample.
+// A text that grows into view or sits under a camera push is judged by the size it holds, not by the frame it starts at.
+function heldCap(run, step, rules) {
+  const win = Math.min(run.caps.length, Math.max(2, Math.ceil(rules.holdSec / step - 1e-9)));
+  let best = null;
+  for (let i = 0; i + win <= run.caps.length; i++) {
+    const window = run.caps.slice(i, i + win);
+    const low = Math.min(...window.map((c) => c.cap));
+    if (!best || low > best.cap) best = window.find((c) => c.cap === low);
+  }
+  return best;
+}
+
 function keep(kept, run, step, rules) {
   if (run.n * step < rules.holdSec - 1e-9) return;
+  const held = heldCap(run, step, rules);
+  const done = { ...run, cap: held.cap, t: held.t };
   const old = kept.get(run.key);
-  if (!old || run.cap < old.cap) kept.set(run.key, run);
+  if (!old || done.cap < old.cap) kept.set(run.key, done);
 }
 
 /**
- * Text lines that stay on screen at least `holdSec`, each with its smallest cap height (share of the frame
- * height) and the sample time of that. `samples` is [{ t, lines: [{ text, fontPx }] }] in time order, `step`
+ * Text lines that stay on screen at least `holdSec`, each with the cap height (share of the frame height) it sustains
+ * for holdSec at best and the sample time of that. `samples` is [{ t, lines: [{ text, fontPx }] }] in time order, `step`
  * the seconds between samples, `frameH` the frame height in the same px as fontPx. One entry per text.
  */
 export function heldTextRuns(samples, { step, frameH }, rules = RULES) {
@@ -86,10 +101,10 @@ export function heldTextRuns(samples, { step, frameH }, rules = RULES) {
       const key = keyOf(l.text);
       if (!key) continue;
       const cap = (rules.capOfFont * l.fontPx) / frameH;
-      const run = open.get(key) || { key, n: 0, t: s.t, cap, first: s.t, chrome: Boolean(l.chrome), ui: Boolean(l.ui) };
-      if (!seen.has(key)) { run.n += 1; run.last = s.t; }
+      const run = open.get(key) || { key, n: 0, caps: [], first: s.t, chrome: Boolean(l.chrome), ui: Boolean(l.ui) };
+      if (!seen.has(key)) { run.n += 1; run.last = s.t; run.caps.push({ t: s.t, cap }); }
+      else if (cap < run.caps.at(-1).cap) run.caps[run.caps.length - 1] = { t: s.t, cap };
       seen.add(key);
-      if (cap < run.cap) { run.cap = cap; run.t = s.t; }
       open.set(key, run);
     }
     for (const [key, run] of open) {

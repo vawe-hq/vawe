@@ -12,7 +12,22 @@ const overlapShare = ([ax, ay, aw, ah], [bx, by, bw, bh]) => {
   return w > 0 && h > 0 && smaller > 0 ? (w * h) / smaller : 0;
 };
 
-const rectsOf = (l) => (l.rects?.length ? l.rects : [l.box]);
+// A tilted line's box is the frame round its turned box, so it reaches into the line beside it where no ink is. This is its upright box, round the same centre, or null past MAX_TILT.
+const MAX_TILT = Math.PI / 4;
+const upright = ({ angle, ink }, fontPx, [x, y, w, h]) => {
+  const [c, s] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))];
+  const h0 = ink.line * fontPx;
+  const w0 = (w - h0 * s) / c;
+  return Math.abs(angle) <= MAX_TILT && w0 > 0 ? [x + (w - w0) / 2, y + (h - h0) / 2, w0, h0] : null;
+};
+// A rect cut to the ink of capitals (cap top to baseline): the text box also holds the font's leading, which paints nothing.
+const trim = (ink, fontPx, [x, y, w, h]) => [x, y + ink.top * fontPx, w, Math.max(0, h - (ink.top + ink.bottom) * fontPx)];
+const inkRect = (l, rect) => {
+  if (l.ink) return trim(l.ink, l.fontPx, rect);
+  const up = l.tilted && upright(l.tilted, l.fontPx, rect);
+  return up ? trim(l.tilted.ink, l.fontPx, up) : rect;
+};
+const rectsOf = (l) => (l.rects?.length ? l.rects : [l.box]).map((r) => inkRect(l, r));
 const overlaps = (a, b) => rectsOf(a).some((ra) => rectsOf(b).some((rb) => overlapShare(ra, rb) >= OVERLAP_SHARE));
 const sameLine = (a, b) => a.text === b.text && a.block === b.block;
 const travelled = (a, b) => Math.hypot(a.box[0] + a.box[2] / 2 - b.box[0] - b.box[2] / 2, a.box[1] + a.box[3] / 2 - b.box[1] - b.box[3] / 2);

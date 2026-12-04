@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { studyOf, studyCss } from '../../harness/lib/ref-study.mjs';
+import { studyOf, studyCss, keepSwapRows } from '../../harness/lib/ref-study.mjs';
 
 const spec = {
   media: { width: 1920, height: 1080 }, fps: 30, duration: 4,
@@ -29,7 +29,7 @@ test('an unmeasured value is an omitted key, never a default', () => {
 
 test('light appears only when the measure carries it', () => {
   assert.equal('light' in studyOf(spec, 'a'), false);
-  assert.deepEqual(studyOf({ ...spec, light: { direction: 'top-left', softness: 0.4 } }, 'a').light, { direction: 'top-left', softness: 0.4 });
+  assert.deepEqual(studyOf({ ...spec, light: { direction: { x: -0.6, y: -0.8 }, softness: 0.4 } }, 'a').light, { direction: { x: -0.6, y: -0.8 }, softness: 0.4 });
 });
 
 test('study css is valid custom properties', () => {
@@ -39,4 +39,25 @@ test('study css is valid custom properties', () => {
   assert.match(css, /--study-palette-1: #101010;/);
   assert.match(css, /--study-shot-2: 1\.5;/);
   assert.match(css, /--study-key-duration: 0\.45s;/);
+});
+
+test('study css carries the light as three properties', () => {
+  const css = studyCss(studyOf({ ...spec, light: { direction: { x: -0.6, y: -0.8 }, softness: 0.4 } }, 'a'));
+  assert.match(css, /--study-light-x: -0\.6;/);
+  assert.match(css, /--study-light-y: -0\.8;/);
+  assert.match(css, /--study-light-softness: 0\.4;/);
+});
+
+test('keep and swap rows exist only for measured keys, swap cell blank', () => {
+  const rows = keepSwapRows(studyOf({ ...spec, light: { direction: { x: -0.6, y: -0.8 }, softness: 0.4 } }, 'a'));
+  assert.deepEqual(rows.map((r) => r[0]), ['shots', 'palette', 'key move', 'light']);
+  assert.match(rows[0][1], /^KEEP 2 shots, median 2\.5 s each, 4 s in all$/);
+  assert.match(rows[3][1], /top-left/);
+  assert.ok(rows.every((r) => r[2] === ''));
+});
+
+test('an omitted key leaves no row', () => {
+  const rows = keepSwapRows(studyOf({ media: { width: 1000, height: 700 }, fps: 24, duration: 2, shots: [{ t0: 0, t1: 2, palette: [], elements: [] }] }, 'x'));
+  assert.deepEqual(rows.map((r) => r[0]), ['shots']);
+  assert.deepEqual(keepSwapRows({}), []);
 });
