@@ -156,7 +156,7 @@ export const VERBS = [
     flags: [
       { name: 'vs', type: 'string', help: 'a second film (same kinds as <film>), usually the reference: both are read, with a delta per measure, one advice line per delta and paired images of the same moment' },
       { name: 'at', type: 'string', help: 'a moment, or a comma list of them (1.2,3.4): adds its native frame, a strip, an onion and an edge zoom (with --vs, the same moment of both)' },
-      { name: 'at-b', type: 'string', help: 'with --vs and --at: the second of the second film' },
+      { name: 'at-b', type: 'string', help: 'with --vs and --at: the second of the second film; one second for every --at moment, or one for each' },
       { name: 'from', type: 'string', help: 'start second: shots before it are left out of the report and the images' },
       { name: 'to', type: 'string', help: 'end second: shots after it are left out of the report and the images' },
       { name: 'draft', type: 'path', help: 'for a page: read this mp4 as its draft instead of out/<name>-draft.mp4', kind: 'file' },

@@ -12,7 +12,7 @@ const RELATIVE = [0.2, 0.5, 0.8];
 
 /** The moments to pair: each `--at` second (b at the matching `--at-b` second or the same one), else the first flash of each and three relative positions. */
 export function pairMoments(a, b, opts) {
-  if (opts.at != null) return opts.at.map((t, i) => ({ label: `at ${t} s`, ta: t, tb: opts.atB?.[i] ?? t }));
+  if (opts.at != null) return opts.at.map((t, i) => ({ label: `at ${t} s`, ta: t, tb: opts.atB?.length === 1 ? opts.atB[0] : (opts.atB?.[i] ?? t) }));
   const out = [];
   const fa = a.look.flashes[0], fb = b.look.flashes[0];
   if (fa && fb) out.push({ label: 'first flash peak', ta: fa.peakAt, tb: fb.peakAt });

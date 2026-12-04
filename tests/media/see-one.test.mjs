@@ -117,6 +117,9 @@ test('see --at takes one second or a comma list', () => {
   assert.equal(seeProblem({ at: '1.2' }), null);
   assert.match(seeProblem({ at: '1.2,x' }), /--at/);
   assert.match(seeProblem({ at: '1,,2' }), /--at/);
+  assert.equal(seeProblem({ at: '1,2', atB: '5', vs: 'x' }), null);
+  assert.equal(seeProblem({ at: '1,2', atB: '5,6', vs: 'x' }), null);
+  assert.match(seeProblem({ at: '1,2,3', atB: '5,6', vs: 'x' }), /--at-b has 2 seconds but --at has 3/);
   assert.deepEqual(parseAtList('1.2,3.4'), [1.2, 3.4]);
   assert.deepEqual(parseAtList('2'), [2]);
 });
@@ -124,7 +127,7 @@ test('see --at takes one second or a comma list', () => {
 test('pairMoments pairs each --at second with its --at-b second or itself', () => {
   const m = { look: { flashes: [] }, media: { duration: 10 } };
   assert.deepEqual(pairMoments(m, m, { at: [1.2, 3.4] }).map((p) => [p.ta, p.tb]), [[1.2, 1.2], [3.4, 3.4]]);
-  assert.deepEqual(pairMoments(m, m, { at: [1.2, 3.4], atB: [2] }).map((p) => [p.ta, p.tb]), [[1.2, 2], [3.4, 3.4]]);
+  assert.deepEqual(pairMoments(m, m, { at: [1.2, 3.4], atB: [2] }).map((p) => [p.ta, p.tb]), [[1.2, 2], [3.4, 2]]);
 });
 
 const side = (over = {}) => ({
