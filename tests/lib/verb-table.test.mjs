@@ -166,9 +166,9 @@ test('bin/vawe ship --status exits 2 with the wait command, and logs a usage err
   assert.match(run.stdout, /vawe: ship FAILED/);
 });
 
-test('mcp and agent are served verbs: known to the doc-refs gate and listed in --help --all only', async () => {
+test('batch, mcp and agent are served verbs: known to the doc-refs gate and listed in --help --all only', async () => {
   const { SERVED_VERBS } = await import('../../harness/cli/verbs.mjs');
-  assert.deepEqual(SERVED_VERBS.map((v) => v.name), ['mcp', 'agent']);
+  assert.deepEqual(SERVED_VERBS.map((v) => v.name), ['batch', 'mcp', 'agent']);
   const all = topHelp(VERBS, { all: true, served: SERVED_VERBS });
   for (const v of SERVED_VERBS) {
     assert.match(all, new RegExp(`^  ${v.name}\\s`, 'm'), `${v.name} in the full help`);

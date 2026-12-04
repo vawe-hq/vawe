@@ -5,6 +5,7 @@ import path from 'node:path';
 import { UsageError } from './parse.mjs';
 import { opt, pageName, PAGE, ASPECT, ASPECT_FLAG, PARAM, DATA, JSON_FLAG } from './helpers.mjs';
 import { FRAME } from './frame.mjs';
+import { BATCH_VERB } from './batch.mjs';
 import { causeOf } from '../lib/verb-log.mjs';
 
 import { atProblem } from '../media/see/at-problem.mjs';
@@ -384,6 +385,7 @@ export const VERBS = [
 
 /** Verbs bin/vawe runs itself before it reads the table: they start a long-lived program and take their own argv, so they have no build step. */
 export const SERVED_VERBS = [
+  BATCH_VERB,
   { tier: 'served', name: 'mcp', summary: 'serve the film tools to an MCP client over stdio', positional: [], flags: [], raw: true, example: 'vawe mcp' },
   { tier: 'served', name: 'agent', summary: 'chat with a pi SDK session that has only the film tools and read; needs ANTHROPIC_API_KEY', positional: [], flags: [], raw: true, example: 'vawe agent --model claude-sonnet-5-5 "<the ask>"' },
 ];
