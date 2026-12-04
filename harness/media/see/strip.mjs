@@ -6,6 +6,7 @@ import { runShot } from './compare.mjs';
 import { cutHolds, energyLines, holdLine, holdsSummary, motionLines, motionRead, spreadIndexes, stripFpsProblem, stripWindow, transitionLine, windowNote } from './strip-math.mjs';
 import { resolveInput } from './input.mjs';
 import { numbered, outTarget } from '../../lib/out-target.mjs';
+import { printPops } from './pops.mjs';
 
 /** The seconds of the cuts of a page or mp4, for `vawe frame --vs --at cuts`. */
 export async function cutSeconds(input) {
@@ -57,4 +58,5 @@ export async function runStrip(input, opts) {
     if (change) console.log(`  ${change}`);
   }
   console.log(`\n${holdsSummary(holds).join('\n')}`);
+  if (found.page) await printPops(found, { dur, fps: sourceFps, cuts, outRoot });
 }

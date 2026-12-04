@@ -94,6 +94,13 @@ document.documentElement.style.setProperty('--ease-land', EASE.land); // CSS: an
 `SPRINGS.snappy` for leading edges, `heavy` for big type and logos, `playful` only when the brief
 asks for overshoot. Full reference: `core/motion/README.md`.
 
+| Timing default | Seconds | Use |
+|---|---|---|
+| entrance of a part or label | 0.3 to 0.6 (a title 0.5 to 0.8) | `enter()`, `EASE.land` |
+| exit | 0.2 to 0.3, always shorter than its entrance | `leave()`, `EASE.launch` |
+| stagger | 0.03 to 0.08 a row (0.08 to 0.12 for a calm list) | `stagger()` |
+| spring, snappy / gentle / bouncy | k/d 300/26, 150/18, 220/12 | `SPRINGS.snappy` (400/32), `SPRINGS.default` (170/26), `SPRINGS.playful` (220/12, only when the brief asks) |
+
 ## Before the first draft
 
 1. Pick the film type in `guides/ROUTING.md`; `bin/vawe new <name> --from prompts/<t>.md`. Write the beat table (`prompts/beat-sheet.md`): time, message, the one thing that moves, the cue.

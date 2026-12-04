@@ -38,7 +38,7 @@ export async function trackBoxes(times, scope) {
     return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : cls}${text ? ` "${text}"` : ''}`;
   };
   return {
-    times, tracks, labels: els.map(label), parent: els.map(parentOf),
+    times, tracks, labels: els.map(label), parent: els.map(parentOf), world: els.map((el) => el.hasAttribute('data-world')),
     area: innerWidth * innerHeight, width: innerWidth, height: innerHeight,
     canvas: document.querySelectorAll('canvas').length,
     matched: found ? found.map((el) => (el ? els.indexOf(el) : -1)) : undefined,

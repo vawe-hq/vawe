@@ -48,7 +48,7 @@ Read each doc named in a row before its stage (a `skills/<name>/SKILL.md` needs 
 | 4 | states | `bin/vawe frame <page> --world all`: one key frame per world |
 | 5 | ideas, board | fill "Ideas" and "Board" in `brief.md`, then `bin/vawe frame <page> --board` (`vawe-transitions`) |
 | 6 | draft | `bin/vawe dev <page>` (half size, 30 fps, with sound; `--silent` for picture only) |
-| 7 | motion pass | `bin/vawe frame <page> --cuts`, then one "Motion pass" row per cut |
+| 7 | motion pass | `bin/vawe frame <page> --cuts` (it lists pops too), then one "Motion pass" row per cut |
 | 8 | critique | `bin/vawe critique <page> --fresh` (a separate critic session; `vawe-critique`) |
 | 9 | fix | `bin/vawe dev <page> --from s --to s`: only the seconds the critique named |
 | 10 | final | `bin/vawe critique <page> --fresh` (its own session), then the person's OK (`/vawe-approve`); then `bin/vawe ship <page>` and `bin/vawe wait <page>`; `ship` refuses without both |
