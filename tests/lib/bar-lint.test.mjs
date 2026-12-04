@@ -272,7 +272,7 @@ test('anticipation: the spectacle move needs a counter-move or a dip; a straight
   assert.match(anticipation(straight.runs, 5, [0, 10])[0].what, /no element moves within 0\.75 s of the spectacle second 5 s/, 'a spectacle second with no move is named, not passed');
 });
 
-test('anticipation: a swarm of unlabelled identical movers is ambient, so the hero is the one move that carries the beat', () => {
+test('anticipation: a swarm of thin identical movers is ambient, so the hero is the one move that carries the beat', () => {
   const streak = (y) => at([0, 100, 250, 450, 700, 1000, 1000, 1000, 1000, 1000, 1000], { y, w: 300, h: 8 });
   const heroTrack = at([100, 97, 95, 100, 120, 150, 180, 200, 200, 200, 200], { y: 600 });
   const f = frame([streak(100), streak(200), streak(300), heroTrack]);
@@ -282,6 +282,22 @@ test('anticipation: a swarm of unlabelled identical movers is ambient, so the he
   assert.equal(anticipation(boxMotion(lone).runs, 0.1, boxMotion(lone).span).length, 1, 'with no other mover the swarm is all there is');
   const letters = { ...f, labels: ['span "a"', 'span "b"', 'span "c"', 'div.edge'] };
   assert.equal(anticipation(boxMotion(letters).runs, 0.1, boxMotion(letters).span).length, 1, 'lettered movers are content, not ambient');
+});
+
+test('anticipation: bars and tiles that share a label are content, and one hero moving in three bursts is not a swarm', () => {
+  const tile = (y) => at([0, 100, 250, 450, 700, 1000, 1000, 1000, 1000, 1000, 1000], { y, w: 120, h: 120 });
+  const bar = (y) => at([0, 100, 250, 450, 700, 1000, 1000, 1000, 1000, 1000, 1000], { y, w: 300, h: 30 });
+  const counter = at([100, 97, 95, 100, 120, 150, 180, 200, 200, 200, 200], { y: 600 });
+  for (const make of [tile, bar]) {
+    const f = frame([make(100), make(250), make(400), counter]);
+    const labelled = { ...f, labels: ['div.card', 'div.card', 'div.card', 'div.edge'] };
+    assert.equal(anticipation(boxMotion(labelled).runs, 0.1, boxMotion(labelled).span).length, 1, 'the strongest card is the hero and has no wind-up');
+  }
+  const bursts = at([0, 100, 250, 250, 250, 250, 450, 700, 700, 700, 700, 1000, 1300, 1300], { y: 200, w: 300, h: 8 });
+  const one = { ...frame([bursts, counter]), labels: ['i.streak', 'div.edge'] };
+  const runs = boxMotion(one).runs.filter((r) => r.label === 'i.streak');
+  assert.ok(runs.length >= 3, `bursts ${runs.length}`);
+  assert.equal(anticipation(boxMotion(one).runs, 0.1, boxMotion(one).span).length, 1, 'one element in bursts is one mover');
 });
 
 test('anticipation: a dip that every mover shares winds up nothing; the hero alone dipping passes', () => {
