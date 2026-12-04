@@ -9,12 +9,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
 import { StdioClient } from '../mcp/stdio-client.mjs';
 import { validate, PROTOCOL_VERSIONS } from '../../harness/mcp/stdio-server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-mcp-stdio-'));
-const SDK_TOOLS = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/mcp-tools-list.json'), 'utf8')).tools.map(({ execution, ...tool }) => tool);
+const SDK_TOOLS = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/mcp-tools-list.json'), 'utf8')).tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
 let client;
 
 before(() => {
@@ -111,6 +112,9 @@ test('a message that is not a JSON-RPC request is -32600', async () => {
     client.sendRaw(line);
     assert.equal((await reply).error.code, -32600, line);
   }
+  const nullId = client.responseTo(null);
+  client.sendRaw('{"jsonrpc":"2.0","id":null,"method":"ping"}');
+  assert.equal((await nullId).error.code, -32600);
   const reply = client.responseTo(7);
   client.sendRaw('{"jsonrpc":"2.0","id":7,"method":5}');
   assert.equal((await reply).error.code, -32600);
@@ -127,4 +131,15 @@ test('validate covers the schema keywords the tools use', () => {
   assert.equal(validate({ a: 'xy', d: {} }, schema), 'arguments.d: expected array');
   assert.equal(validate({ a: 'xy', d: [NaN] }, schema), 'arguments.d[0]: expected number');
   assert.equal(validate(null, schema), 'arguments: expected object');
+});
+
+test('closing stdin mid-call exits the server and runs its exit handlers', async () => {
+  const child = spawn(process.execPath, [path.join(ROOT, 'tests/mcp/eof-fixture.mjs')], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] });
+  const pid = new Promise((resolve) => child.stderr.once('data', (d) => resolve(Number(String(d).trim()))));
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'vawe_ui_skills', arguments: { action: 'start' } } })}\n`);
+  const sleeper = await pid;
+  const exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)));
+  child.stdin.end();
+  assert.equal(await Promise.race([exited, new Promise((r) => setTimeout(() => r('hung'), 5000))]), 0);
+  assert.throws(() => process.kill(sleeper, 0), { code: 'ESRCH' });
 });

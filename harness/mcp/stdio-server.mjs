@@ -90,8 +90,8 @@ export class StdioMcpServer {
   async handle(message) {
     if (!isObject(message) || message.jsonrpc !== '2.0') return rpcError(null, INVALID_REQUEST, 'not a JSON-RPC 2.0 message');
     const { id, method, params } = message;
-    const isRequest = id !== undefined && id !== null;
-    if (typeof method !== 'string') return isRequest && ('result' in message || 'error' in message) ? undefined : rpcError(isRequest ? id : null, INVALID_REQUEST, 'method must be a string');
+    const isRequest = 'id' in message;
+    if (typeof method !== 'string') return isRequest && ('result' in message || 'error' in message) ? undefined : rpcError(typeof id === 'string' || typeof id === 'number' ? id : null, INVALID_REQUEST, 'method must be a string');
     if (!isRequest) return undefined;
     if (typeof id !== 'string' && typeof id !== 'number') return rpcError(null, INVALID_REQUEST, 'id must be a string or a number');
     if (params !== undefined && !isObject(params)) return rpcError(id, INVALID_PARAMS, 'params must be an object');
@@ -121,9 +121,8 @@ export class StdioMcpServer {
     return result ? rpcResult(id, result) : rpcError(id, INVALID_PARAMS, `unknown tool: ${params.name}`);
   }
 
-  /** Reads one JSON-RPC message per line from `input` and writes each response as one line to `output`. Resolves when `input` ends and every reply is written. */
+  /** Reads one JSON-RPC message per line from `input` and writes each response as one line to `output`. Resolves when `input` ends; a reply still in flight is dropped. */
   async serve({ input = process.stdin, output = process.stdout } = {}) {
-    const pending = new Set();
     const send = (message) => output.write(`${JSON.stringify(message)}\n`);
     const onLine = async (line) => {
       if (!line.trim()) return;
@@ -142,10 +141,6 @@ export class StdioMcpServer {
         send(rpcError(message?.id ?? null, INTERNAL_ERROR, 'internal error'));
       }
     };
-    for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) {
-      const task = onLine(line).finally(() => pending.delete(task));
-      pending.add(task);
-    }
-    await Promise.all(pending);
+    for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) onLine(line);
   }
 }

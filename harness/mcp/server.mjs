@@ -339,6 +339,7 @@ export function createServer({ work = WORK, runUiSkills = spawnUiSkills } = {}) 
 export async function serve(options) {
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => process.exit(0));
   await createServer(options).serve();
+  process.exit(0);
 }
 
 if (isMain(import.meta.url)) await serve();
