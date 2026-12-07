@@ -18,7 +18,7 @@ technique, not motion design, and is not part of vawe. Sampling a photo into a d
 
 Each move is one markdown file with a 10 to 40 line snippet and a 1 s clip next to it. Choose from
 the clip, not the name. Copy the snippet into the page; the numbers are the ones that read well.
-Every curve is an `EASE` name (`EASE.land` for an entrance, `EASE.launch` for an exit, `EASE.pop` for an overshoot, ... from `core/motion/presets.js`, table in `core/motion/README.md`), never a hand-fitted
+Every curve is an `EASE` name (`EASE.land` for an entrance, `EASE.launch` for an exit, `EASE.pop` for an overshoot, ... from `core/motion/presets.js`), never a hand-fitted
 `cubic-bezier()`. Per-frame code (`vawe.onFrame`, `window.seek`) calls `easeFn('land')(u)` instead. The demo page each clip was rendered from is in `demo/`. Every demo links `demo/demo.css`
 (tokens, type scale as a share of frame height, the UI card look); the snippets name its classes, so copy the ones you use.
 

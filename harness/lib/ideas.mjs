@@ -1,4 +1,4 @@
-// The "Ideas" section of a brief.md (guides/IDEATE.md) as data, and the advice it earns.
+// The "Ideas" section of a brief.md as data, and the advice it earns.
 // Pure: brief text and the page's authoring block in, advice lines out. Advice only: a ledger is a plan, so nothing here refuses.
 import { sectionOf, rowsOf } from './board.mjs';
 import { isWaived, waiverHint } from './waivers.mjs';
@@ -82,7 +82,7 @@ const chosenOf = (r) => (r.chosen === null ? null : r.ideas[r.chosen]);
 function thinProblem(r) {
   if (r.ideas.length < IDEAS_PER_ROW) return `has ${r.ideas.length} ideas; write ${IDEAS_PER_ROW}, each with a different device`;
   const bad = r.ideas.find((i) => !i.device);
-  if (bad) return `names the device "${bad.name}", none of the ten in guides/IDEATE.md${CUT_ROW.test(r.at) ? ' or the twelve handoff families' : ''}`;
+  if (bad) return `names the device "${bad.name}", none of the ten${CUT_ROW.test(r.at) ? ' or the twelve handoff families' : ''}`;
   const devices = r.ideas.map((i) => i.device);
   if (new Set(devices).size < devices.length) return 'repeats a device; use four different devices';
   if (r.ideas.some((i) => i.typicality === null)) return 'has an idea with no typicality number (0 to 1)';
@@ -124,7 +124,7 @@ function ledgerFindings(rows) {
 /** Every finding as { code, at (row id or null), text }: missing rows, thin or reworded rows, a typical pick, the ledger as a whole. `worlds` are the page's data-world ids, or null when not known. */
 export function ideaFindings(brief, worlds = null) {
   const rows = ideaRows(brief);
-  if (!rows.length) return [{ code: 'ideas-missing', at: null, text: 'the "Ideas" ledger has no rows; write one per beat and per cut (guides/IDEATE.md)' }];
+  if (!rows.length) return [{ code: 'ideas-missing', at: null, text: 'the "Ideas" ledger has no rows; write one per beat and per cut' }];
   const missing = (worlds ?? []).filter((id) => !rows.some((r) => r.at === id.toLowerCase()));
   return [
     ...missing.map((id) => ({ code: 'ideas-missing', at: id, text: `world ${id} has no row in the "Ideas" ledger` })),

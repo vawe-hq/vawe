@@ -111,9 +111,9 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
 - 音频使用 `<audio>` 标签，配合 `data-at`、`data-gain` 和 `data-fade-out`。`loop` 标记用户提供的音乐文件。
   `data-synth` 从 `core/audio/kit.mjs` 中选一个备用的音效声音（优先使用录制的音效）。混音在离线时完成，
   按你写的来；`<meta name="loudness">` 可以选择启用目标响度。
-- 弹簧、关键帧表和带种子的噪声：`core/motion/springs.js`（`core/motion/README.md`）。
+- 弹簧、关键帧表和带种子的噪声：`core/motion/springs.js`。
 
-完整的约定，以及初稿常犯的错误，见 `skills/vawe-page/SKILL.md`。在上面的例子里，这行字在淡入的同时上升 40 px，
+完整的约定，以及初稿常犯的错误，见 `AGENTS.md`。在上面的例子里，这行字在淡入的同时上升 40 px，
 停留足够长的时间供人阅读，提示音与动作同时落下。
 
 ### 工作流程
@@ -137,7 +137,7 @@ brief -> reference study -> design and kit -> key frames -> board -> draft -> mo
 
 每个子命令都会打印一行 `next:`，给出下一条命令。评审默认拒绝，并把每个问题写成镜头、帧和修复方法
 （`skills/vawe-critique/SKILL.md`）。参考影片通过 `SPEC.md` 和一份 KEEP 或 CHANGE 清单来匹配
-（`skills/vawe-reference/SKILL.md`）。每种影片类型有一个提示词模板：`guides/ROUTING.md`。
+。每种影片类型有一个提示词模板：`guides/ROUTING.md`。
 
 ### 确定性
 
@@ -221,7 +221,7 @@ out/               rendered mp4s (gitignored)
   [blog](https://vawe.dev/blog)、[Remotion alternatives](https://vawe.dev/remotion-alternatives) 和
   [HyperFrames alternatives](https://vawe.dev/hyperframes-alternatives)。
 - 仓库内：`AGENTS.md`（导览）、`guides/ROUTING.md`（影片类型）、`prompts/moves/README.md`、
-  `core/motion/README.md`、`taste/README.md`（所有审美规则；`taste/build/DIGEST.md` 是最先要读的）
+  `taste/README.md`（所有审美规则；`taste/build/DIGEST.md` 是最先要读的）
   和 `guides/judge.md`（影片如何打分）。
 
 ## 常见问题

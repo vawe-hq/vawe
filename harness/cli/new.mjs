@@ -152,7 +152,7 @@ Each slot: one sentence; the key frame (what is on screen at the one big moment)
 the typeface; the one signature move (a verb: fold, pour, slice, stamp); the thread (the one thing that
 carries through the film); the risk (how it fails); from (a real frame path or ref id it is drawn from). No two slots share a hue family, a typeface or a move, and at most one is
 carried by a circle, orb, sun, ring or glow. Budget: 2 colours, 1 typeface, 1 signature move, 1 sound.
-Story and structure: the spine is taste/craft/story.md (hook, build, proof, payoff, CTA); what carries across each cut is taste/craft/film-structure.md; reject the median first (guides/PITCH.md).
+Story and structure: the spine is taste/craft/story.md (hook, build, proof, payoff, CTA); what carries across each cut is taste/craft/film-structure.md; reject the median first.
 
 films/${name}/directions.html holds one working still per family: rewrite each into its slot's key frame.
 Show the three to the person as one board: bin/vawe frame films/${name}/page.html --directions. The person picks one, and later types /vawe-approve.
@@ -367,7 +367,7 @@ Type is chosen from taste/craft/typography.md and colour from taste/craft/color.
 2. type: scale, weight, tracking (jakubkrehel/better-typography or pbakaus/typeset).
 3. colour: roles and one accent (pbakaus/colorize or jakubkrehel/better-colors).
 4. depth: shadows, light, blur layers (mengto/beautiful-shadows or mengto/progressive-blur).
-5. frame: compose the video frame with vawe's own rules: one line and one hero (the product UI, a device or a photo of the real thing) with only the details the eye needs, a ground that is never flat, an eye path. The frame rejects web-page patterns (nav, CTA button, pill, eyebrow, section padding); rung 1 still builds the UI parts. The kit format and an example: skills/vawe-page/SKILL.md, films/examples/colour-sting/kit/.
+5. frame: compose the video frame with vawe's own rules: one line and one hero (the product UI, a device or a photo of the real thing) with only the details the eye needs, a ground that is never flat, an eye path. The frame rejects web-page patterns (nav, CTA button, pill, eyebrow, section padding); rung 1 still builds the UI parts. An example: films/examples/colour-sting/kit/.
 Product UI inside the film (app screens, cards, panels) is a designed interface placed under the density budget. For an invented product the UI is invented but designed; only chrome with no function is a pitfall.`;
 
 const statesText = () => `## States
@@ -392,7 +392,7 @@ const cardFrom = (details = {}) => ({
 
 const pitchCardText = (card) => `## Pitch card
 
-Phase 1, before the concepts: four plain sentences, in the person's words when they gave them. The film must show each one (guides/PITCH.md, "The pitch card"). A line is not a slogan: it is what the viewer sees and remembers.
+Phase 1, before the concepts: four plain sentences, in the person's words when they gave them. The film must show each one. A line is not a slogan: it is what the viewer sees and remembers.
 
 - message: ${card.message || '[the one thing to remember, 6 words or fewer; it is also <meta name="message">]'}
 - hook: ${card.hook || '[the question the first frame raises, answered at the end]'}
@@ -401,7 +401,7 @@ Phase 1, before the concepts: four plain sentences, in the person's words when t
 
 const wordsText = (said = {}) => `## In your words
 
-The person's own words, verbatim, never paraphrased (skills/vawe-brief/SKILL.md, "Pitch with the person"). The fresh critic checks the film against these lines: does it do what the person said they wanted?
+The person's own words, verbatim, never paraphrased. The fresh critic checks the film against these lines: does it do what the person said they wanted?
 
 - never: ${said.never || '[what is wrong with the average film, in their words]'}
 - the moment: ${said.moment || '[the moment that made them care]'}
@@ -412,7 +412,7 @@ The person's own words, verbatim, never paraphrased (skills/vawe-brief/SKILL.md,
 
 const ideasText = () => `## Ideas
 
-Phase 5, first part: after the states and before the Board. One row per beat (the world id) and per cut (\`s1 to s2\`), plus one for the film (\`film\`) and one for the hero motion moment. Method: guides/IDEATE.md. Write the plain meaning, then 4 ideas from 4 different devices (metaphor, transformation, show the invisible, scale shift, personification, literalise, part for whole, reversal, collision, literal), each as \`device: the idea, typicality\` with typicality 0 to 1 (how likely a model with no guidance writes it first). For the \`film\` row, write the product's one verb as the meaning (it merges, it unlocks, it finds): the film acts that verb before it shows any UI. Take every idea from the subject's own world. Chosen is the idea number. Pick one that is not the most typical, and write "because ..." in why. Build the pick: the frames must show it.
+Phase 5, first part: after the states and before the Board. One row per beat (the world id) and per cut (\`s1 to s2\`), plus one for the film (\`film\`) and one for the hero motion moment. Write the plain meaning, then 4 ideas from 4 different devices (metaphor, transformation, show the invisible, scale shift, personification, literalise, part for whole, reversal, collision, literal), each as \`device: the idea, typicality\` with typicality 0 to 1 (how likely a model with no guidance writes it first). For the \`film\` row, write the product's one verb as the meaning (it merges, it unlocks, it finds): the film acts that verb before it shows any UI. Take every idea from the subject's own world. Chosen is the idea number. Pick one that is not the most typical, and write "because ..." in why. Build the pick: the frames must show it.
 
 | at | meaning | idea 1 (device: idea, typicality) | idea 2 | idea 3 | idea 4 | chosen (1 to 4) | why |
 |---|---|---|---|---|---|---|---|
@@ -462,7 +462,7 @@ message: [the one thing the cut makes the viewer remember]`;
 
 const motionText = () => `## Motion pass
 
-Phase 7, after the first draft. Done when \`bin/vawe dev\` shows overshoot-share, live-hold, constant-camera and seam-variety clean or waived with a reason, and you have Read \`bin/vawe frame films/<name>/page.html --cuts\` for every cut. For the spectacle second also run \`bin/vawe frame <page> --moment <s> --onion\` and \`--velocity\`. Check each cut against taste/craft/motion-craft.md and the principles in core/motion/README.md; one row per cut, ok, fix or n/a per principle. \`bin/vawe ship\` warns while this table holds a placeholder.
+Phase 7, after the first draft. Done when \`bin/vawe dev\` shows overshoot-share, live-hold, constant-camera and seam-variety clean or waived with a reason, and you have Read \`bin/vawe frame films/<name>/page.html --cuts\` for every cut. For the spectacle second also run \`bin/vawe frame <page> --moment <s> --onion\` and \`--velocity\`. Check each cut against taste/craft/motion-craft.md; one row per cut, ok, fix or n/a per principle. \`bin/vawe ship\` warns while this table holds a placeholder.
 
 | cut | anticipation (hero) | follow-through, overlap | spacing eased | arcs | secondary action | exits faster | hold alive | camera still | what read flat | what I fixed (or why it stays) |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -593,7 +593,7 @@ function copyFace(root, dir, face) {
 const LATER_DOCS = [
   'for the later stages: cuts, the twelve handoff families: taste/craft/transitions.md; moves to copy, with clips: prompts/moves/README.md',
   'sound effects, recorded first: taste/craft/sound.md; lens (depth of field, bloom, LED grid): prompts/moves/lens.md',
-  'skill combos for DESIGN.md: prompts/skill-combos.md; ideas before the board: guides/IDEATE.md',
+  'skill combos for DESIGN.md: prompts/skill-combos.md',
 ];
 
 /** The next: line of a new film: its first steps, then where the rest of the loop is. */

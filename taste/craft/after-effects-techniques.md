@@ -21,7 +21,7 @@ argue about. `overshoot` is "pass the target by this much and settle back over t
 video (source named where it matters). Use it as a place to start, never as a target.
 
 Write every recipe in what you know: `element.animate()` with an easing, a `window.seek(t)` pure
-function, `springLinear` from `core/motion/springs.js` (`core/motion/README.md`), SVG, canvas.
+function, `springLinear` from `core/motion/springs.js`, SVG, canvas.
 
 ## Timing and shape
 

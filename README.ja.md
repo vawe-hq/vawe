@@ -112,9 +112,9 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
 - 音声は `<audio>` タグで、`data-at`、`data-gain`、`data-fade-out` を使います。`loop` はユーザーが渡した音楽ファイルを示します。
   `data-synth` は `core/audio/kit.mjs` から代替の効果音の声を選びます（録音した効果音が優先です）。
   ミックスはオフラインで、書いたとおりに行われます。`<meta name="loudness">` で目標ラウドネスを有効にできます。
-- スプリング、キーフレームテーブル、シード付きノイズ: `core/motion/springs.js`（`core/motion/README.md`）。
+- スプリング、キーフレームテーブル、シード付きノイズ: `core/motion/springs.js`。
 
-契約の全体と、最初のドラフトでよくある間違いは `skills/vawe-page/SKILL.md` にあります。上の例では、行がフェードインしながら 40 px 上がり、
+契約の全体と、最初のドラフトでよくある間違いは `AGENTS.md` にあります。上の例では、行がフェードインしながら 40 px 上がり、
 読めるだけの間そこに留まり、チャイムが動きに合わせて鳴ります。
 
 ### ループ
@@ -138,7 +138,7 @@ brief -> reference study -> design and kit -> key frames -> board -> draft -> mo
 
 各サブコマンドは、次のコマンドを示す `next:` 行を出力します。批評は既定で却下の立場をとり、指摘をすべてショット、フレーム、修正の形で書きます
 （`skills/vawe-critique/SKILL.md`）。参考映像は `SPEC.md` と KEEP または CHANGE のリストで合わせます
-（`skills/vawe-reference/SKILL.md`）。映像の種類ごとにプロンプトのテンプレートが 1 つあります: `guides/ROUTING.md`。
+。映像の種類ごとにプロンプトのテンプレートが 1 つあります: `guides/ROUTING.md`。
 
 ### 決定性
 
@@ -223,7 +223,7 @@ out/               rendered mp4s (gitignored)
   [blog](https://vawe.dev/blog)、[Remotion alternatives](https://vawe.dev/remotion-alternatives)、
   [HyperFrames alternatives](https://vawe.dev/hyperframes-alternatives)。
 - リポジトリ内: `AGENTS.md`（地図）、`guides/ROUTING.md`（映像の種類）、`prompts/moves/README.md`、
-  `core/motion/README.md`、`taste/README.md`（すべてのテイストルール。最初に読むのは `taste/build/DIGEST.md`）、
+  `taste/README.md`（すべてのテイストルール。最初に読むのは `taste/build/DIGEST.md`）、
   `guides/judge.md`（映像の採点方法）。
 
 ## FAQ

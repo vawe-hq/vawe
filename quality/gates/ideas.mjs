@@ -2,7 +2,7 @@
 //
 //   node quality/gates/ideas.mjs <page.html>    ·   vawe check ideas <page.html>
 //
-// Reads the "Ideas" table (harness/lib/ideas.mjs, method: guides/IDEATE.md): a beat with no row, every pick literal, one device on
+// Reads the "Ideas" table (harness/lib/ideas.mjs): a beat with no row, every pick literal, one device on
 // more than half the rows, a pick that is the most typical idea with no reason, fewer than four ideas or a repeated device, four
 // ideas that are one idea reworded. It reads the plan, not the film: the judge and the critic ask whether the frames show the pick.
 // Waive with a reason in the page's authoring block under the code each line names (ideas-missing, ideas-literal, ideas-variety,

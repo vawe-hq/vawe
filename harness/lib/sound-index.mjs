@@ -83,7 +83,7 @@ export function audioLine(effect, at) {
 }
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
-const EMPTY = 'no recorded effects yet: add CC0 files with bin/vawe check assets --kind audio --get <id> --film sounds-pack (see guides/ASSETS.md), then list them in sounds/index.json';
+const EMPTY = 'no recorded effects yet: add CC0 files with bin/vawe check assets --kind audio --get <id> --film sounds-pack, then list them in sounds/index.json';
 
 export function indexReport(index, dir, action) {
   if (!index.effects.length) return EMPTY;

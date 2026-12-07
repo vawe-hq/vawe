@@ -15,12 +15,8 @@ export const ADVICE_SHOWN = 3;
 export const PAGE_SHOWN = 2;
 
 export const SKILLS = {
-  brief: 'skills/vawe-brief/SKILL.md',
   board: 'skills/vawe-transitions/SKILL.md',
   ideas: 'skills/vawe-transitions/SKILL.md',
-  study: 'skills/vawe-reference/SKILL.md',
-  design: 'skills/vawe-page/SKILL.md',
-  motion: 'skills/vawe-page/SKILL.md',
   cut: 'prompts/edit-from-clips.md',
 };
 
@@ -58,23 +54,23 @@ function emptySections(brief, early) {
 
 /** What is empty or stale for a page, most costly first: [{ what, fix }]. `early` is true until a draft exists. */
 export function openItems({ rel, brief, design, early, frames, storyboardRan, looked = null }) {
-  if (brief === null) return [{ what: 'brief.md is missing', fix: SKILLS.brief }];
+  if (brief === null) return [{ what: 'brief.md is missing' }];
   const items = [];
   const empty = emptySections(brief, early);
   if (empty.length) items.push({ what: `brief.md sections empty: ${empty.map((e) => e.title).join(', ')}`, fix: SKILLS[empty[0].skill] });
   const designed = !isEditFilm(brief);
   if (early && designed && !storyboardRan) items.push({ what: 'no storyboard run', fix: frameText(rel, '--board') });
   const taken = designed ? takenFromCount(brief) : null;
-  if (early && taken !== null && taken < 4) items.push({ what: `the reference study names ${taken} of 4 frames`, fix: SKILLS.study });
+  if (early && taken !== null && taken < 4) items.push({ what: `the reference study names ${taken} of 4 frames` });
   const rungs = early && taken !== null ? missingRungs(design ?? '') : [];
-  if (rungs.length) items.push({ what: `DESIGN.md has no line for ${rungs.join(', ')}`, fix: SKILLS.design });
+  if (rungs.length) items.push({ what: `DESIGN.md has no line for ${rungs.join(', ')}` });
   if (early && designed && frames !== 'ok') items.push({ what: frames === 'stale' ? 'the frames are older than the page' : 'no frames run', fix: frameText(rel, '--world', 'all') });
-  if (looked?.printed.length && !looked.hook) items.push({ what: 'the log-read hook is not registered, so the strips you Read are not counted', fix: 'harness/README.md "Hooks"' });
+  if (looked?.printed.length && !looked.hook) items.push({ what: 'the log-read hook is not registered, so the strips you Read are not counted' });
   else if (looked?.unread.length) items.push({ what: `read ${looked.printed.length - looked.unread.length} of ${looked.printed.length} strips of the last draft`, fix: `Read ${looked.unread[0]}` });
   return items;
 }
 
-const itemLine = ({ what, fix }) => `  - ${what}: ${fix}`;
+const itemLine = ({ what, fix }) => `  - ${what}${fix ? `: ${fix}` : ''}`;
 
 /** The finding lines, attractors first, at most one shown with the count of the rest. */
 function findingLine(findings, rel) {

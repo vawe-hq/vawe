@@ -12,7 +12,6 @@ import { isWaived } from './waivers.mjs';
 import { isEditFilm } from './plan-parts.mjs';
 import { cardFindings } from './pitch-card.mjs';
 
-const IDEATE_DOC = 'guides/IDEATE.md';
 const s1 = (n) => n.toFixed(1);
 
 function holdFindings(probe, words) {
@@ -34,13 +33,13 @@ function tailFindings(probe) {
 function briefFindings(brief, duration, worlds, card = {}) {
   if (!brief) return [];
   const stale = briefLengthLine(brief, duration);
-  const found = isEditFilm(brief) ? [] : ideaFindings(brief, worlds).map((f) => ({ ...f, text: f.text.replace(` (${IDEATE_DOC})`, '') }));
+  const found = isEditFilm(brief) ? [] : ideaFindings(brief, worlds);
   const gaps = found.filter((f) => f.code === 'ideas-missing' && f.at);
   const others = found.filter((f) => !gaps.includes(f));
   const ideas = [
     ...(gaps.length ? [{ code: 'ideas-missing', at: gaps[0].at, value: `no row in the "Ideas" ledger for world ${gaps.map((g) => g.at).join(', ')}`, fix: IDEATE_ASK }] : []),
     ...others.map((f) => ({ code: f.code, at: f.at, value: f.text, fix: f.code === 'ideas-missing' ? IDEATE_ASK : 'rewrite the row with four different devices, then pick a less typical idea and say why' })),
-  ].map((f) => ({ rule: null, doc: IDEATE_DOC, ...f }));
+  ].map((f) => ({ rule: null, ...f }));
   return [
     ...(stale ? [{ code: 'brief-stale', rule: null, doc: 'brief.md "Length"', at: null, value: stale, fix: 'bring Length, Board and Spec in brief.md to the page' }] : []),
     ...(isEditFilm(brief) ? [] : cardFindings(brief, card)),

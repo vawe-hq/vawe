@@ -1,4 +1,4 @@
-// The live hooks harness/README.md ("Hooks") asks each user to register, and the advice lines `vawe-dev doctor` prints for the missing ones.
+// The live hooks each user is asked to register, and the advice lines `vawe-dev doctor` prints for the missing ones.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

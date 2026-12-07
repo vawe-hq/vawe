@@ -222,12 +222,18 @@ export function typicalRanges(markdown) {
 /** The film type a request names and its typical range, { type, range }, or null when no word named a type or the type has no range. */
 export function typicalRangeFor(details, root) {
   const { known, type } = pickTemplate({ request: details.request, name: details.name }, readRouting(root));
-  const ranges = typicalRanges(fs.readFileSync(path.join(root, ROUTING), 'utf8'));
+  const ranges = typicalRanges(readRoutingText(root));
   const key = Object.keys(ranges).find((k) => type.startsWith(k));
   return known && key ? { type: key, range: ranges[key] } : null;
 }
 
+function readRoutingText(root) {
+  const file = path.join(root, ROUTING);
+  if (!fs.existsSync(file)) throw new Error(`${ROUTING} is missing: vawe new reads the film-type table from it. Restore it with git checkout -- ${ROUTING}.`);
+  return fs.readFileSync(file, 'utf8');
+}
+
 /** The routing table read from the repo at `root`. */
 export function readRouting(root) {
-  return routingTable(fs.readFileSync(path.join(root, ROUTING), 'utf8'));
+  return routingTable(readRoutingText(root));
 }

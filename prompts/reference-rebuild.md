@@ -91,7 +91,7 @@ Ask in this order; the first changes the film most. A skipped question takes its
 ## Gotchas
 
 - The stills before the motion: a wrong background makes every later score wrong for a reason that
-  is not the motion (`skills/vawe-reference/SKILL.md`).
+  is not the motion.
 - Scene detection catches hard cuts only; a crossfade boundary still wants an eye check.
 - A reference can run 2x the pace a contact sheet suggests. Trust the cut list, not the sheet.
 - `bin/vawe critique <page> --ref <mp4>` scores the match; it does not judge taste. Two fresh judges at 8/10 close a
@@ -100,5 +100,5 @@ Ask in this order; the first changes the film most. A skipped question takes its
 source: pattern from notdwd's reference-rebuild prompts (frame-by-frame SPEC.md, KEEP/CHANGE, the
 12 to 19 percent approach rule, five stills, a fresh default-reject critic), an owner-shared
 article, not redistributable, so this is our own text in that shape; the study and loop steps are
-vawe's own (`skills/vawe-reference/SKILL.md`, `harness/media/see.mjs`). The light-first order is the house
+vawe's own. The light-first order is the house
 rule for recreations.

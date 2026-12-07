@@ -35,7 +35,7 @@ test('a quiet page with a good brief has no finding', () => {
 test('a brief with no Ideas section gets the exact IDEATE ask and the brief findings come first', () => {
   const found = planFindings({ ...quiet, brief: '- Length: 22.8 s\n\n## Look\n', probe: stillTail });
   assert.deepEqual(found.map((f) => f.code), ['brief-stale', 'ideas-missing', 'tail-static']);
-  assert.equal(found[1].doc, 'guides/IDEATE.md');
+  assert.equal(found[1].doc, undefined);
   assert.match(found[1].fix, /4 ideas from 4 different devices with a typicality number/);
 });
 

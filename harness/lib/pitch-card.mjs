@@ -1,4 +1,4 @@
-// The pitch card of a brief: four plain lines (message, hook, turn, peak and end) the agent writes before the concepts (guides/PITCH.md).
+// The pitch card of a brief: four plain lines (message, hook, turn, peak and end) the agent writes before the concepts.
 // Pure: brief text and probes in, advice findings out. Advice only: a card is a plan, so nothing here refuses.
 import { sectionOf, declaredNoText } from './board.mjs';
 import { probeTracks } from './read-hold.mjs';
@@ -7,7 +7,6 @@ export const CARD_KEYS = ['message', 'hook', 'turn', 'peak and end'];
 export const MESSAGE_WORDS_MAX = 6;
 const PEAK_BEFORE_S = 0.5;
 const PEAK_AFTER_S = 1;
-const DOC = 'guides/PITCH.md';
 const STOP = new Set('the a an of to and or in on at is it its this that for with into as by from then than are be you your one each all out up'.split(' '));
 const words = (text) => (String(text).toLowerCase().match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !STOP.has(w));
 
@@ -43,5 +42,5 @@ export function cardFindings(brief, { message = '', spectacle = NaN, probe = nul
   if (message && !declaredNoText(brief) && messageAtPeak(probe, message, spectacle) === false) {
     found.push({ code: 'card-peak-message', at: spectacle, value: `no word of the message "${message}" is on screen from ${(spectacle - PEAK_BEFORE_S).toFixed(1)} s to ${(spectacle + PEAK_AFTER_S).toFixed(1)} s around the spectacle`, fix: 'show the message at the big moment: the viewer remembers the peak and the ending (or waive card-peak-message with the reason, for a wordless film)' });
   }
-  return found.map((f) => ({ rule: null, doc: DOC, at: null, ...f }));
+  return found.map((f) => ({ rule: null, at: null, ...f }));
 }

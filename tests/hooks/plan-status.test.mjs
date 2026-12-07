@@ -49,14 +49,14 @@ test('an empty film: at most 8 lines, the skill file per empty stage, the ban li
 test('a half-filled film names only what is still open', () => {
   const text = status(film({ brief: TAKEN + IDEAS + BOARD })).join('\n');
   assert.doesNotMatch(text, /sections empty|reference study/);
-  assert.match(text, /DESIGN\.md has no line for builder, type, colour, depth, frame: skills\/vawe-page\/SKILL\.md/);
+  assert.match(text, /DESIGN\.md has no line for builder, type, colour, depth, frame\n/);
   assert.match(text, /no storyboard run: bin\/vawe frame films\/f\/page\.html --board/);
 });
 
 test('after a draft the Motion pass joins the empty sections in one line', () => {
   const f = film({ brief: `${TAKEN}${IDEAS}${BOARD}## Motion pass\n\n| cut | a |\n|---|---|\n| [s1 to s2] | [ok] |\n` });
   fs.writeFileSync(path.join(f.root, 'out', 'f-draft.mp4'), '');
-  assert.match(status(f).join('\n'), /brief\.md sections empty: Motion pass: skills\/vawe-page\/SKILL\.md/);
+  assert.match(status(f).join('\n'), /brief\.md sections empty: Motion pass\n/);
 });
 
 test('a full film is quiet', () => {
@@ -135,6 +135,6 @@ test('a draft with unread strips adds one "read M of N strips" item; with no rea
   const lines = planStatusLines({ ...base, looked });
   assert.ok(lines.some((l) => l.includes('read 1 of 3 strips of the last draft: Read /o/b.png')), lines.join('\n'));
   const nohook = planStatusLines({ ...base, looked: { ...looked, hook: false } });
-  assert.ok(nohook.some((l) => l.includes('log-read hook is not registered') && l.includes('harness/README.md "Hooks"')), nohook.join('\n'));
+  assert.ok(nohook.some((l) => l.includes('log-read hook is not registered')), nohook.join('\n'));
   assert.deepEqual(planStatusLines({ ...base, looked: { ...looked, unread: [] } }), []);
 });

@@ -95,7 +95,7 @@ brand is a black ground `#000`, white, the accent `#3291ff` sparingly, Geist and
 
 ## Launch bars to study
 
-Links only. Look at the live site before you copy a move, and measure it first (`guides/REFERENCE-STUDY.md`): a description is not a reference.
+Links only. Look at the live site before you copy a move, and measure it first: a description is not a reference.
 
 | site | moves worth studying |
 |---|---|

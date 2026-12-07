@@ -1,5 +1,5 @@
 // Product UI motion, measured on the everestchris component clips (ChatGPT, Vercel Analytics, 30 fps, read off frames, plus or minus 33 ms).
-// Durations are milliseconds, because these feed Web Animations; core/motion/README.md section "Product UI presets" gives each source.
+// Durations are milliseconds, because these feed Web Animations.
 export const UI = {
   typing: { charMs: 30, spaceMs: 70, jitter: 0.25 },
   stream: { gapMs: [55, 110], fadeMs: 200, tintMs: 500 },

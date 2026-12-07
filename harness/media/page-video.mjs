@@ -1,4 +1,4 @@
-// harness/media/page-video.mjs: the render lint for <video> clips (the contract is in skills/vawe-page/SKILL.md; the
+// harness/media/page-video.mjs: the render lint for <video> clips (the
 // seek is core/engine/page-seek.js). A missing file or a bad number refuses the render; a trim-end past the file's end is
 // clamped by the seek, so it only warns.
 import fs from 'node:fs';

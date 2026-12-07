@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { pickTemplate, readRouting, pickRecipe, readRecipes } from '../../harness/cli/route.mjs';
 import { starterPage, starterFace, parseQuestions, templateLength } from '../../harness/cli/new.mjs';
@@ -116,4 +117,9 @@ test('an unmatched request is not a sting: it takes 20 s', () => {
   const hit = pickTemplate({ request: 'a video about our team' }, table);
   assert.equal(hit.known, false);
   assert.equal(hit.length, 20);
+});
+
+test('a repo without the routing table fails with the file name and the fix', () => {
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'route-'));
+  assert.throws(() => readRouting(empty), /guides\/ROUTING\.md is missing.*git checkout/);
 });

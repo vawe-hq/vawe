@@ -261,7 +261,6 @@ test('the brief carries an Ideas ledger between the States and the Board, read a
   assert.ok(found.indexOf('Ideas') > found.indexOf('States') && found.indexOf('Ideas') < found.indexOf('Board'));
   const { ideasFilled } = await import('../../harness/lib/ideas.mjs');
   assert.equal(ideasFilled(text), false);
-  assert.match(text, /guides\/IDEATE\.md/);
 });
 
 test('the brief carries the strip study, the Board (rhythm, spectacle, cuts, sound) after the states, and the motion pass', () => {
@@ -277,7 +276,7 @@ test('the brief carries the strip study, the Board (rhythm, spectacle, cuts, sou
   assert.match(board, /overlap/);
   assert.match(board, /\| voice \|/);
   const motion = text.split(/^## /m).find((x) => x.startsWith('Motion pass'));
-  assert.match(motion, /motion-craft\.md[\s\S]*core\/motion\/README\.md/);
+  assert.match(motion, /motion-craft\.md/);
   assert.match(motion, /\| cut \| anticipation[^\n]*follow-through[^\n]*arcs[^\n]*secondary[^\n]*exits[^\n]*hold[^\n]*camera[^\n]*what read flat/);
   assert.doesNotMatch(board, /\[bed/);
   assert.match(text, /frame films\/zz\/page\.html --cuts/);

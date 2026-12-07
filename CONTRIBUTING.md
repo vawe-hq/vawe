@@ -7,7 +7,7 @@ group: project
 # Contributing to Vawe
 
 Thanks for looking. Everyone taking part follows the [Code of Conduct](https://github.com/vawe-hq/.github/blob/main/CODE_OF_CONDUCT.md). This file is short because the repo explains itself: `AGENTS.md` is the authoring
-doctrine (tool-neutral; `CLAUDE.md` is a shim that loads it) and `guides/README.md` maps the other documents.
+doctrine (tool-neutral; `CLAUDE.md` is a shim that loads it).
 
 ## Licence, first, so nobody wastes an afternoon
 

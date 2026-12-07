@@ -111,9 +111,9 @@ More: over 120 moves to copy, each with a clip, at [vawe.dev/moves](https://vawe
 - Audio is `<audio>` tags with `data-at`, `data-gain` and `data-fade-out`. `loop` marks a music file the
   user gives. `data-synth` picks a fallback effect voice from `core/audio/kit.mjs` (a recorded effect
   comes first). The mix is offline and as written; `<meta name="loudness">` opts in to a target.
-- Springs, keyframe tables and seeded noise: `core/motion/springs.js` (`core/motion/README.md`).
+- Springs, keyframe tables and seeded noise: `core/motion/springs.js`.
 
-The whole contract, and the mistakes a first draft makes, is `skills/vawe-page/SKILL.md`. In the
+The whole contract, and the mistakes a first draft makes, is `AGENTS.md`. In the
 example the line rises 40 px as it fades in, holds long enough to read, and the chime lands with the move.
 
 ### The loop
@@ -137,7 +137,7 @@ brief -> reference study -> design and kit -> key frames -> board -> draft -> mo
 
 Each verb prints a `next:` line with the next command. The critique rejects by default and names every
 finding as shot, frame and fix (`skills/vawe-critique/SKILL.md`). A reference is matched through `SPEC.md`
-and a KEEP or CHANGE list (`skills/vawe-reference/SKILL.md`). One prompt template per film type:
+and a KEEP or CHANGE list. One prompt template per film type:
 `guides/ROUTING.md`.
 
 ### Determinism
@@ -241,7 +241,7 @@ out/               rendered mp4s (gitignored)
   [blog](https://vawe.dev/blog), [Remotion alternatives](https://vawe.dev/remotion-alternatives) and
   [HyperFrames alternatives](https://vawe.dev/hyperframes-alternatives).
 - In the repo: `AGENTS.md` (the map), `guides/ROUTING.md` (film types), `prompts/moves/README.md`,
-  `core/motion/README.md`, `taste/README.md` (every taste rule; `taste/build/DIGEST.md` is the first
+  `taste/README.md` (every taste rule; `taste/build/DIGEST.md` is the first
   read) and `guides/judge.md` (how a film is scored).
 
 ## FAQ

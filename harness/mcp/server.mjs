@@ -190,7 +190,6 @@ function kitLines(p) {
     ...(parts.length ? parts.map((f) => `kit part: films/${path.basename(p.dir)}/kit/${f}`) : [`no kit yet: write films/${path.basename(p.dir)}/kit/ with vawe_write_doc (DESIGN.md first)`]),
     'moves, picked by job: prompts/moves/README.md (copy the snippet; every curve is an EASE name)',
     'moves joined into whole films: prompts/moves/RECIPES.md',
-    'ease per job: core/motion/README.md',
   ];
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `vawe check pitch`: the steps that keep the first idea from being the average one (guides/PITCH.md). Prompts: prompts/pitch/ (VAWE_PITCH_DIR to try a copy).
+// `vawe check pitch`: the steps that keep the first idea from being the average one. Prompts: prompts/pitch/ (VAWE_PITCH_DIR to try a copy).
 //   node harness/media/pitch.mjs <page.html> --probe [N]                          N blind fresh sessions (default 4) get the request and no guides; writes films/<name>/defaults.md
 //   node harness/media/pitch.mjs --request "<the ask>" --out films/<name> --probe  the same before the film exists (the person path: show the average, then ask)
 //   node harness/media/pitch.mjs <page.html> --pick                                one fresh session that wrote none of the concepts picks from the brief's film Ideas row; writes pick.md
@@ -74,7 +74,7 @@ if (has('--probe')) {
 
 if (has('--pick')) {
   const film = ideaRows(brief).find((r) => r.at === 'film');
-  if (!film) die('the brief has no film row in "Ideas": write the concepts first (guides/PITCH.md)', 2);
+  if (!film) die('the brief has no film row in "Ideas": write the concepts first', 2);
   const defaultsFile = path.join(dir, 'defaults.md');
   const defaults = fs.existsSync(defaultsFile) ? fs.readFileSync(defaultsFile, 'utf8') : 'none were measured; avoid the most obvious film for this subject';
   const got = pick(film.ideas, defaults);

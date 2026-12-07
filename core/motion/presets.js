@@ -30,7 +30,7 @@ const STAGGER = { gap: GAP.gap_default_s, min: GAP.gap_min_s, max: GAP.gap_max_s
 const signed = (dial, fallback) => readSignature()[dial] ?? fallback;
 const signedGap = () => (Number(signed('stagger')) > 0 ? Number(signed('stagger')) / 1000 : STAGGER.gap);
 
-// After Effects handle pairs [out, in] of one segment, named by what the move does (core/motion/README.md).
+// After Effects handle pairs [out, in] of one segment, named by what the move does.
 // A handle is a name from HANDLE_REGISTRY or { influence, speed }.
 export const EASE_HANDLES = {
   land: ['fling', 'hang'],

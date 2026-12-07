@@ -45,7 +45,7 @@ export function easeFindings(code) {
     return [{
       code: 'hand-ease', severity: 'advise', line: code.slice(0, index).split('\n').length,
       message: `${easing} is a hand-written ease, not a named one`,
-      fix: `use var(--ease-${kebab(name)}) in CSS or EASE.${name} in script (the closest house ease); the job table is core/motion/README.md`,
+      fix: `use var(--ease-${kebab(name)}) in CSS or EASE.${name} in script (the closest house ease)`,
     }];
   });
 }

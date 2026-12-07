@@ -160,7 +160,7 @@ test('the motion step names onion and velocity for the spectacle', () => {
 
 test('the motion step names the doc and each principle to check; every stage line carries a designer question', () => {
   const line = SAY.motion('f', 'films/f/page.html');
-  assert.match(line, /taste\/craft\/motion-craft\.md.*core\/motion\/README\.md.*anticipation.*follow-through.*overlap.*spacing.*arcs.*secondary action.*exits faster.*holds alive.*camera still/);
+  assert.match(line, /taste\/craft\/motion-craft\.md.*anticipation.*follow-through.*overlap.*spacing.*arcs.*secondary action.*exits faster.*holds alive.*camera still/);
   for (const text of [BRIEF_ASK, SAY.study('f'), SAY.moves(), SAY.design('f'), SAY.states('f', 'p'), SAY.board('f'), CRITIQUE_ASK]) assert.match(text, /ask: /);
 });
 
@@ -205,16 +205,16 @@ test('an empty Ideas ledger is named before the Board; a filled one moves on', (
   fs.writeFileSync(brief, `${head}| [s1] | [m] | [a] | [b] | [c] | [d] | [n] | [because] |\n\n## Board\n\n| beat | in s |\n|---|---|\n| [s1] | [0] |\n`);
   const s = nextStep(page, root);
   assert.equal(s.stage, 'ideas');
-  assert.match(s.next, /guides\/IDEATE\.md/);
+  assert.match(s.next, /Ideas/);
   fs.writeFileSync(brief, `${head}| s1 | m | a: x, 0.1 | b: y, 0.2 | c: z, 0.3 | d: w, 0.4 | 1 | because |\n\n## Board\n\n| beat | in s |\n|---|---|\n| [s1] | [0] |\n`);
   assert.equal(nextStep(page, root).stage, 'board');
 });
 
-test('a brief with no Ideas section names guides/IDEATE.md and the storyboard before the board', () => {
+test('a brief with no Ideas section names the ideas ask and the storyboard before the board', () => {
   const { root, page } = film('<meta name="spectacle" content="3"><p>x</p>', '## Look\n');
   const s = nextStep(page, root);
   assert.equal(s.stage, 'ideas');
-  assert.match(s.next, /guides\/IDEATE\.md.*typicality number.*bin\/vawe frame films\/f\/page\.html --board/);
+  assert.match(s.next, /typicality number.*bin\/vawe frame films\/f\/page\.html --board/);
 });
 
 test('a brief length that differs from the page duration is named before the ideas', () => {
