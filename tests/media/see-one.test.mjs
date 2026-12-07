@@ -7,6 +7,7 @@ import { burstsOfMoves, cameraWords, grainOf, layoutTilt, maskFlashes, separateF
 import { peakSpeed, arcOf } from '../../harness/media/see/one-measure.mjs';
 import { compareSides, vsLines } from '../../harness/media/see/one-vs.mjs';
 import { notMeasured, shotAccount } from '../../harness/media/see/one-report.mjs';
+import { pairMoments } from '../../harness/media/see/one-pairs.mjs';
 
 const series = (values, dt = 1 / 30) => values.map((v, i) => ({ t: +(i * dt).toFixed(4), v }));
 
@@ -106,6 +107,10 @@ test('grainOf reads the temporal noise of flat tiles and is null without flat ti
 test('seeProblem names the first bad argument', () => {
   assert.equal(seeProblem({ at: '2.5' }), null);
   assert.match(seeProblem({ at: 'x' }), /--at/);
+  assert.equal(seeProblem({ at: '1.2,3.4,5' }), null);
+  assert.match(seeProblem({ at: '1,,5' }), /--at/);
+  assert.match(seeProblem({ at: '1,x' }), /--at/);
+  assert.match(seeProblem({ at: '1,2', atB: '3', vs: 'ref' }), /--at-b/);
   assert.match(seeProblem({ atB: '1' }), /--at-b needs --vs/);
   assert.match(seeProblem({ from: '3', to: '2' }), /--to must be after --from/);
 });
@@ -195,4 +200,11 @@ test('arcOf: the bow of a path off its chord as a share of the chord; a straight
 test('resolveSource throws a SourceError for a draft that is not there', async () => {
   const { resolveSource, SourceError } = await import('../../harness/media/see/one-input.mjs');
   await assert.rejects(resolveSource('films/examples/colour-sting/page.html', { draft: '/no/such/draft.mp4' }), (e) => e instanceof SourceError && /no such --draft file/.test(e.message));
+});
+
+test('pairMoments pairs every second of an --at list', () => {
+  const a = { look: { flashes: [] }, media: { duration: 10 } };
+  const pairs = pairMoments(a, a, { at: [1.2, 3.4, 5] });
+  assert.deepEqual(pairs.map((p) => [p.ta, p.tb]), [[1.2, 1.2], [3.4, 3.4], [5, 5]]);
+  assert.deepEqual(pairMoments(a, a, { at: [2], atB: 4 }).map((p) => [p.ta, p.tb]), [[2, 4]]);
 });

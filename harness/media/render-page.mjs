@@ -756,8 +756,7 @@ async function assertProblems(page) {
 }
 
 export function parseBlankRanges(html) {
-  const tag = (html.match(/<meta\b[^>]*\bname\s*=\s*["']blank["'][^>]*>/i) || [''])[0];
-  const raw = [tag.match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1], html.match(/<html\b[^>]*\bdata-blank\s*=\s*["']([^"']*)["']/i)?.[1]].filter(Boolean).join(',');
+  const raw = [metaOf(html, 'blank'),html.match(/<html\b[^>]*\bdata-blank\s*=\s*["']([^"']*)["']/i)?.[1]].filter(Boolean).join(',');
   return raw.split(',').map((r) => r.trim().match(/^([\d.]+)\s*-\s*([\d.]+)$/)).filter(Boolean).map((m) => [Number(m[1]), Number(m[2])]);
 }
 

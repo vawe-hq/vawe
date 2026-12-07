@@ -34,7 +34,7 @@ export function motionRecord(a, k, area) {
   return {
     target: k, label: `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : cls}${text ? ` "${text}"` : ''}`,
     id: a.id || a.animationName || '', props: [...new Set(kfs.flatMap((f) => Object.keys(f).filter((p) => !skip.includes(p))))],
-    delay: (t.delay || 0) / 1000, duration: (t.duration || 0) / 1000,
+    delay: (t.delay || 0) / 1000, duration: (t.duration || 0) / 1000, looping: t.iterations === Infinity,
     easing: t.easing || 'linear', kfEasings: kfs.map((f) => f.easing || 'linear'),
     opacity: withOpacity.length ? [Number(withOpacity[0].opacity), Number(withOpacity[withOpacity.length - 1].opacity)] : null,
     from: String((kfs[0] && (kfs[0].translate || kfs[0].transform || kfs[0].clipPath)) || ''), kf, stops,

@@ -257,10 +257,11 @@ const cameraWindsUp = (records, spectacle) => (records ?? []).some((r) => {
   return 1 - scales[rise] / Math.max(...scales.slice(0, rise)) >= WIND.dip_pct_min / 100;
 });
 
-/** The spectacle move with no wind-up: the strongest run near the spectacle second has no counter-move or size dip in the ranges of rule anticipation. A camera zoom over the spectacle second that dips before its biggest rise has one. `runs` is boxMotion's. */
+/** The spectacle move with no wind-up: the strongest run near the spectacle second has no counter-move or size dip in the ranges of rule anticipation. A camera zoom over the spectacle second that dips before its biggest rise has one. A run of an element whose animation loops forever is ambient and not judged. `runs` is boxMotion's. */
 export function anticipation(runs, spectacle, span, records = []) {
   if (spectacle == null || !runs?.length || (span && (spectacle < span[0] || spectacle > span[1])) || cameraWindsUp(records, spectacle)) return [];
-  const near = runs.filter((r) => r.from <= spectacle + SPECTACLE.window_s && r.to >= spectacle - SPECTACLE.window_s);
+  const ambient = new Set(records.filter((r) => r.looping).map((r) => r.label));
+  const near = runs.filter((r) => !ambient.has(r.label) && r.from <= spectacle + SPECTACLE.window_s && r.to >= spectacle - SPECTACLE.window_s);
   if (!near.length) return [finding('anticipation', spectacle, `no element moves within ${SPECTACLE.window_s} s of the spectacle second ${n1(spectacle)} s`, 'put the one big move on that second, with its wind-up')];
   const hero = near.reduce((m, r) => (r.score > m.score ? r : m), near[0]);
   if (hero.counter === null) return [];

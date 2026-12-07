@@ -195,8 +195,7 @@ function imagesSection(m, images, momentImgs) {
       if (fl.zoom) L.push(`flash peak zoom: ${fl.zoom.file}`, `  box ${fl.zoom.box.x},${fl.zoom.box.y},${fl.zoom.box.w},${fl.zoom.box.h} at 8x, second ${fl.zoom.t}`, '');
     }
   }
-  if (momentImgs) {
-    const x = momentImgs;
+  for (const x of momentImgs ?? []) {
     L.push(`### Moment ${x.at} s`, '', ...momentLines(m, x.at).map((l) => `  ${l}`), '', `frame: ${x.frame}`, `strip: ${x.strip.file} (${x.strip.from} to ${x.strip.to} s, ${x.strip.fps} fps)`, `onion: ${x.onion}`);
     if (x.zoom) L.push(`edge zoom: ${x.zoom.file} (box ${x.zoom.box.x},${x.zoom.box.y},${x.zoom.box.w},${x.zoom.box.h})`);
     L.push('');
@@ -216,7 +215,7 @@ export function notMeasured(m) {
   return L;
 }
 
-/** The see.md of one film as an array of lines. `images` and `momentImgs` come from one-images. */
+/** The see.md of one film as an array of lines. `images` and `momentImgs` (one per --at second) come from one-images. */
 export function seeReport(m, images, momentImgs) {
   const M = m.media;
   const L = [`# vawe see: ${m.source.name}`, '', `${m.source.note}: ${m.source.video}`, `${M.width}x${M.height}, ${M.fps} fps, ${M.duration} s, ${M.frames} frames analysed at ${M.specFps} fps, audio ${M.audio ? 'yes' : 'no'}. Content hash ${m.source.hash.slice(0, 12)}.`, '',

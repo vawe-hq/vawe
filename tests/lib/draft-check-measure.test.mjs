@@ -72,3 +72,15 @@ test('display tracking: a headline-size text on a product surface is the product
   assert.equal(displayTracking([sample([])]).length, 1);
   assert.equal(displayTracking([sample([surface])]).length, 0);
 });
+
+test('anticipation: an ambient looping streak is no move that needs a wind-up; the entrance beside it is judged instead', () => {
+  const rows = (xs, y) => xs.map((x) => [x, y, 100, 100, 1, 1]);
+  const streak = rows([0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600], 800);
+  const winds = rows([100, 92, 150, 250, 350, 400, 400, 400, 400, 400, 400], 300);
+  const flat = rows([100, 150, 200, 250, 300, 350, 400, 400, 400, 400, 400], 300);
+  const loop = [{ label: 'el0', looping: true }];
+  const run = (tracks, records) => anticipation(boxMotion(frame(tracks)).runs, 0.1, [0, 1], records);
+  assert.equal(run([streak, winds], []).length, 1, 'with no loop known, the louder streak is the hero and has no wind-up');
+  assert.deepEqual(run([streak, winds], loop), [], 'the entrance winds up; the looping streak is ambient');
+  assert.equal(run([streak, flat], loop).length, 1, 'an entrance with no wind-up still fires beside a streak');
+});

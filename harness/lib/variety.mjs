@@ -7,6 +7,7 @@ import { DIALS, parseSignature } from '../../core/motion/signature.js';
 import { BANDS, EASE_HANDLES } from '../../core/motion/presets.js';
 import { readAllRuns, runsDir } from './runlog.mjs';
 import { table } from './runs-report.mjs';
+import { metaOf } from './page-meta.mjs';
 
 export const RECENT_FILMS = 6;
 export const REPEAT_AT = 3;
@@ -100,7 +101,7 @@ export function varietyFor(sigs, brand) {
 
 /** (film) => the signature meta content of <root>/films/<film>/page.html, or null. */
 export const metaReader = (root) => (film) => {
-  try { return fs.readFileSync(path.join(root, 'films', film, 'page.html'), 'utf8').match(/<meta\s+name="signature"\s+content="([^"]*)"/)?.[1] ?? null; } catch { return null; }
+  try { return metaOf(fs.readFileSync(path.join(root, 'films', film, 'page.html'), 'utf8'), 'signature'); } catch { return null; }
 };
 
 /** The recent signatures of the films under `root` (out/ for the logs, films/ for the page meta), without film `skip`. */

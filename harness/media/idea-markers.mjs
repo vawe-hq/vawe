@@ -4,11 +4,12 @@
 import fs from 'node:fs';
 import { openPage, seekAll, resolveFrame, settle } from './render-page.mjs';
 import { ideaOverlap, ideaLines } from '../lib/idea-markers.mjs';
+import { metaOf } from '../lib/page-meta.mjs';
 
 const page = process.argv[2];
 if (!page || page.startsWith('--')) { console.error('usage: node harness/media/idea-markers.mjs <page.html>'); process.exit(2); }
 const html = fs.readFileSync(page, 'utf8');
-const duration = Number(/<meta name="duration" content="([\d.]+)"/.exec(html)?.[1] ?? 0);
+const duration = Number(metaOf(html, 'duration')) || 0;
 const names = [...new Set([...html.matchAll(/data-idea="([\w-]+)"/g)].map((m) => m[1]))];
 if (!names.length) { console.log('~ no data-idea marks: put data-idea="<name>" on the 2 or 3 elements the chosen idea needs'); process.exit(0); }
 if (!duration) { console.error('vawe check idea: the page has no duration meta'); process.exit(2); }

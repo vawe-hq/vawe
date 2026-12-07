@@ -1,11 +1,14 @@
 // Pure parts of `vawe see`: shots with the flashes taken out, bursts from tracked elements, camera in words, sharpness and grain of a frame.
 // No I/O and no heavy imports.
+import { parseAt } from '../compare-frames.mjs';
 
 const round = (n, d = 3) => +n.toFixed(d);
 
 export function seeProblem({ at, atB, from, to, vs }) {
   const bad = (v) => v !== undefined && !(Number.isFinite(Number(v)) && Number(v) >= 0);
-  for (const [name, v] of [['--at', at], ['--at-b', atB], ['--from', from], ['--to', to]]) if (bad(v)) return `${name} is not a number of seconds: "${v}"`;
+  for (const [name, v] of [['--at-b', atB], ['--from', from], ['--to', to]]) if (bad(v)) return `${name} is not a number of seconds: "${v}"`;
+  if (at !== undefined) try { parseAt(at); } catch (e) { return e.message; }
+  if (atB !== undefined && at !== undefined && parseAt(at).length > 1) return '--at-b takes one --at second, not a list';
   if (atB !== undefined && !vs) return '--at-b needs --vs <b>';
   if (atB !== undefined && at === undefined) return '--at-b needs --at <s>';
   if (from !== undefined && to !== undefined && Number(to) <= Number(from)) return '--to must be after --from';

@@ -162,7 +162,7 @@ export const VERBS = [
     positional: [{ name: 'film', required: true, help: 'a rendered mp4, a page (its draft is rendered first when missing or older than the page), or a reference id from vawe refs list' }],
     flags: [
       { name: 'vs', type: 'string', help: 'a second film (same kinds as <film>), usually the reference: both are read, with a delta per measure, one advice line per delta and paired images of the same moment' },
-      { name: 'at', type: 'string', help: 'a moment: adds its native frame, a strip, an onion and an edge zoom (with --vs, the same moment of both)' },
+      { name: 'at', type: 'string', help: 'a moment, or a comma list of seconds (1.2,3.4,5): adds the native frame of each, a strip, an onion and an edge zoom (with --vs, the same moment of both)' },
       { name: 'at-b', type: 'string', help: 'with --vs and --at: the second of the second film' },
       { name: 'from', type: 'string', help: 'start second: shots before it are left out of the report and the images' },
       { name: 'to', type: 'string', help: 'end second: shots after it are left out of the report and the images' },
