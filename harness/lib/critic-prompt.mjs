@@ -19,6 +19,20 @@ export function verdictLine(text) {
   return last && VERDICT_RE.test(last) ? last : null;
 }
 
+const FINDING_OPEN = /^\s*(\d+)\.\s+\[\d+(?:\.\d+)?\s*s/;
+const FILE_LINE = /[\w./-]+\.(?:html|css|m?js|json|md):\d+/;
+
+/** The numbers of the findings (a numbered line that opens with a second, as in `1. [3.2s, frame 96]`) whose own lines name no file and line. */
+export function findingsWithoutFile(text) {
+  const blocks = [];
+  for (const line of String(text).split('\n')) {
+    const open = FINDING_OPEN.exec(line);
+    if (open) blocks.push({ n: Number(open[1]), text: line });
+    else if (blocks.length && !/^(REJECT|PASS)\b/.test(line.trim())) blocks.at(-1).text += `\n${line}`;
+  }
+  return blocks.filter((b) => !FILE_LINE.test(b.text)).map((b) => b.n);
+}
+
 const critiqueNumber = (film, name) => Number(new RegExp(`^${film}\\.critique-(\\d+)\\.md$`).exec(name)?.[1] ?? 0);
 
 /** The critique files of a film in `outDir`, as { next, previous }: the path to write and the newest existing one (or null). */

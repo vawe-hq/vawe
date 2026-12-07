@@ -1,5 +1,5 @@
 // The page-source traps: a live clock, an unseeded Math.random, a CSS transition, a WebGL canvas that never
-// redraws, a path that is not relative, a unit calc, an await the renderer does not wait for. Source-level:
+// redraws, a path that is not relative, a network font, a preserve-3d element that fades, a keyframe offset above 1, a unit calc, an await the renderer does not wait for. Source-level:
 // they read the page's own text, not a booted page, so this file imports no browser.
 // Each finding is { code, severity, index, message, where, fix }; `index` is the offset in `src`.
 const ABSOLUTE_PATH = /^(?:\/|file:|~\/|[A-Za-z]:[\\/]|https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]))/;
@@ -57,6 +57,31 @@ function sourceTraps(src, isFilm) {
   return out;
 }
 
+const LOCAL_HOST = /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])[:/]/i;
+
+/** Each font or stylesheet the page loads over the network: a <link>, an @import or a url() inside @font-face. */
+function networkFonts(src) {
+  const out = [];
+  const add = (index, url) => {
+    if (LOCAL_HOST.test(url)) return;
+    out.push({ code: 'network-font', severity: 'advise', index, message: `${url} loads a font or stylesheet from the network`, where: 'style', fix: 'copy the face into films/<name>/assets/ and @font-face it with a relative url(): the renderer waits for document.fonts.ready, not for the network' });
+  };
+  for (const m of src.matchAll(/<link\b[^>]*\bhref\s*=\s*["'](https?:\/\/[^"']+)["'][^>]*>/gi)) if (/\brel\s*=\s*["']?(?:stylesheet|preload)/i.test(m[0])) add(m.index, m[1]);
+  for (const m of src.matchAll(/@import\s+(?:url\(\s*)?["']?(https?:\/\/[^"')\s;]+)/gi)) add(m.index, m[1]);
+  for (const face of src.matchAll(/@font-face\s*\{[^}]*\}/gi)) for (const u of face[0].matchAll(/url\(\s*["']?(https?:\/\/[^"')\s]+)/gi)) add(face.index + u.index, u[1]);
+  return out;
+}
+
+const FADED = /(?:^|[;{\s"'])(?:opacity\s*:(?!\s*1(?:\.0*)?\s*(?:[;}"'!]|$))|filter\s*:(?!\s*none\b))/i;
+
+/** The first rule or inline style that sets preserve-3d together with an opacity or filter: the 3D children flatten into one plane. */
+function flatteningFade(src) {
+  for (const m of src.matchAll(/\{[^{}]*\}|\bstyle\s*=\s*"[^"]*"|\bstyle\s*=\s*'[^']*'/g))
+    if (/transform-style\s*:\s*preserve-3d/i.test(m[0]) && FADED.test(m[0]))
+      return { code: 'flat-3d', severity: 'advise', index: m.index, message: 'an element with transform-style: preserve-3d also sets opacity or filter', where: 'style', fix: 'opacity or filter on a preserve-3d element flattens its 3D children: fade a wrapper around it' };
+  return null;
+}
+
 const RULES = [
   { code: 'live-clock', re: /requestAnimationFrame\s*\(/, message: 'page uses requestAnimationFrame', where: 'script', fix: 'drive motion from vawe.onFrame((t) => {...}) instead: the render clock seeks CSS/WAAPI/SMIL and calls every onFrame hook with film time t; a live rAF loop never runs under headless capture and makes the frame depend on wall-clock timing' },
   { code: 'live-clock', re: /new\s+THREE\.Clock\b|\.getDelta\s*\(/, message: 'page uses THREE.Clock', where: 'script', fix: 'pose every object from the t argument vawe.onFrame((t) => {...}) hands you, never from an accumulated delta: renderFrame(n) must stay a pure function of n' },
@@ -64,12 +89,15 @@ const RULES = [
   { code: 'live-clock', re: /\bDate\.now\s*\(/, message: 'page reads Date.now()', where: 'script', fix: 'use the t argument vawe.onFrame((t) => {...}) already hands you' },
   { code: 'unseeded-random', re: /\bMath\.random\s*\(/, message: 'page calls unseeded Math.random()', where: 'script', fix: 'seed a small PRNG (the rng(seed) shape in core/motion/springs.js) so the same seed rebuilds the identical scene across render orders and re-renders' },
   { code: 'timer', re: /\bset(?:Timeout|Interval)\s*\(/, message: 'page uses setTimeout/setInterval', where: 'script', fix: 'the render clock fires a timer only when a seek passes its due time, so a timer that starts motion or changes state lands on the frame after its delay, never mid-frame: put the change in a keyframe table or an element.animate() delay, or compute it from t in window.seek(t)' },
+  { code: 'keyframe-offset', re: /\boffset\s*:\s*1\.\d*[1-9]/, message: 'a keyframe has an offset above 1', where: 'script', fix: 'offsets run from 0 to 1: write offset: 1; the browser throws "Offsets must be monotonically non-decreasing" and does not name the element' },
   { code: 'css-transition', re: /(^|[\s;{"'])transition(-property)?\s*:\s*(?!none\b)[^;}]*/m, lead: 1, message: 'page uses a CSS transition for motion', where: 'style', fix: 'a transition starts from a class or style change and runs on its own start time, so a seek cannot place it at t: use @keyframes or element.animate() (both are seeked), or set the value directly from t in window.seek(t)' },
 ];
 
 /** The traps in page source `src`: [{ code, severity, index, message, where, fix }]. `film` turns on the path check. */
 export function pageTraps(src, { film = false } = {}) {
-  const out = sourceTraps(src, film);
+  const out = [...sourceTraps(src, film), ...(film ? networkFonts(src) : [])];
+  const flat = flatteningFade(src);
+  if (flat) out.push(flat);
   for (const r of RULES) {
     const m = r.re.exec(src);
     if (m) out.push({ code: r.code, severity: 'advise', index: m.index + (r.lead ? m[1].length : 0), message: r.message, where: r.where, fix: r.fix });

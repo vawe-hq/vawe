@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Ablation results</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 20px;color:#1a1a1a}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:32px 0 8px}
+.sub{color:#666;margin:0 0 20px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{border:1px solid #ddd;border-radius:10px;padding:14px}
+.card b{display:block;font-size:30px}.card span{color:#666;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid #eee;padding:7px 8px;text-align:left}th{color:#666;font-weight:600}
+.bar{height:20px;border-radius:4px;display:inline-block;vertical-align:middle}
+.a{background:#6b7fd7}.b{background:#4aa38a}.c{background:#e0a23a}
+.row{display:flex;align-items:center;gap:10px;margin:6px 0}.row .l{width:230px;font-size:14px}
+.note{background:#f6f6f2;border-radius:8px;padding:10px 14px;font-size:14px;margin:12px 0}
+.good{color:#1c7a4c}.bad{color:#b3402a}
+ul{padding-left:20px}li{margin:4px 0}
+</style>
+<h1>Does extra agent text earn its place?</h1>
+<p class="sub">Same model, same film request, three checkouts that differ only in text. Rule fixed before the runs.</p>
+
+<div class="cards">
+<div class="card"><b>90</b><span>A: all text, median score</span></div>
+<div class="card"><b>90</b><span>B: domain docs only (6 runs)</span></div>
+<div class="card"><b>90.5</b><span>C: 0.5 KB root only (6 runs)</span></div>
+</div>
+
+<h2>Scores, every run (out of 100)</h2>
+<div class="row"><div class="l">A full text, title sting</div><span class="bar a" style="width:270px"></span> 90, 90, 90</div>
+<div class="row"><div class="l">B domain only, title sting</div><span class="bar b" style="width:282px"></span> 90, 95, 94</div>
+<div class="row"><div class="l">C root only, title sting</div><span class="bar c" style="width:279px"></span> 93, 90, 94</div>
+<div class="row"><div class="l">B domain only, kinetic type</div><span class="bar b" style="width:270px"></span> 90, 90, 90</div>
+<div class="row"><div class="l">C root only, kinetic type</div><span class="bar c" style="width:271px"></span> 90, 90, 91</div>
+
+<div class="note"><b>Rule:</b> a bigger text set stays only if its median beats the smaller one by 2 points or more.
+A over B: <span class="bad">-4, delete</span>. B over C: <span class="bad">-0.5, delete</span>.</div>
+
+<h2>Other signals (do not decide)</h2>
+<table>
+<tr><th>Signal</th><th>A</th><th>B</th><th>C</th></tr>
+<tr><td>Blind judge, 3 sheets each (of 30)</td><td>22.3</td><td>19.3</td><td>18.3</td></tr>
+<tr><td>Turns, title sting</td><td>13, 8, 11</td><td>7, 8, 7</td><td>6, 6, 6</td></tr>
+<tr><td>Docs opened in a session</td><td>1 (vawe-page)</td><td>0 to 1</td><td>0</td></tr>
+</table>
+<p>The judge leans to full text, but on three sheets that is inside the noise.</p>
+
+<h2>What improved</h2>
+<ul>
+<li><b>Root file: 7.2 KB to 0.5 KB.</b> It now holds only what a check cannot catch.</li>
+<li><b>13 doc files deleted</b> (4 skills, 7 guides, 2 READMEs). 16 files changed, about 1,300 lines out. No session opened them.</li>
+<li><b>Fewer turns.</b> Root-only sessions finished the title sting in 6 turns, against 8 to 13.</li>
+<li><b>Four prose rules became code with tests:</b> network fonts or stylesheets in a film, opacity or filter on a 3D element, keyframe offsets above 1, and critique findings that cite no file and line. They fire on every write, so the agent no longer needs to read about them.</li>
+<li><b>A real bug found:</b> <code>bin/vawe new</code> crashed when <code>guides/ROUTING.md</code> was missing. That is a hard dependency hidden in a doc folder. Next step: move it to a data file.</li>
+<li><b>Tests:</b> 1,391 lib tests pass after the cut. One test that pinned a sentence of <code>AGENTS.md</code> was dropped.</li>
+</ul>
+
+<h2>Limits</h2>
+<ul>
+<li>Two easy tasks, a score ceiling near 90, 3 runs per cell. The score checks contract, renders and determinism, not taste.</li>
+<li>The first B and C run was void (my builder deleted a file the code reads). I re-ran it and logged this in the pre-registration.</li>
+<li>Kept because code or tests parse them: <code>guides/ROUTING.md</code>, <code>taste/rules</code>, <code>taste/craft</code>, <code>agents/vawe.md</code>, three skills, <code>API.md</code>.</li>
+<li>Tool output still names deleted docs. The doc-refs gate warns.</li>
+</ul>
+</html>

@@ -68,3 +68,32 @@ test('a window.seek-only page with auto length gets the add-the-number finding',
     assert.doesNotMatch(clean.stdout, /auto length/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a font or stylesheet loaded from the network in a film is a finding; local files and other pages are clean', () => {
+  const bad = ['<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=X">', '<style>@import url("https://fonts.example/x.css");</style>', '<style>@font-face { font-family: X; src: url(https://cdn.example/x.woff2); }</style>'];
+  for (const html of bad) {
+    const [f, ...rest] = found(html, { film: true });
+    assert.equal(rest.length, 0, html);
+    assert.match(f.what, /^https:\/\/.* loads a font or stylesheet from the network/);
+    assert.match(f.fix, /@font-face it with a relative url\(\)/);
+  }
+  assert.deepEqual(found('<style>@font-face { font-family: X; src: url(assets/x.woff2); }</style><a href="https://example.com">x</a>', { film: true }), []);
+  assert.deepEqual(found(bad[0]), []);
+});
+
+test('opacity or filter on a preserve-3d element is a finding; opacity 1 and a wrapper are clean', () => {
+  for (const html of ['<style>.s { transform-style: preserve-3d; opacity: 0.5; }</style>', '<div style="transform-style:preserve-3d;filter:blur(2px)">', '<style>.s { opacity: 0; transform-style: preserve-3d }</style>']) {
+    const [f, ...rest] = found(html);
+    assert.equal(rest.length, 0, html);
+    assert.match(f.what, /preserve-3d also sets opacity or filter/);
+    assert.match(f.fix, /fade a wrapper/);
+  }
+  for (const html of ['<style>.s { transform-style: preserve-3d; opacity: 1; }</style>', '<style>.s { transform-style: preserve-3d; filter: none }</style>', '<style>.w { opacity: 0.5 } .s { transform-style: preserve-3d }</style>']) assert.deepEqual(found(html), [], html);
+});
+
+test('a keyframe offset above 1 is a finding; offset 1 and 0.5 are clean', () => {
+  const [f, ...rest] = found('<script>el.animate([{ visibility: "hidden" }, { visibility: "visible", offset: 1.01 }], 1000)</script>');
+  assert.equal(rest.length, 0);
+  assert.match(f.what, /offset above 1/);
+  assert.deepEqual(found('<script>el.animate([{ opacity: 0, offset: 0.5 }, { opacity: 1, offset: 1 }, { opacity: 1, offset: 1.0 }], 1000)</script>'), []);
+});

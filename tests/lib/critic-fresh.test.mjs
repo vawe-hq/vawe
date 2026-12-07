@@ -134,10 +134,25 @@ test('critic-fresh writes the next critique file, prints the verdict, notes fres
   assert.equal(none.stderr.trim().split('\n').length, 1);
 });
 
-test('vawe-dev runs lists a fresh critique with its verdict; AGENTS.md row 8 names --fresh', () => {
+test('vawe-dev runs lists a fresh critique with its verdict', () => {
   const at = '2026-11-01T10:00:00.000Z';
   const lines = outcomeLines([{ cmd: 'verb', verb: 'critique', fresh: true, verdict: 'PASS', at }, { cmd: 'verb', verb: 'critique', at }]);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^critique .* fresh PASS$/);
-  assert.match(fs.readFileSync(path.join(REPO, 'AGENTS.md'), 'utf8'), /\| 8 \| critique \| `bin\/vawe critique <page> --fresh`/);
+});
+
+test('a finding with a second and no file and line is named; one with a file and line, or a plain list item, is not', async () => {
+  const { findingsWithoutFile } = await import('../../harness/lib/critic-prompt.mjs');
+  const text = [
+    'REJECT: 3 findings, top five first.',
+    '1. [3.2s, frame 96] the stat lands with the label; stagger the label.',
+    '   fix: films/x/page.html:88, delay 3200 -> 3260',
+    '2. [8.0s] the card exit is slower than its entrance.',
+    '3. [9.5s, frame 285] the title reads flat.',
+    '   fix: make it bigger',
+    '4. The first frame raises one question.',
+    'REJECT: 3 findings, top five first.',
+  ].join('\n');
+  assert.deepEqual(findingsWithoutFile(text), [2, 3]);
+  assert.deepEqual(findingsWithoutFile('PASS: I looked for a reason to reject it and found none.'), []);
 });
