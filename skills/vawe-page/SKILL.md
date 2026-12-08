@@ -33,7 +33,7 @@ sheet that shows every part once. Example: `films/examples/colour-sting/DESIGN.m
 ## Board and motion (stages 4 to 7)
 
 Each `data-world` is a static state from the kit first (`bin/vawe frame <page> --world all`): one line and one hero, a ground that is never flat (a light, grain or depth device named from a reference frame). `--world` shoots each still at the world's `data-key="4.2"` (film seconds) when set, else at its quietest second (least movement; a move that runs through the whole world is left out), and prints the second and why.
-The Board is a plan for time, not frames: rhythm (cuts not all equal: let one breathe longer than the rest), the spectacle second (also `<meta name="spectacle">`; recipe 15 in `prompts/moves/RECIPES.md`), a named move per cut (overlap, camera, what carries the eye, which arrivals overshoot: none by default, `EASE.pop` only on a thing with mass), a handoff per cut (`vawe-transitions`), and sound (below). Ideas first: `guides/IDEATE.md`.
+The Board is a plan for time, not frames: rhythm (cuts not all equal: let one breathe longer than the rest), the spectacle second (also `<meta name="spectacle">`; recipe 15 in `prompts/moves/RECIPES.md`), a named move per cut (overlap, camera, what carries the eye, which arrivals overshoot: none by default, `EASE.pop` only on a thing with mass), a handoff per cut (`vawe-transitions`), and sound (below)..
 One slow camera ease per shot (under about 400 px/s, `EASE.glide` or `settle`) is the house default and keeps a hold alive; so does an element motion (typing, a counter, a glint). A film that must hold still says `camera: still` in DESIGN.md. The motion is done when overshoot-share, live-hold, constant-camera and seam-variety are clean or waived with a reason, every cut is Read (`bin/vawe frame <page> --cuts`; on the spectacle second `--moment <s> --onion` and `--velocity`) against `taste/craft/motion-craft.md` and `core/motion/README.md`, and each cut has a "Motion pass" row.
 A film that uses the lens (`core/surfaces/lens.js`, `prompts/moves/lens.md`; every look, option and default in `skills/vawe-page/API.md`) picks its look by sight: `bin/vawe frame <page> --looks --at <s>` shows the page under every look, then set `look: '<name>'` in the lens options.
 
@@ -150,7 +150,6 @@ do not count, and nor does one reason copied to 3 or more waivers. The draft lis
 
 | need | doc |
 |---|---|
-| ideas for a beat or a cut | `guides/IDEATE.md` |
 | transitions: the twelve handoff families | `taste/craft/transitions.md`, `skills/vawe-transitions/SKILL.md` |
 | moves to copy, with clips | `prompts/moves/README.md` (`prompts/moves/RECIPES.md` chains them) |
 | a new video component (clip) | `prompts/moves/README.md` Clip bar, the stage helpers in `prompts/moves/demo/assets/stage.js`, the UI presets in `core/motion/ui.js` (README Product UI presets) |
