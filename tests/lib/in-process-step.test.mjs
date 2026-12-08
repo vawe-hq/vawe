@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { IN_PROCESS } from '../../harness/cli/verbs.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -25,7 +25,7 @@ function copyRoot() {
 
 test('every in-process step script exports run', async () => {
   for (const script of IN_PROCESS) {
-    const mod = await import(path.join(REPO, script));
+    const mod = await import(pathToFileURL(path.join(REPO, script)).href);
     assert.equal(typeof mod.run, 'function', script);
   }
 });
@@ -33,7 +33,7 @@ test('every in-process step script exports run', async () => {
 test('an in-process step prints and exits the same as the script run alone', () => {
   const root = copyRoot();
   try {
-    const env = { ...process.env, VAWE_UNATTENDED: '', VAWE_WORK: '', VAWE_AGENT: 'inproc-test' };
+    const env = { ...process.env, VAWE_UNATTENDED: '', VAWE_WORK: '', VAWE_AGENT: 'inproc-test', VAWE_MODEL: 'inproc-test' };
     const alone = spawnSync(process.execPath, ['harness/live/ship-approval.mjs', PAGE], { cwd: root, encoding: 'utf8', env });
     const viaVawe = spawnSync(process.execPath, ['bin/vawe', 'ship', PAGE], { cwd: root, encoding: 'utf8', env });
     assert.equal(alone.status, 6);

@@ -3,9 +3,6 @@
 // and, for the frame tools, the images.
 import fs from 'node:fs';
 import path from 'node:path';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import * as z from 'zod/v4';
 import { stageGate, contractCheck, tasteFor, TASTE_TOPICS, changedTopics } from '../guards/index.mjs';
 import { nextStep, missingRungs } from '../live/stage-say.mjs';
 import { tableRows } from '../lib/brief-tables.mjs';
@@ -19,8 +16,13 @@ import { runVerb } from './run-verb.mjs';
 import { toolNext } from './next-as-tools.mjs';
 import { fixRound, FIX_NEXT } from './fix-first.mjs';
 import { uiSkillsArgs, runUiSkills as spawnUiSkills, logFetched, fetchedSlugs, unfetchedClaims, clipText, UI_SKILLS_ACTIONS } from './ui-skills.mjs';
+import { isMain } from '../lib/is-main.mjs';
+import { StdioMcpServer } from './stdio-server.mjs';
 
-const FILM = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'film name: lowercase letters, digits and dashes').describe('film name, as in films/<name>');
+const FILM = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$', description: 'film name, as in films/<name>' };
+const STR = (description) => ({ type: 'string', ...(description && { description }) });
+const NUM0 = { type: 'number', minimum: 0 };
+const object = (properties, required) => ({ type: 'object', properties, required, $schema: 'http://json-schema.org/draft-07/schema#' });
 const MAX_IMAGES = 6;
 const MAX_IMAGE_BYTES = 4_000_000;
 const MAX_LOOKS = 4;
@@ -274,45 +276,45 @@ async function uiSkills({ action, category, slug, film }, work, _sent, run) {
 
 function register(server, work, runUi) {
   const sent = new Map();
-  const tool = (name, description, inputSchema, run) => server.registerTool(name, { description, inputSchema }, async (input) => asTools(await run(input, work, sent), input.film ?? input.name));
-  tool('vawe_status', 'Use first, and after every step: the stage the film is at, why, and the one next step.', { film: FILM }, status);
+  const tool = (name, description, properties, required, run) => server.registerTool(name, { description, inputSchema: object(properties, required) }, async (input) => asTools(await run(input, work, sent), input.film ?? input.name));
+  tool('vawe_status', 'Use first, and after every step: the stage the film is at, why, and the one next step.', { film: FILM }, ['film'], status);
   tool('vawe_new_film', 'Use once to start a film: writes films/<name>/brief.md and a starter page.html. Refuses when the name exists.', {
-    name: FILM, request: z.string().describe('the ask in its own words'), aspect: z.enum(['16:9', '9:16', '1:1', '4:5', '4:3']).optional(),
-  }, ({ name, request, aspect }, w) => gated('vawe_new_film', name, w, (p) => viaVerb(['new', name, '--request', request, '--defaults', ...(aspect ? ['--aspect', aspect] : [])], w)));
+    name: FILM, request: STR('the ask in its own words'), aspect: { type: 'string', enum: ['16:9', '9:16', '1:1', '4:5', '4:3'] },
+  }, ['name', 'request'], ({ name, request, aspect }, w) => gated('vawe_new_film', name, w, (p) => viaVerb(['new', name, '--request', request, '--defaults', ...(aspect ? ['--aspect', aspect] : [])], w)));
   tool('vawe_write_doc', 'Use to write a film doc whole: file is brief.md (Ideas, Board, Motion pass), DESIGN.md or a path under kit/. No other file. Returns the plan findings as advice.', {
-    film: FILM, file: z.string().describe('brief.md | DESIGN.md | kit/<path>'), text: z.string(),
-  }, writeDoc);
+    film: FILM, file: STR('brief.md | DESIGN.md | kit/<path>'), text: STR(),
+  }, ['film', 'file', 'text'], writeDoc);
   tool('vawe_edit_doc', 'Use for a small change to brief.md, DESIGN.md or a kit/ file: one exact replace of old by new. Refuses when old is missing or not unique.', {
-    film: FILM, file: z.string().describe('brief.md | DESIGN.md | kit/<path>'), old: z.string(), new: z.string(),
-  }, editDoc);
+    film: FILM, file: STR('brief.md | DESIGN.md | kit/<path>'), old: STR(), new: STR(),
+  }, ['film', 'file', 'old', 'new'], editDoc);
   tool('vawe_read_rules', 'Use before you write a beat: the taste and contract lines for this film stage; topic narrows to type, colour, motion, cuts, sound, layout or story; kit lists the kit parts and moves to build from.', {
-    film: FILM, topic: z.string().optional().describe(TASTE_TOPICS.join(' | ')),
-  }, readRules);
+    film: FILM, topic: STR(TASTE_TOPICS.join(' | ')),
+  }, ['film'], readRules);
   tool('vawe_write_page', 'Use to write the whole films/<name>/page.html. Refuses (writes nothing) when the page contract breaks: no duration meta, no data-world, an absolute path. Other findings advise.', {
-    film: FILM, html: z.string().describe('the full page'),
-  }, writePage);
+    film: FILM, html: STR('the full page'),
+  }, ['film', 'html'], writePage);
   tool('vawe_edit_page', 'Use for a small change: one exact replace of old by new in page.html. Refuses when old is missing or not unique, or the result breaks the page contract.', {
-    film: FILM, old: z.string(), new: z.string(),
-  }, editPage);
+    film: FILM, old: STR(), new: STR(),
+  }, ['film', 'old', 'new'], editPage);
   tool('vawe_frame', 'Use to see the film as pictures: world (a key state per beat, after the page exists), board (the plan board), directions (the directions board to show the person), cuts or moment (read from a draft; moment needs t).', {
-    film: FILM, mode: z.enum(MODES), t: z.number().min(0).optional(),
-  }, frame);
+    film: FILM, mode: { type: 'string', enum: MODES }, t: NUM0,
+  }, ['film', 'mode'], frame);
   tool('vawe_render_draft', 'Use to render a half-size draft with sound; from and to render only those seconds. Refused until the brief Ideas and Board are filled. The first draft replies with fix_first: the top problems to fix in one round.', {
-    film: FILM, from: z.number().min(0).optional(), to: z.number().min(0).optional(),
-  }, renderDraft);
+    film: FILM, from: NUM0, to: NUM0,
+  }, ['film'], renderDraft);
   tool('vawe_ui_skills', 'Use at the design step: start prints the routing skill, categories and list (with category) show the registry, get (slug owner/name) prints one skill in full. film logs each get.', {
-    action: z.enum(UI_SKILLS_ACTIONS), category: z.string().optional().describe('with list: a name from categories'), slug: z.string().optional().describe('with get: owner/name'), film: FILM.optional(),
-  }, (input, w, s) => uiSkills(input, w, s, runUi));
+    action: { type: 'string', enum: UI_SKILLS_ACTIONS }, category: STR('with list: a name from categories'), slug: STR('with get: owner/name'), film: FILM,
+  }, ['action'], (input, w, s) => uiSkills(input, w, s, runUi));
   tool('vawe_look', 'Use to read a draft at full size: one still at each second in t (at most 4). Needs a draft.', {
-    film: FILM, t: z.array(z.number().min(0)).min(1),
-  }, look);
+    film: FILM, t: { type: 'array', minItems: 1, items: NUM0 },
+  }, ['film', 't'], look);
   tool('vawe_refs', 'Use for the reference study, before the design: list shows the reference films, frames prints and shows the settled frame of each shot of one film (id), cuts shows how a reference film moves through each cut (id). Needs no film.', {
-    action: z.enum(REF_ACTIONS), id: z.string().regex(/^[\w-]+$/).optional().describe('the reference film id from list; frames without it covers every film'),
-  }, refs);
-  tool('vawe_critique', 'Use after the motion pass: starts a fresh critic session (not this one) that writes out/<film>.critique-<n>.md. Takes 1 to 15 minutes.', { film: FILM },
+    action: { type: 'string', enum: REF_ACTIONS }, id: { type: 'string', pattern: '^[\\w-]+$', description: 'the reference film id from list; frames without it covers every film' },
+  }, ['action'], refs);
+  tool('vawe_critique', 'Use after the motion pass: starts a fresh critic session (not this one) that writes out/<film>.critique-<n>.md. Takes 1 to 15 minutes.', { film: FILM }, ['film'],
     ({ film }, w) => gated('vawe_critique', film, w, (p) => viaVerb(['critique', p.rel, '--fresh'], w)));
-  tool('vawe_wait', 'Use after vawe_ship, vawe_critique or a long draft: waits up to 100 seconds for the running job. On STILL RUNNING call it again. Refused when nothing runs.', { film: FILM }, wait);
-  tool('vawe_ship', 'Use only when the person has approved: starts the final render. Refused without a fresh critique and the person\'s OK; never approve for them.', { film: FILM },
+  tool('vawe_wait', 'Use after vawe_ship, vawe_critique or a long draft: waits up to 100 seconds for the running job. On STILL RUNNING call it again. Refused when nothing runs.', { film: FILM }, ['film'], wait);
+  tool('vawe_ship', 'Use only when the person has approved: starts the final render. Refused without a fresh critique and the person\'s OK; never approve for them.', { film: FILM }, ['film'],
     ({ film }, w) => gated('vawe_ship', film, w, (p) => viaVerb(['ship', p.rel], w)));
 }
 
@@ -327,7 +329,7 @@ export const TOOL_NAMES = registeredNames();
 
 /** A server with the fifteen tools on the workspace `work`. `runUiSkills` replaces the npx call (a test). */
 export function createServer({ work = WORK, runUiSkills = spawnUiSkills } = {}) {
-  const server = new McpServer({ name: 'vawe', version: '1.0.0' });
+  const server = new StdioMcpServer({ name: 'vawe', version: '1.0.0' });
   register(server, work, runUiSkills);
   return server;
 }
@@ -335,8 +337,8 @@ export function createServer({ work = WORK, runUiSkills = spawnUiSkills } = {}) 
 /** Serves MCP over stdio until the client closes it. */
 export async function serve(options) {
   for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => process.exit(0));
-  process.stdin.on('end', () => process.exit(0));
-  await createServer(options).connect(new StdioServerTransport());
+  await createServer(options).serve();
+  process.exit(0);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await serve();
+if (isMain(import.meta.url)) await serve();

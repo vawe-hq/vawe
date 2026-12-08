@@ -1,0 +1,60 @@
+name: vawe
+description: Render an HTML page to a video with vawe and expose the result line.
+inputs:
+  args:
+    description: 'The verb and its arguments, without --json, for example: ship films/my-film/page.html --wait --out dist/film.mp4'
+    required: true
+  working-directory:
+    description: The checkout that holds the films.
+    default: .
+  node-version:
+    description: Node version.
+    default: '22'
+outputs:
+  ok:
+    description: 'true when the verb exited 0'
+    value: ${{ steps.run.outputs.ok }}
+  out:
+    description: Path of the video the verb wrote.
+    value: ${{ steps.run.outputs.out }}
+  result:
+    description: The whole --json line.
+    value: ${{ steps.run.outputs.result }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: ${{ inputs.node-version }}
+    - name: Install ffmpeg and fonts
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-liberation fonts-noto-color-emoji
+    - name: Install vawe
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      env:
+        PUPPETEER_SKIP_DOWNLOAD: '1'
+      run: npm ci --ignore-scripts
+    - name: Install Chrome
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npx puppeteer browsers install chrome
+    - name: Run vawe
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        VAWE_UNATTENDED: '1'
+        VAWE_AGENT: github-action
+        VAWE_MODEL: none
+        VAWE_ARGS: ${{ inputs.args }}
+      run: |
+        set +e
+        read -ra argv <<< "$VAWE_ARGS"
+        node "$GITHUB_ACTION_PATH/bin/vawe" "${argv[@]}" --json > "$RUNNER_TEMP/vawe-result.txt"
+        code=$?
+        line=$(tail -n 1 "$RUNNER_TEMP/vawe-result.txt")
+        echo "result=$line" >> "$GITHUB_OUTPUT"
+        echo "ok=$(node -p 'try { JSON.parse(process.argv[1]).ok } catch { false }' "$line")" >> "$GITHUB_OUTPUT"
+        echo "out=$(node -p 'try { JSON.parse(process.argv[1]).out ?? "" } catch { "" }' "$line")" >> "$GITHUB_OUTPUT"
+        exit "$code"

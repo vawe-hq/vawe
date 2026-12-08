@@ -2,13 +2,18 @@
 // No I/O and no heavy imports.
 import { parseAt } from '../compare-frames.mjs';
 
+import { atListProblem } from './at-problem.mjs';
+
 const round = (n, d = 3) => +n.toFixed(d);
 
 export function seeProblem({ at, atB, from, to, vs }) {
   const bad = (v) => v !== undefined && !(Number.isFinite(Number(v)) && Number(v) >= 0);
-  for (const [name, v] of [['--at-b', atB], ['--from', from], ['--to', to]]) if (bad(v)) return `${name} is not a number of seconds: "${v}"`;
-  if (at !== undefined) try { parseAt(at); } catch (e) { return e.message; }
-  if (atB !== undefined && at !== undefined && parseAt(at).length > 1) return '--at-b takes one --at second, not a list';
+  for (const [name, v] of [['--at', at], ['--at-b', atB]]) if (v !== undefined && atListProblem(v, name)) return atListProblem(v, name);
+  for (const [name, v] of [['--from', from], ['--to', to]]) if (bad(v)) return `${name} is not a number of seconds: "${v}"`;
+  if (atB !== undefined && at !== undefined && !atListProblem(at) && !atListProblem(atB)) {
+    const [n, m] = [String(at).split(',').length, String(atB).split(',').length];
+    if (m !== 1 && m !== n) return `--at-b has ${m} seconds but --at has ${n}: give one second for every moment, or ${n}`;
+  }
   if (atB !== undefined && !vs) return '--at-b needs --vs <b>';
   if (atB !== undefined && at === undefined) return '--at-b needs --at <s>';
   if (from !== undefined && to !== undefined && Number(to) <= Number(from)) return '--to must be after --from';

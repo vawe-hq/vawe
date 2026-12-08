@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync, spawn } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { ENGINE, CHECKOUT, WORK } from '../harness/lib/workspace.mjs';
 import { isUrl } from '../harness/lib/url.mjs';
 import { EXIT, ExitError } from '../harness/lib/exit-codes.mjs';
@@ -11,11 +12,12 @@ import { closest, parseArgs, topHelp, UsageError, verbHelp } from '../harness/cl
 import { ALIASES, DEV_ALIASES, aliasNotice, aliasKey } from '../harness/cli/aliases.mjs';
 import { VERBS, IN_PROCESS, SERVED_VERBS, ALIAS_TARGETS, siteStep, stripChromeNoise, commitsBehind, staleNote } from '../harness/cli/verbs.mjs';
 import { newFilm, newFilmLines, readDetails, questionsJson, gatherFootage } from '../harness/cli/new.mjs';
+import { BATCH_VERB, runBatch } from '../harness/cli/batch.mjs';
 import { templateFilm } from '../harness/cli/template.mjs';
 import { markRunning } from '../harness/lib/render-wait.mjs';
 import { appendRun, readAllRuns, readRuns, filmKeyOf } from '../harness/lib/runlog.mjs';
 import { pageDigest } from '../harness/lib/approval.mjs';
-import { verbEvent, footerLine, untaggedLine, filmOfCall, imagesIn, reasonOf, readNotes, causeOf, refusalOf, resultOf, UNFILED } from '../harness/lib/verb-log.mjs';
+import { verbEvent, footerLine, jsonResultOf, untaggedLine, filmOfCall, imagesIn, reasonOf, readNotes, causeOf, refusalOf, resultOf, UNFILED } from '../harness/lib/verb-log.mjs';
 import { defaultRefFor } from '../harness/lib/refs.mjs';
 import { nextStep, recentPage } from '../harness/live/stage-say.mjs';
 import { verbStage } from '../harness/lib/trace/stages.mjs';
@@ -23,7 +25,7 @@ import { recentFailedShipLines } from '../harness/lib/ship-status.mjs';
 import { newEvent } from '../harness/lib/run-events.mjs';
 import { doctorHintFromFile } from '../harness/lib/doctor-hint.mjs';
 import { ensureHooks, gitAt } from '../harness/lib/git-hooks.mjs';
-import { applyRenderEnv } from '../harness/cli/helpers.mjs';
+import { applyRenderEnv, JSON_RESULT_VERBS } from '../harness/cli/helpers.mjs';
 import { toolProbeLine } from '../harness/lib/tool-probe.mjs';
 import { nextSeen, aliasSeen, NEXT_UNCHANGED } from '../harness/lib/next-once.mjs';
 import { shellNext } from '../harness/lib/next-step.mjs';
@@ -58,7 +60,7 @@ async function runInProcess(step, call) {
   process.chdir(WORK);
   let code;
   try {
-    code = await (await import(path.join(ROOT, step.script))).run(step.args, { env: { ...process.env, ...step.env, VAWE_VERB_NOTES: call.notes }, out, err: (text) => { stderr += text; } });
+    code = await (await import(pathToFileURL(path.join(ROOT, step.script)).href)).run(step.args, { env: { ...process.env, ...step.env, VAWE_VERB_NOTES: call.notes }, out, err: (text) => { stderr += text; } });
   } finally {
     process.chdir(here);
   }
@@ -241,6 +243,11 @@ async function main(args) {
   const hooksLine = CHECKOUT ? ensureHooks(gitAt(ROOT)) : '';
   if (hooksLine) console.error(hooksLine);
   if (name === 'mcp') return (await import('../harness/mcp/server.mjs')).serve();
+  if (name === 'batch') {
+    if (rest.includes('--help') || rest.includes('-h')) return console.log(verbHelp(BATCH_VERB));
+    process.exitCode = await runBatch(rest);
+    return;
+  }
   if (name === 'agent') {
     process.exitCode = await (await import('../pi/agent.mjs')).runAgent(rest).catch((e) => { console.error(`vawe: ${e.message}`); return 1; });
     return;
@@ -281,6 +288,9 @@ async function main(args) {
   }
   const untagged = untaggedLine(verb.name);
   if (untagged) console.error(untagged);
+  const asJson = JSON_RESULT_VERBS.has(verb.name) && rest.includes('--json');
+  const stdoutWrite = process.stdout.write;
+  if (asJson) process.stdout.write = (...a) => process.stderr.write(...a);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-verb-'));
   const call = { ...bareCall(), notes: path.join(dir, 'notes.jsonl') };
   let code = 0;
@@ -299,7 +309,7 @@ async function main(args) {
     call.usage = e instanceof UsageError;
     code = known ? e.exitCode : EXIT.ERROR;
     reason = known ? e.message : `exit 1: ${e.message}`;
-    console.error(known ? `vawe: ${e.message}` : e.stack);
+    console.error(known ? (e.fix ? `error: ${e.message}\nfix: ${e.fix}` : `vawe: ${e.message}`) : e.stack);
     const hint = known ? null : doctorHintFromFile(ROOT, String(e.stack));
     if (hint) console.error(hint);
   }
@@ -307,7 +317,14 @@ async function main(args) {
   record(verb, rest, call, code, reason, endMs, alias);
   writeResult(verb.name, call, code, reason);
   fs.rmSync(dir, { recursive: true, force: true });
-  if (!quietFooter(rest)) console.log(footerLine({ verb: verb.name, code, reason, seconds: (endMs - call.startMs) / 1000 }));
+  if (!quietFooter(rest) || asJson) console.log(footerLine({ verb: verb.name, code, reason, seconds: (endMs - call.startMs) / 1000 }));
+  if (asJson) {
+    process.stdout.write = stdoutWrite;
+    const outAt = rest.indexOf('--out');
+    const out = rest.find((a) => a.startsWith('--out='))?.slice(6) ?? (outAt >= 0 ? rest[outAt + 1] : null);
+    const next = call.nextStep ? shellNext(call.nextStep) : null;
+    console.log(JSON.stringify(jsonResultOf({ verb: verb.name, code, reason, text: call.all, work: WORK, page: call.positional[0], out, seconds: (endMs - call.startMs) / 1000, next })));
+  }
   process.exitCode = code;
 }
 

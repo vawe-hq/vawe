@@ -20,7 +20,7 @@ wordmark) as its own element. Start from a PROVEN combo in `prompts/skill-combos
 builder (`leonxlnx/soft-skill` or `emilkowalski/emil-design-eng`: the product UI and kit parts as a real, beautiful interface),
 type (`jakubkrehel/better-typography` or `pbakaus/typeset`), colour (`pbakaus/colorize` or `jakubkrehel/better-colors`),
 depth (`mengto/beautiful-shadows` or `mengto/progressive-blur`), then frame: compose the video frame with vawe's own rules
-(about 1 line and 2 or 3 things, ground never flat, an eye path). The frame rejects web-page patterns (nav, CTA button, pill,
+(one line and one hero, ground never flat, an eye path). The frame rejects web-page patterns (nav, CTA button, pill,
 eyebrow, section padding), never by skipping the builder rung. Write one DESIGN.md line per rung: `Skill <rung>: <slug>: what it
 decided`, or `Skipped <rung>: <reason>`, a reason that cites a reference frame path or a SPEC.md line (`bin/vawe` advises on a missing rung). Product UI inside the film is a designed
 interface with real-looking data, never placeholder bars. For an invented product the UI is invented but designed.
@@ -32,26 +32,10 @@ sheet that shows every part once. Example: `films/examples/colour-sting/DESIGN.m
 
 ## Board and motion (stages 4 to 7)
 
-Each `data-world` is a static state from the kit first (`bin/vawe frame <page> --world all`): about 1 line and 2 or 3 things, a ground that is never flat (a light, grain or depth device named from a reference frame, changed at each world turn). `--world` shoots each still at the world's `data-key="4.2"` (film seconds) when set, else at its quietest second (least movement; a move that runs through the whole world is left out), and prints the second and why.
-The Board is a plan for time, not frames: rhythm (cuts not all equal: let one breathe longer than the rest), the spectacle second (also `<meta name="spectacle">`; recipe 15 in `prompts/moves/RECIPES.md`), a named move per cut (overlap, camera, what carries the eye, which arrivals overshoot: `EASE.nudge` for ordinary ones, `EASE.pop` for the hero), a handoff per cut (`vawe-transitions`), and sound (below)..
+Each `data-world` is a static state from the kit first (`bin/vawe frame <page> --world all`): one line and one hero, a ground that is never flat (a light, grain or depth device named from a reference frame). `--world` shoots each still at the world's `data-key="4.2"` (film seconds) when set, else at its quietest second (least movement; a move that runs through the whole world is left out), and prints the second and why.
+The Board is a plan for time, not frames: rhythm (cuts not all equal: let one breathe longer than the rest), the spectacle second (also `<meta name="spectacle">`; recipe 15 in `prompts/moves/RECIPES.md`), a named move per cut (overlap, camera, what carries the eye, which arrivals overshoot: none by default, `EASE.pop` only on a thing with mass), a handoff per cut (`vawe-transitions`), and sound (below). Ideas first: `guides/IDEATE.md`.
 One slow camera ease per shot (under about 400 px/s, `EASE.glide` or `settle`) is the house default and keeps a hold alive; so does an element motion (typing, a counter, a glint). A film that must hold still says `camera: still` in DESIGN.md. The motion is done when overshoot-share, live-hold, constant-camera and seam-variety are clean or waived with a reason, every cut is Read (`bin/vawe frame <page> --cuts`; on the spectacle second `--moment <s> --onion` and `--velocity`) against `taste/craft/motion-craft.md` and `core/motion/README.md`, and each cut has a "Motion pass" row.
 A film that uses the lens (`core/surfaces/lens.js`, `prompts/moves/lens.md`; every look, option and default in `skills/vawe-page/API.md`) picks its look by sight: `bin/vawe frame <page> --looks --at <s>` shows the page under every look, then set `look: '<name>'` in the lens options.
-
-### Material kit
-
-`core/surfaces/material.js` draws real-looking material onto a 2D canvas you pass in (960x540 is enough), so a film is not flat vector shapes. Each call is a pure function of `t`: call it inside `vawe.onFrame`. Sizes are canvas pixels. Seen at full size: `tests/fixtures/pages/material-*.html`.
-
-```js
-import { meshGradient, grain, sheen, steam, foam, mosaic } from '/core/surfaces/material.js';
-meshGradient(cv, t, { colors: ['#ff7a3d', '#7a5cff', '#ffd7a8'], seed: 3, speed: 1 }); // slow blurred colour blobs
-grain(cv, t, { amount: 0.06, seed: 1 });                                  // film grain on what is drawn; draw it last
-sheen(cv, t, { angle: 25, softness: 0.18, strength: 0.35 });             // a soft highlight band sweeps across, for glass or liquid
-steam(cv, t, { x: 480, y: 420, width: 140, seed: 4 });                    // soft wisps rise from (x, y); draw on a dark ground
-foam(cv, t, { cx: 480, cy: 270, r: 210, grow: 0.8, color: '#d8b27c' });  // bubbly disc with lit bubbles and a rim; grow 0 draws nothing
-mosaic(cv, sourceCanvas, 12);                                             // block pixelate a canvas; block in px, 1 is a plain copy
-```
-
-`meshGradient` and `foam` start from their own colours; the rest add on top of what is on the canvas. Fade one in or out by changing its own value (`grain.amount`, `foam.grow`, `mosaic` block), never by a clock.
 
 ```html
 <meta name="message" content="zero fees">    <!-- the one thing to remember -->
@@ -69,7 +53,7 @@ Tie each effect to its action with `data-on="start:<selector>"`, `land:` (the fi
 
 ## Sound is felt, not noticed
 
-A recorded effect first, otherwise no cue; a synth tick or one swell only when you choose it, never a bed (`taste/craft/sound.md`). `data-gain` is absolute dB and replaces the voice default (`DEFAULT_GAIN_DB` in `core/audio/kit.mjs`; a `src` file defaults to 0 dB): write it only to move one cue on purpose. Cue the first and the last key word, not every word. Name each beat once in CSS (`--beat-2: 1.85s`) and read it from every delay in that beat, so one edit moves the beat. What you write is what you hear: no normalising, and `<meta name="loudness" content="-14">` opts in to a delivery target.
+A recorded effect first, otherwise no cue; a synth tick or one swell only when you choose it, never a bed (`taste/craft/sound.md`). `data-gain` is absolute dB and replaces the voice default (`DEFAULT_GAIN_DB` in `core/audio/kit.mjs`; a `src` file defaults to 0 dB): write it only to move one cue on purpose. Cue the first and the last key word, not every word. Name each beat once in CSS (`--beat-2: 1.85s`) and read it from every delay in that beat, so one edit moves the beat. What you write is what you hear: no normalising, and `<meta name="loudness" content="-14">` opts in to a delivery target. The mix warns when one cue peaks more than 6 dB above the median, and `bin/vawe check review <page> --final` warns outside -30 to -12 LUFS.
 
 ## Moves to copy
 
@@ -81,7 +65,8 @@ approximate it by eye.
 
 `skills/vawe-page/API.md` lists every motion preset and lens option with its parameters and defaults: read it, not the source.
 Start every entrance, exit and group from `core/motion/presets.js` (`enter`, `leave`, `stagger`,
-`layer`, `BANDS`): they land on real curves, and the `bin/vawe dev` motion lint names each move that breaks the exit and stagger rules.
+`layer`, `BANDS`): they land on real curves, exit shorter than the entrance (rule exits-shorter) and stagger 30 to 80 ms,
+and the `bin/vawe dev` motion lint names each move that breaks those rules.
 
 ```js
 import { spring, track, approach, kf, springLinear, springDuration, SPRINGS, rng } from '../../core/motion/springs.js';
@@ -91,7 +76,8 @@ const zoom = approach(t * 30, 1, 1.35, 0.15);          // 15 percent of the gap 
 const rot = kf(t * 30, [[0, 0], [24, 90], [60, 90]], 'easeInOutCubic');
 ```
 
-Use the After Effects eases in `EASE` (`core/motion/presets.js`), never a hand-fitted `cubic-bezier()` (the write guard names the closest one):
+Never approximate a curve with `cubic-bezier()`: a hand-fitted bezier starts too hard and stops too
+early, and the motion reads jerky. Use the After Effects eases in `EASE` (`core/motion/presets.js`):
 `land` to arrive, `landSoft` for a move under 0.4 s, `launch` or `leave` to exit, `glide` for a drift,
 `settle`, `swap`, `carry`, `pop`. The ease and the time for each job (a title, a panel, an exit, a
 camera move) are in the table in `taste/craft/motion-craft.md`. Each is an exact CSS `linear()` easing,
@@ -108,13 +94,12 @@ document.documentElement.style.setProperty('--ease-land', EASE.land); // CSS: an
 `SPRINGS.snappy` for leading edges, `heavy` for big type and logos, `playful` only when the brief
 asks for overshoot. Full reference: `core/motion/README.md`.
 
-## Change a timing: one row, never code
-
-The starters keep every timing and tunable number in one table at the top of the page script
-(`const T = { reveal: 0.8, // label, ... }`), one row per beat, each a plain number literal with a label.
-To change a timing, edit one row of that table; never substitute inside code. A row named `...Share`
-is a share of its world, `...Early` and `...After` are seconds. `setRow(html, key, value)` in
-`harness/lib/set-row.mjs` edits one row and nothing else. Keep a new move's numbers as rows too.
+| Timing default | Seconds, or k/d | Use |
+|---|---|---|
+| entrance of a part or label | 0.3 to 0.6 (a title 0.5 to 0.8) | `enter()`, `EASE.land` |
+| exit | 0.35 to 0.6 of its entrance (`leave()` uses 0.6); 0.18 to 0.3 when the entrance is unknown | `leave()`, `EASE.launch` |
+| stagger | 0.03 to 0.08 a row (0.08 to 0.12 for a calm list) | `stagger()` |
+| spring | `SPRINGS.snappy` 400/32, `default` 170/26, `heavy` 90/22 (big type, logos), `playful` 220/12 (only when the brief asks) | `springLinear(k, d)` |
 
 ## Before the first draft
 
@@ -126,9 +111,12 @@ is a share of its world, `...Early` and `...After` are seconds. `setRow(html, ke
 - `<meta name="duration" content="auto">` is the last animation's end plus a hold (1.2 s or the last world's read time). `bin/vawe dev <page> --lock-length` writes the number in. A page script reads `window.vawe.duration`: 0 while the length is measured, the found length in the render (so an animation sized to it does not set the end), the stated number only in a plain browser.
 - `--aspect W:H` on a render verb (any whole ratio; `frame` also takes `--size WxH`) replaces the aspect meta and joins the output name.
 - One page, several looks: `bin/vawe dev|frame|ship <page> --param look=riso` (repeatable) loads `page.html?look=riso`; read it with `new URLSearchParams(location.search)`. It joins the render key and the default output name (`-look-riso`).
+- One page, structured input: `bin/vawe dev|frame|ship <page> --data data.json` sets `window.VAWE_DATA` to the parsed JSON before your scripts run (`const { title, rows } = window.VAWE_DATA ?? {}`; it is `undefined` without the flag, so give the page a default). The studio (`dev --studio`) gets it too. Read it once at load and seek as usual: the data is fixed for the whole render. A short hash of the JSON joins the render key, the output name (`-data-1a2b3c4d`) and the approval, so two data files never share a draft or an OK; key order and white space do not change the hash. It combines with `--param`. A missing file or bad JSON exits 2 with an `error:` and a `fix:` line.
+- `--json` on `dev`, `ship` and `wait` prints one JSON line on stdout (`ok verb page out exitCode reason durationSec frames warnings next`; a field the call did not print is left out) and sends all other text to stderr.
+- `data-synth="bed"` is refused (`taste/craft/sound.md`).
 - `<meta name="fps">` is optional: your frame-table rate. The render rate is separate (60 final, 30 draft) and frames are fractional.
 - `--vw`/`--vh` (px lengths), `<html data-aspect>` and `window.vawe` are set before your scripts run.
-- Hidden text (`aria-hidden`, `data-chrome`) is checked as copy unless it is texture by measure or carries `data-texture="why"` (the draft check says which).
+- Text checks skip `aria-hidden="true"` and `data-chrome` text only when it is texture by measure: cap height under 2% of the frame, the same words 3 or more times, or `data-texture="why"` (12 characters or more). Any other hidden text is checked as copy. A `data-chrome` texture keeps the 2.5% cap floor and no read hold (`taste/rules/readable-text-size.md`).
 
 ## Video clips
 
@@ -142,26 +130,27 @@ A person's clip is `<video src="footage/<slug>.mp4" data-at="2" data-trim="5.2" 
 
 A rule broken for cause is declared in the page with its reason, nowhere else. Checks advise; only determinism, banned items
 and a reason that does not count refuse. One code per check, scoped to the seconds: `static-window@a-b`, `tile-run@a-b`,
-`tail-tiles@a-b`, `world-held@a-b` (the old `dead-air` waives nothing). A reason names where (a world id of the page or a second)
+`tail-tiles@a-b`, `world-held@a-b`, `pops@a-b` for a hard appear or jump that is the point of the shot (the old `dead-air` waives nothing). A reason names where (a world id of the page or a second)
 and what was measured (a number with its unit). "intentional", "by design", "deliberate", "stylistic", "fine", "ok" and "as intended"
 do not count, and nor does one reason copied to 3 or more waivers. The draft lists every refused waiver; the judge sees every waiver.
 `<script type="application/json" id="authoring">{"allow": ["world-held@3.5-6.2"], "_why": {"world-held@3.5-6.2": "world s4, 2.7 s: the wordmark is the last beat and a caret ticks on it"}}</script>`
 
 ## Page-code mistakes a first draft makes
 
-Every write is checked, and `bin/vawe check anim-traps <page>` names each trap with its fix (clocks, timers, unseeded random, a network font, an absolute path, a preserve-3d fade, a keyframe offset above 1, and more). It cannot see these:
+`bin/vawe check anim-traps <page>` names, with the fix: a live clock (`Date.now()`, `requestAnimationFrame`), unseeded `Math.random()` (use `rng(seed)`), `var()` in the `animation` shorthand, a missing end keyframe, `* 0.11px` on `--vw`/`--vh`, a module-level `await` the renderer does not wait for, an absolute path in a film, and an auto length that cannot be measured. It cannot see these:
 
 1. State carried between frames (`x += dx`). Frame 400 must not need frame 399.
-2. A layout in fixed pixels for 16:9. Use `--vw`/`--vh`, container units and `[data-aspect]` selectors, then draft `--aspect 9:16` once before the final.
-3. `fill: both` (or `backwards`) on an animation with a delay shows its first keyframe from frame 0; use `forwards` unless it should sit there before it starts.
-4. A capture scaled below 0.6 loses its type: crop instead.
-5. A hidden world still runs its animations from t=0. Every `delay` in a later world is its own start plus the world's start.
-6. Small text that is the subject (a copied product UI) goes in a `data-ui` element (floor 3% cap height; `data-chrome` 2.5%). Without it the 6% rule flags every line.
+2. A network font. Bundle the face in `films/<name>/assets/` and `@font-face` it; the renderer waits for `document.fonts.ready`, not for the network.
+3. Opacity or filter on a `preserve-3d` element flattens it. Fade the wrapper.
+4. A layout in fixed pixels for 16:9. Use `--vw`/`--vh`, container units and `[data-aspect]` selectors, then draft `--aspect 9:16` once before the final.
+5. `fill: both` (or `backwards`) on an animation with a delay shows its first keyframe from frame 0; use `forwards` unless it should sit there before it starts.
+6. A capture scaled below 0.6 loses its type: crop instead.
 
 ## Where to look
 
 | need | doc |
 |---|---|
+| ideas for a beat or a cut | `guides/IDEATE.md` |
 | transitions: the twelve handoff families | `taste/craft/transitions.md`, `skills/vawe-transitions/SKILL.md` |
 | moves to copy, with clips | `prompts/moves/README.md` (`prompts/moves/RECIPES.md` chains them) |
 | a new video component (clip) | `prompts/moves/README.md` Clip bar, the stage helpers in `prompts/moves/demo/assets/stage.js`, the UI presets in `core/motion/ui.js` (README Product UI presets) |

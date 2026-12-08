@@ -1,12 +1,10 @@
 // node --test tests/mcp/doc-advice.test.mjs
-// brief.md and DESIGN.md advice, and vawe_ui_skills, through an in-process MCP client. The npx call is replaced; nothing renders.
+// brief.md and DESIGN.md advice, and vawe_ui_skills, through the in-process server. The npx call is replaced; nothing renders.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createServer } from '../../harness/mcp/server.mjs';
 import { measuredSections, ACCEPTANCE } from '../../harness/lib/measured-brief.mjs';
 import { uiSkillsArgs, unfetchedClaims } from '../../harness/mcp/ui-skills.mjs';
@@ -14,10 +12,10 @@ import { uiSkillsArgs, unfetchedClaims } from '../../harness/mcp/ui-skills.mjs';
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-doc-advice-'));
 const FILM = 'advice-film';
 const ran = [];
-let client;
+let server;
 
 const call = async (name, args) => {
-  const r = await client.callTool({ name, arguments: args });
+  const r = await server.callTool(name, args);
   return { ...JSON.parse(r.content[0].text), isError: r.isError === true };
 };
 
@@ -28,10 +26,7 @@ const fakeRun = async (args) => {
 
 before(async () => {
   fs.mkdirSync(path.join(WORK, 'films', FILM), { recursive: true });
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  await createServer({ work: WORK, runUiSkills: fakeRun }).connect(b);
-  client = new Client({ name: 'doc-advice', version: '1.0.0' });
-  await client.connect(a);
+  server = createServer({ work: WORK, runUiSkills: fakeRun });
 });
 
 after(() => fs.rmSync(WORK, { recursive: true, force: true }));

@@ -3,11 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { UsageError } from './parse.mjs';
-import { opt, pageName, PAGE, ASPECT, ASPECT_FLAG, PARAM } from './helpers.mjs';
+import { opt, pageName, PAGE, ASPECT, ASPECT_FLAG, PARAM, DATA, JSON_FLAG } from './helpers.mjs';
 import { FRAME } from './frame.mjs';
+import { BATCH_VERB } from './batch.mjs';
 import { causeOf } from '../lib/verb-log.mjs';
 
-import { atProblem } from '../media/see/at-problem.mjs';
+import { atListProblem } from '../media/see/at-problem.mjs';
 import { parseTargets, shotProblem } from '../media/shot-math.mjs';
 import { seeProblem } from '../media/see/one-math.mjs';
 import { filmKey, freshImages, summaryLines } from '../lib/critique-summary.mjs';
@@ -77,7 +78,7 @@ function seeStudy(v, film) {
 function seeProbe(v, film) {
   if (!film.endsWith('.html')) throw new UsageError('--probe reads a page: usage: vawe see <page> --probe --sel <css> --at <s>');
   if (!v.sel) throw new UsageError('--probe needs --sel <css>, the elements to read: vawe see <page> --probe --sel ".card" --at 2.4');
-  const problem = atProblem(v.at ?? '0');
+  const problem = atListProblem(v.at ?? '0');
   if (problem) throw new UsageError(problem);
   return [{ script: 'harness/media/see.mjs', args: [film, '--probe', '--sel', v.sel, ...opt('--at', v.at)] }];
 }
@@ -162,8 +163,8 @@ export const VERBS = [
     positional: [{ name: 'film', required: true, help: 'a rendered mp4, a page (its draft is rendered first when missing or older than the page), or a reference id from vawe refs list' }],
     flags: [
       { name: 'vs', type: 'string', help: 'a second film (same kinds as <film>), usually the reference: both are read, with a delta per measure, one advice line per delta and paired images of the same moment' },
-      { name: 'at', type: 'string', help: 'a moment, or a comma list of seconds (1.2,3.4,5): adds the native frame of each, a strip, an onion and an edge zoom (with --vs, the same moment of both)' },
-      { name: 'at-b', type: 'string', help: 'with --vs and --at: the second of the second film' },
+      { name: 'at', type: 'string', help: 'a moment, or a comma list of them (1.2,3.4): adds its native frame, a strip, an onion and an edge zoom (with --vs, the same moment of both)' },
+      { name: 'at-b', type: 'string', help: 'with --vs and --at: the second of the second film; one second for every --at moment, or one for each' },
       { name: 'from', type: 'string', help: 'start second: shots before it are left out of the report and the images' },
       { name: 'to', type: 'string', help: 'end second: shots after it are left out of the report and the images' },
       { name: 'draft', type: 'path', help: 'for a page: read this mp4 as its draft instead of out/<name>-draft.mp4', kind: 'file' },
@@ -223,6 +224,7 @@ export const VERBS = [
       { name: 'whole', type: 'bool', help: 'accepted and ignored: dev always renders the whole film, whatever the plan holds' },
       { name: 'small', type: 'bool', help: 'encode the draft about 5x smaller for a file to post, such as an og:video share loop (x264 preset fast, CRF 24; about 0.2 s more encode for 5 s)' },
       PARAM,
+      DATA,
       { name: 'out', type: 'path', default: 'out/<name>-draft.mp4, or out/<name>-draft-<from>-<to>.mp4 for a range (out/<name>-animatic.mp4 with --animatic)', help: 'output file' },
       { name: 'animatic', type: 'bool', help: 'instead of a draft: the key frame of each world held for its planned span, hard cuts, silent, in a few seconds, to check the timing before you animate' },
       { name: 'fps', type: 'number', default: 10, help: 'with --animatic: frame rate of the animatic' },
@@ -232,6 +234,7 @@ export const VERBS = [
       { name: 'full', type: 'bool', help: 'also run the ship-tier checks: per-frame box motion lint, object tracks, loudness and peak' },
       { name: 'taste', type: 'bool', help: 'also print the taste lines (they are always in out/<name>.dev.md)' },
       { name: 'no-judge', type: 'bool', help: 'skip the stills judge that dev runs on the three directions, once per change of directions.html or their brief lines (about 25 s)' },
+      JSON_FLAG,
     ],
     example: 'vawe dev films/my-launch/page.html --from 2 --to 6   |   vawe dev films/my-launch/page.html --animatic   |   vawe dev films/my-launch/page.html --studio',
     build: (v, [page]) => {
@@ -255,11 +258,13 @@ export const VERBS = [
     flags: [
       { name: 'aspect', type: 'string', default: 'the page meta, else 16:9', help: `${ASPECT}, or all for one file each` },
       PARAM,
+      DATA,
       { name: 'out', type: 'path', default: 'out/<name>.mp4', help: 'output file (not with --aspect all)' },
       { name: 'master', type: 'string', help: 'prores: also write <name>.prores.mov, ProRes 422 HQ tagged bt709, next to the mp4 (a layer render is already ProRes 4444)' },
       { name: 'wait', type: 'bool', help: 'block until the render ends instead of running it in the background' },
       { name: 'status', type: 'bool', retired: 'wait for the render with bin/vawe wait <page> (it returns within 100 seconds; on STILL RUNNING run it again)' },
       { name: 'profile', type: 'bool', help: 'print a cost table: frames, subframes, screenshots, capture and encode seconds, the 5 costliest seconds' },
+      JSON_FLAG,
     ],
     example: 'vawe ship films/my-launch/page.html --aspect all   (then: vawe wait films/my-launch/page.html)',
     build: (v, [page]) => {
@@ -279,8 +284,8 @@ export const VERBS = [
     tier: 'core',
     name: 'wait', summary: 'use when a draft, clip or final render or a critique is running, instead of sleep, ps or an until loop: prints its result line',
     positional: [{ name: 'page|film', required: true, help: 'films/<name>/page.html, or the film name; a call returns after 100 seconds with a STILL RUNNING line and a progress line every 20 seconds: call it again' }],
-    flags: [],
-    example: 'vawe wait films/my-launch/page.html   |   vawe wait my-launch',
+    flags: [JSON_FLAG],
+    example: 'vawe wait films/my-launch/page.html   |   vawe wait my-launch   |   vawe wait my-launch --json',
     build: (v, [film]) => [{ script: 'harness/media/ship-job.mjs', args: ['wait', film] }],
     next: asText(() => WAIT_STEP),
   },
@@ -397,6 +402,7 @@ export const VERBS = [
 
 /** Verbs bin/vawe runs itself before it reads the table: they start a long-lived program and take their own argv, so they have no build step. */
 export const SERVED_VERBS = [
+  BATCH_VERB,
   { tier: 'served', name: 'mcp', summary: 'serve the film tools to an MCP client over stdio', positional: [], flags: [], raw: true, example: 'vawe mcp' },
   { tier: 'served', name: 'agent', summary: 'chat with a pi SDK session that has only the film tools and read; needs ANTHROPIC_API_KEY', positional: [], flags: [], raw: true, example: 'vawe agent --model claude-sonnet-5-5 "<the ask>"' },
 ];

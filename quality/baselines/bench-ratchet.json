@@ -1,10 +1,10 @@
 {
  "readLoad": {
-  "words": 1760,
-  "tokens": 2341
+  "words": 1765,
+  "tokens": 2347
  },
  "fastPath": {
-  "commands": 6,
+  "commands": 5,
   "makefileTargets": 11
  },
  "render": {
@@ -13,26 +13,24 @@
   "frames": 15
  },
  "wholeLoop": {
-  "tokens": 15397,
-  "words": 11577,
+  "tokens": 14385,
+  "words": 10816,
   "files": {
-   "bin/vawe --help": 289,
+   "bin/vawe --help": 297,
    "bin/vawe new --help": 661,
-   "skills/vawe-brief/SKILL.md": 946,
+   "skills/vawe-brief/SKILL.md": 617,
    "bin/vawe refs --help": 177,
-   "guides/REFERENCE-STUDY.md": 1359,
-   "bin/vawe check --help": 29,
+   "guides/REFERENCE-STUDY.md": 1367,
    "prompts/skill-combos.md": 1127,
-   "skills/vawe-page/SKILL.md": 2804,
+   "skills/vawe-page/SKILL.md": 2668,
    "taste/build/DIGEST.md": 393,
-   "guides/ASSETS.md": 373,
-   "bin/vawe frame --help": 276,
+   "bin/vawe frame --help": 313,
    "skills/vawe-transitions/SKILL.md": 761,
-   "bin/vawe dev --help": 410,
+   "bin/vawe dev --help": 505,
    "bin/vawe critique --help": 166,
-   "skills/vawe-critique/SKILL.md": 1533,
-   "bin/vawe ship --help": 210,
-   "bin/vawe wait --help": 63
+   "skills/vawe-critique/SKILL.md": 1349,
+   "bin/vawe ship --help": 305,
+   "bin/vawe wait --help": 110
   }
  }
 }

@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="1.2">
+<style>
+*{margin:0}html,body{background:#111}
+div{position:absolute;width:300px;height:120px;background:#eee}
+#appear{left:100px;top:100px}
+#jump{left:100px;top:300px}
+#fade{left:100px;top:500px}
+#slide{left:100px;top:700px}
+#cut{left:900px;top:100px}
+</style></head><body>
+<div id="appear"></div><div id="jump"></div><div id="fade"></div><div id="slide"></div><div id="cut"></div>
+<script>
+const run = (id, frames) => document.getElementById(id).animate(frames, { duration: 1200, fill: 'both' });
+run('appear', [{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1, offset: 0.5 }, { opacity: 1, offset: 1 }]);
+run('jump', [{ translate: '0 0', offset: 0 }, { translate: '0 0', offset: 0.5 }, { translate: '500px 0', offset: 0.5 }, { translate: '500px 0', offset: 1 }]);
+run('fade', [{ opacity: 0 }, { opacity: 1 }]);
+run('slide', [{ translate: '0 0' }, { translate: '600px 0' }]);
+run('cut', [{ opacity: 0, offset: 0 }, { opacity: 0, offset: 0.75 }, { opacity: 1, offset: 0.75 }, { opacity: 1, offset: 1 }]);
+</script></body></html>

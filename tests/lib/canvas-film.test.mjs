@@ -6,14 +6,14 @@ import { canvasCoversFrame, CANVAS_SHARE } from '../../harness/lib/canvas-film.m
 
 const canvas = ({ ground = false, hidden = false, w = 1920, h = 1080 } = {}) => ({
   getBoundingClientRect: () => ({ left: 0, top: 0, right: w, bottom: h }),
-  closest: (sel) => (ground && (sel === '[aria-hidden="true"]' || sel === '[data-chrome]') ? {} : null),
+  closest: (sel) => (ground && /aria-hidden|data-chrome/.test(sel) ? {} : null),
   hidden,
 });
 
 function covers(canvases) {
   const saved = Object.fromEntries(['document', 'innerWidth', 'innerHeight', 'getComputedStyle'].map((k) => [k, globalThis[k]]));
   Object.assign(globalThis, {
-    document: { querySelectorAll: () => canvases }, innerWidth: 1920, innerHeight: 1080,
+    document: { querySelectorAll: () => canvases, body: { querySelectorAll: () => [] }, elementsFromPoint: () => [] }, innerWidth: 1920, innerHeight: 1080,
     getComputedStyle: (c) => ({ visibility: c.hidden ? 'hidden' : 'visible' }),
   });
   try { return canvasCoversFrame(CANVAS_SHARE); } finally { Object.assign(globalThis, saved); }

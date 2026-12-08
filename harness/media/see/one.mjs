@@ -5,15 +5,15 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { die, ROOT } from './core.mjs';
-import { parseAt } from '../compare-frames.mjs';
+import { parseAtList } from './at-problem.mjs';
 import { measureSide } from './one-measure.mjs';
 import { makeImages, momentImages } from './one-images.mjs';
 import { resolveSource, SourceError } from './one-input.mjs';
 import { momentLines, seeReport, seeSummary } from './one-report.mjs';
 import { pairImages } from './one-pairs.mjs';
 import { compareSides, vsLines } from './one-vs.mjs';
+import { isMain } from '../../lib/is-main.mjs';
 
 const CODE_DIRS = ['harness/media/see', 'harness/lib/ref-measure'];
 const CODE_FILES = ['harness/media/ref-spec.mjs', 'harness/lib/move-fit.mjs', 'harness/media/shot-detect.mjs', 'harness/lib/board.mjs', 'harness/lib/timeline.mjs', 'harness/media/page-audio.mjs', 'harness/lib/sound-read.mjs', 'harness/lib/sound-class.mjs'];
@@ -29,7 +29,7 @@ const keyOf = (src, opts) => crypto.createHash('sha1').update(JSON.stringify([co
 
 const imageFiles = (images, moments) => [
   ...images.shots.flatMap((s) => [s.frame?.file, s.cut?.file, s.onion?.file, ...s.zooms.map((z) => z.file), ...s.flashes.flatMap((f) => [f.file, f.zoom?.file])]),
-  ...(moments ?? []).flatMap((x) => [x.frame, x.strip?.file, x.onion, x.zoom?.file]),
+  ...moments.flatMap((x) => [x.frame, x.strip?.file, x.onion, x.zoom?.file]),
 ].filter(Boolean);
 
 /** One side: the measures and the images, from the cache when the film, the options and the code are unchanged. */
@@ -42,7 +42,7 @@ async function readSide(src, opts, dir, log) {
   fs.rmSync(path.join(dir, 'images'), { recursive: true, force: true });
   const m = await measureSide(src, opts, dir, log);
   const images = await makeImages(src, m, dir, log);
-  const moments = opts.at == null ? null : opts.at.map((t) => momentImages(src, m, t, dir, log));
+  const moments = (opts.at ?? []).map((t) => momentImages(src, m, t, dir, log));
   const side = { key, measures: m, images, moments };
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(side)}\n`);
@@ -76,7 +76,7 @@ async function runSee(input, opts = {}) {
     fs.rmSync(path.join(root, 'pairs'), { recursive: true, force: true });
     const pairs = pairImages([{ src: a, m: sa.measures }, { src: b, m: sb.measures }], root, opts, log);
     vs = { rows, pairs };
-    L.splice(0, L.length, `# vawe see: ${sa.measures.source.name} against ${sb.measures.source.name}`, '', ...vsSection(rows, pairs, sa.measures, sb.measures), '', '# SIDE A (yours)', '', ...seeReport(sa.measures, sa.images, sa.moments), '', '# SIDE B (the reference)', '', ...seeReport(sb.measures, sb.images, null));
+    L.splice(0, L.length, `# vawe see: ${sa.measures.source.name} against ${sb.measures.source.name}`, '', ...vsSection(rows, pairs, sa.measures, sb.measures), '', '# SIDE A (yours)', '', ...seeReport(sa.measures, sa.images, sa.moments), '', '# SIDE B (the reference)', '', ...seeReport(sb.measures, sb.images, []));
   }
   const md = path.join(root, 'see.md'), json = path.join(root, 'see.json');
   fs.writeFileSync(md, `${L.join('\n')}\n`);
@@ -94,15 +94,16 @@ function vsSection(rows, pairs, a, b) {
 async function main(argv) {
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const num = (n) => (flag(n) === undefined ? undefined : Number(flag(n)));
+  const list = (n) => (flag(n) === undefined ? undefined : parseAtList(flag(n)));
   const skip = new Set(['--vs', '--at', '--at-b', '--from', '--to', '--draft', '--out']);
   const input = argv.find((x, i) => !x.startsWith('--') && !skip.has(argv[i - 1]));
   if (!input) die('usage: vawe see <mp4 | page.html | ref-id> [--vs <other>] [--at s,s,...] [--from s --to s] [--draft mp4] [--no-ocr] [--no-cache]');
   const started = Date.now();
-  const r = await runSee(input, { vs: flag('--vs'), at: flag('--at') === undefined ? undefined : parseAt(flag('--at')), atB: num('--at-b'), from: num('--from'), to: num('--to'), draft: flag('--draft'), out: flag('--out'), ocr: !argv.includes('--no-ocr'), noCache: argv.includes('--no-cache') });
+  const r = await runSee(input, { vs: flag('--vs'), at: list('--at'), atB: list('--at-b'), from: num('--from'), to: num('--to'), draft: flag('--draft'), out: flag('--out'), ocr: !argv.includes('--no-ocr'), noCache: argv.includes('--no-cache') });
   console.log(r.summary.join('\n'));
   console.log(`${r.cached ? 'cached' : 'measured'} in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   console.log(`report: ${r.md}`);
   console.log(`data:   ${r.json}`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch((e) => die(e instanceof SourceError ? e.message : e.stack || String(e)));
+if (isMain(import.meta.url)) main(process.argv.slice(2)).catch((e) => die(e instanceof SourceError ? e.message : e.stack || String(e)));
