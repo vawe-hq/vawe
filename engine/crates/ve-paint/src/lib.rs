@@ -3,15 +3,17 @@
 
 mod build;
 pub mod css;
+pub mod image;
 #[cfg(feature = "vello")]
 pub mod scene;
 
 use std::sync::Arc;
 use ve_dom::NodeId;
+pub use ve_image::{Image, ImageCache, RasterImage, SvgImage};
 pub use ve_layout::{GlyphRun, Rect};
 use ve_style::Rgba;
 
-pub use build::{build_display_list, build_display_list_with_doc};
+pub use build::{build_display_list, build_display_list_with_doc, build_display_list_with_images};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine(pub [f64; 6]);
@@ -99,6 +101,10 @@ pub enum DisplayItem {
     Text { node: NodeId, run: GlyphRun, brush: Brush },
     /// An inline `<svg>`: drawn through usvg and vello_svg.
     Svg { node: NodeId, rect: Rect, markup: Arc<str> },
+    /// A raster picture of `dest` size at `dest`, repeated along the axes that ask, clipped to `clip` with `radii`.
+    Image { clip: Rect, radii: CornerRadii, image: Arc<RasterImage>, dest: Rect, repeat_x: bool, repeat_y: bool },
+    /// Where the page's files are: an inline `<svg>` that holds an `<image href>` loads it from here. First item of a list.
+    Resources(Arc<ImageCache>),
     PushLayer(LayerParams),
     PopLayer,
 }

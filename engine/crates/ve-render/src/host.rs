@@ -11,7 +11,7 @@ use ve_anim::{AnimatedValue, KeyframeInput};
 use ve_dom::{Document, NodeId};
 use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
 use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, TaffyLayout, Viewport, to_sfnt};
-use ve_paint::{DisplayList, build_display_list_with_doc, css::value_text};
+use ve_paint::{DisplayList, ImageCache, build_display_list_with_images, css::value_text};
 use ve_style::{StyleEngine, StyleMap};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -39,6 +39,7 @@ pub struct Shared {
     fonts: FontRegistry,
     layout: TaffyLayout,
     viewport: (u32, u32),
+    images: Arc<ImageCache>,
     styles: Option<(u64, Rc<StyleMap>)>,
     tree: Option<(String, Rc<LayoutTree>)>,
     pub timings: Timings,
@@ -47,8 +48,10 @@ pub struct Shared {
 pub type SharedRef = Rc<RefCell<Shared>>;
 
 impl Shared {
-    pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32)) -> SharedRef {
-        Rc::new(RefCell::new(Shared { style, fonts, layout: TaffyLayout::new(), viewport, styles: None, tree: None, timings: Timings::default() }))
+    pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32), images: Arc<ImageCache>) -> SharedRef {
+        let mut layout = TaffyLayout::new();
+        layout.set_images(images.clone());
+        Rc::new(RefCell::new(Shared { style, fonts, layout, viewport, images, styles: None, tree: None, timings: Timings::default() }))
     }
 
     fn base_styles(&mut self, doc: &Document) -> Rc<StyleMap> {
@@ -118,7 +121,7 @@ impl Shared {
         }
         let tree = self.layout_for(doc, styles, &signature)?;
         let t = Instant::now();
-        let list = build_display_list_with_doc(doc, &tree, styles, self.viewport.0, self.viewport.1);
+        let list = build_display_list_with_images(doc, &tree, styles, self.viewport.0, self.viewport.1, self.images.clone());
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }

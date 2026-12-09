@@ -361,6 +361,8 @@ fn zero_hidden_borders(style: &mut ComputedStyle) {
         let visible = matches!(style.get(s), Some(Value::Keyword(k)) if k != "none" && k != "hidden");
         if !visible {
             style.set(w, Value::Length(Length::Px(0.0)));
+        } else if style.get(w).is_none() {
+            style.set(w, Value::Length(Length::Px(3.0)));
         }
     }
 }

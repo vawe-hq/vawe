@@ -97,7 +97,7 @@ impl PageRenderer {
         let mut style = StyleEngine::new(collect_style_sources(&doc, &base));
         style.set_viewport(size.0 as f32, size.1 as f32);
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base);
-        let shared = Shared::new(style, fonts, size);
+        let shared = Shared::new(style, fonts, size, ve_paint::ImageCache::new(&base));
         let host = EngineHost::new(base, size, shared.clone());
         let options = PageOptions { width: size.0, height: size.1, host: Some(Box::new(host)), ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;

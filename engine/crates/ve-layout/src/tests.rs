@@ -194,3 +194,25 @@ fn empty_registry_and_missing_fonts_are_fine() {
     let _ = FontRegistry::default();
 }
 
+
+#[test]
+fn img_size_comes_from_the_file_then_attributes_and_css() {
+    let svg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30'><rect width='60' height='30'/></svg>";
+    let html = format!("<style>body{{margin:0}}img{{display:block}}</style><body><img id=a src=\"{svg}\"><img id=b src=\"{svg}\" width=120><img id=c src=\"{svg}\" style=\"height:15px\"><img id=d src=missing.png>");
+    let doc = Document::parse(&html);
+    let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    engine.set_viewport(1000.0, 600.0);
+    let styles = engine.resolve(&doc);
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let mut layout = TaffyLayout::new();
+    layout.set_images(ve_image::ImageCache::without_files());
+    let tree = layout.layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
+    let size = |id: &str| {
+        let r = rect(&doc, &tree, id);
+        (r.w, r.h)
+    };
+    assert_eq!(size("a"), (60.0, 30.0));
+    assert_eq!(size("b"), (120.0, 60.0));
+    assert_eq!(size("c"), (30.0, 15.0));
+    assert_eq!(size("d"), (0.0, 0.0));
+}

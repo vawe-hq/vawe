@@ -6,12 +6,13 @@ publish.workspace = true
 
 [features]
 default = []
-vello = ["dep:vello", "dep:vello_svg", "dep:usvg", "dep:kurbo", "dep:peniko"]
+vello = ["dep:vello", "dep:vello_svg", "dep:usvg", "dep:kurbo", "dep:peniko", "ve-image/svg-sink"]
 
 [dependencies]
 ve-dom.workspace = true
 ve-style.workspace = true
 ve-layout.workspace = true
+ve-image.workspace = true
 vello = { workspace = true, optional = true }
 vello_svg = { workspace = true, optional = true, features = ["vello"] }
 usvg = { workspace = true, optional = true }

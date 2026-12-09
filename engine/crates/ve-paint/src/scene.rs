@@ -79,6 +79,9 @@ pub struct SceneBuilder {
     pub fonts: FontTable,
     svg_cache: HashMap<Arc<str>, Option<Scene>>,
     images: HashMap<(usize, u32, u32), ImageData>,
+    /// Decoded pictures by `RasterImage::id`, as vello image data.
+    pictures: HashMap<u64, ImageData>,
+    resources: Arc<ve_image::ImageCache>,
 }
 
 impl Default for SceneBuilder {
@@ -171,7 +174,7 @@ fn push_clip(scene: &mut Scene, tf: kurbo::Affine, clip: &Clip, canvas: Rect, pa
 
 impl SceneBuilder {
     pub fn new() -> Self {
-        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new() }
+        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), pictures: HashMap::new(), resources: ve_image::ImageCache::without_files() }
     }
 
     pub fn build(&mut self, list: &DisplayList) -> ScenePlan {
@@ -266,6 +269,13 @@ impl State<'_> {
             DisplayItem::BoxShadow { rect, radii, dx, dy, blur, spread, color: c, inset } => self.shadow(*rect, *radii, *dx, *dy, *blur, *spread, *c, *inset),
             DisplayItem::Text { run, brush, .. } => self.text(run, brush),
             DisplayItem::Svg { rect, markup, .. } => self.svg(*rect, markup),
+            DisplayItem::Resources(c) => {
+                if !Arc::ptr_eq(&self.b.resources, c) {
+                    self.b.resources = c.clone();
+                    self.b.svg_cache.clear();
+                }
+            }
+            DisplayItem::Image { clip, radii, image, dest, repeat_x, repeat_y } => self.picture(*clip, *radii, image, *dest, *repeat_x, *repeat_y),
         }
     }
 
@@ -437,6 +447,33 @@ impl State<'_> {
         self.scene().draw_glyphs(&font).font_size(run.font_size).normalized_coords(&run.normalized_coords).transform(tf).brush(&br).hint(false).draw(Fill::NonZero, glyphs);
     }
 
+    fn picture(&mut self, clip: ve_layout::Rect, radii: CornerRadii, image: &Arc<ve_image::RasterImage>, dest: ve_layout::Rect, repeat_x: bool, repeat_y: bool) {
+        let (c, d) = (rect_of(clip), rect_of(dest));
+        if d.width() <= 0.0 || d.height() <= 0.0 {
+            return;
+        }
+        self.note(c);
+        let data = image_data(&mut self.b.pictures, image);
+        let ext = |on: bool| if on { peniko::Extend::Repeat } else { peniko::Extend::Pad };
+        let sampler = peniko::ImageSampler { x_extend: ext(repeat_x), y_extend: ext(repeat_y), quality: peniko::ImageQuality::Medium, alpha: 1.0 };
+        let brush = peniko::Brush::Image(peniko::ImageBrush { image: data, sampler });
+        let bt = kurbo::Affine::translate((d.x0, d.y0)) * kurbo::Affine::scale_non_uniform(d.width() / image.width as f64, d.height() / image.height as f64);
+        let (x0, x1) = if repeat_x { (c.x0, c.x1) } else { (c.x0.max(d.x0), c.x1.min(d.x1)) };
+        let (y0, y1) = if repeat_y { (c.y0, c.y1) } else { (c.y0.max(d.y0), c.y1.min(d.y1)) };
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        let area = Rect::new(x0, y0, x1, y1);
+        let tf = self.tf();
+        if is_square(radii) {
+            self.scene().fill(Fill::NonZero, tf, &brush, Some(bt), &area);
+        } else {
+            self.scene().push_clip_layer(Fill::NonZero, tf, &rrect(c, radii));
+            self.scene().fill(Fill::NonZero, tf, &brush, Some(bt), &area);
+            self.scene().pop_layer();
+        }
+    }
+
     fn svg(&mut self, rect: ve_layout::Rect, markup: &Arc<str>) {
         if markup.is_empty() {
             return;
@@ -446,12 +483,38 @@ impl State<'_> {
         if self.b.svg_cache.len() > 256 {
             self.b.svg_cache.clear();
         }
-        let cached = self.b.svg_cache.entry(markup.clone()).or_insert_with(|| vello_svg::render(markup).ok());
+        let resources = self.b.resources.clone();
+        let cached = self.b.svg_cache.entry(markup.clone()).or_insert_with(|| svg_scene(markup, &resources));
         let Some(inner) = cached.as_ref() else { return };
         let tf = self.frames.last().map_or(kurbo::Affine::IDENTITY, |f| f.tf) * kurbo::Affine::translate((r.x0, r.y0));
         let scene = self.scenes.last_mut().expect("scene stack never empty");
         scene.append(inner, Some(tf));
     }
+}
+
+fn image_data(cache: &mut HashMap<u64, ImageData>, image: &Arc<ve_image::RasterImage>) -> ImageData {
+    if cache.len() > 128 {
+        cache.clear();
+    }
+    cache
+        .entry(image.id)
+        .or_insert_with(|| ImageData { data: Blob::new(Arc::new(ArcBytes(image.rgba.clone()))), format: ImageFormat::Rgba8, alpha_type: ImageAlphaType::Alpha, width: image.width, height: image.height })
+        .clone()
+}
+
+/// An inline svg as a scene: raster `<image>` and pattern fills included.
+fn svg_scene(markup: &str, resources: &Arc<ve_image::ImageCache>) -> Option<Scene> {
+    let tree = usvg::Tree::from_str(markup, &resources.svg_options()).ok()?;
+    let mut scene = Scene::new();
+    let mut pictures = HashMap::new();
+    ve_image::sink::append_tree(&mut scene, &tree, kurbo::Affine::IDENTITY, &mut |scene, img, tf| {
+        let Some(raster) = ve_image::raster_bytes(img.kind()).and_then(|b| resources.decode_blob(b)) else { return };
+        let data = image_data(&mut pictures, &raster);
+        let size = img.size();
+        let tf = tf * kurbo::Affine::scale_non_uniform(size.width() as f64 / raster.width as f64, size.height() as f64 / raster.height as f64);
+        scene.draw_image(&data, tf);
+    });
+    Some(scene)
 }
 
 pub fn build_scene(list: &DisplayList) -> Scene {
