@@ -14,6 +14,9 @@ const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_SIDE: u32 = 16384;
 const MAX_PIXELS: u64 = 100_000_000;
 
+/// The bytes (kept alive so their address stays unique) and what they decode to.
+type DecodedBlob = (Arc<Vec<u8>>, Option<Arc<RasterImage>>);
+
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Decoded pixels, straight (not premultiplied) RGBA8.
@@ -71,7 +74,7 @@ pub struct ImageCache {
     root: Option<PathBuf>,
     entries: Mutex<HashMap<String, Option<Image>>>,
     scaled: Mutex<HashMap<(u64, u32, u32), Arc<RasterImage>>>,
-    blobs: Mutex<HashMap<(usize, usize), (Arc<Vec<u8>>, Option<Arc<RasterImage>>)>>,
+    blobs: Mutex<HashMap<(usize, usize), DecodedBlob>>,
 }
 
 impl PartialEq for ImageCache {
@@ -249,10 +252,11 @@ pub fn svg_at_size(svg: &SvgImage, w: f32, h: f32) -> Arc<str> {
         }
         rest = &after[close + 2..];
     }
+    let stretch = if view_box.is_none() && !kept.contains("preserveAspectRatio") { " preserveAspectRatio=\"none\"" } else { "" };
     let vb = view_box.unwrap_or_else(|| format!("0 0 {} {}", svg.width, svg.height));
     let mut out = String::with_capacity(src.len() + 64);
     out.push_str(&src[..start]);
-    out.push_str(&format!("<svg{kept} width=\"{w}\" height=\"{h}\" viewBox=\"{vb}\""));
+    out.push_str(&format!("<svg{kept} width=\"{w}\" height=\"{h}\" viewBox=\"{vb}\"{stretch}"));
     out.push_str(if self_closed { "/>" } else { ">" });
     out.push_str(&src[end + 1..]);
     out.into()
@@ -275,6 +279,15 @@ mod tests {
         let cache = ImageCache::without_files();
         let img = cache.load(&format!("data:image/png;base64,{b64}")).unwrap();
         assert_eq!(img.size(), (4.0, 2.0));
+    }
+
+    #[test]
+    fn every_format_of_the_fixture_decodes() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/images");
+        let cache = ImageCache::new(&dir);
+        for (file, size) in [("photo.png", (400.0, 300.0)), ("photo.jpg", (400.0, 300.0)), ("photo.webp", (400.0, 300.0)), ("photo.gif", (400.0, 300.0)), ("logo.svg", (120.0, 60.0))] {
+            assert_eq!(cache.load(file).unwrap_or_else(|| panic!("{file} did not load")).size(), size, "{file}");
+        }
     }
 
     #[test]

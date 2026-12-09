@@ -293,10 +293,10 @@ impl<'a> Builder<'a> {
         let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size()).filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0);
         let Some((iw, ih)) = intrinsic else { return (Size { width: Some(w.unwrap_or(0.0)), height: Some(h.unwrap_or(0.0)) }, None) };
         let ratio = Some(iw / ih);
-        let auto = |p| matches!(cs.get(p), Some(ve_style::Value::Keyword(k)) if k == "auto");
+        let auto = |p| matches!(cs.get(p), Some(ve_style::Value::Keyword(k)) if k == "auto") || matches!(cs.length(p), Some(ve_style::Length::Auto));
         let (w, h) = (w.filter(|_| !auto(Property::Width)), h.filter(|_| !auto(Property::Height)));
-        let css_w = cs.length(Property::Width).is_some();
-        let css_h = cs.length(Property::Height).is_some();
+        let css_w = cs.length(Property::Width).is_some() && !auto(Property::Width);
+        let css_h = cs.length(Property::Height).is_some() && !auto(Property::Height);
         if w.is_none() && h.is_none() && !css_w && !css_h {
             return (Size { width: Some(iw), height: Some(ih) }, None);
         }

@@ -336,6 +336,7 @@ impl<'a> Builder<'a> {
         }
         let b = self.layout.get(id);
         let rect = b.rect;
+        let mut svg_item = None;
         match b.kind {
             BoxKind::Text => {
                 if let Some(t) = &b.text {
@@ -348,16 +349,15 @@ impl<'a> Builder<'a> {
                 }
                 return;
             }
-            BoxKind::Svg => {
-                if let Some(markup) = self.svg_markup(id) {
-                    self.items.push(DisplayItem::Svg { node: b.node, rect, markup });
-                }
-                return;
-            }
+            BoxKind::Svg => svg_item = self.svg_markup(id).map(|markup| DisplayItem::Svg { node: b.node, rect, markup }),
             _ => {}
         }
-        let Some(s) = self.style(id) else { return };
+        let Some(s) = self.style(id) else {
+            self.items.extend(svg_item);
+            return;
+        };
         if rect.w <= 0.0 || rect.h <= 0.0 {
+            self.items.extend(svg_item);
             return;
         }
         let cx = self.cx(id, rect.w);
@@ -376,6 +376,7 @@ impl<'a> Builder<'a> {
         for sh in shadows.iter().filter(|x| x.inset) {
             self.push_shadow(rect, radii, sh);
         }
+        self.items.extend(svg_item);
         self.push_border(id, s, rect, radii);
         if b.kind == BoxKind::Replaced && self.doc.is_some_and(|d| d.tag(b.node) == Some("img")) {
             self.paint_img(id, s, rect, radii);
