@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CHROME_FIX } from '../lib/doctor-hint.mjs';
 import { drawtextFont } from '../lib/scratch.mjs';
-import { missingHooks, hookAdvice } from '../lib/hook-check.mjs';
+import { missingHooks, hookAdvice, pluginInstalled, PLUGIN_INSTALL } from '../lib/hook-check.mjs';
 
 process.env.VAWE_NO_CHROME_INSTALL = '1';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -111,10 +111,10 @@ for (const tool of TOOLS) results.push({ tool, ...(await tool.probe()) });
 const report = results.map(({ tool, ok, version, why }) => ({ tool: tool.id, required: tool.required, ok, version: ok ? version : why, fix: ok ? null : installLine(tool, os) }));
 const blocked = results.filter((r) => !r.ok && r.tool.required);
 
-if (quiet) {
+try {
   fs.mkdirSync(path.dirname(RESULT_FILE), { recursive: true });
   fs.writeFileSync(RESULT_FILE, JSON.stringify(report, null, 1));
-}
+} catch { /* a read-only install still prints its report */ }
 if (asJson) console.log(JSON.stringify(report, null, 1));
 else {
   for (const { tool, ok, why } of results) {
@@ -123,7 +123,14 @@ else {
     console.log(`         fix: ${installLine(tool, os)}`);
   }
   if (!quiet && !blocked.length) console.log(`ok, ${results.length} checks (${os.label})`);
-  if (!quiet) for (const line of hookAdvice(missingHooks(ROOT))) console.log(line);
+  if (!quiet) {
+    const pluginActive = pluginInstalled({ root: ROOT });
+    if (pluginActive) console.log('plugin: vawe-agent active (lifecycle, craft, and guard hooks loaded)');
+    else {
+      console.log(`advice: vawe-agent Claude plugin is not installed; install it so vawe guides Claude automatically: ${PLUGIN_INSTALL}`);
+      for (const line of hookAdvice(missingHooks(ROOT))) console.log(line);
+    }
+  }
   if (blocked.length) console.log(`${blocked.length} required tool(s) missing.`);
 }
 process.exit(blocked.length ? 1 : 0);

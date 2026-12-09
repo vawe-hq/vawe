@@ -67,7 +67,7 @@ export function probeVideo(video) {
     'stream=width,height,r_frame_rate,avg_frame_rate,duration', '-show_entries', 'format=duration',
     '-of', 'default=noprint_wrappers=1', video], { encoding: 'utf8' });
   const fields = Object.fromEntries(String(probe.stdout).trim().split('\n').filter(Boolean)
-    .map((l) => l.split('=')).map(([k, v]) => [k, v]).reverse().filter(([k, v]) => v !== 'N/A'));
+    .map((l) => l.split('=')).map(([k, v]) => [k, v]).reverse().filter(([_k, v]) => v !== 'N/A'));
   const width = +fields.width, height = +fields.height, dur = +fields.duration;
   const rate = (v) => { const m = /^(\d+)(?:\/(\d+))?$/.exec(String(v || '')); return m ? +m[1] / (m[2] ? +m[2] : 1) : 0; };
   const fps = rate(fields.avg_frame_rate) || rate(fields.r_frame_rate) || 30;
@@ -103,27 +103,23 @@ export function stackImages(files, out, axis, padW, padH) {
 }
 
 // Tiles `cellFiles` (already the right size, one image per panel) into <=`cellsPerGrid`-panel grids,
-// 3 columns wide, via stackImages for both axes. ONE tiler: renderGrids, buildCompareGrids's stacked
-// ref/draft pairs, and --dom's screenshot stills all feed it instead of each re-writing the row/grid
-// loop, which is the same math regardless of how a cell's image was produced (ffmpeg -ss or a page
-// screenshot).
+// 3 columns wide, in ONE ffmpeg pass per grid (no per-row temp files).
 export function tileInGrids(cellFiles, outDir, prefix, tileW, tileH, cellsPerGrid) {
   const gridPaths = [];
   for (let g = 0; g * cellsPerGrid < cellFiles.length; g++) {
     const chunk = cellFiles.slice(g * cellsPerGrid, (g + 1) * cellsPerGrid);
     const cols = Math.min(3, chunk.length);
     const rowsN = Math.ceil(chunk.length / cols);
-    const rowFiles = [];
-    for (let r = 0; r < rowsN; r++) {
-      const rowCells = chunk.slice(r * cols, (r + 1) * cols);
-      const rowOut = path.join(outDir, `.${prefix}row_${g}_${r}.png`);
-      stackImages(rowCells, rowOut, 'h', tileW * cols, tileH);
-      rowFiles.push(rowOut);
-    }
     const gridOut = path.join(outDir, `${prefix}-${String(g + 1).padStart(2, '0')}.png`);
-    stackImages(rowFiles, gridOut, 'v', null, null);
+    if (chunk.length === 1) {
+      fs.copyFileSync(chunk[0], gridOut);
+    } else {
+      const inputs = chunk.flatMap((c) => ['-i', c]);
+      const refs = chunk.map((_, i) => `[${i}:v]`).join('');
+      const filter = `${refs}concat=n=${chunk.length}:v=1:a=0,tile=${cols}x${rowsN}:color=black[out]`;
+      ffmpegOrDie(['-v', 'error', '-y', ...inputs, '-filter_complex', filter, '-map', '[out]', '-frames:v', '1', gridOut], gridOut, 'grid tile');
+    }
     gridPaths.push(gridOut);
-    for (const f of rowFiles) fs.rmSync(f, { force: true });
   }
   return gridPaths;
 }

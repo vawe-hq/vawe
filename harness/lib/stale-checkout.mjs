@@ -41,18 +41,21 @@ function gitIn(root) {
 }
 
 /** The stale line for `root`, fetching origin main at most once per 10 minutes; '' when level, offline or not a git checkout. */
-export function staleCheckoutLine(root, { now = Date.now(), git = gitIn(root) } = {}) {
+export function staleCheckoutLine(root, { now = Date.now(), git = gitIn(root), fetch = true, mutate = fetch } = {}) {
   const stamp = path.join(root, STAMP);
-  try {
-    if (fetchDue(readStamp(stamp), now)) {
-      fs.mkdirSync(path.dirname(stamp), { recursive: true });
-      fs.writeFileSync(stamp, JSON.stringify({ at: now }));
-      git(['fetch', '--quiet', 'origin', 'main'], FETCH_TIMEOUT_MS);
-    }
-  } catch { /* offline: compare against the refs already here */ }
+  if (fetch) {
+    try {
+      if (fetchDue(readStamp(stamp), now)) {
+        fs.mkdirSync(path.dirname(stamp), { recursive: true });
+        fs.writeFileSync(stamp, JSON.stringify({ at: now }));
+        git(['fetch', '--quiet', 'origin', 'main'], FETCH_TIMEOUT_MS);
+      }
+    } catch { /* offline: compare against the refs already here */ }
+  }
   const behind = commitsBehind(git, ['origin/main']);
   if (!behind) return '';
   const trackedEdits = git(['status', '--porcelain', '--untracked-files=no']).trim().length > 0;
+  if (!mutate) return staleLine(behind, trackedEdits);
   const ahead = Number.parseInt(git(['rev-list', '--count', 'origin/main..HEAD']), 10) || 0;
   const operation = operationInProgress(git(['rev-parse', '--absolute-git-dir']).trim());
   const canMove = canFastForward({ behind, ahead, trackedEdits, operation });

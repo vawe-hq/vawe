@@ -59,6 +59,7 @@ export function runVerb(args, { work = WORK, env = process.env } = {}) {
         ok: result?.ok ?? false,
         reason: result ? result.reason : `killed by ${signal ?? 'a signal'} before it wrote a result`,
         next: result?.next ?? null,
+        recommendedPrompt: result?.recommendedPrompt ?? null,
         images: result?.images ?? [],
         files: result?.files ?? [],
         output: text.length > MAX_OUTPUT ? `...${text.slice(-MAX_OUTPUT)}` : text,

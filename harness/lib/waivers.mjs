@@ -1,5 +1,6 @@
 // The waiver syntax and its vetting. A page declares a broken rule in <script id="authoring"> as "allow" entries (a check's code, or
 // code@instance) with a "_why" reason each. A reason that is generic, names no place or no measure, or repeats across the page does not waive.
+import { sectionOf } from './board.mjs';
 
 /** The one wording of the waiver syntax a draft line ends with: `entry` is the allow entry (a code, or code@instance). */
 export const waiverHint = (entry) => `waive: "allow": ["${entry}"], "_why": {"${entry}": "<where: a world id or a second, and what you measured, with its unit>"} in <script id="authoring">`;
@@ -107,6 +108,19 @@ const waivedCodes = (authoring) => [...new Set((authoring.allow ?? []).map((e) =
 
 const TRIED = /\btried\b/i;
 const triedFix = (authoring, code) => (authoring.allow ?? []).some((e) => splitWaiver(e).code === code && TRIED.test(String(authoring._why?.[e] ?? '')));
+
+const WAIVED_LINE = /^[ \t]*(?:[-*][ \t]*)?waived[ \t]*:[ \t]*(\S[^\n]*)/im;
+
+/** True when the markdown section `## <heading>` in `brief` carries an explicit `Waived: <reason>` line with a real reason (8+ chars, 2+ words). Pure. */
+export function sectionWaived(brief, heading) {
+  const section = sectionOf(brief, heading);
+  if (!section) return false;
+  const m = WAIVED_LINE.exec(section);
+  if (!m) return false;
+  const reason = m[1].trim();
+  const words = reason.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w));
+  return reason.length >= 8 && words.length >= 2;
+}
 
 /**
  * Advice for the waivers on a page: one line with the count and the waived rules, then one "fix first" line for the rules no earlier

@@ -19,16 +19,18 @@ export function filmOfImage(file, root) {
   return filmKeyOf(name.replace(/-frames$/, '').replace(/-sheet$/, ''));
 }
 
+const isWorkspace = (dir) => fs.existsSync(path.join(dir, 'bin', 'vawe')) || fs.existsSync(path.join(dir, 'films'));
+
 /** The checkout an image belongs to: the path before its last /out/ when that is a vawe checkout, else the checkout that holds this hook (a worktree's image is logged in the worktree, not where the hook runs). */
 export function rootOfImage(file, fallback) {
   const at = file.lastIndexOf(`${path.sep}out${path.sep}`);
-  return at > 0 && fs.existsSync(path.join(file.slice(0, at), 'bin', 'vawe')) ? file.slice(0, at) : fallback;
+  return at > 0 && isWorkspace(file.slice(0, at)) ? file.slice(0, at) : fallback;
 }
 
 /** The vawe checkout that holds `dir` (the session's cwd, which names the worktree the hook's own path may not), or null. */
 export function checkoutOf(dir) {
   for (let d = typeof dir === 'string' && path.isAbsolute(dir) ? dir : null; d; d = path.dirname(d) === d ? null : path.dirname(d)) {
-    if (fs.existsSync(path.join(d, 'bin', 'vawe'))) return d;
+    if (isWorkspace(d)) return d;
   }
   return null;
 }

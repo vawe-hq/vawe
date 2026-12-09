@@ -185,7 +185,10 @@ function imagesSection(m, images, momentImgs = []) {
   const L = ['## IMAGES', '', 'Read each image together with the numbers under its path. Frames are native size; zooms are nearest-neighbour, every pixel a square.', ''];
   for (const s of images.shots) {
     L.push(`### Shot ${s.index} (${s.id})`, '');
-    const put = (img, title) => { L.push(`${title}: ${img.file}`, ...img.lines.map((x) => `  ${x}`), ''); };
+    const put = (img, title) => {
+      const files = img.files?.length ? img.files : [img.file];
+      L.push(`${title}: ${files.join(', ')}`, ...img.lines.map((x) => `  ${x}`), '');
+    };
     put(s.frame, 'key frame');
     if (s.cut) put(s.cut, `strip through the cut (${s.cut.from.toFixed(2)} to ${s.cut.to.toFixed(2)} s, ${s.cut.fps} fps, left to right, top to bottom)`);
     if (s.onion) put(s.onion, 'onion of the biggest move');
@@ -196,7 +199,8 @@ function imagesSection(m, images, momentImgs = []) {
     }
   }
   for (const x of momentImgs) {
-    L.push(`### Moment ${x.at} s`, '', ...momentLines(m, x.at).map((l) => `  ${l}`), '', `frame: ${x.frame}`, `strip: ${x.strip.file} (${x.strip.from} to ${x.strip.to} s, ${x.strip.fps} fps)`, `onion: ${x.onion}`);
+    const stripFiles = (x.strip.files?.length ? x.strip.files : [x.strip.file]).join(', ');
+    L.push(`### Moment ${x.at} s`, '', ...momentLines(m, x.at).map((l) => `  ${l}`), '', `frame: ${x.frame}`, `strip: ${stripFiles} (${x.strip.from} to ${x.strip.to} s, ${x.strip.fps} fps)`, `onion: ${x.onion}`);
     if (x.zoom) L.push(`edge zoom: ${x.zoom.file} (box ${x.zoom.box.x},${x.zoom.box.y},${x.zoom.box.w},${x.zoom.box.h})`);
     L.push('');
   }

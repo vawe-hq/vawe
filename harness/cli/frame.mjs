@@ -64,11 +64,10 @@ export const STEPS = {
       if (problem) throw new UsageError(problem);
       return [{ script: 'harness/media/see.mjs', args: [film, '--velocity', v.at, '--span', String(span), ...opt('--sel', v.sel), ...opt('--ids', v.ids), ...opt('--out', v.out)] }];
     }
-    const span = v.span ?? STRIP_SPAN;
     const fps = v.fps ?? STRIP_FPS;
-    const problem = stripProblem({ at: v.at, cuts: v.cuts, span, fps, limit: v.limit });
+    const problem = stripProblem({ at: v.at, cuts: v.cuts, span: v.span, fps, limit: v.limit });
     if (problem) throw new UsageError(problem);
-    return [{ script: 'harness/media/see.mjs', args: [film, ...(v.cuts ? ['--cuts'] : ['--moment', v.at]), '--span', String(span), '--fps', String(fps), ...(v.limit === undefined ? [] : ['--limit', String(v.limit)]), ...opt('--out', v.out)] }];
+    return [{ script: 'harness/media/see.mjs', args: [film, ...(v.cuts ? ['--cuts'] : ['--moment', v.at]), ...(v.span !== undefined ? ['--span', String(v.span)] : []), '--fps', String(fps), ...(v.limit === undefined ? [] : ['--limit', String(v.limit)]), ...opt('--out', v.out)] }];
   },
   zoom(v, film) {
     const scale = v.scale ?? ZOOM_SCALE;
@@ -196,7 +195,7 @@ key states and cuts:
   --world all | s3,s5       a still of each world's key state. --full full size, --sharp
   --cuts                    one grid per cut, then pops (one-frame jumps; blind to canvas, clip-path and mask; waive pops@a-b). --limit n keeps n cuts spread over the film
 a move (a page needs a draft: run vawe dev first):
-  --moment 8.4              frames through that second. --span (default ${STRIP_SPAN} s), --fps (default ${STRIP_FPS})
+  --moment 8.4              frames through that second. --span (default ${STRIP_SPAN} s), --fps (default ${STRIP_FPS}: 30/60 by pacing, or native)
   --moment 8.4 --onion      one blended image of the path. --span default ${ONION_SPAN} s, --n
   --moment 8.4 --velocity   speed graph per element. --span default ${VELOCITY_SPAN} s, --sel css | --ids a,b
 a region:
@@ -217,7 +216,7 @@ const FLAGS = [
   { name: 'looks', type: 'bool' }, { name: 'board', type: 'bool' }, { name: 'directions', type: 'bool' },
   { name: 'out', type: 'path' }, { name: 'aspect', type: 'string' }, { name: 'param', type: 'string', repeat: true }, { name: 'data', type: 'path' }, { name: 'size', type: 'string' },
   { name: 'labels', type: 'bool' }, { name: 'cols', type: 'number' }, { name: 'from', type: 'number' },
-  { name: 'span', type: 'number' }, { name: 'fps', type: 'number' }, { name: 'limit', type: 'number' }, { name: 'n', type: 'number' }, { name: 'sel', type: 'string' }, { name: 'ids', type: 'string' },
+  { name: 'span', type: 'number' }, { name: 'fps', type: 'string' }, { name: 'limit', type: 'number' }, { name: 'n', type: 'number' }, { name: 'sel', type: 'string' }, { name: 'ids', type: 'string' },
   { name: 'full', type: 'bool' }, { name: 'sharp', type: 'bool' }, { name: 'scale', type: 'number' }, { name: 'only', type: 'string' },
   { name: 'page', type: 'path' }, { name: 'all', type: 'bool' },
 ];

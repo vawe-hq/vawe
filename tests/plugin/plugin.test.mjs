@@ -29,10 +29,19 @@ test('every marketplace entry points at files that exist', () => {
   }
 });
 
-test('the hook file runs a script that exists', () => {
-  const [group] = json('hooks/hooks.json').hooks.PreToolUse;
+test('every hook in hooks/hooks.json runs a script that exists', () => {
+  const hooks = json('hooks/hooks.json').hooks;
+  const [group] = hooks.PreToolUse;
   assert.equal(group.matcher, 'Write|Edit|MultiEdit|Bash');
-  for (const arg of group.hooks[0].args) assert.ok(fs.existsSync(arg.replace('${CLAUDE_PLUGIN_ROOT}', ROOT)), arg);
+  for (const event of ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse']) {
+    assert.ok(Array.isArray(hooks[event]) && hooks[event].length > 0, event);
+    for (const g of hooks[event]) {
+      for (const h of g.hooks) {
+        const script = h.args.find((a) => a.endsWith('.mjs'));
+        assert.ok(script && fs.existsSync(script.replace('${CLAUDE_PLUGIN_ROOT}', ROOT)), `${event}: ${script}`);
+      }
+    }
+  }
 });
 
 test('the agent has only the vawe tools plus Read, Grep and Glob', () => {
@@ -85,6 +94,9 @@ test('the hook allows reads, vawe verbs and writes outside films', () => {
   allows('Bash', { command: 'bin/vawe dev films/x/page.html' });
   allows('Bash', { command: 'cat films/x/page.html' });
   allows('Bash', { command: 'grep puppeteer package.json' });
+  allows('Bash', { command: 'npx puppeteer browsers install chrome' });
+  allows('Bash', { command: 'node --test tests/media/preview-browser-log.test.mjs' });
+  allows('Bash', { command: 'git commit -m "fix puppeteer crash"' });
   allows('Write', { file_path: 'notes/page.html', content: '<p>' });
   allows('Bash', { command: 'echo hi > out/notes.txt' });
 });

@@ -12,6 +12,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { pidAlive } from '../lib/pid-alive.mjs';
 import { scratch } from '../lib/scratch.mjs';
 import { serveRepo, launchPage, trackBrowser, insideRoot, REPO_ROOT, pageArgs, PROTOCOL_TIMEOUT_MS, loadPuppeteer } from '../lib/render-harness.mjs';
 import { dataKey, pageQuery } from '../lib/page-params.mjs';
@@ -36,9 +37,6 @@ export const shouldExit = ({ touchedMs, nowMs, idleMs, rootExists }) => !rootExi
 
 function readState(final) {
   try { return JSON.parse(fs.readFileSync(stateFile(final), 'utf8')); } catch { return null; }
-}
-function pidAlive(pid) {
-  try { process.kill(pid, 0); return true; } catch { return false; }
 }
 function touch(final) {
   try { const now = new Date(); fs.utimesSync(stateFile(final), now, now); } catch { /* daemon exits on its own next idle check */ }
@@ -127,8 +125,10 @@ export function pageMount(abs) {
   return { prefix, dir, url: `${prefix ? `${prefix}/` : ''}${path.basename(real)}` };
 }
 
+const CONTENT_HASH_CAP = 2 * 1024 * 1024;
+
 // Size and mtime of every file under the dirs (any edit to the page folder or to core/ changes it), or with
-// `content` the bytes of each file: a checkout, rebase or touch then leaves it alone.
+// `content` the bytes of files <= 2 MB (and stat for huge video/audio assets): a checkout, rebase or touch then leaves it alone.
 export function treeSignature(dirs, { content = false } = {}) {
   const h = createHash('sha1');
   const walk = (dir) => {
@@ -136,8 +136,11 @@ export function treeSignature(dirs, { content = false } = {}) {
       if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
-      else if (content) h.update(`${p}:`).update(fs.readFileSync(p)).update(';');
-      else { const st = fs.statSync(p); h.update(`${p}:${st.size}:${st.mtimeMs};`); }
+      else {
+        const st = fs.statSync(p);
+        if (content && st.size <= CONTENT_HASH_CAP) h.update(`${p}:`).update(fs.readFileSync(p)).update(';');
+        else h.update(`${p}:${st.size}:${st.mtimeMs};`);
+      }
     }
   };
   for (const d of dirs) if (fs.existsSync(d)) walk(d);

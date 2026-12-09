@@ -44,3 +44,41 @@ export const hookAdvice = (missing) => missing.map((h) => {
   const group = { ...(h.matcher ? { matcher: h.matcher } : {}), hooks: [{ type: 'command', command: commandOf(h) }] };
   return `advice: hook ${h.file}${h.args ? ` ${h.args}` : ''} is not registered (${h.why}); add to .claude/settings.json: ${JSON.stringify({ hooks: { [h.event]: [group] } })}`;
 });
+
+export const PLUGIN_INSTALL = 'claude plugin marketplace add vawe-hq/vawe && claude plugin install vawe-agent@vawe-skills';
+
+function hasPluginEnabled(settings) {
+  if (!settings || typeof settings !== 'object') return null;
+  const enabled = settings.enabledPlugins;
+  if (Array.isArray(enabled)) return enabled.some((p) => String(p).includes('vawe-agent')) ? true : null;
+  if (enabled && typeof enabled === 'object') {
+    const entries = Object.entries(enabled).filter(([k]) => k.includes('vawe-agent'));
+    if (entries.length) return entries.some(([, v]) => Boolean(v));
+  }
+  return null;
+}
+
+function isVawePluginRoot(dir) {
+  if (!dir) return false;
+  if (path.basename(dir).includes('vawe')) return true;
+  const manifest = readSettings(path.join(dir, '.claude-plugin', 'plugin.json'));
+  return manifest?.name === 'vawe-agent';
+}
+
+/** True when the vawe-agent Claude Code plugin is active via env, settings, or installed_plugins.json. */
+export function pluginInstalled({ root = process.cwd(), home = os.homedir(), env = process.env } = {}) {
+  if (isVawePluginRoot(env.CLAUDE_PLUGIN_ROOT)) return true;
+  for (const f of settingsPaths(root, home)) {
+    const flag = hasPluginEnabled(readSettings(f));
+    if (flag !== null) return flag;
+  }
+  const installed = readSettings(path.join(home, '.claude', 'plugins', 'installed_plugins.json'));
+  const plugins = installed?.plugins ?? installed;
+  if (!plugins || typeof plugins !== 'object') return false;
+  return Object.entries(plugins).some(([k, v]) => k.includes('vawe-agent') && (Array.isArray(v) ? v.length > 0 : Boolean(v)));
+}
+
+/** Missing hooks after accounting for an active vawe-agent plugin (which bundles the lifecycle hooks). */
+export function effectiveMissingHooks(root, { home = os.homedir(), pluginActive = false } = {}) {
+  return pluginActive ? [] : missingHooks(root, home);
+}

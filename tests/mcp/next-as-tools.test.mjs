@@ -21,6 +21,7 @@ test('each verb with a tool becomes that tool call, with the words around it kep
   assert.equal(t(say`${vawe('frame', REL, '--cuts')} and Read every cut`), 'vawe_frame {"film":"x","mode":"cuts"} and Read every cut');
   assert.equal(t(say`(${vawe('frame', REL, '--directions')})`), '(vawe_frame {"film":"x","mode":"directions"})');
   assert.equal(t(say`${vawe('frame', REL, '--moment', '4.2')} and Read it`), 'vawe_frame {"film":"x","mode":"moment","t":4.2} and Read it');
+  assert.equal(t(say`${vawe('frame', REL, '--moment', '4.2', '--fps', '60', '--span', '0.5')}`), 'vawe_frame {"film":"x","mode":"moment","t":4.2,"fps":60,"span":0.5}');
   assert.equal(t(say`${vawe('frame', REL, '--moment', '<the second you fixed>')} and Read it`), 'vawe_frame {"film":"x","mode":"moment","t":"<the second you fixed>"} and Read it');
   assert.equal(t(say`${vawe('frame', REL, '--moment', '<s>', '--onion')}`), 'vawe_frame {"film":"x","mode":"moment","t":"<s>"} (the onion and velocity views have no tool)');
   assert.equal(t(say`${vawe('frame', REL, '--at', '3')}`), 'vawe_look {"film":"x","t":[3]}');

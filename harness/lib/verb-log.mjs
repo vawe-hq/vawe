@@ -72,13 +72,14 @@ export function untaggedLine(verb, env = process.env) {
 }
 
 /** What a call returned, as data: the fields bin/vawe prints as text, with paths made absolute against `work`. `next` is the step (data) when the caller has it, else the printed `next:` line as a plain-text step. */
-export function resultOf({ verb, code, reason = null, text = '', work, nextStep = null }) {
+export function resultOf({ verb, code, reason = null, text = '', work, nextStep = null, recommendedPrompt = null }) {
   const absolute = (p) => (path.isAbsolute(p) ? p : path.join(work, p));
   return {
     ok: code === 0,
     verb,
     reason: code === 0 ? null : reason,
     next: nextStep ?? /^next: (.*)$/m.exec(text)?.[1] ?? null,
+    ...(recommendedPrompt ? { recommendedPrompt } : {}),
     images: imagesIn(text).map(absolute),
     files: filesIn(text).map(absolute),
     exitCode: code,

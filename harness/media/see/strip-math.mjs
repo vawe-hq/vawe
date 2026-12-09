@@ -1,9 +1,10 @@
 // Pure parts of `vawe frame`: the window around a moment, the cuts of a film, and when the motion in a window starts and settles.
 // No I/O and no heavy imports: harness/cli/verbs.mjs loads this file to check the arguments.
 import { atProblem } from './at-problem.mjs';
+import { parseFpsArg } from './pacing.mjs';
 
 export const STRIP_SPAN = 1;
-export const STRIP_FPS = 8;
+export const STRIP_FPS = 'auto';
 const BURST_GAP_S = 0.2;
 const MOTION_SHARE = 0.1;
 const SAMPLE_S = 0.1;
@@ -17,8 +18,9 @@ export function stripProblem({ at, cuts, span, fps, limit }) {
   if (limit !== undefined && !cuts) return '--limit needs --cuts';
   if (!cuts && at === undefined) return 'missing --at <s> (the moment to look at) or --cuts (one strip per world change or shot cut)';
   if (!cuts && atProblem(at)) return atProblem(at);
-  if (!(span > 0)) return '--span must be more than 0 seconds';
-  if (!(fps > 0)) return '--fps must be more than 0 (0.5 is one frame every 2 s)';
+  if (span !== undefined && !(span > 0)) return '--span must be more than 0 seconds';
+  const parsed = parseFpsArg(fps);
+  if (parsed.error) return parsed.error;
   return null;
 }
 

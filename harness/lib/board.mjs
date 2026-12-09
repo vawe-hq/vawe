@@ -7,17 +7,40 @@ export const CUT_LONG_S = 0.9;
 export const SPECTACLE_TOLERANCE_S = 0.25;
 export const LENGTH_TOLERANCE_S = 0.5;
 
-/** The text of the `## <title>` section of a brief, or undefined when it has none. */
-export const sectionOf = (brief, title) => brief.split(/^## /m).find((s) => s.startsWith(title));
+/** The text of the `## <title>` section of a brief (heading line + body, CRLF-safe, fence-aware), or undefined when it has none. */
+export function sectionOf(brief, title) {
+  if (!brief) return undefined;
+  const lines = String(brief).replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let inside = false;
+  let fence = false;
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) { fence = !fence; if (inside) out.push(line); continue; }
+    if (!fence && line.startsWith('## ')) {
+      if (inside) break;
+      const heading = line.slice(3).trim();
+      if (heading === title) { inside = true; out.push(heading); }
+      continue;
+    }
+    if (inside) out.push(line);
+  }
+  return inside ? out.join('\n') : undefined;
+}
 
 /** The table rows of a section text that hold an answer: no separator row and no bracketed placeholder in the first cell. */
-export const filledRows = (section) => section.split('\n').filter((l) => l.startsWith('|') && !/^\|[-| ]+\|$/.test(l) && !l.split('|')[1].trim().startsWith('['));
+export const filledRows = (section) => String(section).replace(/\r\n/g, '\n').split('\n')
+  .map((l) => l.trim())
+  .filter((l) => l.startsWith('|') && !/^\|[-:| ]+\|$/.test(l) && !(l.split('|')[1] ?? '').trim().startsWith('['));
 
-/** False while the Board section still holds a bracketed placeholder row; null when the brief has no Board section. */
+/** False while the Board section holds a bracketed placeholder row or is empty; null when the brief has no Board section. */
 export function boardFilled(brief) {
   const section = sectionOf(brief, 'Board');
   if (section === undefined) return null;
-  return !section.split('\n').some((l) => l.startsWith('| ['));
+  const lines = section.split('\n').slice(1).map((l) => l.trim());
+  if (lines.some((l) => l.startsWith('| ['))) return false;
+  const tableLines = lines.filter((l) => l.startsWith('|'));
+  if (tableLines.length > 0) return filledRows(section).length > 1;
+  return lines.some((l) => l.length > 0 && !l.startsWith('<!--'));
 }
 
 // The answer rows of the table whose header row starts with `head` (a first-cell label), as arrays of cells.

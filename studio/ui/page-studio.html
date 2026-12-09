@@ -8,19 +8,34 @@
   <span class=sp></span>
   <button id=undo disabled title="Undo (Cmd/Ctrl-Z)">Undo</button>
   <button id=critique title="vawe critique">Critique</button>
-  <button id=draft title="vawe dev">Draft render</button>
-  <button id=final class=primary title="vawe ship">Final render</button>
+  <button id=draft title="vawe dev">Draft</button>
+  <button id=exportbtn title="Export to After Effects, Premiere, ProRes, or MP4">Export</button>
+  <button id=final class=primary title="vawe ship">Final</button>
  </header>
 
  <main id=main>
   <section id=work>
-   <div id=stage><div id=frame><iframe id=sc title="page preview"></iframe></div></div>
+   <div id=stage class=overscan>
+    <div id=frame><iframe id=sc title="page preview"></iframe></div>
+    <canvas id=overlay aria-hidden=true></canvas>
+    <div id=live-banner hidden>
+     <img id=live-img alt="live render frame" hidden>
+     <div id=live-meta><span id=live-label>CAPTURING</span><div id=live-bar><i id=live-bar-fill></i></div></div>
+    </div>
+   </div>
    <div id=bar>
     <button id=prev class=ib aria-label="previous frame" title="Previous frame (left)"><svg class=solid viewBox="0 0 20 20"><rect x=4 y=4.5 width=2 height=11 rx=.8 /><path d="M15.5 4.8v10.4L7.5 10z"/></svg></button>
     <button id=play class="ib big" aria-label=play title="Play (space)"><svg class=solid viewBox="0 0 20 20"><path d="M6 3.8v12.4L16 10z"/></svg></button>
     <button id=next class=ib aria-label="next frame" title="Next frame (right)"><svg class=solid viewBox="0 0 20 20"><rect x=14 y=4.5 width=2 height=11 rx=.8 /><path d="M4.5 4.8v10.4l8-5.2z"/></svg></button>
     <span id=read></span>
     <span class=sp></span>
+    <div class=seg id=hud-toggles role=group aria-label=overlays>
+     <button id=tog-camera aria-pressed=true title="Show world overscan and camera recording frame">Camera</button>
+     <button id=tog-boxes aria-pressed=false title="Show active element bounding boxes">Boxes</button>
+     <button id=tog-paths aria-pressed=false title="Show selected element motion path">Paths</button>
+     <button id=tog-safe aria-pressed=false title="Show title/action safe zones">Safe</button>
+    </div>
+    <button id=fps-toggle title="Toggle 30fps / 60fps step rate">30fps</button>
     <button id=zout class=ib aria-label="zoom out" title="Zoom out"><svg viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button>
     <button id=zin class=ib aria-label="zoom in" title="Zoom in"><svg viewBox="0 0 20 20"><path d="M10 5v10M5 10h10"/></svg></button>
    </div>
@@ -29,9 +44,11 @@
 
   <aside id=rail>
    <nav id=tabs class=seg role=tablist>
-    <button data-tab=key aria-pressed=true>Key</button><button data-tab=vars aria-pressed=false>Vars</button><button data-tab=text aria-pressed=false>Text</button><button data-tab=chat aria-pressed=false>Chat</button><button data-tab=job aria-pressed=false>Job</button>
+    <button data-tab=stage aria-pressed=true>Stage</button><button data-tab=key aria-pressed=false>Key</button><button data-tab=export aria-pressed=false>Export</button><button data-tab=vars aria-pressed=false>Vars</button><button data-tab=text aria-pressed=false>Text</button><button data-tab=chat aria-pressed=false>Chat</button><button data-tab=job aria-pressed=false>Job</button>
    </nav>
-   <section id=tab-key class=tabbody></section>
+   <section id=tab-stage class=tabbody></section>
+   <section id=tab-key class=tabbody hidden></section>
+   <section id=tab-export class=tabbody hidden></section>
    <section id=tab-vars class=tabbody hidden></section>
    <section id=tab-text class=tabbody hidden></section>
    <section id=tab-chat class=tabbody hidden>

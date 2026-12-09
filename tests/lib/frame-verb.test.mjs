@@ -30,8 +30,9 @@ test('frame --world builds the frames step; all means every world', () => {
 });
 
 test('frame --cuts and --moment build the strip steps; --onion and --velocity modify --moment', () => {
-  assert.deepEqual(stepOf('--cuts'), ['harness/media/see.mjs', PAGE, '--cuts', '--span', '1', '--fps', '8']);
-  assert.deepEqual(stepOf('--moment', '8.4'), ['harness/media/see.mjs', PAGE, '--moment', '8.4', '--span', '1', '--fps', '8']);
+  assert.deepEqual(stepOf('--cuts'), ['harness/media/see.mjs', PAGE, '--cuts', '--fps', 'auto']);
+  assert.deepEqual(stepOf('--moment', '8.4'), ['harness/media/see.mjs', PAGE, '--moment', '8.4', '--fps', 'auto']);
+  assert.deepEqual(stepOf('--moment', '8.4', '--fps', 'native', '--span', '0.5'), ['harness/media/see.mjs', PAGE, '--moment', '8.4', '--span', '0.5', '--fps', 'native']);
   assert.deepEqual(stepOf('--moment', '8.4', '--onion', '--span', '0.6', '--n', '6'), ['harness/media/see.mjs', PAGE, '--onion', '8.4', '--span', '0.6', '--n', '6']);
   assert.deepEqual(stepOf('--moment', '2.75', '--velocity', '--sel', '.card'), ['harness/media/see.mjs', PAGE, '--velocity', '2.75', '--span', '1', '--sel', '.card']);
 });

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isClipDemo } from '../lib/clip-demo.mjs';
-import { movesTaken, boardFilled, motionFilled, boardChecks, spectacleOf, moveRows, briefLengthLine } from '../lib/board.mjs';
+import { sectionOf, movesTaken, boardFilled, motionFilled, boardChecks, spectacleOf, moveRows, briefLengthLine } from '../lib/board.mjs';
 import { handoffAdvice } from '../lib/handoffs.mjs';
 import { ideasFilled, IDEATE_ASK } from '../lib/ideas.mjs';
 import { ASK_LINE, shipProblemStep, planProblemStep } from '../lib/approval.mjs';
@@ -19,6 +19,8 @@ import { readRuns, appendRun, looksSince, readHookSeen } from '../lib/runlog.mjs
 import { tasteLines } from '../lib/taste-steps.mjs';
 import { isEditFilm, emptyPlanParts } from '../lib/plan-parts.mjs';
 import { nextSeen, resetShown, sinceReset, NEXT_UNCHANGED } from '../lib/next-once.mjs';
+import { recommendedPrompt, formatPromptLine } from '../lib/next-prompt.mjs';
+import { sectionWaived } from '../lib/waivers.mjs';
 import { stepOf } from '../guards/taste.mjs';
 import { isMain } from '../lib/is-main.mjs';
 
@@ -50,14 +52,14 @@ const hasWorlds = (page) => { try { return /\bdata-world=/.test(fs.readFileSync(
 // A film folder with a brief and no page.html yet: nothing rendered, nothing approved.
 const NO_PAGE_STATE = { pageDigest: null, draft: null, final: null, critique: null, plan: { digest: null, cutList: null }, approval: { plan: 'none', draft: 'none' } };
 
-const TAKEN_FROM_MIN = 4;
+export const TAKEN_FROM_MIN = 4;
 const FRAME_PATH = /\.(png|jpe?g|webp)\b/i;
 
 /** How many frames the brief's "Taken from" table names; null when the brief has no such section (an older film). */
 export function takenFromCount(brief) {
-  const section = brief.split(/^## /m).find((s) => s.startsWith('Taken from'));
+  const section = sectionOf(brief, 'Taken from');
   if (section === undefined) return null;
-  return section.split('\n').filter((l) => l.startsWith('|') && FRAME_PATH.test(l.split('|')[1]) && !l.split('|')[1].trim().startsWith('[')).length;
+  return section.split('\n').filter((l) => l.startsWith('|') && FRAME_PATH.test(l.split('|')[1] ?? '') && !l.split('|')[1].trim().startsWith('[')).length;
 }
 
 const MOVES_MIN = 3;
@@ -125,11 +127,74 @@ function designPlan(brief) {
   return { edit, plan, taken: plan ? takenFromCount(plan) : null, moves: plan ? movesTakenCount(plan) : null };
 }
 
-/** A stage and its next step: `step` and `whyStep` are data, `next` and `why` the shell text of them. */
-const at = (name, stage, step, why) => ({ name, stage, next: shellNext(step), step, why: shellNext(why), whyStep: why });
+/** A stage and its next step: `step` and `whyStep` are data, `next` and `why` the shell text of them, `prompt` the user-facing next prompt. */
+const at = (name, stage, step, why) => ({
+  name, stage, next: shellNext(step), step, why: shellNext(why), whyStep: why,
+  prompt: recommendedPrompt({ stage, name, mode: process.env.CLAUDE_PLUGIN_ROOT ? 'mcp' : 'cli' }),
+});
 
 /** The step of a film with no brief.md. */
 export const briefStep = (name) => at(name, 'brief', say`create ${doc(name, 'brief.md', 'write')}: the ask, the message, the spectacle second, "Taken from", "Board" (${vawe('new', '<other-name>')} writes the template to copy); ${BRIEF_ASK}`, `films/${name} has no brief.md`);
+
+function designStep({ name, rel, dir, t }) {
+  const design = path.join(dir, 'DESIGN.md');
+  if (!mtime(design)) return at(name, 'design', STEP.design(name), 'the design system and the asset kit come before the states');
+  const rungs = missingRungs(read(design));
+  if (rungs.length) {
+    return at(name, 'skills', STEP.skills(name, rungs), `DESIGN.md has no Skill line for ${rungs.join(', ')}; one skill per rung is applied before the states (advice: a rung you skip needs a "Skipped <rung>: <reason>" line that cites a reference frame path or a SPEC.md line)`);
+  }
+  if (t <= mtime(design)) return at(name, 'states', STEP.states(name, rel), 'DESIGN.md is newer than the page; the states come before the frames and the motion');
+  return null;
+}
+
+function earlyStep({ name, rel, page, dir, t, brief, taken, moves, edit }) {
+  if (!brief) return briefStep(name);
+  const studyWaived = sectionWaived(brief, 'Taken from');
+  if (!studyWaived && taken !== null && taken < TAKEN_FROM_MIN) {
+    return at(name, 'study', STEP.study(name), `Taken from not filled (${taken} named frames); it comes before the design files`);
+  }
+  if (!studyWaived && moves !== null && moves < MOVES_MIN) {
+    return at(name, 'moves', STEP.moves(), `${moves} moves named; motion is studied before the board`);
+  }
+  if (taken !== null && !studyWaived && !sectionWaived(brief, 'Design system')) {
+    const step = designStep({ name, rel, dir, t });
+    if (step) return step;
+  }
+  if (edit && emptyPlanParts(brief).length) return at(name, 'cut', STEP.cut(name), 'the Cut list is the plan of an edit film: fill it from the footage log');
+  if (!edit && hasWorlds(page)) return at(name, 'states', STEP.frames(name, rel), 'the frames come before the motion');
+  return null;
+}
+
+function preDraftPlanStep({ name, rel, page, brief, plan, state }) {
+  const stated = statedLength(read(page));
+  const stale = typeof stated === 'number' ? briefLengthLine(brief, stated) : null;
+  if (stale) {
+    return at(name, 'board', say`bring Length, Board and Spec in ${doc(name, 'brief.md', 'edit')} to the page, then ${vawe('frame', rel, '--board')}`, `${stale}; a plan for another film length is stale`);
+  }
+  const ideasMissing = ideasFilled(plan) !== true && !sectionWaived(brief, 'Ideas');
+  const boardMissing = boardFilled(plan) === false && !sectionWaived(brief, 'Board');
+  if (ideasMissing) return at(name, 'ideas', STEP.ideas(name, rel), 'the Ideas ledger is empty; the ideas come before the board, so each cut carries a chosen idea');
+  if (boardMissing) return at(name, 'board', STEP.board(name, rel), 'the board is a plan for time and comes after the states, before the motion');
+  const boardAdvice = boardFilled(plan) ? [...boardChecks(brief, spectacleOf(read(page))), ...handoffAdvice(moveRows(brief))] : [];
+  if (boardAdvice.length) {
+    return at(name, 'board', say`check "Board" in ${doc(name, 'brief.md', 'edit')} (advice; a plan you keep on purpose needs no change), then ${STEP.dev(name, rel)}`, boardAdvice.map((l) => l.replace(/^board: /, '')).join('; '));
+  }
+  if (boardFilled(plan) && process.env.VAWE_UNATTENDED !== '1' && state.approval.plan !== 'fresh') {
+    return at(name, 'plan', STEP.plan(page, rel), `the person has not given an OK on the plan (${state.approval.plan === 'stale' ? 'the Directions or the Board changed after the last OK' : 'no OK yet'}); the draft does not wait for it, only the final render does`);
+  }
+  return null;
+}
+
+function planGapStep(name, rel, brief, plan) {
+  if (!plan) return null;
+  if (ideasFilled(plan) === false && !sectionWaived(brief, 'Ideas')) {
+    return at(name, 'ideas', STEP.ideas(name, rel), 'the draft was made without a plan: the Ideas ledger is empty; fill it, then the board, before the next draft');
+  }
+  if (boardFilled(plan) === false && !sectionWaived(brief, 'Board')) {
+    return at(name, 'board', STEP.board(name, rel), 'the draft was made without a plan: the Board is empty; fill it before the next draft');
+  }
+  return null;
+}
 
 export function nextStep(page, root = process.cwd()) {
   if (isClipDemo(page)) {
@@ -147,45 +212,15 @@ export function nextStep(page, root = process.cwd()) {
   const { draft, final } = state;
   const framed = mtime(path.join(root, 'out', `${name}-frames.png`)) > t;
   const brief = read(path.join(dir, 'brief.md'));
-  const design = path.join(dir, 'DESIGN.md');
   const { edit, plan, taken, moves } = designPlan(brief);
-  const early = !draft && !final && !framed;
-  if (early && !brief) return briefStep(name);
-  if (early && taken !== null && taken < TAKEN_FROM_MIN) {
-    return at(name, 'study', STEP.study(name), `Taken from not filled (${taken} named frames); it comes before the design files`);
-  }
-  if (early && moves !== null && moves < MOVES_MIN) {
-    return at(name, 'moves', STEP.moves(), `${moves} moves named; motion is studied before the board`);
-  }
-  if (early && taken !== null && !mtime(design)) {
-    return at(name, 'design', STEP.design(name), 'the design system and the asset kit come before the states');
-  }
-  const rungs = early && taken !== null ? missingRungs(read(design)) : [];
-  if (rungs.length) {
-    return at(name, 'skills', STEP.skills(name, rungs), `DESIGN.md has no Skill line for ${rungs.join(', ')}; one skill per rung is applied before the states (advice: a rung you skip needs a "Skipped <rung>: <reason>" line that cites a reference frame path or a SPEC.md line)`);
-  }
-  if (early && taken !== null && t <= mtime(design)) {
-    return at(name, 'states', STEP.states(name, rel), 'DESIGN.md is newer than the page; the states come before the frames and the motion');
+  if (!draft && !final && !framed) {
+    const step = earlyStep({ name, rel, page, dir, t, brief, plan, taken, moves, edit });
+    if (step) return step;
   }
   if (edit && !draft && !final && emptyPlanParts(brief).length) return at(name, 'cut', STEP.cut(name), 'the Cut list is the plan of an edit film: fill it from the footage log');
-  if (early && !edit && hasWorlds(page)) return at(name, 'states', STEP.frames(name, rel), 'the frames come before the motion');
-  const stated = statedLength(read(page));
-  const stale = !draft && !final && plan && typeof stated === 'number' ? briefLengthLine(brief, stated) : null;
-  if (stale) {
-    return at(name, 'board', say`bring Length, Board and Spec in ${doc(name, 'brief.md', 'edit')} to the page, then ${vawe('frame', rel, '--board')}`, `${stale}; a plan for another film length is stale`);
-  }
-  if (!draft && !final && plan && ideasFilled(plan) !== true) {
-    return at(name, 'ideas', STEP.ideas(name, rel), 'the Ideas ledger is empty; the ideas come before the board, so each cut carries a chosen idea');
-  }
-  if (!draft && !final && plan && boardFilled(plan) === false) {
-    return at(name, 'board', STEP.board(name, rel), 'the board is a plan for time and comes after the states, before the motion');
-  }
-  const boardAdvice = !draft && !final && plan && boardFilled(plan) ? [...boardChecks(brief, spectacleOf(read(page))), ...handoffAdvice(moveRows(brief))] : [];
-  if (boardAdvice.length) {
-    return at(name, 'board', say`check "Board" in ${doc(name, 'brief.md', 'edit')} (advice; a plan you keep on purpose needs no change), then ${STEP.dev(name, rel)}`, boardAdvice.map((l) => l.replace(/^board: /, '')).join('; '));
-  }
-  if (!draft && !final && plan && boardFilled(plan) && process.env.VAWE_UNATTENDED !== '1' && state.approval.plan !== 'fresh') {
-    return at(name, 'plan', STEP.plan(page, rel), `the person has not given an OK on the plan (${state.approval.plan === 'stale' ? 'the Directions or the Board changed after the last OK' : 'no OK yet'}); the draft does not wait for it, only the final render does`);
+  if (!draft && !final && plan) {
+    const step = preDraftPlanStep({ name, rel, page, brief, plan, state });
+    if (step) return step;
   }
   return afterDraft({ page, root, name, rel, state, brief, plan });
 }
@@ -197,10 +232,9 @@ function afterDraft({ page, root, name, rel, state, brief, plan }) {
   const finalOld = !final?.current;
   const draftMs = draft ? mtime(draft.path) : 0;
   const stripped = stripsSince(root, name, draftMs);
-  if (draft && finalOld && plan && (ideasFilled(plan) === false || boardFilled(plan) === false)) {
-    return ideasFilled(brief) === false
-      ? at(name, 'ideas', STEP.ideas(name, rel), 'the draft was made without a plan: the Ideas ledger is empty; fill it, then the board, before the next draft')
-      : at(name, 'board', STEP.board(name, rel), 'the draft was made without a plan: the Board is empty; fill it before the next draft');
+  if (draft && finalOld) {
+    const gap = planGapStep(name, rel, brief, plan);
+    if (gap) return gap;
   }
   if (draftOld && finalOld) return at(name, 'draft', STEP.dev(name, rel), 'the page changed after its last draft');
   if (finalOld && !stripped) return at(name, 'motion', (isEditFilm(brief) ? STEP.cutCheck : STEP.motion)(name, rel), 'a draft exists; the motion pass comes before the critique (dev: overshoot-share, live-hold and seam-variety clean or waived with a reason)');
@@ -264,30 +298,45 @@ export function afterToolSay(input, page, root) {
   const sessionId = input.session_id ?? null;
   const agent = input.agent_id ?? null;
   if (nextSeen(s.name, { next: s.next, why: s.why }, { root, sessionId, agent })) return null;
-  return [`vawe: ${s.name}: ${s.why}.\n  next: ${s.next}`, ...tasteOnce(s.stage, s.name, root, sessionId)].join('\n');
+  const promptLine = formatPromptLine(s.prompt);
+  return [`vawe: ${s.name}: ${s.why}.\n  next: ${s.next}${promptLine ? `\n${promptLine}` : ''}`, ...tasteOnce(s.stage, s.name, root, sessionId)].join('\n');
 }
 
 function afterTool() {
   let input;
   try { input = JSON.parse(read(0)); } catch { return; }
+  const cmd = input.tool_input?.command ?? '';
+  if (!VAWE_VERB.test(cmd) || HELP_ONLY.test(cmd)) return;
   const root = input.cwd && fs.existsSync(path.join(input.cwd, 'films')) ? input.cwd : process.cwd();
-  const text = afterToolSay(input, recentPage(root), root);
+  const text = afterToolSay(input, commandPage(cmd, root) ? null : recentPage(root), root);
   if (text) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } }));
 }
 
+function rootFromStdin(raw) {
+  try {
+    const cwd = JSON.parse(raw).cwd;
+    if (cwd && fs.existsSync(path.join(cwd, 'films'))) return cwd;
+  } catch { /* empty or non-JSON stdin */ }
+  return process.cwd();
+}
+
 function main() {
-  const root = process.cwd();
   if (process.argv.includes('--after-tool')) return afterTool();
-  if (process.argv.includes('--reset')) return resetShown(root, sessionOf(process.stdin.isTTY ? '' : read(0)));
-  const stale = staleCheckoutLine(root);
+  const raw = process.stdin.isTTY ? '' : read(0);
+  const root = rootFromStdin(raw);
+  if (process.argv.includes('--reset')) return resetShown(root, sessionOf(raw));
+  const stale = staleCheckoutLine(root, { fetch: false });
   if (stale) console.log(`vawe: ${stale}`);
   const mainLine = mainCheckoutLine(root);
   if (mainLine) console.log(`vawe: ${mainLine}`);
   const page = recentPage(root);
   if (!page) return;
   const s = nextStep(page, root);
-  const sessionId = sessionOf(process.stdin.isTTY ? '' : read(0));
-  const said = nextSeen(s.name, { next: s.next, why: s.why }, { root, sessionId }) ? `vawe: ${s.name} [${s.stage}]: ${NEXT_UNCHANGED}` : `vawe: ${s.name}: ${s.why}.\n  next: ${s.next}`;
+  const sessionId = sessionOf(raw);
+  const promptLine = formatPromptLine(s.prompt);
+  const said = nextSeen(s.name, { next: s.next, why: s.why }, { root, sessionId })
+    ? `vawe: ${s.name} [${s.stage}]: ${NEXT_UNCHANGED}`
+    : `vawe: ${s.name}: ${s.why}.\n  next: ${s.next}${promptLine ? `\n${promptLine}` : ''}`;
   console.log([said, ...tasteOnce(s.stage, s.name, root, sessionId)].join('\n'));
 }
 

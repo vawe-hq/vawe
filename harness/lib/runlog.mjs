@@ -47,9 +47,11 @@ export const modelId = (env = process.env) => env.VAWE_MODEL || env.CLAUDE_CODE_
 /** The agent id when a person or a brief chose it (VAWE_AGENT), else null. Old records hold a CLAUDE_PID, which counts as a name. */
 export const namedAgent = (agent) => (agent && !String(agent).includes('#') ? String(agent) : null);
 
+const LIGHT_CMDS = new Set(['read', 'next-shown', 'taste-shown', 'hook']);
+
 /** appendRun(film, event, { root }): write one JSON line to <root>/out, the event's own fields after the common ones (harness/lib/run-events.mjs builds them). `root` is also the repo the git stamp reads. */
 export function appendRun(film, event = {}, { root } = {}) {
-  const { git, trackedDirty } = gitInfo(root);
+  const { git, trackedDirty } = LIGHT_CMDS.has(event.cmd) ? { git: null, trackedDirty: false } : gitInfo(root);
   const line = {
     at: new Date().toISOString(),
     cmd: event.cmd || 'unknown',

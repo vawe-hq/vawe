@@ -84,7 +84,7 @@ function movesOf(shot, fps, frameH) {
   });
 }
 
-function structureOf(spec, shots, cuts, flashes, world, fps) {
+function structureOf(spec, shots, cuts, flashes, world) {
   const lengths = shots.map((s) => s.length);
   const sorted = [...lengths].sort((a, b) => a - b);
   const median = sorted.length ? sorted[sorted.length >> 1] : 0;
@@ -235,7 +235,9 @@ export async function measureSide(src, opts, dir, log) {
   log('reading per-frame energy and light');
   const light = lumaSeries(video, 0);
   const lightFlashes = flashProfile(light.means, fps);
-  const energy = maskFlashes(motionDeltaSeries(video), lightFlashes, fps);
+  const rawMotion = motionDeltaSeries(video);
+  opts.onEnergy?.(rawMotion);
+  const energy = maskFlashes(rawMotion, lightFlashes, fps);
   const noise = noiseOf(energy);
 
   const shotLab = (frame) => spec.colour.perShot.filter((p) => spec.shots.some((s) => s.index === p.shot && frame >= s.f0 && frame < s.f1)).map((p) => p.dominant)[0] ?? null;
@@ -279,16 +281,14 @@ export async function measureSide(src, opts, dir, log) {
   look.perShot.push(...await workerMap(import.meta.url, 'shotLookJob', shots.slice(0, MAX_LOOK_SHOTS), { video, light, fps, dur: probe.dur }, { minPerWorker: 2 }));
   for (const l of look.perShot) { const s = shots.find((x) => x.index === l.index); s.look = l; s.camera = { ...s.camera, tilt: l.tilt }; }
 
-  const structure = structureOf(spec, shots, flashes.cuts, flashes, world ? { worlds: world.timeline.worlds, spectacle: world.timeline.spectacle } : null, fps);
+  const structure = structureOf(spec, shots, flashes.cuts, flashes, world ? { worlds: world.timeline.worlds, spectacle: world.timeline.spectacle } : null);
   const velocity = src.page ? await pageVelocity(src.page, shots, log) : null;
   const sound = await soundOf(src, spec, world, dir, shots, log);
   if (!sound.hasAudio) structure.tempo = null;
-  const marks = sound.hasAudio ? sound.hits.filter((h) => h.kind !== 'soft').map((h) => ({ t: h.onset, label: h.sound ?? h.kind })) : (sound.page?.cues ?? []).map((c) => ({ t: c.at, label: c.voice }));
-  for (const s of shots) s.events = pairEvents(shotEvents(s, spec.fps), marks, spec.fps);
-  sound.events = { ...matchOf(shots), soundsWithoutAction: soundsWithoutAction(marks, shots.flatMap((s) => s.events), spec.fps) };
+  pairShotSoundEvents(shots, sound, spec.fps);
 
   return {
-    source: { name: src.name, kind: src.kind, video: src.video, page: src.page, hash: src.hash, note: src.note, lens: Boolean(src.page) && /surfaces\/lens|\blens\(/.test(fs.readFileSync(src.page, 'utf8')) },
+    source: { name: src.name, kind: src.kind, video: src.video, page: src.page, hash: src.hash, note: src.note, lens: usesLens(src.page) },
     media: { width: probe.width, height: probe.height, fps, duration: round(probe.dur), frames: spec.frames, specFps: spec.fps, audio: Boolean(spec.audio) },
     structure,
     motion: { noise: { mu: round(noise.mu, 3), sigma: round(noise.sigma, 3) }, perShot: shots.map((s) => ({ index: s.index, id: s.id, moves: s.moves, bursts: s.bursts, energy: s.energy, events: s.events, camera: s.camera, eye: s.eye })),
@@ -302,4 +302,14 @@ export async function measureSide(src, opts, dir, log) {
     groundCuts: spec.ground.cuts,
     flashEdgeCuts: flashes.flashEdges.map((c) => c.t),
   };
+}
+
+const usesLens = (page) => Boolean(page) && /surfaces\/lens|\blens\(/.test(fs.readFileSync(page, 'utf8'));
+
+function pairShotSoundEvents(shots, sound, fps) {
+  const marks = sound.hasAudio
+    ? sound.hits.filter((h) => h.kind !== 'soft').map((h) => ({ t: h.onset, label: h.sound ?? h.kind }))
+    : (sound.page?.cues ?? []).map((c) => ({ t: c.at, label: c.voice }));
+  for (const s of shots) s.events = pairEvents(shotEvents(s, fps), marks, fps);
+  sound.events = { ...matchOf(shots), soundsWithoutAction: soundsWithoutAction(marks, shots.flatMap((s) => s.events), fps) };
 }

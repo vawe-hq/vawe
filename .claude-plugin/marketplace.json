@@ -24,12 +24,9 @@
       ],
       "strict": false,
       "skills": [
-        "./html-to-video",
-        "./vawe-brief",
         "./vawe-page",
         "./vawe-transitions",
-        "./vawe-critique",
-        "./vawe-reference"
+        "./vawe-critique"
       ]
     },
     {

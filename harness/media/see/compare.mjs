@@ -68,12 +68,14 @@ export function compareCell(clip, t, outDir, tag, tileW, tileH) {
   return out;
 }
 
-export function buildCompareGrids(ref, draft, outDir, window, dims) {
+export function buildCompareGrids(ref, draft, outDir, window, dims, { stepS = null } = {}) {
   const CELLS_PER_GRID = 6; // 3x2
   const longEdge = 1568;
   const tileW = Math.floor(longEdge / 3);
   const tileH = Math.round((tileW * dims.height) / dims.width);
-  const times = timeRange(window.from, window.to, 0.25);
+  const span = window.to - window.from;
+  const step = stepS ?? (span <= 2 ? 1 / Math.min(draft.fps || 30, 15) : 0.25);
+  const times = timeRange(window.from, window.to, step);
   const pairFiles = times.map((t, i) => {
     const refCell = compareCell(ref, t, outDir, `ref_${i}`, tileW, tileH);
     const draftCell = compareCell(draft, t, outDir, `draft_${i}`, tileW, tileH);
@@ -101,9 +103,11 @@ export function runCompare(refPath, draftPath, outDirRoot, fromArg, toArg, words
 
   const width = Math.min(refP.width, draftP.width);
   const height = Math.round((width * refP.height) / refP.width);
-  const ref = { path: refPath, dur: refP.dur, label: 'ref' };
-  const draft = { path: draftPath, dur: draftP.dur, label: 'draft' };
-  const gridPaths = buildCompareGrids(ref, draft, outDir, { from, to: clampedTo }, { width, height });
+  const ref = { path: refPath, dur: refP.dur, fps: refP.fps, label: 'ref' };
+  const draft = { path: draftPath, dur: draftP.dur, fps: draftP.fps, label: 'draft' };
+  const span = clampedTo - from;
+  const step = span <= 2 ? 1 / Math.min(draftP.fps || 30, 15) : 0.25;
+  const gridPaths = buildCompareGrids(ref, draft, outDir, { from, to: clampedTo }, { width, height }, { stepS: step });
 
   const refEnergy = computeEnergy(refPath).filter((p) => p.t >= from && p.t < clampedTo);
   const draftEnergy = computeEnergy(draftPath).filter((p) => p.t >= from && p.t < clampedTo);
@@ -123,7 +127,7 @@ export function runCompare(refPath, draftPath, outDirRoot, fromArg, toArg, words
     + `| ${r.filmMean.toFixed(2)} |${r.tooStill ? ' <- too still' : r.tooBusy ? ' <- too busy' : ''} |`).join('\n');
   const lines = [
     `# see --compare: ${path.basename(refPath)} vs ${path.basename(draftPath)}`, '',
-    `window ${from}-${clampedTo}s · ${gridPaths.length} grid(s) every 0.25s, reference top, draft bottom.`, '',
+    `window ${from}-${clampedTo}s · ${gridPaths.length} grid(s) every ${Number(step.toFixed(3))}s, reference top, draft bottom.`, '',
     '| window | ref energy | draft energy | |', '|---|---|---|---|', tableRows, '',
     `ref longest still span: ${refLongest.len.toFixed(2)}s at ${refLongest.at.toFixed(2)}s`,
     `draft longest still span: ${draftLongest.len.toFixed(2)}s at ${draftLongest.at.toFixed(2)}s`, '',

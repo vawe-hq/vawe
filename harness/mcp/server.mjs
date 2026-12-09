@@ -1,16 +1,19 @@
-// The vawe MCP server (stdio): the fifteen tools: the ten of the harness plan, vawe_write_doc, vawe_edit_doc, vawe_wait, vawe_refs and vawe_ui_skills. The guard core (harness/guards) decides every refusal;
+// The vawe MCP server (stdio): the seventeen tools (the core loop, doc/wait/refs/skills plus vawe_doctor and vawe_studio). The guard core (harness/guards) decides every refusal;
 // the work is done by bin/vawe verbs run as child processes (run-verb.mjs). Each tool returns JSON text { ok, findings, next, taste? }
 // and, for the frame tools, the images.
 import fs from 'node:fs';
 import path from 'node:path';
 import { stageGate, contractCheck, tasteFor, TASTE_TOPICS, changedTopics } from '../guards/index.mjs';
 import { nextStep, missingRungs } from '../live/stage-say.mjs';
+import { recommendedPrompt } from '../lib/next-prompt.mjs';
 import { tableRows } from '../lib/brief-tables.mjs';
 import { ACCEPTANCE } from '../lib/measured-brief.mjs';
 import { ideaFindings } from '../lib/ideas.mjs';
 import { boardVerify } from '../lib/board-verify.mjs';
 import { writeFileAtomic } from '../lib/atomic-write.mjs';
-import { WORK } from '../lib/workspace.mjs';
+import { ENGINE, WORK } from '../lib/workspace.mjs';
+import { checkInstall } from '../lib/install-check.mjs';
+import { ensureStudio } from '../lib/studio-daemon.mjs';
 import { isRunning } from '../lib/running-work.mjs';
 import { runVerb } from './run-verb.mjs';
 import { toolNext } from './next-as-tools.mjs';
@@ -23,7 +26,7 @@ const FILM = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$', description: 'fi
 const STR = (description) => ({ type: 'string', ...(description && { description }) });
 const NUM0 = { type: 'number', minimum: 0 };
 const object = (properties, required) => ({ type: 'object', properties, required, $schema: 'http://json-schema.org/draft-07/schema#' });
-const MAX_IMAGES = 6;
+const MAX_IMAGES = 12;
 const MAX_IMAGE_BYTES = 4_000_000;
 const MAX_LOOKS = 4;
 const MAX_TASTE = 8;
@@ -49,19 +52,43 @@ function reply(body, images = []) {
   return { content, isError: body.ok === false };
 }
 
-const refused = (gate) => reply({ ok: false, findings: [finding('refused', gate.reason, gate.step)], next: gate.step });
+/** The human-facing recommended next prompt for `film`, or a starter prompt when the film folder does not exist yet. */
+function promptFor(film, work, step = null) {
+  if (!film) return null;
+  const p = paths(film, work);
+  if (!fs.existsSync(p.dir)) return `Start a new film called ${film} and describe what it should show.`;
+  const cur = step ?? nextStep(p.page, work);
+  return recommendedPrompt({ stage: cur.stage, name: film, mode: 'mcp' })?.forUser ?? null;
+}
+
+function refused(gate, film = null, work = WORK) {
+  const stage = gate.stage ?? (film && fs.existsSync(paths(film, work).dir) ? nextStep(paths(film, work).page, work).stage : null);
+  const taste = stage ? tasteFor(stage) : [];
+  return reply({
+    ok: false,
+    findings: [finding('refused', gate.reason, gate.step)],
+    next: gate.step,
+    ...(film ? { recommended_prompt: promptFor(film, work) } : {}),
+    ...(taste.length ? { taste } : {}),
+  });
+}
+
+function installWarnings(work) {
+  const st = checkInstall({ root: work, engine: ENGINE });
+  return st.ok ? [] : st.fixes;
+}
 
 /** The taste lines for the beats a write changed: the topics each beat holds, at most MAX_TASTE lines, none already sent for this film in this session. */
-function beatTaste(p, work, before, after, sent) {
-  return tasteLines(p, work, changedTopics(before, after), sent);
+function beatTaste(p, work, before, after, sent, stage = null) {
+  return tasteLines(p, work, changedTopics(before, after), sent, stage);
 }
 
 /** At most MAX_TASTE taste lines over `topics` for the film's stage, none already sent for this film in this session. */
-function tasteLines(p, work, topics, sent) {
+function tasteLines(p, work, topics, sent, knownStage = null) {
   if (!topics.length) return [];
   const seen = sent.get(p.rel) ?? new Set();
   const quota = Math.max(1, Math.floor(MAX_TASTE / topics.length));
-  const stage = nextStep(p.page, work).stage;
+  const stage = knownStage ?? nextStep(p.page, work).stage;
   const lines = topics.flatMap((topic) => {
     const fresh = tasteFor(stage, topic).filter((l) => !seen.has(l));
     const read = fresh.filter((l) => l.startsWith('read '));
@@ -72,17 +99,18 @@ function tasteLines(p, work, topics, sent) {
   return picked;
 }
 
-async function viaVerb(args, work) {
+async function viaVerb(args, work, film = null) {
   const r = await runVerb(args, { work });
   const findings = r.ok ? [] : [finding('verb-failed', r.reason ?? 'the verb failed')];
-  return reply({ ok: r.ok, findings, next: r.next, output: r.output }, r.images);
+  const recommended_prompt = film ? promptFor(film, work) : r.recommendedPrompt;
+  return reply({ ok: r.ok, findings, next: r.next, ...(recommended_prompt ? { recommended_prompt } : {}), output: r.output }, r.images);
 }
 
 /** Gate, then run: the guard core decides; a refusal runs nothing. */
 async function gated(tool, name, work, run, opts = {}) {
   const p = paths(name, work);
   const gate = stageGate(p.dir, tool, { root: work, ...opts });
-  return gate.allow ? run(p) : refused(gate);
+  return gate.allow ? run(p) : refused(gate, name, work);
 }
 
 function checkedWrite(p, html, work, sent, before) {
@@ -90,19 +118,23 @@ function checkedWrite(p, html, work, sent, before) {
   const blocks = findings.filter((f) => f.severity === 'block').map(fromContract);
   if (blocks.length) return reply({ ok: false, findings: blocks, next: 'fix the blocking findings and write the page again; nothing was written' });
   writeFileAtomic(p.page, html);
-  const next = stageGate(p.dir, 'vawe_write_page', { root: work }).step;
-  return reply({ ok: true, findings: findings.map(fromContract), next, taste: beatTaste(p, work, before, html, sent) });
+  const film = path.basename(p.dir);
+  const cur = nextStep(p.page, work);
+  return reply({ ok: true, findings: findings.map(fromContract), next: cur.step, recommended_prompt: promptFor(film, work, cur), taste: beatTaste(p, work, before, html, sent, cur.stage) });
 }
 
 function writePage({ film, html }, work, sent) {
   const p = paths(film, work);
-  if (!fs.existsSync(p.dir)) return refused(stageGate(p.dir, 'vawe_write_page', { root: work }));
+  const gate = stageGate(p.dir, 'vawe_write_page', { root: work });
+  if (!gate.allow) return refused(gate, film, work);
   return checkedWrite(p, html, work, sent, fs.existsSync(p.page) ? fs.readFileSync(p.page, 'utf8') : '');
 }
 
 function editPage({ film, old, new: replacement }, work, sent) {
   const p = paths(film, work);
-  if (!fs.existsSync(p.page)) return refused(stageGate(p.dir, 'vawe_edit_page', { root: work }));
+  if (!fs.existsSync(p.page)) return refused(stageGate(p.dir, 'vawe_edit_page', { root: work }), film, work);
+  const gate = stageGate(p.dir, 'vawe_edit_page', { root: work });
+  if (!gate.allow) return refused(gate, film, work);
   const html = fs.readFileSync(p.page, 'utf8');
   const count = old === '' ? 0 : html.split(old).length - 1;
   if (count !== 1) {
@@ -165,18 +197,19 @@ function docReply(p, file, text, work, sent) {
   if (!full) return bad(`${file} is not a film doc this tool writes`);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   writeFileAtomic(full, text);
-  return reply({ ok: true, findings: docFindings(p, file, text, work), next: nextStep(p.page, work).step, taste: tasteLines(p, work, DOC_TOPICS(file), sent) });
+  const film = path.basename(p.dir);
+  return reply({ ok: true, findings: docFindings(p, file, text, work), next: nextStep(p.page, work).step, recommended_prompt: promptFor(film, work), taste: tasteLines(p, work, DOC_TOPICS(file), sent) });
 }
 
 function writeDoc({ film, file, text }, work, sent) {
   const p = paths(film, work);
-  if (!fs.existsSync(p.dir)) return refused(stageGate(p.dir, 'vawe_write_doc', { root: work }));
+  if (!fs.existsSync(p.dir)) return refused(stageGate(p.dir, 'vawe_write_doc', { root: work }), film, work);
   return docReply(p, file, text, work, sent);
 }
 
 function editDoc({ film, file, old, new: replacement }, work, sent) {
   const p = paths(film, work);
-  if (!fs.existsSync(p.dir)) return refused(stageGate(p.dir, 'vawe_edit_doc', { root: work }));
+  if (!fs.existsSync(p.dir)) return refused(stageGate(p.dir, 'vawe_edit_doc', { root: work }), film, work);
   const full = docPath(p, file);
   if (!full || !fs.existsSync(full)) return reply({ ok: false, findings: [finding('bad-path', `${file} is not an existing film doc`, 'file is brief.md, DESIGN.md or a path under kit/')], next: 'use vawe_write_doc to create it' });
   const text = fs.readFileSync(full, 'utf8');
@@ -208,27 +241,64 @@ function readRules({ film, topic }, work) {
 
 async function wait({ film }, work) {
   const p = paths(film, work);
-  if (!fs.existsSync(p.dir)) return refused(stageGate(p.dir, 'vawe_wait', { root: work }));
+  if (!fs.existsSync(p.dir)) return refused(stageGate(p.dir, 'vawe_wait', { root: work }), film, work);
   if (!isRunning(p.rel, work)) {
     const step = nextStep(p.page, work);
-    return reply({ ok: false, findings: [finding('nothing-running', 'no render, critique or ship of this film is running', step.step)], next: step.step });
+    return reply({ ok: false, findings: [finding('nothing-running', 'no render, critique or ship of this film is running', step.step)], next: step.step, recommended_prompt: promptFor(film, work) });
   }
-  return viaVerb(['wait', p.rel], work);
+  return viaVerb(['wait', p.rel], work, film);
 }
 
 function status({ film }, work) {
   const p = paths(film, work);
   const gate = stageGate(p.dir, 'vawe_status', { root: work });
-  if (!gate.allow) return refused(gate);
+  if (!gate.allow) return refused(gate, film, work);
   const step = nextStep(p.page, work);
-  return reply({ ok: true, findings: [], stage: step.stage, why: step.whyStep, next: step.step });
+  const warnings = installWarnings(work);
+  return reply({
+    ok: true,
+    findings: [],
+    stage: step.stage,
+    why: step.whyStep,
+    next: step.step,
+    recommended_prompt: promptFor(film, work),
+    ...(warnings.length ? { install_warnings: warnings } : {}),
+  });
 }
 
-const FRAME_FLAGS = { world: () => ['--world', 'all'], board: () => ['--board'], cuts: () => ['--cuts'], moment: (t) => ['--moment', String(t)], directions: () => ['--directions'] };
+function doctor(_input, work) {
+  const st = checkInstall({ root: work, engine: ENGINE });
+  const findings = st.fixes.map((fix) => finding('install', fix));
+  const next = st.ok ? 'vawe is installed properly; call vawe_status or vawe_new_film to start' : 'help the person run each fix above before rendering';
+  return reply({ ok: st.ok, findings, ...st, next });
+}
 
-async function frame({ film, mode, t }, work) {
+async function studioTool({ film, open }, work) {
+  const page = film ? paths(film, work).rel : null;
+  const pageFile = page && fs.existsSync(path.join(work, page)) ? page : null;
+  const res = await ensureStudio({ page: pageFile, root: work, watch: !pageFile, open: Boolean(open) });
+  return reply({
+    ok: res.running,
+    findings: res.running ? [] : [finding('studio-failed', 'Studio did not start in time; run bin/vawe dev <page> --studio')],
+    url: res.url,
+    running: res.running,
+    started: res.started,
+    page: res.page ?? pageFile,
+    next: res.running ? `share ${res.url} with the person so they can see the live video, camera frame, overlays, and render progress` : 'run bin/vawe dev <page> --studio',
+  });
+}
+
+const FRAME_FLAGS = {
+  world: () => ['--world', 'all'],
+  board: () => ['--board'],
+  cuts: (_t, { fps, span } = {}) => ['--cuts', ...(fps !== undefined ? ['--fps', String(fps)] : []), ...(span !== undefined ? ['--span', String(span)] : [])],
+  moment: (t, { fps, span } = {}) => ['--moment', String(t), ...(fps !== undefined ? ['--fps', String(fps)] : []), ...(span !== undefined ? ['--span', String(span)] : [])],
+  directions: () => ['--directions'],
+};
+
+async function frame({ film, mode, t, fps, span }, work) {
   if (mode === 'moment' && t === undefined) return reply({ ok: false, findings: [finding('missing-t', 'mode moment needs t, the second to show')], next: 'call again with t' });
-  return gated('vawe_frame', film, work, (p) => viaVerb(['frame', p.rel, ...FRAME_FLAGS[mode](t)], work), { mode });
+  return gated('vawe_frame', film, work, (p) => viaVerb(['frame', p.rel, ...FRAME_FLAGS[mode](t, { fps, span })], work, film), { mode });
 }
 
 async function look({ film, t }, work) {
@@ -237,7 +307,7 @@ async function look({ film, t }, work) {
     for (const s of t.slice(0, MAX_LOOKS)) runs.push(await runVerb(['frame', p.rel, '--at', String(s)], { work }));
     const failed = runs.filter((r) => !r.ok);
     const findings = failed.map((r) => finding('verb-failed', r.reason ?? 'frame failed'));
-    return reply({ ok: !failed.length, findings, next: runs.at(-1)?.next ?? null, output: runs.map((r) => r.output).join('\n').slice(-3000) }, runs.flatMap((r) => r.images));
+    return reply({ ok: !failed.length, findings, next: runs.at(-1)?.next ?? null, recommended_prompt: promptFor(film, work), output: runs.map((r) => r.output).join('\n').slice(-3000) }, runs.flatMap((r) => r.images));
   });
 }
 
@@ -257,7 +327,7 @@ function asTools(result, film) {
 }
 
 async function renderDraft({ film, from, to }, work) {
-  const result = await gated('vawe_render_draft', film, work, (p) => viaVerb(['dev', p.rel, ...(from !== undefined ? ['--from', String(from)] : []), ...(to !== undefined ? ['--to', String(to)] : [])], work));
+  const result = await gated('vawe_render_draft', film, work, (p) => viaVerb(['dev', p.rel, ...(from !== undefined ? ['--from', String(from)] : []), ...(to !== undefined ? ['--to', String(to)] : [])], work, film));
   const body = JSON.parse(result.content[0].text);
   if (!body.ok) return result;
   const problems = fixRound(path.join(work, 'out'), film);
@@ -277,10 +347,21 @@ async function uiSkills({ action, category, slug, film }, work, _sent, run) {
 function register(server, work, runUi) {
   const sent = new Map();
   const tool = (name, description, properties, required, run) => server.registerTool(name, { description, inputSchema: object(properties, required) }, async (input) => asTools(await run(input, work, sent), input.film ?? input.name));
+  tool('vawe_doctor', 'Use when starting a session or debugging setup: checks Node 22+, ffmpeg, Chrome, fonts, and vawe plugin/hooks installation.', {}, [], doctor);
+  tool('vawe_studio', 'Use to open or attach the live AE-style Visual Monitor (camera overscan, overlays, timeline, live render frames, stage & prompt).', {
+    film: FILM,
+    open: { type: 'boolean', description: 'open the URL in the system browser' },
+  }, [], studioTool);
   tool('vawe_status', 'Use first, and after every step: the stage the film is at, why, and the one next step.', { film: FILM }, ['film'], status);
   tool('vawe_new_film', 'Use once to start a film: writes films/<name>/brief.md and a starter page.html. Refuses when the name exists.', {
     name: FILM, request: STR('the ask in its own words'), aspect: { type: 'string', enum: ['16:9', '9:16', '1:1', '4:5', '4:3'] },
-  }, ['name', 'request'], ({ name, request, aspect }, w) => gated('vawe_new_film', name, w, (p) => viaVerb(['new', name, '--request', request, '--defaults', ...(aspect ? ['--aspect', aspect] : [])], w)));
+  }, ['name', 'request'], async ({ name, request, aspect }, w) => {
+    const res = await gated('vawe_new_film', name, w, () => viaVerb(['new', name, '--request', request, '--defaults', ...(aspect ? ['--aspect', aspect] : [])], w, name));
+    const warnings = installWarnings(w);
+    if (!warnings.length) return res;
+    const body = JSON.parse(res.content[0].text);
+    return { ...res, content: [{ type: 'text', text: JSON.stringify({ ...body, install_warnings: warnings }, null, 2) }, ...res.content.slice(1)] };
+  });
   tool('vawe_write_doc', 'Use to write a film doc whole: file is brief.md (Ideas, Board, Motion pass), DESIGN.md or a path under kit/. No other file. Returns the plan findings as advice.', {
     film: FILM, file: STR('brief.md | DESIGN.md | kit/<path>'), text: STR(),
   }, ['film', 'file', 'text'], writeDoc);
@@ -296,8 +377,12 @@ function register(server, work, runUi) {
   tool('vawe_edit_page', 'Use for a small change: one exact replace of old by new in page.html. Refuses when old is missing or not unique, or the result breaks the page contract.', {
     film: FILM, old: STR(), new: STR(),
   }, ['film', 'old', 'new'], editPage);
-  tool('vawe_frame', 'Use to see the film as pictures: world (a key state per beat, after the page exists), board (the plan board), directions (the directions board to show the person), cuts or moment (read from a draft; moment needs t).', {
-    film: FILM, mode: { type: 'string', enum: MODES }, t: NUM0,
+  tool('vawe_frame', 'Use to see the film as pictures: world (a key state per beat), board (plan board), directions, cuts or moment (read at pacing-matched 30/60fps; moment needs t, optional fps auto|native|n and span).', {
+    film: FILM,
+    mode: { type: 'string', enum: MODES },
+    t: NUM0,
+    fps: { description: 'auto, native, or a positive fps number' },
+    span: { type: 'number', minimum: 0.05, description: 'window length in seconds' },
   }, ['film', 'mode'], frame);
   tool('vawe_render_draft', 'Use to render a half-size draft with sound; from and to render only those seconds. Refused until the brief Ideas and Board are filled. The first draft replies with fix_first: the top problems to fix in one round.', {
     film: FILM, from: NUM0, to: NUM0,
@@ -312,10 +397,10 @@ function register(server, work, runUi) {
     action: { type: 'string', enum: REF_ACTIONS }, id: { type: 'string', pattern: '^[\\w-]+$', description: 'the reference film id from list; frames without it covers every film' },
   }, ['action'], refs);
   tool('vawe_critique', 'Use after the motion pass: starts a fresh critic session (not this one) that writes out/<film>.critique-<n>.md. Takes 1 to 15 minutes.', { film: FILM }, ['film'],
-    ({ film }, w) => gated('vawe_critique', film, w, (p) => viaVerb(['critique', p.rel, '--fresh'], w)));
+    ({ film }, w) => gated('vawe_critique', film, w, (p) => viaVerb(['critique', p.rel, '--fresh'], w, film)));
   tool('vawe_wait', 'Use after vawe_ship, vawe_critique or a long draft: waits up to 100 seconds for the running job. On STILL RUNNING call it again. Refused when nothing runs.', { film: FILM }, ['film'], wait);
   tool('vawe_ship', 'Use only when the person has approved: starts the final render. Refused without a fresh critique and the person\'s OK; never approve for them.', { film: FILM }, ['film'],
-    ({ film }, w) => gated('vawe_ship', film, w, (p) => viaVerb(['ship', p.rel], w)));
+    ({ film }, w) => gated('vawe_ship', film, w, (p) => viaVerb(['ship', p.rel], w, film)));
 }
 
 const registeredNames = () => {
@@ -327,7 +412,7 @@ const registeredNames = () => {
 /** The registered tool names, in registration order: the one list pi, the plugin agent file and the tests read. */
 export const TOOL_NAMES = registeredNames();
 
-/** A server with the fifteen tools on the workspace `work`. `runUiSkills` replaces the npx call (a test). */
+/** A server with the seventeen tools on the workspace `work`. `runUiSkills` replaces the npx call (a test). */
 export function createServer({ work = WORK, runUiSkills = spawnUiSkills } = {}) {
   const server = new StdioMcpServer({ name: 'vawe', version: '1.0.0' });
   register(server, work, runUiSkills);

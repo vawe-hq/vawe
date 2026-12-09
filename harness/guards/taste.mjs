@@ -7,9 +7,9 @@ const HOOK_STEPS = { states: 'frames', board: 'storyboard', motion: 'motion' };
 
 const STAGE_STEPS = {
   brief: 'explore', study: 'explore', moves: 'explore', design: 'explore',
-  skills: 'frames', states: 'frames',
+  skills: 'frames', states: 'frames', cut: 'storyboard',
   ideas: 'storyboard', board: 'storyboard', plan: 'storyboard',
-  draft: 'motion', motion: 'motion', critique: 'check', judge: 'check', approve: 'check', ship: 'check',
+  draft: 'motion', clip: 'motion', motion: 'motion', critique: 'check', judge: 'check', approve: 'check', ship: 'check',
 };
 
 // A rule belongs to the topics of its craft doc; a rule whose craft is no topic's (story, direction) is matched by its words.
