@@ -33,7 +33,7 @@ pub fn glyph_run(font: &[u8], text: &str, x: f32, baseline: f32, size: f32, blob
         glyphs.push(PositionedGlyph { id: gid.to_u32(), x: pen, y: baseline });
         pen += metrics.advance_width(gid).unwrap_or(size * 0.5);
     }
-    GlyphRun { font: ve_layout::FontRef { blob_id, index: 0 }, font_size: size, glyphs }
+    GlyphRun::new(ve_layout::FontRef { blob_id, index: 0 }, size, glyphs)
 }
 
 pub fn px(frame: &ve_encode::Frame, x: u32, y: u32) -> [u8; 4] {
