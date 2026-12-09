@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod contain;
+pub mod diag;
 
 use html5ever::tendril::TendrilSink;
 use html5ever::{ParseOpts, QualName, ns, parse_document, parse_fragment};

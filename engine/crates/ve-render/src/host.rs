@@ -75,7 +75,8 @@ impl Shared {
         }
         let t = Instant::now();
         let viewport = Viewport { width: self.viewport.0 as f32, height: self.viewport.1 as f32, scale: 1.0 };
-        let tree = Rc::new(self.layout.layout(doc, styles, &self.fonts, viewport).ok()?);
+        let laid = self.layout.layout(doc, styles, &self.fonts, viewport);
+        let tree = Rc::new(laid.map_err(|e| ve_dom::diag::problem(e.to_string())).ok()?);
         self.timings.layout += t.elapsed();
         self.tree = Some((key, tree.clone()));
         Some(tree)

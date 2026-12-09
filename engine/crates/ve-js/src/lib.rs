@@ -290,7 +290,9 @@ impl JsPage {
 
     fn set_current_script(&mut self, node: Option<NodeId>) {
         let id = node.map_or(-1, |n| n.0 as i64);
-        let _ = self.run_script("ve:current", &format!("__ve.currentScript = {id};"));
+        if let Err(e) = self.run_script("ve:current", &format!("__ve.currentScript = {id};")) {
+            self.record_error("ve:current", e);
+        }
     }
 
     fn arm(&self, limit: Duration) -> Watchdog {

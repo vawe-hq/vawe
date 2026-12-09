@@ -46,8 +46,10 @@ pub struct CpuCompositor {
     size: (u16, u16),
     resources: Resources,
     fonts: HashMap<u64, FontData>,
-    svgs: HashMap<Arc<str>, Option<usvg::Tree>>,
+    svgs: HashMap<Arc<str>, Result<usvg::Tree, String>>,
     rasters: HashMap<u64, Arc<Pixmap>>,
+    /// What this frame could not draw as written; `render_into` fails on any.
+    problems: Vec<String>,
     surfaces: Vec<Surface>,
     spare: Vec<Surface>,
     frames: Vec<State>,
@@ -116,10 +118,13 @@ fn set_brush(ctx: &mut RenderContext, brush: &Brush) {
     }
 }
 
-fn clip_path(clip: &Clip, canvas: Rect) -> BezPath {
+fn clip_path(clip: &Clip, canvas: Rect) -> (BezPath, Option<String>) {
     match clip {
-        Clip::Rect { rect: r, radii } => rrect(rect(*r), *radii).to_path(0.1),
-        Clip::Path(d) => BezPath::from_svg(d).unwrap_or_else(|_| canvas.to_path(0.1)),
+        Clip::Rect { rect: r, radii } => (rrect(rect(*r), *radii).to_path(0.1), None),
+        Clip::Path(d) => match BezPath::from_svg(d) {
+            Ok(path) => (path, None),
+            Err(e) => (canvas.to_path(0.1), Some(format!("clip-path {d:?} is not a valid path: {e}"))),
+        },
     }
 }
 
@@ -127,12 +132,17 @@ fn is_grouped(p: &LayerParams) -> bool {
     p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate
 }
 
-fn push_group(ctx: &mut RenderContext, p: &LayerParams, tf: KAffine, canvas: Rect) {
+/// Pushes the layer of `p`; the error says the clip could not be read (the layer is then clipped to the canvas).
+fn push_group(ctx: &mut RenderContext, p: &LayerParams, tf: KAffine, canvas: Rect) -> Option<String> {
     ctx.set_transform(tf);
-    let clip = p.clip.as_ref().map(|c| clip_path(c, canvas));
+    let (clip, bad) = match p.clip.as_ref().map(|c| clip_path(c, canvas)) {
+        Some((path, bad)) => (Some(path), bad),
+        None => (None, None),
+    };
     let b = (p.blend != BlendMode::Normal).then(|| blend(p.blend));
     let o = (p.opacity < 1.0).then_some(p.opacity);
     ctx.push_layer(clip.as_ref(), b, o, None, None);
+    bad
 }
 
 impl Surface {
@@ -155,6 +165,7 @@ impl CpuCompositor {
             fonts: HashMap::new(),
             svgs: HashMap::new(),
             rasters: HashMap::new(),
+            problems: Vec::new(),
             surfaces: Vec::new(),
             spare: Vec::new(),
             frames: Vec::new(),
@@ -207,6 +218,7 @@ impl CpuCompositor {
         }
         self.surfaces.clear();
         self.frames.clear();
+        self.problems.clear();
         self.new_surface();
         let canvas = self.canvas();
         let ctx = &mut self.cur().ctx;
@@ -225,12 +237,25 @@ impl CpuCompositor {
         Ok(root)
     }
 
+    fn take_problems(&mut self) -> Option<CompError> {
+        if self.problems.is_empty() {
+            return None;
+        }
+        self.problems.sort();
+        self.problems.dedup();
+        Some(CompError::Render(self.problems.join("; ")))
+    }
+
     fn recycle(&mut self, s: Surface) {
         self.spare.push(s);
     }
 
     pub fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
         let root = self.draw(list)?;
+        if let Some(e) = self.take_problems() {
+            self.recycle(root);
+            return Err(e);
+        }
         out.width = list.width;
         out.height = list.height;
         out.format = PixelFormat::Rgba8;
@@ -255,6 +280,10 @@ impl CpuCompositor {
                 return Err(CompError::Render("subframes differ in size".into()));
             }
             let root = self.draw(list)?;
+            if let Some(e) = self.take_problems() {
+                self.recycle(root);
+                return Err(e);
+            }
             for (acc, v) in sum.iter_mut().zip(root.pixmap.data_as_u8_slice()) {
                 *acc += *v as u32;
             }
@@ -277,12 +306,18 @@ impl CpuCompositor {
             DisplayItem::PushLayer(p) => self.push(p),
             DisplayItem::PopLayer => self.pop(),
             DisplayItem::Text { run, brush, .. } => {
-                let Some(font) = self.fonts.get(&run.font.blob_id).cloned() else { return };
+                let Some(font) = self.fonts.get(&run.font.blob_id).cloned() else {
+                    self.problems.push(format!("a text run uses font {} which was never loaded", run.font.blob_id));
+                    return;
+                };
                 let s = self.surfaces.last_mut().expect("a surface is open while drawing");
                 s.ctx.set_transform(tf);
                 set_brush(&mut s.ctx, brush);
                 let glyphs: Vec<Glyph> = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y }).collect();
-                let _ = s.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).hint(false).fill_glyphs(glyphs.into_iter());
+                let drawn = s.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).normalized_coords(&run.normalized_coords).hint(false).fill_glyphs(glyphs.into_iter());
+                if let Err(e) = drawn {
+                    self.problems.push(format!("a glyph run could not be drawn: {e:?}"));
+                }
             }
             DisplayItem::Svg { rect: r, markup, .. } => {
                 if markup.is_empty() {
@@ -291,11 +326,21 @@ impl CpuCompositor {
                 if self.svgs.len() > 256 {
                     self.svgs.clear();
                 }
-                let tree = self.svgs.entry(markup.clone()).or_insert_with(|| usvg::Tree::from_str(markup, &usvg::Options::default()).ok());
-                let Some(tree) = tree.as_ref() else { return };
+                let tree = self.svgs.entry(markup.clone()).or_insert_with(|| usvg::Tree::from_str(markup, &usvg::Options::default()).map_err(|e| e.to_string()));
+                let tree = match tree {
+                    Ok(t) => t,
+                    Err(e) => {
+                        self.problems.push(format!("an inline svg could not be parsed: {e}"));
+                        return;
+                    }
+                };
                 let s = self.surfaces.last_mut().expect("a surface is open while drawing");
                 let base = tf * KAffine::translate((r.x as f64, r.y as f64));
-                vello_svg::append_tree_with_transform(&mut Sink { ctx: &mut s.ctx }, tree, base);
+                let mut sink = Sink { ctx: &mut s.ctx, image_paint: false };
+                vello_svg::append_tree_with_transform(&mut sink, tree, base);
+                if sink.image_paint {
+                    self.problems.push("an inline svg paints with an image (pattern or <image>), which is not drawn yet".into());
+                }
             }
             DisplayItem::Image { rect: r, image, .. } => {
                 if image.width == 0 || image.height == 0 || image.width > u16::MAX as u32 || image.height > u16::MAX as u32 {
@@ -354,7 +399,8 @@ impl CpuCompositor {
             return;
         }
         let canvas = self.canvas();
-        push_group(&mut self.cur().ctx, p, tf, canvas);
+        let bad = push_group(&mut self.cur().ctx, p, tf, canvas);
+        self.problems.extend(bad);
         self.frames.push(State { tf, kind: Kind::Layer });
     }
 
@@ -454,9 +500,7 @@ impl CpuCompositor {
         let layered = is_grouped(p) || p.clip.is_some();
         let canvas = self.canvas();
         let ctx = &mut self.cur().ctx;
-        if layered {
-            push_group(ctx, p, tf, canvas);
-        }
+        let bad = if layered { push_group(ctx, p, tf, canvas) } else { None };
         let area = Rect::new(0.0, 0.0, image.width() as f64, image.height() as f64);
         let sampler = ImageSampler { quality: ImageQuality::Low, ..Default::default() };
         ctx.reset_paint_transform();
@@ -466,6 +510,7 @@ impl CpuCompositor {
         if layered {
             ctx.pop_layer();
         }
+        self.problems.extend(bad);
     }
 }
 
@@ -542,6 +587,7 @@ fn shadow(ctx: &mut RenderContext, boxr: Rect, radii: CornerRadii, (dx, dy): (f3
 
 struct Sink<'a> {
     ctx: &'a mut RenderContext,
+    image_paint: bool,
 }
 
 impl Sink<'_> {
@@ -549,7 +595,10 @@ impl Sink<'_> {
         match brush {
             vello_cpu::peniko::Brush::Solid(c) => self.ctx.set_paint(*c),
             vello_cpu::peniko::Brush::Gradient(g) => self.ctx.set_paint(g.clone()),
-            vello_cpu::peniko::Brush::Image(_) => self.ctx.set_paint(Color::TRANSPARENT),
+            vello_cpu::peniko::Brush::Image(_) => {
+                self.image_paint = true;
+                self.ctx.set_paint(Color::TRANSPARENT);
+            }
         }
         self.ctx.set_paint_transform(brush_transform);
     }

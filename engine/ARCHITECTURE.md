@@ -119,6 +119,10 @@ Docs used:
 - `render_png` of the fixed scene gives the same PNG bytes (sha256 59fc3158...) on macOS arm64 and in the Linux arm64 container. x86_64 Linux is not tested yet.
 - Parity (`cargo test -p ve-comp --features gpu,cpu --test parity -- --nocapture`) prints max channel difference and PSNR per case; every case is above 44 dB.
 
+## Faithful or fail
+
+A render never writes a wrong film and exits 0. A stage that meets input it cannot draw as written calls `ve_dom::diag::unsupported(property, value, reason)` (or `problem(text)`); the list is per thread. `PageRenderer::problems()` joins that list with the `@font-face` sources that did not load (with the reason for each) and the uncaught page errors. `ve-cli` checks it after the page opens and after every frame, and exits 3 with `error:` and `fix:` lines. `check` also fails on an unreadable script, a missing module import, an empty page and every API in `NULL_FALLBACK_APIS`. A compositor that skips something (bad clip path, bad svg, a font that was never loaded) returns an error.
+
 ## Exit codes
 
 Same numbers as `harness/lib/exit-codes.mjs`; every failure prints `error:` lines and one `fix:` line.

@@ -132,3 +132,47 @@ fn cpu_bytes_do_not_depend_on_run_or_thread_count() {
     c.render(&lists[8]).unwrap();
     assert_eq!(a, c.render(&lists[3]).unwrap(), "a reused compositor leaves no state behind");
 }
+
+fn render_error(items: Vec<DisplayItem>) -> String {
+    CpuCompositor::new().render(&list(items)).expect_err("the render must fail").to_string()
+}
+
+#[test]
+fn cpu_fails_on_a_bad_clip_path() {
+    let bad = layer(LayerParams { clip: Some(Clip::Path("M 0 0 L nope".into())), ..Default::default() });
+    let msg = render_error(vec![bad, red_box(rect(10.0, 10.0, 50.0, 50.0)), DisplayItem::PopLayer]);
+    assert!(msg.contains("clip-path"), "{msg}");
+}
+
+#[test]
+fn cpu_fails_on_a_bad_svg_and_a_missing_font() {
+    let svg = DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(0.0, 0.0, 50.0, 50.0), markup: "<svg".into() };
+    let msg = render_error(vec![svg]);
+    assert!(msg.contains("svg"), "{msg}");
+    let run = ve_layout::GlyphRun::new(ve_layout::FontRef { blob_id: 99, index: 0 }, 10.0, vec![ve_layout::PositionedGlyph { id: 1, x: 0.0, y: 0.0 }]);
+    let text = DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(RED) };
+    let msg = render_error(vec![text]);
+    assert!(msg.contains("font 99"), "{msg}");
+}
+
+#[test]
+fn cpu_applies_variable_font_axes_to_the_outlines() {
+    use skrifa::MetadataProvider;
+    let Ok(bytes) = std::fs::read("/System/Library/Fonts/SFNS.ttf") else { return };
+    let font = std::sync::Arc::new(bytes);
+    let Ok(f) = skrifa::FontRef::new(&font) else { return };
+    if f.axes().is_empty() {
+        return;
+    }
+    let draw = |coords: Vec<i16>| {
+        let mut c = CpuCompositor::new();
+        c.insert_font(5, font.clone(), 0);
+        let mut run = glyph_run(&font, "Hi", 10.0, 80.0, 70.0, 5);
+        run.normalized_coords = coords;
+        let items = vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }];
+        c.render(&DisplayList { width: 200, height: 100, background: WHITE, items }).unwrap()
+    };
+    let ink = |f: &ve_encode::Frame| f.data.chunks(4).filter(|p| p[0] < 128).count();
+    let (regular, heavy) = (draw(vec![]), draw(vec![16384, 0, 0, 0, 0].into_iter().take(f.axes().len()).collect()));
+    assert!(ink(&heavy) != ink(&regular), "the axis coordinates must change the outlines");
+}

@@ -40,7 +40,7 @@ impl PageSource {
         let raw = self.doc.meta_content("duration").ok_or_else(|| {
             CliError::new(ExitCode::Contract, "the page has no <meta name=\"duration\">", "add <meta name=\"duration\" content=\"3\"> or pass --duration")
         })?;
-        raw.trim().parse::<f64>().ok().filter(|d| *d > 0.0).ok_or_else(|| {
+        raw.trim().parse::<f64>().ok().filter(|d| d.is_finite() && *d > 0.0).ok_or_else(|| {
             CliError::new(ExitCode::Contract, format!("duration {raw:?} is not a positive number of seconds"), "use a number such as 12.4, or pass --duration (auto is not supported yet)")
         })
     }
@@ -74,11 +74,16 @@ pub struct FrameRenderer {
 impl FrameRenderer {
     pub fn new(page: &PageSource, size: (u32, u32)) -> Result<FrameRenderer, CliError> {
         let path = if page.path.as_os_str().is_empty() { page.base_dir.join("page.html") } else { page.path.clone() };
-        Ok(FrameRenderer { inner: PageRenderer::from_html(&page.html, &path, size)? })
+        let mut inner = PageRenderer::from_html(&page.html, &path, size)?;
+        inner.check_faithful()?;
+        Ok(FrameRenderer { inner })
     }
 
+    /// Fails when the frame is not what the page asks for: a font that did not load, a script error, an unsupported value.
     pub fn frame_at(&mut self, t_ms: f64) -> Result<Frame, CliError> {
-        Ok(self.inner.frame_at(t_ms)?)
+        let frame = self.inner.frame_at(t_ms)?;
+        self.inner.check_faithful()?;
+        Ok(frame)
     }
 
     pub fn timings(&self) -> ve_render::Timings {
@@ -89,7 +94,7 @@ impl FrameRenderer {
 /// Longest film and highest rate accepted; past these a typo would queue hours of frames.
 pub const MAX_DURATION_SECS: f64 = 3600.0;
 pub const MAX_FPS: f64 = 240.0;
-pub const MAX_FRAMES: u64 = 1_000_000;
+pub const MAX_FRAMES: u64 = 10_000_000;
 
 /// The one place a size is checked: each edge is rounded up to even (yuv420p needs it), then capped.
 pub fn checked_size(w: u32, h: u32, what: &str) -> Result<(u32, u32), CliError> {
@@ -144,7 +149,7 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
         None => page.meta_duration()?,
     };
     if !(duration.is_finite() && duration > 0.0 && duration <= MAX_DURATION_SECS) {
-        return Err(CliError::new(ExitCode::Contract, format!("duration {duration} s is outside 0 to {MAX_DURATION_SECS} s"), "use a shorter film or pass --duration"));
+        return Err(CliError::new(ExitCode::Usage, format!("duration {duration} s is outside 0 to {MAX_DURATION_SECS} s"), "use a shorter film or pass --duration"));
     }
     if !(opts.fps.is_finite() && opts.fps > 0.0 && opts.fps <= MAX_FPS) {
         return Err(CliError::new(ExitCode::Usage, format!("--fps {} is outside 0 to {MAX_FPS}", opts.fps), "use for example --fps 60"));
@@ -152,14 +157,21 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
     let size = checked_size(opts.size.0, opts.size.1, "size")?;
     let from = opts.from.unwrap_or(0.0);
     let to = opts.to.unwrap_or(duration);
-    if !(from >= 0.0 && to > from) {
-        return Err(CliError::new(ExitCode::Usage, format!("the range --from {from} --to {to} is empty"), "use --from smaller than --to, both in seconds"));
+    let bad_number = |name: &str, v: f64| CliError::new(ExitCode::Usage, format!("{name} {v} is not a finite number of seconds, 0 or more"), format!("use a number such as 12.4 for {name}"));
+    for (name, v) in [("--duration", duration), ("--from", from), ("--to", to)] {
+        if !v.is_finite() || v < 0.0 {
+            return Err(bad_number(name, v));
+        }
     }
     let first_frame = (from * opts.fps).round() as u64;
-    let frames = ((to * opts.fps).round() as u64).saturating_sub(first_frame).max(1);
-    if frames > MAX_FRAMES {
-        return Err(CliError::new(ExitCode::Usage, format!("{frames} frames is above the limit of {MAX_FRAMES}"), "lower --fps or render a shorter range"));
+    let end_frame = (to * opts.fps).round() as u64;
+    if to <= from || end_frame <= first_frame {
+        return Err(CliError::new(ExitCode::Usage, format!("the range --from {from} --to {to} holds no frame at {} fps", opts.fps), "use --from smaller than --to, at least one frame apart"));
     }
+    if end_frame > MAX_FRAMES {
+        return Err(CliError::new(ExitCode::Usage, format!("the range holds more than {MAX_FRAMES} frames"), "render a shorter range or use a lower --fps"));
+    }
+    let frames = end_frame - first_frame;
     let workers = opts.workers.unwrap_or_else(|| auto_workers(frames));
     Ok(RenderPlan { fps: opts.fps, first_frame, frames, size, blur: opts.blur, workers })
 }
@@ -167,6 +179,12 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
 pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliError> {
     let page = PageSource::load(path)?;
     let plan = plan_for(&page, opts)?;
+    if !opts.fake {
+        let report = crate::check::check_source(&page);
+        if !report.is_clean() {
+            return Err(crate::check::unclean_error(path, &report));
+        }
+    }
     let mut sink = FfmpegSink::spawn(&EncodeConfig {
         width: plan.size.0,
         height: plan.size.1,
@@ -268,6 +286,49 @@ mod tests {
         let plan = plan_for(&page, &RenderOpts { from: Some(0.2), to: Some(0.4), ..opts(1) }).unwrap();
         assert_eq!((plan.first_frame, plan.frames), (2, 2));
         assert!(plan_for(&page, &RenderOpts { from: Some(0.4), to: Some(0.2), ..opts(1) }).is_err());
+    }
+
+    #[test]
+    fn plan_rejects_nan_inf_negative_and_empty_ranges() {
+        let page = PageSource::from_html(PAGE, Path::new("."));
+        let bad = |o: RenderOpts| plan_for(&page, &o).unwrap_err();
+        assert_eq!(bad(RenderOpts { fps: f64::NAN, ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(bad(RenderOpts { fps: f64::INFINITY, ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(bad(RenderOpts { fps: -5.0, ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(bad(RenderOpts { from: Some(f64::NAN), ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(bad(RenderOpts { from: Some(-1.0), ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(bad(RenderOpts { to: Some(f64::INFINITY), ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(bad(RenderOpts { duration: Some(f64::NAN), ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(bad(RenderOpts { from: Some(0.2), to: Some(0.2), ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(bad(RenderOpts { from: Some(0.21), to: Some(0.24), ..opts(1) }).code, ExitCode::Usage, "no frame inside the range");
+    }
+
+    #[test]
+    fn a_missing_font_fails_the_render_with_contract_exit() {
+        let html = "<meta name=duration content=0.5><style>@font-face{font-family:F;src:url(nope.woff2)}body{font-family:F}</style><body>hi";
+        let page = PageSource::from_html(html, Path::new("."));
+        let err = FrameRenderer::new(&page, (4, 2)).err().expect("a missing font must fail");
+        assert_eq!(err.code, ExitCode::Contract);
+        assert!(err.error.contains("nope.woff2"), "{}", err.error);
+    }
+
+    #[test]
+    fn a_script_error_fails_the_render_with_contract_exit() {
+        let html = "<meta name=duration content=0.5><body>hi<script>throw new Error('boom')</script>";
+        let page = PageSource::from_html(html, Path::new("."));
+        let err = FrameRenderer::new(&page, (4, 2)).err().expect("a script error must fail");
+        assert_eq!(err.code, ExitCode::Contract);
+        assert!(err.error.contains("boom"), "{}", err.error);
+    }
+
+    #[test]
+    fn an_unsupported_value_fails_the_first_frame() {
+        let html = "<meta name=duration content=0.5><style>div{display:grid;grid-template-columns:repeat(banana)}</style><div>x</div>";
+        let page = PageSource::from_html(html, Path::new("."));
+        let mut r = FrameRenderer::new(&page, (8, 4)).unwrap();
+        let err = r.frame_at(0.0).unwrap_err();
+        assert_eq!(err.code, ExitCode::Contract);
+        assert!(err.error.contains("banana"), "{}", err.error);
     }
 
     #[test]

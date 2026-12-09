@@ -108,6 +108,18 @@ fn parse_time_ms(tok: &str) -> Option<f64> {
     t.strip_suffix('s')?.parse::<f64>().ok().map(|s| s * 1000.0)
 }
 
+/// `infinite` or a finite non-negative number; Rust's `f64` parser would also take `nan`, `inf` and `infinity`, which CSS reads as names.
+fn is_iteration_count(low: &str) -> bool {
+    low == "infinite" || (low.starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == '+') && low.parse::<f64>().is_ok_and(|n| n.is_finite() && n >= 0.0))
+}
+
+fn time_or_default(property: &str, raw: &str, default: f64) -> f64 {
+    parse_time_ms(raw).unwrap_or_else(|| {
+        ve_dom::diag::unsupported(property, raw, "not a time such as 1s or 250ms");
+        default
+    })
+}
+
 const LONGHANDS: [&str; 8] = [
     "animation-name",
     "animation-duration",
@@ -140,7 +152,7 @@ pub fn expand_animation_shorthand(value: &str) -> Vec<(String, String)> {
                 slot[6] = Some(tok.clone());
             } else if matches!(low.as_str(), "running" | "paused") {
                 slot[7] = Some(tok.clone());
-            } else if low == "infinite" || low.parse::<f64>().is_ok() {
+            } else if is_iteration_count(&low) {
                 slot[4] = Some(tok.clone());
             } else if slot[0].is_none() {
                 slot[0] = Some(tok.clone());
@@ -176,16 +188,37 @@ pub fn specs_from_longhands(get: &dyn Fn(&str) -> Option<String>) -> Vec<CssAnim
         if name.is_empty() || name.eq_ignore_ascii_case("none") {
             continue;
         }
-        let duration = parse_time_ms(cycle(&durations, i, "0s")).unwrap_or(0.0).max(0.0);
-        let delay = parse_time_ms(cycle(&delays, i, "0s")).unwrap_or(0.0);
-        let count = match cycle(&counts, i, "1").trim().to_ascii_lowercase().as_str() {
-            "infinite" => f64::INFINITY,
-            n => n.parse::<f64>().ok().filter(|n| *n >= 0.0).unwrap_or(1.0),
+        let duration = time_or_default("animation-duration", cycle(&durations, i, "0s").trim(), 0.0).max(0.0);
+        let delay = time_or_default("animation-delay", cycle(&delays, i, "0s").trim(), 0.0);
+        let count_text = cycle(&counts, i, "1").trim().to_ascii_lowercase();
+        let count = if count_text == "infinite" {
+            f64::INFINITY
+        } else if is_iteration_count(&count_text) {
+            count_text.parse::<f64>().unwrap_or(1.0)
+        } else {
+            ve_dom::diag::unsupported("animation-iteration-count", &count_text, "not infinite or a non-negative number");
+            1.0
         };
-        let direction = Direction::parse(&cycle(&directions, i, "normal").to_ascii_lowercase()).unwrap_or(Direction::Normal);
-        let fill = FillMode::parse(&cycle(&fills, i, "none").to_ascii_lowercase()).unwrap_or(FillMode::None);
-        let easing = Easing::parse(cycle(&easings, i, "ease")).unwrap_or(Easing::EASE);
-        let paused = cycle(&states, i, "running").trim().eq_ignore_ascii_case("paused");
+        let direction_text = cycle(&directions, i, "normal").trim().to_ascii_lowercase();
+        let direction = Direction::parse(&direction_text).unwrap_or_else(|| {
+            ve_dom::diag::unsupported("animation-direction", &direction_text, "not normal, reverse, alternate or alternate-reverse");
+            Direction::Normal
+        });
+        let fill_text = cycle(&fills, i, "none").trim().to_ascii_lowercase();
+        let fill = FillMode::parse(&fill_text).unwrap_or_else(|| {
+            ve_dom::diag::unsupported("animation-fill-mode", &fill_text, "not none, forwards, backwards or both");
+            FillMode::None
+        });
+        let easing_text = cycle(&easings, i, "ease").trim();
+        let easing = Easing::parse(easing_text).unwrap_or_else(|| {
+            ve_dom::diag::unsupported("animation-timing-function", easing_text, "not a known easing");
+            Easing::EASE
+        });
+        let state_text = cycle(&states, i, "running").trim().to_ascii_lowercase();
+        if !matches!(state_text.as_str(), "running" | "paused") {
+            ve_dom::diag::unsupported("animation-play-state", &state_text, "not running or paused");
+        }
+        let paused = state_text == "paused";
         out.push(CssAnimationSpec {
             name: name.to_string(),
             timing: Timing { delay_ms: delay, duration_ms: duration, duration_auto: false, iterations: count, direction, fill, easing: Easing::Linear, ..Timing::default() },
@@ -241,5 +274,41 @@ mod tests {
     fn animation_name_none_is_skipped() {
         let specs = specs_from_longhands(&|n| (n == "animation-name").then(|| "none".to_string()));
         assert!(specs.is_empty());
+    }
+
+    #[test]
+    fn nan_and_inf_are_names_not_iteration_counts() {
+        for word in ["nan", "inf", "infinity", "-1"] {
+            let l = expand_animation_shorthand(&format!("{word} 1s"));
+            let get = |n: &str| l.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).unwrap();
+            if word == "-1" {
+                assert_eq!(get("animation-iteration-count"), "1", "{word}");
+            } else {
+                assert_eq!(get("animation-name"), word);
+                assert_eq!(get("animation-iteration-count"), "1");
+            }
+        }
+        let l = expand_animation_shorthand("a 1s infinite");
+        assert_eq!(l.iter().find(|(k, _)| k == "animation-iteration-count").unwrap().1, "infinite");
+    }
+
+    #[test]
+    fn unparseable_longhands_are_recorded_with_their_value() {
+        let _ = ve_dom::diag::take_problems();
+        let get = |n: &str| match n {
+            "animation-name" => Some("x".to_string()),
+            "animation-duration" => Some("calc(1s)".to_string()),
+            "animation-iteration-count" => Some("nan".to_string()),
+            "animation-direction" => Some("sideways".to_string()),
+            "animation-fill-mode" => Some("always".to_string()),
+            "animation-timing-function" => Some("wiggle".to_string()),
+            _ => None,
+        };
+        let specs = specs_from_longhands(&get);
+        assert_eq!(specs.len(), 1);
+        let problems = ve_dom::diag::take_problems().join("\n");
+        for want in ["calc(1s)", "nan", "sideways", "always", "wiggle"] {
+            assert!(problems.contains(want), "{want} missing in {problems}");
+        }
     }
 }
