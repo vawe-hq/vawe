@@ -20,7 +20,7 @@ pub mod value;
 mod wpt;
 
 pub use animation::{AnimatedValue, Animation, AnimationId, AnimationSource, AnimationTimeline, PlayState};
-pub use css::{CssAnimationSpec, expand_animation_shorthand, parse_declarations, parse_keyframes_body, specs_from_longhands};
+pub use css::{CssAnimationSpec, specs_from_style};
 pub use easing::{Easing, Jump};
 pub use effect::{Effect, Keyframe, KeyframeInput, NoContext, SampleContext, normalize_keyframes, substitute_vars};
 pub use timing::{ComputedTiming, Direction, FillMode, Phase, Timing};

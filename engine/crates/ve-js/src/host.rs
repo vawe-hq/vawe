@@ -1,13 +1,13 @@
 //! What the JS side asks of the rest of the engine: selectors, computed style, boxes and fonts.
-//! `BasicHost` answers from the document alone (a small cascade, no layout); the cli plugs in the style and layout crates by
-//! implementing `PageHost`.
+//! `BasicHost` answers from the document alone (the typed cascade of ve-style, no layout); the render crate plugs in the
+//! style and layout engines by implementing `PageHost`.
 
-use crate::selector::{self, SelectorList};
-use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use ve_anim::{KeyframeInput, expand_animation_shorthand, parse_declarations, parse_keyframes_body, substitute_vars};
+use ve_anim::{CssAnimationSpec, KeyframeInput, specs_from_style};
 use ve_dom::{Document, NodeId};
+use ve_style::typed::{ComputedStyle, Longhand, StyleEngine, StyleMap};
+use ve_style::{FontFaceRule, KeyframesRule, SelectorList, StyleSources, collect_style_sources};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -27,13 +27,24 @@ pub struct FontFaceDecl {
 }
 
 pub trait PageHost {
-    fn query_selector_all(&mut self, doc: &Document, scope: NodeId, selector: &str) -> Result<Vec<NodeId>, String>;
-    fn matches(&mut self, doc: &Document, node: NodeId, selector: &str) -> Result<bool, String>;
-    /// Computed (not animated) values by property name; custom properties included.
-    fn computed_style(&mut self, doc: &Document, node: NodeId) -> Rc<BTreeMap<String, String>>;
-    /// One computed value; hosts override it to skip building the whole map.
-    fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        self.computed_style(doc, node).get(name).cloned()
+    fn query_selector_all(&mut self, doc: &Document, scope: NodeId, selector: &str) -> Result<Vec<NodeId>, String> {
+        ve_style::query_selector_all(doc, scope, selector).map_err(|e| e.to_string())
+    }
+
+    fn matches(&mut self, doc: &Document, node: NodeId, selector: &str) -> Result<bool, String> {
+        SelectorList::parse(selector).and_then(|l| l.matches(doc, node)).map_err(|e| e.to_string())
+    }
+
+    /// One computed (not animated) value as `getComputedStyle` prints it: a longhand, a shorthand or a custom property.
+    fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String>;
+    /// The names `getComputedStyle` lists for `node`.
+    fn computed_names(&mut self, doc: &Document, node: NodeId) -> Vec<String>;
+    /// The CSS animations `node`'s computed style asks for.
+    fn css_animations(&mut self, doc: &Document, node: NodeId) -> Vec<CssAnimationSpec>;
+    /// The value an animation starts from when a keyframe omits it, and the custom properties its `var()` reads: as
+    /// `computed_property`, except a transform keeps its function list.
+    fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
+        self.computed_property(doc, node, name)
     }
     /// Every `@keyframes` rule of the document's style sheets.
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)>;
@@ -51,303 +62,122 @@ pub trait PageHost {
     }
 }
 
-/// Sheet rules: one selector list, its declarations.
-struct Rule {
-    selectors: SelectorList,
-    decls: Vec<(String, String, bool)>,
+/// The `@keyframes` rules as the animation timeline takes them.
+pub fn keyframe_inputs(rules: &[KeyframesRule]) -> Vec<(String, Vec<KeyframeInput>)> {
+    rules
+        .iter()
+        .map(|rule| {
+            let mut frames: Vec<KeyframeInput> = Vec::new();
+            for block in &rule.frames {
+                let mut input = KeyframeInput { offset: Some(f64::from(block.offset)), ..KeyframeInput::default() };
+                for d in &block.decls {
+                    match d.name.as_str() {
+                        "animation-timing-function" => input.easing = Some(d.value.clone()),
+                        "animation-composition" => input.composite = Some(d.value.clone()),
+                        _ => input.props.push((d.name.clone(), d.value.clone())),
+                    }
+                }
+                frames.push(input);
+            }
+            frames.sort_by(|a, b| a.offset.partial_cmp(&b.offset).unwrap_or(std::cmp::Ordering::Equal));
+            (rule.name.clone(), frames)
+        })
+        .collect()
 }
 
-#[derive(Default)]
-struct Sheets {
-    rules: Vec<Rule>,
-    keyframes: Vec<(String, Vec<KeyframeInput>)>,
-    fonts: Vec<FontFaceDecl>,
+/// The `@font-face` rules with the file of the first source, resolved against the page folder.
+pub fn font_decls(faces: &[FontFaceRule], base_dir: &Path) -> Vec<FontFaceDecl> {
+    faces
+        .iter()
+        .map(|f| FontFaceDecl {
+            family: f.family.clone(),
+            weight: if f.weight_min == f.weight_max { f.weight_min.to_string() } else { format!("{} {}", f.weight_min, f.weight_max) },
+            style: if f.italic { "italic" } else { "normal" }.to_string(),
+            path: f.sources.first().map(|s| base_dir.join(&s.url).display().to_string()).unwrap_or_else(String::new),
+        })
+        .filter(|f| ve_dom::contain::resolve_contained(base_dir, base_dir, &f.path).is_ok() || !Path::new(&f.path).exists())
+        .collect()
+}
+
+/// The elements whose computed style names an animation.
+pub fn animation_nodes(doc: &Document, styles: &StyleMap) -> Vec<NodeId> {
+    doc.descendants(doc.root()).into_iter().filter(|&n| styles.get(n).is_some_and(|s| !s.animation_name().is_empty())).collect()
+}
+
+/// `getComputedStyle` text of one property of an element's style.
+pub fn style_property(style: &ComputedStyle, name: &str) -> Option<String> {
+    style.computed_text(name)
+}
+
+/// The text an animation reads as the underlying value of `name`.
+pub fn style_base(style: &ComputedStyle, name: &str) -> Option<String> {
+    match Longhand::from_name(name) {
+        Some(l) => Some(style.longhand_text(l)),
+        None => style.computed_text(name),
+    }
 }
 
 pub struct BasicHost {
     base_dir: PathBuf,
     viewport: (f64, f64),
-    sheets_key: String,
-    sheets: Sheets,
-    cache_version: u64,
-    cache: HashMap<NodeId, Rc<BTreeMap<String, String>>>,
+    sources: Vec<String>,
+    engine: StyleEngine,
+    cache: Option<(u64, Rc<StyleMap>)>,
 }
-
-const INHERITED: &[&str] = &[
-    "color",
-    "font-family",
-    "font-size",
-    "font-style",
-    "font-weight",
-    "font-variant-numeric",
-    "letter-spacing",
-    "line-height",
-    "text-align",
-    "text-transform",
-    "visibility",
-    "white-space",
-    "cursor",
-    "fill",
-    "stroke",
-    "stroke-width",
-    "stroke-linecap",
-    "stroke-linejoin",
-    "pointer-events",
-];
 
 impl BasicHost {
     pub fn new(base_dir: &Path, viewport: (f64, f64)) -> BasicHost {
-        BasicHost { base_dir: base_dir.to_path_buf(), viewport, sheets_key: String::from("\u{0}"), sheets: Sheets::default(), cache_version: u64::MAX, cache: HashMap::new() }
+        BasicHost { base_dir: base_dir.to_path_buf(), viewport, sources: Vec::new(), engine: StyleEngine::default(), cache: None }
     }
 
-    fn refresh(&mut self, doc: &Document) {
-        let mut texts = String::new();
-        let mut inputs: Vec<String> = Vec::new();
-        for n in doc.descendants(doc.root()) {
-            match doc.tag(n) {
-                Some("style") => {
-                    let t = doc.text_content(n);
-                    texts.push_str(&t);
-                    texts.push('\u{1}');
-                    inputs.push(t);
-                }
-                Some("link") if doc.get_attribute(n, "rel").is_some_and(|r| r.eq_ignore_ascii_case("stylesheet")) => {
-                    if let Some(href) = doc.get_attribute(n, "href") {
-                        let path = ve_dom::contain::resolve_contained(&self.base_dir, &self.base_dir, href).unwrap_or_default();
-                        let t = std::fs::read_to_string(&path).unwrap_or_default();
-                        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
-                        texts.push_str(&format!("{}\u{2}{}\u{1}", dir.display(), t));
-                        inputs.push(format!("\u{2}{}\u{2}{}", dir.display(), t));
-                    }
-                }
-                _ => {}
-            }
+    /// The typed cascade of the document, rebuilt when the style sheets or the document changed.
+    fn styles(&mut self, doc: &Document) -> Rc<StyleMap> {
+        if let Some((v, map)) = &self.cache
+            && *v == doc.version()
+        {
+            return map.clone();
         }
-        if texts != self.sheets_key {
-            let mut sheets = Sheets::default();
-            for t in &inputs {
-                match t.strip_prefix('\u{2}').and_then(|r| r.split_once('\u{2}')) {
-                    Some((dir, css)) => parse_sheet(css, Path::new(dir), &mut sheets),
-                    None => parse_sheet(t, &self.base_dir, &mut sheets),
-                }
-            }
-            sheets.fonts.retain(|f| ve_dom::contain::resolve_contained(&self.base_dir, &self.base_dir, &f.path).is_ok() || !Path::new(&f.path).exists());
-            self.sheets = sheets;
-            self.sheets_key = texts;
-            self.cache.clear();
+        let sources = collect_style_sources(doc, &self.base_dir);
+        if sources.sheets != self.sources || self.cache.is_none() {
+            self.engine = StyleEngine::new(StyleSources { sheets: sources.sheets.clone() });
+            self.engine.set_viewport(self.viewport.0 as f32, self.viewport.1 as f32);
+            self.sources = sources.sheets;
         }
-        if self.cache_version != doc.version() {
-            self.cache.clear();
-            self.cache_version = doc.version();
-        }
+        let map = Rc::new(self.engine.resolve(doc));
+        self.cache = Some((doc.version(), map.clone()));
+        map
     }
-
-    fn cascade(&mut self, doc: &Document, node: NodeId) -> Rc<BTreeMap<String, String>> {
-        if let Some(c) = self.cache.get(&node) {
-            return c.clone();
-        }
-        let parent_style = doc.parent(node).filter(|&p| doc.element(p).is_some()).map(|p| self.cascade(doc, p));
-        let mut declared: Vec<(u32, bool, usize, String, String, bool)> = Vec::new();
-        let mut order = 0usize;
-        for rule in &self.sheets.rules {
-            if let Some(spec) = rule.selectors.matching_specificity(doc, node) {
-                for (n, v, imp) in &rule.decls {
-                    declared.push((spec, *imp, order, n.clone(), v.clone(), *imp));
-                    order += 1;
-                }
-            }
-        }
-        if let Some(inline) = doc.get_attribute(node, "style") {
-            for (n, v, imp) in parse_declarations(inline) {
-                declared.push((u32::MAX, imp, order, n, v, imp));
-                order += 1;
-            }
-        }
-        declared.sort_by_key(|d| (d.1, d.0, d.2));
-        let mut out: BTreeMap<String, String> = BTreeMap::new();
-        if let Some(p) = &parent_style {
-            for (k, v) in p.iter() {
-                if k.starts_with("--") || INHERITED.contains(&k.as_str()) {
-                    out.insert(k.clone(), v.clone());
-                }
-            }
-        }
-        for (_, _, _, name, value, _) in declared {
-            if name == "animation" {
-                for (n, v) in expand_animation_shorthand(&value) {
-                    out.insert(n, v);
-                }
-            } else {
-                out.insert(name, value);
-            }
-        }
-        let customs: BTreeMap<String, String> = out.iter().filter(|(k, _)| k.starts_with("--")).map(|(k, v)| (k.clone(), v.clone())).collect();
-        let lookup = |name: &str| customs.get(name).cloned();
-        for (k, v) in out.iter_mut() {
-            if v.contains("var(") {
-                *v = substitute_vars(v, &lookup);
-            }
-            let _ = k;
-        }
-        let rc = Rc::new(out);
-        self.cache.insert(node, rc.clone());
-        rc
-    }
-}
-
-fn strip_comments(css: &str) -> String {
-    let mut out = String::with_capacity(css.len());
-    let mut rest = css;
-    while let Some(i) = rest.find("/*") {
-        out.push_str(&rest[..i]);
-        match rest[i + 2..].find("*/") {
-            Some(j) => rest = &rest[i + 2 + j + 2..],
-            None => return out,
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
-fn block_end(css: &str, open: usize) -> usize {
-    let mut depth = 0;
-    let mut quote: Option<char> = None;
-    for (i, c) in css[open..].char_indices() {
-        match (quote, c) {
-            (Some(q), c) if c == q => quote = None,
-            (Some(_), _) => {}
-            (None, '"' | '\'') => quote = Some(c),
-            (None, '{') => depth += 1,
-            (None, '}') => {
-                depth -= 1;
-                if depth == 0 {
-                    return open + i;
-                }
-            }
-            _ => {}
-        }
-    }
-    css.len()
-}
-
-fn parse_sheet(css: &str, dir: &Path, out: &mut Sheets) {
-    let css = strip_comments(css);
-    parse_rules(&css, dir, out);
-}
-
-fn parse_rules(css: &str, dir: &Path, out: &mut Sheets) {
-    let mut rest = css;
-    loop {
-        rest = rest.trim_start();
-        if rest.is_empty() {
-            return;
-        }
-        let brace = rest.find('{');
-        let semi = rest.find(';');
-        if rest.starts_with('@') && semi.is_some_and(|s| brace.is_none_or(|b| s < b)) {
-            rest = &rest[semi.unwrap() + 1..];
-            continue;
-        }
-        let Some(open) = brace else { return };
-        let prelude = rest[..open].trim();
-        let end = block_end(rest, open);
-        let body = &rest[open + 1..end.min(rest.len())];
-        rest = if end < rest.len() { &rest[end + 1..] } else { "" };
-        if let Some(at) = prelude.strip_prefix('@') {
-            let (kind, arg) = at.split_once(char::is_whitespace).unwrap_or((at, ""));
-            match kind.to_ascii_lowercase().as_str() {
-                "keyframes" | "-webkit-keyframes" => out.keyframes.push((arg.trim().trim_matches(['"', '\'']).to_string(), parse_keyframes_body(body))),
-                "font-face" => {
-                    let d = parse_declarations(body);
-                    let get = |n: &str| d.iter().find(|x| x.0 == n).map(|x| x.1.clone());
-                    let family = get("font-family").unwrap_or_default().trim_matches(['"', '\'']).to_string();
-                    let path = get("src").and_then(|s| first_url(&s)).map(|u| dir.join(u).display().to_string()).unwrap_or_default();
-                    out.fonts.push(FontFaceDecl { family, weight: get("font-weight").unwrap_or_else(|| "normal".into()), style: get("font-style").unwrap_or_else(|| "normal".into()), path });
-                }
-                "media" | "supports" | "layer" | "container" | "scope" => {
-                    let skip = arg.contains("print") || arg.contains("prefers-reduced-motion: reduce") || arg.contains("prefers-color-scheme: light");
-                    if !skip {
-                        parse_rules(body, dir, out);
-                    }
-                }
-                _ => {}
-            }
-            continue;
-        }
-        let Ok(selectors) = SelectorList::parse(prelude) else { continue };
-        out.rules.push(Rule { selectors, decls: parse_declarations(body) });
-    }
-}
-
-pub fn first_url(src: &str) -> Option<String> {
-    let i = src.find("url(")?;
-    let rest = &src[i + 4..];
-    let j = rest.find(')')?;
-    let u = rest[..j].trim().trim_matches(['"', '\'']);
-    Some(u.to_string())
-}
-
-fn default_for(doc: &Document, node: NodeId, prop: &str) -> Option<&'static str> {
-    Some(match prop {
-        "opacity" => "1",
-        "visibility" => "visible",
-        "transform" | "filter" | "clip-path" | "translate" | "rotate" | "scale" | "backdrop-filter" => "none",
-        "position" => "static",
-        "z-index" => "auto",
-        "display" => match doc.tag(node)? {
-            "span" | "b" | "i" | "em" | "strong" | "a" | "code" | "small" | "label" | "img" | "svg" => "inline",
-            "head" | "meta" | "link" | "style" | "script" | "title" => "none",
-            _ => "block",
-        },
-        "color" => "rgb(0, 0, 0)",
-        "font-size" => "16px",
-        "font-weight" => "400",
-        "font-style" => "normal",
-        "letter-spacing" => "normal",
-        "line-height" => "normal",
-        "background-clip" | "-webkit-background-clip" => "border-box",
-        "background-image" => "none",
-        "animation-name" => "none",
-        _ => return None,
-    })
 }
 
 impl PageHost for BasicHost {
-    fn query_selector_all(&mut self, doc: &Document, scope: NodeId, selector: &str) -> Result<Vec<NodeId>, String> {
-        selector::query_all(doc, scope, selector)
+    fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
+        let styles = self.styles(doc);
+        style_property(styles.get(node).filter(|_| doc.element(node).is_some())?, name)
     }
 
-    fn matches(&mut self, doc: &Document, node: NodeId, selector: &str) -> Result<bool, String> {
-        Ok(SelectorList::parse(selector)?.matches(doc, node))
+    fn computed_names(&mut self, doc: &Document, node: NodeId) -> Vec<String> {
+        let styles = self.styles(doc);
+        styles.get(node).filter(|_| doc.element(node).is_some()).map_or_else(Vec::new, ComputedStyle::computed_names)
     }
 
-    fn computed_style(&mut self, doc: &Document, node: NodeId) -> Rc<BTreeMap<String, String>> {
-        self.refresh(doc);
-        if doc.element(node).is_none() {
-            return Rc::new(BTreeMap::new());
-        }
-        let declared = self.cascade(doc, node);
-        let mut full: BTreeMap<String, String> = (*declared).clone();
-        for p in ["opacity", "visibility", "transform", "position", "display", "color", "font-size", "font-weight", "translate", "rotate", "scale", "filter", "clip-path", "z-index", "background-clip", "animation-name"] {
-            if !full.contains_key(p)
-                && let Some(d) = default_for(doc, node, p) {
-                    full.insert(p.to_string(), d.to_string());
-                }
-        }
-        if let Some(v) = full.get("-webkit-background-clip").cloned() {
-            full.entry("background-clip".into()).or_insert(v);
-        }
-        Rc::new(full)
+    fn css_animations(&mut self, doc: &Document, node: NodeId) -> Vec<CssAnimationSpec> {
+        let styles = self.styles(doc);
+        styles.get(node).filter(|_| doc.element(node).is_some()).map_or_else(Vec::new, specs_from_style)
+    }
+
+    fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
+        let styles = self.styles(doc);
+        style_base(styles.get(node).filter(|_| doc.element(node).is_some())?, name)
     }
 
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)> {
-        self.refresh(doc);
-        self.sheets.keyframes.clone()
+        self.styles(doc);
+        keyframe_inputs(self.engine.keyframes())
     }
 
     fn font_faces(&mut self, doc: &Document) -> Vec<FontFaceDecl> {
-        self.refresh(doc);
-        self.sheets.fonts.clone()
+        self.styles(doc);
+        font_decls(self.engine.font_faces(), &self.base_dir)
     }
 
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
@@ -358,15 +188,8 @@ impl PageHost for BasicHost {
     }
 
     fn css_animation_nodes(&mut self, doc: &Document) -> Vec<NodeId> {
-        self.refresh(doc);
-        let animating: Vec<&Rule> = self.sheets.rules.iter().filter(|r| r.decls.iter().any(|d| d.0.starts_with("animation"))).collect();
-        doc.descendants(doc.root())
-            .into_iter()
-            .filter(|&n| {
-                doc.element(n).is_some()
-                    && (doc.get_attribute(n, "style").is_some_and(|s| s.contains("animation")) || animating.iter().any(|r| r.selectors.matches(doc, n)))
-            })
-            .collect()
+        let styles = self.styles(doc);
+        animation_nodes(doc, &styles)
     }
 
     fn load_font(&mut self, face: &FontFaceDecl) -> Result<(), String> {
@@ -382,6 +205,10 @@ mod tests {
         (BasicHost::new(Path::new("."), (1920.0, 1080.0)), Document::parse(html))
     }
 
+    fn computed(h: &mut BasicHost, d: &Document, n: NodeId, name: &str) -> String {
+        h.computed_property(d, n, name).unwrap()
+    }
+
     #[test]
     fn cascade_specificity_inheritance_and_vars() {
         let (mut h, d) = host_and_doc(
@@ -390,14 +217,12 @@ mod tests {
              <div id=a class=b style='color:black'><span class=c>x</span></div>",
         );
         let a = d.get_element_by_id("a").unwrap();
-        let s = h.computed_style(&d, a);
-        assert_eq!(s["color"], "green");
-        assert_eq!(s["opacity"], ".5");
+        assert_eq!(computed(&mut h, &d, a, "color"), "rgb(0, 128, 0)");
+        assert_eq!(computed(&mut h, &d, a, "opacity"), "0.5");
         let span = d.children(a)[0];
-        let ss = h.computed_style(&d, span);
-        assert_eq!(ss["color"], "green");
-        assert_eq!(ss["width"], "calc(1920px * 0.5)");
-        assert_eq!(h.computed_style(&d, d.document_element().unwrap())["--beat-2"], "1.5s");
+        assert_eq!(computed(&mut h, &d, span, "color"), "rgb(0, 128, 0)");
+        assert_eq!(computed(&mut h, &d, span, "width"), "960px");
+        assert_eq!(computed(&mut h, &d, d.document_element().unwrap(), "--beat-2"), "1.5s");
         let kf = h.keyframes(&d);
         assert_eq!(kf[0].0, "in");
         assert_eq!(kf[0].1.len(), 2);
@@ -411,19 +236,28 @@ mod tests {
     fn animation_shorthand_becomes_longhands() {
         let (mut h, d) = host_and_doc("<style>.m{animation: in .8s linear both}</style><p class=m>x</p>");
         let p = d.query_first("p");
-        let s = h.computed_style(&d, p);
-        assert_eq!(s["animation-name"], "in");
-        assert_eq!(s["animation-duration"], ".8s");
-        assert_eq!(s["animation-fill-mode"], "both");
+        assert_eq!(computed(&mut h, &d, p, "animation-name"), "in");
+        assert_eq!(computed(&mut h, &d, p, "animation-duration"), "0.8s");
+        assert_eq!(computed(&mut h, &d, p, "animation-fill-mode"), "both");
+        assert_eq!(h.css_animation_nodes(&d), vec![p]);
     }
 
     #[test]
     fn style_changes_invalidate_the_cache() {
         let (mut h, mut d) = host_and_doc("<p style='opacity:.2'>x</p>");
         let p = d.query_first("p");
-        assert_eq!(h.computed_style(&d, p)["opacity"], ".2");
+        assert_eq!(computed(&mut h, &d, p, "opacity"), "0.2");
         d.set_attribute(p, "style", "opacity:.7");
-        assert_eq!(h.computed_style(&d, p)["opacity"], ".7");
+        assert_eq!(computed(&mut h, &d, p, "opacity"), "0.7");
+    }
+
+    #[test]
+    fn selectors_come_from_the_style_crate() {
+        let (mut h, d) = host_and_doc("<div id=a class='x y'><p>1</p><p>2</p></div>");
+        assert_eq!(h.query_selector_all(&d, d.root(), ".x > p:nth-child(2)").unwrap().len(), 1);
+        let a = d.get_element_by_id("a").unwrap();
+        assert!(h.matches(&d, a, "div.y").unwrap());
+        assert!(h.query_selector_all(&d, d.root(), "a[").is_err());
     }
 
     trait QueryFirst {

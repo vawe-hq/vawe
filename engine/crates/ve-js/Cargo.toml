@@ -11,6 +11,7 @@ webgpu = ["dep:deno_webgpu", "dep:deno_webidl", "dep:deno_web", "dep:deno_image"
 [dependencies]
 ve-dom.workspace = true
 ve-anim.workspace = true
+ve-style.workspace = true
 ve-canvas.workspace = true
 deno_core.workspace = true
 deno_error.workspace = true

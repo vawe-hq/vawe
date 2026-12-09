@@ -9,14 +9,12 @@ mod host;
 mod imagesize;
 mod loader;
 mod ops;
-mod selector;
 mod state;
 pub mod video;
 #[cfg(feature = "webgpu")]
 mod webgpu;
 
-pub use host::{BasicHost, FontFaceDecl, PageHost, Rect};
-pub use selector::{SelectorList, query_all};
+pub use host::{BasicHost, FontFaceDecl, PageHost, Rect, animation_nodes, font_decls, keyframe_inputs, style_base, style_property};
 pub use state::{CanvasFrame, PageEnv, PageState};
 
 use deno_core::{JsRuntime, ModuleSpecifier, PollEventLoopOptions, RuntimeOptions};

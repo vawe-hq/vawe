@@ -53,6 +53,17 @@ pub fn get_property(doc: &Document, node: NodeId, name: &str) -> String {
     read(doc, node).into_iter().rev().find(|d| d.name == name).map(|d| d.value).unwrap_or_default()
 }
 
+/// `style.getPropertyPriority(name)`: whether the inline value is `!important`.
+pub fn get_priority(doc: &Document, node: NodeId, name: &str) -> bool {
+    let name = css_name(name);
+    read(doc, node).into_iter().rev().find(|d| d.name == name).is_some_and(|d| d.important)
+}
+
+/// The property names declared inline, in order.
+pub fn property_names(doc: &Document, node: NodeId) -> Vec<String> {
+    read(doc, node).into_iter().map(|d| d.name).collect()
+}
+
 /// `style.cssText = text`.
 pub fn set_css_text(doc: &mut Document, node: NodeId, text: &str) {
     let decls = parse_declarations(text);

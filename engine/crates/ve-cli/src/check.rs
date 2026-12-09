@@ -2,7 +2,7 @@ use std::path::Path;
 
 use regex::Regex;
 use ve_dom::api::{NULL_FALLBACK_APIS, UNSUPPORTED_DOM_APIS};
-use ve_style::{PropertyClass, classify_property, scan_inline_style_names, scan_property_names};
+use ve_style::typed::StyleEngine;
 
 use crate::exit::{CliError, ExitCode};
 use crate::render::PageSource;
@@ -124,16 +124,10 @@ fn has_content(page: &PageSource) -> bool {
 
 pub fn check_source(page: &PageSource) -> CheckReport {
     let mut report = CheckReport::default();
-    let mut names: Vec<String> = page.styles.sheets.iter().flat_map(|css| scan_property_names(css)).collect();
-    for n in page.doc.descendants(page.doc.root()) {
-        if let Some(style) = page.doc.get_attribute(n, "style") {
-            names.extend(scan_inline_style_names(style));
-        }
-    }
-    for name in names {
-        if let PropertyClass::Unsupported(u) = classify_property(&name) {
-            push_unique(&mut report.unsupported_css, u);
-        }
+    let engine = StyleEngine::new(page.styles.clone());
+    let map = engine.resolve(&page.doc);
+    for u in engine.unsupported().iter().cloned().chain(map.unsupported()) {
+        push_unique(&mut report.unsupported_css, if u.property.is_empty() { u.reason } else { u.property });
     }
     let (sources, problems) = script_sources(page);
     report.page_problems = problems;

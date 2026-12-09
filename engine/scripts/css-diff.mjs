@@ -226,13 +226,23 @@ if (missing.length && !opt['no-refs']) {
 for (const e of index) if (fs.existsSync(refPath(e.name))) manifest[e.name] = path.basename(refPath(e.name));
 fs.writeFileSync(manifestPath, `${JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 1)}\n`);
 
+// The engine loads fonts from the page folder only, so each page is rendered from a copy whose font sits beside it.
+const stageDir = path.join(outDir, 'stage');
+fs.mkdirSync(stageDir, { recursive: true });
+fs.cpSync(path.join(cssDir, 'assets'), path.join(stageDir, 'assets'), { recursive: true });
+function staged(name) {
+  const out = path.join(stageDir, `${name}.html`);
+  fs.writeFileSync(out, fs.readFileSync(path.join(pagesDir, `${name}.html`), 'utf8').replaceAll('../assets/', 'assets/'));
+  return out;
+}
+
 const results = [];
 async function one(e) {
   const row = { ...e, ssim: 0, status: 'fail', note: '' };
   if (!fs.existsSync(refPath(e.name))) { row.status = 'no-ref'; row.note = 'no Chrome ref'; return row; }
   const png = path.join(outDir, `${e.name}.png`);
   fs.rmSync(png, { force: true });
-  const r = await run(opt.engine, ['still', path.join(pagesDir, `${e.name}.html`), '--t', '0', '--out', png, '--size', `${FULL_W}x${FULL_H}`], { timeout: 60000 });
+  const r = await run(opt.engine, ['still', staged(e.name), '--t', '0', '--out', png, '--size', `${FULL_W}x${FULL_H}`], { timeout: 60000 });
   if (r.code !== 0) row.note = `engine exit ${r.code}${r.killed ? ' (timeout)' : ''}: ${firstLine(r.stderr + r.stdout)}`;
   if (!fs.existsSync(png)) { row.status = 'error'; return row; }
   try {

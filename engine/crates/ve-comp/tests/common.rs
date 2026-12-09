@@ -55,7 +55,7 @@ pub fn bench_scene(shift: f32, with_filter: bool, font: Option<&[u8]>) -> Displa
         let (col, row) = (i % 10, i / 10);
         let r = rect(60.0 + col as f32 * 185.0 + shift, 60.0 + row as f32 * 190.0, 160.0, 150.0);
         let c = Rgba::new((i * 5) as u8, (255 - i * 4) as u8, 120, 255);
-        let radii = CornerRadii { top_left: 16.0, top_right: 16.0, bottom_right: 16.0, bottom_left: 16.0 };
+        let radii = CornerRadii::circular(16.0);
         if i % 7 == 0 {
             items.push(DisplayItem::BoxShadow { rect: r, radii, dx: 0.0, dy: 8.0, blur: 24.0, spread: 0.0, color: Rgba::new(0, 0, 0, 90), inset: false });
         }
@@ -90,7 +90,7 @@ fn layer(p: LayerParams) -> DisplayItem {
 }
 
 fn round(r: f32) -> CornerRadii {
-    CornerRadii { top_left: r, top_right: r, bottom_right: r, bottom_left: r }
+    CornerRadii::circular(r)
 }
 
 const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff3366"/><stop offset="1" stop-color="#3366ff" stop-opacity="0.6"/></linearGradient></defs><rect x="10" y="10" width="100" height="100" rx="18" fill="url(#g)" stroke="#102030" stroke-width="5"/><circle cx="60" cy="60" r="28" fill="#fff" fill-opacity="0.8"/><path d="M20 100 Q60 20 100 100" fill="none" stroke="#000" stroke-width="3" stroke-dasharray="6 4"/></svg>"##;

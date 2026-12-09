@@ -2,7 +2,7 @@
 
 use crate::convert::{self, record};
 use crate::image as geo;
-use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, RasterImage};
+use crate::{Affine, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, RasterImage};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -379,7 +379,7 @@ impl<'a> Builder<'a> {
                 let spills = dest != content;
                 if spills || radii != CornerRadii::default() {
                     let inner = (bd.left.max(bd.right).max(bd.top).max(bd.bottom)).max(0.0);
-                    let radii = CornerRadii { top_left: (radii.top_left - inner).max(0.0), top_right: (radii.top_right - inner).max(0.0), bottom_right: (radii.bottom_right - inner).max(0.0), bottom_left: (radii.bottom_left - inner).max(0.0) };
+                    let radii = radii.shrunk(inner);
                     self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: content, radii }), ..LayerParams::default() }));
                     self.items.push(DisplayItem::Image { node, rect: dest, image: image.clone() });
                     self.items.push(DisplayItem::PopLayer);
@@ -502,12 +502,12 @@ impl<'a> Builder<'a> {
             return;
         }
         let dest = geo::object_rect(s.object_fit(), content, (iw, ih), s.object_position());
-        let inset = |r: f32, a: f32, b: f32| (r - a.max(b)).max(0.0);
+        let inset = |c: Corner, x: f32, y: f32| Corner { x: (c.x - x).max(0.0), y: (c.y - y).max(0.0) };
         let clip_radii = CornerRadii {
-            top_left: inset(radii.top_left, e.top + p.top, e.left + p.left),
-            top_right: inset(radii.top_right, e.top + p.top, e.right + p.right),
-            bottom_right: inset(radii.bottom_right, e.bottom + p.bottom, e.right + p.right),
-            bottom_left: inset(radii.bottom_left, e.bottom + p.bottom, e.left + p.left),
+            top_left: inset(radii.top_left, e.left + p.left, e.top + p.top),
+            top_right: inset(radii.top_right, e.right + p.right, e.top + p.top),
+            bottom_right: inset(radii.bottom_right, e.right + p.right, e.bottom + p.bottom),
+            bottom_left: inset(radii.bottom_left, e.left + p.left, e.bottom + p.bottom),
         };
         match &img {
             Image::Raster(r) => {
@@ -527,6 +527,9 @@ impl<'a> Builder<'a> {
         let color = s.resolve_color(sh.color);
         if color.a == 0 {
             return;
+        }
+        if !radii.is_circular() {
+            record("box-shadow", "", "a shadow under an elliptical corner is not painted");
         }
         self.items.push(DisplayItem::BoxShadow { rect, radii, dx: sh.dx, dy: sh.dy, blur: sh.blur.max(0.0), spread: sh.spread, color, inset: sh.inset });
     }

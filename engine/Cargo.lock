@@ -3871,6 +3871,7 @@ dependencies = [
  "ve-anim",
  "ve-canvas",
  "ve-dom",
+ "ve-style",
 ]
 
 [[package]]

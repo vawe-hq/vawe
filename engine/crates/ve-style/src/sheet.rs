@@ -2,6 +2,7 @@
 
 use lightningcss::properties::Property as LProp;
 use lightningcss::rules::CssRule;
+use lightningcss::rules::keyframes::{KeyframeSelector, KeyframesName, KeyframesRule as CssKeyframes};
 use lightningcss::rules::style::StyleRule;
 use lightningcss::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
 use lightningcss::traits::ToCss;
@@ -52,11 +53,25 @@ pub struct FontFaceRule {
     pub italic: bool,
 }
 
+/// The declarations of one `@keyframes` block at one offset (0 to 1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeyframeBlock {
+    pub offset: f32,
+    pub decls: Vec<RawDecl>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeyframesRule {
+    pub name: String,
+    pub frames: Vec<KeyframeBlock>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ParsedSheet {
     pub warnings: Vec<String>,
     pub rules: Vec<Rule>,
     pub font_faces: Vec<FontFaceRule>,
+    pub keyframes: Vec<KeyframesRule>,
 }
 
 fn media_applies(query: &str) -> bool {
@@ -75,6 +90,7 @@ fn collect(rules: &[CssRule], out: &mut ParsedSheet) {
             }
             CssRule::Supports(m) => collect(&m.rules.0, out),
             CssRule::LayerBlock(m) => collect(&m.rules.0, out),
+            CssRule::Keyframes(k) => out.keyframes.push(keyframes_of(k)),
             CssRule::FontFace(_) => {
                 if let Ok(text) = rule.to_css_string(printer())
                     && let Some(face) = parse_font_face(&text)
@@ -85,6 +101,28 @@ fn collect(rules: &[CssRule], out: &mut ParsedSheet) {
             _ => {}
         }
     }
+}
+
+fn keyframes_of(k: &CssKeyframes<'_>) -> KeyframesRule {
+    let name = match &k.name {
+        KeyframesName::Ident(i) => i.0.as_ref().to_string(),
+        KeyframesName::Custom(s) => s.as_ref().to_string(),
+    };
+    let mut frames = Vec::new();
+    for kf in &k.keyframes {
+        let mut decls: Vec<RawDecl> = kf.declarations.declarations.iter().filter_map(|p| decl_of(p, false)).collect();
+        decls.extend(kf.declarations.important_declarations.iter().filter_map(|p| decl_of(p, true)));
+        for sel in &kf.selectors {
+            let offset = match sel {
+                KeyframeSelector::From => 0.0,
+                KeyframeSelector::To => 1.0,
+                KeyframeSelector::Percentage(p) => p.0,
+                KeyframeSelector::TimelineRangePercentage(_) => continue,
+            };
+            frames.push(KeyframeBlock { offset, decls: decls.clone() });
+        }
+    }
+    KeyframesRule { name, frames }
 }
 
 fn push_style(s: &StyleRule, out: &mut ParsedSheet) {

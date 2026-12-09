@@ -44,7 +44,7 @@ fn gpu_scenes() {
     assert_eq!(px(&f, 10, 10), [255, 255, 255, 255]);
     let f = render(
         &mut g,
-        vec![DisplayItem::FillRect { rect: rect(64.0, 64.0, 128.0, 128.0), radii: CornerRadii { top_left: 40.0, top_right: 40.0, bottom_right: 40.0, bottom_left: 40.0 }, brush: Brush::Solid(RED) }],
+        vec![DisplayItem::FillRect { rect: rect(64.0, 64.0, 128.0, 128.0), radii: CornerRadii::circular(40.0), brush: Brush::Solid(RED) }],
     );
     assert!(near(px(&f, 65, 65), [255, 255, 255, 255], 8), "corner is cut: {:?}", px(&f, 65, 65));
     assert_eq!(px(&f, 128, 128), [255, 0, 0, 255]);
