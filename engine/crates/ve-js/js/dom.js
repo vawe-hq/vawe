@@ -415,28 +415,12 @@
   }
   for (const p of ['alt', 'srcset', 'sizes', 'crossOrigin', 'decoding', 'loading']) reflect(HTMLImageElement.prototype, p);
 
-  // Drawing is not rendered here: the context accepts every call so a page that paints a canvas runs to the end.
-  const canvas2d = (canvas) => {
-    const state = { canvas, fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, font: '10px sans-serif', lineWidth: 1, globalCompositeOperation: 'source-over' };
-    const gradient = () => ({ addColorStop() {} });
-    const special = {
-      measureText: (t) => ({ width: String(t).length * 6, actualBoundingBoxLeft: 0, actualBoundingBoxRight: String(t).length * 6, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 }),
-      createLinearGradient: gradient, createRadialGradient: gradient, createConicGradient: gradient, createPattern: () => ({}),
-      getImageData: (x, y, w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(0, w * h * 4)) }),
-      createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(0, w * h * 4)) }),
-      getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }), isPointInPath: () => false, getLineDash: () => [],
-    };
-    return new Proxy(state, {
-      get(t, p) { if (p in t) return t[p]; if (p in special) return special[p]; return () => {}; },
-      set(t, p, v) { t[p] = v; return true; },
-    });
-  };
   class HTMLCanvasElement extends HTMLElement {
     get width() { return this.hasAttribute('width') ? Number(this.getAttribute('width')) : 300; }
     set width(v) { this.setAttribute('width', v); }
     get height() { return this.hasAttribute('height') ? Number(this.getAttribute('height')) : 150; }
     set height(v) { this.setAttribute('height', v); }
-    getContext(kind) { return kind === '2d' ? (this._ctx2d ||= Object.defineProperty(this, '_ctx2d', { value: canvas2d(this), writable: true })._ctx2d) : null; }
+    getContext() { return null; }
     toDataURL() { return 'data:,'; }
     toBlob(cb) { cb(null); }
   }

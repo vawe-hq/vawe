@@ -37,6 +37,10 @@ pub trait PageHost {
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect;
     /// Called when a face loads. Err names why it failed.
     fn load_font(&mut self, face: &FontFaceDecl) -> Result<(), String>;
+    /// One line of canvas text shaped with the page fonts; `None` when the host has no text engine.
+    fn shape_text(&mut self, _text: &str, _font: &ve_canvas::FontSpec) -> Option<ve_canvas::ShapedText> {
+        None
+    }
     /// Elements that may carry an `animation-name`; the default is every element.
     fn css_animation_nodes(&mut self, doc: &Document) -> Vec<NodeId> {
         doc.descendants(doc.root()).into_iter().filter(|&n| doc.element(n).is_some()).collect()

@@ -3,7 +3,8 @@
 
 mod host;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::path::Path;
 use std::time::Instant;
 
@@ -12,7 +13,7 @@ use ve_dom::Document;
 use ve_encode::{Frame, PixelFormat};
 use ve_js::{JsError, JsPage, PageOptions};
 use ve_layout::load_font_registry;
-use ve_paint::{DisplayItem, DisplayList};
+use ve_paint::{DisplayItem, DisplayList, RasterImage};
 use ve_style::{StyleEngine, collect_style_sources};
 
 pub use host::Timings;
@@ -76,6 +77,7 @@ pub struct PageRenderer {
     shared: SharedRef,
     backend: Backend,
     registered: HashSet<u64>,
+    rasters: HashMap<u32, (u64, Arc<RasterImage>)>,
     size: (u32, u32),
     out: Frame,
     pub missing_fonts: Vec<String>,
@@ -106,6 +108,7 @@ impl PageRenderer {
             shared,
             backend: Backend::new(),
             registered: HashSet::new(),
+            rasters: HashMap::new(),
             size,
             out: Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() },
             missing_fonts,
@@ -125,7 +128,9 @@ impl PageRenderer {
         let t = Instant::now();
         self.js.seek(t_ms)?;
         let shared = self.shared.clone();
+        let rasters = &mut self.rasters;
         let made = self.js.with_state(|s| {
+            let images = canvas_images(s, rasters);
             let samples = s.sample();
             if std::env::var("VE_DEBUG_S").is_ok() {
                 eprintln!("T={t_ms}");
@@ -133,7 +138,7 @@ impl PageRenderer {
                     eprintln!("S {:?} {} {}", v.node, v.property, v.value.css());
                 }
             }
-            shared.borrow_mut().list(&s.document, &samples)
+            shared.borrow_mut().list(&s.document, &samples, &images)
         });
         self.shared.borrow_mut().timings.js += t.elapsed();
         if std::env::var("VE_DEBUG").is_ok()
@@ -168,6 +173,21 @@ impl FrameSource for PageRenderer {
         let (b, _) = self.list_at(next_ms)?;
         Ok(travel(&a, &b))
     }
+}
+
+/// The pixels of every canvas a script drew on, copied again only when the canvas changed since the last frame.
+fn canvas_images(s: &ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<RasterImage>)>) -> HashMap<ve_dom::NodeId, Arc<RasterImage>> {
+    let mut out = HashMap::new();
+    for (id, canvas) in &s.canvases {
+        let fresh = cache.get(id).is_some_and(|(v, _)| *v == canvas.version);
+        if !fresh {
+            let pm = canvas.pixmap();
+            let image = RasterImage { width: pm.width(), height: pm.height(), serial: ((*id as u64) << 40) | canvas.version, rgba: pm.data().to_vec() };
+            cache.insert(*id, (canvas.version, Arc::new(image)));
+        }
+        out.insert(ve_dom::NodeId(*id), cache[id].1.clone());
+    }
+    out
 }
 
 /// The largest move of any layer origin between two lists of the same page.
