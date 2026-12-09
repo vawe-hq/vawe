@@ -327,10 +327,12 @@ impl<'a> Builder<'a> {
         }
         let tag = self.doc.tag(node).unwrap_or("");
         if tag == "img" {
+            (w, h) = (None, None);
             let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size());
             return natural_size(cs, w, h, intrinsic, (0.0, 0.0));
         }
         if tag == "video" {
+            (w, h) = (None, None);
             return natural_size(cs, w, h, self.doc.intrinsic_size(node), (300.0, 150.0));
         }
         (Size { width: Some(w.unwrap_or(300.0)), height: Some(h.unwrap_or(150.0)) }, None)
