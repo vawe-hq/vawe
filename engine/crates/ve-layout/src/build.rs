@@ -20,15 +20,20 @@ pub(crate) struct Env {
     pub layout_cx: LayoutContext<u32>,
     pub font_bytes: HashMap<u64, Arc<Vec<u8>>>,
     pub registered: usize,
+    /// Shaped layouts by text and style, kept across frames; cleared when a font registers.
+    pub shaped: HashMap<String, parley::Layout<u32>>,
 }
 
 impl Env {
     pub fn new() -> Self {
-        Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0 }
+        Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, shaped: HashMap::new() }
     }
 
     /// Registers page fonts not yet known. Faces register under the `@font-face` family name.
     pub fn sync_fonts(&mut self, fonts: &FontRegistry) {
+        if self.registered != fonts.faces().len() {
+            self.shaped.clear();
+        }
         for face in &fonts.faces()[self.registered.min(fonts.faces().len())..] {
             let blob = parley::fontique::Blob::new(face.data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
             self.font_bytes.insert(blob.id(), face.data.clone());
@@ -471,6 +476,12 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             }
         }
     }
+    let key = atomics.is_empty().then(|| shape_key(ifc, &text));
+    if let Some(hit) = key.as_ref().and_then(|k| env.shaped.get(k)) {
+        ifc.layout = Some(hit.clone());
+        ifc.text = text;
+        return;
+    }
     let mut builder = env.layout_cx.ranged_builder(&mut env.font_cx, &text, 1.0, true);
     let b = &ifc.block;
     builder.push_default(StyleProperty::FontFamily(b.family.as_str().into()));
@@ -501,8 +512,25 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
     for (index, width, height, baseline, id) in atomics {
         builder.push_inline_box(InlineBox { id, index, width, height, baseline, vertical_align: VerticalAlign::BASELINE });
     }
-    ifc.layout = Some(builder.build(&text));
+    let layout = builder.build(&text);
+    if let Some(k) = key {
+        env.shaped.insert(k, layout.clone());
+    }
+    ifc.layout = Some(layout);
     ifc.text = text;
+}
+
+/// Everything that changes the shaped glyphs: the text, the block style, the nowrap flag and each item's range and style.
+fn shape_key(ifc: &Ifc, text: &str) -> String {
+    let mut k = format!("{:?}|{}|{:?}|", ifc.block, ifc.nowrap, ifc.align);
+    for it in &ifc.items {
+        if let Item::Text { style, range, .. } = it {
+            k.push_str(&format!("{range:?}{style:?};"));
+        }
+    }
+    k.push('|');
+    k.push_str(text);
+    k
 }
 
 /// Taffy measure callback: text leaves size themselves with parley, other leaves are empty boxes.

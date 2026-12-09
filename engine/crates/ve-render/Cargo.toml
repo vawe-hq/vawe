@@ -1,0 +1,26 @@
+[package]
+name = "ve-render"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "ve_render"
+
+[[bin]]
+name = "still"
+path = "src/bin/still.rs"
+
+[dependencies]
+ve-dom.workspace = true
+ve-style.workspace = true
+ve-layout = { workspace = true, features = ["engine"] }
+ve-paint = { workspace = true, features = ["vello"] }
+ve-comp = { workspace = true, features = ["gpu"] }
+ve-encode.workspace = true
+thiserror.workspace = true
+png.workspace = true
+
+[[bin]]
+name = "compare"
+path = "src/bin/compare.rs"

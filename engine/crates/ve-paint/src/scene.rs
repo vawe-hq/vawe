@@ -434,7 +434,7 @@ impl State<'_> {
         let (br, _) = gradient_brush(brush, 1.0);
         let tf = self.tf();
         let glyphs = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y });
-        self.scene().draw_glyphs(&font).font_size(run.font_size).transform(tf).brush(&br).hint(false).draw(Fill::NonZero, glyphs);
+        self.scene().draw_glyphs(&font).font_size(run.font_size).normalized_coords(&run.normalized_coords).transform(tf).brush(&br).hint(false).draw(Fill::NonZero, glyphs);
     }
 
     fn svg(&mut self, rect: ve_layout::Rect, markup: &Arc<str>) {

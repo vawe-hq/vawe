@@ -160,7 +160,7 @@ impl<'a> Builder<'a> {
                 any = true;
             }
         }
-        if let Some(t) = text_of(s, Property::Transform).filter(|t| t.trim() != "none") {
+        if let Some(t) = transform_text(s) {
             let m = css::parse_transform(&t, rect.w, rect.h, &cx);
             if !m.is_identity() {
                 let (ox, oy) = text_of(s, Property::TransformOrigin)
@@ -599,4 +599,27 @@ mod tests {
         assert_eq!(list.background, Rgba::new(16, 32, 48, 255));
         assert!(list.items.is_empty());
     }
+}
+
+/// `translate`, `rotate`, `scale` and `transform` as one function list, in the order CSS applies them.
+fn transform_text(s: &ComputedStyle) -> Option<String> {
+    let mut out = String::new();
+    let none = |t: &String| t.trim() == "none";
+    if let Some(t) = text_of(s, Property::Translate).filter(|t| !none(t)) {
+        let mut parts = t.split_whitespace();
+        let (x, y) = (parts.next().unwrap_or("0"), parts.next().unwrap_or("0"));
+        out.push_str(&format!("translate({x}, {y}) "));
+    }
+    if let Some(t) = text_of(s, Property::Rotate).filter(|t| !none(t)) {
+        out.push_str(&format!("rotate({}) ", t.trim()));
+    }
+    if let Some(t) = text_of(s, Property::Scale).filter(|t| !none(t)) {
+        let mut parts = t.split_whitespace();
+        let x = parts.next().unwrap_or("1");
+        out.push_str(&format!("scale({x}, {}) ", parts.next().unwrap_or(x)));
+    }
+    if let Some(t) = text_of(s, Property::Transform).filter(|t| !none(t)) {
+        out.push_str(&t);
+    }
+    (!out.trim().is_empty()).then_some(out)
 }

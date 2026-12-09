@@ -28,6 +28,7 @@ fn length_text(l: Length) -> String {
         Length::Vw(v) => format!("{v}vw"),
         Length::Vh(v) => format!("{v}vh"),
         Length::Auto => "auto".into(),
+        Length::Calc { px, pct } => format!("calc({px}px + {pct}%)"),
     }
 }
 
@@ -42,6 +43,10 @@ pub struct LenCtx {
 
 pub fn parse_len(s: &str, cx: &LenCtx) -> Option<f32> {
     let s = s.trim();
+    if let Some(inner) = s.strip_prefix("calc(").and_then(|r| r.strip_suffix(')')) {
+        let (a, b) = inner.split_once(" + ")?;
+        return Some(parse_len(a, cx)? + parse_len(b, cx)?);
+    }
     if s == "0" {
         return Some(0.0);
     }
