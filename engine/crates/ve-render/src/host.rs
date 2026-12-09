@@ -154,6 +154,7 @@ impl PageHost for EngineHost {
             for (p, v) in cs.iter() {
                 map.insert(p.name().to_string(), value_text(v));
             }
+            crate::computed::chrome_style(&mut map, cs.font_size());
         }
         Rc::new(map)
     }

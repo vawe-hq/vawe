@@ -142,7 +142,7 @@ impl<'a> Builder<'a> {
     }
 
     fn clips_overflow(s: &ComputedStyle) -> bool {
-        text_of(s, Property::Overflow).is_some_and(|t| t.split_whitespace().any(|v| v != "visible"))
+        [Property::OverflowX, Property::OverflowY].into_iter().any(|p| text_of(s, p).is_some_and(|t| t.trim() != "visible"))
     }
 
     fn rect_of(&self, id: BoxId) -> Rect {

@@ -27,6 +27,7 @@ pub const SUPPORTED_DOM_APIS: &[&str] = &[
     "removeAttribute",
     "removeChild",
     "createTextNode",
+    "getComputedStyle",
 ];
 
 /// APIs the engine answers with null so that the page takes its fallback path (`getContext('2d')` is real now; webgl is in the unsupported list).
@@ -50,7 +51,6 @@ pub const UNSUPPORTED_DOM_APIS: &[(&str, &str)] = &[
     (r"\binsertBefore\b", "insertBefore"),
     (r"\bcloneNode\b", "cloneNode"),
     (r"\bcreateElementNS\b", "createElementNS"),
-    (r"\bgetComputedStyle\b", "getComputedStyle"),
     (r"\bmatchMedia\b", "matchMedia"),
     (r"\bgetElementsByClassName\b", "getElementsByClassName"),
     (r"\bgetElementsByTagName\b", "getElementsByTagName"),

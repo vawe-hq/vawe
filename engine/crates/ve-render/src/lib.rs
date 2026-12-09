@@ -1,6 +1,8 @@
 //! `PageRenderer`: page.html in, RGBA frame out. The page scripts and animations run in ve-js, the styles come from ve-style,
 //! the boxes from ve-layout, the display list from ve-paint and the pixels from the GPU (or the CPU when there is no adapter).
 
+mod computed;
+mod design;
 mod host;
 
 use std::collections::{HashMap, HashSet};
@@ -17,6 +19,7 @@ use ve_paint::{DisplayItem, DisplayList, RasterImage};
 use ve_style::{StyleEngine, collect_style_sources};
 
 pub use host::Timings;
+use design::{Design, fit_list};
 use host::{EngineHost, SharedRef, Shared};
 
 #[derive(Debug, thiserror::Error)]
@@ -80,6 +83,7 @@ pub struct PageRenderer {
     registered: HashSet<u64>,
     rasters: HashMap<u32, (u64, Arc<RasterImage>)>,
     size: (u32, u32),
+    design: Design,
     out: Frame,
     pub missing_fonts: Vec<String>,
     recorded: Vec<String>,
@@ -99,12 +103,13 @@ impl PageRenderer {
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let doc = Document::parse(html);
+        let design = Design::for_output(doc.meta_content("aspect"), size);
         let mut style = StyleEngine::new(collect_style_sources(&doc, &base));
-        style.set_viewport(size.0 as f32, size.1 as f32);
+        style.set_viewport(design.size.0 as f32, design.size.1 as f32);
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base);
-        let shared = Shared::new(style, fonts, size);
-        let host = EngineHost::new(base, size, shared.clone());
-        let options = PageOptions { width: size.0, height: size.1, host: Some(Box::new(host)), ..Default::default() };
+        let shared = Shared::new(style, fonts, design.size);
+        let host = EngineHost::new(base, design.size, shared.clone());
+        let options = PageOptions { width: design.size.0, height: design.size.1, aspect: design.aspect.clone(), host: Some(Box::new(host)), ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;
         Ok(PageRenderer {
             js,
@@ -113,11 +118,17 @@ impl PageRenderer {
             registered: HashSet::new(),
             rasters: HashMap::new(),
             size,
+            design,
             out: Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() },
             missing_fonts,
             recorded: Vec::new(),
             timings: Timings::default(),
         })
+    }
+
+    /// Evaluates an expression in the page (a promise is awaited) and returns it as JSON text.
+    pub fn eval_json(&mut self, expression: &str) -> Result<String, RenderError> {
+        Ok(self.js.eval_json(expression)?)
     }
 
     pub fn page_errors(&mut self) -> Vec<String> {
@@ -170,6 +181,7 @@ impl PageRenderer {
         {
             eprintln!("list bg {:?} items {}", l.background, l.items.len());
         }
+        let made = made.map(|(list, tree)| (fit_list(list, &self.design, self.size), tree));
         made.ok_or_else(|| match self.check_faithful() {
             Err(e) => e,
             Ok(()) => RenderError::Layout,

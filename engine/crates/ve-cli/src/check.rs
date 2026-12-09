@@ -204,6 +204,12 @@ mod tests {
         assert!(check_source(&page("<style>body{background:#000;opacity:.5}</style><script>document.querySelector('a')</script>")).is_clean());
     }
 
+    #[test]
+    fn get_computed_style_passes_the_check() {
+        let r = check_source(&page("<div>x</div><script>parseFloat(getComputedStyle(root).getPropertyValue('--beat-1'))</script>"));
+        assert!(r.unsupported_dom.is_empty(), "{:?}", r.unsupported_dom);
+    }
+
     fn page_in(dir: &Path, html: &str) -> PageSource {
         PageSource::from_html(html, dir)
     }
