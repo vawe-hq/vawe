@@ -1,7 +1,464 @@
-//! DisplayList to vello::Scene. Owned by the paint agent.
+//! DisplayList to vello::Scene. Layers with a css filter cannot be a vello layer (vello has no blur), so they
+//! become `FilterPass`es: the layer's content is drawn into its own scene, the compositor blurs it on the GPU,
+//! and the main scene draws the result back as an image at the layer's place in paint order.
 
-use crate::DisplayList;
+use crate::build::parse_blend;
+use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
+use kurbo::{BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
+use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
+use std::collections::HashMap;
+use std::sync::Arc;
+use vello::{Glyph, Scene};
 
-pub fn build_scene(_list: &DisplayList) -> vello::Scene {
-    vello::Scene::new()
+/// Font bytes by the `blob_id` that layout puts in `FontRef`.
+#[derive(Default, Clone)]
+pub struct FontTable {
+    fonts: HashMap<u64, FontData>,
+}
+
+impl FontTable {
+    pub fn insert(&mut self, blob_id: u64, data: Arc<Vec<u8>>, index: u32) {
+        let blob = Blob::new(Arc::new(ArcBytes(data)));
+        self.fonts.insert(blob_id, FontData::new(blob, index));
+    }
+
+    pub fn get(&self, blob_id: u64) -> Option<&FontData> {
+        self.fonts.get(&blob_id)
+    }
+}
+
+struct ArcBytes(Arc<Vec<u8>>);
+
+impl AsRef<[u8]> for ArcBytes {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FilterOp {
+    Blur { sigma: f32 },
+    DropShadow { dx: f32, dy: f32, sigma: f32, color: [f32; 4] },
+}
+
+/// One layer that needs a GPU filter. `scene` draws the layer at the origin of a `width` x `height` texture.
+pub struct FilterPass {
+    pub scene: Scene,
+    pub width: u32,
+    pub height: u32,
+    /// Where the result lands on the canvas.
+    pub origin: (u32, u32),
+    pub ops: Vec<FilterOp>,
+    /// The main scene (or a later pass) draws this image; the compositor binds its texture to it.
+    pub image: ImageData,
+}
+
+pub struct ScenePlan {
+    pub scene: Scene,
+    /// Inner passes come before the passes that use them.
+    pub passes: Vec<FilterPass>,
+    /// Glyph runs skipped because the font was not in the `FontTable`.
+    pub missing_fonts: u32,
+}
+
+const QUANT: f64 = 64.0;
+
+enum Kind {
+    Neutral,
+    Layer,
+    Filter { params: LayerParams },
+}
+
+struct Frame {
+    tf: kurbo::Affine,
+    kind: Kind,
+    bbox: Option<Rect>,
+}
+
+pub struct SceneBuilder {
+    pub fonts: FontTable,
+    svg_cache: HashMap<Arc<str>, Option<Scene>>,
+    images: HashMap<(usize, u32, u32), ImageData>,
+}
+
+impl Default for SceneBuilder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn kaffine(a: Affine) -> kurbo::Affine {
+    kurbo::Affine::new(a.0)
+}
+
+fn color(c: ve_style::Rgba, alpha: f32) -> Color {
+    Color::from_rgba8(c.r, c.g, c.b, (c.a as f32 * alpha).round().clamp(0.0, 255.0) as u8)
+}
+
+fn rect_of(r: ve_layout::Rect) -> Rect {
+    Rect::new(r.x as f64, r.y as f64, (r.x + r.w) as f64, (r.y + r.h) as f64)
+}
+
+fn rrect(r: Rect, c: CornerRadii) -> RoundedRect {
+    RoundedRect::from_rect(r, RoundedRectRadii::new(c.top_left as f64, c.top_right as f64, c.bottom_right as f64, c.bottom_left as f64))
+}
+
+fn is_square(c: CornerRadii) -> bool {
+    c.top_left <= 0.0 && c.top_right <= 0.0 && c.bottom_right <= 0.0 && c.bottom_left <= 0.0
+}
+
+fn blend(b: BlendMode) -> PBlend {
+    let mix = match b {
+        BlendMode::Normal | BlendMode::PlusLighter => Mix::Normal,
+        BlendMode::Multiply => Mix::Multiply,
+        BlendMode::Screen => Mix::Screen,
+        BlendMode::Overlay => Mix::Overlay,
+        BlendMode::Darken => Mix::Darken,
+        BlendMode::Lighten => Mix::Lighten,
+        BlendMode::ColorDodge => Mix::ColorDodge,
+        BlendMode::ColorBurn => Mix::ColorBurn,
+        BlendMode::HardLight => Mix::HardLight,
+        BlendMode::SoftLight => Mix::SoftLight,
+        BlendMode::Difference => Mix::Difference,
+        BlendMode::Exclusion => Mix::Exclusion,
+    };
+    let compose = if b == BlendMode::PlusLighter { Compose::PlusLighter } else { Compose::SrcOver };
+    PBlend::new(mix, compose)
+}
+
+fn gradient_brush(b: &Brush, alpha: f32) -> (peniko::Brush, Option<kurbo::Affine>) {
+    let stops = |s: &[crate::GradientStop]| -> Vec<(f32, Color)> { s.iter().map(|g| (g.offset, color(g.color, alpha))).collect() };
+    match b {
+        Brush::Solid(c) => (peniko::Brush::Solid(color(*c, alpha)), None),
+        Brush::Linear { start, end, stops: s } => {
+            let g = Gradient::new_linear((start.0 as f64, start.1 as f64), (end.0 as f64, end.1 as f64))
+                .with_interpolation_alpha_space(peniko::InterpolationAlphaSpace::Premultiplied)
+                .with_stops(stops(s).as_slice());
+            (peniko::Brush::Gradient(g), None)
+        }
+        Brush::Radial { center, radius, ratio, stops: s } => {
+            let (cx, cy) = (center.0 as f64, center.1 as f64);
+            let g = Gradient::new_radial((cx, cy), *radius)
+                .with_interpolation_alpha_space(peniko::InterpolationAlphaSpace::Premultiplied)
+                .with_stops(stops(s).as_slice());
+            let tf = kurbo::Affine::translate((cx, cy)) * kurbo::Affine::scale_non_uniform(1.0, *ratio as f64) * kurbo::Affine::translate((-cx, -cy));
+            (peniko::Brush::Gradient(g), Some(tf))
+        }
+    }
+}
+
+fn union(a: Option<Rect>, b: Rect) -> Option<Rect> {
+    Some(a.map_or(b, |a| a.union(b)))
+}
+
+fn push_clip_with<S: Shape>(scene: &mut Scene, fill: Fill, tf: kurbo::Affine, shape: &S, params: Option<(PBlend, f32)>) {
+    match params {
+        Some((b, a)) => scene.push_layer(fill, b, a, tf, shape),
+        None => scene.push_clip_layer(fill, tf, shape),
+    }
+}
+
+fn push_clip(scene: &mut Scene, tf: kurbo::Affine, clip: &Clip, canvas: Rect, params: Option<(PBlend, f32)>) {
+    match clip {
+        Clip::Rect { rect, radii } if is_square(*radii) => push_clip_with(scene, Fill::NonZero, tf, &rect_of(*rect), params),
+        Clip::Rect { rect, radii } => push_clip_with(scene, Fill::NonZero, tf, &rrect(rect_of(*rect), *radii), params),
+        Clip::Path(d) => match BezPath::from_svg(d) {
+            Ok(p) => push_clip_with(scene, Fill::NonZero, tf, &p, params),
+            Err(_) => push_clip_with(scene, Fill::NonZero, kurbo::Affine::IDENTITY, &canvas, params),
+        },
+    }
+}
+
+impl SceneBuilder {
+    pub fn new() -> Self {
+        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new() }
+    }
+
+    pub fn build(&mut self, list: &DisplayList) -> ScenePlan {
+        let canvas = Rect::new(0.0, 0.0, list.width as f64, list.height as f64);
+        let mut st = State {
+            b: self,
+            canvas,
+            scenes: vec![Scene::new()],
+            frames: vec![Frame { tf: kurbo::Affine::IDENTITY, kind: Kind::Neutral, bbox: None }],
+            passes: Vec::new(),
+            missing_fonts: 0,
+        };
+        for item in &list.items {
+            st.item(item);
+        }
+        while st.frames.len() > 1 {
+            st.pop();
+        }
+        ScenePlan { scene: st.scenes.pop().unwrap_or_default(), passes: st.passes, missing_fonts: st.missing_fonts }
+    }
+
+    fn image_for(&mut self, slot: usize, w: u32, h: u32) -> ImageData {
+        self.images
+            .entry((slot, w, h))
+            .or_insert_with(|| ImageData {
+                data: Blob::new(Arc::new(Vec::<u8>::new())),
+                format: ImageFormat::Rgba8,
+                alpha_type: ImageAlphaType::Alpha,
+                width: w,
+                height: h,
+            })
+            .clone()
+    }
+}
+
+struct State<'a> {
+    b: &'a mut SceneBuilder,
+    canvas: Rect,
+    scenes: Vec<Scene>,
+    frames: Vec<Frame>,
+    passes: Vec<FilterPass>,
+    missing_fonts: u32,
+}
+
+impl State<'_> {
+    fn tf(&self) -> kurbo::Affine {
+        self.frames.last().map_or(kurbo::Affine::IDENTITY, |f| f.tf)
+    }
+
+    fn scene(&mut self) -> &mut Scene {
+        self.scenes.last_mut().expect("scene stack never empty")
+    }
+
+    fn note(&mut self, local: Rect) {
+        let b = self.tf().transform_rect_bbox(local);
+        if let Some(f) = self.frames.last_mut() {
+            f.bbox = union(f.bbox, b);
+        }
+    }
+
+    fn item(&mut self, item: &DisplayItem) {
+        match item {
+            DisplayItem::PushLayer(p) => self.push(p),
+            DisplayItem::PopLayer => self.pop(),
+            DisplayItem::FillRect { rect, radii, brush } => {
+                let r = rect_of(*rect);
+                self.note(r);
+                let (br, bt) = gradient_brush(brush, 1.0);
+                let tf = self.tf();
+                if is_square(*radii) {
+                    self.scene().fill(Fill::NonZero, tf, &br, bt, &r);
+                } else {
+                    self.scene().fill(Fill::NonZero, tf, &br, bt, &rrect(r, *radii));
+                }
+            }
+            DisplayItem::StrokeRect { rect, radii, width, brush } => {
+                let r = rect_of(*rect);
+                self.note(r);
+                let half = (*width / 2.0) as f64;
+                let inner = r.inflate(-half, -half);
+                let shrink = |v: f32| (v as f64 - half).max(0.0) as f32;
+                let rr = CornerRadii { top_left: shrink(radii.top_left), top_right: shrink(radii.top_right), bottom_right: shrink(radii.bottom_right), bottom_left: shrink(radii.bottom_left) };
+                let (br, bt) = gradient_brush(brush, 1.0);
+                let tf = self.tf();
+                let stroke = Stroke::new(*width as f64);
+                if is_square(rr) {
+                    self.scene().stroke(&stroke, tf, &br, bt, &inner);
+                } else {
+                    self.scene().stroke(&stroke, tf, &br, bt, &rrect(inner, rr));
+                }
+            }
+            DisplayItem::BoxShadow { rect, radii, dx, dy, blur, spread, color: c, inset } => self.shadow(*rect, *radii, *dx, *dy, *blur, *spread, *c, *inset),
+            DisplayItem::Text { run, brush, .. } => self.text(run, brush),
+            DisplayItem::Svg { rect, markup, .. } => self.svg(*rect, markup),
+        }
+    }
+
+    fn push(&mut self, p: &LayerParams) {
+        let tf = self.tf() * kaffine(p.transform);
+        if !p.filters.is_empty() {
+            self.scenes.push(Scene::new());
+            self.frames.push(Frame { tf, kind: Kind::Filter { params: p.clone() }, bbox: None });
+            return;
+        }
+        let needs = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate || p.clip.is_some();
+        if !needs {
+            self.frames.push(Frame { tf, kind: Kind::Neutral, bbox: None });
+            return;
+        }
+        let params = (p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate).then(|| (blend(p.blend), p.opacity));
+        let canvas = self.canvas;
+        match &p.clip {
+            Some(c) => push_clip(self.scene(), tf, c, canvas, params),
+            None => push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &canvas, params),
+        }
+        self.frames.push(Frame { tf, kind: Kind::Layer, bbox: None });
+    }
+
+    fn pop(&mut self) {
+        if self.frames.len() <= 1 {
+            return;
+        }
+        let f = self.frames.pop().expect("checked above");
+        let mut bbox = f.bbox;
+        match f.kind {
+            Kind::Neutral => {}
+            Kind::Layer => self.scene().pop_layer(),
+            Kind::Filter { params } => {
+                let sub = self.scenes.pop().unwrap_or_default();
+                bbox = self.finish_filter(f.tf, params, sub, f.bbox);
+            }
+        }
+        if let (Some(b), Some(parent)) = (bbox, self.frames.last_mut()) {
+            parent.bbox = union(parent.bbox, b);
+        }
+    }
+
+    fn finish_filter(&mut self, tf: kurbo::Affine, p: LayerParams, sub: Scene, bbox: Option<Rect>) -> Option<Rect> {
+        let content = bbox?;
+        let [a, b, c, d, ..] = tf.as_coeffs();
+        let scale = (a * d - b * c).abs().sqrt();
+        let mut ops = Vec::new();
+        let mut reach = 0.0f64;
+        let mut shift = (0.0f64, 0.0f64);
+        for f in &p.filters {
+            match f {
+                Filter::Blur(r) => {
+                    let sigma = *r as f64 * scale;
+                    reach += 3.0 * sigma;
+                    ops.push(FilterOp::Blur { sigma: sigma as f32 });
+                }
+                Filter::DropShadow { dx, dy, blur, color: c } => {
+                    let sigma = *blur as f64 / 2.0 * scale;
+                    let (ox, oy) = (tf.as_coeffs()[0] * *dx as f64 + tf.as_coeffs()[2] * *dy as f64, tf.as_coeffs()[1] * *dx as f64 + tf.as_coeffs()[3] * *dy as f64);
+                    reach += 3.0 * sigma;
+                    shift = (shift.0.max(ox.abs()), shift.1.max(oy.abs()));
+                    ops.push(FilterOp::DropShadow {
+                        dx: ox as f32,
+                        dy: oy as f32,
+                        sigma: sigma as f32,
+                        color: [c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0, c.a as f32 / 255.0],
+                    });
+                }
+            }
+        }
+        let wanted = Rect::new(content.x0 - reach - shift.0, content.y0 - reach - shift.1, content.x1 + reach + shift.0, content.y1 + reach + shift.1);
+        let clamped = wanted.intersect(self.canvas);
+        if clamped.width() <= 0.0 || clamped.height() <= 0.0 {
+            return None;
+        }
+        let x0 = ((clamped.x0 / QUANT).floor() * QUANT).max(0.0);
+        let y0 = ((clamped.y0 / QUANT).floor() * QUANT).max(0.0);
+        let x1 = ((clamped.x1 / QUANT).ceil() * QUANT).min(self.canvas.x1);
+        let y1 = ((clamped.y1 / QUANT).ceil() * QUANT).min(self.canvas.y1);
+        let (w, h) = ((x1 - x0) as u32, (y1 - y0) as u32);
+        let mut local = Scene::new();
+        local.append(&sub, Some(kurbo::Affine::translate((-x0, -y0))));
+        let slot = self.passes.len();
+        let image = self.b.image_for(slot, w, h);
+        self.passes.push(FilterPass { scene: local, width: w, height: h, origin: (x0 as u32, y0 as u32), ops, image: image.clone() });
+
+        let layered = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate || p.clip.is_some();
+        if layered {
+            let params = (p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate).then(|| (blend(p.blend), p.opacity));
+            let canvas = self.canvas;
+            match &p.clip {
+                Some(c) => push_clip(self.scene(), tf, c, canvas, params),
+                None => push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &canvas, params),
+            }
+        }
+        self.scene().draw_image(&image, kurbo::Affine::translate((x0, y0)));
+        if layered {
+            self.scene().pop_layer();
+        }
+        Some(Rect::new(x0, y0, x1, y1))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn shadow(&mut self, rect: ve_layout::Rect, radii: CornerRadii, dx: f32, dy: f32, blur: f32, spread: f32, c: ve_style::Rgba, inset: bool) {
+        let boxr = rect_of(rect);
+        let sigma = (blur / 2.0).max(0.0) as f64;
+        let col = color(c, 1.0);
+        let tf = self.tf();
+        let max_r = radii.top_left.max(radii.top_right).max(radii.bottom_right).max(radii.bottom_left) as f64;
+        if inset {
+            self.note(boxr);
+            let sp = spread as f64;
+            let shrunk = boxr.inflate(-sp, -sp) + kurbo::Vec2::new(dx as f64, dy as f64);
+            let radius = (max_r - spread as f64).max(0.0);
+            let clip = rrect(boxr, radii);
+            let scene = self.scene();
+            scene.push_clip_layer(Fill::NonZero, tf, &clip);
+            if sigma < 0.01 {
+                let hole = RoundedRect::from_rect(shrunk, radius);
+                let mut path = boxr.to_path(0.1);
+                path.extend(hole.path_elements(0.1));
+                scene.fill(Fill::EvenOdd, tf, col, None, &path);
+            } else {
+                scene.draw_blurred_rounded_rect_in(&boxr, tf, shrunk, col, radius, sigma, true);
+            }
+            scene.pop_layer();
+            return;
+        }
+        let sp = spread as f64;
+        let shadow = boxr.inflate(sp, sp) + kurbo::Vec2::new(dx as f64, dy as f64);
+        let radius = (max_r + spread as f64).max(0.0);
+        let reach = 3.0 * sigma + 1.0;
+        let bounds = shadow.inflate(reach, reach);
+        self.note(bounds);
+        let outer = bounds.union(boxr).inflate(1.0, 1.0);
+        let mut mask = outer.to_path(0.1);
+        mask.extend(rrect(boxr, radii).path_elements(0.1));
+        let scene = self.scene();
+        scene.push_clip_layer(Fill::EvenOdd, tf, &mask);
+        if sigma < 0.01 {
+            scene.fill(Fill::NonZero, tf, col, None, &RoundedRect::from_rect(shadow, radius));
+        } else {
+            scene.draw_blurred_rounded_rect(tf, shadow, col, radius, sigma);
+        }
+        scene.pop_layer();
+    }
+
+    fn text(&mut self, run: &ve_layout::GlyphRun, brush: &Brush) {
+        let Some(font) = self.b.fonts.get(run.font.blob_id).cloned() else {
+            self.missing_fonts += 1;
+            return;
+        };
+        if run.glyphs.is_empty() {
+            return;
+        }
+        let fs = run.font_size as f64;
+        let (mut x0, mut x1, mut y0, mut y1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+        for g in &run.glyphs {
+            x0 = x0.min(g.x as f64);
+            x1 = x1.max(g.x as f64);
+            y0 = y0.min(g.y as f64);
+            y1 = y1.max(g.y as f64);
+        }
+        self.note(Rect::new(x0 - fs * 0.3, y0 - fs * 1.1, x1 + fs * 1.1, y1 + fs * 0.5));
+        let (br, _) = gradient_brush(brush, 1.0);
+        let tf = self.tf();
+        let glyphs = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y });
+        self.scene().draw_glyphs(&font).font_size(run.font_size).transform(tf).brush(&br).hint(false).draw(Fill::NonZero, glyphs);
+    }
+
+    fn svg(&mut self, rect: ve_layout::Rect, markup: &Arc<str>) {
+        if markup.is_empty() {
+            return;
+        }
+        let r = rect_of(rect);
+        self.note(r);
+        if self.b.svg_cache.len() > 256 {
+            self.b.svg_cache.clear();
+        }
+        let cached = self.b.svg_cache.entry(markup.clone()).or_insert_with(|| vello_svg::render(markup).ok());
+        let Some(inner) = cached.as_ref() else { return };
+        let tf = self.frames.last().map_or(kurbo::Affine::IDENTITY, |f| f.tf) * kurbo::Affine::translate((r.x0, r.y0));
+        let scene = self.scenes.last_mut().expect("scene stack never empty");
+        scene.append(inner, Some(tf));
+    }
+}
+
+pub fn build_scene(list: &DisplayList) -> Scene {
+    SceneBuilder::new().build(list).scene
+}
+
+#[allow(dead_code)]
+fn _blend_from_css(s: &str) -> BlendMode {
+    parse_blend(s)
 }
