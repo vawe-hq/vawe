@@ -67,6 +67,43 @@ pub struct CornerRadius {
     pub y: LengthPercentage,
 }
 
+/// One side of `background-size`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SizeSide {
+    Auto,
+    Lp(LengthPercentage),
+}
+
+/// One layer of `background-size`. A percentage is of the positioning area.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BackgroundSize {
+    Cover,
+    Contain,
+    Explicit(SizeSide, SizeSide),
+}
+
+/// One axis of `background-repeat` (`space` is Unsupported).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RepeatAxis {
+    Repeat,
+    NoRepeat,
+    Round,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BackgroundRepeat {
+    pub x: RepeatAxis,
+    pub y: RepeatAxis,
+}
+
+/// `object-position`: each offset resolves against the free space (container minus content), so `right 10px` is
+/// `{ px: -10, percent: 100 }`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Offset2 {
+    pub x: LengthPercentage,
+    pub y: LengthPercentage,
+}
+
 /// A colour that may still be `currentcolor`. Resolve with `ComputedStyle::resolve_color`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ColorValue {
@@ -98,6 +135,14 @@ pub enum TransformOp {
     Rotate(f32),
     Skew { x: f32, y: f32 },
     Matrix { a: f32, b: f32, c: f32, d: f32, e: f32, f: f32 },
+    Translate3d { x: LengthPercentage, y: LengthPercentage, z: f32 },
+    Scale3d { x: f32, y: f32, z: f32 },
+    /// A rotation about the axis `(x, y, z)`; `rotateX(a)` is `(1, 0, 0, a)`.
+    Rotate3d { x: f32, y: f32, z: f32, angle: f32 },
+    /// `perspective(d)` in px; `perspective(none)` is no op.
+    Perspective(f32),
+    /// `matrix3d()` in its column-major order.
+    Matrix3d([f32; 16]),
 }
 
 /// `transform-origin` (x and y; the z offset is not supported).
@@ -180,6 +225,8 @@ keywords! {
     Visibility { Visible = "visible", Hidden = "hidden", Collapse = "collapse" }
     BlendMode { Normal = "normal", Multiply = "multiply", Screen = "screen", Overlay = "overlay", Darken = "darken", Lighten = "lighten", ColorDodge = "color-dodge", ColorBurn = "color-burn", HardLight = "hard-light", SoftLight = "soft-light", Difference = "difference", Exclusion = "exclusion", Hue = "hue", Saturation = "saturation", Color = "color", Luminosity = "luminosity" }
     Isolation { Auto = "auto", Isolate = "isolate" }
+    TransformStyle { Flat = "flat", Preserve3d = "preserve-3d" }
+    BackfaceVisibility { Visible = "visible", Hidden = "hidden" }
     StrokeLinecap { Butt = "butt", Round = "round", Square = "square" }
     StrokeLinejoin { Miter = "miter", Round = "round", Bevel = "bevel", MiterClip = "miter-clip", Arcs = "arcs" }
     ObjectFit { Fill = "fill", Contain = "contain", Cover = "cover", None = "none", ScaleDown = "scale-down" }

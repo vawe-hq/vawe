@@ -4,7 +4,8 @@ use std::path::Path;
 use ve_dom::Document;
 use ve_layout::{LayoutEngine, TaffyLayout, Viewport, load_font_registry};
 use ve_paint::{Brush, Clip, DisplayItem, DisplayList, ImageCache, build_display_list_with_files};
-use ve_style::{StyleEngine, collect_style_sources};
+use ve_style::collect_style_sources;
+use ve_style::typed::StyleEngine;
 
 const PNG_1X1: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 

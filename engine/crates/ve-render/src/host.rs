@@ -11,9 +11,9 @@ use ve_anim::{AnimValue, AnimatedValue, KeyframeInput};
 use ve_dom::{Document, NodeId};
 use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
 use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
-use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files, css::value_text};
+use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files};
 use ve_style::typed::{self, Consumer, Longhand};
-use ve_style::{StyleEngine, StyleMap};
+use ve_style::{Length, StyleEngine, StyleMap, Value};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Timings {
@@ -70,7 +70,7 @@ impl Shared {
         self.trees.clear();
     }
 
-    /// The typed cascade of the document. What layout and text cannot hold is recorded as unsupported.
+    /// The typed cascade of the document. What layout and text cannot hold, and a transform paint cannot draw, is recorded as unsupported.
     fn layout_base(&mut self, doc: &Document) -> Rc<typed::StyleMap> {
         if let Some((v, s)) = &self.layout_styles
             && *v == doc.version()
@@ -80,7 +80,7 @@ impl Shared {
         let t = Instant::now();
         let map = self.layout_style.resolve(doc);
         for u in self.layout_style.unsupported().iter().cloned().chain(map.unsupported()) {
-            if Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
+            if u.property == "transform" || Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
                 ve_dom::diag::record(u);
             }
         }
@@ -121,7 +121,7 @@ impl Shared {
     }
 
     /// Hands an animated inherited value to the descendants that still inherit it (the animated node's own base value equals theirs).
-    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, laid: &mut typed::StyleMap, node: NodeId, property: &str, value: &AnimValue) {
+    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, laid: &mut typed::StyleMap, painted: &mut typed::StyleMap, node: NodeId, property: &str, value: &AnimValue) {
         let Some(prop) = ve_style::Property::from_name(property) else { return };
         let from = base.get(node).and_then(|s| s.get(prop)).cloned();
         for d in doc.descendants(node) {
@@ -132,6 +132,21 @@ impl Shared {
                 self.style.override_typed(cs, value.property());
             }
             self.override_layout(laid, d, property, value);
+            self.override_paint(painted, d, property, value);
+        }
+    }
+
+    /// Lays an animated value over the typed style that paint reads. A value the typed style cannot hold is a warning (the
+    /// animation layer may hand over text that its own var() substitution emptied), except a transform, which would draw flat.
+    fn override_paint(&self, painted: &mut typed::StyleMap, node: NodeId, property: &str, value: &AnimValue) {
+        if let Some(cs) = painted.get_mut(node)
+            && let Err(why) = self.layout_style.apply_property(cs, value.property())
+        {
+            if property == "transform" {
+                ve_dom::diag::unsupported(property, &value.css(), &why);
+            } else {
+                ve_dom::diag::warn(property, &value.css(), &why);
+            }
         }
     }
 
@@ -155,17 +170,21 @@ impl Shared {
         let layout_base = self.layout_base(doc);
         let mut laid_out;
         let mut laid: &typed::StyleMap = &layout_base;
+        let mut painted;
+        let mut paint_styles: &typed::StyleMap = &layout_base;
         let mut signature = String::new();
         if !samples.is_empty() {
             animated = (*base).clone();
             laid_out = (*layout_base).clone();
+            painted = (*layout_base).clone();
             for s in samples {
                 if let Some(cs) = animated.get_mut(s.node) {
                     self.style.override_typed(cs, s.value.property());
                 }
                 self.override_layout(&mut laid_out, s.node, &s.property, &s.value);
+                self.override_paint(&mut painted, s.node, &s.property, &s.value);
                 if INHERITED.contains(&s.property.as_str()) {
-                    self.inherit_down(doc, &base, &mut animated, &mut laid_out, s.node, &s.property, &s.value);
+                    self.inherit_down(doc, &base, &mut animated, &mut laid_out, &mut painted, s.node, &s.property, &s.value);
                 }
                 if !paint_only(&s.property) {
                     signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, s.value.css()));
@@ -173,10 +192,11 @@ impl Shared {
             }
             styles = &animated;
             laid = &laid_out;
+            paint_styles = &painted;
         }
         let tree = self.layout_for(doc, laid, &signature)?;
         let t = Instant::now();
-        let list = build_display_list_with_files(doc, &tree, styles, self.viewport.0, self.viewport.1, images, self.files.clone());
+        let list = build_display_list_with_files(doc, &tree, paint_styles, self.viewport.0, self.viewport.1, images, self.files.clone());
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }
@@ -272,5 +292,32 @@ impl PageHost for EngineHost {
 
     fn css_animation_nodes(&mut self, doc: &Document) -> Vec<NodeId> {
         self.basic.css_animation_nodes(doc)
+    }
+}
+
+fn value_text(v: &Value) -> String {
+    match v {
+        Value::Keyword(s) | Value::Raw(s) => s.clone(),
+        Value::Number(n) => format!("{n}"),
+        Value::Length(l) => length_text(*l),
+        Value::Color(c) => format!("rgba({},{},{},{})", c.r, c.g, c.b, c.a as f32 / 255.0),
+        Value::List(items) => {
+            let nested = items.iter().any(|i| matches!(i, Value::List(_)));
+            let parts: Vec<String> = items.iter().map(value_text).collect();
+            parts.join(if nested { ", " } else { " " })
+        }
+    }
+}
+
+fn length_text(l: Length) -> String {
+    match l {
+        Length::Px(v) => format!("{v}px"),
+        Length::Percent(v) => format!("{v}%"),
+        Length::Em(v) => format!("{v}em"),
+        Length::Rem(v) => format!("{v}rem"),
+        Length::Vw(v) => format!("{v}vw"),
+        Length::Vh(v) => format!("{v}vh"),
+        Length::Auto => "auto".into(),
+        Length::Calc { px, pct } => format!("calc({px}px + {pct}%)"),
     }
 }

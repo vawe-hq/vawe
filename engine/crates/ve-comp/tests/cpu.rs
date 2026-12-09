@@ -199,3 +199,15 @@ fn cpu_applies_variable_font_axes_to_the_outlines() {
     let (regular, heavy) = (draw(vec![]), draw(vec![16384, 0, 0, 0, 0].into_iter().take(f.axes().len()).collect()));
     assert!(ink(&heavy) != ink(&regular), "the axis coordinates must change the outlines");
 }
+
+#[test]
+fn cpu_projects_a_perspective_layer_and_clips_what_is_behind_the_eye() {
+    let mut c = CpuCompositor::new();
+    let f = c.render(&list(card(40.0, 1.0, Affine::IDENTITY))).unwrap();
+    assert!(near(px(&f, 128, 160), [20, 60, 220, 255], 2), "card centre: {:?}", px(&f, 128, 160));
+    assert_eq!(px(&f, 128, 20), [255, 255, 255, 255], "above the card");
+    let left = (0..256).find(|x| px(&f, *x, 128) != [255, 255, 255, 255]).unwrap();
+    let right = (0..256).rev().find(|x| px(&f, *x, 128) != [255, 255, 255, 255]).unwrap();
+    assert!(128 - left > right - 128, "rotateY turns the left side toward the eye, so it is larger: {left}..{right}");
+    c.render(&list(card(75.0, 0.6, Affine([0.9, 0.2, -0.2, 0.9, 20.0, -10.0])))).unwrap();
+}

@@ -2,9 +2,12 @@
 //! ve-comp (or the `vello` feature's `scene` module) turns it into pixels.
 
 mod build;
+mod convert;
 mod resample;
-pub mod css;
+pub mod transform3d;
 pub mod image;
+#[cfg(test)]
+mod testing;
 #[cfg(feature = "vello")]
 pub mod scene;
 
@@ -21,6 +24,21 @@ pub struct Affine(pub [f64; 6]);
 
 impl Affine {
     pub const IDENTITY: Affine = Affine([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+
+    /// `self` applied after `rhs` (matrix product `self * rhs`).
+    pub fn then_after(self, rhs: Affine) -> Affine {
+        let [a, b, c, d, e, f] = self.0;
+        let [a2, b2, c2, d2, e2, f2] = rhs.0;
+        Affine([a * a2 + c * b2, b * a2 + d * b2, a * c2 + c * d2, b * c2 + d * d2, a * e2 + c * f2 + e, b * e2 + d * f2 + f])
+    }
+
+    pub fn translate(x: f64, y: f64) -> Affine {
+        Affine([1.0, 0.0, 0.0, 1.0, x, y])
+    }
+
+    pub fn is_identity(&self) -> bool {
+        self.0 == Affine::IDENTITY.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -86,11 +104,23 @@ pub struct LayerParams {
     pub filters: Vec<Filter>,
     /// Force a real compositing group (`isolation: isolate`, or a context that holds a blended child).
     pub isolate: bool,
+    /// A 3D transform that is not affine. The compositor draws the layer's content into its own texture, then maps the texture
+    /// onto the parent plane through `matrix`; `transform` is identity and `clip` and `filters` are empty then.
+    pub projection: Option<Projection>,
+}
+
+/// A layer drawn flat and mapped with perspective, as Chrome draws an element with a 3D transform and no `preserve-3d`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Projection {
+    /// Page pixels to parent pixels, row-major 3x3 over `(x, y, 1)`. Points with a `w` at or below zero are behind the viewer.
+    pub matrix: [f64; 9],
+    /// The part of the layer that is drawn, in page pixels before `matrix`.
+    pub bounds: Rect,
 }
 
 impl Default for LayerParams {
     fn default() -> Self {
-        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false }
+        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false, projection: None }
     }
 }
 

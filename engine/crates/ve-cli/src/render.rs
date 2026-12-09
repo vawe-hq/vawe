@@ -24,12 +24,25 @@ pub struct PageSource {
     pub root: Option<PathBuf>,
 }
 
+/// The root when `--root` is not given: `$VAWE_ROOT` wins (the contract root reads it), else the `$VAWE_REPO` checkout.
+fn default_root() -> Option<PathBuf> {
+    root_fallback(std::env::var_os("VAWE_ROOT"), std::env::var_os("VAWE_REPO"))
+}
+
+fn root_fallback(vawe_root: Option<std::ffi::OsString>, vawe_repo: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    if vawe_root.is_some_and(|v| !v.is_empty()) {
+        return None;
+    }
+    vawe_repo.filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
 impl PageSource {
     pub fn load(path: &Path) -> Result<PageSource, CliError> {
         let html = std::fs::read_to_string(path).map_err(|e| CliError::io(path, &e))?;
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let mut page = PageSource::from_html(&html, &base);
         page.path = path.to_path_buf();
+        page.root = default_root();
         Ok(page)
     }
 
@@ -39,7 +52,7 @@ impl PageSource {
     }
 
     pub fn with_root(mut self, root: Option<&Path>) -> PageSource {
-        self.root = root.map(Path::to_path_buf);
+        self.root = root.map(Path::to_path_buf).or_else(default_root);
         self
     }
 
@@ -304,6 +317,18 @@ pub fn run_bench(path: &Path, frames: u64, size: (u32, u32)) -> Result<(), CliEr
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn root_defaults_to_the_vawe_repo_unless_vawe_root_is_set() {
+        use super::root_fallback;
+        use std::ffi::OsString;
+        let os = |s: &str| Some(OsString::from(s));
+        assert_eq!(root_fallback(None, os("/v")), Some("/v".into()));
+        assert_eq!(root_fallback(os(""), os("/v")), Some("/v".into()));
+        assert_eq!(root_fallback(os("/r"), os("/v")), None);
+        assert_eq!(root_fallback(None, os("")), None);
+        assert_eq!(root_fallback(None, None), None);
+    }
+
     use super::*;
     use ve_encode::MemorySink;
 

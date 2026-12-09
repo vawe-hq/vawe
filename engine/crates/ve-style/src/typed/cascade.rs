@@ -294,6 +294,8 @@ impl StyleEngine {
             .iter()
             .filter_map(|n| doc.get_attribute(node, n).map(|v| RawDecl { name: (*n).to_string(), value: v.trim().to_string(), important: false }))
             .collect();
+        let hints = size_hints(doc, node);
+        let presentation: Vec<RawDecl> = presentation.into_iter().chain(hints).collect();
 
         let mut cands: Vec<Candidate> = Vec::new();
         for (i, d) in presentation.iter().enumerate() {
@@ -447,4 +449,19 @@ impl StyleMap {
         }
         out
     }
+}
+
+/// The `width` and `height` attributes of an image, video or canvas, as the presentational hints they are: below every author rule.
+fn size_hints(doc: &Document, node: NodeId) -> Vec<RawDecl> {
+    if !matches!(doc.tag(node), Some("img" | "video" | "canvas")) {
+        return Vec::new();
+    }
+    ["width", "height"]
+        .iter()
+        .filter_map(|n| {
+            let v = doc.get_attribute(node, n)?.trim();
+            let value = if v.ends_with('%') { v.to_string() } else { format!("{}px", v.trim_end_matches("px")) };
+            v.trim_end_matches(['%', 'p', 'x']).parse::<f32>().ok().map(|_| RawDecl { name: (*n).to_string(), value, important: false })
+        })
+        .collect()
 }

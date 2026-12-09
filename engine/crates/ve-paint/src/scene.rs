@@ -2,7 +2,7 @@
 //! become `FilterPass`es: the layer's content is drawn into its own scene, the compositor blurs it on the GPU,
 //! and the main scene draws the result back as an image at the layer's place in paint order.
 
-use crate::build::parse_blend;
+use crate::transform3d::{Homography, LayerRaster, Warp, plan_layer, warp};
 use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use kurbo::{BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
@@ -69,10 +69,36 @@ pub struct FilterPass {
     pub image: ImageData,
 }
 
+/// What a warp samples: a layer's content drawn by vello, or the pixels of a picture.
+pub enum WarpSource {
+    Scene(Box<Scene>),
+    /// Premultiplied pixels of a `<canvas>` or `<video>` frame.
+    Canvas(Arc<crate::RasterImage>),
+    /// Straight-alpha pixels of a decoded picture.
+    Picture(Arc<ve_image::RasterImage>),
+}
+
+/// A source resampled through a homography by the compositor's own shader (`ve_comp::warp`): a projected layer, or a picture,
+/// whose bilinear filtering must not depend on where vello's atlas puts it.
+pub struct WarpPass {
+    pub source: WarpSource,
+    pub source_size: (u32, u32),
+    /// `region` is quantised; `image` has its size.
+    pub warp: Warp,
+    pub repeat: (bool, bool),
+    /// Premultiplied; the compositor binds its texture to it.
+    pub image: ImageData,
+}
+
+pub enum Pass {
+    Filter(Box<FilterPass>),
+    Warp(WarpPass),
+}
+
 pub struct ScenePlan {
     pub scene: Scene,
     /// Inner passes come before the passes that use them.
-    pub passes: Vec<FilterPass>,
+    pub passes: Vec<Pass>,
     /// Glyph runs skipped because the font was not in the `FontTable`.
     pub missing_fonts: u32,
 }
@@ -83,6 +109,7 @@ enum Kind {
     Neutral,
     Layer,
     Filter { params: LayerParams },
+    Project { params: LayerParams, plan: Option<LayerRaster> },
 }
 
 struct Frame {
@@ -95,8 +122,7 @@ pub struct SceneBuilder {
     pub fonts: FontTable,
     svg_cache: HashMap<Arc<str>, Option<Scene>>,
     images: HashMap<(usize, u32, u32), ImageData>,
-    /// Decoded pictures by `RasterImage::id`, as vello image data.
-    pictures: HashMap<u64, ImageData>,
+    warp_images: HashMap<(usize, u32, u32), ImageData>,
     resources: Arc<ve_image::ImageCache>,
     glyphs: crate::outline::GlyphCache,
 }
@@ -191,14 +217,14 @@ fn push_clip(scene: &mut Scene, tf: kurbo::Affine, clip: &Clip, canvas: Rect, pa
 
 impl SceneBuilder {
     pub fn new() -> Self {
-        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), pictures: HashMap::new(), resources: ve_image::ImageCache::without_files(), glyphs: Default::default() }
+        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), warp_images: HashMap::new(), resources: ve_image::ImageCache::without_files(), glyphs: Default::default() }
     }
 
     pub fn build(&mut self, list: &DisplayList) -> ScenePlan {
         let canvas = Rect::new(0.0, 0.0, list.width as f64, list.height as f64);
         let mut st = State {
             b: self,
-            canvas,
+            targets: vec![canvas],
             scenes: vec![Scene::new()],
             frames: vec![Frame { tf: kurbo::Affine::IDENTITY, kind: Kind::Neutral, bbox: None }],
             passes: Vec::new(),
@@ -210,7 +236,9 @@ impl SceneBuilder {
         while st.frames.len() > 1 {
             st.pop();
         }
-        ScenePlan { scene: st.scenes.pop().unwrap_or_default(), passes: st.passes, missing_fonts: st.missing_fonts }
+        #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
+        let scene = st.scenes.pop().unwrap_or_default();
+        ScenePlan { scene, passes: st.passes, missing_fonts: st.missing_fonts }
     }
 
     fn image_for(&mut self, slot: usize, w: u32, h: u32) -> ImageData {
@@ -225,18 +253,36 @@ impl SceneBuilder {
             })
             .clone()
     }
+
+    fn warp_image_for(&mut self, slot: usize, w: u32, h: u32) -> ImageData {
+        self.warp_images
+            .entry((slot, w, h))
+            .or_insert_with(|| ImageData {
+                data: Blob::new(Arc::new(Vec::<u8>::new())),
+                format: ImageFormat::Rgba8,
+                alpha_type: ImageAlphaType::AlphaPremultiplied,
+                width: w,
+                height: h,
+            })
+            .clone()
+    }
 }
 
 struct State<'a> {
     b: &'a mut SceneBuilder,
-    canvas: Rect,
+    /// The pixel rect being drawn: the canvas, then the texture of each projected layer inside it.
+    targets: Vec<Rect>,
     scenes: Vec<Scene>,
     frames: Vec<Frame>,
-    passes: Vec<FilterPass>,
+    passes: Vec<Pass>,
     missing_fonts: u32,
 }
 
 impl State<'_> {
+    fn target(&self) -> Rect {
+        *self.targets.last().expect("target stack never empty")
+    }
+
     fn tf(&self) -> kurbo::Affine {
         self.frames.last().map_or(kurbo::Affine::IDENTITY, |f| f.tf)
     }
@@ -258,10 +304,13 @@ impl State<'_> {
             DisplayItem::PopLayer => self.pop(),
             DisplayItem::Image { rect, image, .. } => {
                 let r = rect_of(*rect);
+                if image.width == 0 || image.height == 0 || r.width() <= 0.0 || r.height() <= 0.0 {
+                    return;
+                }
                 self.note(r);
-                let data = ImageData { data: Blob::new(Arc::new(image.rgba.clone())), format: ImageFormat::Rgba8, alpha_type: ImageAlphaType::AlphaPremultiplied, width: image.width, height: image.height };
-                let tf = self.tf() * kurbo::Affine::translate((r.x0, r.y0)) * kurbo::Affine::scale_non_uniform(r.width() / image.width as f64, r.height() / image.height as f64);
-                self.scene().draw_image(&peniko::ImageBrush::new(data), tf);
+                let bt = kurbo::Affine::translate((r.x0, r.y0)) * kurbo::Affine::scale_non_uniform(r.width() / image.width as f64, r.height() / image.height as f64);
+                let src = [0.0, 0.0, image.width as f64, image.height as f64];
+                self.draw_warped(WarpSource::Canvas(image.clone()), (image.width, image.height), bt, src, (false, false), &[RoundedRect::from_rect(r, 0.0)]);
             }
             DisplayItem::FillRect { rect, radii, brush } => {
                 let r = rect_of(*rect);
@@ -305,6 +354,17 @@ impl State<'_> {
 
     fn push(&mut self, p: &LayerParams) {
         let tf = self.tf() * kaffine(p.transform);
+        if let Some(proj) = &p.projection {
+            let target = self.target();
+            let plan = plan_layer(tf.as_coeffs(), proj, (target.x1 as u32, target.y1 as u32));
+            let (size, raster) = plan.map_or(((1, 1), kurbo::Affine::IDENTITY), |r| (r.size, kurbo::Affine::new(r.raster)));
+            let mut scene = Scene::new();
+            scene.push_clip_layer(Fill::NonZero, kurbo::Affine::IDENTITY, &Rect::new(1.0, 1.0, size.0 as f64 - 1.0, size.1 as f64 - 1.0));
+            self.scenes.push(scene);
+            self.targets.push(Rect::new(0.0, 0.0, size.0 as f64, size.1 as f64));
+            self.frames.push(Frame { tf: raster, kind: Kind::Project { params: p.clone(), plan }, bbox: None });
+            return;
+        }
         if !p.filters.is_empty() {
             self.scenes.push(Scene::new());
             self.frames.push(Frame { tf, kind: Kind::Filter { params: p.clone() }, bbox: None });
@@ -316,7 +376,7 @@ impl State<'_> {
             return;
         }
         let params = (p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate).then(|| (blend(p.blend), p.opacity));
-        let canvas = self.canvas;
+        let canvas = self.target();
         match &p.clip {
             Some(c) => push_clip(self.scene(), tf, c, canvas, params),
             None => push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &canvas, params),
@@ -334,8 +394,16 @@ impl State<'_> {
             Kind::Neutral => {}
             Kind::Layer => self.scene().pop_layer(),
             Kind::Filter { params } => {
+                #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
                 let sub = self.scenes.pop().unwrap_or_default();
                 bbox = self.finish_filter(f.tf, params, sub, f.bbox);
+            }
+            Kind::Project { params, plan } => {
+                #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
+                let mut sub = self.scenes.pop().unwrap_or_default();
+                sub.pop_layer();
+                self.targets.pop();
+                bbox = plan.and_then(|plan| self.finish_project(&params, plan, sub));
             }
         }
         if let (Some(b), Some(parent)) = (bbox, self.frames.last_mut()) {
@@ -372,25 +440,26 @@ impl State<'_> {
             }
         }
         let wanted = Rect::new(content.x0 - reach - shift.0, content.y0 - reach - shift.1, content.x1 + reach + shift.0, content.y1 + reach + shift.1);
-        let clamped = wanted.intersect(self.canvas);
+        let canvas = self.target();
+        let clamped = wanted.intersect(canvas);
         if clamped.width() <= 0.0 || clamped.height() <= 0.0 {
             return None;
         }
         let x0 = ((clamped.x0 / QUANT).floor() * QUANT).max(0.0);
         let y0 = ((clamped.y0 / QUANT).floor() * QUANT).max(0.0);
-        let x1 = ((clamped.x1 / QUANT).ceil() * QUANT).min(self.canvas.x1);
-        let y1 = ((clamped.y1 / QUANT).ceil() * QUANT).min(self.canvas.y1);
+        let x1 = ((clamped.x1 / QUANT).ceil() * QUANT).min(canvas.x1);
+        let y1 = ((clamped.y1 / QUANT).ceil() * QUANT).min(canvas.y1);
         let (w, h) = ((x1 - x0) as u32, (y1 - y0) as u32);
         let mut local = Scene::new();
         local.append(&sub, Some(kurbo::Affine::translate((-x0, -y0))));
         let slot = self.passes.len();
         let image = self.b.image_for(slot, w, h);
-        self.passes.push(FilterPass { scene: local, width: w, height: h, origin: (x0 as u32, y0 as u32), ops, image: image.clone() });
+        self.passes.push(Pass::Filter(Box::new(FilterPass { scene: local, width: w, height: h, origin: (x0 as u32, y0 as u32), ops, image: image.clone() })));
 
         let layered = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate || p.clip.is_some();
         if layered {
             let params = (p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate).then(|| (blend(p.blend), p.opacity));
-            let canvas = self.canvas;
+            let canvas = self.target();
             match &p.clip {
                 Some(c) => push_clip(self.scene(), tf, c, canvas, params),
                 None => push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &canvas, params),
@@ -401,6 +470,52 @@ impl State<'_> {
             self.scene().pop_layer();
         }
         Some(Rect::new(x0, y0, x1, y1))
+    }
+
+    /// Queues a warp of `source` and returns its image and where it lands, in target pixels. The region is widened to whole
+    /// `QUANT` blocks so a moving source reuses a few texture sizes.
+    fn add_warp(&mut self, source: WarpSource, source_size: (u32, u32), mut w: Warp, repeat: (bool, bool)) -> (ImageData, Rect) {
+        let t = self.target();
+        let [x, y, rw, rh] = w.region.map(f64::from);
+        let x0 = (x / QUANT).floor() * QUANT;
+        let y0 = (y / QUANT).floor() * QUANT;
+        let x1 = (((x + rw) / QUANT).ceil() * QUANT).min(t.x1.ceil()).max(x + rw);
+        let y1 = (((y + rh) / QUANT).ceil() * QUANT).min(t.y1.ceil()).max(y + rh);
+        w.region = [x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32];
+        let slot = self.passes.len();
+        let image = self.b.warp_image_for(slot, w.region[2], w.region[3]);
+        self.passes.push(Pass::Warp(WarpPass { source, source_size, warp: w, repeat, image: image.clone() }));
+        (image, Rect::new(x0, y0, x1, y1))
+    }
+
+    /// Draws `source` (`bt` maps its pixels to the current space) over `src`, its pixels to cover, inside the `clips`.
+    fn draw_warped(&mut self, source: WarpSource, size: (u32, u32), bt: kurbo::Affine, src: [f64; 4], repeat: (bool, bool), clips: &[RoundedRect]) {
+        let tf = self.tf();
+        let t = self.target();
+        let map = Homography::from_affine((tf * bt).as_coeffs());
+        let Some(w) = warp(&map, src, [t.x0, t.y0, t.x1, t.y1]) else { return };
+        let (image, at) = self.add_warp(source, size, w, repeat);
+        let scene = self.scene();
+        for c in clips {
+            scene.push_clip_layer(Fill::NonZero, tf, c);
+        }
+        scene.draw_image(&peniko::ImageBrush::new(image).with_quality(peniko::ImageQuality::Low), kurbo::Affine::translate((at.x0, at.y0)));
+        for _ in clips {
+            scene.pop_layer();
+        }
+    }
+
+    fn finish_project(&mut self, p: &LayerParams, plan: LayerRaster, sub: Scene) -> Option<Rect> {
+        let (image, at) = self.add_warp(WarpSource::Scene(Box::new(sub)), plan.size, plan.warp, (false, false));
+        let grouped = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate;
+        if grouped {
+            push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &at, Some((blend(p.blend), p.opacity)));
+        }
+        self.scene().draw_image(&peniko::ImageBrush::new(image).with_quality(peniko::ImageQuality::Low), kurbo::Affine::translate((at.x0, at.y0)));
+        if grouped {
+            self.scene().pop_layer();
+        }
+        Some(at)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -480,26 +595,24 @@ impl State<'_> {
         if d.width() <= 0.0 || d.height() <= 0.0 {
             return;
         }
+        if image.width == 0 || image.height == 0 {
+            return;
+        }
         self.note(c);
-        let data = image_data(&mut self.b.pictures, image);
-        let ext = |on: bool| if on { peniko::Extend::Repeat } else { peniko::Extend::Pad };
-        let sampler = peniko::ImageSampler { x_extend: ext(repeat_x), y_extend: ext(repeat_y), quality: peniko::ImageQuality::Medium, alpha: 1.0 };
-        let brush = peniko::Brush::Image(peniko::ImageBrush { image: data, sampler });
-        let bt = kurbo::Affine::translate((d.x0, d.y0)) * kurbo::Affine::scale_non_uniform(d.width() / image.width as f64, d.height() / image.height as f64);
+        let (sx, sy) = (d.width() / image.width as f64, d.height() / image.height as f64);
+        let bt = kurbo::Affine::translate((d.x0, d.y0)) * kurbo::Affine::scale_non_uniform(sx, sy);
         let (x0, x1) = if repeat_x { (c.x0, c.x1) } else { (c.x0.max(d.x0), c.x1.min(d.x1)) };
         let (y0, y1) = if repeat_y { (c.y0, c.y1) } else { (c.y0.max(d.y0), c.y1.min(d.y1)) };
         if x1 <= x0 || y1 <= y0 {
             return;
         }
         let area = Rect::new(x0, y0, x1, y1);
-        let tf = self.tf();
-        if is_square(radii) {
-            self.scene().fill(Fill::NonZero, tf, &brush, Some(bt), &area);
-        } else {
-            self.scene().push_clip_layer(Fill::NonZero, tf, &rrect(c, radii));
-            self.scene().fill(Fill::NonZero, tf, &brush, Some(bt), &area);
-            self.scene().pop_layer();
+        let src = [(x0 - d.x0) / sx, (y0 - d.y0) / sy, (x1 - d.x0) / sx, (y1 - d.y0) / sy];
+        let mut clips = vec![RoundedRect::from_rect(area, 0.0)];
+        if !is_square(radii) {
+            clips.push(rrect(c, radii));
         }
+        self.draw_warped(WarpSource::Picture(image.clone()), (image.width, image.height), bt, src, (repeat_x, repeat_y), &clips);
     }
 
     fn svg(&mut self, rect: ve_layout::Rect, markup: &Arc<str>) {
@@ -547,9 +660,4 @@ fn svg_scene(markup: &str, resources: &Arc<ve_image::ImageCache>) -> Option<Scen
 
 pub fn build_scene(list: &DisplayList) -> Scene {
     SceneBuilder::new().build(list).scene
-}
-
-#[allow(dead_code)]
-fn _blend_from_css(s: &str) -> BlendMode {
-    parse_blend(s)
 }

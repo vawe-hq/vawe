@@ -122,6 +122,9 @@ fn has_content(page: &PageSource) -> bool {
         })
 }
 
+/// The 3D properties paint reads from the typed cascade; the older property list does not name them.
+const TYPED_ONLY: [&str; 4] = ["perspective", "perspective-origin", "transform-style", "backface-visibility"];
+
 pub fn check_source(page: &PageSource) -> CheckReport {
     let mut report = CheckReport::default();
     let mut names: Vec<String> = page.styles.sheets.iter().flat_map(|css| scan_property_names(css)).collect();
@@ -131,7 +134,9 @@ pub fn check_source(page: &PageSource) -> CheckReport {
         }
     }
     for name in names {
-        if let PropertyClass::Unsupported(u) = classify_property(&name) {
+        if let PropertyClass::Unsupported(u) = classify_property(&name)
+            && !TYPED_ONLY.contains(&u.as_str())
+        {
             push_unique(&mut report.unsupported_css, u);
         }
     }
@@ -211,6 +216,12 @@ mod tests {
         ));
         assert_eq!(r.unsupported_css, vec!["zoom", "mask-image"]);
         assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
+    }
+
+    #[test]
+    fn a_3d_transform_and_its_properties_pass_the_check() {
+        let r = check_source(&page("<style>a{transform:rotateY(10deg);perspective:800px;perspective-origin:0 0;transform-style:flat;backface-visibility:hidden}</style><script>el.animate([{transform:'perspective(900px) rotateX(4deg)'}])</script>"));
+        assert!(r.is_clean(), "{r:?}");
     }
 
     #[test]

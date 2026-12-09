@@ -16,7 +16,7 @@ use lightningcss::values::color::CssColor;
 use lightningcss::values::length::LengthPercentageOrAuto as CssLpa;
 use lightningcss::values::percentage::NumberOrPercentage;
 use lightningcss::values::time::Time;
-use lightningcss::traits::ToCss;
+use lightningcss::traits::{Parse, ToCss};
 
 use super::length::{resolve_length, resolve_lp};
 use super::registry::ComputedStyle;
@@ -38,7 +38,9 @@ pub(crate) struct Cx {
 pub(crate) enum Decl {
     Css(P<'static>),
     Isolation(Isolation),
+    TransformStyle(TransformStyle),
     ObjectFit(ObjectFit),
+    ObjectPosition(lightningcss::values::position::Position),
     Numeric(NumericFeatures),
     Inert,
 }
@@ -121,7 +123,7 @@ fn number_or_percent(v: &NumberOrPercentage) -> f32 {
 }
 
 fn zero_z(z: &lightningcss::values::length::Length, c: LengthCtx) -> Res<()> {
-    if resolve_length(z, c)? == 0.0 { Ok(()) } else { Err("3D transforms are not supported".into()) }
+    if resolve_length(z, c)? == 0.0 { Ok(()) } else { Err("a z translate in the translate property is not supported".into()) }
 }
 
 fn angle(a: &Angle) -> f32 {
@@ -136,38 +138,31 @@ fn transform_ops(list: &[Transform], c: LengthCtx) -> Res<Vec<TransformOp>> {
             Transform::Translate(x, y) => TransformOp::Translate { x: resolve_lp(x, c)?, y: resolve_lp(y, c)? },
             Transform::TranslateX(x) => TransformOp::Translate { x: resolve_lp(x, c)?, y: zero },
             Transform::TranslateY(y) => TransformOp::Translate { x: zero, y: resolve_lp(y, c)? },
-            Transform::TranslateZ(z) => {
-                zero_z(z, c)?;
-                continue;
-            }
-            Transform::Translate3d(x, y, z) => {
-                zero_z(z, c)?;
-                TransformOp::Translate { x: resolve_lp(x, c)?, y: resolve_lp(y, c)? }
-            }
+            Transform::TranslateZ(z) => TransformOp::Translate3d { x: zero, y: zero, z: resolve_length(z, c)? },
+            Transform::Translate3d(x, y, z) => TransformOp::Translate3d { x: resolve_lp(x, c)?, y: resolve_lp(y, c)?, z: resolve_length(z, c)? },
             Transform::Scale(x, y) => TransformOp::Scale { x: number_or_percent(x), y: number_or_percent(y) },
             Transform::ScaleX(x) => TransformOp::Scale { x: number_or_percent(x), y: 1.0 },
             Transform::ScaleY(y) => TransformOp::Scale { x: 1.0, y: number_or_percent(y) },
-            Transform::ScaleZ(_) => continue,
-            Transform::Scale3d(x, y, z) => {
-                if number_or_percent(z) != 1.0 {
-                    return Err("3D transforms are not supported".into());
-                }
-                TransformOp::Scale { x: number_or_percent(x), y: number_or_percent(y) }
-            }
+            Transform::ScaleZ(z) => TransformOp::Scale3d { x: 1.0, y: 1.0, z: number_or_percent(z) },
+            Transform::Scale3d(x, y, z) => TransformOp::Scale3d { x: number_or_percent(x), y: number_or_percent(y), z: number_or_percent(z) },
             Transform::Rotate(a) | Transform::RotateZ(a) => TransformOp::Rotate(angle(a)),
-            Transform::RotateX(_) | Transform::RotateY(_) | Transform::Rotate3d(..) => return Err("3D transforms are not supported".into()),
+            Transform::RotateX(a) => TransformOp::Rotate3d { x: 1.0, y: 0.0, z: 0.0, angle: angle(a) },
+            Transform::RotateY(a) => TransformOp::Rotate3d { x: 0.0, y: 1.0, z: 0.0, angle: angle(a) },
+            Transform::Rotate3d(x, y, z, a) => TransformOp::Rotate3d { x: *x, y: *y, z: *z, angle: angle(a) },
             Transform::Skew(x, y) => TransformOp::Skew { x: angle(x), y: angle(y) },
             Transform::SkewX(x) => TransformOp::Skew { x: angle(x), y: 0.0 },
             Transform::SkewY(y) => TransformOp::Skew { x: 0.0, y: angle(y) },
-            Transform::Perspective(_) => return Err("perspective() is not supported".into()),
+            Transform::Perspective(d) => TransformOp::Perspective(resolve_length(d, c)?),
             Transform::Matrix(m) => TransformOp::Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e, f: m.f },
-            Transform::Matrix3d(_) => return Err("matrix3d() is not supported".into()),
+            Transform::Matrix3d(m) => TransformOp::Matrix3d([
+                m.m11, m.m12, m.m13, m.m14, m.m21, m.m22, m.m23, m.m24, m.m31, m.m32, m.m33, m.m34, m.m41, m.m42, m.m43, m.m44,
+            ]),
         });
     }
     Ok(out)
 }
 
-fn origin_component<S: ToCss>(v: &lightningcss::values::position::PositionComponent<S>, c: LengthCtx) -> Res<LengthPercentage> {
+pub(crate) fn origin_component<S: ToCss>(v: &lightningcss::values::position::PositionComponent<S>, c: LengthCtx) -> Res<LengthPercentage> {
     use lightningcss::values::position::PositionComponent as C;
     match v {
         C::Center => Ok(LengthPercentage::percent(50.0)),
@@ -184,6 +179,36 @@ fn origin_component<S: ToCss>(v: &lightningcss::values::position::PositionCompon
             }
         }
     }
+}
+
+fn size_side(v: &CssLpa, c: LengthCtx) -> Res<SizeSide> {
+    Ok(match lpa(v, c)? {
+        LengthPercentageAuto::Auto => SizeSide::Auto,
+        LengthPercentageAuto::Lp(lp) => SizeSide::Lp(lp),
+    })
+}
+
+fn background_size(v: &lightningcss::properties::background::BackgroundSize, c: LengthCtx) -> Res<BackgroundSize> {
+    use lightningcss::properties::background::BackgroundSize as B;
+    Ok(match v {
+        B::Cover => BackgroundSize::Cover,
+        B::Contain => BackgroundSize::Contain,
+        B::Explicit { width, height } => BackgroundSize::Explicit(size_side(width, c)?, size_side(height, c)?),
+    })
+}
+
+fn repeat_axis(v: &lightningcss::properties::background::BackgroundRepeatKeyword) -> Res<RepeatAxis> {
+    use lightningcss::properties::background::BackgroundRepeatKeyword as K;
+    Ok(match v {
+        K::Repeat => RepeatAxis::Repeat,
+        K::NoRepeat => RepeatAxis::NoRepeat,
+        K::Round => RepeatAxis::Round,
+        K::Space => return Err("background-repeat: space is not supported".into()),
+    })
+}
+
+fn background_repeat(v: &lightningcss::properties::background::BackgroundRepeat) -> Res<BackgroundRepeat> {
+    Ok(BackgroundRepeat { x: repeat_axis(&v.x)?, y: repeat_axis(&v.y)? })
 }
 
 fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
@@ -321,7 +346,10 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
     let keyword = |from: fn(&str) -> Option<Decl>| from(&v).ok_or_else(|| format!("{name} `{v}` is not supported"));
     Some(match name {
         "isolation" => keyword(|t| Isolation::from_css(t).map(Decl::Isolation)),
+        // lightningcss spells the keyword `preserve3d`.
+        "transform-style" => keyword(|t| TransformStyle::from_css(t).map(Decl::TransformStyle)),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
+        "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
         _ => return None,
@@ -335,8 +363,16 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
             style.isolation = *v;
             Ok(())
         }
+        Decl::TransformStyle(v) => {
+            style.transform_style = *v;
+            Ok(())
+        }
         Decl::ObjectFit(v) => {
             style.object_fit = *v;
+            Ok(())
+        }
+        Decl::ObjectPosition(v) => {
+            style.object_position = Offset2 { x: origin_component(&v.x, cx.len)?, y: origin_component(&v.y, cx.len)? };
             Ok(())
         }
         Decl::Numeric(v) => {
@@ -488,6 +524,14 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
                 }
             }
         }
+        P::Perspective(v, _) => {
+            s.perspective = match v {
+                lightningcss::properties::transform::Perspective::None => None,
+                lightningcss::properties::transform::Perspective::Length(l) => Some(resolve_length(l, c)?),
+            }
+        }
+        P::PerspectiveOrigin(v, _) => s.perspective_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)? },
+        P::BackfaceVisibility(v, _) => s.backface_visibility = key(v, BackfaceVisibility::from_css, "backface-visibility")?,
         P::TransformOrigin(v, _) => s.transform_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)? },
         P::Filter(v, _) => s.filter = filters(v, c)?,
         P::BoxShadow(v, _) => {
@@ -552,10 +596,10 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::AnimationFillMode(v, _) => s.animation_fill_mode = v.iter().map(|d| key(d, AnimationFillMode::from_css, "animation-fill-mode")).collect::<Res<_>>()?,
         P::AnimationPlayState(v, _) => s.animation_play_state = v.iter().map(|d| key(d, AnimationPlayState::from_css, "animation-play-state")).collect::<Res<_>>()?,
         // Longhands of shorthands that the engine draws only at their initial value.
-        P::BackgroundPositionX(v) => require_initial("background-position-x", v, "0%")?,
-        P::BackgroundPositionY(v) => require_initial("background-position-y", v, "0%")?,
-        P::BackgroundSize(v) => require_initial("background-size", v, "auto")?,
-        P::BackgroundRepeat(v) => require_initial("background-repeat", v, "repeat")?,
+        P::BackgroundPositionX(v) => s.background_position_x = v.iter().map(|p| origin_component(p, c)).collect::<Res<_>>()?,
+        P::BackgroundPositionY(v) => s.background_position_y = v.iter().map(|p| origin_component(p, c)).collect::<Res<_>>()?,
+        P::BackgroundSize(v) => s.background_size = v.iter().map(|b| background_size(b, c)).collect::<Res<_>>()?,
+        P::BackgroundRepeat(v) => s.background_repeat = v.iter().map(background_repeat).collect::<Res<_>>()?,
         P::BackgroundAttachment(v) => require_initial("background-attachment", v, "scroll")?,
         P::BackgroundClip(v, _) => require_initial("background-clip", v, "border-box")?,
         P::BackgroundOrigin(v) => require_initial("background-origin", v, "padding-box")?,
@@ -575,4 +619,29 @@ fn gap(v: &lightningcss::properties::align::GapValue, c: LengthCtx) -> Res<Lengt
         G::Normal => Ok(LengthPercentage::ZERO),
         G::LengthPercentage(lp) => resolve_lp(lp, c),
     }
+}
+
+/// A lightningcss colour as sRGB; `currentcolor` becomes `current`.
+pub fn resolve_css_color(c: &CssColor, current: Rgba) -> Res<Rgba> {
+    Ok(match color(c)? {
+        ColorValue::Current => current,
+        ColorValue::Rgba(r) => r,
+    })
+}
+
+/// A lightningcss `<position>` (gradient centre, `clip-path` circle centre) as offsets against the box it sits in.
+pub fn resolve_position(p: &lightningcss::values::position::Position, c: LengthCtx) -> Res<Offset2> {
+    Ok(Offset2 { x: origin_component(&p.x, c)?, y: origin_component(&p.y, c)? })
+}
+
+/// The vertices of a `polygon()` (a lightningcss `Point` has private fields, so a pair is read back through its text form).
+pub fn polygon_points(poly: &lightningcss::values::shape::Polygon, c: LengthCtx) -> Res<Vec<Offset2>> {
+    poly.points
+        .iter()
+        .map(|pt| {
+            let t = text(pt)?;
+            let pos = lightningcss::values::position::Position::parse_string(&t).map_err(|e| format!("polygon point `{t}`: {}", e.kind))?;
+            resolve_position(&pos, c)
+        })
+        .collect()
 }

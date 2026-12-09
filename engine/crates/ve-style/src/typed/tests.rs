@@ -103,12 +103,27 @@ fn transform_properties_are_typed() {
 }
 
 #[test]
+fn three_d_transforms_and_their_properties_are_typed() {
+    let (doc, map) = resolve("<style>#a{transform:perspective(500px) rotateY(30deg) translateZ(2em) scale3d(1,2,3) matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,4,5,6,1);perspective:800px;perspective-origin:left 25%;transform-style:preserve-3d;backface-visibility:hidden;font-size:10px}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert!(s.unsupported().is_empty(), "{:?}", s.unsupported());
+    assert_eq!(s.transform()[0], TransformOp::Perspective(500.0));
+    assert_eq!(s.transform()[1], TransformOp::Rotate3d { x: 0.0, y: 1.0, z: 0.0, angle: 30f32.to_radians() });
+    assert_eq!(s.transform()[2], TransformOp::Translate3d { x: LengthPercentage::ZERO, y: LengthPercentage::ZERO, z: 20.0 });
+    assert_eq!(s.transform()[3], TransformOp::Scale3d { x: 1.0, y: 2.0, z: 3.0 });
+    assert!(matches!(s.transform()[4], TransformOp::Matrix3d(m) if m[12..15] == [4.0, 5.0, 6.0]));
+    assert_eq!(s.perspective(), Some(800.0));
+    assert_eq!(s.perspective_origin(), Origin { x: LengthPercentage::ZERO, y: LengthPercentage::percent(25.0) });
+    assert_eq!((s.transform_style(), s.backface_visibility()), (TransformStyle::Preserve3d, BackfaceVisibility::Hidden));
+}
+
+#[test]
 fn unsupported_declarations_are_recorded_with_the_element() {
-    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:brightness(2);transform:rotateX(3deg);vertical-align:middle;display:flex}</style><body><div id=a class=k>");
+    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:brightness(2);rotate:1 0 0 3deg;vertical-align:middle;display:flex}</style><body><div id=a class=k>");
     let s = of(&doc, &map, "a");
     assert_eq!(s.display(), Display::Flex);
     let props: Vec<&str> = s.unsupported().iter().map(|u| u.property.as_str()).collect();
-    assert_eq!(props, vec!["zoom", "width", "filter", "transform", "vertical-align"]);
+    assert_eq!(props, vec!["zoom", "width", "filter", "rotate", "vertical-align"]);
     assert!(s.unsupported().iter().all(|u| u.element == "div#a.k" && !u.reason.is_empty()));
     let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     let sheet: Vec<&str> = engine.unsupported().iter().map(|u| u.property.as_str()).collect();
@@ -143,4 +158,11 @@ fn registry_names_are_unique_longhands() {
             assert!(PropertyId::from(l.name()).longhands().is_none(), "{} is a shorthand", l.name());
         }
     }
+}
+
+#[test]
+fn border_style_alone_is_medium_wide() {
+    let (doc, map) = resolve("<style>#a{border-style:solid}#b{}</style><body><div id=a></div><div id=b>");
+    assert_eq!(of(&doc, &map, "a").border_left_width(), 3.0);
+    assert_eq!(of(&doc, &map, "b").border_left_width(), 0.0);
 }

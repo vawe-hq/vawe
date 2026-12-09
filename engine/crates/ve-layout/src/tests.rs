@@ -199,7 +199,7 @@ fn empty_registry_and_missing_fonts_are_fine() {
 #[test]
 fn img_size_comes_from_the_file_then_attributes_and_css() {
     let svg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30'><rect width='60' height='30'/></svg>";
-    let html = format!("<style>body{{margin:0}}img{{display:block}}</style><body><img id=a src=\"{svg}\"><img id=b src=\"{svg}\" width=120><img id=c src=\"{svg}\" style=\"height:15px\"><img id=d src=missing.png><img id=e src=\"{svg}\" width=30 height=30 style=\"width:120px\">");
+    let html = format!("<style>body{{margin:0}}img{{display:block}}</style><body><img id=a src=\"{svg}\"><img id=b src=\"{svg}\" width=120><img id=c src=\"{svg}\" style=\"height:15px\"><img id=d src=missing.png><img id=e src=\"{svg}\" width=30 height=30 style=\"width:120px;height:auto\">");
     let doc = Document::parse(&html);
     let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     engine.set_viewport(1000.0, 600.0);
@@ -216,7 +216,7 @@ fn img_size_comes_from_the_file_then_attributes_and_css() {
     assert_eq!(size("b"), (120.0, 60.0));
     assert_eq!(size("c"), (30.0, 15.0));
     assert_eq!(size("d"), (0.0, 0.0));
-    assert_eq!(size("e"), (120.0, 30.0));
+    assert_eq!(size("e"), (120.0, 60.0));
 }
 
 #[test]
