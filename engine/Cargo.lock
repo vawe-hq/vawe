@@ -3486,6 +3486,7 @@ dependencies = [
  "lightningcss",
  "precomputed-hash",
  "selectors",
+ "static-self",
  "thiserror",
  "ve-dom",
 ]
