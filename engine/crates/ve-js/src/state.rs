@@ -26,6 +26,15 @@ struct SampleCache {
     by_node: HashMap<NodeId, BTreeMap<String, String>>,
 }
 
+/// What a page rendered into a WebGPU canvas: premultiplied RGBA8, and a number that changes with every frame.
+#[derive(Clone, Debug)]
+pub struct CanvasFrame {
+    pub width: u32,
+    pub height: u32,
+    pub version: u64,
+    pub rgba: std::sync::Arc<[u8]>,
+}
+
 pub struct PageState {
     pub document: Document,
     pub timeline: AnimationTimeline,
@@ -37,6 +46,7 @@ pub struct PageState {
     pub eval_result: Option<String>,
     /// The 2d canvases a script drew on, by the node id of their `<canvas>`.
     pub canvases: BTreeMap<u32, ve_canvas::Canvas>,
+    pub canvas_frames: BTreeMap<NodeId, CanvasFrame>,
     pub images: HashMap<String, Option<Arc<ve_canvas::Bitmap>>>,
     css_synced: Option<u64>,
     css_nodes: BTreeSet<NodeId>,
@@ -70,6 +80,7 @@ impl PageState {
             loaded_fonts: Vec::new(),
             eval_result: None,
             canvases: BTreeMap::new(),
+            canvas_frames: BTreeMap::new(),
             images: HashMap::new(),
             css_synced: None,
             css_nodes: BTreeSet::new(),

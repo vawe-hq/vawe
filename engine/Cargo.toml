@@ -24,6 +24,10 @@ ve-canvas = { path = "crates/ve-canvas" }
 
 deno_core = "=0.414.0"
 deno_error = "=0.7.1"
+deno_webgpu = "=0.228.0"
+deno_webidl = "=0.261.0"
+deno_web = "=0.292.0"
+deno_image = "=0.37.0"
 tokio = { version = "=1.54.1", default-features = false, features = ["rt", "time"] }
 html5ever = "=0.40.1"
 markup5ever_rcdom = "=0.40.1"

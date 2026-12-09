@@ -2,16 +2,50 @@
 
 use deno_core::{ModuleLoadOptions, ModuleLoadReferrer, ModuleLoadResponse, ModuleLoader, ModuleSource, ModuleSourceCode, ModuleSpecifier, ModuleType, ResolutionKind};
 use deno_error::JsErrorBox;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub struct FsLoader {
     root: PathBuf,
+    page_url: Option<ModuleSpecifier>,
+    imports: BTreeMap<String, String>,
 }
 
 impl FsLoader {
-    pub fn new(root: PathBuf) -> FsLoader {
-        FsLoader { root }
+    pub fn new(root: PathBuf, page_url: Option<ModuleSpecifier>, imports: BTreeMap<String, String>) -> FsLoader {
+        FsLoader { root, page_url, imports }
     }
+
+    /// The import map entry for a bare specifier: an exact key, else the longest key that ends in `/`.
+    fn mapped(&self, specifier: &str) -> Option<String> {
+        if let Some(target) = self.imports.get(specifier) {
+            return Some(target.clone());
+        }
+        self.imports.iter().filter(|(k, _)| k.ends_with('/') && specifier.starts_with(k.as_str())).max_by_key(|(k, _)| k.len()).map(|(k, v)| format!("{v}{}", &specifier[k.len()..]))
+    }
+
+    fn resolve_target(&self, target: &str) -> Result<ModuleSpecifier, JsErrorBox> {
+        if target.starts_with('/') && !target.starts_with("//") {
+            return Ok(root_url(&self.root, target));
+        }
+        if let Ok(url) = ModuleSpecifier::parse(target) {
+            return Ok(url);
+        }
+        let base = self.page_url.as_ref().ok_or_else(|| JsErrorBox::type_error(format!("import map target {target} has no page to resolve against")))?;
+        base.join(target).map_err(|e| JsErrorBox::type_error(format!("bad import map target {target}: {e}")))
+    }
+}
+
+/// The `imports` of every `<script type="importmap">` in the page, later maps winning.
+pub fn import_map(scripts: &[String]) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for text in scripts {
+        let Ok(value) = deno_core::serde_json::from_str::<deno_core::serde_json::Value>(text) else { continue };
+        if let Some(imports) = value.get("imports").and_then(|v| v.as_object()) {
+            out.extend(imports.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))));
+        }
+    }
+    out
 }
 
 pub fn root_url(root: &Path, absolute: &str) -> ModuleSpecifier {
@@ -21,6 +55,9 @@ pub fn root_url(root: &Path, absolute: &str) -> ModuleSpecifier {
 
 impl ModuleLoader for FsLoader {
     fn resolve(&self, specifier: &str, referrer: &str, _kind: ResolutionKind) -> Result<ModuleSpecifier, JsErrorBox> {
+        if let Some(target) = self.mapped(specifier) {
+            return self.resolve_target(&target);
+        }
         if specifier.starts_with('/') && !specifier.starts_with("//") {
             return Ok(root_url(&self.root, specifier));
         }
@@ -28,7 +65,7 @@ impl ModuleLoader for FsLoader {
             return Ok(url);
         }
         if !(specifier.starts_with("./") || specifier.starts_with("../")) {
-            return Err(JsErrorBox::type_error(format!("Failed to resolve module specifier \"{specifier}\": bare specifiers need an import map")));
+            return Err(JsErrorBox::type_error(format!("Failed to resolve module specifier \"{specifier}\": bare specifiers need an entry in the page's import map")));
         }
         let base = ModuleSpecifier::parse(referrer).map_err(|e| JsErrorBox::type_error(format!("bad referrer {referrer}: {e}")))?;
         base.join(specifier).map_err(|e| JsErrorBox::type_error(format!("cannot resolve {specifier} from {referrer}: {e}")))
