@@ -53,6 +53,16 @@ fn dom_and_style_basics() {
     assert_eq!(out["closest"], true);
 }
 
+#[test]
+fn meta_content_and_name_are_reflected() {
+    let mut p = open("meta", r#"<head><meta name="duration" content="5.5"><meta charset="utf-8"></head><body><script>
+        const m = document.querySelector('meta[name="duration"]');
+        window.out = [parseFloat(m.content), m.name, m instanceof HTMLMetaElement, document.querySelector('meta[charset]').charset];
+    </script></body>"#);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"[5.5,"duration",true,"utf-8"]"#);
+}
+
 // A thread holds one live isolate at a time: a page is dropped before the next one opens.
 fn samples(page: &Path, times: &[f64], options: PageOptions) -> Vec<Vec<ve_anim::AnimatedValue>> {
     let mut p = JsPage::open(page, options).unwrap();

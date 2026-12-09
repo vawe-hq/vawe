@@ -84,12 +84,14 @@ pub struct PageOptions {
     /// The measured length of an `auto` page, in seconds.
     pub duration: Option<f64>,
     pub host: Option<Box<dyn PageHost>>,
+    /// The query string `location.search` reports, with its `?`, or empty.
+    pub search: String,
     pub limits: Limits,
 }
 
 impl Default for PageOptions {
     fn default() -> Self {
-        PageOptions { width: 1920, height: 1080, root_dir: None, aspect: "16:9".into(), duration: None, host: None, limits: Limits::default() }
+        PageOptions { width: 1920, height: 1080, root_dir: None, aspect: "16:9".into(), duration: None, host: None, search: String::new(), limits: Limits::default() }
     }
 }
 
@@ -116,7 +118,8 @@ fn script_error(name: &str, e: impl std::fmt::Display) -> JsError {
     JsError::Script { name: name.to_string(), message: e.to_string() }
 }
 
-fn contract_root(page: &Path, given: Option<PathBuf>) -> PathBuf {
+/// The folder `/core/...` urls resolve against: `given`, else `$VAWE_ROOT`, else the page folder.
+pub fn contract_root(page: &Path, given: Option<PathBuf>) -> PathBuf {
     given.or_else(|| std::env::var_os("VAWE_ROOT").filter(|v| !v.is_empty()).map(PathBuf::from)).unwrap_or_else(|| page.parent().unwrap_or(Path::new("/")).to_path_buf())
 }
 
@@ -128,7 +131,7 @@ fn strip_exports(source: &str) -> String {
 impl JsPage {
     /// A page with an empty environment and no page scripts run: the shims only.
     pub fn new(document: Document) -> Result<JsPage, JsError> {
-        let env = PageEnv { base_dir: PathBuf::from("/"), root_dir: PathBuf::from("/"), page_url: "file:///page.html".into(), width: 1920, height: 1080 };
+        let env = PageEnv { base_dir: PathBuf::from("/"), root_dir: PathBuf::from("/"), page_url: "file:///page.html".into(), search: String::new(), width: 1920, height: 1080 };
         let host = Box::new(BasicHost::new(&env.base_dir, (1920.0, 1080.0)));
         JsPage::with_document(document, host, env, PageFacts { aspect: "16:9".into(), width: 1920, height: 1080, duration: None }, Limits::default())
     }
@@ -178,7 +181,7 @@ impl JsPage {
         let base_dir = page_path.parent().unwrap_or(Path::new("/")).to_path_buf();
         let root_dir = contract_root(page_path, options.root_dir.clone());
         let page_url = ModuleSpecifier::from_file_path(page_path).map(|u| u.to_string()).unwrap_or_else(|_| "file:///page.html".into());
-        let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, width: options.width, height: options.height };
+        let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, search: options.search.clone(), width: options.width, height: options.height };
         let host = options.host.unwrap_or_else(|| Box::new(BasicHost::new(&base_dir, (options.width as f64, options.height as f64))));
         let facts = PageFacts { aspect: options.aspect, width: options.width, height: options.height, duration: options.duration };
         let mut page = JsPage::with_document(Document::parse(html), host, env, facts, options.limits)?;

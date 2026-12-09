@@ -25,6 +25,8 @@ pub struct VerifyOpts {
     pub out: PathBuf,
     pub chrome: bool,
     pub timings: bool,
+    /// The vawe checkout that `/core/...` urls resolve against.
+    pub root: Option<PathBuf>,
 }
 
 #[derive(Default)]
@@ -52,8 +54,8 @@ struct Pass {
     timings: StageTotals,
 }
 
-fn render_pass(path: &Path, size: (u32, u32), times: &[f64], keep: bool) -> Result<Pass, CliError> {
-    let mut renderer = FrameRenderer::new(&PageSource::load(path)?, size)?;
+fn render_pass(path: &Path, root: Option<&Path>, size: (u32, u32), times: &[f64], keep: bool) -> Result<Pass, CliError> {
+    let mut renderer = FrameRenderer::new(&PageSource::load(path)?.with_root(root), size)?;
     let mut pass = Pass { hashes: Vec::new(), frames: Vec::new(), timings: StageTotals::default() };
     for t in times {
         let frame = renderer.frame_at(t * 1000.0)?;
@@ -76,17 +78,17 @@ struct Renders {
     sliced: Vec<u64>,
 }
 
-fn render_all(path: &Path, size: (u32, u32), times: &[f64]) -> Result<Renders, CliError> {
+fn render_all(path: &Path, root: Option<&Path>, size: (u32, u32), times: &[f64]) -> Result<Renders, CliError> {
     let slices = worker_slices(times);
     let panicked = || CliError::new(ExitCode::Engine, "a render thread panicked", "run again; if it repeats, report it with the page");
     std::thread::scope(|s| {
-        let a = s.spawn(|| render_pass(path, size, times, true));
-        let b = s.spawn(|| render_pass(path, size, times, false));
+        let a = s.spawn(|| render_pass(path, root, size, times, true));
+        let b = s.spawn(|| render_pass(path, root, size, times, false));
         let workers: Vec<_> = slices
             .iter()
             .map(|idx| {
                 let own: Vec<f64> = idx.iter().map(|i| times[*i]).collect();
-                s.spawn(move || render_pass(path, size, &own, false))
+                s.spawn(move || render_pass(path, root, size, &own, false))
             })
             .collect();
         let first = a.join().map_err(|_| panicked())??;
@@ -124,7 +126,7 @@ pub fn parse_times(list: &str) -> Result<Vec<f64>, CliError> {
 pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRefs) -> PageResult {
     let mut r = PageResult { label: label.to_string(), ..PageResult::default() };
     let source = match PageSource::load(path) {
-        Ok(s) => s,
+        Ok(s) => s.with_root(opts.root.as_deref()),
         Err(e) => {
             r.problems.push(format!("cannot load the page: {}", e.error));
             return r;
@@ -146,7 +148,7 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
         },
     };
     r.frames = times.len();
-    let renders = match render_all(path, opts.size, &times) {
+    let renders = match render_all(path, opts.root.as_deref(), opts.size, &times) {
         Ok(x) => x,
         Err(e) => {
             r.problems.push(format!("render failed: {}", e.error));
@@ -350,7 +352,7 @@ mod tests {
     }
 
     fn opts(dir: &Path, chrome: bool) -> VerifyOpts {
-        VerifyOpts { size: (16, 16), at: None, min_ssim: 0.98, out: dir.join("out"), chrome, timings: true }
+        VerifyOpts { size: (16, 16), at: None, min_ssim: 0.98, out: dir.join("out"), chrome, timings: true, root: None }
     }
 
     fn refs(dir: &Path) -> ChromeRefs {

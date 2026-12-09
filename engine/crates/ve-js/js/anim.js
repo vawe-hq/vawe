@@ -279,6 +279,7 @@
   // ---- window ----
   const info = JSON.parse(ops.op_ve_page_info());
   const url = new URL(info.url);
+  url.search = info.search;
   hide('location', Object.assign(url, { assign() {}, replace() {}, reload() {} }));
   hide('innerWidth', info.width);
   hide('innerHeight', info.height);

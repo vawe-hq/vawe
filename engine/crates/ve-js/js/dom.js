@@ -459,12 +459,15 @@
     set text(v) { this.textContent = v; }
   }
   class HTMLLinkElement extends HTMLElement {}
+  class HTMLMetaElement extends HTMLElement {}
   class HTMLAnchorElement extends HTMLElement {}
   class HTMLInputElement extends HTMLElement {
     get value() { return this.getAttribute('value') ?? ''; }
     set value(v) { this.setAttribute('value', v); }
   }
   for (const p of ['href', 'rel', 'type', 'media']) reflect(HTMLLinkElement.prototype, p);
+  for (const p of ['name', 'content', 'charset']) reflect(HTMLMetaElement.prototype, p);
+  reflect(HTMLMetaElement.prototype, 'httpEquiv', 'http-equiv');
   for (const p of ['href', 'target', 'download']) reflect(HTMLAnchorElement.prototype, p);
   for (const p of ['type', 'name', 'placeholder']) reflect(HTMLInputElement.prototype, p);
   reflect(HTMLScriptElement.prototype, 'type');
@@ -474,7 +477,7 @@
   reflectBool(HTMLMediaElement.prototype, 'controls');
   reflect(HTMLMediaElement.prototype, 'preload');
   reflectNum(HTMLVideoElement.prototype, 'tabIndexDefault', 'tabindex', 0);
-  Object.assign(CLASS_BY_TAG, { img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, a: HTMLAnchorElement, input: HTMLInputElement });
+  Object.assign(CLASS_BY_TAG, { img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, meta: HTMLMetaElement, a: HTMLAnchorElement, input: HTMLInputElement });
 
   // ---- document ----
   class Document extends Node {
@@ -529,8 +532,8 @@
 
   class Range {
     constructor() { this._n = null; }
-    selectNodeContents(n) { this._n = n; }
-    selectNode(n) { this._n = n; }
+    selectNodeContents(n) { this._n = n; this._contents = true; }
+    selectNode(n) { this._n = n; this._contents = false; }
     setStart(n) { this._n = this._n || n; }
     setEnd(n) { this._n = this._n || n; }
     setStartBefore(n) { this._n = n; }
@@ -539,7 +542,21 @@
     detach() {}
     get collapsed() { return !this._n; }
     get commonAncestorContainer() { return this._n; }
-    getBoundingClientRect() { const n = this._n; const e = n && n._kind === 1 ? n : n && n.parentElement; return e ? e.getBoundingClientRect() : new DOMRect(); }
+    getBoundingClientRect() {
+      const n = this._n;
+      if (n && (n._kind === 3 || this._contents)) {
+        const boxes = [];
+        const walk = (t) => { if (t._kind === 3) boxes.push(ops.op_ve_rect(t._id)); else for (const c of t.childNodes) walk(c); };
+        walk(n);
+        const drawn = boxes.filter(([, , w, h]) => w > 0 || h > 0);
+        if (drawn.length) {
+          const left = Math.min(...drawn.map((b) => b[0])), top = Math.min(...drawn.map((b) => b[1]));
+          return new DOMRect(left, top, Math.max(...drawn.map((b) => b[0] + b[2])) - left, Math.max(...drawn.map((b) => b[1] + b[3])) - top);
+        }
+      }
+      const e = n && n._kind === 1 ? n : n && n.parentElement;
+      return e ? e.getBoundingClientRect() : new DOMRect();
+    }
     getClientRects() { const r = this.getBoundingClientRect(); return r.width || r.height ? [r] : []; }
     toString() { return this._n ? this._n.textContent : ''; }
   }
@@ -559,7 +576,7 @@
   const classes = {
     EventTarget, Event, CustomEvent, UIEvent, MouseEvent, KeyboardEvent, ErrorEvent, Node, NodeList, HTMLCollection, CharacterData, Text, Comment, DocumentFragment, Element,
     HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
-    HTMLStyleElement, HTMLScriptElement, HTMLLinkElement, HTMLAnchorElement, HTMLInputElement, HTMLDivElement: HTMLElement, HTMLSpanElement: HTMLElement,
+    HTMLStyleElement, HTMLScriptElement, HTMLLinkElement, HTMLMetaElement, HTMLAnchorElement, HTMLInputElement, HTMLDivElement: HTMLElement, HTMLSpanElement: HTMLElement,
     Document, HTMLDocument, Range, DOMRect, DOMRectReadOnly, CSSStyleDeclaration, DOMTokenList,
     MutationObserver: Observer, ResizeObserver: Observer, IntersectionObserver: Observer, PerformanceObserver: Observer,
   };

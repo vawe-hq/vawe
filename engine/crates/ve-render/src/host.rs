@@ -11,7 +11,7 @@ use ve_anim::{AnimValue, AnimatedValue, KeyframeInput};
 use ve_dom::{Document, NodeId};
 use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
 use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
-use ve_paint::{DisplayList, RasterImage, build_display_list_with_images, css::value_text};
+use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files, css::value_text};
 use ve_style::{StyleEngine, StyleMap};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -44,6 +44,7 @@ pub struct Shared {
     layout: TaffyLayout,
     lines: LineShaper,
     viewport: (u32, u32),
+    files: Arc<ImageCache>,
     styles: Option<(u64, Rc<StyleMap>)>,
     trees: Vec<(String, Rc<LayoutTree>)>,
     pub timings: Timings,
@@ -52,8 +53,10 @@ pub struct Shared {
 pub type SharedRef = Rc<RefCell<Shared>>;
 
 impl Shared {
-    pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32)) -> SharedRef {
-        Rc::new(RefCell::new(Shared { style, fonts, layout: TaffyLayout::new(), lines: LineShaper::new(), viewport, styles: None, trees: Vec::new(), timings: Timings::default() }))
+    pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32), files: Arc<ImageCache>) -> SharedRef {
+        let mut layout = TaffyLayout::new();
+        layout.set_images(files.clone());
+        Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, files, styles: None, trees: Vec::new(), timings: Timings::default() }))
     }
 
     fn base_styles(&mut self, doc: &Document) -> Rc<StyleMap> {
@@ -123,7 +126,7 @@ impl Shared {
         }
         let tree = self.layout_for(doc, styles, &signature)?;
         let t = Instant::now();
-        let list = build_display_list_with_images(doc, &tree, styles, self.viewport.0, self.viewport.1, images);
+        let list = build_display_list_with_files(doc, &tree, styles, self.viewport.0, self.viewport.1, images, self.files.clone());
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }
@@ -157,6 +160,7 @@ impl PageHost for EngineHost {
             for (p, v) in cs.iter() {
                 map.insert(p.name().to_string(), value_text(v));
             }
+            crate::computed::chrome_style(&mut map, cs.font_size());
         }
         Rc::new(map)
     }

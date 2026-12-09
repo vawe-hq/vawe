@@ -71,6 +71,7 @@ fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>
 fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
     let root = repo_root(&page.base_dir).unwrap_or_else(|| page.base_dir.clone());
     let doc = &page.doc;
+    let root = page.contract_root();
     let (mut out, mut problems, mut seen) = (Vec::new(), Vec::new(), Vec::new());
     for n in doc.descendants(doc.root()) {
         if doc.tag(n) != Some("script") {
@@ -136,6 +137,7 @@ pub fn check_source(page: &PageSource) -> CheckReport {
     }
     let (sources, problems) = script_sources(page);
     report.page_problems = problems;
+    report.page_problems.extend(page.core_problem());
     let scripts = sources.join("\n");
     if scripts.trim().is_empty() && !has_content(page) {
         report.page_problems.push("the page has nothing to draw: no content element, text or script".into());
@@ -154,12 +156,12 @@ pub fn check_source(page: &PageSource) -> CheckReport {
     report
 }
 
-pub fn check_page(path: &Path) -> Result<CheckReport, CliError> {
-    Ok(check_source(&PageSource::load(path)?))
+pub fn check_page(path: &Path, root: Option<&Path>) -> Result<CheckReport, CliError> {
+    Ok(check_source(&PageSource::load(path)?.with_root(root)))
 }
 
-pub fn run_check(path: &Path) -> Result<(), CliError> {
-    let report = check_page(path)?;
+pub fn run_check(path: &Path, root: Option<&Path>) -> Result<(), CliError> {
+    let report = check_page(path, root)?;
     for n in &report.notes {
         println!("note: {n}");
     }
@@ -214,6 +216,12 @@ mod tests {
     #[test]
     fn clean_page_is_clean() {
         assert!(check_source(&page("<style>body{background:#000;opacity:.5}</style><script>document.querySelector('a')</script>")).is_clean());
+    }
+
+    #[test]
+    fn get_computed_style_passes_the_check() {
+        let r = check_source(&page("<div>x</div><script>parseFloat(getComputedStyle(root).getPropertyValue('--beat-1'))</script>"));
+        assert!(r.unsupported_dom.is_empty(), "{:?}", r.unsupported_dom);
     }
 
     fn page_in(dir: &Path, html: &str) -> PageSource {

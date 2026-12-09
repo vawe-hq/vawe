@@ -1,3 +1,5 @@
 target/
 out/
 *.mp4
+tests/css/out/
+tests/css/diffs/
