@@ -525,68 +525,6 @@ pub fn rect_corners(r: Rect) -> [(f32, f32); 4] {
     [(r.x, r.y), (r.x + r.w, r.y), (r.x + r.w, r.y + r.h), (r.x, r.y + r.h)]
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const CX: LenCtx = LenCtx { percent_base: 100.0, font_size: 16.0, vw: 1920.0, vh: 1080.0 };
-
-    #[test]
-    fn colors() {
-        assert_eq!(parse_color("#f00"), Some(Rgba::new(255, 0, 0, 255)));
-        assert_eq!(parse_color("rgba(10, 20, 30, 0.5)"), Some(Rgba::new(10, 20, 30, 128)));
-        assert_eq!(parse_color("rgb(10 20 30 / 50%)"), Some(Rgba::new(10, 20, 30, 128)));
-        assert_eq!(parse_color("hsl(120, 100%, 50%)"), Some(Rgba::new(0, 255, 0, 255)));
-        assert_eq!(parse_color("currentcolor"), None);
-    }
-
-    #[test]
-    fn top_level_split_keeps_functions() {
-        assert_eq!(split_top("rgba(1,2,3,1) 0%, red", ','), vec!["rgba(1,2,3,1) 0%", "red"]);
-        assert_eq!(split_ws("1px solid rgba(1, 2, 3, 1)"), vec!["1px", "solid", "rgba(1, 2, 3, 1)"]);
-    }
-
-    #[test]
-    fn transform_composes_left_to_right() {
-        let m = parse_transform("translate(10px, 20px) scale(2)", 100.0, 100.0, &CX);
-        assert_eq!(m.0, [2.0, 0.0, 0.0, 2.0, 10.0, 20.0]);
-        let m = parse_transform("translate(50%, 0)", 200.0, 100.0, &CX);
-        assert_eq!(m.0[4], 100.0);
-    }
-
-    #[test]
-    fn origin_keywords() {
-        assert_eq!(parse_origin("left top", 100.0, 50.0, &CX), (0.0, 0.0));
-        assert_eq!(parse_origin("top left", 100.0, 50.0, &CX), (0.0, 0.0));
-        assert_eq!(parse_origin("50% 100%", 100.0, 50.0, &CX), (50.0, 50.0));
-    }
-
-    #[test]
-    fn radii_clamp_and_expand() {
-        let r = parse_radii("10px 20px", 100.0, 100.0, &CX);
-        assert_eq!((r.top_left, r.top_right, r.bottom_right, r.bottom_left), (10.0, 20.0, 10.0, 20.0));
-        let r = parse_radii("100px", 100.0, 40.0, &CX);
-        assert_eq!(r.top_left, 20.0);
-    }
-
-    #[test]
-    fn stops_fill_missing_positions() {
-        let s = parse_stops(&["red", "blue", "lime"], 100.0, Rgba::BLACK, &CX);
-        assert_eq!(s.iter().map(|g| g.offset).collect::<Vec<_>>(), vec![0.0, 0.5, 1.0]);
-    }
-
-    #[test]
-    fn shadows_and_filters() {
-        let s = parse_shadows("0 10px 30px rgba(0,0,0,0.5), inset 0 0 4px 2px red", Rgba::BLACK, &CX);
-        assert_eq!(s.len(), 2);
-        assert_eq!((s[0].dy, s[0].blur), (10.0, 30.0));
-        assert!(s[1].inset);
-        assert_eq!(s[1].spread, 2.0);
-        let f = parse_filters("blur(8px) drop-shadow(2px 3px 4px red)", Rgba::BLACK, &CX);
-        assert_eq!(f.len(), 2);
-    }
-}
-
 fn pt(x: f32, y: f32) -> (f32, f32) {
     (x, y)
 }
@@ -774,5 +712,67 @@ pub fn parse_clip_path(s: &str, rect: Rect, cx: &LenCtx) -> Option<crate::Clip> 
             Some(crate::Clip::Path(d))
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CX: LenCtx = LenCtx { percent_base: 100.0, font_size: 16.0, vw: 1920.0, vh: 1080.0 };
+
+    #[test]
+    fn colors() {
+        assert_eq!(parse_color("#f00"), Some(Rgba::new(255, 0, 0, 255)));
+        assert_eq!(parse_color("rgba(10, 20, 30, 0.5)"), Some(Rgba::new(10, 20, 30, 128)));
+        assert_eq!(parse_color("rgb(10 20 30 / 50%)"), Some(Rgba::new(10, 20, 30, 128)));
+        assert_eq!(parse_color("hsl(120, 100%, 50%)"), Some(Rgba::new(0, 255, 0, 255)));
+        assert_eq!(parse_color("currentcolor"), None);
+    }
+
+    #[test]
+    fn top_level_split_keeps_functions() {
+        assert_eq!(split_top("rgba(1,2,3,1) 0%, red", ','), vec!["rgba(1,2,3,1) 0%", "red"]);
+        assert_eq!(split_ws("1px solid rgba(1, 2, 3, 1)"), vec!["1px", "solid", "rgba(1, 2, 3, 1)"]);
+    }
+
+    #[test]
+    fn transform_composes_left_to_right() {
+        let m = parse_transform("translate(10px, 20px) scale(2)", 100.0, 100.0, &CX);
+        assert_eq!(m.0, [2.0, 0.0, 0.0, 2.0, 10.0, 20.0]);
+        let m = parse_transform("translate(50%, 0)", 200.0, 100.0, &CX);
+        assert_eq!(m.0[4], 100.0);
+    }
+
+    #[test]
+    fn origin_keywords() {
+        assert_eq!(parse_origin("left top", 100.0, 50.0, &CX), (0.0, 0.0));
+        assert_eq!(parse_origin("top left", 100.0, 50.0, &CX), (0.0, 0.0));
+        assert_eq!(parse_origin("50% 100%", 100.0, 50.0, &CX), (50.0, 50.0));
+    }
+
+    #[test]
+    fn radii_clamp_and_expand() {
+        let r = parse_radii("10px 20px", 100.0, 100.0, &CX);
+        assert_eq!((r.top_left, r.top_right, r.bottom_right, r.bottom_left), (10.0, 20.0, 10.0, 20.0));
+        let r = parse_radii("100px", 100.0, 40.0, &CX);
+        assert_eq!(r.top_left, 20.0);
+    }
+
+    #[test]
+    fn stops_fill_missing_positions() {
+        let s = parse_stops(&["red", "blue", "lime"], 100.0, Rgba::BLACK, &CX);
+        assert_eq!(s.iter().map(|g| g.offset).collect::<Vec<_>>(), vec![0.0, 0.5, 1.0]);
+    }
+
+    #[test]
+    fn shadows_and_filters() {
+        let s = parse_shadows("0 10px 30px rgba(0,0,0,0.5), inset 0 0 4px 2px red", Rgba::BLACK, &CX);
+        assert_eq!(s.len(), 2);
+        assert_eq!((s[0].dy, s[0].blur), (10.0, 30.0));
+        assert!(s[1].inset);
+        assert_eq!(s[1].spread, 2.0);
+        let f = parse_filters("blur(8px) drop-shadow(2px 3px 4px red)", Rgba::BLACK, &CX);
+        assert_eq!(f.len(), 2);
     }
 }
