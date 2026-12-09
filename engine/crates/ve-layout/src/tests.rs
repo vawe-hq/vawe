@@ -390,12 +390,30 @@ fn runs_of(doc: &Document, tree: &LayoutTree, id: &str) -> Vec<crate::GlyphRun> 
 
 #[test]
 fn generic_families_get_the_line_boxes_chrome_gives_helvetica_times_and_menlo_on_macos() {
-    // Line height and first baseline measured in Chrome frames: sans-serif 90px, monospace 50px, serif 64px.
-    let (doc, tree) = lay("<style>body{margin:0} p{margin:0;position:absolute;top:0;left:0}</style><p id=s style='font:90px sans-serif'>H<br>H</p><p id=m style='font:50px monospace'>H<br>H</p><p id=t style='font:64px serif'>H<br>H</p>");
-    for (id, line, baseline) in [("s", 104.0, 83.0), ("m", 58.0, 46.0), ("t", 74.0, 58.0)] {
+    // Line height and first baseline measured in Chrome frames. At 16px sans-serif and 17px serif an ascent of 1.15 em rounded once is 1px off.
+    let (doc, tree) = lay("<style>body{margin:0} p{margin:0;position:absolute;top:0;left:0}</style><p id=s style='font:90px sans-serif'>H<br>H</p><p id=m style='font:50px monospace'>H<br>H</p><p id=t style='font:64px serif'>H<br>H</p><p id=s16 style='font:16px sans-serif'>H<br>H</p><p id=t17 style='font:17px serif'>H<br>H</p>");
+    for (id, line, baseline) in [("s", 104.0, 83.0), ("m", 58.0, 46.0), ("t", 74.0, 58.0), ("s16", 18.0, 14.0), ("t17", 20.0, 16.0)] {
         assert_eq!(rect(&doc, &tree, id).h, 2.0 * line, "#{id}");
         assert_eq!(runs_of(&doc, &tree, id)[0].glyphs[0].y, baseline, "#{id}");
     }
+}
+
+#[test]
+fn a_line_height_is_a_whole_number_of_64ths_of_a_pixel_as_in_blink() {
+    // Chrome frame: 45px sans-serif at line-height 1.3 puts the baselines at 45 and 104. In f32, 1.3 * 45 is just under 58.5.
+    let (doc, tree) = lay("<style>body{margin:0} p{margin:0;position:absolute;top:0;left:0}</style><p id=a style='font:45px/1.3 sans-serif'>H<br>H</p>");
+    let ys: Vec<f32> = runs_of(&doc, &tree, "a").iter().map(|r| r.glyphs[0].y).collect();
+    assert_eq!(ys, [45.0, 104.0]);
+}
+
+#[test]
+fn the_family_name_is_the_only_name_left() {
+    let sfnt = crate::fonts::with_family_name(crate::fonts::to_sfnt(crate::fonts::BUNDLED[0].data.to_vec()).unwrap(), "Helvetica").unwrap();
+    let font = skrifa::FontRef::new(&sfnt).unwrap();
+    let family: Vec<String> = skrifa::MetadataProvider::localized_strings(&font, skrifa::string::StringId::FAMILY_NAME).map(|s| s.to_string()).collect();
+    assert_eq!(family, ["Helvetica"]);
+    assert_eq!(skrifa::MetadataProvider::localized_strings(&font, skrifa::string::StringId::FULL_NAME).count(), 0);
+    assert!(crate::fonts::with_family_name(vec![0; 12], "Helvetica").is_none());
 }
 
 #[test]

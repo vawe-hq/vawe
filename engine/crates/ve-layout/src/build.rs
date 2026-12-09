@@ -167,10 +167,12 @@ impl TextStyle {
     }
 
     fn line_height(&self) -> LineHeight {
+        // Blink keeps a line height as a LayoutUnit, a whole number of 1/64 px, rounded to nearest.
+        let layout_unit = |px: f32| (px * 64.0).round() / 64.0;
         match self.line_height {
             LineHeightSpec::Normal => LineHeight::MetricsRelative(1.0),
-            LineHeightSpec::Number(n) => LineHeight::FontSizeRelative(n),
-            LineHeightSpec::Px(v) => LineHeight::Absolute(v),
+            LineHeightSpec::Number(n) => LineHeight::Absolute(layout_unit(n * self.size)),
+            LineHeightSpec::Px(v) => LineHeight::Absolute(layout_unit(v)),
         }
     }
 }

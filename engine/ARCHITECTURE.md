@@ -91,6 +91,7 @@ Checked on crates.io and docs.rs on 2026-12-09. Pins are exact in the root `Carg
 | lightningcss | 1.0.0-alpha.72 | typed property parse, no default features |
 | taffy | 0.16.1 | block, flex, grid |
 | parley, fontique | 0.14.0 | text layout and font fallback; both need peniko 0.6 |
+| parley_engine | 0.14.0, vendored in `vendor/parley_engine` | one change, `blink_mac_ascent` in `src/shape/shaped_text.rs`: a font named Times, Helvetica or Courier gets Blink's macOS ascent (rounded ascent plus 15% of rounded ascent + descent, `FontMetrics::AscentDescentWithHacks`). The bundled sans and serif faces carry those names (`ve-layout/src/fonts.rs`). Drop the vendor copy when parley takes a metrics hook |
 | skrifa | 0.50.0 | the exact version vello 0.12.1 asks for |
 | vello | 0.12.1 | requires wgpu ^30, peniko ^0.6.1, skrifa ^0.50 |
 | wgpu | 30.0.2 | NOT 31: vello 0.12.1 asks for ^30.0.0 |

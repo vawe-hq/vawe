@@ -5,39 +5,60 @@ use ve_style::FontFaceRule;
 
 use crate::{FontFace, FontRegistry};
 
-/// A pinned face of a generic family and the line metrics, in em, that Chrome on macOS gives the font it stands in for.
+/// A pinned face of a generic family, with the name and the line metrics, in em, of the font it stands in for in Chrome on macOS.
 pub struct Bundled {
     pub family: &'static str,
     pub data: &'static [u8],
+    pub stands_in_for: &'static str,
     pub ascent: f32,
     pub descent: f32,
 }
 
 // Chrome on macOS draws sans-serif, serif and monospace in Helvetica, Times and Menlo. Their hhea
-// ascent and descent are 1577/471, 1536/512 and 1901/483 per 2048 em, and Blink adds 15% of
-// ascent + descent to the ascent of Helvetica, Times and Courier (simple_font_data.cc).
+// ascent and descent are 1577/471, 1536/512 and 1901/483 per 2048 em. The vendored parley_engine
+// adds Blink's per-size ascent adjustment to a face whose `name` table says Helvetica or Times.
 // Liberation Sans has the advance widths of Helvetica, Liberation Serif those of Times; Menlo is drawn from DejaVu Sans Mono.
-const HELVETICA: (f32, f32) = ((1577.0 + 0.15 * 2048.0) / 2048.0, 471.0 / 2048.0);
-const TIMES: (f32, f32) = ((1536.0 + 0.15 * 2048.0) / 2048.0, 512.0 / 2048.0);
-const MENLO: (f32, f32) = (1901.0 / 2048.0, 483.0 / 2048.0);
+const HELVETICA: (&str, f32, f32) = ("Helvetica", 1577.0 / 2048.0, 471.0 / 2048.0);
+const TIMES: (&str, f32, f32) = ("Times", 1536.0 / 2048.0, 512.0 / 2048.0);
+const MENLO: (&str, f32, f32) = ("Menlo", 1901.0 / 2048.0, 483.0 / 2048.0);
 
 pub const BUNDLED: [Bundled; 8] = [
-    Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Regular.woff"), ascent: HELVETICA.0, descent: HELVETICA.1 },
-    Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Bold.woff"), ascent: HELVETICA.0, descent: HELVETICA.1 },
-    Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Regular.woff"), ascent: TIMES.0, descent: TIMES.1 },
-    Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Bold.woff"), ascent: TIMES.0, descent: TIMES.1 },
-    Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Italic.woff"), ascent: TIMES.0, descent: TIMES.1 },
-    Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-BoldItalic.woff"), ascent: TIMES.0, descent: TIMES.1 },
-    Bundled { family: "VE Mono", data: include_bytes!("../fonts/DejaVuSansMono.woff"), ascent: MENLO.0, descent: MENLO.1 },
-    Bundled { family: "VE Mono", data: include_bytes!("../fonts/DejaVuSansMono-Bold.woff"), ascent: MENLO.0, descent: MENLO.1 },
+    Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Regular.woff"), stands_in_for: HELVETICA.0, ascent: HELVETICA.1, descent: HELVETICA.2 },
+    Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Bold.woff"), stands_in_for: HELVETICA.0, ascent: HELVETICA.1, descent: HELVETICA.2 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Regular.woff"), stands_in_for: TIMES.0, ascent: TIMES.1, descent: TIMES.2 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Bold.woff"), stands_in_for: TIMES.0, ascent: TIMES.1, descent: TIMES.2 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Italic.woff"), stands_in_for: TIMES.0, ascent: TIMES.1, descent: TIMES.2 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-BoldItalic.woff"), stands_in_for: TIMES.0, ascent: TIMES.1, descent: TIMES.2 },
+    Bundled { family: "VE Mono", data: include_bytes!("../fonts/DejaVuSansMono.woff"), stands_in_for: MENLO.0, ascent: MENLO.1, descent: MENLO.2 },
+    Bundled { family: "VE Mono", data: include_bytes!("../fonts/DejaVuSansMono-Bold.woff"), stands_in_for: MENLO.0, ascent: MENLO.1, descent: MENLO.2 },
 ];
 
 impl Bundled {
-    /// The face as `sfnt`, its line metrics replaced by the stand-in's.
+    /// The face as `sfnt`, its family name and line metrics replaced by those of the font it stands in for.
     pub fn sfnt(&self) -> Vec<u8> {
         let data = to_sfnt(self.data.to_vec()).expect("bundled font decodes");
-        with_line_metrics(data, self.ascent, self.descent).expect("bundled font has head, hhea and OS/2")
+        let data = with_line_metrics(data, self.ascent, self.descent).expect("bundled font has head, hhea and OS/2");
+        with_family_name(data, self.stands_in_for).expect("bundled font has a name table")
     }
+}
+
+/// Replaces the `name` table of an `sfnt` with one that holds only the family name; `None` when the font has no `name` table.
+pub fn with_family_name(mut sfnt: Vec<u8>, family: &str) -> Option<Vec<u8>> {
+    let n = u16::from_be_bytes(sfnt.get(4..6)?.try_into().ok()?) as usize;
+    let rec = (0..n).map(|i| 12 + i * 16).find(|&r| sfnt.get(r..r + 4) == Some(b"name"))?;
+    let text: Vec<u8> = family.encode_utf16().flat_map(u16::to_be_bytes).collect();
+    let mut table = Vec::new();
+    // format 0, one record, strings after the 6 byte header and the 12 byte record
+    for v in [0u16, 1, 18, 3, 1, 0x0409, 1, text.len() as u16, 0] {
+        table.extend_from_slice(&v.to_be_bytes());
+    }
+    table.extend_from_slice(&text);
+    sfnt.resize(sfnt.len().next_multiple_of(4), 0);
+    let at = sfnt.len() as u32;
+    sfnt.extend_from_slice(&table);
+    sfnt[rec + 8..rec + 12].copy_from_slice(&at.to_be_bytes());
+    sfnt[rec + 12..rec + 16].copy_from_slice(&(table.len() as u32).to_be_bytes());
+    Some(sfnt)
 }
 
 /// Sets the hhea and OS/2 ascent and descent of an `sfnt` and zeroes its line gap; `None` when a table is missing or short.
