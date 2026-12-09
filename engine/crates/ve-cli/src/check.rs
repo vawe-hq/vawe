@@ -101,10 +101,12 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
 fn has_content(page: &PageSource) -> bool {
     const NO_CONTENT: [&str; 11] = ["html", "head", "body", "script", "style", "meta", "link", "title", "template", "noscript", "base"];
     let doc = &page.doc;
-    doc.descendants(doc.root()).into_iter().any(|n| match doc.tag(n) {
-        Some(tag) => !NO_CONTENT.contains(&tag),
-        None => doc.parent(n).and_then(|p| doc.tag(p)) == Some("body") && !doc.text_content(n).trim().is_empty(),
-    })
+    let styled = page.styles.sheets.iter().any(|css| !css.trim().is_empty());
+    styled
+        || doc.descendants(doc.root()).into_iter().any(|n| match doc.tag(n) {
+            Some(tag) => !NO_CONTENT.contains(&tag),
+            None => doc.parent(n).and_then(|p| doc.tag(p)) == Some("body") && !doc.text_content(n).trim().is_empty(),
+        })
 }
 
 pub fn check_source(page: &PageSource) -> CheckReport {
@@ -237,7 +239,7 @@ mod tests {
     #[test]
     fn an_empty_page_is_not_clean() {
         assert!(!check_source(&page("")).is_clean());
-        assert!(!check_source(&page("<style>body{background:#000}</style><body></body>")).is_clean());
+        assert!(check_source(&page("<style>body{background:#000}</style><body></body>")).is_clean(), "a styled page is a page");
         assert!(check_source(&page("<body>hello</body>")).is_clean());
         assert!(check_source(&page("<script>document.body.append('x')</script>")).is_clean());
     }

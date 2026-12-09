@@ -133,7 +133,7 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
     let report = check_source(&source);
     r.check_ok = report.is_clean();
     if !r.check_ok {
-        r.problems.push(format!("check: css [{}] dom [{}]", report.unsupported_css.join(", "), report.unsupported_dom.join(", ")));
+        r.problems.push(format!("check: css [{}] dom [{}] page [{}]", report.unsupported_css.join(", "), report.unsupported_dom.join(", "), report.page_problems.join("; ")));
     }
     let times = match &opts.at {
         Some(t) => t.clone(),
