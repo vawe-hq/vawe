@@ -208,11 +208,12 @@ pub fn run_bench(path: &Path, frames: u64, size: (u32, u32)) -> Result<(), CliEr
         sum.layout += t.layout;
         sum.paint += t.paint;
         sum.gpu += t.gpu;
+        sum.readback += t.readback;
     }
     let per = |d: std::time::Duration| d.as_secs_f64() * 1000.0 / frames.max(1) as f64;
     let ms = start.elapsed().as_secs_f64() * 1000.0 / frames.max(1) as f64;
     println!("bench: {frames} frames at {}x{}: {ms:.3} ms per frame", size.0, size.1);
-    println!("split ms per frame: js seek {:.3}, style {:.3}, layout {:.3}, paint {:.3}, gpu+readback {:.3}", per(sum.js), per(sum.style), per(sum.layout), per(sum.paint), per(sum.gpu));
+    println!("split ms per frame: js seek {:.3}, style {:.3}, layout {:.3}, paint {:.3}, draw {:.3}, readback {:.3}", per(sum.js), per(sum.style), per(sum.layout), per(sum.paint), per(sum.gpu), per(sum.readback));
     Ok(())
 }
 

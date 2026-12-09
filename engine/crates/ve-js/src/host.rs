@@ -31,6 +31,10 @@ pub trait PageHost {
     fn matches(&mut self, doc: &Document, node: NodeId, selector: &str) -> Result<bool, String>;
     /// Computed (not animated) values by property name; custom properties included.
     fn computed_style(&mut self, doc: &Document, node: NodeId) -> Rc<BTreeMap<String, String>>;
+    /// One computed value; hosts override it to skip building the whole map.
+    fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
+        self.computed_style(doc, node).get(name).cloned()
+    }
     /// Every `@keyframes` rule of the document's style sheets.
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)>;
     fn font_faces(&mut self, doc: &Document) -> Vec<FontFaceDecl>;

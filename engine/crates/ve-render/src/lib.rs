@@ -5,6 +5,7 @@ mod host;
 
 use std::collections::HashSet;
 use std::path::Path;
+use std::rc::Rc;
 use std::time::Instant;
 
 use ve_comp::CompError;
@@ -94,7 +95,11 @@ pub struct PageRenderer {
     out: Frame,
     pub missing_fonts: Vec<String>,
     pub timings: Timings,
+    /// The lists of the last few seeks, newest last: motion blur asks for the same `t` again as the next frame's start.
+    recent: Vec<(u64, Rc<DisplayList>, Rc<ve_layout::LayoutTree>)>,
 }
+
+const RECENT_LISTS: usize = 4;
 
 impl PageRenderer {
     /// Run on the thread that renders: the V8 isolate inside cannot move between threads.
@@ -124,6 +129,7 @@ impl PageRenderer {
             out: Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() },
             missing_fonts,
             timings: Timings::default(),
+            recent: Vec::new(),
         })
     }
 
@@ -135,27 +141,25 @@ impl PageRenderer {
         self.size
     }
 
-    fn list_at(&mut self, t_ms: f64) -> Result<(DisplayList, std::rc::Rc<ve_layout::LayoutTree>), RenderError> {
+    fn list_at(&mut self, t_ms: f64) -> Result<(Rc<DisplayList>, Rc<ve_layout::LayoutTree>), RenderError> {
+        if let Some((_, l, tree)) = self.recent.iter().find(|(k, ..)| *k == t_ms.to_bits()) {
+            return Ok((l.clone(), tree.clone()));
+        }
         let t = Instant::now();
         self.js.seek(t_ms)?;
         let shared = self.shared.clone();
         let made = self.js.with_state(|s| {
             let samples = s.sample();
-            if std::env::var("VE_DEBUG_S").is_ok() {
-                eprintln!("T={t_ms}");
-                for v in &samples {
-                    eprintln!("S {:?} {} {}", v.node, v.property, v.value.css());
-                }
-            }
             shared.borrow_mut().list(&s.document, &samples)
         });
         self.shared.borrow_mut().timings.js += t.elapsed();
-        if std::env::var("VE_DEBUG").is_ok()
-            && let Some((l, _)) = &made
-        {
-            eprintln!("list bg {:?} items {}", l.background, l.items.len());
+        let (list, tree) = made.ok_or(RenderError::Layout)?;
+        let list = Rc::new(list);
+        if self.recent.len() == RECENT_LISTS {
+            self.recent.remove(0);
         }
-        made.ok_or(RenderError::Layout)
+        self.recent.push((t_ms.to_bits(), list.clone(), tree.clone()));
+        Ok((list, tree))
     }
 }
 
@@ -172,6 +176,10 @@ impl FrameSource for PageRenderer {
         self.backend.render_into(&list, &mut self.out)?;
         let mut timings = self.shared.borrow().timings;
         timings.gpu = t.elapsed();
+        #[cfg(feature = "gpu")]
+        if let Backend::Gpu(g) = &self.backend {
+            (timings.gpu, timings.readback) = g.last_split;
+        }
         timings.js = timings.js.saturating_sub(timings.style + timings.layout + timings.paint);
         self.timings = timings;
         Ok(self.out.clone())

@@ -53,11 +53,13 @@ impl Shutter {
 pub fn accumulate(frames: &[Frame]) -> Option<Frame> {
     let first = frames.first()?;
     let n = frames.len() as u32;
-    let mut data = vec![0u8; first.data.len()];
-    for (i, out) in data.iter_mut().enumerate() {
-        let sum: u32 = frames.iter().map(|f| f.data[i] as u32).sum();
-        *out = ((sum + n / 2) / n) as u8;
+    let mut sums = vec![0u32; first.data.len()];
+    for f in frames {
+        for (s, b) in sums.iter_mut().zip(&f.data) {
+            *s += *b as u32;
+        }
     }
+    let data = sums.into_iter().map(|sum| ((sum + n / 2) / n) as u8).collect();
     Some(Frame { width: first.width, height: first.height, format: first.format, data })
 }
 
