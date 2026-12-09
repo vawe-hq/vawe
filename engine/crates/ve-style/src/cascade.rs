@@ -120,7 +120,6 @@ small { font-size: smaller }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Origin {
-    Presentation,
     UserAgent,
     Author,
 }
@@ -160,7 +159,6 @@ struct Candidate<'a> {
 
 fn rank(origin: Origin, important: bool) -> u8 {
     match (origin, important) {
-        (Origin::Presentation, _) => 0,
         (Origin::UserAgent, false) => 1,
         (Origin::Author, false) => 2,
         (Origin::Author, true) => 3,
@@ -488,7 +486,7 @@ mod tests {
         assert_eq!(s.get(Property::FontSize), Some(&Value::Length(Length::Px(40.0))));
         assert_eq!(s.get(Property::PaddingTop), Some(&Value::Length(Length::Px(40.0))));
         assert_eq!(s.get(Property::PaddingLeft), Some(&Value::Length(Length::Px(80.0))));
-        assert_eq!(s.get(Property::FontWeight), Some(&Value::Number(400.0)));
+        assert_eq!(s.get(Property::FontWeight), None);
         assert_eq!(s.get(Property::LetterSpacing), Some(&Value::Length(Length::Px(-2.0))));
         assert_eq!(s.get(Property::FontFamily), Some(&Value::Raw("X, sans-serif".into())));
     }

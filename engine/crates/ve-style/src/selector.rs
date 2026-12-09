@@ -138,9 +138,7 @@ impl SelectorList {
 
     /// The highest specificity among the selectors of the list that match `node`, or `None` when none matches.
     pub fn match_specificity(&self, doc: &Document, node: NodeId, scope: Option<NodeId>) -> Option<u32> {
-        if doc.element(node).is_none() {
-            return None;
-        }
+        doc.element(node)?;
         let el = El { doc, id: node };
         let mut caches = SelectorCaches::default();
         let mut ctx = MatchingContext::new(MatchingMode::Normal, None, &mut caches, QuirksMode::NoQuirks, NeedsSelectorFlags::No, MatchingForInvalidation::No);

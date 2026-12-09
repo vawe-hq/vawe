@@ -86,12 +86,12 @@ pub fn parse_declarations(block: &str) -> Vec<RawDecl> {
         }
         let mut value = value.trim().to_string();
         let mut important = false;
-        if let Some(pos) = value.to_ascii_lowercase().rfind("!important") {
-            if value[pos + 10..].trim().is_empty() {
-                value.truncate(pos);
-                value = value.trim().to_string();
-                important = true;
-            }
+        if let Some(pos) = value.to_ascii_lowercase().rfind("!important")
+            && value[pos + 10..].trim().is_empty()
+        {
+            value.truncate(pos);
+            value = value.trim().to_string();
+            important = true;
         }
         let name = if name.starts_with("--") { name.to_string() } else { name.to_ascii_lowercase() };
         out.push(RawDecl { name, value, important });

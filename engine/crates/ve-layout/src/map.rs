@@ -61,6 +61,13 @@ fn lpa(l: Option<Length>) -> LengthPercentageAuto {
     }
 }
 
+fn margin(l: Option<Length>) -> LengthPercentageAuto {
+    match l {
+        None => length(0.0),
+        other => lpa(other),
+    }
+}
+
 fn dim(l: Option<Length>) -> Dimension {
     match l {
         Some(Length::Px(v)) => length(v),
@@ -143,7 +150,7 @@ pub fn taffy_style(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Optio
         size: Size { width: dim(g(Property::Width)), height: dim(g(Property::Height)) },
         min_size: Size { width: lpa(g(Property::MinWidth)), height: lpa(g(Property::MinHeight)) },
         max_size: Size { width: lpa(g(Property::MaxWidth)), height: lpa(g(Property::MaxHeight)) },
-        margin: Rect { left: lpa(g(Property::MarginLeft)), right: lpa(g(Property::MarginRight)), top: lpa(g(Property::MarginTop)), bottom: lpa(g(Property::MarginBottom)) },
+        margin: Rect { left: margin(g(Property::MarginLeft)), right: margin(g(Property::MarginRight)), top: margin(g(Property::MarginTop)), bottom: margin(g(Property::MarginBottom)) },
         padding: Rect { left: lp(g(Property::PaddingLeft)), right: lp(g(Property::PaddingRight)), top: lp(g(Property::PaddingTop)), bottom: lp(g(Property::PaddingBottom)) },
         border: Rect { left: lp(g(Property::BorderLeftWidth)), right: lp(g(Property::BorderRightWidth)), top: lp(g(Property::BorderTopWidth)), bottom: lp(g(Property::BorderBottomWidth)) },
         align_items: align_items(cs.keyword(Property::AlignItems)),
@@ -171,25 +178,21 @@ pub fn taffy_style(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Optio
         ..Style::default()
     };
     if inner == Inner::Grid {
-        style.grid_template_columns = grid_tracks(cs.get(Property::GridTemplateColumns).and_then(raw_text)).into();
-        style.grid_template_rows = grid_tracks(cs.get(Property::GridTemplateRows).and_then(raw_text)).into();
-        style.grid_auto_columns = grid_auto(cs.get(Property::GridAutoColumns).and_then(raw_text)).into();
-        style.grid_auto_rows = grid_auto(cs.get(Property::GridAutoRows).and_then(raw_text)).into();
+        style.grid_template_columns = grid_tracks(cs.get(Property::GridTemplateColumns).and_then(raw_text));
+        style.grid_template_rows = grid_tracks(cs.get(Property::GridTemplateRows).and_then(raw_text));
+        style.grid_auto_columns = grid_auto(cs.get(Property::GridAutoColumns).and_then(raw_text));
+        style.grid_auto_rows = grid_auto(cs.get(Property::GridAutoRows).and_then(raw_text));
         style.grid_auto_flow = cs.keyword(Property::GridAutoFlow).and_then(|k| GridAutoFlow::from_str(k).ok()).unwrap_or_default();
     }
     style.grid_column = placement(cs.get(Property::GridColumn).and_then(raw_text));
     style.grid_row = placement(cs.get(Property::GridRow).and_then(raw_text));
     if let Some(r) = replaced {
         style.item_is_replaced = true;
-        if matches!(style.size.width, Dimension::AUTO) {
-            if let Some(w) = r.width {
-                style.size.width = length(w);
-            }
+        if let (Dimension::AUTO, Some(w)) = (style.size.width, r.width) {
+            style.size.width = length(w);
         }
-        if matches!(style.size.height, Dimension::AUTO) {
-            if let Some(h) = r.height {
-                style.size.height = length(h);
-            }
+        if let (Dimension::AUTO, Some(h)) = (style.size.height, r.height) {
+            style.size.height = length(h);
         }
     }
     style

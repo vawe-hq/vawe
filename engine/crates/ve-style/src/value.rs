@@ -379,7 +379,7 @@ mod tests {
     fn calc_mixes_units() {
         assert_eq!(eval_dim("calc(10px + 2em)", ctx()), Some(Dim { px: 50.0, pct: 0.0 }));
         assert_eq!(eval_dim("calc(100% - 4px)", ctx()), Some(Dim { px: -4.0, pct: 100.0 }));
-        assert_eq!(eval_dim("calc(540px * 0.12)", ctx()), Some(Dim { px: 64.8, pct: 0.0 }));
+        assert!((eval_dim("calc(540px * 0.12)", ctx()).unwrap().px - 64.8).abs() < 0.001);
         assert_eq!(eval_dim("calc(10vh * 2)", ctx()), Some(Dim { px: 100.0, pct: 0.0 }));
         assert_eq!(eval_dim("clamp(10px, 5vw, 30px)", ctx()), Some(Dim { px: 30.0, pct: 0.0 }));
         assert_eq!(eval_dim("2", ctx()), None);

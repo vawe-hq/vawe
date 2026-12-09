@@ -122,7 +122,7 @@ enum Flow {
     Br { node: NodeId, owners: Vec<NodeId> },
     Atomic(NodeId, Vec<NodeId>),
     Block(NodeId),
-    OutOfFlow(NodeId),
+    Oof(NodeId),
 }
 
 pub(crate) struct Builder<'a> {
@@ -152,9 +152,7 @@ fn collapse_ws(s: &str, keep_newlines: bool) -> String {
         } else if ch.is_ascii_whitespace() {
             pending_space = true;
         } else {
-            if pending_space && !out.is_empty() && !out.ends_with('\n') {
-                out.push(' ');
-            } else if pending_space && out.is_empty() {
+            if pending_space && !out.ends_with('\n') {
                 out.push(' ');
             }
             pending_space = false;
@@ -270,7 +268,7 @@ impl<'a> Builder<'a> {
                     let Some((_, inline_level)) = display_of(cs) else { continue };
                     let pos = cs.keyword(Property::Position);
                     if matches!(pos, Some("absolute" | "fixed")) {
-                        out.push(Flow::OutOfFlow(c));
+                        out.push(Flow::Oof(c));
                         continue;
                     }
                     if e.tag == "br" {
@@ -320,7 +318,7 @@ impl<'a> Builder<'a> {
                         children.push(b);
                     }
                 }
-                Flow::OutOfFlow(c) => {
+                Flow::Oof(c) => {
                     if let Some(b) = self.build_element(c) {
                         children.push(b);
                     }
@@ -431,10 +429,8 @@ fn finish_collapse(items: &mut [Item]) {
     for (i, it) in items.iter_mut().enumerate() {
         match it {
             Item::Text { raw, collapse, .. } => {
-                if *collapse {
-                    if at_line_start && raw.starts_with(' ') {
-                        raw.remove(0);
-                    }
+                if *collapse && at_line_start && raw.starts_with(' ') {
+                    raw.remove(0);
                 }
                 if !raw.is_empty() {
                     at_line_start = raw.ends_with('\n') || (*collapse && raw.ends_with(' '));

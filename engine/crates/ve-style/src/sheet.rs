@@ -1,6 +1,5 @@
 //! Stylesheet text to rules: lightningcss parses the sheet, each declaration becomes name and value text.
 
-use lightningcss::declaration::DeclarationBlock;
 use lightningcss::properties::Property as LProp;
 use lightningcss::rules::CssRule;
 use lightningcss::rules::style::StyleRule;
@@ -28,12 +27,6 @@ pub(crate) fn prop_name(p: &LProp) -> String {
 pub(crate) fn decl_of(p: &LProp, important: bool) -> Option<RawDecl> {
     let value = p.value_to_css_string(printer()).ok()?;
     Some(RawDecl { name: prop_name(p), value: value.trim().to_string(), important })
-}
-
-pub(crate) fn block_decls(block: &DeclarationBlock) -> Vec<RawDecl> {
-    let normal = block.declarations.iter().filter_map(|p| decl_of(p, false));
-    let important = block.important_declarations.iter().filter_map(|p| decl_of(p, true));
-    normal.chain(important).collect()
 }
 
 /// A style rule: one selector list and its declarations in source order.

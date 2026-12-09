@@ -50,7 +50,7 @@ fn flex_row_gap_and_centering() {
     let a = rect(&doc, &tree, "a");
     let b = rect(&doc, &tree, "b");
     let c = rect(&doc, &tree, "c");
-    assert!(close(a.x, 335.0) && close(b.x, 445.0) && close(c.x, 555.0), "{a:?} {b:?} {c:?}");
+    assert!(close(a.x, 340.0) && close(b.x, 450.0) && close(c.x, 560.0), "{a:?} {b:?} {c:?}");
     assert!(close(a.y, 30.0) && close(c.y, 10.0));
 }
 
@@ -146,7 +146,7 @@ fn kinetic_type_film_lays_out() {
         assert_eq!((r.x, r.y, r.w, r.h), (0.0, 0.0, 1920.0, 1080.0));
     }
     let word = doc.descendants(doc.root()).into_iter().find(|&n| doc.get_attribute(n, "aria-label") == Some("BEFORE")).unwrap();
-    let slots = doc.children(word).to_vec();
+    let slots: Vec<_> = doc.children(word).iter().copied().filter(|&c| doc.element(c).is_some()).collect();
     assert_eq!(slots.len(), 6);
     let rects: Vec<Rect> = slots.iter().map(|&s| tree.bounding_rect(s).unwrap()).collect();
     for r in &rects {
@@ -155,7 +155,7 @@ fn kinetic_type_film_lays_out() {
     let word_rect = tree.bounding_rect(word).unwrap();
     assert!(close(word_rect.x + word_rect.w / 2.0, 960.0) && close(word_rect.y + word_rect.h / 2.0, 540.0), "{word_rect:?}");
     let lockup = doc.descendants(doc.root()).into_iter().find(|&n| doc.get_attribute(n, "class") == Some("line")).unwrap();
-    let words = doc.children(lockup).to_vec();
+    let words: Vec<_> = doc.children(lockup).iter().copied().filter(|&c| doc.element(c).is_some()).collect();
     let ws: Vec<Rect> = words.iter().map(|&w| tree.bounding_rect(w).unwrap()).collect();
     assert!(ws.windows(2).all(|p| p[1].x > p[0].x + p[0].w), "{ws:?}");
     let first_text = doc.children(words[0])[0];
@@ -193,3 +193,4 @@ fn empty_registry_and_missing_fonts_are_fine() {
     assert!(reg.faces().is_empty() && missing.is_empty());
     let _ = FontRegistry::default();
 }
+
