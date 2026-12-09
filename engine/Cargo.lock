@@ -3223,7 +3223,9 @@ name = "ve-js"
 version = "0.0.1"
 dependencies = [
  "deno_core",
+ "deno_error",
  "thiserror",
+ "tokio",
  "ve-anim",
  "ve-dom",
 ]

@@ -186,6 +186,35 @@ impl Document {
         self.push_node(NodeKind::Text(text.to_string()))
     }
 
+    pub fn create_comment(&mut self, text: &str) -> NodeId {
+        self.push_node(NodeKind::Comment(text.to_string()))
+    }
+
+    /// `createElementNS`: the tag keeps its case.
+    pub fn create_element_ns(&mut self, tag: &str, namespace: Namespace) -> NodeId {
+        self.push_node(NodeKind::Element(Element { tag: tag.to_string(), namespace, attrs: vec![] }))
+    }
+
+    /// Moves `child` into `parent` before `reference` (or at the end when `reference` is `None` or not a child of `parent`).
+    pub fn insert_before(&mut self, parent: NodeId, child: NodeId, reference: Option<NodeId>) {
+        self.detach(child);
+        let at = reference.and_then(|r| self.nodes[parent.index()].children.iter().position(|&c| c == r));
+        self.nodes[child.index()].parent = Some(parent);
+        match at {
+            Some(i) => self.nodes[parent.index()].children.insert(i, child),
+            None => self.nodes[parent.index()].children.push(child),
+        }
+        self.version += 1;
+    }
+
+    pub fn set_comment_or_text(&mut self, id: NodeId, text: &str) {
+        match &mut self.nodes[id.index()].kind {
+            NodeKind::Text(t) | NodeKind::Comment(t) => *t = text.to_string(),
+            _ => return,
+        }
+        self.version += 1;
+    }
+
     /// Moves `child` to the end of `parent`'s children.
     pub fn append_child(&mut self, parent: NodeId, child: NodeId) {
         self.detach(child);

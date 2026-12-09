@@ -1,55 +1,303 @@
 //! One V8 isolate (deno_core) per page, bound to one `Document` and one `AnimationTimeline`.
 //! The isolate is not Send: the thread that creates a `JsPage` owns it for life.
+//!
+//! `JsPage::open` runs a vawe page the way render-page.mjs's `openPage` does: the page clock, frame facts and ready
+//! tracker from `core/engine`, then the page's scripts and modules, then `DOMContentLoaded` and `load`.
+//! `JsPage::seek` mirrors `seekAll`: the timeline moves to `t`, then the page's own `window.__pageSeek(t)` runs to the end.
 
-use deno_core::{JsRuntime, OpState, RuntimeOptions, op2};
-use ve_anim::AnimationTimeline;
-use ve_dom::Document;
+mod host;
+mod imagesize;
+mod loader;
+mod ops;
+mod selector;
+mod state;
+
+pub use host::{BasicHost, FontFaceDecl, PageHost, Rect};
+pub use selector::{SelectorList, query_all};
+pub use state::{PageEnv, PageState};
+
+use deno_core::{JsRuntime, ModuleSpecifier, PollEventLoopOptions, RuntimeOptions};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use ve_anim::AnimatedValue;
+use ve_dom::{Document, NodeId};
 
 #[derive(Debug, thiserror::Error)]
 pub enum JsError {
     #[error("script {name} failed: {message}")]
     Script { name: String, message: String },
+    #[error("cannot read {path}: {message}")]
+    Io { path: String, message: String },
 }
 
-/// What the ops see through `OpState`.
-pub struct PageState {
-    pub document: Document,
-    pub timeline: AnimationTimeline,
+/// What a page is told about the frame it renders into.
+pub struct PageOptions {
+    pub width: u32,
+    pub height: u32,
+    /// Folder that `/core/...` style urls resolve against; found by walking up from the page when `None`.
+    pub root_dir: Option<PathBuf>,
+    pub aspect: String,
+    /// The measured length of an `auto` page, in seconds.
+    pub duration: Option<f64>,
+    pub host: Option<Box<dyn PageHost>>,
 }
 
-#[op2(fast)]
-fn op_ve_node_count(state: &mut OpState) -> u32 {
-    state.borrow::<PageState>().document.len() as u32
+impl Default for PageOptions {
+    fn default() -> Self {
+        PageOptions { width: 1920, height: 1080, root_dir: None, aspect: "16:9".into(), duration: None, host: None }
+    }
 }
-
-deno_core::extension!(ve_page, ops = [op_ve_node_count]);
 
 pub struct JsPage {
     runtime: JsRuntime,
+    rt: tokio::runtime::Runtime,
+    facts: PageFacts,
+}
+
+struct PageFacts {
+    aspect: String,
+    width: u32,
+    height: u32,
+    duration: Option<f64>,
+}
+
+const BOOTSTRAP: [(&str, &str); 3] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js"))];
+const CONTRACT_SCRIPTS: [&str; 2] = ["page-clock.js", "page-seek.js"];
+
+fn script_error(name: &str, e: impl std::fmt::Display) -> JsError {
+    JsError::Script { name: name.to_string(), message: e.to_string() }
+}
+
+fn find_root(page: &Path) -> PathBuf {
+    let mut dir = page.parent();
+    while let Some(d) = dir {
+        if d.join("core/engine/page-clock.js").is_file() {
+            return d.to_path_buf();
+        }
+        dir = d.parent();
+    }
+    page.parent().unwrap_or(Path::new("/")).to_path_buf()
+}
+
+/// The page-contract files are `export function` modules; as classic scripts the exports are dropped.
+fn strip_exports(source: &str) -> String {
+    source.replace("\nexport async function ", "\nasync function ").replace("\nexport function ", "\nfunction ")
 }
 
 impl JsPage {
+    /// A page with an empty environment and no page scripts run: the shims only.
     pub fn new(document: Document) -> Result<JsPage, JsError> {
-        let runtime = JsRuntime::new(RuntimeOptions { extensions: vec![ve_page::init()], ..Default::default() });
-        runtime.op_state().borrow_mut().put(PageState { document, timeline: AnimationTimeline::new() });
-        let mut page = JsPage { runtime };
-        page.run_script("ve:bootstrap", include_str!("../js/bootstrap.js"))?;
+        let env = PageEnv { base_dir: PathBuf::from("/"), root_dir: PathBuf::from("/"), page_url: "file:///page.html".into(), width: 1920, height: 1080 };
+        let host = Box::new(BasicHost::new(&env.base_dir, (1920.0, 1080.0)));
+        JsPage::with_document(document, host, env, PageFacts { aspect: "16:9".into(), width: 1920, height: 1080, duration: None })
+    }
+
+    fn with_document(document: Document, host: Box<dyn PageHost>, env: PageEnv, facts: PageFacts) -> Result<JsPage, JsError> {
+        let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone()));
+        let rt = tokio::runtime::Builder::new_current_thread().build().map_err(|e| script_error("tokio", e))?;
+        let runtime = JsRuntime::new(RuntimeOptions { extensions: vec![ops::ve_page::init()], module_loader: Some(loader), ..Default::default() });
+        runtime.op_state().borrow_mut().put(PageState::new(document, host, env));
+        let mut page = JsPage { runtime, rt, facts };
+        for (name, source) in BOOTSTRAP {
+            page.run_script(name, source)?;
+        }
+        page.run_script("ve:seal", "delete globalThis.Deno;")?;
         Ok(page)
+    }
+
+    /// Reads `path`, parses it, runs the page contract and every script. Page errors are collected, see `errors`.
+    pub fn open(path: &Path, options: PageOptions) -> Result<JsPage, JsError> {
+        let html = std::fs::read_to_string(path).map_err(|e| JsError::Io { path: path.display().to_string(), message: e.to_string() })?;
+        let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        JsPage::from_html(&html, &path, options)
+    }
+
+    pub fn from_html(html: &str, page_path: &Path, options: PageOptions) -> Result<JsPage, JsError> {
+        let base_dir = page_path.parent().unwrap_or(Path::new("/")).to_path_buf();
+        let root_dir = options.root_dir.clone().unwrap_or_else(|| find_root(page_path));
+        let page_url = ModuleSpecifier::from_file_path(page_path).map(|u| u.to_string()).unwrap_or_else(|_| "file:///page.html".into());
+        let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, width: options.width, height: options.height };
+        let host = options.host.unwrap_or_else(|| Box::new(BasicHost::new(&base_dir, (options.width as f64, options.height as f64))));
+        let facts = PageFacts { aspect: options.aspect, width: options.width, height: options.height, duration: options.duration };
+        let mut page = JsPage::with_document(Document::parse(html), host, env, facts)?;
+        page.run_page()?;
+        Ok(page)
+    }
+
+    fn env(&mut self) -> PageEnv {
+        self.with_state(|s| s.env.clone())
+    }
+
+    fn record_error(&mut self, what: &str, e: impl std::fmt::Display) {
+        let text = format!("{what}: {e}");
+        self.with_state(|s| s.errors.push(text));
+    }
+
+    fn install_contract(&mut self) -> Result<(), JsError> {
+        let env = self.env();
+        let engine = env.root_dir.join("core/engine");
+        for file in CONTRACT_SCRIPTS {
+            let path = engine.join(file);
+            let source = std::fs::read_to_string(&path).map_err(|e| JsError::Io { path: path.display().to_string(), message: e.to_string() })?;
+            self.run_script(file, &strip_exports(&source))?;
+        }
+        if env.root_dir.join("core/motion/presets.js").is_file() {
+            let spec = ModuleSpecifier::parse("ve://internal/eases.js").expect("static url");
+            let probe = "import { EASE_VARS } from '/core/motion/presets.js'; globalThis.__EASE_VARS = EASE_VARS;";
+            self.run_module(&spec, Some(probe.to_string()));
+        }
+        let duration = self.facts.duration.map_or("null".to_string(), |d| d.to_string());
+        let install = format!(
+            "installPageClock(); installPageFrame({{ aspect: {:?}, width: {}, height: {}, eases: globalThis.__EASE_VARS || {{}}, duration: {} }}); installPageReady();\n\
+             window.__pageFonts = awaitFonts; window.__pageReady = awaitReady; window.__pageSeek = seekTo;",
+            self.facts.aspect, self.facts.width, self.facts.height, duration
+        );
+        self.run_script("ve:contract", &install)
+    }
+
+    fn run_page(&mut self) -> Result<(), JsError> {
+        self.install_contract()?;
+        let env = self.env();
+        let page_url = ModuleSpecifier::parse(&env.page_url).expect("page url");
+        let scripts = self.page_scripts();
+        for script in scripts.iter().filter(|s| s.is_classic()) {
+            self.run_classic(script);
+        }
+        self.set_current_script(None);
+        self.run_script("ve:ready", "__ve.readyState = 'interactive';")?;
+        let mut inline = 0;
+        for script in scripts.iter().filter(|s| s.kind == "module") {
+            match &script.src {
+                Some(src) => match self.module_url(&page_url, src) {
+                    Ok(url) => self.run_module(&url, None),
+                    Err(e) => self.record_error(src, e),
+                },
+                None => {
+                    inline += 1;
+                    let spec = ModuleSpecifier::parse(&format!("{page_url}#module-{inline}")).expect("module url");
+                    self.run_module(&spec, Some(script.text.clone()));
+                }
+            }
+        }
+        self.run_script("ve:dcl", "document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));")?;
+        self.pump("DOMContentLoaded");
+        self.run_script("ve:load", "__ve.readyState = 'complete'; window.dispatchEvent(new Event('load'));")?;
+        self.pump("load");
+        Ok(())
+    }
+
+    fn page_scripts(&mut self) -> Vec<PageScript> {
+        self.with_state(|s| {
+            let d = &s.document;
+            d.descendants(d.root())
+                .into_iter()
+                .filter(|&n| d.tag(n) == Some("script"))
+                .map(|n| PageScript {
+                    node: n,
+                    src: d.get_attribute(n, "src").map(str::to_string),
+                    kind: d.get_attribute(n, "type").unwrap_or("").trim().to_ascii_lowercase(),
+                    text: d.text_content(n),
+                })
+                .collect()
+        })
+    }
+
+    fn run_classic(&mut self, script: &PageScript) {
+        let (name, code) = match &script.src {
+            Some(src) => match self.read_text(src) {
+                Ok(code) => (src.clone(), code),
+                Err(e) => return self.record_error(src, e),
+            },
+            None => ("inline-script".to_string(), script.text.clone()),
+        };
+        self.set_current_script(Some(script.node));
+        if let Err(e) = self.run_script(&name, &code) {
+            self.record_error(&name, e);
+        }
+        self.pump(&name);
+    }
+
+    fn module_url(&mut self, page_url: &ModuleSpecifier, src: &str) -> Result<ModuleSpecifier, url_error::Error> {
+        if src.starts_with('/') && !src.starts_with("//") {
+            return Ok(loader::root_url(&self.env().root_dir, src));
+        }
+        page_url.join(src).map_err(url_error::Error)
+    }
+
+    fn read_text(&mut self, src: &str) -> Result<String, String> {
+        let env = self.env();
+        let path = ops::resolve_path(&env.base_dir, &env.root_dir, src);
+        std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    fn set_current_script(&mut self, node: Option<NodeId>) {
+        let id = node.map_or(-1, |n| n.0 as i64);
+        let _ = self.run_script("ve:current", &format!("__ve.currentScript = {id};"));
+    }
+
+    fn run_module(&mut self, spec: &ModuleSpecifier, code: Option<String>) {
+        let name = spec.to_string();
+        let loaded = self.rt.block_on(async {
+            match code {
+                Some(code) => self.runtime.load_side_es_module_from_code(spec, code).await,
+                None => self.runtime.load_side_es_module(spec).await,
+            }
+        });
+        let id = match loaded {
+            Ok(id) => id,
+            Err(e) => return self.record_error(&name, e),
+        };
+        let evaluation = self.runtime.mod_evaluate(id);
+        let result = self.rt.block_on(self.runtime.with_event_loop_promise(Box::pin(evaluation), PollEventLoopOptions::default()));
+        if let Err(e) = result {
+            self.record_error(&name, e);
+        }
+    }
+
+    /// Runs timers, promises and image loads to quiet.
+    fn pump(&mut self, what: &str) {
+        if let Err(e) = self.rt.block_on(self.runtime.run_event_loop(PollEventLoopOptions::default())) {
+            self.record_error(what, e);
+        }
     }
 
     pub fn run_script(&mut self, name: &str, source: &str) -> Result<(), JsError> {
         let name: &'static str = Box::leak(name.to_string().into_boxed_str());
-        self.runtime
-            .execute_script(name, source.to_string())
-            .map(|_| ())
-            .map_err(|e| JsError::Script { name: name.to_string(), message: e.to_string() })
+        self.runtime.execute_script(name, source.to_string()).map(|_| ()).map_err(|e| script_error(name, e))
     }
 
-    /// Seeks the page to `t_ms`: the page clock, then `window.seek`, then the timeline.
-    pub fn seek(&mut self, t_ms: f64) -> Result<(), JsError> {
-        self.run_script("ve:seek", &format!("globalThis.__veSeek({})", t_ms / 1000.0))?;
-        self.runtime.op_state().borrow_mut().borrow_mut::<PageState>().timeline.seek(t_ms);
+    fn run_async(&mut self, name: &str, code: String) -> Result<(), JsError> {
+        let promise = self.runtime.execute_script("ve:async", code).map_err(|e| script_error(name, e))?;
+        let resolved = self.runtime.resolve(promise);
+        self.rt.block_on(self.runtime.with_event_loop_promise(Box::pin(resolved), PollEventLoopOptions::default())).map_err(|e| script_error(name, e))?;
         Ok(())
+    }
+
+    /// Evaluates an expression and returns it as JSON text. A promise is awaited.
+    pub fn eval_json(&mut self, expression: &str) -> Result<String, JsError> {
+        self.run_async("eval", format!("(async () => {{ __ve.ops.op_eval_result(JSON.stringify(await ({expression}))); }})()"))?;
+        Ok(self.with_state(|s| s.eval_result.take().unwrap_or_else(|| "null".into())))
+    }
+
+    /// Moves the timeline to `t_ms`, then runs the page's `window.__pageSeek(t)` to the end, as `seekAll` does.
+    pub fn seek(&mut self, t_ms: f64) -> Result<(), JsError> {
+        self.with_state(|s| s.timeline.seek(t_ms));
+        self.run_async("seek", format!("(async () => {{ if (typeof window.__pageSeek === 'function') await window.__pageSeek({}); __ve.poll(); }})()", t_ms / 1000.0))
+    }
+
+    /// The animated value of every property of every animation at the current time.
+    pub fn sample(&mut self) -> Vec<AnimatedValue> {
+        self.with_state(|s| s.sample())
+    }
+
+    /// Uncaught page errors, in order.
+    pub fn errors(&mut self) -> Vec<String> {
+        self.with_state(|s| s.errors.clone())
+    }
+
+    /// `(level, text)` of every console call.
+    pub fn console(&mut self) -> Vec<(String, String)> {
+        self.with_state(|s| s.console.clone())
     }
 
     pub fn with_state<R>(&mut self, f: impl FnOnce(&mut PageState) -> R) -> R {
@@ -59,16 +307,26 @@ impl JsPage {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+struct PageScript {
+    node: NodeId,
+    src: Option<String>,
+    kind: String,
+    text: String,
+}
 
-    #[test]
-    fn script_sees_the_document() {
-        let mut page = JsPage::new(Document::parse("<body><p>x</p>")).unwrap();
-        let n = page.with_state(|s| s.document.len());
-        page.run_script("t", &format!("if (Deno.core.ops.op_ve_node_count() !== {n}) throw new Error('count')")).unwrap();
-        assert!(page.run_script("t2", "throw new Error('boom')").is_err());
-        page.seek(500.0).unwrap();
+impl PageScript {
+    fn is_classic(&self) -> bool {
+        matches!(self.kind.as_str(), "" | "text/javascript" | "application/javascript" | "text/ecmascript")
+    }
+}
+
+mod url_error {
+    #[derive(Debug)]
+    pub struct Error(pub deno_core::url::ParseError);
+
+    impl std::fmt::Display for Error {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            self.0.fmt(f)
+        }
     }
 }
