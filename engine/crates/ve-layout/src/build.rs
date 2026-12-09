@@ -1,0 +1,544 @@
+//! DOM and computed styles to a Taffy tree. Inline content becomes one text leaf per inline formatting context.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use parley::{FontContext, FontStyle, FontWeight, InlineBox, LayoutContext, LineHeight, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse};
+use taffy::style_helpers::length;
+use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
+use ve_dom::{Document, NodeId, NodeKind};
+use ve_style::{ComputedStyle, Property, StyleMap};
+
+use crate::map::{Inner, display_of, taffy_style};
+use crate::{BoxKind, FontRegistry};
+
+pub(crate) type TNode = taffy::NodeId;
+
+/// Shared text machinery. One per engine, reused across frames.
+pub(crate) struct Env {
+    pub font_cx: FontContext,
+    pub layout_cx: LayoutContext<u32>,
+    pub font_bytes: HashMap<u64, Arc<Vec<u8>>>,
+    pub registered: usize,
+}
+
+impl Env {
+    pub fn new() -> Self {
+        Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0 }
+    }
+
+    /// Registers page fonts not yet known. Faces register under the `@font-face` family name.
+    pub fn sync_fonts(&mut self, fonts: &FontRegistry) {
+        for face in &fonts.faces()[self.registered.min(fonts.faces().len())..] {
+            let blob = parley::fontique::Blob::new(face.data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
+            self.font_bytes.insert(blob.id(), face.data.clone());
+            let weight = (face.weight_min == face.weight_max).then(|| parley::fontique::FontWeight::new(face.weight_min as f32));
+            let info = parley::fontique::FontInfoOverride { family_name: Some(face.family.as_str()), weight, style: face.italic.then_some(parley::fontique::FontStyle::Italic), ..Default::default() };
+            self.font_cx.collection.register_fonts(blob, Some(info));
+        }
+        self.registered = fonts.faces().len();
+    }
+}
+
+/// What parley needs for one text item.
+#[derive(Clone, Debug)]
+pub(crate) struct TextStyle {
+    pub family: String,
+    pub size: f32,
+    pub weight: f32,
+    pub italic: bool,
+    pub letter_spacing: f32,
+    pub line_height: LineHeightSpec,
+    pub break_all: bool,
+    pub overflow_anywhere: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum LineHeightSpec {
+    Normal,
+    Number(f32),
+    Px(f32),
+}
+
+impl TextStyle {
+    pub fn of(cs: &ComputedStyle) -> TextStyle {
+        TextStyle {
+            family: cs.raw(Property::FontFamily).unwrap_or("sans-serif").to_string(),
+            size: cs.font_size(),
+            weight: cs.number(Property::FontWeight).unwrap_or(400.0),
+            italic: matches!(cs.keyword(Property::FontStyle), Some("italic" | "oblique")),
+            letter_spacing: match cs.length(Property::LetterSpacing) {
+                Some(ve_style::Length::Px(v)) => v,
+                _ => 0.0,
+            },
+            line_height: match cs.get(Property::LineHeight) {
+                Some(ve_style::Value::Number(n)) => LineHeightSpec::Number(*n),
+                Some(ve_style::Value::Length(ve_style::Length::Px(v))) => LineHeightSpec::Px(*v),
+                _ => LineHeightSpec::Normal,
+            },
+            break_all: cs.keyword(Property::WordBreak) == Some("break-all"),
+            overflow_anywhere: matches!(cs.keyword(Property::OverflowWrap), Some("anywhere" | "break-word")),
+        }
+    }
+
+    fn line_height(&self) -> LineHeight {
+        match self.line_height {
+            LineHeightSpec::Normal => LineHeight::MetricsRelative(1.0),
+            LineHeightSpec::Number(n) => LineHeight::FontSizeRelative(n),
+            LineHeightSpec::Px(v) => LineHeight::Absolute(v),
+        }
+    }
+}
+
+pub(crate) enum Item {
+    Text { node: NodeId, owners: Vec<NodeId>, raw: String, style: TextStyle, collapse: bool, range: std::ops::Range<usize> },
+    Atomic { built: usize, owners: Vec<NodeId>, width: f32, height: f32, baseline: Option<f32>, margin_left: f32, margin_top: f32 },
+}
+
+/// One inline formatting context: its items, the string handed to parley, and the shaped layout once built.
+pub(crate) struct Ifc {
+    pub items: Vec<Item>,
+    pub text: String,
+    pub block: TextStyle,
+    pub nowrap: bool,
+    pub align: parley::Alignment,
+    pub layout: Option<parley::Layout<u32>>,
+}
+
+pub(crate) enum Ctx {
+    Ifc(Box<Ifc>),
+}
+
+pub(crate) struct Built {
+    pub dom: Option<NodeId>,
+    pub kind: BoxKind,
+    pub t: TNode,
+    pub children: Vec<usize>,
+    pub ifc: bool,
+}
+
+enum Flow {
+    Text { node: NodeId, owners: Vec<NodeId> },
+    Br { node: NodeId, owners: Vec<NodeId> },
+    Atomic(NodeId, Vec<NodeId>),
+    Block(NodeId),
+    OutOfFlow(NodeId),
+}
+
+pub(crate) struct Builder<'a> {
+    pub doc: &'a Document,
+    pub styles: &'a StyleMap,
+    pub taffy: TaffyTree<Ctx>,
+    pub built: Vec<Built>,
+    pub env: &'a mut Env,
+}
+
+const REPLACED: [&str; 6] = ["img", "canvas", "video", "svg", "iframe", "picture"];
+
+fn is_replaced(doc: &Document, n: NodeId) -> bool {
+    doc.tag(n).is_some_and(|t| REPLACED.contains(&t))
+}
+
+fn collapse_ws(s: &str, keep_newlines: bool) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut pending_space = false;
+    for ch in s.chars() {
+        if ch == '\n' && keep_newlines {
+            while out.ends_with(' ') {
+                out.pop();
+            }
+            out.push('\n');
+            pending_space = false;
+        } else if ch.is_ascii_whitespace() {
+            pending_space = true;
+        } else {
+            if pending_space && !out.is_empty() && !out.ends_with('\n') {
+                out.push(' ');
+            } else if pending_space && out.is_empty() {
+                out.push(' ');
+            }
+            pending_space = false;
+            out.push(ch);
+        }
+    }
+    if pending_space {
+        out.push(' ');
+    }
+    out
+}
+
+fn transform_text(s: &str, mode: Option<&str>) -> String {
+    match mode {
+        Some("uppercase") => s.to_uppercase(),
+        Some("lowercase") => s.to_lowercase(),
+        Some("capitalize") => {
+            let mut prev_alpha = false;
+            s.chars()
+                .map(|c| {
+                    let up = !prev_alpha && c.is_alphabetic();
+                    prev_alpha = c.is_alphanumeric();
+                    if up { c.to_uppercase().next().unwrap_or(c) } else { c }
+                })
+                .collect()
+        }
+        _ => s.to_string(),
+    }
+}
+
+impl<'a> Builder<'a> {
+    fn style_of(&self, n: NodeId) -> Option<&'a ComputedStyle> {
+        self.styles.get(n)
+    }
+
+    fn push_built(&mut self, b: Built) -> usize {
+        self.built.push(b);
+        self.built.len() - 1
+    }
+
+    /// The viewport box above `html`.
+    pub fn build_root(&mut self, root: NodeId, width: f32, height: f32) -> Option<usize> {
+        let html = self.build_element(root)?;
+        let style = taffy::Style { display: taffy::Display::Block, size: Size { width: length(width), height: length(height) }, ..Default::default() };
+        let t = self.taffy.new_with_children(style, &[self.built[html].t]).ok()?;
+        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![html], ifc: false }))
+    }
+
+    /// An element box and everything below it.
+    pub fn build_element(&mut self, node: NodeId) -> Option<usize> {
+        let cs = self.style_of(node)?;
+        let (inner, _) = display_of(cs)?;
+        let replaced = is_replaced(self.doc, node);
+        if replaced {
+            let size = self.replaced_size(node, cs);
+            let style = taffy_style(cs, Inner::Block, Some(size));
+            let t = self.taffy.new_leaf(style).ok()?;
+            let kind = if self.doc.tag(node) == Some("svg") { BoxKind::Svg } else { BoxKind::Replaced };
+            return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false }));
+        }
+        let flow = self.flatten(node, cs, inner);
+        let children = self.build_children(node, cs, inner, flow);
+        let style = taffy_style(cs, inner, None);
+        let tids: Vec<TNode> = children.iter().map(|&c| self.built[c].t).collect();
+        let t = self.taffy.new_with_children(style, &tids).ok()?;
+        let kind = match inner {
+            Inner::Block => BoxKind::Block,
+            Inner::Flex => BoxKind::Flex,
+            Inner::Grid => BoxKind::Grid,
+        };
+        Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false }))
+    }
+
+    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> Size<Option<f32>> {
+        let attr = |name: &str| self.doc.get_attribute(node, name).and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok());
+        let (mut w, mut h) = (attr("width"), attr("height"));
+        if self.doc.tag(node) == Some("svg") && (w.is_none() || h.is_none()) {
+            let vb: Vec<f32> = self.doc.get_attribute(node, "viewBox").map(|v| v.split([' ', ',']).filter_map(|p| p.parse().ok()).collect()).unwrap_or_default();
+            if let [_, _, vw, vh] = vb[..]
+                && vw > 0.0
+                && vh > 0.0
+            {
+                match (w, h) {
+                    (Some(w0), None) => h = Some(w0 * vh / vw),
+                    (None, Some(h0)) => w = Some(h0 * vw / vh),
+                    _ => {
+                        w = Some(vw);
+                        h = Some(vh);
+                    }
+                }
+            }
+        }
+        let tag = self.doc.tag(node).unwrap_or("");
+        let fallback = if tag == "img" { (0.0, 0.0) } else { (300.0, 150.0) };
+        let _ = cs;
+        Size { width: Some(w.unwrap_or(fallback.0)), height: Some(h.unwrap_or(fallback.1)) }
+    }
+
+    /// The children of `node` in flow order, looking through plain inline elements.
+    fn flatten(&self, node: NodeId, cs: &ComputedStyle, inner: Inner) -> Vec<Flow> {
+        let _ = cs;
+        let mut out = Vec::new();
+        self.flatten_into(node, inner, &mut Vec::new(), &mut out);
+        out
+    }
+
+    fn flatten_into(&self, node: NodeId, container_inner: Inner, owners: &mut Vec<NodeId>, out: &mut Vec<Flow>) {
+        for &c in self.doc.children(node) {
+            match &self.doc.node(c).kind {
+                NodeKind::Text(_) => out.push(Flow::Text { node: c, owners: owners.clone() }),
+                NodeKind::Element(e) => {
+                    let Some(cs) = self.style_of(c) else { continue };
+                    let Some((_, inline_level)) = display_of(cs) else { continue };
+                    let pos = cs.keyword(Property::Position);
+                    if matches!(pos, Some("absolute" | "fixed")) {
+                        out.push(Flow::OutOfFlow(c));
+                        continue;
+                    }
+                    if e.tag == "br" {
+                        out.push(Flow::Br { node: c, owners: owners.clone() });
+                        continue;
+                    }
+                    if container_inner != Inner::Block {
+                        out.push(Flow::Block(c));
+                        continue;
+                    }
+                    let display = cs.keyword(Property::Display).unwrap_or("inline");
+                    let plain_inline = inline_level && matches!(display, "inline") && !is_replaced(self.doc, c);
+                    if plain_inline {
+                        owners.push(c);
+                        self.flatten_into(c, container_inner, owners, out);
+                        owners.pop();
+                    } else if inline_level {
+                        out.push(Flow::Atomic(c, owners.clone()));
+                    } else {
+                        out.push(Flow::Block(c));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn build_children(&mut self, node: NodeId, cs: &ComputedStyle, inner: Inner, flow: Vec<Flow>) -> Vec<usize> {
+        let mut children = Vec::new();
+        let mut run: Vec<Flow> = Vec::new();
+        let anonymous = inner != Inner::Block;
+        for f in flow {
+            match f {
+                Flow::Text { .. } | Flow::Br { .. } | Flow::Atomic(..) if !anonymous => run.push(f),
+                Flow::Text { node: tn, owners } => {
+                    let ws = self.doc.text_content(tn);
+                    if ws.trim().is_empty() {
+                        continue;
+                    }
+                    let leaf = self.build_ifc(node, cs, vec![Flow::Text { node: tn, owners }]);
+                    children.extend(leaf);
+                }
+                Flow::Br { .. } => {}
+                Flow::Atomic(c, _) | Flow::Block(c) => {
+                    self.flush_run(node, cs, &mut run, &mut children);
+                    if let Some(b) = self.build_element(c) {
+                        children.push(b);
+                    }
+                }
+                Flow::OutOfFlow(c) => {
+                    if let Some(b) = self.build_element(c) {
+                        children.push(b);
+                    }
+                }
+            }
+        }
+        self.flush_run(node, cs, &mut run, &mut children);
+        children
+    }
+
+    fn flush_run(&mut self, node: NodeId, cs: &ComputedStyle, run: &mut Vec<Flow>, children: &mut Vec<usize>) {
+        if run.is_empty() {
+            return;
+        }
+        let items = std::mem::take(run);
+        children.extend(self.build_ifc(node, cs, items));
+    }
+
+    /// One text leaf for a run of text and atomic inlines under `block`.
+    fn build_ifc(&mut self, block: NodeId, bcs: &ComputedStyle, flow: Vec<Flow>) -> Option<usize> {
+        let _ = block;
+        let mut items: Vec<Item> = Vec::new();
+        for f in flow {
+            match f {
+                Flow::Text { node, owners } => {
+                    let parent = self.doc.parent(node)?;
+                    let pcs = self.style_of(parent).unwrap_or(bcs);
+                    let ws = pcs.keyword(Property::WhiteSpace).unwrap_or("normal");
+                    let preserve = matches!(ws, "pre" | "pre-wrap" | "break-spaces");
+                    let raw = transform_text(&self.doc.text_content(node), pcs.keyword(Property::TextTransform));
+                    let collapse_keep_nl = ws == "pre-line";
+                    let raw = if preserve { raw } else { collapse_ws(&raw, collapse_keep_nl) };
+                    items.push(Item::Text { node, owners, raw, style: TextStyle::of(pcs), collapse: !preserve, range: 0..0 });
+                }
+                Flow::Br { node, owners } => {
+                    let parent = self.doc.parent(node)?;
+                    let pcs = self.style_of(parent).unwrap_or(bcs);
+                    items.push(Item::Text { node, owners, raw: "\n".to_string(), style: TextStyle::of(pcs), collapse: false, range: 0..0 });
+                }
+                Flow::Atomic(c, owners) => {
+                    let Some(b) = self.build_element(c) else { continue };
+                    let t = self.built[b].t;
+                    self.compute_subtree(t);
+                    let lay = *self.taffy.layout(t).ok()?;
+                    let baseline = self.atomic_baseline(b);
+                    items.push(Item::Atomic {
+                        built: b,
+                        owners,
+                        width: lay.size.width + lay.margin.left + lay.margin.right,
+                        height: lay.size.height + lay.margin.top + lay.margin.bottom,
+                        baseline: baseline.map(|bl| bl + lay.margin.top),
+                        margin_left: lay.margin.left,
+                        margin_top: lay.margin.top,
+                    });
+                }
+                _ => {}
+            }
+        }
+        finish_collapse(&mut items);
+        let has_content = items.iter().any(|i| match i {
+            Item::Text { raw, .. } => !raw.is_empty(),
+            Item::Atomic { .. } => true,
+        });
+        if !has_content {
+            return None;
+        }
+        let ws = bcs.keyword(Property::WhiteSpace).unwrap_or("normal");
+        let align = match bcs.keyword(Property::TextAlign) {
+            Some("center") => parley::Alignment::Center,
+            Some("right" | "end") => parley::Alignment::Right,
+            Some("justify") => parley::Alignment::Justify,
+            _ => parley::Alignment::Left,
+        };
+        let ifc = Ifc { items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(ws, "nowrap" | "pre"), align, layout: None };
+        let t = self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))).ok()?;
+        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true }))
+    }
+
+    pub fn compute_subtree(&mut self, t: TNode) {
+        let env = &mut *self.env;
+        let _ = self.taffy.compute_layout_with_measure(t, Size { width: AvailableSpace::MaxContent, height: AvailableSpace::MaxContent }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
+    }
+
+    fn atomic_baseline(&mut self, b: usize) -> Option<f32> {
+        let mut y = 0.0;
+        let mut cur = b;
+        loop {
+            let built = &self.built[cur];
+            if built.ifc {
+                let t = built.t;
+                let w = self.taffy.layout(t).ok()?.size.width;
+                let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(t) else { return None };
+                let layout = ifc.layout.as_mut()?;
+                layout.break_all_lines(Some(w));
+                return layout.last_baseline().map(|bl| y + bl);
+            }
+            let last = *built.children.last()?;
+            y += self.taffy.layout(self.built[last].t).ok()?.location.y;
+            cur = last;
+        }
+    }
+}
+
+/// Drops a collapsible space at the start of the run, after another space and at the end.
+fn finish_collapse(items: &mut [Item]) {
+    let mut at_line_start = true;
+    let mut last_text: Option<usize> = None;
+    for (i, it) in items.iter_mut().enumerate() {
+        match it {
+            Item::Text { raw, collapse, .. } => {
+                if *collapse {
+                    if at_line_start && raw.starts_with(' ') {
+                        raw.remove(0);
+                    }
+                }
+                if !raw.is_empty() {
+                    at_line_start = raw.ends_with('\n') || (*collapse && raw.ends_with(' '));
+                    last_text = Some(i);
+                }
+            }
+            Item::Atomic { .. } => {
+                at_line_start = false;
+                last_text = None;
+            }
+        }
+    }
+    if let Some(i) = last_text
+        && let Item::Text { raw, collapse: true, .. } = &mut items[i]
+        && raw.ends_with(' ')
+    {
+        raw.pop();
+    }
+}
+
+/// Builds the parley layout of `ifc` once.
+pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
+    if ifc.layout.is_some() {
+        return;
+    }
+    let mut text = String::new();
+    let mut atomics: Vec<(usize, f32, f32, Option<f32>, u64)> = Vec::new();
+    for (idx, it) in ifc.items.iter_mut().enumerate() {
+        match it {
+            Item::Text { raw, range, .. } => {
+                let start = text.len();
+                text.push_str(raw);
+                *range = start..text.len();
+            }
+            Item::Atomic { width, height, baseline, .. } => {
+                atomics.push((text.len(), *width, *height, *baseline, idx as u64));
+                text.push('\u{FFFC}');
+            }
+        }
+    }
+    let mut builder = env.layout_cx.ranged_builder(&mut env.font_cx, &text, 1.0, true);
+    let b = &ifc.block;
+    builder.push_default(StyleProperty::FontFamily(b.family.as_str().into()));
+    builder.push_default(StyleProperty::FontSize(b.size));
+    builder.push_default(StyleProperty::FontWeight(FontWeight::new(b.weight)));
+    builder.push_default(StyleProperty::LineHeight(b.line_height()));
+    builder.push_default(StyleProperty::WhiteSpaceCollapse(WhiteSpaceCollapse::Preserve));
+    builder.push_default(StyleProperty::TextWrapMode(if ifc.nowrap { TextWrapMode::NoWrap } else { TextWrapMode::Wrap }));
+    for (idx, it) in ifc.items.iter().enumerate() {
+        if let Item::Text { style, range, .. } = it
+            && !range.is_empty()
+        {
+            builder.push(StyleProperty::FontFamily(style.family.as_str().into()), range.clone());
+            builder.push(StyleProperty::FontSize(style.size), range.clone());
+            builder.push(StyleProperty::FontWeight(FontWeight::new(style.weight)), range.clone());
+            builder.push(StyleProperty::FontStyle(if style.italic { FontStyle::Italic } else { FontStyle::Normal }), range.clone());
+            builder.push(StyleProperty::LetterSpacing(style.letter_spacing), range.clone());
+            builder.push(StyleProperty::LineHeight(style.line_height()), range.clone());
+            builder.push(StyleProperty::Brush(idx as u32), range.clone());
+            if style.break_all {
+                builder.push(StyleProperty::WordBreak(parley::WordBreak::BreakAll), range.clone());
+            }
+            if style.overflow_anywhere {
+                builder.push(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere), range.clone());
+            }
+        }
+    }
+    for (index, width, height, baseline, id) in atomics {
+        builder.push_inline_box(InlineBox { id, index, width, height, baseline, vertical_align: VerticalAlign::BASELINE });
+    }
+    ifc.layout = Some(builder.build(&text));
+    ifc.text = text;
+}
+
+/// Taffy measure callback: text leaves size themselves with parley, other leaves are empty boxes.
+pub(crate) fn measure(env: &mut Env, inputs: taffy::LayoutInput, ctx: Option<&mut Ctx>, style: &taffy::Style) -> taffy::LayoutOutput {
+    match ctx {
+        Some(Ctx::Ifc(ifc)) => compute_leaf_layout(inputs, style, |_, _| 0.0, |known, avail| measure_ifc(env, ifc, known, avail)),
+        None => compute_leaf_layout(inputs, style, |_, _| 0.0, |_, _| Size::ZERO),
+    }
+}
+
+fn measure_ifc(env: &mut Env, ifc: &mut Ifc, known: Size<Option<f32>>, avail: Size<AvailableSpace>) -> Size<f32> {
+    ensure_layout(env, ifc);
+    let layout = ifc.layout.as_mut().expect("layout built");
+    let constraint = match known.width {
+        Some(w) => Some(w),
+        None => match avail.width {
+            AvailableSpace::MinContent => Some(layout.calculate_content_widths().min),
+            AvailableSpace::MaxContent => None,
+            AvailableSpace::Definite(w) => Some(w),
+        },
+    };
+    layout.break_all_lines(constraint);
+    Size { width: known.width.unwrap_or_else(|| layout.width().ceil_to_64th()), height: known.height.unwrap_or_else(|| layout.height()) }
+}
+
+trait Ceil64 {
+    fn ceil_to_64th(self) -> f32;
+}
+
+impl Ceil64 for f32 {
+    /// A line that exactly fills its box must not wrap again from float noise.
+    fn ceil_to_64th(self) -> f32 {
+        (self * 64.0).ceil() / 64.0
+    }
+}

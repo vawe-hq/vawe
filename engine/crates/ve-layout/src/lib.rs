@@ -1,7 +1,22 @@
 //! Box tree with rects. `LayoutEngine` is the boundary: DOM + styles + viewport in, `LayoutTree` out.
-//! The real engine (taffy for block/flex/grid, parley for text) lives behind the `engine` feature.
+//! The real engine (taffy for block/flex/grid, parley for text) is `TaffyLayout`, behind the `engine` feature.
+
+#[cfg(feature = "engine")]
+mod build;
+#[cfg(feature = "engine")]
+mod engine;
+#[cfg(feature = "engine")]
+mod fonts;
+#[cfg(feature = "engine")]
+mod map;
+
+#[cfg(feature = "engine")]
+pub use engine::TaffyLayout;
+#[cfg(feature = "engine")]
+pub use fonts::{load_font_registry, to_sfnt};
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use ve_dom::{Document, NodeId};
 use ve_style::StyleMap;
 
@@ -47,11 +62,29 @@ pub struct PositionedGlyph {
     pub y: f32,
 }
 
+/// Glyphs of one font and size. `x` is the glyph origin and `y` the baseline, in page pixels (the space of `LayoutBox::rect`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct GlyphRun {
     pub font: FontRef,
     pub font_size: f32,
     pub glyphs: Vec<PositionedGlyph>,
+    /// Variable-font axis coordinates (normalized, as skrifa reads them); empty for a static font.
+    pub normalized_coords: Vec<i16>,
+}
+
+impl GlyphRun {
+    pub fn new(font: FontRef, font_size: f32, glyphs: Vec<PositionedGlyph>) -> Self {
+        GlyphRun { font, font_size, glyphs, normalized_coords: Vec::new() }
+    }
+}
+
+/// Four edge widths in pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Edges {
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -68,7 +101,10 @@ pub struct LayoutBox {
     pub rect: Rect,
     pub parent: Option<BoxId>,
     pub children: Vec<BoxId>,
+    /// Glyph runs, set on `BoxKind::Text` boxes. A text box has the text node as `node` and its element as the style owner.
     pub text: Option<TextLayout>,
+    pub border: Edges,
+    pub padding: Edges,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -76,6 +112,8 @@ pub struct LayoutTree {
     pub boxes: Vec<LayoutBox>,
     pub root: Option<BoxId>,
     by_node: HashMap<NodeId, BoxId>,
+    /// File bytes of every font a glyph run uses, by `FontRef::blob_id`.
+    pub font_data: HashMap<u64, Arc<Vec<u8>>>,
 }
 
 impl LayoutTree {
@@ -97,6 +135,10 @@ impl LayoutTree {
 
     pub fn box_of(&self, node: NodeId) -> Option<BoxId> {
         self.by_node.get(&node).copied()
+    }
+
+    pub fn font_bytes(&self, font: FontRef) -> Option<&Arc<Vec<u8>>> {
+        self.font_data.get(&font.blob_id)
     }
 
     /// `element.getBoundingClientRect()` before transforms.
@@ -154,8 +196,11 @@ impl LayoutEngine for ViewportOnlyLayout {
         let mut tree = LayoutTree::default();
         if let Some(root) = doc.document_element() {
             let rect = Rect { x: 0.0, y: 0.0, w: viewport.width, h: viewport.height };
-            tree.push(LayoutBox { node: root, kind: BoxKind::Block, rect, parent: None, children: vec![], text: None });
+            tree.push(LayoutBox { node: root, kind: BoxKind::Block, rect, parent: None, children: vec![], text: None, border: Edges::default(), padding: Edges::default() });
         }
         Ok(tree)
     }
 }
+
+#[cfg(all(test, feature = "engine"))]
+mod tests;

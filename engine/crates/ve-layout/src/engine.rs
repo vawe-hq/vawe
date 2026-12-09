@@ -1,0 +1,220 @@
+//! The Taffy and Parley layout engine, and the walk that turns its result into a `LayoutTree`.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use parley::PositionedLayoutItem;
+use taffy::{AvailableSpace, Size, TaffyTree};
+use ve_dom::{Document, NodeId};
+use ve_style::StyleMap;
+
+use crate::build::{Builder, Ctx, Env, Item, ensure_layout, measure};
+use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextLayout, Viewport};
+
+/// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
+pub struct TaffyLayout {
+    env: Env,
+}
+
+impl Default for TaffyLayout {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TaffyLayout {
+    pub fn new() -> Self {
+        TaffyLayout { env: Env::new() }
+    }
+}
+
+impl LayoutEngine for TaffyLayout {
+    fn layout(&mut self, doc: &Document, styles: &StyleMap, fonts: &FontRegistry, viewport: Viewport) -> Result<LayoutTree, LayoutError> {
+        self.env.sync_fonts(fonts);
+        let mut tree = LayoutTree::default();
+        let Some(root) = doc.document_element() else { return Ok(tree) };
+        let mut taffy: TaffyTree<Ctx> = TaffyTree::new();
+        taffy.disable_rounding();
+        let mut b = Builder { doc, styles, taffy, built: Vec::new(), env: &mut self.env };
+        let Some(top) = b.build_root(root, viewport.width, viewport.height) else { return Ok(tree) };
+        let t = b.built[top].t;
+        {
+            let env = &mut *b.env;
+            b.taffy
+                .compute_layout_with_measure(t, Size { width: AvailableSpace::Definite(viewport.width), height: AvailableSpace::Definite(viewport.height) }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style))
+                .map_err(|e| LayoutError::Failed(format!("{e:?}")))?;
+        }
+        let mut walk = Walk { b: &mut b, tree: &mut tree };
+        walk.built(top, (0.0, 0.0), None, false);
+        for (id, bytes) in &b.env.font_bytes {
+            if tree.font_data.is_empty() || !tree.font_data.contains_key(id) {
+                tree.font_data.insert(*id, bytes.clone());
+            }
+        }
+        Ok(tree)
+    }
+}
+
+struct Walk<'w, 'a> {
+    b: &'w mut Builder<'a>,
+    tree: &'w mut LayoutTree,
+}
+
+struct IfcOut {
+    text: HashMap<usize, TextLayout>,
+    atomics: HashMap<usize, (f32, f32)>,
+}
+
+fn union(a: Rect, b: Rect) -> Rect {
+    let x0 = a.x.min(b.x);
+    let y0 = a.y.min(b.y);
+    let x1 = (a.x + a.w).max(b.x + b.w);
+    let y1 = (a.y + a.h).max(b.y + b.h);
+    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+fn edges(r: taffy::Rect<f32>) -> Edges {
+    Edges { top: r.top, right: r.right, bottom: r.bottom, left: r.left }
+}
+
+impl Walk<'_, '_> {
+    /// `abs`: `origin` is already the border-box corner (an atomic inline placed by the text layout).
+    fn built(&mut self, bi: usize, origin: (f32, f32), parent: Option<BoxId>, abs: bool) -> Option<BoxId> {
+        let (t, dom, kind, is_ifc) = {
+            let bt = &self.b.built[bi];
+            (bt.t, bt.dom, bt.kind, bt.ifc)
+        };
+        let lay = *self.b.taffy.layout(t).ok()?;
+        let (x, y) = if abs { origin } else { (origin.0 + lay.location.x, origin.1 + lay.location.y) };
+        if is_ifc {
+            self.ifc(bi, (x, y), lay.size.width, parent);
+            return None;
+        }
+        let id = match dom {
+            Some(node) => Some(self.tree.push(LayoutBox {
+                node,
+                kind,
+                rect: Rect { x, y, w: lay.size.width, h: lay.size.height },
+                parent,
+                children: vec![],
+                text: None,
+                border: edges(lay.border),
+                padding: edges(lay.padding),
+            })),
+            None => None,
+        };
+        let children = self.b.built[bi].children.clone();
+        for c in children {
+            self.built(c, (x, y), id.or(parent), false);
+        }
+        id
+    }
+
+    fn ifc(&mut self, bi: usize, origin: (f32, f32), width: f32, parent: Option<BoxId>) {
+        let t = self.b.built[bi].t;
+        let Some(out) = self.shape(t, origin, width) else { return };
+        let mut owner_boxes: HashMap<NodeId, BoxId> = HashMap::new();
+        let mut contributions: Vec<(Vec<NodeId>, Rect)> = Vec::new();
+        let items: Vec<(usize, ItemInfo)> = match self.b.taffy.get_node_context(t) {
+            Some(Ctx::Ifc(ifc)) => ifc.items.iter().enumerate().map(|(i, it)| (i, ItemInfo::of(it))).collect(),
+            None => return,
+        };
+        for (idx, info) in items {
+            let owners = info.owners().to_vec();
+            let mut parent_box = parent;
+            for o in &owners {
+                let id = *owner_boxes.entry(*o).or_insert_with(|| {
+                    self.tree.push(LayoutBox { node: *o, kind: BoxKind::Inline, rect: Rect::default(), parent: parent_box, children: vec![], text: None, border: Edges::default(), padding: Edges::default() })
+                });
+                parent_box = Some(id);
+            }
+            match info {
+                ItemInfo::Text { node, is_br, .. } => {
+                    if is_br {
+                        continue;
+                    }
+                    let Some(tl) = out.text.get(&idx) else { continue };
+                    let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or_default();
+                    contributions.push((owners, rect));
+                    self.tree.push(LayoutBox { node, kind: BoxKind::Text, rect, parent: parent_box, children: vec![], text: Some(tl.clone()), border: Edges::default(), padding: Edges::default() });
+                }
+                ItemInfo::Atomic { built, margin_left, margin_top, .. } => {
+                    let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
+                    let id = self.built(built, (origin.0 + ax + margin_left, origin.1 + ay + margin_top), parent_box, true);
+                    if let Some(id) = id {
+                        contributions.push((owners, self.tree.get(id).rect));
+                    }
+                }
+            }
+        }
+        for (owners, rect) in contributions {
+            for o in owners {
+                if let Some(&id) = owner_boxes.get(&o) {
+                    let b = &mut self.tree.boxes[id.0 as usize];
+                    b.rect = if b.rect.w == 0.0 && b.rect.h == 0.0 && b.rect.x == 0.0 && b.rect.y == 0.0 { rect } else { union(b.rect, rect) };
+                }
+            }
+        }
+    }
+
+    /// Breaks the lines at the final width and reads glyph runs and atomic positions out of parley.
+    fn shape(&mut self, t: taffy::NodeId, origin: (f32, f32), width: f32) -> Option<IfcOut> {
+        let env = &mut *self.b.env;
+        let Some(Ctx::Ifc(ifc)) = self.b.taffy.get_node_context_mut(t) else { return None };
+        ensure_layout(env, ifc);
+        let align = ifc.align;
+        let layout = ifc.layout.as_mut()?;
+        layout.set_alignment(align, parley::AlignmentOptions::default());
+        layout.break_all_lines(Some(width));
+        let mut out = IfcOut { text: HashMap::new(), atomics: HashMap::new() };
+        for line in layout.lines() {
+            let m = line.metrics();
+            let (top, bottom) = (origin.1 + m.block_min_coord, origin.1 + m.block_max_coord);
+            for item in line.items() {
+                match item {
+                    PositionedLayoutItem::GlyphRun(gr) => {
+                        let idx = gr.style().brush as usize;
+                        let run = gr.run();
+                        let font = run.font();
+                        let blob_id = font.data.id();
+                        env.font_bytes.entry(blob_id).or_insert_with(|| Arc::new(font.data.as_ref().to_vec()));
+                        let glyphs: Vec<PositionedGlyph> = gr.positioned_glyphs().map(|g| PositionedGlyph { id: g.id, x: origin.0 + g.x, y: origin.1 + g.y }).collect();
+                        let mut r = GlyphRun::new(FontRef { blob_id, index: font.index }, run.font_size(), glyphs);
+                        r.normalized_coords = run.normalized_coords().iter().map(|c| c.to_bits()).collect();
+                        let tl = out.text.entry(idx).or_default();
+                        tl.runs.push(r);
+                        let frag = Rect { x: origin.0 + gr.offset(), y: top, w: gr.advance(), h: bottom - top };
+                        match tl.line_rects.last_mut() {
+                            Some(last) if (last.y - frag.y).abs() < 0.01 => *last = union(*last, frag),
+                            _ => tl.line_rects.push(frag),
+                        }
+                    }
+                    PositionedLayoutItem::InlineBox(ib) => {
+                        out.atomics.insert(ib.id as usize, (ib.x, ib.y));
+                    }
+                }
+            }
+        }
+        Some(out)
+    }
+}
+
+enum ItemInfo {
+    Text { node: NodeId, owners: Vec<NodeId>, is_br: bool },
+    Atomic { built: usize, owners: Vec<NodeId>, margin_left: f32, margin_top: f32 },
+}
+
+impl ItemInfo {
+    fn of(it: &Item) -> ItemInfo {
+        match it {
+            Item::Text { node, owners, raw, collapse, .. } => ItemInfo::Text { node: *node, owners: owners.clone(), is_br: raw == "\n" && !*collapse },
+            Item::Atomic { built, owners, margin_left, margin_top, .. } => ItemInfo::Atomic { built: *built, owners: owners.clone(), margin_left: *margin_left, margin_top: *margin_top },
+        }
+    }
+
+    fn owners(&self) -> &[NodeId] {
+        match self {
+            ItemInfo::Text { owners, .. } | ItemInfo::Atomic { owners, .. } => owners,
+        }
+    }
+}
