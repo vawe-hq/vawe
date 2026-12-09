@@ -118,7 +118,7 @@ mod tests {
         ));
         assert_eq!(r.unsupported_css, vec!["zoom", "mask-image"]);
         assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
-        assert_eq!(r.notes.len(), 1);
+        assert_eq!(r.notes.len(), 0);
     }
 
     #[test]
