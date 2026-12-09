@@ -122,18 +122,24 @@ fn codec_args(quality: Quality, videotoolbox: bool) -> Vec<&'static str> {
     }
 }
 
+/// A path ffmpeg cannot read as an option: one that starts with `-` gets a `./`.
+fn path_arg(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    if text.starts_with('-') { format!("./{text}") } else { text }
+}
+
 /// The ffmpeg argument list for one encode; the x264 settings are those of `x264Args` in render-page.mjs of the vawe repo.
 pub fn ffmpeg_args(cfg: &EncodeConfig) -> Vec<String> {
     let mut args: Vec<String> = ["-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", cfg.format.ffmpeg_name()].map(String::from).into();
     args.extend(["-s".into(), format!("{}x{}", cfg.width, cfg.height), "-framerate".into(), cfg.fps.to_string(), "-i".into(), "pipe:0".into()]);
     if let Some(audio) = &cfg.audio {
-        args.extend(["-i".into(), audio.display().to_string(), "-map".into(), "0:v".into(), "-map".into(), "1:a".into(), "-c:a".into(), "aac".into(), "-shortest".into()]);
+        args.extend(["-protocol_whitelist".into(), "file".into(), "-i".into(), path_arg(audio), "-map".into(), "0:v".into(), "-map".into(), "1:a".into(), "-c:a".into(), "aac".into(), "-shortest".into()]);
     }
     args.extend(codec_args(cfg.quality, cfg.videotoolbox).into_iter().map(String::from));
-    args.push(cfg.out.display().to_string());
+    args.push(path_arg(&cfg.out));
     if let Some(prores) = &cfg.prores {
         args.extend(PRORES_ARGS.map(String::from));
-        args.push(prores.display().to_string());
+        args.push(path_arg(prores));
     }
     args
 }
@@ -355,6 +361,15 @@ pub fn read_png(path: &Path) -> Result<Frame, EncodeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn output_and_audio_paths_never_read_as_options() {
+        let args = ffmpeg_args(&EncodeConfig { out: PathBuf::from("-evil.mp4"), ..cfg(Quality::Draft, false, Some("-a.wav")) });
+        assert_eq!(args.last().unwrap(), "./-evil.mp4");
+        let i = args.iter().position(|a| a == "-protocol_whitelist").unwrap();
+        assert_eq!(args[i + 1..i + 4], ["file", "-i", "./-a.wav"]);
+        assert_eq!(ffmpeg_args(&EncodeConfig { out: PathBuf::from("/tmp/out.mp4"), ..cfg(Quality::Draft, false, None) }).last().unwrap(), "/tmp/out.mp4");
+    }
 
     #[test]
     fn diff_of_equal_frames_is_zero() {

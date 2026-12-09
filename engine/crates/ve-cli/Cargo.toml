@@ -7,6 +7,11 @@ publish.workspace = true
 [lib]
 name = "ve_cli"
 
+[features]
+default = ["gpu", "cpu"]
+gpu = ["ve-render/gpu"]
+cpu = ["ve-render/cpu"]
+
 [[bin]]
 name = "vawe-engine"
 path = "src/main.rs"
@@ -20,6 +25,6 @@ ve-paint.workspace = true
 ve-comp.workspace = true
 ve-js.workspace = true
 ve-encode.workspace = true
-ve-render.workspace = true
+ve-render = { workspace = true, default-features = false }
 clap.workspace = true
 regex.workspace = true

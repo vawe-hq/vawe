@@ -37,10 +37,12 @@ impl ModuleLoader for FsLoader {
     fn load(&self, spec: &ModuleSpecifier, _referrer: Option<&ModuleLoadReferrer>, _options: ModuleLoadOptions) -> ModuleLoadResponse {
         let loaded = (|| {
             if spec.scheme() != "file" {
-                return Err(JsErrorBox::generic(format!("cannot load {spec}: only file urls load")));
+                return Err(JsErrorBox::generic("cannot load module: only file urls load"));
             }
-            let path = spec.to_file_path().map_err(|_| JsErrorBox::generic(format!("bad file url {spec}")))?;
-            let text = std::fs::read_to_string(&path).map_err(|e| JsErrorBox::generic(format!("cannot read {}: {e}", path.display())))?;
+            let outside = || JsErrorBox::generic("cannot load module: file is missing or outside the page folder");
+            let url_path = spec.to_file_path().map_err(|_| outside())?;
+            let path = ve_dom::contain::resolve_contained(&self.root, &self.root, &url_path.to_string_lossy()).map_err(|_| outside())?;
+            let text = std::fs::read_to_string(path).map_err(|_| outside())?;
             Ok(ModuleSource::new(ModuleType::JavaScript, ModuleSourceCode::String(text.into()), spec, None))
         })();
         ModuleLoadResponse::Sync(loaded)
