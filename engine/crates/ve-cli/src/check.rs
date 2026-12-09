@@ -38,7 +38,7 @@ fn static_imports(source: &str) -> Vec<String> {
     re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../")) && !spec.contains("://")).collect()
 }
 
-fn read_module_tree(path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
+fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
     let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     if seen.contains(&key) {
         return;
@@ -46,14 +46,17 @@ fn read_module_tree(path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut V
     seen.push(key);
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
-        Err(e) => {
-            push_unique(problems, format!("cannot read module {}: {e}", path.display()));
+        Err(_) => {
+            push_unique(problems, format!("cannot read module {}", path.display()));
             return;
         }
     };
     let dir = path.parent().unwrap_or(Path::new("."));
     for spec in static_imports(&text) {
-        read_module_tree(&dir.join(spec.split(['?', '#']).next().unwrap_or(&spec)), seen, out, problems);
+        match ve_dom::contain::resolve_contained(root, dir, &spec) {
+            Ok(next) => read_module_tree(root, &next, seen, out, problems),
+            Err(e) => push_unique(problems, format!("cannot read module {spec}: {e}")),
+        }
     }
     out.push(text);
 }
@@ -73,14 +76,13 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
         let module = kind == "module";
         match doc.get_attribute(n, "src") {
             Some(src) if !src.contains("://") => {
-                let path = page.base_dir.join(src.split(['?', '#']).next().unwrap_or(src));
-                if module {
-                    read_module_tree(&path, &mut seen, &mut out, &mut problems);
-                } else {
-                    match std::fs::read_to_string(&path) {
+                match ve_dom::contain::resolve_contained(&page.base_dir, &page.base_dir, src) {
+                    Ok(path) if module => read_module_tree(&page.base_dir, &path, &mut seen, &mut out, &mut problems),
+                    Ok(path) => match std::fs::read_to_string(&path) {
                         Ok(text) => out.push(text),
-                        Err(e) => push_unique(&mut problems, format!("cannot read script {src}: {e}")),
-                    }
+                        Err(_) => push_unique(&mut problems, format!("cannot read script {src}")),
+                    },
+                    Err(e) => push_unique(&mut problems, format!("cannot read script {src}: {e}")),
                 }
             }
             Some(_) => {}
@@ -88,7 +90,10 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
                 let text = doc.text_content(n);
                 if module {
                     for spec in static_imports(&text) {
-                        read_module_tree(&page.base_dir.join(spec.split(['?', '#']).next().unwrap_or(&spec)), &mut seen, &mut out, &mut problems);
+                        match ve_dom::contain::resolve_contained(&page.base_dir, &page.base_dir, &spec) {
+                            Ok(path) => read_module_tree(&page.base_dir, &path, &mut seen, &mut out, &mut problems),
+                            Err(e) => push_unique(&mut problems, format!("cannot read module {spec}: {e}")),
+                        }
                     }
                 }
                 out.push(text);

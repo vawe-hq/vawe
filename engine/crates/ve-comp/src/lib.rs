@@ -23,6 +23,19 @@ pub enum CompError {
     Render(String),
 }
 
+/// Largest edge and pixel count any compositor or the cli accepts; one 8192x4320 RGBA frame is 135 MB.
+pub const MAX_EDGE: u32 = 8192;
+pub const MAX_PIXELS: u64 = 8192 * 4320;
+
+/// The size as the `u16` pair the CPU rasteriser takes, or an error when it is empty or past the caps.
+pub fn check_size(width: u32, height: u32) -> Result<(u16, u16), CompError> {
+    let bad = || CompError::Render(format!("frame size {width}x{height} is outside 1..={MAX_EDGE} per edge and {MAX_PIXELS} pixels"));
+    if width == 0 || height == 0 || width > MAX_EDGE || height > MAX_EDGE || u64::from(width) * u64::from(height) > MAX_PIXELS {
+        return Err(bad());
+    }
+    Ok((u16::try_from(width).map_err(|_| bad())?, u16::try_from(height).map_err(|_| bad())?))
+}
+
 pub trait Compositor {
     fn render(&mut self, list: &DisplayList) -> Result<Frame, CompError>;
 }
@@ -114,6 +127,23 @@ mod tests {
         let a = Frame::solid(1, 1, [0, 0, 0, 255]);
         let b = Frame::solid(1, 1, [100, 200, 50, 255]);
         assert_eq!(accumulate(&[a, b]).unwrap().data, vec![50, 100, 25, 255]);
+    }
+
+    #[test]
+    fn check_size_caps_edges_and_pixels() {
+        assert_eq!(check_size(8192, 4320).unwrap(), (8192, 4320));
+        for (w, h) in [(0, 5), (5, 0), (8193, 1), (65_536, 1), (65_537, 2), (8192, 8192), (u32::MAX, u32::MAX)] {
+            assert!(check_size(w, h).is_err(), "{w}x{h}");
+        }
+    }
+
+    #[cfg(feature = "cpu")]
+    #[test]
+    fn cpu_compositor_refuses_a_size_that_would_wrap_u16() {
+        let list = DisplayList { width: 65_537, height: 2, background: Rgba::new(0, 0, 0, 255), items: vec![] };
+        assert!(cpu::CpuCompositor::new().render(&list).is_err());
+        let huge = DisplayList { width: 8192, height: 8192, ..list };
+        assert!(cpu::CpuCompositor::new().render(&huge).is_err());
     }
 
     #[test]

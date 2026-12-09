@@ -104,7 +104,7 @@ pub struct PageRenderer {
     size: (u32, u32),
     out: Frame,
     pub missing_fonts: Vec<String>,
-    recorded: Vec<String>,
+    recorded: Vec<ve_dom::diag::Unsupported>,
     pub timings: Timings,
     /// The lists of the last few seeks, newest last: motion blur asks for the same `t` again as the next frame's start.
     recent: Vec<(u64, Rc<DisplayList>, Rc<ve_layout::LayoutTree>)>,
@@ -154,21 +154,21 @@ impl PageRenderer {
     /// Everything that makes the frames differ from what the page asks for: `@font-face` sources that did not load,
     /// uncaught page errors, and css or layout input the engine did not understand. Empty means the render is faithful so far.
     pub fn problems(&mut self) -> Vec<String> {
-        for p in ve_dom::diag::take_problems() {
+        for p in ve_dom::diag::take() {
             if !self.recorded.contains(&p) {
                 self.recorded.push(p);
             }
         }
         let mut out: Vec<String> = self.missing_fonts.iter().map(|f| format!("font not loaded: {f}")).collect();
         out.extend(self.js.errors().into_iter().map(|e| format!("page script error: {e}")));
-        out.extend(self.recorded.iter().cloned());
+        out.extend(self.recorded.iter().map(ToString::to_string));
         out
     }
 
-    /// `Err(Unfaithful)` when `problems` is not empty.
+    /// `Err(Unfaithful)` when `problems` holds anything but warnings.
     pub fn check_faithful(&mut self) -> Result<(), RenderError> {
-        let problems = self.problems();
-        if problems.is_empty() { Ok(()) } else { Err(RenderError::Unfaithful(problems.join("\n"))) }
+        let fatal: Vec<String> = self.problems().into_iter().filter(|p| !p.starts_with("warning: ")).collect();
+        if fatal.is_empty() { Ok(()) } else { Err(RenderError::Unfaithful(fatal.join("\n"))) }
     }
 
     pub fn size(&self) -> (u32, u32) {

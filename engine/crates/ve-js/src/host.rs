@@ -113,7 +113,7 @@ impl BasicHost {
                 }
                 Some("link") if doc.get_attribute(n, "rel").is_some_and(|r| r.eq_ignore_ascii_case("stylesheet")) => {
                     if let Some(href) = doc.get_attribute(n, "href") {
-                        let path = self.base_dir.join(href.split(['?', '#']).next().unwrap_or(href));
+                        let path = ve_dom::contain::resolve_contained(&self.base_dir, &self.base_dir, href).unwrap_or_default();
                         let t = std::fs::read_to_string(&path).unwrap_or_default();
                         let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
                         texts.push_str(&format!("{}\u{2}{}\u{1}", dir.display(), t));
@@ -131,6 +131,7 @@ impl BasicHost {
                     None => parse_sheet(t, &self.base_dir, &mut sheets),
                 }
             }
+            sheets.fonts.retain(|f| ve_dom::contain::resolve_contained(&self.base_dir, &self.base_dir, &f.path).is_ok() || !Path::new(&f.path).exists());
             self.sheets = sheets;
             self.sheets_key = texts;
             self.cache.clear();
