@@ -172,3 +172,10 @@ test('declaredNoText: a request or Facts bullet saying "no text" declares a text
   assert.equal(declaredNoText('Sentence with no text in it.\n'), false);
   assert.equal(declaredNoText(null), false);
 });
+
+test('boardFilled rejects empty sections, header-only tables, and ignores ## Board notes / fences', () => {
+  assert.equal(boardFilled('## Board\n\n## Look\n'), false);
+  assert.equal(boardFilled('## Board\n\n| beat | in s |\n|---|---|\n'), false);
+  assert.equal(boardFilled('## Board notes\n\nhello\n'), null);
+  assert.equal(boardFilled('## Notes\n\n```\n## Board\n| [s1] |\n```\n\n## Board\r\n\r\n| beat | in s |\r\n|---|---|\r\n| s1 | 0 |\r\n'), true);
+});

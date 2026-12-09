@@ -10,6 +10,7 @@ import { runShot } from './compare.mjs';
 import { frameRgb, lumaOf } from './frame.mjs';
 import { makeOnion } from './onion.mjs';
 import { stripWindow } from './strip-math.mjs';
+import { resolveStripRate } from './pacing.mjs';
 import { zoomCell } from './zoom.mjs';
 import { autoBox, FRAME_H, FRAME_W } from './zoom-math.mjs';
 
@@ -30,17 +31,22 @@ export function stillImage(video, t, file) {
   return file;
 }
 
-/** The first grid of `runShot` over [from, from + span) with exactly STRIP_FRAMES frames, moved to `file`. */
-function stripImage(video, tmp, from, span, energy, file, { duration: dur, fps: rate }) {
+/** Pacing-matched grids from `runShot` over `[from, from + span)`, moved to `file` (and `file-02.png`, ... when multiple grids). */
+function stripImage(video, file, { tmp, from, span, energy, media, cutSpan = null }) {
+  const { duration: dur, fps: rate } = media;
   const last = dur - 1.5 / rate;
-  from = Math.max(0, Math.min(from, last - span));
-  span = Math.min(span, last - from);
-  const fps = Math.min(30, STRIP_FRAMES / span);
-  const { gridPaths, outDir } = runShot(video, tmp, from, from + span, fps, { energy, quiet: true });
+  const pacing = resolveStripRate({ fpsArg: 'auto', spanArg: span, energy, at: from + span / 2, dur, cutSpan, sourceFps: rate });
+  const start = Math.max(0, Math.min(from, last - pacing.span));
+  const actualSpan = Math.min(pacing.span, Math.max(0.1, last - start));
+  const { gridPaths, outDir } = runShot(video, tmp, start, start + actualSpan, pacing.fps, { energy, quiet: true });
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.renameSync(gridPaths[0], file);
+  const files = gridPaths.map((src, i) => {
+    const dest = i === 0 ? file : file.replace(/\.png$/, `-${String(i + 1).padStart(2, '0')}.png`);
+    fs.renameSync(src, dest);
+    return dest;
+  });
   fs.rmSync(outDir, { recursive: true, force: true });
-  return { file, from: round(from, 3), to: round(from + span, 3), fps: round(fps, 1) };
+  return { file: files[0], files, from: round(start, 3), to: round(start + actualSpan, 3), fps: round(pacing.fps, 1), tier: pacing.tier };
 }
 
 /** The 240x135 box (1920x1080 pixels) of the densest bright edge at second `t`, the densest edge of any brightness when none is bright, or null. */
@@ -88,8 +94,11 @@ const frameImage = (shot, ctx, folder) => ({ file: stillImage(ctx.video, shot.ke
 function cutImage(shot, ctx, folder) {
   const prev = ctx.m.shots[shot.index - 2];
   if (!prev) return null;
-  const span = Math.min(1, Math.max(0.5, 2.5 * Math.min(prev.length, shot.length)));
-  const strip = stripImage(ctx.video, ctx.tmp, stripWindow(shot.start, span, ctx.dur).from, span, ctx.energy, path.join(folder, 'cut-in.png'), ctx.m.media);
+  const cutSpan = shot.cutIn?.frames ? shot.cutIn.frames / ctx.m.media.fps : null;
+  const span = Math.min(0.6, Math.max(0.3, 2 * Math.min(prev.length, shot.length)));
+  const strip = stripImage(ctx.video, path.join(folder, 'cut-in.png'), {
+    tmp: ctx.tmp, from: stripWindow(shot.start, span, ctx.dur).from, span, energy: ctx.energy, media: ctx.m.media, cutSpan,
+  });
   const near = (c) => Math.abs(c.at - shot.start) < 0.04;
   return { ...strip, lines: cutLines(shot, prev, ctx.m.structure.cuts.find(near), ctx.m.groundCuts?.find(near), ctx.m.motion.eyeCuts.find(near)) };
 }
@@ -126,7 +135,9 @@ function textureZoom(shot, ctx, folder) {
 
 function flashImage(f, i, ctx, folder) {
   const n = Math.min(STRIP_FRAMES, f.frames + 2);
-  const strip = stripImage(ctx.video, ctx.tmp, Math.max(0, (f.frame - 1) / ctx.m.media.fps), (n + 0.5) / ctx.m.media.fps, ctx.energy, path.join(folder, `flash-${i + 1}.png`), ctx.m.media);
+  const strip = stripImage(ctx.video, path.join(folder, `flash-${i + 1}.png`), {
+    tmp: ctx.tmp, from: Math.max(0, (f.frame - 1) / ctx.m.media.fps), span: (n + 0.5) / ctx.m.media.fps, energy: ctx.energy, media: ctx.m.media,
+  });
   const box = effectBox(ctx.video, Math.min(f.peakAt, ctx.dur - 0.05));
   let zoom = null;
   if (box) { zoom = { file: path.join(folder, `flash-${i + 1}-peak.png`), box, t: f.peakAt }; zoomCell(ctx.clip, f.peakAt, box, ZOOM, zoom.file); }
@@ -144,23 +155,23 @@ export function shotImagesJob(shot, { src, m, dir, energy }, lane) {
 }
 
 /** All images of one film into `dir`, shot by shot on worker threads. `m` is the output of measureSide. Returns { shots: [{ index, id, frame, cut, onion, zooms, flashes }] }. */
-export async function makeImages(src, m, dir, log) {
+export async function makeImages(src, m, dir, log, cachedEnergy = null) {
   log(`images of ${m.shots.length} shot${m.shots.length === 1 ? '' : 's'}`);
-  const energy = downsample(motionDeltaSeries(src.video), 10);
+  const energy = cachedEnergy ?? downsample(motionDeltaSeries(src.video), 10);
   const shots = await workerMap(import.meta.url, 'shotImagesJob', m.shots, { src, m, dir, energy });
   for (let lane = 0; lane < MAX_LANES; lane++) fs.rmSync(path.join(dir, `.tmp-${lane}`), { recursive: true, force: true });
   return { shots };
 }
 
 /** The images of a moment (`--at`): the native frame, the strip around it, the onion and an edge zoom. */
-export function momentImages(src, m, at, dir, log) {
+export function momentImages(src, m, at, dir, log, cachedEnergy = null) {
   log(`images of the moment ${at} s`);
   const video = src.video, dur = m.media.duration;
-  const energy = downsample(motionDeltaSeries(video), 10);
+  const energy = cachedEnergy ?? downsample(motionDeltaSeries(video), 10);
   const folder = path.join(imagesRoot(dir, src), `moment-${at.toFixed(2)}`);
   const out = { at, frame: stillImage(video, Math.min(at, dur - 0.05), path.join(folder, 'frame.png')) };
   const { from } = stripWindow(at, 1, dur);
-  out.strip = stripImage(video, path.join(dir, '.tmp'), from, 1, energy, path.join(folder, 'strip.png'), m.media);
+  out.strip = stripImage(video, path.join(folder, 'strip.png'), { tmp: path.join(dir, '.tmp'), from, span: 1, energy, media: m.media });
   const on = makeOnion({ video, name: src.name }, { at, span: 0.6, n: ONION_FRAMES, out: folder });
   out.onion = path.join(folder, 'onion.png');
   fs.renameSync(on.out, out.onion);

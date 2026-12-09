@@ -15,7 +15,7 @@ const FILM = `mcp-test-${process.pid}`;
 const DIR = path.join(WORK, 'films', FILM);
 const PAGE = path.join(DIR, 'page.html');
 const GOOD = '<meta name="duration" content="3">\n<meta name="message" content="zero fees">\n<section data-world="hello"><h1>Zero fees</h1><h1>Again</h1></section>\n<script>setTimeout(() => {}, 10)</script>\n';
-const TOOLS = ['vawe_status', 'vawe_new_film', 'vawe_read_rules', 'vawe_write_page', 'vawe_edit_page', 'vawe_frame', 'vawe_render_draft', 'vawe_look', 'vawe_critique', 'vawe_ship', 'vawe_write_doc', 'vawe_edit_doc', 'vawe_wait', 'vawe_refs', 'vawe_ui_skills'];
+const TOOLS = ['vawe_doctor', 'vawe_studio', 'vawe_status', 'vawe_new_film', 'vawe_read_rules', 'vawe_write_page', 'vawe_edit_page', 'vawe_frame', 'vawe_render_draft', 'vawe_look', 'vawe_critique', 'vawe_ship', 'vawe_write_doc', 'vawe_edit_doc', 'vawe_wait', 'vawe_refs', 'vawe_ui_skills'];
 
 const IDEAS = '## Ideas\n\n| at | meaning | i1 | i2 | i3 | i4 | chosen | why |\n|---|---|---|---|---|---|---|---|\n| cold | start | type: a word, 0.3 | object: a ring, 0.2 | light: a glow, 0.4 | paper: a fold, 0.1 | 2 | because the ring is the brand |\n\n';
 
@@ -50,10 +50,21 @@ test('a film that does not exist: status and write refuse', async () => {
   assert.equal(fs.existsSync(DIR), false);
 });
 
-test('new film writes the folder; a second call with the same name refuses', async () => {
+test('new film writes the folder; write_page refuses before refs and DESIGN.md; a second new_film refuses', async () => {
+  const doc = await call('vawe_doctor', {});
+  assert.equal(typeof doc.summary, 'string');
   const made = await call('vawe_new_film', { name: FILM, request: 'a 3 second sting that says zero fees' });
   assert.equal(made.ok, true, made.output);
   assert.ok(fs.existsSync(path.join(DIR, 'brief.md')));
+  assert.equal(typeof made.recommended_prompt, 'string');
+  const blocked = await call('vawe_write_page', { film: FILM, html: GOOD });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.findings[0].code, 'refused');
+  assert.ok(Array.isArray(blocked.taste));
+  const briefPath = path.join(DIR, 'brief.md');
+  const refs = '| a.png | ground |\n| b.png | type |\n| c.png | cut |\n| d.png | hold |\n';
+  fs.writeFileSync(briefPath, fs.readFileSync(briefPath, 'utf8').replace(/## Taken from[\s\S]*?(?=\n## )/, `## Taken from\n\n| frame | take |\n|---|---|\n${refs}\n`));
+  fs.writeFileSync(path.join(DIR, 'DESIGN.md'), '# design\n');
   const again = await call('vawe_new_film', { name: FILM, request: 'x' });
   assert.equal(again.ok, false);
   assert.equal(again.findings[0].code, 'refused');

@@ -5,7 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { die, ROOT } from './core.mjs';
+import { die, ROOT, downsample } from './core.mjs';
 import { parseAtList } from './at-problem.mjs';
 import { measureSide } from './one-measure.mjs';
 import { makeImages, momentImages } from './one-images.mjs';
@@ -28,8 +28,8 @@ function codeHash() {
 const keyOf = (src, opts) => crypto.createHash('sha1').update(JSON.stringify([codeHash(), src.hash, opts.ocr, opts.at ?? null, opts.from ?? null, opts.to ?? null])).digest('hex');
 
 const imageFiles = (images, moments) => [
-  ...images.shots.flatMap((s) => [s.frame?.file, s.cut?.file, s.onion?.file, ...s.zooms.map((z) => z.file), ...s.flashes.flatMap((f) => [f.file, f.zoom?.file])]),
-  ...moments.flatMap((x) => [x.frame, x.strip?.file, x.onion, x.zoom?.file]),
+  ...images.shots.flatMap((s) => [s.frame?.file, ...(s.cut?.files ?? [s.cut?.file]), s.onion?.file, ...s.zooms.map((z) => z.file), ...s.flashes.flatMap((f) => [...(f.files ?? [f.file]), f.zoom?.file])]),
+  ...moments.flatMap((x) => [x.frame, ...(x.strip?.files ?? [x.strip?.file]), x.onion, x.zoom?.file]),
 ].filter(Boolean);
 
 /** One side: the measures and the images, from the cache when the film, the options and the code are unchanged. */
@@ -40,9 +40,10 @@ async function readSide(src, opts, dir, log) {
     if (kept.key === key && imageFiles(kept.images, kept.moments).every((f) => fs.existsSync(f))) return { ...kept, cached: true };
   }
   fs.rmSync(path.join(dir, 'images'), { recursive: true, force: true });
-  const m = await measureSide(src, opts, dir, log);
-  const images = await makeImages(src, m, dir, log);
-  const moments = (opts.at ?? []).map((t) => momentImages(src, m, t, dir, log));
+  let energy = null;
+  const m = await measureSide(src, { ...opts, onEnergy: (raw) => { energy = downsample(raw, 10); } }, dir, log);
+  const images = await makeImages(src, m, dir, log, energy);
+  const moments = (opts.at ?? []).map((t) => momentImages(src, m, t, dir, log, energy));
   const side = { key, measures: m, images, moments };
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(side)}\n`);

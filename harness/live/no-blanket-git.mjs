@@ -17,9 +17,12 @@ const APPROVE_OTHER = /approve\.mjs|\.(?:plan-)?approved\b|\bwrite(?:Plan)?Appro
 const ASKS_HELP = /\s(?:--help|-h)(?:\s|$)/;
 const APPROVE_FILE = /\.(?:plan-)?approved$/;
 
+const READ_ONLY_CMD = /^(?:rg|grep|ag|cat|head|tail|less|wc|ls|find|git\s+(?:log|diff|show|status|blame|grep))\b/;
+const isReadOnlyCommand = (cmd) => !/>/.test(cmd) && commandsIn(cmd).every((p) => !p || READ_ONLY_CMD.test(p));
+
 // These read the raw command, quotes and all: bash -c, env, command, npx, node -e and echo > file reach the same act.
 const RAW_BANNED = [
-  [(cmd) => APPROVE_OTHER.test(cmd) || (APPROVE_VERB.test(cmd) && !ASKS_HELP.test(cmd)), 'an approval an agent gave itself',
+  [(cmd) => (APPROVE_OTHER.test(cmd) && !isReadOnlyCommand(cmd)) || (APPROVE_VERB.test(cmd) && !ASKS_HELP.test(cmd)), 'an approval an agent gave itself',
    ONLY_PERSON],
   [(cmd) => /\bVAWE_UNATTENDED\s*=/.test(cmd), 'a ship that skips the approvals',
    ONLY_PERSON],
@@ -43,27 +46,35 @@ function refuse(name, why) {
   process.exit(2);
 }
 
-let raw = '';
-process.stdin.on('data', (d) => { raw += d; });
-process.stdin.on('end', () => {
-  let cmd = '';
-  let file = '';
-  try {
-    const input = JSON.parse(raw).tool_input || {};
-    cmd = input.command || '';
-    file = path.normalize(input.file_path || input.notebook_path || '');
-  } catch (e) {
-    process.stderr.write('BLOCKED: no-blanket-git could not parse the PreToolUse payload it was given, so '
-      + `it cannot tell whether this command is one of the four it refuses. JSON.parse failed: ${e.message}.\n\n`
-      + 'Retry the command; if this repeats, the tool call is sending no-blanket-git malformed stdin.\n');
-    process.exit(2);
-  }
-  if (APPROVE_FILE.test(file)) refuse('writing an approval file', ONLY_PERSON);
+/** Returns { name, why } if `input` (PreToolUse tool_input) violates blanket-git or self-approval rules, else null. Pure. */
+export function blanketBlock(input = {}) {
+  const cmd = input.command || '';
+  const file = path.normalize(input.file_path || input.notebook_path || '');
+  if (APPROVE_FILE.test(file)) return { name: 'writing an approval file', why: ONLY_PERSON };
   const unmessaged = withoutCommitMessages(cmd);
-  for (const [test, name, why] of RAW_BANNED) if (test(unmessaged)) refuse(name, why);
+  for (const [test, name, why] of RAW_BANNED) if (test(unmessaged)) return { name, why };
   const parts = commandsIn(cmd);
-  for (const [re, name, why] of BANNED) {
-    if (parts.some((p) => re.test(p))) refuse(name, why);
-  }
-  process.exit(0);
-});
+  for (const [re, name, why] of BANNED) if (parts.some((p) => re.test(p))) return { name, why };
+  return null;
+}
+
+function main() {
+  let raw = '';
+  process.stdin.on('data', (d) => { raw += d; });
+  process.stdin.on('end', () => {
+    let input;
+    try {
+      input = JSON.parse(raw).tool_input || {};
+    } catch (e) {
+      process.stderr.write('BLOCKED: no-blanket-git could not parse the PreToolUse payload it was given, so '
+        + `it cannot tell whether this command is one of the four it refuses. JSON.parse failed: ${e.message}.\n\n`
+        + 'Retry the command; if this repeats, the tool call is sending no-blanket-git malformed stdin.\n');
+      process.exit(2);
+    }
+    const hit = blanketBlock(input);
+    if (hit) refuse(hit.name, hit.why);
+    process.exit(0);
+  });
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main();

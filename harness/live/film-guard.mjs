@@ -18,6 +18,8 @@ const fixes = (tool) => {
   };
 };
 
+const SAFE_BROWSER_CMD = /^\s*(?:npx\s+puppeteer\s+browsers\s+install|node\s+--test\b|git\s+(?:commit|log|diff|show|status|grep)\b)/;
+
 /** The reason a call may not run, or null. Pure: `name` is the tool name, `input` its tool_input, `prefix` the host's tool name prefix (pi has none). */
 export function denial(name, input = {}, prefix = MCP_PREFIX) {
   const tool = toolsNamed(prefix);
@@ -27,7 +29,7 @@ export function denial(name, input = {}, prefix = MCP_PREFIX) {
   const cmd = String(input.command ?? '');
   if (RAW_TOOLS.ffmpeg.test(bare(cmd))) return `blocked: raw ffmpeg. Use ${tool('vawe_render_draft')} to render, ${tool('vawe_look')} for a still.`;
   const usesBrowser = rawTools(cmd, commandVerbs(cmd).length > 0).includes('browser');
-  if (usesBrowser && !lookupOf(name, input)) return `blocked: a raw Chrome or screenshot call. Use ${tool('vawe_look')} for full-size stills of the page.`;
+  if (usesBrowser && !lookupOf(name, input) && !SAFE_BROWSER_CMD.test(cmd)) return `blocked: a raw Chrome or screenshot call. Use ${tool('vawe_look')} for full-size stills of the page.`;
   return null;
 }
 

@@ -4,13 +4,14 @@ import { spawn } from 'node:child_process';
 
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 
-// tools: the --allowedTools string. context: (prompt) => system prompt text appended to the run.
+// tools: the --allowedTools string or () => string. context: (prompt) => system prompt text appended to the run.
 export function chatRoutes({ cwd, tools, context }) {
   let job = null;
   let sessionId = null;
   const stop = () => { if (job) { try { job.kill(); } catch { /* already gone */ } job = null; } };
+  const resetSession = () => { sessionId = null; };
 
-  return (req, res, url) => {
+  const handler = (req, res, url) => {
     if (req.method === 'POST' && url === '/api/chat/stop') { stop(); json(res, 200, { ok: true }); return true; }
     if (!(req.method === 'POST' && url === '/api/chat')) return false;
     let raw = '';
@@ -21,8 +22,9 @@ export function chatRoutes({ cwd, tools, context }) {
       if (reset) sessionId = null;
       if (!prompt) return json(res, 400, { ok: false, error: 'empty prompt' });
       if (job) return json(res, 409, { ok: false, error: 'a chat run is already going' });
+      const allowed = typeof tools === 'function' ? tools() : tools;
       const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', 'sonnet',
-        '--allowedTools', tools, '--append-system-prompt', context(prompt)];
+        '--allowedTools', allowed, '--append-system-prompt', context(prompt)];
       if (sessionId) args.push('--resume', sessionId);
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -53,4 +55,7 @@ export function chatRoutes({ cwd, tools, context }) {
     });
     return true;
   };
+  handler.reset = resetSession;
+  handler.stop = stop;
+  return handler;
 }

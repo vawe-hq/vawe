@@ -1,6 +1,30 @@
 {
-  "description": "Block hand-made writes to films/ and raw ffmpeg or Chrome calls; name the vawe tool to use",
+  "description": "Vawe lifecycle, install check, craft guidance, read logging, and guard against hand-made writes or raw ffmpeg/Chrome",
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/harness/live/session-init.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/harness/live/stage-say.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Write|Edit|MultiEdit|Bash",
@@ -8,7 +32,31 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/harness/live/film-guard.mjs"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/harness/live/pre-tool-guard.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/harness/live/stage-say.mjs", "--after-tool"],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/harness/live/log-read.mjs"],
             "timeout": 10
           }
         ]

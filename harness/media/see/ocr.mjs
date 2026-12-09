@@ -6,7 +6,7 @@ import { ffmpegOrDie, drawtext, drawtextFont } from '../../lib/scratch.mjs';
 import { detectCuts } from '../shot-detect.mjs';
 import { trackWords } from '../../lib/ref-measure/words.mjs';
 import { EASINGS } from '../../../core/motion/easings.js';
-import { computeEnergy, defaultOutDir, die, edgeMean, ENERGY_HZ, findHolds, HOLD_FLOOR, HOLD_MIN, pngDims, probeVideo, ROOT, tileInGrids, writeJsonAtomic } from './core.mjs';
+import { computeEnergy, defaultOutDir, die, edgeMean, ENERGY_HZ, findHolds, HOLD_FLOOR, HOLD_MIN, pngDims, probeVideo, ROOT, writeJsonAtomic } from './core.mjs';
 import { frameAt, frameSeek } from './still-math.mjs';
 
 
@@ -75,12 +75,12 @@ export function ocrWords(video, outDir, ocrFps, minConf, minLen) {
     null, 'ocr frame extraction');
   const files = fs.readdirSync(ocrDir).filter((f) => f.endsWith('.png')).sort();
   const { width: frameW, height: frameH } = files.length ? pngDims(path.join(ocrDir, files[0])) : { width: 640, height: 360 };
-  const perFrame = files.map((f, i) => {
-    const t = i / ocrFps;
-    const base = path.join(ocrDir, `f_${String(i + 1).padStart(5, '0')}`);
-    const src = path.join(ocrDir, f);
-    return { t, words: ocrOneFrame(src, base, minConf, minLen, frameW, frameH) };
-  });
+  const frames = files.map((f, i) => ({
+    src: path.join(ocrDir, f),
+    base: path.join(ocrDir, `f_${String(i + 1).padStart(5, '0')}`),
+  }));
+  const wordsList = frames.length ? ocrFrames(frames, minConf, minLen, frameW, frameH) : [];
+  const perFrame = files.map((_, i) => ({ t: i / ocrFps, words: wordsList[i] }));
   fs.rmSync(ocrDir, { recursive: true, force: true });
   // One entry per APPEARANCE (words/tracker in lib/ref-measure/words.mjs): a repeated word keeps every
   // appearance and two copies on screen at once stay two. tIn/tOut are the first/last sample, `box` its
@@ -127,7 +127,7 @@ export function fitEase(progress) {
 // readable beats driven mostly by on-screen text changing). OCR's own word onsets are the only signal
 // that catches those, so every new word's first-seen time is a candidate split too.
 export function buildBeats(cutTimes, holds, ocr, energy, dur) {
-  const wordOnsets = [...ocr.map((w) => w.tIn)].sort((a, b) => a - b)
+  const wordOnsets = ocr.map((w) => w.tIn).sort((a, b) => a - b)
     .reduce((acc, t) => (acc.length && t - acc[acc.length - 1] < 0.5 ? acc : [...acc, t]), []);
   // Two candidate boundaries within MIN_SHOT of each other are the same moment measured two ways (a
   // hold's own edge sits right where the clip cuts): the MORE EXACT signal wins, same priority order as
@@ -192,24 +192,32 @@ export function pickFrames(cutTimes, holds, beats, dur, budget) {
   if (picked.length === 0) picked.push({ t: 0, tag: 'start' });
   return picked.sort((a, b) => a.t - b.t);
 }
-// ── grids: 3x3, <=9 panels, 1568px long edge ────────────────────────────────────────────────────
+// ── grids: 3x3, <=9 panels, 1568px long edge (1 ffmpeg pass per grid, 0 temp cell files) ─────────
 export function renderGrids(video, outDir, chosen, { width, height, dur, fps }, prefix = 'grid') {
   const GRID_CELLS = 9;
   const longEdge = 1568;
   const tileW = Math.floor(longEdge / 3);
   const tileH = Math.round((tileW * height) / width);
-  const cellFiles = chosen.map((c, i) => {
-    const n = frameAt(c.t, fps, dur);
-    const t = n / fps;
-    const out = path.join(outDir, `.cell_${i}.png`);
-    const label = c.tag ? `${c.tag} ${t.toFixed(2)}s` : `${t.toFixed(2)}s`;
-    ffmpegOrDie(['-v', 'error', '-y', '-ss', frameSeek(n, fps).toFixed(4), '-i', video, '-frames:v', '1', '-vf',
-      `scale=${tileW}:${tileH},drawtext=${drawtextFont}text='${drawtext(label)}':x=6:y=6:fontsize=16:fontcolor=white:box=1:boxcolor=black@0.65`,
-      out], out, `grid cell ${i}`);
-    return out;
-  });
-  const gridPaths = tileInGrids(cellFiles, outDir, prefix, tileW, tileH, GRID_CELLS);
-  for (const f of cellFiles) fs.rmSync(f, { force: true });
+  const gridPaths = [];
+  for (let g = 0; g * GRID_CELLS < chosen.length; g++) {
+    const chunk = chosen.slice(g * GRID_CELLS, (g + 1) * GRID_CELLS);
+    const cols = Math.min(3, chunk.length);
+    const rowsN = Math.ceil(chunk.length / cols);
+    const gridOut = path.join(outDir, `${prefix}-${String(g + 1).padStart(2, '0')}.png`);
+    const inputs = [];
+    const chains = [];
+    chunk.forEach((c, i) => {
+      const n = frameAt(c.t, fps, dur);
+      const t = n / fps;
+      const label = c.tag ? `${c.tag} ${t.toFixed(2)}s` : `${t.toFixed(2)}s`;
+      inputs.push('-ss', frameSeek(n, fps).toFixed(4), '-i', video);
+      chains.push(`[${i}:v]trim=end_frame=1,setpts=PTS-STARTPTS,scale=${tileW}:${tileH},drawtext=${drawtextFont}text='${drawtext(label)}':x=6:y=6:fontsize=16:fontcolor=white:box=1:boxcolor=black@0.65[c${i}]`);
+    });
+    const refs = chunk.map((_, i) => `[c${i}]`).join('');
+    const tile = chunk.length === 1 ? '[c0]null[out]' : `${refs}concat=n=${chunk.length}:v=1:a=0,tile=${cols}x${rowsN}:color=black[out]`;
+    ffmpegOrDie(['-v', 'error', '-y', ...inputs, '-filter_complex', `${chains.join(';')};${tile}`, '-map', '[out]', '-frames:v', '1', gridOut], gridOut, `grid ${g + 1}`);
+    gridPaths.push(gridOut);
+  }
   return gridPaths;
 }
 export function writeOutputs({ outDir, video, dur, fps, cutTimes, energy, holds, beats, gridPaths }) {

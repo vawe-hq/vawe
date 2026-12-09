@@ -56,5 +56,8 @@
   ["git commit -m \"$(cat <<'EOF'\nthe .approved file is now read\nvawe approve stays human\nEOF\n)\"", false, "approve words in a heredoc commit message"],
   ["git commit -F - <<'MSG'\nVAWE_UNATTENDED= is gone\nMSG", false, "a banned word in a heredoc commit body"],
   ["git commit -m \"fix\" && bin/vawe approve films/f/page.html", true, "an approve after a commit is still refused"],
-  ["git commit -m \"x\"; echo '{}' > out/f.approved", true, "an approval file written after a commit is still refused"]
+  ["git commit -m \"x\"; echo '{}' > out/f.approved", true, "an approval file written after a commit is still refused"],
+  ["rg writeApproval harness/", false, "read-only grep of approval helper is allowed"],
+  ["git diff -- out/f.approved", false, "read-only git diff of approval file is allowed"],
+  ["cat out/f.approved > out/copy.txt", true, "redirected read mentioning approval file stays refused"]
 ]

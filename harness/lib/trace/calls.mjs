@@ -1,9 +1,9 @@
-import { VERBS } from '../../cli/verbs.mjs';
+import { VERB_NAMES_LIST } from '../../cli/verb-names.mjs';
 import { OLD_NAMES } from '../../cli/aliases.mjs';
 import { RULES } from '../../live/verb-hint.mjs';
 import { PS_WAIT, SLEEP, atCommand, bare, withoutHeredocs } from '../shell-match.mjs';
 
-const VERB_NAMES = new Set([...VERBS.map((v) => v.name), ...OLD_NAMES]);
+const VERB_NAMES = new Set([...VERB_NAMES_LIST, ...OLD_NAMES]);
 const HELP = /(?:^|\s)(?:--help|-h)(?:\s|$)/;
 const SEGMENT = /&&|\|\||;|\n|\|/;
 const VERB_CALL = /^\s*(?:[A-Z_][A-Z0-9_]*=\S*\s+)*(?:(?:node|rtk)\s+)?(?:\S*\/)?vawe\s+([a-z0-9-]+)(.*)$/;
@@ -12,7 +12,6 @@ const NEXT_LINE = /^next: (.*)$/gm;
 const READER = /\b(cat|head|tail|sed|grep|rg|awk|less|bat)\b/;
 const DOC = /(?:^|[\s'"=/])(AGENTS\.md|taste\/build\/DIGEST\.md|taste\/rules\/[\w.-]+\.md|taste\/craft\/[\w.-]+\.md|guides\/[\w.-]+\.md|skills\/[\w-]+\/SKILL\.md|prompts\/moves\/[\w.-]+\.md)/g;
 const FILM_FILE = /films\/([a-z0-9][\w-]*)\/(page\.html|brief\.md|DESIGN\.md|kit\/)/;
-const FILM_FILES = /films\/([a-z0-9][\w-]*)\/(page\.html|brief\.md|DESIGN\.md|kit\/)/g;
 const SHELL_WRITE = /(?:>>?|\btee\b(?: -a)?|\bcp\b|\bmv\b|\bsed -i\b)[^\n|;&<]*?(films\/[a-z0-9][\w-]*\/(?:page\.html|brief\.md|DESIGN\.md|kit\/))/g;
 const WRITE_KIND = { 'page.html': 'page', 'brief.md': 'brief', 'DESIGN.md': 'design', 'kit/': 'kit' };
 const PYTHON = /\bpython3?\b/;

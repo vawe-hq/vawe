@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 import { VERBS } from '../../harness/cli/verbs.mjs';
+import { VERB_NAMES_LIST } from '../../harness/cli/verb-names.mjs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { TIERS, topHelp, verbHelp, parseArgs, UsageError } from '../../harness/cli/parse.mjs';
@@ -37,6 +38,7 @@ test('the verb set stays small', () => {
 test('the core list is the eleven verbs of the loop, and vawe --help stays under 300 words', () => {
   const core = VERBS.filter((v) => v.tier === 'core').map((v) => v.name).sort();
   assert.deepEqual(core, ['check', 'critique', 'dev', 'footage', 'frame', 'new', 'refs', 'see', 'ship', 'sound', 'wait']);
+  assert.deepEqual([...VERB_NAMES_LIST].sort(), core);
   assert.equal(verb('approve'), undefined);
   const words = topHelp(VERBS).split(/\s+/).length;
   assert.ok(words <= 300, `${words} words in vawe --help`);

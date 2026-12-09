@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { pidAlive } from './pid-alive.mjs';
 import { createRequire } from 'node:module';
 import { Browser, computeExecutablePath, install } from '@puppeteer/browsers';
 
@@ -111,7 +112,6 @@ let handlersInstalled = false;
 // (file name = Chrome pid, content = owner pid); the next render to start kills the Chromes whose owner is dead.
 const CHROME_DIR = path.join(os.tmpdir(), 'vawe-chrome');
 const CLOSE_GRACE_MS = 5000;
-const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 const killGroup = (pid) => { try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } } };
 
 // A Chrome launched by code that never registered it (an older checkout, a bare puppeteer.launch) is

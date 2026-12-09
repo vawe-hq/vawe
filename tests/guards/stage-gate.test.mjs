@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { stageGate, rootOf } from '../../harness/guards/index.mjs';
+import { stageGate, rootOf, hasWaiver } from '../../harness/guards/index.mjs';
 import { pageDigest, writeApproval, writePlanApproval } from '../../harness/lib/approval.mjs';
 
 process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-home-'));
@@ -55,21 +55,53 @@ test('a film folder that does not exist refuses everything but a new film', () =
   assert.equal(gate(f, 'vawe_new_film').allow, false);
 });
 
-test('a board with only placeholder rows still allows the draft and names the board as the next step', () => {
+test('a board with only placeholder rows refuses the draft until filled or waived', () => {
   const f = film({ brief: IDEAS + BOARD_EMPTY });
   const half = gate(f, 'vawe_render_draft');
-  assert.equal(half.allow, true);
+  assert.equal(half.allow, false);
+  assert.match(half.reason, /Board is empty/);
   assert.match(half.next, /^bin\/vawe frame films\/f\/page\.html --board/);
+  fs.writeFileSync(path.join(f.dir, 'brief.md'), `${IDEAS}${BOARD_EMPTY}\nWaived: smoke test\n`);
+  assert.equal(hasWaiver(fs.readFileSync(path.join(f.dir, 'brief.md'), 'utf8'), 'Board'), true);
+  assert.equal(gate(f, 'vawe_render_draft').allow, true);
   fs.writeFileSync(path.join(f.dir, 'brief.md'), IDEAS + BOARD_FILLED);
   const filled = gate(f, 'vawe_render_draft');
   assert.equal(filled.allow, true, filled.reason);
 });
 
-test('an empty Ideas ledger allows the draft and names Ideas before the board', () => {
-  const f = film({ brief: BOARD_FILLED });
+test('an empty Ideas ledger refuses the draft until filled or waived', () => {
+  const emptyIdeas = '## Ideas\n\n| at | meaning | i1 | i2 | i3 | i4 | chosen | why |\n|---|---|---|---|---|---|---|---|\n| [s1] | [m] | [a] | [b] | [c] | [d] | [1] | [why] |\n\n';
+  const f = film({ brief: emptyIdeas + BOARD_FILLED });
   const g = gate(f, 'vawe_render_draft');
-  assert.equal(g.allow, true);
+  assert.equal(g.allow, false);
+  assert.match(g.reason, /Ideas ledger is empty/);
   assert.match(g.next, /Ideas/);
+  assert.equal(stageGate(f.dir, 'vawe_render_draft', { root: f.root, env: { VAWE_UNATTENDED: '1' } }).allow, true);
+});
+
+test('write_page refuses when Taken from or DESIGN.md is incomplete, and allows once filled or waived', () => {
+  const emptyRefs = '## Taken from\n\n| frame (exact path) | what you take |\n|---|---|\n| [path.png] | [ground] |\n\n## Look\n';
+  const f = film({ brief: emptyRefs });
+  const noRefs = gate(f, 'vawe_write_page');
+  assert.equal(noRefs.allow, false);
+  assert.match(noRefs.reason, /reference study incomplete/);
+
+  const fourRefs = '## Taken from\n\n| frame | take |\n|---|---|\n| a.png | x |\n| b.png | x |\n| c.png | x |\n| d.png | x |\n\n## Look\n';
+  fs.writeFileSync(path.join(f.dir, 'brief.md'), fourRefs);
+  const noDesign = gate(f, 'vawe_write_page');
+  assert.equal(noDesign.allow, false);
+  assert.match(noDesign.reason, /DESIGN\.md is missing/);
+
+  fs.writeFileSync(path.join(f.dir, 'DESIGN.md'), '# design\n');
+  assert.equal(gate(f, 'vawe_write_page').allow, true);
+
+  fs.rmSync(path.join(f.dir, 'DESIGN.md'));
+  fs.writeFileSync(path.join(f.dir, 'brief.md'), `${fourRefs}\n## Design system\n\nWaived:\n| row |\n`);
+  assert.equal(hasWaiver(fs.readFileSync(path.join(f.dir, 'brief.md'), 'utf8'), 'Design system'), false);
+  assert.equal(gate(f, 'vawe_write_page').allow, false);
+
+  fs.writeFileSync(path.join(f.dir, 'brief.md'), `${fourRefs}\n## Design system\n\nWaived: bespoke canvas\n`);
+  assert.equal(gate(f, 'vawe_write_page').allow, true);
 });
 
 test('the plan awaiting the person OK does not stop a draft', () => {
@@ -143,4 +175,11 @@ test('an unattended run needs neither review nor approval', () => {
 test('an unknown tool is refused', () => {
   const f = film({ brief: '## Look\n' });
   assert.equal(gate(f, 'vawe_nothing').allow, false);
+});
+
+test('a trivial single-word section waiver does not bypass stage-gate', () => {
+  assert.equal(hasWaiver('## Board\n\nWaived: x\n', 'Board'), false);
+  assert.equal(hasWaiver('## Board\n\nWaived: skip\n', 'Board'), false);
+  assert.equal(hasWaiver('## Board\n\nWaived: ok\n', 'Board'), false);
+  assert.equal(hasWaiver('## Board\n\nWaived: single 3s sting\n', 'Board'), true);
 });

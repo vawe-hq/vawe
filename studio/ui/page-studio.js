@@ -10,6 +10,8 @@ import { EASE_VARS } from '/core/motion/presets.js';
 import { easeNameOf, easeSource, easeHue, loopProgress } from './page-eases.js';
 import { easeMenu, reducedMotion } from './page-ease-menu.js';
 import { cssToHex, fmt, quoteLike, setVar, setText } from './page-edit.js';
+import { createOverlays } from './page-overlays.js';
+import { createMonitor } from './page-monitor.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -23,17 +25,22 @@ const api = async (url, body) => {
   return r.json();
 };
 
+let overlays = null;
+let monitor = null;
+
 // ---- preview ---------------------------------------------------------------------------------------
 function dims() { const [w, h2] = S.data.aspects[S.aspect] || [1920, 1080]; return { w, h: h2 }; }
 
 function fit() {
   const { w, h: hh } = dims();
   const st = $('stage');
-  const k = Math.min((st.clientWidth - 24) / w, (st.clientHeight - 24) / hh);
+  const overscan = overlays?.flags.camera ? 0.66 : 1;
+  const k = Math.max(0.05, Math.min((st.clientWidth - 24) / w, (st.clientHeight - 24) / hh) * overscan);
   const f = $('frame');
   f.style.width = `${w}px`; f.style.height = `${hh}px`;
   f.style.transform = `scale(${k})`;
   f.style.left = `${(st.clientWidth - w * k) / 2}px`; f.style.top = `${(st.clientHeight - hh * k) / 2}px`;
+  overlays?.render();
 }
 
 function mountFrame() {
@@ -60,6 +67,7 @@ async function seek(t) {
   S.busy = true;
   try {
     while (want != null) { const w = want; want = null; await seekTo(w, S.win); }
+    overlays?.render();
   } catch (e) { say(`seek failed: ${e.message}`, true); } finally { S.busy = false; }
 }
 
@@ -99,7 +107,9 @@ function renderTimeline() {
       row.span ? barEl(row) : null,
       row.keys.map((k, i) => keyEl(row, k, i)));
   }));
+  monitor?.renderTimelineExtras($('ruler'), $('rows'), px, S.duration, width);
   paintPlayhead();
+  overlays?.render();
 }
 
 function barEl(row) {
@@ -147,7 +157,7 @@ function selectKey(rowId, key, redraw = true) {
 // ---- write-back ------------------------------------------------------------------------------------
 async function commit(edits) {
   if (!edits?.length) { say('the page computes this number, edit its source', true); return; }
-  const res = await api('/api/edit', { edits });
+  const res = await api('/api/edit', { edits, path: S.data?.path });
   if (!res.ok) { say(res.error, true); return; }
   adopt(res);
   await mountFrame();
@@ -155,10 +165,20 @@ async function commit(edits) {
 }
 
 function adopt(res) {
+  const switched = S.data && res.path !== S.data.path;
   S.data = res;
   S.fps = Number(res.model.meta.fps) || 30;
   S.duration = Number(res.model.meta.duration) || 6;
+  if (switched) {
+    S.sel = null;
+    S.t = 0;
+    S.aspect = res.aspect || S.aspect;
+    document.querySelectorAll('#aspects button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aspect === S.aspect)));
+  }
   $('undo').disabled = !res.undo;
+  $('pagepath').textContent = res.path;
+  if ($('fps-toggle')) $('fps-toggle').textContent = `${S.fps}fps`;
+  overlays?.clearCache();
 }
 
 async function undo() {
@@ -372,15 +392,42 @@ async function sendChat() {
   $('chatstop').hidden = true;
 }
 
-// The agent (or an editor) may change the file behind the studio: adopt it when the revision moves.
-async function watchFile() {
-  if (!S.dragging && !S.busy) {
-    try {
-      const res = await api('/api/page');
-      if (res.rev && res.rev !== S.data.rev) { adopt(res); await mountFrame(); say('page changed on disk, reloaded'); }
-    } catch { /* the server is restarting */ }
+function initMonitorAndOverlays() {
+  overlays = createOverlays({
+    stage: $('stage'),
+    frame: $('frame'),
+    canvas: $('overlay'),
+    getState: () => ({
+      win: S.win, t: S.t, fps: S.fps, aspect: S.aspect, dims,
+      rev: S.data?.rev, selectedRow: selected()?.row ?? null,
+      stageName: monitor?.getState()?.stage ?? null,
+    }),
+  });
+  for (const key of ['camera', 'boxes', 'paths', 'safe']) {
+    const btn = $(`tog-${key}`);
+    if (btn) btn.onclick = () => { btn.setAttribute('aria-pressed', String(overlays.toggle(key))); fit(); };
   }
-  setTimeout(watchFile, 1200);
+  if ($('fps-toggle')) $('fps-toggle').onclick = () => {
+    S.fps = S.fps === 30 ? 60 : 30;
+    $('fps-toggle').textContent = `${S.fps}fps`;
+    paintPlayhead();
+    overlays.render();
+  };
+  monitor = createMonitor({
+    onSeek: (t) => seek(t),
+    onSendPrompt: (text) => { showTab('chat'); $('chatinput').value = text; sendChat(); },
+    onStartJob: (kind) => startJob(kind),
+    onTimelineChange: () => { if (!S.dragging) renderTimeline(); },
+    onPageUpdate: async () => {
+      const fresh = await api('/api/page');
+      if (fresh.rev && (fresh.rev !== S.data.rev || fresh.path !== S.data.path)) {
+        adopt(fresh);
+        await mountFrame();
+        say('page updated, reloaded');
+      }
+    },
+  });
+  monitor.connect();
 }
 
 // ---- boot ------------------------------------------------------------------------------------------
@@ -393,6 +440,7 @@ async function boot() {
   $('aspects').replaceChildren(...Object.keys(res.aspects).map((a) => h('button', { 'aria-pressed': String(a === S.aspect), 'data-aspect': a, onclick: async () => {
     S.aspect = a;
     document.querySelectorAll('#aspects button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aspect === a)));
+    overlays?.clearCache();
     await mountFrame();
   } }, a)));
   document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -403,6 +451,7 @@ async function boot() {
   $('zout').onclick = () => zoom(1 / 1.4);
   $('undo').onclick = undo;
   $('draft').onclick = () => startJob('draft');
+  if ($('exportbtn')) $('exportbtn').onclick = () => showTab('export');
   $('final').onclick = () => startJob('final');
   $('critique').onclick = () => startJob('critique');
   $('ruler').addEventListener('pointerdown', scrub);
@@ -411,6 +460,7 @@ async function boot() {
   $('chatstop').onclick = () => api('/api/chat/stop', {});
   $('chatnew').onclick = async () => { $('chatlog').replaceChildren(); await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ prompt: '', reset: true }) }); };
   $('chatinput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+  initMonitorAndOverlays();
   window.addEventListener('resize', fit);
   window.addEventListener('keydown', (e) => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
@@ -422,6 +472,5 @@ async function boot() {
     else if (e.key === 'End') seek(S.duration);
   });
   await mountFrame();
-  watchFile();
 }
 boot();

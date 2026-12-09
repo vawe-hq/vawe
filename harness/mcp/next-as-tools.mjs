@@ -4,14 +4,13 @@
 import { step, commandText } from '../lib/next-step.mjs';
 
 const PAGE_WORD = /^(?:films\/|[^/\s]*\.html$)/;
-const PLACEHOLDER = /^<[^>]*>$/;
 const FILM_IN_PATH = /^films\/(examples\/)?([a-z0-9][\w-]*)\//;
 const PAGE_PLACEHOLDERS = new Set(['<page>', '<draft>', '<page|mp4>', '<rel>', '<film>']);
 const FLAG = /^--?[a-z][a-z-]*$/;
 
 /** Per verb: how many positionals it takes and which flags take a value. */
 export const SPECS = {
-  frame: { pos: 1, valueFlags: ['world', 'moment', 'at', 'vs', 'out', 'from', 'to', 'aspect', 'box'] },
+  frame: { pos: 1, valueFlags: ['world', 'moment', 'at', 'vs', 'out', 'from', 'to', 'aspect', 'box', 'fps', 'span'] },
   dev: { pos: 1, valueFlags: ['from', 'to', 'aspect'] },
   critique: { pos: 1, valueFlags: [] },
   ship: { pos: 1, valueFlags: ['aspect'] },
@@ -39,12 +38,13 @@ function frameCall(page, flags, film) {
   const [mode] = modes;
   if (mode === 'world') return flags.world === 'all' ? call('vawe_frame', { film: f, mode: 'world' }) : null;
   if (mode === 'at') return flags.at === true ? null : call('vawe_look', { film: f, t: [num(flags.at)] });
+  const extra = { ...(flags.fps ? { fps: num(flags.fps) } : {}), ...(flags.span ? { span: num(flags.span) } : {}) };
   if (mode === 'moment') {
     if (flags.moment === true) return null;
     const note = flags.onion || flags.velocity ? ' (the onion and velocity views have no tool)' : '';
-    return `${call('vawe_frame', { film: f, mode: 'moment', t: num(flags.moment) })}${note}`;
+    return `${call('vawe_frame', { film: f, mode: 'moment', t: num(flags.moment), ...extra })}${note}`;
   }
-  return call('vawe_frame', { film: f, mode });
+  return call('vawe_frame', { film: f, mode, ...extra });
 }
 
 const HANDLERS = {

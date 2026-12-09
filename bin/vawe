@@ -27,8 +27,11 @@ import { doctorHintFromFile } from '../harness/lib/doctor-hint.mjs';
 import { ensureHooks, gitAt } from '../harness/lib/git-hooks.mjs';
 import { applyRenderEnv, JSON_RESULT_VERBS } from '../harness/cli/helpers.mjs';
 import { toolProbeLine } from '../harness/lib/tool-probe.mjs';
+import { checkInstall, installBanner } from '../harness/lib/install-check.mjs';
+import { studioStatus } from '../harness/lib/studio-daemon.mjs';
 import { nextSeen, aliasSeen, NEXT_UNCHANGED } from '../harness/lib/next-once.mjs';
 import { shellNext } from '../harness/lib/next-step.mjs';
+import { formatPromptLine } from '../harness/lib/next-prompt.mjs';
 import { engineFrom, personText } from '../harness/lib/person-text.mjs';
 
 // Every line a verb prints passes through here, its own and its child scripts': an installed package names npx vawe and its own doc paths.
@@ -38,7 +41,7 @@ function printForPerson(engineAt) {
     stream.write = (chunk, ...rest) => write(typeof chunk === 'string' || Buffer.isBuffer(chunk) ? personText(String(chunk), engineAt) : chunk, ...rest);
   }
 }
-if (!CHECKOUT) printForPerson(engineFrom(WORK, ENGINE));
+if (!CHECKOUT && process.argv[2] !== 'mcp') printForPerson(engineFrom(WORK, ENGINE));
 
 const ROOT = ENGINE;
 const MAX_SCAN = 4_000_000;
@@ -135,6 +138,14 @@ async function startFilm(values, name, call) {
       appendRun(name, newEvent({ template: made.template, length: made.length, answered: made.answered, guessed: made.guesses, ranges: made.ranges }), { root: WORK });
     }
     say(call, newFilmLines(name, { ...made, fromUrl: values['from-url'] }).join('\n'));
+    if (!made.asked) {
+      const rec = orNone(() => nextStep(path.join(WORK, 'films', name, 'page.html'), WORK).prompt, null);
+      if (rec?.forUser) {
+        call.recommendedPrompt = rec.forUser;
+        const line = formatPromptLine(rec);
+        if (line) say(call, line);
+      }
+    }
     const missing = made.asked ? null : toolProbeLine(ROOT);
     if (missing) console.error(missing);
     for (const line of recentFailedShipLines(readAllRuns(path.join(WORK, 'out')), Date.now())) console.error(line);
@@ -153,10 +164,17 @@ async function runSteps(verb, values, positional, steps, call, startedMs, rest) 
     if (code !== 0) return code;
   }
   if (typeof verb.report === 'function') say(call, verb.report(values, positional, startedMs).join('\n'));
-  const nextStep = verb.next && !verb.nextInline ? (verb.next.step ?? verb.next)(values, positional) : null;
-  const next = nextStep == null ? null : shellNext(nextStep);
-  if (next) call.nextStep = nextStep;
-  if (next) say(call, `\n${nextSeen(filmOfRun(verb.name, call, rest).film, { next }, { root: WORK, sessionId: process.env.CLAUDE_CODE_SESSION_ID ?? null }) ? NEXT_UNCHANGED : `next: ${next}`}`);
+  const nextStepData = verb.next && !verb.nextInline ? (verb.next.step ?? verb.next)(values, positional) : null;
+  const next = nextStepData == null ? null : shellNext(nextStepData);
+  if (next) call.nextStep = nextStepData;
+  if (next) {
+    const runFilm = filmOfRun(verb.name, call, rest);
+    const seen = nextSeen(runFilm.film, { next }, { root: WORK, sessionId: process.env.CLAUDE_CODE_SESSION_ID ?? null });
+    const rec = runFilm.page && fs.existsSync(runFilm.page) ? orNone(() => nextStep(runFilm.page, WORK).prompt, null) : null;
+    if (rec?.forUser) call.recommendedPrompt = rec.forUser;
+    const promptLine = !seen && !quietFooter(rest) ? formatPromptLine(rec) : null;
+    say(call, `\n${seen ? NEXT_UNCHANGED : `next: ${next}`}${promptLine ? `\n${promptLine}` : ''}`);
+  }
   return 0;
 }
 
@@ -210,13 +228,28 @@ function writeResult(verbName, call, code, reason) {
   const file = process.env.VAWE_RESULT;
   if (!file) return;
   try {
-    fs.writeFileSync(file, JSON.stringify(resultOf({ verb: verbName, code, reason, text: call.all, work: WORK, nextStep: call.nextStep ?? readNotes(call.notes).nextStep ?? null })));
+    fs.writeFileSync(file, JSON.stringify(resultOf({ verb: verbName, code, reason, text: call.all, work: WORK, nextStep: call.nextStep ?? readNotes(call.notes).nextStep ?? null, recommendedPrompt: call.recommendedPrompt ?? null })));
   } catch (e) {
     console.error(`vawe: could not write VAWE_RESULT: ${e.message}`);
   }
 }
 
 const quietFooter =(rest) => rest.includes('--json') || rest.includes('--questions-json');
+
+function preflightNotice(verbName, rest) {
+  const untagged = untaggedLine(verbName);
+  if (untagged) console.error(untagged);
+  if (!['new', 'dev', 'ship'].includes(verbName) || quietFooter(rest)) return;
+  const st = checkInstall({ root: WORK, engine: ROOT });
+  if (!st.toolsOk) {
+    const banner = installBanner(st);
+    if (banner) console.error(banner);
+  }
+  if (['dev', 'ship'].includes(verbName) && !rest.includes('--studio')) {
+    const studio = studioStatus(WORK);
+    if (studio.running) console.error(`studio: ${studio.url} (live frames streaming)`);
+  }
+}
 
 function announceAlias(alias, argv, bin = 'vawe') {
   const sessionId = process.env.CLAUDE_CODE_SESSION_ID ?? null;
@@ -240,7 +273,7 @@ async function runDevAlias(name, rest) {
 async function main(args) {
   let [name, ...rest] = args;
   if (name === '--version' || name === '-v') return console.log(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
-  const hooksLine = CHECKOUT ? ensureHooks(gitAt(ROOT)) : '';
+  const hooksLine = CHECKOUT && !process.env.VAWE_RESULT ? ensureHooks(gitAt(ROOT)) : '';
   if (hooksLine) console.error(hooksLine);
   if (name === 'mcp') return (await import('../harness/mcp/server.mjs')).serve();
   if (name === 'batch') {
@@ -314,6 +347,7 @@ async function main(args) {
     if (hint) console.error(hint);
   }
   const endMs = Date.now();
+  preflightNotice(verb.name, rest);
   record(verb, rest, call, code, reason, endMs, alias);
   writeResult(verb.name, call, code, reason);
   fs.rmSync(dir, { recursive: true, force: true });

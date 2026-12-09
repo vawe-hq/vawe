@@ -44,8 +44,9 @@ function devModeSteps(v, page) {
   if (v.animatic && v.studio) throw new UsageError('--animatic and --studio are two modes of dev: run one');
   if (v.fps !== undefined && !v.animatic) throw new UsageError('--fps needs --animatic');
   if (v.port !== undefined && !v.studio) throw new UsageError('--port needs --studio');
+  if (v.watch && !v.studio) throw new UsageError('--watch needs --studio');
   if (v.animatic) return [{ script: 'harness/media/animatic.mjs', args: [page, ...opt('--fps', v.fps), ...opt('--out', v.out)] }];
-  if (v.studio) return [{ script: 'studio/page-server.mjs', args: [page], env: v.port ? { PORT: String(v.port) } : {} }];
+  if (v.studio) return [{ script: 'studio/page-server.mjs', args: [...(v.watch ? ['--watch'] : []), page], env: v.port ? { PORT: String(v.port) } : {} }];
   return null;
 }
 const devNextStep = (v, [page]) => {
@@ -230,6 +231,7 @@ export const VERBS = [
       { name: 'fps', type: 'number', default: 10, help: 'with --animatic: frame rate of the animatic' },
       { name: 'studio', type: 'bool', help: 'instead of a draft: a live scrubbable preview that edits the page literals in place (Ctrl-C stops it)' },
       { name: 'port', type: 'number', default: 8799, help: 'with --studio: http port' },
+      { name: 'watch', type: 'bool', help: 'with --studio: auto-follow the most recently edited film' },
       { name: 'fast', type: 'bool', help: 'run only the fast checks (page errors, text size and collisions, still windows, tail tiles, smoothness, motion lint on declared animations)' },
       { name: 'full', type: 'bool', help: 'also run the ship-tier checks: per-frame box motion lint, object tracks, loudness and peak' },
       { name: 'taste', type: 'bool', help: 'also print the taste lines (they are always in out/<name>.dev.md)' },

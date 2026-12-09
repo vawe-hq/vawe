@@ -61,6 +61,7 @@ import { REPO_ROOT, serveRepo, trackBrowser, pageArgs, insideRoot, PROTOCOL_TIME
 import { openPreview, treeSignature } from './preview-server.mjs';
 import { dataScript, pageQuery, paramsFilm, paramsFlags, aspectOverride, aspectProblem, aspectSlug } from '../lib/page-params.mjs';
 import { writeDraftSheet, draftSheetPath } from './draft-sheet.mjs';
+import { createLiveTracker } from '../lib/live-preview.mjs';
 import { sampleWorlds } from './world-sample.mjs';
 import { sampleTail } from './tail-sample.mjs';
 import { tailMoving } from '../lib/tail-motion.mjs';
@@ -635,32 +636,37 @@ const DITHER = 'noise=alls=3:allf=t:all_seed=7';
 const PREMULTIPLY = 'format=gbrapf32le,premultiply=inplace=1';
 const UNPREMULTIPLY = `unpremultiply=inplace=1,${toBt709('yuva444p10le')}`;
 
-function blendGraph(kArr, subframeStart, fps, alpha = false) {
+function blendSegments(kArr) {
   const segments = [];
   let segStart = 0;
   for (let i = 1; i <= kArr.length; i++) {
-    if (i === kArr.length || kArr[i] !== kArr[segStart]) { segments.push({ start: segStart, end: i, k: kArr[segStart] }); segStart = i; }
+    if (i === kArr.length || kArr[i] !== kArr[segStart]) {
+      segments.push({ start: segStart, end: i, k: kArr[segStart] });
+      segStart = i;
+    }
   }
-  const filters = segments.map((seg, idx) => {
-    const s = subframeStart[seg.start], e = subframeStart[seg.end];
-    const label = `s${idx}`;
-    if (seg.k === 1) return `[in${idx}]trim=start_frame=${s}:end_frame=${e},setpts=N/${fps}/TB[${label}]`;
-    const weights = Array(seg.k).fill('1').join(' ');
-    return `[in${idx}]trim=start_frame=${s}:end_frame=${e},tmix=frames=${seg.k}:weights='${weights}',`
-      + `select='not(mod(n+1\\,${seg.k}))',setpts=N/${fps}/TB[${label}]`;
-  });
-  const joins = segments.map((_, idx) => `[s${idx}]`).join('');
-  // Each segment restarts its pts, so a 1-frame segment carries no duration and the next one overlaps
-  // it; re-stamp after the concat and never let -r rate-convert, or ffmpeg drops the overlapped frames.
-  const split = `[0:v]${alpha ? PREMULTIPLY : 'format=rgb24'},split=${segments.length}${segments.map((_, idx) => `[in${idx}]`).join('')}`;
-  return `${split};${filters.join(';')};${joins}concat=n=${segments.length}:v=1:a=0,setpts=N/${fps}/TB[blend]`;
+  return segments;
 }
 
 function blendEncode(tmpDir, fps, kArr, subframeStart, final, tail, codecArgs, out, alpha = false) {
-  const seq = path.join(tmpDir, `f%06d.${frameFormat(final, alpha).ext}`);
-  const args = ['-y', '-v', 'error', ...ONE_FORMAT_IN, '-framerate', String(fps), '-i', seq,
-    '-filter_complex', `${blendGraph(kArr, subframeStart, fps, alpha)};[blend]${tail}[outv]`,
-    '-map', '[outv]', '-fps_mode', 'passthrough', ...codecArgs, out];
+  const ext = frameFormat(final, alpha).ext;
+  const seq = path.join(tmpDir, `f%06d.${ext}`);
+  const baseNum = fs.existsSync(path.join(tmpDir, `f000000.${ext}`)) ? 0 : 1;
+  const segments = blendSegments(kArr);
+  const fmt = alpha ? PREMULTIPLY : 'format=rgb24';
+  const inputs = [];
+  const filters = segments.map((seg, idx) => {
+    const s = subframeStart[seg.start], len = subframeStart[seg.end] - s;
+    inputs.push(...ONE_FORMAT_IN, '-start_number', String(baseNum + s), '-framerate', String(fps), '-i', seq);
+    const label = `s${idx}`;
+    if (seg.k === 1) return `[${idx}:v]${fmt},trim=end_frame=${len},setpts=N/${fps}/TB[${label}]`;
+    const weights = Array(seg.k).fill('1').join(' ');
+    return `[${idx}:v]${fmt},trim=end_frame=${len},tmix=frames=${seg.k}:weights='${weights}',select='not(mod(n+1\\,${seg.k}))',setpts=N/${fps}/TB[${label}]`;
+  });
+  const body = segments.length === 1
+    ? `${filters[0]};[s0]${tail}[outv]`
+    : `${filters.join(';')};${segments.map((_, idx) => `[s${idx}]`).join('')}concat=n=${segments.length}:v=1:a=0,setpts=N/${fps}/TB,${tail}[outv]`;
+  const args = ['-y', '-v', 'error', ...inputs, '-filter_complex', body, '-map', '[outv]', '-fps_mode', 'passthrough', ...codecArgs, out];
   return spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 1024 * 1024 * 16 });
 }
 
@@ -680,7 +686,14 @@ export function ffmpegProresEncode(tmpDir, fps, kArr, subframeStart, out, size =
   return blendEncode(tmpDir, fps, kArr, subframeStart, true, chain(resizeTo(size), toBt709('yuv422p10le')), PRORES_422HQ_ARGS, out);
 }
 
-// The web copy is its own pass, run after the master is delivered.
+// The web copy: AV1 10-bit. When encoding from the already-blended, BT.709-dithered master MP4,
+// skip re-decoding and re-blending all raw PNG subframes.
+export function ffmpegWebFromMaster(masterPath, webOut) {
+  const args = ['-y', '-v', 'error', '-i', masterPath, '-an', '-vf', 'format=yuv420p10le', ...WEB_ARGS, webOut];
+  return spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 1024 * 1024 * 16 });
+}
+
+// Standalone web copy directly from a frames directory (kept for direct callers and render-banding tests).
 export function ffmpegWebEncode(tmpDir, fps, kArr, subframeStart, webOut, size = null) {
   return blendEncode(tmpDir, fps, kArr, subframeStart, true, chain(resizeTo(size), toBt709('yuv420p', DITHER, 'format=yuv420p10le')), WEB_ARGS, webOut);
 }
@@ -938,81 +951,96 @@ export async function renderPage(pagePath, outPath, opts = {}) {
       process.stdout.write(`\r  capturing ${doneSub}/${totalSub} subframe(s)...`);
     }, 1000) : null;
     let resumed = 0;
-    const onResumed = ([lo, hi]) => { resumed++; doneSub += subframeStart[hi] - subframeStart[lo]; };
+    let tracker;
+    const onResumed = ([lo, hi]) => {
+      resumed++;
+      const count = subframeStart[hi] - subframeStart[lo];
+      doneSub += count;
+      tracker?.onResumed(count);
+    };
+    tracker = opts.sidecars === false ? null : startLiveTracker({ layer, pagePath, fps, from, dur, frames, totalSub, tmpDir, final, subframeStart });
     let restarted;
     try {
-      restarted = await captureFrames(pagePath, tmpDir, frames, kArr, subframeStart, fps, from, frame, workers, (i, again) => { doneSub++; if (again) reused[i]++; }, { stallMs: opts.stallMs, stallFloorMs: opts.stallFloorMs, fault: opts.sliceFault, onResumed, final, sliceFrames });
+      restarted = await captureFrames(pagePath, tmpDir, frames, kArr, subframeStart, fps, from, frame, workers, (i, again) => { doneSub++; if (again) reused[i]++; tracker?.onSubframe(i); }, { stallMs: opts.stallMs, stallFloorMs: opts.stallFloorMs, fault: opts.sliceFault, onResumed, final, sliceFrames });
     } catch (e) {
+      tracker?.fail(e.message);
       throw Object.assign(e, { progress: doneSub / totalSub, framesDir: tmpDir });
     } finally {
       if (tick) { clearInterval(tick); process.stdout.write(`\r${' '.repeat(40)}\r`); }
     }
     const captureMs = Date.now() - t0;
 
-    const tmpOut = `${outPath}.tmp-${process.pid}${layer ? '.mov' : '.mp4'}`;
-    const webPath = final && !layer ? webOut(outPath) : null;
-    const proresPath = final && !layer && opts.master === 'prores' ? proresOut(outPath) : null;
-    const encodeSize = final && frame.outWidth === Math.round(frame.width * frame.scale) && frame.outHeight === Math.round(frame.height * frame.scale) ? null : [frame.outWidth, frame.outHeight];
-    const t1 = Date.now();
-    const res = ffmpegEncode(tmpDir, fps, kArr, subframeStart, tmpOut, { final, alpha: Boolean(layer), small: opts.small, size: encodeSize });
-    const encodeMs = Date.now() - t1;
-    if (res.status !== 0 || res.error) {
-      fs.rmSync(tmpOut, { force: true });
-      throw new RenderError(`ffmpeg encode failed (${res.error ? res.error.message : `exit ${res.status}`}):\n`
-        + `${(res.stderr || '').trim().split('\n').slice(-15).join('\n')}`, EXIT.IO);
-    }
-    if (!fs.existsSync(tmpOut) || fs.statSync(tmpOut).size === 0) {
-      throw new RenderError(`ffmpeg reported success but wrote no bytes to ${tmpOut}; stderr:\n${(res.stderr || '').trim()}`, EXIT.IO);
-    }
-    const late = await phases.time('verify', async () => {
-      const stats = probeStats(tmpOut);
-      const oneColour = !layer && oneFlatColour(stats) && from === 0 && durArg == null;
-      return frameProblems(stats.map((s) => s.flat), { frames, fps, from, declared: parseBlankRanges(fs.readFileSync(pagePath, 'utf8')), oneColour, hint: oneColour ? drewNothingHint(REPO_ROOT, pagePath) : '' });
-    });
-    // A missing frame is a broken encode; a flat frame may be a colour block or a flash, so it only advises.
-    const broken = late.filter((l) => !l.includes(' blank;'));
-    if (broken.length) { fs.rmSync(tmpOut, { force: true }); fs.rmSync(tmpDir, { recursive: true, force: true }); throw new InvariantError(broken); }
-    const advice = late.filter((l) => l.includes(' blank;'));
-    const place = async (video, out) => {
-      const mixed = wantAudio && await muxPageAudio(audioRead.read, pagePath, { video, out, duration: dur, explicit: opts.audio === true, fault: opts.muxFault });
-      if (mixed) fs.rmSync(video, { force: true });
-      else fs.renameSync(video, out);
-      return mixed;
-    };
-    let mixed;
-    try { mixed = await phases.time('audio', () => place(tmpOut, outPath)); } catch (e) {
-      fs.rmSync(tmpOut, { force: true });
-      throw Object.assign(e, { stage: 'audio mux', progress: 1, framesDir: tmpDir });
-    }
-    const reusedFrames = reused.reduce((a, b) => a + b, 0);
-    const timing = {
-      phases: { start: startS, slot: phases.seconds('slot'), chrome: phases.seconds('chrome'), load: phases.seconds('load'), prepass: prepassMs / 1000, capture: captureMs / 1000, verify: phases.seconds('verify'), encode: encodeMs / 1000, audio: phases.seconds('audio') },
-      shape: { chrome, frames, reused: reusedFrames, fps, width: frame.outWidth, height: frame.outHeight, workers, slices: Math.ceil(frames / sliceFrames), durS: dur },
-    };
-    const result = { length, frames, subframes: totalSub, reused: reusedFrames, prepassMs, captureMs, encodeMs, dur, audio: Boolean(mixed), restarted, resumed, advice, ...timing };
-    opts.onMaster?.(result);
-    const cues = (audioRead.read?.specs ?? []).map((s) => ({ voice: voiceOf(s), role: s.role, at: s.at, gain: s.gain }));
-    if (opts.sidecars !== false) writeRenderMeta(outPath, {
-      pageDigest: digest, renderKey: key, final, fps, width: frame.outWidth, height: frame.outHeight, duration: length.seconds, from, to: +(from + dur).toFixed(4),
-      worlds: probe?.worlds ? worldRows(probe.worlds).map(({ id, start, end }) => ({ id, start, end })) : [],
-      clips, audio: { mixed: Boolean(mixed), loudness: audioRead.read?.loudness ?? null, cues }, createdAt: new Date().toISOString(),
-    });
-    const extraOutput = async (what, out, encode) => {
-      const tmp = `${out}.tmp-${process.pid}${path.extname(out)}`;
-      const res = encode(tmp);
+    let encodeMs = 0, mixed, result, webPath, proresPath;
+    try {
+      const tmpOut = `${outPath}.tmp-${process.pid}${layer ? '.mov' : '.mp4'}`;
+      webPath = final && !layer ? webOut(outPath) : null;
+      proresPath = final && !layer && opts.master === 'prores' ? proresOut(outPath) : null;
+      const encodeSize = final && frame.outWidth === Math.round(frame.width * frame.scale) && frame.outHeight === Math.round(frame.height * frame.scale) ? null : [frame.outWidth, frame.outHeight];
+      const t1 = Date.now();
+      tracker?.encoding();
+      const res = ffmpegEncode(tmpDir, fps, kArr, subframeStart, tmpOut, { final, alpha: Boolean(layer), small: opts.small, size: encodeSize });
+      encodeMs = Date.now() - t1;
       if (res.status !== 0 || res.error) {
-        fs.rmSync(tmp, { force: true });
-        throw new RenderError(`ffmpeg ${what} failed, the master ${outPath} is complete (${res.error ? res.error.message : `exit ${res.status}`}):\n`
+        fs.rmSync(tmpOut, { force: true });
+        throw new RenderError(`ffmpeg encode failed (${res.error ? res.error.message : `exit ${res.status}`}):\n`
           + `${(res.stderr || '').trim().split('\n').slice(-15).join('\n')}`, EXIT.IO);
       }
-      try { await place(tmp, out); } catch (e) {
-        fs.rmSync(tmp, { force: true });
-        throw Object.assign(e, { stage: `${what} audio mux`, progress: 1, framesDir: tmpDir });
+      if (!fs.existsSync(tmpOut) || fs.statSync(tmpOut).size === 0) {
+        throw new RenderError(`ffmpeg reported success but wrote no bytes to ${tmpOut}; stderr:\n${(res.stderr || '').trim()}`, EXIT.IO);
       }
-    };
-    if (webPath) await extraOutput('web copy', webPath, (tmp) => ffmpegWebEncode(tmpDir, fps, kArr, subframeStart, tmp, encodeSize));
-    if (proresPath) await extraOutput('ProRes master', proresPath, (tmp) => ffmpegProresEncode(tmpDir, fps, kArr, subframeStart, tmp, encodeSize));
-    if (!process.env.LOCAL_KEEP) fs.rmSync(tmpDir, { recursive: true, force: true });
+      const late = await phases.time('verify', async () => {
+        const stats = probeStats(tmpOut);
+        const oneColour = !layer && oneFlatColour(stats) && from === 0 && durArg == null;
+        return frameProblems(stats.map((s) => s.flat), { frames, fps, from, declared: parseBlankRanges(fs.readFileSync(pagePath, 'utf8')), oneColour, hint: oneColour ? drewNothingHint(REPO_ROOT, pagePath) : '' });
+      });
+      // A missing frame is a broken encode; a flat frame may be a colour block or a flash, so it only advises.
+      const broken = late.filter((l) => !l.includes(' blank;'));
+      if (broken.length) { fs.rmSync(tmpOut, { force: true }); fs.rmSync(tmpDir, { recursive: true, force: true }); throw new InvariantError(broken); }
+      const advice = late.filter((l) => l.includes(' blank;'));
+      const place = async (video, out) => {
+        const didMux = wantAudio && await muxPageAudio(audioRead.read, pagePath, { video, out, duration: dur, explicit: opts.audio === true, fault: opts.muxFault });
+        if (didMux) fs.rmSync(video, { force: true });
+        else fs.renameSync(video, out);
+        return didMux;
+      };
+      try { mixed = await phases.time('audio', () => place(tmpOut, outPath)); } catch (e) {
+        fs.rmSync(tmpOut, { force: true });
+        throw Object.assign(e, { stage: 'audio mux', progress: 1, framesDir: tmpDir });
+      }
+      const reusedFrames = reused.reduce((a, b) => a + b, 0);
+      const timing = {
+        phases: { start: startS, slot: phases.seconds('slot'), chrome: phases.seconds('chrome'), load: phases.seconds('load'), prepass: prepassMs / 1000, capture: captureMs / 1000, verify: phases.seconds('verify'), encode: encodeMs / 1000, audio: phases.seconds('audio') },
+        shape: { chrome, frames, reused: reusedFrames, fps, width: frame.outWidth, height: frame.outHeight, workers, slices: Math.ceil(frames / sliceFrames), durS: dur },
+      };
+      result = { length, frames, subframes: totalSub, reused: reusedFrames, prepassMs, captureMs, encodeMs, dur, audio: Boolean(mixed), restarted, resumed, advice, ...timing };
+      opts.onMaster?.(result);
+      const cues = (audioRead.read?.specs ?? []).map((s) => ({ voice: voiceOf(s), role: s.role, at: s.at, gain: s.gain }));
+      if (opts.sidecars !== false) writeRenderMeta(outPath, {
+        pageDigest: digest, renderKey: key, final, fps, width: frame.outWidth, height: frame.outHeight, duration: length.seconds, from, to: +(from + dur).toFixed(4),
+        worlds: probe?.worlds ? worldRows(probe.worlds).map(({ id, start, end }) => ({ id, start, end })) : [],
+        clips, audio: { mixed: Boolean(mixed), loudness: audioRead.read?.loudness ?? null, cues }, createdAt: new Date().toISOString(),
+      });
+      const extraOutput = async (what, out, encode) => {
+        const tmp = `${out}.tmp-${process.pid}${path.extname(out)}`;
+        const extraRes = encode(tmp);
+        if (extraRes.status !== 0 || extraRes.error) {
+          fs.rmSync(tmp, { force: true });
+          throw new RenderError(`ffmpeg ${what} failed, the master ${outPath} is complete (${extraRes.error ? extraRes.error.message : `exit ${extraRes.status}`}):\n`
+            + `${(extraRes.stderr || '').trim().split('\n').slice(-15).join('\n')}`, EXIT.IO);
+        }
+        try { await place(tmp, out); } catch (e) {
+          fs.rmSync(tmp, { force: true });
+          throw Object.assign(e, { stage: `${what} audio mux`, progress: 1, framesDir: tmpDir });
+        }
+      };
+      if (webPath) await extraOutput('web copy', webPath, (tmp) => ffmpegWebFromMaster(outPath, tmp));
+      if (proresPath) await extraOutput('ProRes master', proresPath, (tmp) => ffmpegProresEncode(tmpDir, fps, kArr, subframeStart, tmp, encodeSize));
+      tracker?.done(outPath);
+      if (!process.env.LOCAL_KEEP) fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch (e) {
+      tracker?.fail(e.message || (e.problems?.[0] ? String(e.problems[0]) : 'render failed'));
+      throw e;
+    }
     const level = opts.checks && !mixed && from === 0 && durArg == null ? await opts.checks.run('sound', () => mixLevel(audioRead.read, dur)) : null;
     const profile = costLines({ kArr, reused, fps, from, prepassMs, captureMs, encodeMs });
     return { ...result, probe, level, motion, profile, web: webPath, prores: proresPath };
@@ -1020,6 +1048,20 @@ export async function renderPage(pagePath, outPath, opts = {}) {
     await close();
     slot.release();
   }
+}
+
+function startLiveTracker({ layer, pagePath, fps, from, dur, frames, totalSub, tmpDir, final, subframeStart }) {
+  if (layer) return null;
+  const root = process.env.VAWE_WORK ? path.resolve(process.env.VAWE_WORK) : REPO_ROOT;
+  const tracker = createLiveTracker({
+    film: filmKeyOf(pagePath),
+    page: path.relative(root, path.resolve(pagePath)).split(path.sep).join('/'),
+    root,
+    fps, from, dur, totalFrames: frames, totalSub, tmpDir,
+    ext: frameFormat(final, false).ext, subframeStart,
+  });
+  tracker.start();
+  return tracker;
 }
 
 const STALE_FRAMES_DAYS = 3;
