@@ -10,7 +10,7 @@ import { DataError, dataValue, paramsFilm } from '../lib/page-params.mjs';
 export const ENGINES = ['chrome', 'native', 'auto'];
 export const engineFlag = (fallback) => ({
   name: 'engine', type: 'string', default: fallback,
-  help: 'chrome, native (the vawe-engine binary: VAWE_ENGINE_BIN, else the @vawe/engine-<platform> package, else vawe-engine on PATH) or auto (native when `vawe-engine check` passes, else chrome with one line naming what native lacks). native and auto render in the foreground; the <audio> tags of the page are mixed in as on chrome (a whole render only). native does not take --param or --master yet',
+  help: 'chrome, native (the vawe-engine binary: VAWE_ENGINE_BIN, else the @vawe/engine-<platform> package, else vawe-engine on PATH) or auto (native when `vawe-engine check` passes, else chrome with one line naming what native lacks). native and auto render in the foreground; the <audio> tags of the page are mixed in as on chrome (a whole render only).',
 });
 export const ENGINE_FLAG = engineFlag('chrome');
 
@@ -27,22 +27,6 @@ export function engineBin(env = process.env, resolve = (id) => createRequire(imp
   if (env.VAWE_ENGINE_BIN) return env.VAWE_ENGINE_BIN;
   try { return resolve(`${enginePackage()}/bin/vawe-engine`); } catch { return 'vawe-engine'; }
 }
-
-// The flag the vawe-engine CLI lacks for each call it cannot do yet.
-export const ENGINE_NEEDS = {
-  '--param': '--param key=value, repeatable, to set location.search',
-  '--master': '--prores, to write ProRes 422 HQ tagged bt709 next to --out',
-};
-
-/** What the native engine cannot do for this call, one phrase each. Pure. */
-export function nativeBlockers(v) {
-  const blockers = [];
-  if (v.param?.length) blockers.push('--param');
-  if (v.master) blockers.push('--master');
-  return blockers;
-}
-
-const describeBlocker = (b) => (ENGINE_NEEDS[b] ? `${b} (vawe-engine needs ${ENGINE_NEEDS[b]})` : b);
 
 export const pageHasMedia = (page) => /<(audio|video)[\s>]/i.test(fs.readFileSync(page, 'utf8'));
 
@@ -64,7 +48,7 @@ export function decideEngine({ mode, blockers, probe }) {
   const missing = 'vawe-engine was not found: build it and set VAWE_ENGINE_BIN to its path, or put it on PATH';
   const refusedMissing = 'vawe-engine was not found\nfix: build it and set VAWE_ENGINE_BIN to its path, or put it on PATH';
   if (mode === 'native') {
-    if (blockers.length) return { use: 'refuse', line: `--engine native cannot render this call: ${blockers.map(describeBlocker).join(', ')}\nfix: use --engine chrome, or --engine auto, which falls back to chrome` };
+    if (blockers.length) return { use: 'refuse', line: `--engine native cannot render this call: ${blockers.join(', ')}\nfix: use --engine chrome, or --engine auto, which falls back to chrome` };
     if (probe().missing) return { use: 'refuse', line: refusedMissing };
     return { use: 'native', line: null };
   }
@@ -99,7 +83,8 @@ export function nativeArgs(kind, v, page, name, aspect = v.aspect) {
   const size = ratio ? ['--aspect', ratio] : kind === 'ship' ? [] : ['--size', '960x540'];
   const mode = kind === 'ship' ? ['--final', '--fps', '60', '--blur', '16'] : ['--draft', '--fps', '30'];
   const range = [...(v.from === undefined ? [] : ['--from', String(v.from)]), ...(v.to === undefined ? [] : ['--to', String(v.to)])];
-  return ['render', page, ...mode, ...size, ...range, '--out', v.out || defaultOut(kind, name, v, aspect)];
+  const options = [...(v.param ?? []).flatMap((p) => ['--param', p]), ...(v.master === 'prores' ? ['--prores'] : [])];
+  return ['render', page, ...mode, ...size, ...range, ...options, '--out', v.out || defaultOut(kind, name, v, aspect)];
 }
 
 /** The renders a call makes: one, or one per named aspect for --aspect all. Throws a UsageError for --out with --aspect all. */
@@ -118,6 +103,6 @@ export const wantsSound = (kind, v, page) => !(kind === 'dev' && v.silent) && v.
  */
 export function renderStep({ engine, chrome, kind, v, page, name }) {
   if (engine === 'chrome') return chrome;
-  const plan = { mode: engine, blockers: nativeBlockers(v), page, sound: wantsSound(kind, v, page), small: Boolean(v.small), lockLength: Boolean(v['lock-length']), runs: nativeRuns(kind, v, page, name), chrome: { script: chrome.script, args: chrome.args } };
+  const plan = { mode: engine, blockers: [], page, sound: wantsSound(kind, v, page), small: Boolean(v.small), lockLength: Boolean(v['lock-length']), runs: nativeRuns(kind, v, page, name), chrome: { script: chrome.script, args: chrome.args } };
   return { label: chrome.label, script: 'harness/media/engine-render.mjs', args: [JSON.stringify(plan)] };
 }

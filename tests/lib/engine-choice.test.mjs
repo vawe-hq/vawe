@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { parseArgs, UsageError } from '../../harness/cli/parse.mjs';
-import { parseEngine, engineBin, nativeBlockers, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { parseEngine, engineBin, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
 
 const verb = (name) => VERBS.find((x) => x.name === name);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-engine-'));
@@ -72,9 +72,9 @@ test('--data puts a hash in the default native output name, as on chrome', () =>
   assert.throws(() => defaultOut('dev', 'x', { data: path.join(dir, 'none.json') }), UsageError);
 });
 
-test('what native cannot do is named, and sound is wanted only where chrome would mix it', () => {
-  assert.deepEqual(nativeBlockers({ param: ['look=riso'], master: 'prores', aspect: 'all', data: 'd.json', small: true, 'lock-length': true }), ['--param', '--master']);
-  assert.equal(nativeBlockers({}).length, 0);
+test('--param and --master prores reach the engine, and sound is wanted only where chrome would mix it', () => {
+  const args = nativeArgs('ship', { param: ['look=riso', 'n=2'], master: 'prores' }, 'p.html', 'x');
+  assert.deepEqual(args.slice(7, -2), ['--param', 'look=riso', '--param', 'n=2', '--prores']);
   const withAudio = path.join(dir, 'audio.html');
   fs.writeFileSync(withAudio, '<meta name="duration" content="1"><audio src="x.wav"></audio>');
   assert.equal(wantsSound('dev', {}, withAudio), true);
@@ -126,7 +126,7 @@ test('the dispatcher passes the exit code of the engine through, and native refu
   assert.equal(runDispatcher(plan, stub('[ "$1" = check ] && exit 0\nexit 4')).status, 4);
   const refused = runDispatcher({ ...plan, blockers: ['--param'] }, stub('exit 0'));
   assert.equal(refused.status, 2);
-  assert.match(refused.stderr, /^error: .*--param \(vawe-engine needs --param key=value.*\nfix: use --engine chrome/s);
+  assert.match(refused.stderr, /^error: .*cannot render this call: --param\nfix: use --engine chrome/s);
 });
 
 test('native and auto add the page sound to the silent mp4 the engine wrote', () => {
