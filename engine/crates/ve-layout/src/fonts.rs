@@ -5,9 +5,60 @@ use ve_style::FontFaceRule;
 
 use crate::{FontFace, FontRegistry};
 
-/// The pinned font of each generic family: `(family name, woff2 bytes)`.
-pub const BUNDLED: [(&str, &[u8]); 3] =
-    [("VE Sans", include_bytes!("../fonts/InterVariable.woff2")), ("VE Serif", include_bytes!("../fonts/Fraunces.woff2")), ("VE Mono", include_bytes!("../fonts/IBMPlexMono-400.woff2"))];
+/// A pinned face of a generic family and the line metrics, in em, that Chrome on macOS gives the font it stands in for.
+pub struct Bundled {
+    pub family: &'static str,
+    pub data: &'static [u8],
+    pub ascent: f32,
+    pub descent: f32,
+}
+
+// Chrome on macOS draws sans-serif, serif and monospace in Helvetica, Times and Menlo. Their hhea
+// ascent and descent are 1577/471, 1536/512 and 1901/483 per 2048 em, and Blink adds 15% of
+// ascent + descent to the ascent of Helvetica, Times and Courier (simple_font_data.cc).
+// Liberation Sans has the advance widths of Helvetica; Menlo is drawn from DejaVu Sans Mono.
+const HELVETICA: (f32, f32) = ((1577.0 + 0.15 * 2048.0) / 2048.0, 471.0 / 2048.0);
+const TIMES: (f32, f32) = ((1536.0 + 0.15 * 2048.0) / 2048.0, 512.0 / 2048.0);
+const MENLO: (f32, f32) = (1901.0 / 2048.0, 483.0 / 2048.0);
+
+pub const BUNDLED: [Bundled; 5] = [
+    Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Regular.woff"), ascent: HELVETICA.0, descent: HELVETICA.1 },
+    Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Bold.woff"), ascent: HELVETICA.0, descent: HELVETICA.1 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/Fraunces.woff2"), ascent: TIMES.0, descent: TIMES.1 },
+    Bundled { family: "VE Mono", data: include_bytes!("../fonts/DejaVuSansMono.woff"), ascent: MENLO.0, descent: MENLO.1 },
+    Bundled { family: "VE Mono", data: include_bytes!("../fonts/DejaVuSansMono-Bold.woff"), ascent: MENLO.0, descent: MENLO.1 },
+];
+
+impl Bundled {
+    /// The face as `sfnt`, its line metrics replaced by the stand-in's.
+    pub fn sfnt(&self) -> Vec<u8> {
+        let data = to_sfnt(self.data.to_vec()).expect("bundled font decodes");
+        with_line_metrics(data, self.ascent, self.descent).expect("bundled font has head, hhea and OS/2")
+    }
+}
+
+/// Sets the hhea and OS/2 ascent and descent of an `sfnt` and zeroes its line gap; `None` when a table is missing or short.
+pub fn with_line_metrics(mut sfnt: Vec<u8>, ascent: f32, descent: f32) -> Option<Vec<u8>> {
+    let read32 = |d: &[u8], at: usize| Some(u32::from_be_bytes(d.get(at..at + 4)?.try_into().ok()?) as usize);
+    let table = |d: &[u8], tag: &[u8; 4]| -> Option<usize> {
+        let n = u16::from_be_bytes(d.get(4..6)?.try_into().ok()?) as usize;
+        let rec = (0..n).map(|i| 12 + i * 16).find(|&r| d.get(r..r + 4) == Some(tag))?;
+        let (off, len) = (read32(d, rec + 8)?, read32(d, rec + 12)?);
+        let need = match tag {
+            b"head" => 20,
+            b"hhea" => 10,
+            _ => 74,
+        };
+        (len >= need && off + need <= d.len()).then_some(off)
+    };
+    let (head, hhea, os2) = (table(&sfnt, b"head")?, table(&sfnt, b"hhea")?, table(&sfnt, b"OS/2")?);
+    let upem = u16::from_be_bytes([sfnt[head + 18], sfnt[head + 19]]) as f32;
+    let (asc, desc) = ((ascent * upem).round() as i16, -((descent * upem).round() as i16));
+    for (at, v) in [(hhea + 4, asc), (hhea + 6, desc), (hhea + 8, 0), (os2 + 68, asc), (os2 + 70, desc), (os2 + 72, 0)] {
+        sfnt[at..at + 2].copy_from_slice(&v.to_be_bytes());
+    }
+    Some(sfnt)
+}
 
 fn bundled_for(generic: &str) -> Option<&'static str> {
     match generic {

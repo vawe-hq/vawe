@@ -8,7 +8,7 @@ use kurbo::{BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
 use std::collections::HashMap;
 use std::sync::Arc;
-use vello::{Glyph, Scene};
+use vello::Scene;
 
 /// Font bytes by the `blob_id` that layout puts in `FontRef`.
 #[derive(Default, Clone)]
@@ -28,6 +28,22 @@ impl FontTable {
 }
 
 struct ArcBytes(Arc<Vec<u8>>);
+
+fn glyph_bez(path: &[crate::outline::PathEl], x: f64, y: f64) -> kurbo::BezPath {
+    use crate::outline::PathEl as E;
+    let p = |q: [f32; 2]| (x + q[0] as f64, y + q[1] as f64);
+    let mut b = kurbo::BezPath::new();
+    for el in path {
+        match *el {
+            E::MoveTo(a) => b.move_to(p(a)),
+            E::LineTo(a) => b.line_to(p(a)),
+            E::QuadTo(c, a) => b.quad_to(p(c), p(a)),
+            E::CurveTo(c, d, a) => b.curve_to(p(c), p(d), p(a)),
+            E::Close => b.close_path(),
+        }
+    }
+    b
+}
 
 impl AsRef<[u8]> for ArcBytes {
     fn as_ref(&self) -> &[u8] {
@@ -82,6 +98,7 @@ pub struct SceneBuilder {
     /// Decoded pictures by `RasterImage::id`, as vello image data.
     pictures: HashMap<u64, ImageData>,
     resources: Arc<ve_image::ImageCache>,
+    glyphs: crate::outline::GlyphCache,
 }
 
 impl Default for SceneBuilder {
@@ -174,7 +191,7 @@ fn push_clip(scene: &mut Scene, tf: kurbo::Affine, clip: &Clip, canvas: Rect, pa
 
 impl SceneBuilder {
     pub fn new() -> Self {
-        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), pictures: HashMap::new(), resources: ve_image::ImageCache::without_files() }
+        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), pictures: HashMap::new(), resources: ve_image::ImageCache::without_files(), glyphs: Default::default() }
     }
 
     pub fn build(&mut self, list: &DisplayList) -> ScenePlan {
@@ -450,8 +467,12 @@ impl State<'_> {
         self.note(Rect::new(x0 - fs * 0.3, y0 - fs * 1.1, x1 + fs * 1.1, y1 + fs * 0.5));
         let (br, _) = gradient_brush(brush, 1.0);
         let tf = self.tf();
-        let glyphs = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y });
-        self.scene().draw_glyphs(&font).font_size(run.font_size).normalized_coords(&run.normalized_coords).transform(tf).brush(&br).hint(false).draw(Fill::NonZero, glyphs);
+        let paths = self.b.glyphs.run_paths(font.data.data(), run, tf.determinant().abs().sqrt() as f32);
+        for (g, path) in run.glyphs.iter().zip(paths) {
+            if let Some(path) = path {
+                self.scene().fill(Fill::NonZero, tf, &br, None, &glyph_bez(&path, g.x as f64, g.y as f64));
+            }
+        }
     }
 
     fn picture(&mut self, clip: ve_layout::Rect, radii: CornerRadii, image: &Arc<ve_image::RasterImage>, dest: ve_layout::Rect, repeat_x: bool, repeat_y: bool) {

@@ -33,7 +33,7 @@ Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-layo
 | ve-dom | html5ever parse into an arena | `NodeId(u32)`, `Document` (`parse`, `node`, `children`, `parent`, `get_attribute`, `set_attribute`, `get_element_by_id`, `create_element`, `append_child`, `remove_child`, `text_content`, `set_text_content`, `set_inner_html`, `meta_content`, `descendants`, `version()`), `api::{SUPPORTED_DOM_APIS, UNSUPPORTED_DOM_APIS}`, `intrinsic_size` / `set_intrinsic_size` (natural size of a `<video>`, read by layout) |
 | ve-style | lightningcss parse, selectors match, cascade | `Property` (enum of the MVP subset), `classify_property` (`Supported`, `Custom`, `Unsupported`), `Value`, `ComputedStyle` (`get`, `custom`, `unsupported`), `StyleMap`, `StyleEngine::{new, set_viewport, resolve, resolve_subtree, font_faces}`, `inline::{set_property, remove_property, get_property, set_css_text}` (the `el.style` hooks), `SelectorList`, `query_selector_all`, `scan_property_names` |
 | ve-anim | WAAPI and CSS keyframes timing | `AnimationTimeline` (`seek(ms)`, `add`, `register_css_keyframes`, `start_css_animation`, `animations_of(node)`, `sample() -> Vec<AnimatedValue>`), `Timing::progress_at`, `Easing`, `Keyframe`, `interpolate` |
-| ve-layout | Taffy and Parley | `LayoutEngine::layout(doc, styles, fonts, viewport) -> LayoutTree` (impl `TaffyLayout`), `LayoutTree::{bounding_rect, font_bytes}`, `Rect`, `GlyphRun`, `FontRegistry`, `load_font_registry(faces, base_dir)` |
+| ve-layout | Taffy and Parley | `LayoutEngine::layout(doc, styles, fonts, viewport) -> LayoutTree` (impl `TaffyLayout`), `LayoutTree::{bounding_rect, font_bytes}`, `Rect`, `GlyphRun` (with synthetic `skew` and `embolden`), `FontRegistry`, `load_font_registry(faces, base_dir)`, `outline::{GlyphCache, glyph_path, smoothing_dilation, PathEl}` (glyph paths both compositors fill) |
 | ve-paint | display list, svg | `DisplayList`, `DisplayItem`, `Brush`, `LayerParams`, `build_display_list`; feature `vello`: `scene::build_scene -> vello::Scene` |
 | ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
 | ve-image | image decode and per-worker cache | `ImageCache::{new, without_files, load, fit, svg_options, decode_blob}`, `Image::{Raster, Svg}`, `RasterImage`, `svg_at_size`; feature `svg-sink`: `sink::append_tree` (raster `<image>` callback and pattern fills over `vello_svg::RenderSink`) |
@@ -139,6 +139,16 @@ Docs used:
 - Docker: the `Dockerfile` at the root builds the cpu feature only on `rust:1.99-slim-bookworm` and runs `render_png` in `debian:bookworm-slim` with ffmpeg installed. `ve-cli` cannot build without the GPU yet (it depends on `ve-comp` with no feature choice and on ve-js), so the image holds the `render_png` example until ve-cli grows a `cpu` feature.
 - `render_png` of the fixed scene gives the same PNG bytes (sha256 59fc3158...) on macOS arm64 and in the Linux arm64 container. x86_64 Linux is not tested yet.
 - Parity (`cargo test -p ve-comp --features gpu,cpu --test parity -- --nocapture`) prints max channel difference and PSNR per case; every case is above 44 dB.
+
+## Text
+
+Measured against Chrome on macOS, the reference for the Chrome frames.
+
+- Generic families: Chrome draws `sans-serif`, `serif` and `monospace` in Helvetica, Times and Menlo. The pinned stand-ins (`crates/ve-layout/fonts`) are Liberation Sans (Helvetica's advance widths), Fraunces and DejaVu Sans Mono (Menlo's widths and shapes). `fonts.rs` writes each macOS font's hhea ascent and descent into its stand-in, with Blink's extra 15% of ascent + descent on the ascent of Helvetica and Times. Chrome rounds ascent, descent and that 15% separately, so about one size in five is 1 px off.
+- Web fonts: line heights and baselines of Archivo, Big Shoulders, Bricolage Grotesque, Instrument Serif and Geist Mono (hhea equal to OS/2 typo in each) match Chrome at 12 to 90 px, except where the ascent ends in exactly .5.
+- Position: `TaffyLayout` puts each glyph baseline on a whole device pixel and each glyph origin on a quarter device pixel, as Skia does for unrotated text; `Viewport::scale` is the device pixels per page pixel (`PageRenderer` passes the frame scale).
+- Raster: both compositors fill glyph paths from `outline::GlyphCache`. Core Text font smoothing widens each glyph by `smoothing_dilation(ppem)` device pixels on each side and raises its top edges by twice that, bottoms staying put; the paths carry the same offset (FreeType's emboldening).
+- Synthesis: a face with no italic is skewed by tan 14 degrees; a face 200 or more lighter than asked for is emboldened by Skia's fake-bold width.
 
 ## Faithful or fail
 

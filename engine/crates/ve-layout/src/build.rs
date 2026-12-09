@@ -32,11 +32,11 @@ pub(crate) struct Env {
 impl Env {
     pub fn new() -> Self {
         let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), images: None };
-        for (family, woff2) in crate::fonts::BUNDLED {
-            let data = Arc::new(crate::fonts::to_sfnt(woff2.to_vec()).expect("bundled font decodes"));
+        for face in &crate::fonts::BUNDLED {
+            let data = Arc::new(face.sfnt());
             let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
             env.font_bytes.insert(blob.id(), data);
-            let info = parley::fontique::FontInfoOverride { family_name: Some(family), ..Default::default() };
+            let info = parley::fontique::FontInfoOverride { family_name: Some(face.family), ..Default::default() };
             env.font_cx.collection.register_fonts(blob, Some(info));
         }
         env
@@ -48,7 +48,7 @@ impl Env {
             return;
         }
         for name in stack.split(',').map(|f| f.trim().trim_matches(['"', '\''])) {
-            if self.families.contains(&name.to_ascii_lowercase()) || crate::fonts::BUNDLED.iter().any(|(b, _)| *b == name) {
+            if self.families.contains(&name.to_ascii_lowercase()) || crate::fonts::BUNDLED.iter().any(|b| b.family == name) {
                 return;
             }
             if self.font_cx.collection.family_id(name).is_some() {

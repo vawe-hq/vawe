@@ -17,7 +17,7 @@ use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Fi
 use ve_style::Rgba;
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
-use vello_cpu::{Glyph, Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
+use vello_cpu::{Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
 
 struct Surface {
     ctx: RenderContext,
@@ -46,6 +46,7 @@ pub struct CpuCompositor {
     size: (u16, u16),
     resources: Resources,
     fonts: HashMap<u64, FontData>,
+    glyphs: ve_paint::outline::GlyphCache,
     svgs: HashMap<Arc<str>, Result<usvg::Tree, String>>,
     rasters: HashMap<u64, Arc<Pixmap>>,
     /// What this frame could not draw as written; `render_into` fails on any.
@@ -59,6 +60,22 @@ pub struct CpuCompositor {
     buf: Vec<f32>,
     scratch: Vec<f32>,
     shadow: Vec<f32>,
+}
+
+fn glyph_bez(path: &[ve_paint::outline::PathEl], x: f64, y: f64) -> BezPath {
+    use ve_paint::outline::PathEl as E;
+    let p = |q: [f32; 2]| (x + q[0] as f64, y + q[1] as f64);
+    let mut b = BezPath::new();
+    for el in path {
+        match *el {
+            E::MoveTo(a) => b.move_to(p(a)),
+            E::LineTo(a) => b.line_to(p(a)),
+            E::QuadTo(c, a) => b.quad_to(p(c), p(a)),
+            E::CurveTo(c, d, a) => b.curve_to(p(c), p(d), p(a)),
+            E::Close => b.close_path(),
+        }
+    }
+    b
 }
 
 struct Bytes(Arc<Vec<u8>>);
@@ -166,6 +183,7 @@ impl CpuCompositor {
             size: (0, 0),
             resources: Resources::new(),
             fonts: HashMap::new(),
+            glyphs: Default::default(),
             svgs: HashMap::new(),
             rasters: HashMap::new(),
             problems: Vec::new(),
@@ -315,13 +333,15 @@ impl CpuCompositor {
                     self.problems.push(format!("a text run uses font {} which was never loaded", run.font.blob_id));
                     return;
                 };
+                let paths = self.glyphs.run_paths(font.data.data(), run, tf.determinant().abs().sqrt() as f32);
                 let s = self.surfaces.last_mut().expect("a surface is open while drawing");
                 s.ctx.set_transform(tf);
                 set_brush(&mut s.ctx, brush);
-                let glyphs: Vec<Glyph> = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y }).collect();
-                let drawn = s.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).normalized_coords(&run.normalized_coords).hint(false).fill_glyphs(glyphs.into_iter());
-                if let Err(e) = drawn {
-                    self.problems.push(format!("a glyph run could not be drawn: {e:?}"));
+                s.ctx.set_fill_rule(Fill::NonZero);
+                for (g, path) in run.glyphs.iter().zip(paths) {
+                    if let Some(path) = path {
+                        s.ctx.fill_path(&glyph_bez(&path, g.x as f64, g.y as f64));
+                    }
                 }
             }
             DisplayItem::Svg { rect: r, markup, .. } => {
