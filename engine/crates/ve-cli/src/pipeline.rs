@@ -1,13 +1,14 @@
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, mpsc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ve_encode::{Frame, FrameSink, ReorderBuffer};
 
 use crate::blur::frame_with_blur;
 use crate::exit::{CliError, ExitCode};
 use crate::render::Renderer;
+use crate::tools::timings::{ENCODE, StageTotals};
 
 /// Fixed slice length of `SLICE_FRAMES` in render-page.mjs: slice borders never depend on the worker count.
 pub const SLICE_FRAMES: u64 = 60;
@@ -71,6 +72,7 @@ struct Shared {
     max_ahead: u64,
     gate: Mutex<()>,
     moved: Condvar,
+    stages: Mutex<StageTotals>,
 }
 
 impl Shared {
@@ -101,32 +103,43 @@ impl Shared {
 
 fn run_worker(plan: &RenderPlan, slices: &[Range<u64>], factory: &RendererFactory, shared: &Shared, tx: &mpsc::Sender<Result<(u64, Frame), CliError>>) -> Result<(), CliError> {
     let mut renderer = factory()?;
-    loop {
+    let mut stages = StageTotals::default();
+    let run = (|| loop {
         let k = shared.next_slice.fetch_add(1, Ordering::SeqCst) as usize;
         let Some(slice) = slices.get(k) else { return Ok(()) };
         for index in slice.clone() {
             if !shared.wait_turn(index) {
                 return Ok(());
             }
-            let frame = frame_with_blur(renderer.as_mut(), plan.t_ms(index), plan.fps, plan.blur)?;
+            let frame = frame_with_blur(renderer.as_mut(), plan.t_ms(index), plan.fps, plan.blur, &mut stages)?;
             if tx.send(Ok((index, frame))).is_err() {
                 return Ok(());
             }
         }
-    }
+    })();
+    shared.stages.lock().unwrap_or_else(|e| e.into_inner()).merge(&stages);
+    run
+}
+
+#[derive(Debug)]
+pub struct Rendered {
+    pub frames: u64,
+    /// Summed over workers: the mean per frame is the time one worker spends on one frame.
+    pub stages: StageTotals,
 }
 
 /// Renders every frame of the plan on `plan.workers` threads and writes them to `sink` in frame order, whatever the worker count.
 /// Each worker builds one renderer on its own thread (a V8 isolate cannot move between threads).
-pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dyn FrameSink) -> Result<u64, CliError> {
+pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dyn FrameSink) -> Result<Rendered, CliError> {
     let slices = slices(plan.frames);
     let frame_bytes = plan.size.0 as u64 * plan.size.1 as u64 * 4;
     let workers = plan.workers.clamp(1, MAX_WORKERS);
     let max_ahead = (BUFFER_BYTES / frame_bytes.max(1)).clamp(SLICE_FRAMES, workers as u64 * SLICE_FRAMES);
-    let shared = Shared { next_slice: AtomicU64::new(0), written: AtomicU64::new(0), abort: AtomicBool::new(false), max_ahead, gate: Mutex::new(()), moved: Condvar::new() };
+    let shared = Shared { next_slice: AtomicU64::new(0), written: AtomicU64::new(0), abort: AtomicBool::new(false), max_ahead, gate: Mutex::new(()), moved: Condvar::new(), stages: Mutex::new(StageTotals::default()) };
     let (tx, rx) = mpsc::channel();
     let mut failure: Option<CliError> = None;
     let mut buffer = ReorderBuffer::new();
+    let mut encode = Duration::ZERO;
     std::thread::scope(|scope| {
         for _ in 0..workers {
             let (tx, slices, shared) = (tx.clone(), &slices, &shared);
@@ -147,7 +160,9 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
         for message in rx {
             let step = message.and_then(|(index, frame)| {
                 for ready in buffer.push(index, frame) {
+                    let start = Instant::now();
                     sink.write_frame(&ready)?;
+                    encode += start.elapsed();
                 }
                 shared.advance(buffer.next_index());
                 Ok(())
@@ -166,8 +181,11 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
         sink.abort();
         return Err(CliError::new(ExitCode::Engine, format!("only {} of {} frames were rendered", buffer.next_index(), plan.frames), "run again; if it repeats, report it with the page"));
     }
+    let start = Instant::now();
     sink.finish()?;
-    Ok(buffer.next_index())
+    let mut stages = shared.stages.into_inner().unwrap_or_else(|e| e.into_inner());
+    stages.add_stage(ENCODE, encode + start.elapsed());
+    Ok(Rendered { frames: buffer.next_index(), stages })
 }
 
 #[cfg(test)]
@@ -186,7 +204,7 @@ mod tests {
 
     fn render(p: &RenderPlan) -> Vec<Frame> {
         let mut sink = MemorySink::default();
-        assert_eq!(render_frames(p, &fake_factory, &mut sink).unwrap(), p.frames);
+        assert_eq!(render_frames(p, &fake_factory, &mut sink).unwrap().frames, p.frames);
         sink.frames
     }
 

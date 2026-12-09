@@ -1,8 +1,9 @@
-use ve_comp::{Shutter, accumulate};
+use ve_comp::Shutter;
 use ve_encode::Frame;
 
 use crate::exit::CliError;
 use crate::render::Renderer;
+use crate::tools::timings::StageTotals;
 
 /// Share of the frame interval the blur spans, 180 degrees: `SHUTTER` of render-page.mjs.
 pub const SHUTTER_ANGLE_DEG: f64 = 180.0;
@@ -19,18 +20,20 @@ pub fn subframes_for_travel(px: f64, cap: u32) -> u32 {
     k
 }
 
-/// One output frame: `k` subframes across the shutter, averaged. `cap` 1 renders a single sharp frame.
-pub fn frame_with_blur(r: &mut dyn Renderer, t_ms: f64, fps: f64, cap: u32) -> Result<Frame, CliError> {
+/// One output frame: `k` subframes across the shutter, averaged. `cap` 1 renders a single sharp frame. Stage times go to `stats`.
+pub fn frame_with_blur(r: &mut dyn Renderer, t_ms: f64, fps: f64, cap: u32, stats: &mut StageTotals) -> Result<Frame, CliError> {
+    stats.count_frame();
     if cap <= 1 {
-        return r.frame_at(t_ms);
+        let frame = r.frame_at(t_ms)?;
+        stats.add_subframes(&r.timings(), 1);
+        return Ok(frame);
     }
     let px = r.travel_px(t_ms, t_ms + 1000.0 / fps)?;
+    stats.add_subframes(&r.timings(), 0);
     let times = Shutter { angle_deg: SHUTTER_ANGLE_DEG, samples: subframes_for_travel(px, cap) }.sample_times(t_ms, fps);
-    let mut subframes = Vec::with_capacity(times.len());
-    for t in times {
-        subframes.push(r.frame_at(t)?);
-    }
-    Ok(accumulate(&subframes).expect("sample_times returns at least one time"))
+    let frame = r.frame_blurred(&times)?;
+    stats.add_subframes(&r.timings(), times.len() as u64);
+    Ok(frame)
 }
 
 #[cfg(test)]
@@ -51,8 +54,9 @@ mod tests {
     #[test]
     fn blur_smears_a_moving_rect() {
         let mut fake = FakeRenderer::new((64, 36));
-        let sharp = frame_with_blur(&mut fake, 100.0, 30.0, 1).unwrap();
-        let blurred = frame_with_blur(&mut fake, 100.0, 30.0, 8).unwrap();
+        let mut stats = StageTotals::default();
+        let sharp = frame_with_blur(&mut fake, 100.0, 30.0, 1, &mut stats).unwrap();
+        let blurred = frame_with_blur(&mut fake, 100.0, 30.0, 8, &mut stats).unwrap();
         assert_ne!(sharp, blurred);
     }
 }

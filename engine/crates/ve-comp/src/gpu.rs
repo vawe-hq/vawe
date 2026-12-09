@@ -457,7 +457,7 @@ impl GpuCompositor {
     fn resolve_and_read(&mut self, from_accum: bool, out: &mut Frame) -> Result<(), CompError> {
         let t = self.targets.as_ref().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
         let (w, h) = (t.width, t.height);
-        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[w, h, f(1.0), 0]));
+        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[w, h, t.accum_count.max(1), 0]));
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
             let mut cp = enc.begin_compute_pass(&Default::default());
@@ -503,12 +503,12 @@ impl GpuCompositor {
         }
     }
 
-    /// Renders one subframe and adds it to the running sum with `weight` (1/N for N subframes).
-    pub fn add_subframe(&mut self, list: &DisplayList, weight: f32) -> Result<(), CompError> {
+    /// Renders one subframe and adds its 8-bit straight pixels to the running integer sum. Nothing waits for the GPU.
+    pub fn add_subframe(&mut self, list: &DisplayList) -> Result<(), CompError> {
         self.draw(list)?;
         let t = self.targets.as_mut().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
         let first = (t.accum_count == 0) as u32;
-        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[t.width, t.height, f(weight), first]));
+        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[t.width, t.height, 0, first]));
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
             let mut cp = enc.begin_compute_pass(&Default::default());
@@ -521,8 +521,12 @@ impl GpuCompositor {
         Ok(())
     }
 
+    /// The rounded mean of the subframes added since `begin_accumulation`, byte for byte `ve_comp::accumulate` of their frames.
     pub fn finish_accumulation(&mut self, out: &mut Frame) -> Result<(), CompError> {
-        self.resolve_and_read(true, out)
+        let t = std::time::Instant::now();
+        self.resolve_and_read(true, out)?;
+        self.last_split = (std::time::Duration::ZERO, t.elapsed());
+        Ok(())
     }
 
     /// Motion blur: the mean of the subframes, read back once.
@@ -533,10 +537,9 @@ impl GpuCompositor {
                 None => Err(CompError::Render("no subframes".into())),
             };
         }
-        let w = 1.0 / subframes.len() as f32;
         self.begin_accumulation();
         for l in subframes {
-            self.add_subframe(l, w)?;
+            self.add_subframe(l)?;
         }
         self.finish_accumulation(out)
     }

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use ve_dom::Document;
-use ve_encode::{EncodeConfig, FfmpegSink, Frame, PixelFormat, Quality};
+use ve_encode::{EncodeConfig, FfmpegSink, Frame, FrameSink, PixelFormat, Quality};
 use ve_render::{FrameSource, PageRenderer};
 use ve_style::{StyleSources, collect_style_sources};
 
@@ -96,6 +96,20 @@ pub trait Renderer {
     fn travel_px(&mut self, _t_ms: f64, _next_ms: f64) -> Result<f64, CliError> {
         Ok(0.0)
     }
+
+    /// The rounded mean of the frames at `times` (`ve_comp::accumulate`): one motion-blurred frame.
+    fn frame_blurred(&mut self, times: &[f64]) -> Result<Frame, CliError> {
+        let mut frames = Vec::with_capacity(times.len());
+        for t in times {
+            frames.push(self.frame_at(*t)?);
+        }
+        Ok(ve_comp::accumulate(&frames).expect("at least one subframe time"))
+    }
+
+    /// Stage times of the last `frame_at`, `frame_blurred` or `travel_px`.
+    fn timings(&self) -> ve_render::Timings {
+        ve_render::Timings::default()
+    }
 }
 
 impl Renderer for FrameRenderer {
@@ -105,6 +119,16 @@ impl Renderer for FrameRenderer {
 
     fn travel_px(&mut self, t_ms: f64, next_ms: f64) -> Result<f64, CliError> {
         Ok(self.inner.travel_px(t_ms, next_ms)?)
+    }
+
+    fn frame_blurred(&mut self, times: &[f64]) -> Result<Frame, CliError> {
+        let frame = self.inner.frame_blurred(times)?;
+        self.inner.check_faithful()?;
+        Ok(frame)
+    }
+
+    fn timings(&self) -> ve_render::Timings {
+        self.inner.timings
     }
 }
 
@@ -193,6 +217,9 @@ pub struct RenderOpts {
     pub search: String,
     pub prores: bool,
     pub root: Option<PathBuf>,
+    pub timings: bool,
+    /// Write one hash per frame here instead of encoding: the bytes check of a speed change.
+    pub hash_frames: Option<PathBuf>,
 }
 
 pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliError> {
@@ -237,7 +264,9 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
             return Err(crate::check::unclean_error(path, &report));
         }
     }
-    let mut sink = FfmpegSink::spawn(&EncodeConfig {
+    let mut sink: Box<dyn FrameSink> = match &opts.hash_frames {
+        Some(file) => Box::new(HashSink::create(file)?),
+        None => Box::new(FfmpegSink::spawn(&EncodeConfig {
         width: plan.size.0,
         height: plan.size.1,
         fps: plan.fps,
@@ -247,7 +276,8 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
         audio: None,
         prores: opts.prores.then(|| ve_encode::prores_path(out)),
         out: out.to_path_buf(),
-    })?;
+    })?),
+    };
     let start = Instant::now();
     let size = plan.size;
     let fake = opts.fake;
@@ -259,11 +289,47 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
         }
         Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_search(&search).with_root(root.as_deref()), size)?))
     };
-    let n = render_frames(&plan, &factory, &mut sink)?;
-    let secs = start.elapsed().as_secs_f64();
-    write_meta(out, &render_meta(path, &plan, opts, out, n, secs)?)?;
-    println!("rendered {n} frames in {secs:.2} s on {} worker(s): {}", plan.workers, out.display());
+    let rendered = render_frames(&plan, &factory, sink.as_mut())?;
+    let (n, secs) = (rendered.frames, start.elapsed().as_secs_f64());
+    if let Some(file) = &opts.hash_frames {
+        println!("hashed {n} frames in {secs:.2} s on {} worker(s): {}", plan.workers, file.display());
+    } else {
+        write_meta(out, &render_meta(path, &plan, opts, out, n, secs)?)?;
+        println!("rendered {n} frames in {secs:.2} s on {} worker(s): {}", plan.workers, out.display());
+    }
+    if opts.timings {
+        let s = &rendered.stages;
+        println!("{:.2} ms per frame wall, {:.1} subframes per frame; ms per frame per worker: {}", secs * 1000.0 / n.max(1) as f64, s.subframes() as f64 / n.max(1) as f64, s.line());
+    }
     Ok(())
+}
+
+/// One line per frame: index and the fnv1a hash of its bytes.
+struct HashSink {
+    file: std::io::BufWriter<std::fs::File>,
+    index: u64,
+}
+
+impl HashSink {
+    fn create(path: &Path) -> Result<HashSink, CliError> {
+        let file = std::fs::File::create(path).map_err(|e| CliError::io(path, &e))?;
+        Ok(HashSink { file: std::io::BufWriter::new(file), index: 0 })
+    }
+}
+
+impl FrameSink for HashSink {
+    fn write_frame(&mut self, frame: &Frame) -> Result<(), ve_encode::EncodeError> {
+        use std::io::Write;
+        writeln!(self.file, "{} {:016x}", self.index, fnv1a(&frame.data))?;
+        self.index += 1;
+        Ok(())
+    }
+
+    fn finish(&mut self) -> Result<ve_encode::EncodeSummary, ve_encode::EncodeError> {
+        use std::io::Write;
+        self.file.flush()?;
+        Ok(Default::default())
+    }
 }
 
 fn render_meta(page: &Path, plan: &RenderPlan, opts: &RenderOpts, out: &Path, frames: u64, secs: f64) -> Result<Vec<(&'static str, String)>, CliError> {
@@ -335,7 +401,7 @@ mod tests {
     const PAGE: &str = "<meta name=duration content=0.5><style>body{background:#336699}</style><body>";
 
     fn opts(workers: usize) -> RenderOpts {
-        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None }
+        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None }
     }
 
     #[test]
@@ -344,7 +410,7 @@ mod tests {
         let plan = plan_for(&page, &opts(1)).unwrap();
         let factory = || -> Result<Box<dyn Renderer>, CliError> { Ok(Box::new(FrameRenderer::new(&PageSource::from_html(PAGE, Path::new(".")), (4, 2))?)) };
         let mut sink = MemorySink::default();
-        assert_eq!(render_frames(&plan, &factory, &mut sink).unwrap(), 5);
+        assert_eq!(render_frames(&plan, &factory, &mut sink).unwrap().frames, 5);
         assert_eq!(&sink.frames[0].data[..4], &[0x33, 0x66, 0x99, 255]);
     }
 

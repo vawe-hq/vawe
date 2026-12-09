@@ -49,6 +49,15 @@ pub trait FrameSource {
     fn travel_px(&mut self, _t_ms: f64, _next_ms: f64) -> Result<f64, RenderError> {
         Ok(0.0)
     }
+
+    /// The rounded mean of the frames at `times`, as `ve_comp::accumulate` of them.
+    fn frame_blurred(&mut self, times: &[f64]) -> Result<Frame, RenderError> {
+        let mut frames = Vec::with_capacity(times.len());
+        for t in times {
+            frames.push(self.frame_at(*t)?);
+        }
+        ve_comp::accumulate(&frames).ok_or_else(|| RenderError::Comp(CompError::Render("no subframes".into())))
+    }
 }
 
 enum Backend {
@@ -96,6 +105,40 @@ impl Backend {
             Backend::Cpu(c) => c.render_into(list, out),
         }
     }
+
+    /// Drawn and summed on the GPU while the next subframe's list is built; the CPU path draws each and sums on readback.
+    fn add_subframe(&mut self, list: &DisplayList, frames: &mut Vec<Frame>) -> Result<(), CompError> {
+        match self {
+            #[cfg(feature = "gpu")]
+            Backend::Gpu(g) => g.add_subframe(list),
+            #[cfg(feature = "cpu")]
+            Backend::Cpu(c) => {
+                let mut out = Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() };
+                c.render_into(list, &mut out)?;
+                frames.push(out);
+                Ok(())
+            }
+        }
+    }
+
+    fn finish_blurred(&mut self, frames: &[Frame], out: &mut Frame) -> Result<(), CompError> {
+        match self {
+            #[cfg(feature = "gpu")]
+            Backend::Gpu(g) => g.finish_accumulation(out),
+            #[cfg(feature = "cpu")]
+            Backend::Cpu(_) => {
+                *out = ve_comp::accumulate(frames).ok_or_else(|| CompError::Render("no subframes".into()))?;
+                Ok(())
+            }
+        }
+    }
+
+    fn begin_blurred(&mut self) {
+        #[cfg(feature = "gpu")]
+        if let Backend::Gpu(g) = self {
+            g.begin_accumulation();
+        }
+    }
 }
 
 pub struct PageRenderer {
@@ -115,7 +158,8 @@ pub struct PageRenderer {
     recent: Vec<(u64, Rc<DisplayList>, Rc<ve_layout::LayoutTree>)>,
 }
 
-const RECENT_LISTS: usize = 4;
+/// Holds a frame's 16 motion-blur subframes and the travel probe's list at the next frame's start, which that frame draws.
+const RECENT_LISTS: usize = 20;
 
 impl PageRenderer {
     /// Run on the thread that renders: the V8 isolate inside cannot move between threads.
@@ -225,15 +269,45 @@ impl PageRenderer {
     }
 }
 
-impl FrameSource for PageRenderer {
-    fn frame_at(&mut self, t_ms: f64) -> Result<Frame, RenderError> {
-        self.shared.borrow_mut().timings = Timings::default();
-        let (list, tree) = self.list_at(t_ms)?;
+impl PageRenderer {
+    fn register_fonts(&mut self, tree: &ve_layout::LayoutTree) {
         for (id, bytes) in &tree.font_data {
             if self.registered.insert(*id) {
                 self.backend.insert_font(*id, bytes.clone());
             }
         }
+    }
+}
+
+impl FrameSource for PageRenderer {
+    fn frame_blurred(&mut self, times: &[f64]) -> Result<Frame, RenderError> {
+        if times.len() == 1 {
+            return self.frame_at(times[0]);
+        }
+        self.shared.borrow_mut().timings = Timings::default();
+        let mut draw = std::time::Duration::ZERO;
+        let mut frames = Vec::new();
+        self.backend.begin_blurred();
+        for t in times {
+            let (list, tree) = self.list_at(*t)?;
+            self.register_fonts(&tree);
+            let start = Instant::now();
+            self.backend.add_subframe(&list, &mut frames)?;
+            draw += start.elapsed();
+        }
+        let start = Instant::now();
+        self.backend.finish_blurred(&frames, &mut self.out)?;
+        let mut timings = self.shared.borrow().timings;
+        (timings.gpu, timings.readback) = (draw, start.elapsed());
+        timings.js = timings.js.saturating_sub(timings.style + timings.layout + timings.paint);
+        self.timings = timings;
+        Ok(self.out.clone())
+    }
+
+    fn frame_at(&mut self, t_ms: f64) -> Result<Frame, RenderError> {
+        self.shared.borrow_mut().timings = Timings::default();
+        let (list, tree) = self.list_at(t_ms)?;
+        self.register_fonts(&tree);
         let t = Instant::now();
         self.backend.render_into(&list, &mut self.out)?;
         let mut timings = self.shared.borrow().timings;
@@ -248,8 +322,12 @@ impl FrameSource for PageRenderer {
     }
 
     fn travel_px(&mut self, t_ms: f64, next_ms: f64) -> Result<f64, RenderError> {
+        self.shared.borrow_mut().timings = Timings::default();
         let (a, _) = self.list_at(t_ms)?;
         let (b, _) = self.list_at(next_ms)?;
+        let mut timings = self.shared.borrow().timings;
+        timings.js = timings.js.saturating_sub(timings.style + timings.layout + timings.paint);
+        self.timings = timings;
         Ok(travel(&a, &b))
     }
 }

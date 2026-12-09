@@ -68,9 +68,12 @@ enum Command {
         /// Use the built-in moving rect instead of the page
         #[arg(long, hide = true)]
         fake: bool,
-        /// After the render, print mean ms per stage over 10 sampled frames
+        /// After the render, print the wall ms per frame and the mean ms per stage of the rendered frames
         #[arg(long)]
         timings: bool,
+        /// Write the fnv1a hash of each frame to this file instead of an mp4
+        #[arg(long, hide = true)]
+        hash_frames: Option<PathBuf>,
         /// key=value the page reads as location.search; repeatable
         #[arg(long = "param", value_name = "KEY=VALUE")]
         params: Vec<String>,
@@ -164,7 +167,7 @@ enum Command {
 
 fn dispatch(cli: Cli) -> Result<(), CliError> {
     match cli.command {
-        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, blur, workers, videotoolbox, fake, timings, params, prores, root } => {
+        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, blur, workers, videotoolbox, fake, timings, hash_frames, params, prores, root } => {
             if fps.is_nan() || fps <= 0.0 {
                 return Err(CliError::new(ExitCode::Usage, "--fps must be above 0", "use for example --fps 60"));
             }
@@ -178,12 +181,8 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
                 (None, None) => default_size,
             };
             let quality = if final_quality { Quality::Final } else { Quality::Draft };
-            let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake, search: params::search_for(&params)?, prores, root };
-            render::run_render(&page, &opts, &out)?;
-            if timings {
-                tools::timings::print_render_sample(&page, &opts)?;
-            }
-            Ok(())
+            let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake, search: params::search_for(&params)?, prores, root, timings, hash_frames };
+            render::run_render(&page, &opts, &out)
         }
         Command::Still { page, t, out, size, root } => render::run_still(&page, t, render::parse_size(&size)?, &out, root.as_deref()),
         Command::Check { page, root } => check::run_check(&page, root.as_deref()),
