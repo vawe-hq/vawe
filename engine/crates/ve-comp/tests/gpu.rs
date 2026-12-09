@@ -132,7 +132,7 @@ fn motion_blur_averages_subframes() {
     let frames: Vec<DisplayList> = (0..4).map(|i| list(vec![fill(rect(i as f32 * 16.0, 100.0, 64.0, 20.0), Rgba::new(0, 0, 0, 255))])).collect();
     let mut out = Frame::solid(1, 1, [0; 4]);
     g.render_blurred(&frames, &mut out).expect("render");
-    assert_eq!(px(&out, 40, 110), [0, 0, 0, 255], "covered by all four");
+    assert_eq!(px(&out, 50, 110), [0, 0, 0, 255], "covered by all four");
     assert!(near(px(&out, 5, 110), [191, 191, 191, 255], 2), "covered by one of four: {:?}", px(&out, 5, 110));
 }
 
