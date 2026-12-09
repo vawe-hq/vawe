@@ -18,16 +18,13 @@ fn bundled_for(generic: &str) -> Option<&'static str> {
     }
 }
 
-/// Replaces each unquoted generic family of a `font-family` list with the pinned font of that generic.
-pub fn pin_generics(stack: &str) -> String {
-    stack
-        .split(',')
-        .map(|f| {
-            let f = f.trim();
-            match bundled_for(&f.to_ascii_lowercase()) {
-                Some(name) => format!("\"{name}\""),
-                None => f.to_string(),
-            }
+/// A `font-family` list for parley: each generic family becomes the pinned font of that generic, each name is quoted.
+pub fn pin_generics(families: &[String]) -> String {
+    families
+        .iter()
+        .map(|f| match bundled_for(&f.to_ascii_lowercase()) {
+            Some(name) => format!("\"{name}\""),
+            None => format!("\"{}\"", f.replace('"', "\\\"")),
         })
         .collect::<Vec<_>>()
         .join(", ")

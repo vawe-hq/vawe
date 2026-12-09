@@ -1,12 +1,12 @@
 //! Computed style to Taffy style.
+#![deny(clippy::wildcard_enum_match_arm)]
 
 use std::str::FromStr;
 
 use taffy::style_helpers::{TaffyAuto, auto, length, percent};
-use taffy::{
-    AlignContent, AlignItems, BoxSizing, Dimension, Display, FlexDirection, FlexWrap, GridAutoFlow, GridPlacement, LengthPercentage, LengthPercentageAuto, Line, Overflow, Point, Position, Rect, Size, Style,
-};
-use ve_style::{ComputedStyle, Length, Property};
+use taffy::{AlignContent, AlignItems, BoxSizing, Dimension, Display, FlexDirection, FlexWrap, GridAutoFlow, GridPlacement, LengthPercentage, LengthPercentageAuto, Line, Overflow, Point, Position, Rect, Size, Style};
+use ve_style::typed as css;
+use ve_style::typed::ComputedStyle;
 
 /// The role a box plays for its parent, which can blockify its `display`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,16 +18,15 @@ pub enum Inner {
 
 /// `(inner layout, outer is inline-level)` from the computed `display` keyword. `None`: no box.
 pub fn display_of(cs: &ComputedStyle) -> Option<(Inner, bool)> {
-    let d = cs.keyword(Property::Display).unwrap_or("inline");
-    Some(match d {
-        "none" | "contents" => return None,
-        "block" | "list-item" | "flow-root" | "table" | "table-row" | "table-cell" => (Inner::Block, false),
-        "flex" => (Inner::Flex, false),
-        "grid" => (Inner::Grid, false),
-        "inline-block" | "inline-table" => (Inner::Block, true),
-        "inline-flex" => (Inner::Flex, true),
-        "inline-grid" => (Inner::Grid, true),
-        _ => (Inner::Block, true),
+    Some(match cs.display() {
+        css::Display::None | css::Display::Contents => return None,
+        css::Display::Block | css::Display::ListItem | css::Display::FlowRoot | css::Display::Table | css::Display::TableRow | css::Display::TableCell => (Inner::Block, false),
+        css::Display::Flex => (Inner::Flex, false),
+        css::Display::Grid => (Inner::Grid, false),
+        css::Display::InlineBlock | css::Display::InlineTable => (Inner::Block, true),
+        css::Display::InlineFlex => (Inner::Flex, true),
+        css::Display::InlineGrid => (Inner::Grid, true),
+        css::Display::Inline => (Inner::Block, true),
     })
 }
 
@@ -38,160 +37,170 @@ pub struct Basis {
     pub height: Option<f32>,
 }
 
-/// `calc()` with a percentage: Taffy cannot resolve it, so it waits for the containing block (`Builder::resolve_calc`).
-fn calc_px(px: f32, pct: f32, basis: Option<f32>) -> Option<f32> {
-    basis.map(|b| px + pct / 100.0 * b)
-}
-
-fn lp(l: Option<Length>, basis: Option<f32>) -> LengthPercentage {
-    match l {
-        Some(Length::Px(v)) => length(v),
-        Some(Length::Percent(p)) => percent(p / 100.0),
-        Some(Length::Calc { px, pct }) => match calc_px(px, pct, basis) {
-            Some(v) => length(v),
-            None if pct != 0.0 => percent(pct / 100.0),
-            None => length(px),
+/// A length-percentage as Taffy takes it. A fixed part mixed with a percentage is a `calc()` that Taffy cannot resolve: it
+/// becomes px once the containing block is known (`Builder::resolve_calc`), and the percentage alone until then.
+fn lp(v: css::LengthPercentage, basis: Option<f32>) -> LengthPercentage {
+    match (v.px != 0.0, v.percent != 0.0) {
+        (_, false) => length(v.px),
+        (false, true) => percent(v.percent / 100.0),
+        (true, true) => match basis {
+            Some(b) => length(v.resolve(b)),
+            None => percent(v.percent / 100.0),
         },
-        _ => length(0.0),
     }
 }
 
-fn lpa(l: Option<Length>, basis: Option<f32>) -> LengthPercentageAuto {
-    match l {
-        Some(Length::Px(v)) => length(v),
-        Some(Length::Percent(p)) => percent(p / 100.0),
-        Some(Length::Calc { px, pct }) => match calc_px(px, pct, basis) {
-            Some(v) => length(v),
-            None if pct != 0.0 => percent(pct / 100.0),
-            None => length(px),
-        },
-        _ => auto(),
+fn lpa(v: css::LengthPercentageAuto, basis: Option<f32>) -> LengthPercentageAuto {
+    match v {
+        css::LengthPercentageAuto::Auto => auto(),
+        css::LengthPercentageAuto::Lp(l) => lp(l, basis).into(),
     }
 }
 
-fn margin(l: Option<Length>, basis: Option<f32>) -> LengthPercentageAuto {
-    match l {
-        None => length(0.0),
-        other => lpa(other, basis),
+fn dim(v: css::Size, basis: Option<f32>, what: &str) -> Dimension {
+    match v {
+        css::Size::Auto | css::Size::None => auto(),
+        css::Size::Lp(l) => lp(l, basis).into(),
+        css::Size::MinContent | css::Size::MaxContent | css::Size::FitContent => intrinsic(v, what),
     }
 }
 
-fn dim(l: Option<Length>, basis: Option<f32>) -> Dimension {
-    match l {
-        Some(Length::Px(v)) => length(v),
-        Some(Length::Percent(p)) => percent(p / 100.0),
-        Some(Length::Calc { px, pct }) => match calc_px(px, pct, basis) {
-            Some(v) => length(v),
-            None if pct != 0.0 => percent(pct / 100.0),
-            None => length(px),
-        },
-        _ => auto(),
+fn limit(v: css::Size, basis: Option<f32>, what: &str) -> LengthPercentageAuto {
+    match v {
+        css::Size::Auto | css::Size::None => auto(),
+        css::Size::Lp(l) => lp(l, basis).into(),
+        css::Size::MinContent | css::Size::MaxContent | css::Size::FitContent => intrinsic(v, what),
     }
 }
 
-const LENGTH_PROPS: [Property; 25] = [
-    Property::Width,
-    Property::Height,
-    Property::MinWidth,
-    Property::MinHeight,
-    Property::MaxWidth,
-    Property::MaxHeight,
-    Property::Left,
-    Property::Right,
-    Property::Top,
-    Property::Bottom,
-    Property::MarginLeft,
-    Property::MarginRight,
-    Property::MarginTop,
-    Property::MarginBottom,
-    Property::PaddingLeft,
-    Property::PaddingRight,
-    Property::PaddingTop,
-    Property::PaddingBottom,
-    Property::ColumnGap,
-    Property::RowGap,
-    Property::FlexBasis,
-    Property::BorderLeftWidth,
-    Property::BorderRightWidth,
-    Property::BorderTopWidth,
-    Property::BorderBottomWidth,
-];
+fn intrinsic<T: TaffyAuto>(v: css::Size, what: &str) -> T {
+    let keyword = match v {
+        css::Size::MinContent => "min-content",
+        css::Size::MaxContent => "max-content",
+        css::Size::FitContent => "fit-content",
+        css::Size::Auto | css::Size::None | css::Size::Lp(_) => "",
+    };
+    ve_dom::diag::unsupported(what, keyword, "Taffy has no intrinsic size keywords");
+    auto()
+}
 
 /// True when a length of the box is `calc()` mixing `%` and a fixed part.
 pub fn uses_pct_calc(cs: &ComputedStyle) -> bool {
-    LENGTH_PROPS.iter().any(|p| match cs.get(*p) {
-        Some(ve_style::Value::Length(Length::Calc { pct, .. })) => *pct != 0.0,
-        _ => false,
-    })
+    let mixed = |l: css::LengthPercentage| l.px != 0.0 && l.percent != 0.0;
+    let mixed_auto = |l: css::LengthPercentageAuto| matches!(l, css::LengthPercentageAuto::Lp(l) if mixed(l));
+    let mixed_size = |s: css::Size| matches!(s, css::Size::Lp(l) if mixed(l));
+    [cs.top(), cs.right(), cs.bottom(), cs.left(), cs.margin_top(), cs.margin_right(), cs.margin_bottom(), cs.margin_left()].into_iter().any(mixed_auto)
+        || [cs.width(), cs.height(), cs.min_width(), cs.min_height(), cs.max_width(), cs.max_height(), cs.flex_basis()].into_iter().any(mixed_size)
+        || [cs.padding_top(), cs.padding_right(), cs.padding_bottom(), cs.padding_left(), cs.row_gap(), cs.column_gap()].into_iter().any(mixed)
 }
 
-fn align_items(k: Option<&str>, what: &str) -> AlignItems {
-    match k {
-        None => AlignItems::NORMAL,
-        Some(k) => AlignItems::from_str(k).unwrap_or_else(|_| {
-            ve_dom::diag::unsupported(what, k, "not understood");
+fn align_items(a: css::Align, what: &str) -> AlignItems {
+    match a {
+        css::Align::Normal | css::Align::Auto => AlignItems::NORMAL,
+        css::Align::Start => AlignItems::START,
+        css::Align::End => AlignItems::END,
+        css::Align::FlexStart => AlignItems::FLEX_START,
+        css::Align::FlexEnd => AlignItems::FLEX_END,
+        css::Align::Center => AlignItems::CENTER,
+        css::Align::Stretch => AlignItems::STRETCH,
+        css::Align::Baseline => AlignItems::BASELINE,
+        css::Align::SelfStart => AlignItems::SELF_START,
+        css::Align::SelfEnd => AlignItems::SELF_END,
+        css::Align::SpaceBetween | css::Align::SpaceAround | css::Align::SpaceEvenly | css::Align::Left | css::Align::Right => {
+            ve_dom::diag::unsupported(what, a.as_css(), "Taffy has no such item alignment");
             AlignItems::NORMAL
-        }),
+        }
     }
 }
 
-fn align_content(k: Option<&str>, what: &str) -> AlignContent {
-    match k {
-        None => AlignContent::NORMAL,
-        Some(k) => AlignContent::from_str(k).unwrap_or_else(|_| {
-            ve_dom::diag::unsupported(what, k, "not understood");
+fn align_content(a: css::Align, what: &str) -> AlignContent {
+    match a {
+        css::Align::Normal | css::Align::Auto => AlignContent::NORMAL,
+        css::Align::Start => AlignContent::START,
+        css::Align::End => AlignContent::END,
+        css::Align::FlexStart => AlignContent::FLEX_START,
+        css::Align::FlexEnd => AlignContent::FLEX_END,
+        css::Align::Center => AlignContent::CENTER,
+        css::Align::Stretch => AlignContent::STRETCH,
+        css::Align::SpaceBetween => AlignContent::SPACE_BETWEEN,
+        css::Align::SpaceAround => AlignContent::SPACE_AROUND,
+        css::Align::SpaceEvenly => AlignContent::SPACE_EVENLY,
+        css::Align::Baseline | css::Align::SelfStart | css::Align::SelfEnd | css::Align::Left | css::Align::Right => {
+            ve_dom::diag::unsupported(what, a.as_css(), "Taffy has no such content alignment");
             AlignContent::NORMAL
-        }),
+        }
     }
 }
 
-fn overflow(k: Option<&str>) -> Overflow {
-    match k {
-        Some("hidden") => Overflow::Hidden,
-        Some("clip") => Overflow::Clip,
-        Some("scroll") | Some("auto") => Overflow::Scroll,
-        _ => Overflow::Visible,
+/// `align-self` and `justify-self`: `auto` defers to the container's `*-items`.
+fn self_align(a: css::Align, what: &str) -> Option<AlignItems> {
+    match a {
+        css::Align::Auto => None,
+        css::Align::Normal
+        | css::Align::Start
+        | css::Align::End
+        | css::Align::FlexStart
+        | css::Align::FlexEnd
+        | css::Align::Center
+        | css::Align::Stretch
+        | css::Align::Baseline
+        | css::Align::SpaceBetween
+        | css::Align::SpaceAround
+        | css::Align::SpaceEvenly
+        | css::Align::SelfStart
+        | css::Align::SelfEnd
+        | css::Align::Left
+        | css::Align::Right => Some(align_items(a, what)),
     }
 }
 
-fn flex_basis(cs: &ComputedStyle, basis: Option<f32>) -> Dimension {
-    match cs.get(Property::FlexBasis) {
-        Some(ve_style::Value::Length(l)) => dim(Some(*l), basis),
-        _ => auto(),
+fn overflow(o: css::Overflow) -> Overflow {
+    match o {
+        css::Overflow::Visible => Overflow::Visible,
+        css::Overflow::Hidden => Overflow::Hidden,
+        css::Overflow::Clip => Overflow::Clip,
+        css::Overflow::Scroll | css::Overflow::Auto => Overflow::Scroll,
     }
 }
 
-fn grid_tracks(text: Option<&str>, what: &str) -> Vec<taffy::GridTemplateComponent<String>> {
-    let Some(t) = text else { return vec![] };
+fn grid_tracks(text: &str, what: &str) -> Vec<taffy::GridTemplateComponent<String>> {
+    if text.is_empty() || text == "none" {
+        return vec![];
+    }
     type Tracks = taffy::GridTemplateTracks<String, taffy::GridTemplateComponent<String>>;
-    Tracks::from_str(t).map(|t| t.tracks.into_iter().collect()).unwrap_or_else(|_| {
-        ve_dom::diag::unsupported(what, t, "not understood");
+    Tracks::from_str(text).map(|t| t.tracks.into_iter().collect()).unwrap_or_else(|_| {
+        ve_dom::diag::unsupported(what, text, "not understood");
         vec![]
     })
 }
 
-fn grid_auto(text: Option<&str>, what: &str) -> Vec<taffy::TrackSizingFunction> {
-    let Some(t) = text else { return vec![] };
-    taffy::GridAutoTracks::from_str(t).map(|t| t.0).unwrap_or_else(|_| {
-        ve_dom::diag::unsupported(what, t, "not understood");
+fn grid_auto(text: &str, what: &str) -> Vec<taffy::TrackSizingFunction> {
+    if text.is_empty() {
+        return vec![];
+    }
+    taffy::GridAutoTracks::from_str(text).map(|t| t.0).unwrap_or_else(|_| {
+        ve_dom::diag::unsupported(what, text, "not understood");
         vec![]
     })
 }
 
-fn placement_part(part: Option<&str>, what: &str, whole: &str) -> GridPlacement<String> {
-    let Some(p) = part else { return GridPlacement::Auto };
-    GridPlacement::from_str(p).unwrap_or_else(|_| {
-        ve_dom::diag::unsupported(what, whole, "not understood");
+fn placement_part(text: &str, what: &str) -> GridPlacement<String> {
+    if text.is_empty() {
+        return GridPlacement::Auto;
+    }
+    GridPlacement::from_str(text).unwrap_or_else(|_| {
+        ve_dom::diag::unsupported(what, text, "not understood");
         GridPlacement::Auto
     })
 }
 
-fn placement(text: Option<&str>, what: &str) -> Line<GridPlacement<String>> {
-    let Some(t) = text else { return Line { start: GridPlacement::Auto, end: GridPlacement::Auto } };
-    let mut parts = t.split('/').map(str::trim);
-    let start = placement_part(parts.next(), what, t);
-    let end = placement_part(parts.next(), what, t);
-    Line { start, end }
+fn grid_auto_flow(f: css::GridAutoFlow) -> GridAutoFlow {
+    match f {
+        css::GridAutoFlow::Row => GridAutoFlow::Row,
+        css::GridAutoFlow::Column => GridAutoFlow::Column,
+        css::GridAutoFlow::RowDense => GridAutoFlow::RowDense,
+        css::GridAutoFlow::ColumnDense => GridAutoFlow::ColumnDense,
+    }
 }
 
 /// The Taffy style of an element box. `inner` is its layout mode after blockification.
@@ -201,70 +210,65 @@ pub fn taffy_style(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Optio
 
 /// As `taffy_style`, with `calc()` that mixes `%` and a fixed part resolved against the containing block `cb`.
 pub fn taffy_style_in(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Option<f32>>>, cb: Option<Basis>) -> Style {
-    let g = |p| cs.length(p);
     let (bw, bh) = (cb.map(|c| c.width), cb.and_then(|c| c.height));
-    let position = match cs.keyword(Property::Position) {
-        Some("relative") => Position::Relative,
-        Some("absolute") => Position::Absolute,
-        Some("fixed") => Position::Fixed,
-        Some("sticky") => Position::Sticky,
-        _ => Position::Static,
-    };
     let mut style = Style {
         display: match inner {
             Inner::Block => Display::Block,
             Inner::Flex => Display::Flex,
             Inner::Grid => Display::Grid,
         },
-        box_sizing: if cs.keyword(Property::BoxSizing) == Some("border-box") { BoxSizing::BorderBox } else { BoxSizing::ContentBox },
-        overflow: Point { x: overflow(cs.keyword(Property::OverflowX)), y: overflow(cs.keyword(Property::OverflowY)) },
-        position,
-        inset: Rect { left: lpa(g(Property::Left), bw), right: lpa(g(Property::Right), bw), top: lpa(g(Property::Top), bh), bottom: lpa(g(Property::Bottom), bh) },
-        size: Size { width: dim(g(Property::Width), bw), height: dim(g(Property::Height), bh) },
-        min_size: Size { width: lpa(g(Property::MinWidth), bw), height: lpa(g(Property::MinHeight), bh) },
-        max_size: Size { width: lpa(g(Property::MaxWidth), bw), height: lpa(g(Property::MaxHeight), bh) },
-        margin: Rect { left: margin(g(Property::MarginLeft), bw), right: margin(g(Property::MarginRight), bw), top: margin(g(Property::MarginTop), bw), bottom: margin(g(Property::MarginBottom), bw) },
-        padding: Rect { left: lp(g(Property::PaddingLeft), bw), right: lp(g(Property::PaddingRight), bw), top: lp(g(Property::PaddingTop), bw), bottom: lp(g(Property::PaddingBottom), bw) },
-        border: Rect { left: lp(g(Property::BorderLeftWidth), bw), right: lp(g(Property::BorderRightWidth), bw), top: lp(g(Property::BorderTopWidth), bw), bottom: lp(g(Property::BorderBottomWidth), bw) },
-        align_items: align_items(cs.keyword(Property::AlignItems), "align-items"),
-        align_self: cs.keyword(Property::AlignSelf).filter(|k| *k != "auto").map(|k| align_items(Some(k), "align-self")),
-        justify_items: align_items(cs.keyword(Property::JustifyItems), "justify-items"),
-        justify_self: cs.keyword(Property::JustifySelf).filter(|k| *k != "auto").map(|k| align_items(Some(k), "justify-self")),
-        align_content: align_content(cs.keyword(Property::AlignContent), "align-content"),
-        justify_content: align_content(cs.keyword(Property::JustifyContent), "justify-content"),
-        gap: Size { width: lp(g(Property::ColumnGap), bw), height: lp(g(Property::RowGap), bh) },
-        flex_direction: match cs.keyword(Property::FlexDirection) {
-            Some("column") => FlexDirection::Column,
-            Some("row-reverse") => FlexDirection::RowReverse,
-            Some("column-reverse") => FlexDirection::ColumnReverse,
-            _ => FlexDirection::Row,
+        box_sizing: match cs.box_sizing() {
+            css::BoxSizing::BorderBox => BoxSizing::BorderBox,
+            css::BoxSizing::ContentBox => BoxSizing::ContentBox,
         },
-        flex_wrap: match cs.keyword(Property::FlexWrap) {
-            Some("wrap") => FlexWrap::Wrap,
-            Some("wrap-reverse") => FlexWrap::WrapReverse,
-            _ => FlexWrap::NoWrap,
+        overflow: Point { x: overflow(cs.overflow_x()), y: overflow(cs.overflow_y()) },
+        position: match cs.position() {
+            css::Position::Static => Position::Static,
+            css::Position::Relative => Position::Relative,
+            css::Position::Absolute => Position::Absolute,
+            css::Position::Fixed => Position::Fixed,
+            css::Position::Sticky => Position::Sticky,
         },
-        flex_basis: flex_basis(cs, bw),
-        flex_grow: cs.number(Property::FlexGrow).unwrap_or(0.0),
-        flex_shrink: cs.number(Property::FlexShrink).unwrap_or(1.0),
-        aspect_ratio: cs.number(Property::AspectRatio).filter(|r| *r > 0.0),
+        inset: Rect { left: lpa(cs.left(), bw), right: lpa(cs.right(), bw), top: lpa(cs.top(), bh), bottom: lpa(cs.bottom(), bh) },
+        size: Size { width: dim(cs.width(), bw, "width"), height: dim(cs.height(), bh, "height") },
+        min_size: Size { width: limit(cs.min_width(), bw, "min-width"), height: limit(cs.min_height(), bh, "min-height") },
+        max_size: Size { width: limit(cs.max_width(), bw, "max-width"), height: limit(cs.max_height(), bh, "max-height") },
+        margin: Rect { left: lpa(cs.margin_left(), bw), right: lpa(cs.margin_right(), bw), top: lpa(cs.margin_top(), bw), bottom: lpa(cs.margin_bottom(), bw) },
+        padding: Rect { left: lp(cs.padding_left(), bw), right: lp(cs.padding_right(), bw), top: lp(cs.padding_top(), bw), bottom: lp(cs.padding_bottom(), bw) },
+        border: Rect { left: length(cs.border_left_width()), right: length(cs.border_right_width()), top: length(cs.border_top_width()), bottom: length(cs.border_bottom_width()) },
+        align_items: align_items(cs.align_items(), "align-items"),
+        align_self: self_align(cs.align_self(), "align-self"),
+        justify_items: align_items(cs.justify_items(), "justify-items"),
+        justify_self: self_align(cs.justify_self(), "justify-self"),
+        align_content: align_content(cs.align_content(), "align-content"),
+        justify_content: align_content(cs.justify_content(), "justify-content"),
+        gap: Size { width: lp(cs.column_gap(), bw), height: lp(cs.row_gap(), bh) },
+        flex_direction: match cs.flex_direction() {
+            css::FlexDirection::Row => FlexDirection::Row,
+            css::FlexDirection::RowReverse => FlexDirection::RowReverse,
+            css::FlexDirection::Column => FlexDirection::Column,
+            css::FlexDirection::ColumnReverse => FlexDirection::ColumnReverse,
+        },
+        flex_wrap: match cs.flex_wrap() {
+            css::FlexWrap::NoWrap => FlexWrap::NoWrap,
+            css::FlexWrap::Wrap => FlexWrap::Wrap,
+            css::FlexWrap::WrapReverse => FlexWrap::WrapReverse,
+        },
+        flex_basis: dim(cs.flex_basis(), bw, "flex-basis"),
+        flex_grow: cs.flex_grow(),
+        flex_shrink: cs.flex_shrink(),
+        aspect_ratio: cs.aspect_ratio().filter(|r| *r > 0.0),
         ..Style::default()
     };
     if inner == Inner::Grid {
-        style.grid_template_columns = grid_tracks(cs.get(Property::GridTemplateColumns).and_then(raw_text), "grid-template-columns");
-        style.grid_template_rows = grid_tracks(cs.get(Property::GridTemplateRows).and_then(raw_text), "grid-template-rows");
-        style.grid_auto_columns = grid_auto(cs.get(Property::GridAutoColumns).and_then(raw_text), "grid-auto-columns");
-        style.grid_auto_rows = grid_auto(cs.get(Property::GridAutoRows).and_then(raw_text), "grid-auto-rows");
-        style.grid_auto_flow = match cs.keyword(Property::GridAutoFlow) {
-            None => GridAutoFlow::default(),
-            Some(k) => GridAutoFlow::from_str(k).unwrap_or_else(|_| {
-                ve_dom::diag::unsupported("grid-auto-flow", k, "not understood");
-                GridAutoFlow::default()
-            }),
-        };
+        style.grid_template_columns = grid_tracks(cs.grid_template_columns(), "grid-template-columns");
+        style.grid_template_rows = grid_tracks(cs.grid_template_rows(), "grid-template-rows");
+        style.grid_auto_columns = grid_auto(cs.grid_auto_columns(), "grid-auto-columns");
+        style.grid_auto_rows = grid_auto(cs.grid_auto_rows(), "grid-auto-rows");
+        style.grid_auto_flow = grid_auto_flow(cs.grid_auto_flow());
     }
-    style.grid_column = placement(cs.get(Property::GridColumn).and_then(raw_text), "grid-column");
-    style.grid_row = placement(cs.get(Property::GridRow).and_then(raw_text), "grid-row");
+    style.grid_column = Line { start: placement_part(cs.grid_column_start(), "grid-column-start"), end: placement_part(cs.grid_column_end(), "grid-column-end") };
+    style.grid_row = Line { start: placement_part(cs.grid_row_start(), "grid-row-start"), end: placement_part(cs.grid_row_end(), "grid-row-end") };
     if let Some(r) = replaced {
         style.item_is_replaced = true;
         if let (Dimension::AUTO, Some(w)) = (style.size.width, r.width) {
@@ -275,11 +279,4 @@ pub fn taffy_style_in(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Op
         }
     }
     style
-}
-
-fn raw_text(v: &ve_style::Value) -> Option<&str> {
-    match v {
-        ve_style::Value::Raw(t) => Some(t.as_str()),
-        _ => None,
-    }
 }

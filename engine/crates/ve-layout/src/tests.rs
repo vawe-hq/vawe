@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use ve_dom::Document;
-use ve_style::{StyleEngine, collect_style_sources, inline};
+use ve_style::typed::StyleEngine;
+use ve_style::{collect_style_sources, inline};
 
 use crate::{BoxKind, FontRegistry, LayoutEngine, LayoutTree, Rect, TaffyLayout, Viewport, load_font_registry};
 
@@ -178,7 +179,7 @@ fn fixture_pages_lay_out_without_error() {
         }
         let html = std::fs::read_to_string(&path).unwrap();
         let (doc, tree) = lay_with(&html, &dir, vp);
-        let root = tree.root.map(|r| tree.get(r).rect).unwrap_or_default();
+        let root = tree.root.map(|r| tree.get(r).rect).expect("a root box");
         assert_eq!(root.w, 1920.0, "{}", path.display());
         let body = doc.body().and_then(|b| tree.bounding_rect(b));
         assert!(body.is_some(), "{}", path.display());
@@ -292,7 +293,7 @@ fn font_problems(html: &str) -> Vec<String> {
 
 #[test]
 fn generic_families_use_the_pinned_fonts_and_raise_no_problem() {
-    assert_eq!(crate::fonts::pin_generics("Inter, system-ui, sans-serif, monospace"), "Inter, \"VE Sans\", \"VE Sans\", \"VE Mono\"");
+    assert_eq!(crate::fonts::pin_generics(&["Inter".to_string(), "system-ui".into(), "sans-serif".into(), "monospace".into()]), "\"Inter\", \"VE Sans\", \"VE Sans\", \"VE Mono\"");
     for stack in ["system-ui", "sans-serif", "serif", "ui-monospace", "-apple-system, BlinkMacSystemFont, sans-serif"] {
         let p = font_problems(&format!("<p style='font-family:{stack}'>Hello</p>"));
         assert!(p.is_empty(), "{stack}: {p:?}");
@@ -324,6 +325,35 @@ fn an_unknown_family_alone_is_fatal_and_a_system_family_only_warns() {
         assert_eq!(p.len(), 1, "{p:?}");
         assert!(p[0].starts_with("warning: "), "{p:?}");
     }
+}
+
+#[test]
+fn flex_order_reorders_items() {
+    let (doc, tree) = lay("<style>body{margin:0} .r{display:flex} .r div{width:100px;height:10px} #a{order:2} #b{order:1}</style><body><div class=r><div id=a></div><div id=b></div><div id=c></div></div>");
+    let (a, b, c) = (rect(&doc, &tree, "a"), rect(&doc, &tree, "b"), rect(&doc, &tree, "c"));
+    assert!(close(c.x, 0.0) && close(b.x, 100.0) && close(a.x, 200.0), "{a:?} {b:?} {c:?}");
+}
+
+#[test]
+fn calc_mixing_percent_and_px_resolves_against_the_container() {
+    let (doc, tree) = lay("<style>body{margin:0} #p{width:400px;height:100px} #c{width:calc(50% - 4px);height:10px;margin-left:calc(25% + 10px)}</style><body><div id=p><div id=c></div></div>");
+    let c = rect(&doc, &tree, "c");
+    assert!(close(c.w, 196.0) && close(c.x, 110.0), "{c:?}");
+}
+
+#[test]
+fn grid_lines_and_spans_place_items() {
+    let (doc, tree) = lay("<style>body{margin:0} .g{display:grid;grid-template-columns:100px 100px 100px;grid-auto-rows:20px} #a{grid-column:2 / span 2;grid-row:2}</style><body><div class=g><div id=a></div></div>");
+    let a = rect(&doc, &tree, "a");
+    assert!(close(a.x, 100.0) && close(a.w, 200.0) && close(a.y, 20.0), "{a:?}");
+}
+
+#[test]
+fn intrinsic_size_keywords_are_recorded_as_unsupported() {
+    let _ = ve_dom::diag::take();
+    let _ = lay("<style>#a{width:min-content}</style><body><div id=a>x</div>");
+    let found = ve_dom::diag::take();
+    assert!(found.iter().any(|u| u.property == "width"), "{found:?}");
 }
 
 fn lay_video(html: &str) -> (Document, LayoutTree) {

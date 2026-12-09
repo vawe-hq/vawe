@@ -138,10 +138,13 @@ impl PageRenderer {
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let doc = Document::parse(html);
         let design = Design::for_output(doc.meta_content("aspect"), size);
-        let mut style = StyleEngine::new(collect_style_sources(&doc, &base));
+        let sources = collect_style_sources(&doc, &base);
+        let mut layout_style = ve_style::typed::StyleEngine::new(sources.clone());
+        layout_style.set_viewport(design.size.0 as f32, design.size.1 as f32);
+        let mut style = StyleEngine::new(sources);
         style.set_viewport(design.size.0 as f32, design.size.1 as f32);
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base);
-        let shared = Shared::new(style, fonts, design.size, ve_paint::ImageCache::new(&base));
+        let shared = Shared::new(style, layout_style, fonts, design.size, ve_paint::ImageCache::new(&base));
         let host = EngineHost::new(base, design.size, shared.clone());
         let options = PageOptions { width: design.size.0, height: design.size.1, aspect: design.aspect.clone(), host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;
