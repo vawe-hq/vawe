@@ -63,7 +63,7 @@ impl StageTotals {
         self.subframes
     }
 
-    /// `seek 1.2, style 0.4, ..., blur n/a` as mean ms per output frame.
+    /// `seek 1.2, style 0.4, ..., encode n/a` as mean ms per output frame.
     pub fn line(&self) -> String {
         let n = self.frames.max(1) as f64;
         STAGES.iter().enumerate().map(|(i, name)| if self.seen[i] { format!("{name} {:.2}", self.sum[i] / n) } else { format!("{name} n/a") }).collect::<Vec<_>>().join(", ")

@@ -249,7 +249,6 @@ pub struct RenderOpts {
     pub prores: bool,
     pub root: Option<PathBuf>,
     pub timings: bool,
-    /// Write one hash per frame here instead of encoding: the bytes check of a speed change.
     pub hash_frames: Option<PathBuf>,
 }
 
