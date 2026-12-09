@@ -5,6 +5,7 @@ import path from 'node:path';
 import { UsageError } from './parse.mjs';
 import { opt, pageName, PAGE, ASPECT, ASPECT_FLAG, PARAM, DATA, JSON_FLAG } from './helpers.mjs';
 import { FRAME } from './frame.mjs';
+import { ENGINE_FLAG, parseEngine, renderStep } from './engine.mjs';
 import { BATCH_VERB } from './batch.mjs';
 import { causeOf } from '../lib/verb-log.mjs';
 
@@ -223,6 +224,7 @@ export const VERBS = [
       { name: 'silent', type: 'bool', help: 'picture-only draft: leave the audio tags out of the mix (faster)' },
       { name: 'whole', type: 'bool', help: 'accepted and ignored: dev always renders the whole film, whatever the plan holds' },
       { name: 'small', type: 'bool', help: 'encode the draft about 5x smaller for a file to post, such as an og:video share loop (x264 preset fast, CRF 24; about 0.2 s more encode for 5 s)' },
+      ENGINE_FLAG,
       PARAM,
       DATA,
       { name: 'out', type: 'path', default: 'out/<name>-draft.mp4, or out/<name>-draft-<from>-<to>.mp4 for a range (out/<name>-animatic.mp4 with --animatic)', help: 'output file' },
@@ -243,7 +245,10 @@ export const VERBS = [
       const advice = planAdvice(path.resolve(page), { root: ROOT });
       return [
       { script: 'harness/live/dev-warn.mjs', args: [page] },
-      { label: advice, script: 'harness/media/render-page.mjs', args: [page, ...(v.out ? [v.out] : []), ...opt('--aspect', v.aspect), ...opt('--from', v.from), ...opt('--to', v.to), ...(v.silent ? ['--silent'] : []), ...(v.small ? ['--small'] : []), ...(v['lock-length'] ? ['--lock-length'] : []), ...(v.fast ? ['--fast'] : []), ...(v.full ? ['--full'] : []), ...(v.taste ? ['--taste'] : [])] },
+      renderStep({
+        engine: parseEngine(v.engine), kind: 'dev', v, page, name: pageName(page),
+        chrome: { label: advice, script: 'harness/media/render-page.mjs', args: [page, ...(v.out ? [v.out] : []), ...opt('--aspect', v.aspect), ...opt('--from', v.from), ...opt('--to', v.to), ...(v.silent ? ['--silent'] : []), ...(v.small ? ['--small'] : []), ...(v['lock-length'] ? ['--lock-length'] : []), ...(v.fast ? ['--fast'] : []), ...(v.full ? ['--full'] : []), ...(v.taste ? ['--taste'] : [])] },
+      }),
       ...(v['no-judge'] ? [] : [{ script: 'harness/media/directions-judge.mjs', args: [page] }]),
       { script: 'harness/live/dev-end.mjs', args: [page] },
       ];
@@ -257,6 +262,7 @@ export const VERBS = [
     positional: [{ name: 'page', required: true, help: 'films/<name>/page.html' }],
     flags: [
       { name: 'aspect', type: 'string', default: 'the page meta, else 16:9', help: `${ASPECT}, or all for one file each` },
+      ENGINE_FLAG,
       PARAM,
       DATA,
       { name: 'out', type: 'path', default: 'out/<name>.mp4', help: 'output file (not with --aspect all)' },
@@ -271,12 +277,14 @@ export const VERBS = [
       if (v.master !== undefined && v.master !== 'prores') throw new UsageError(`unknown --master ${v.master}; valid: prores`);
       const args = [page, ...(v.out ? [v.out] : []), ...(v.profile ? ['--profile'] : []), ...opt('--master', v.master)];
       const before = [{ script: 'harness/live/ship-approval.mjs', args: [page] }, { script: 'harness/live/ship-warn.mjs', args: [page] }];
+      const engine = parseEngine(v.engine);
+      if (engine !== 'chrome') return [...before, renderStep({ engine, kind: 'ship', v, page, name: pageName(page), chrome: { script: 'harness/media/render-page.mjs', args: [...args, '--final', ...opt('--aspect', v.aspect)] } })];
       if (v.wait) return [...before, { script: 'harness/media/render-page.mjs', args: [...args, '--final', ...opt('--aspect', v.aspect)] }];
       return [...before, { script: 'harness/media/ship-job.mjs', args: ['start', ...args, ...opt('--aspect', v.aspect)] }];
     },
     fix: asText((reason, [page]) => (page?.endsWith('.html') && !/ship refused/.test(reason) ? vawe('dev', page) : null)),
     next: asText((v, [page]) => {
-      if (v.wait) return critiqueFreshStep(page);
+      if (v.wait || parseEngine(v.engine) !== 'chrome') return critiqueFreshStep(page);
       return say`rendering in the background: ${vawe('wait', page)} (one call waits up to 100 seconds, then says STILL RUNNING: call it again; run it alone, not in parallel); ${WAIT_STEP}`;
     }),
   },
