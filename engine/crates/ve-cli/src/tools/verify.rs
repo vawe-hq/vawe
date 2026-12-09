@@ -175,6 +175,7 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
 
 fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRefs, times: &[f64], ours: &[Frame], r: &mut PageResult) {
     let made = refs.ensure(path, opts.size, times);
+    let mut below: Vec<String> = Vec::new();
     let stem: String = label.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
     for ((t, frame), reference) in times.iter().zip(ours).zip(made) {
         let png = match reference {
@@ -200,15 +201,15 @@ fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &Chrom
         if s < opts.min_ssim {
             let name = format!("{stem}@{}.png", time_key(*t));
             let written = std::fs::create_dir_all(&opts.out).map_err(|e| e.to_string()).and_then(|()| ve_encode::write_png(&side_by_side(frame, &chrome), &opts.out.join(&name)).map_err(|e| e.to_string()));
-            let shown = match written {
-                Ok(()) => {
-                    r.images.push(IndexRow { title: format!("{label} @ {} s: ssim {s:.4}, psnr {p:.1} dB", time_key(*t)), image: name.clone() });
-                    format!(", see {name}")
-                }
-                Err(e) => format!(", side-by-side not written: {e}"),
-            };
-            r.problems.push(format!("ssim {s:.4} below {} at {} s{shown}", opts.min_ssim, time_key(*t)));
+            match written {
+                Ok(()) => r.images.push(IndexRow { title: format!("{label} @ {} s: ssim {s:.4}, psnr {p:.1} dB", time_key(*t)), image: name }),
+                Err(e) => r.problems.push(format!("side-by-side at {} s not written: {e}", time_key(*t))),
+            }
+            below.push(format!("{} s ({s:.4})", time_key(*t)));
         }
+    }
+    if !below.is_empty() {
+        r.problems.push(format!("ssim below {} at {}", opts.min_ssim, below.join(", ")));
     }
 }
 
@@ -302,7 +303,9 @@ pub fn run_verify(pages: &[PathBuf], root: Option<&Path>, opts: &VerifyOpts, ref
         .iter()
         .map(|p| {
             let label = root.and_then(|r| p.strip_prefix(r).ok()).unwrap_or(p).display().to_string();
-            verify_page(p, &label, opts, refs)
+            let result = verify_page(p, &label, opts, refs);
+            eprintln!("{} {label}", if result.passed() { "pass" } else { "FAIL" });
+            result
         })
         .collect();
     let rows: Vec<IndexRow> = results.iter().flat_map(|r| r.images.iter().map(|i| IndexRow { title: i.title.clone(), image: i.image.clone() })).collect();
