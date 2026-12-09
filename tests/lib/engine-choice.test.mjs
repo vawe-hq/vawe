@@ -121,6 +121,15 @@ test('the dispatcher runs a stub binary: native on check ok, chrome on check fai
   assert.match(missing.stdout, /using chrome\. vawe-engine was not found.*\nfrom-chrome/s);
 });
 
+test('every native call names the vawe checkout as --root, so /core/ pages find the page clock', () => {
+  const log = path.join(dir, 'args.log');
+  const bin = stub(`echo "$@" >> ${log}\nexit 0`);
+  const plan = { mode: 'native', blockers: [], page, sound: false, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render', page, '--out', path.join(dir, 'r.mp4')], out: path.join(dir, 'r.mp4') }] };
+  assert.equal(runDispatcher(plan, bin).status, 0);
+  const root = path.resolve('.');
+  assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), [`check ${page} --root ${root}`, `render ${page} --out ${path.join(dir, 'r.mp4')} --root ${root}`]);
+});
+
 test('the dispatcher passes the exit code of the engine through, and native refuses with exit 2', () => {
   const plan = { mode: 'native', blockers: [], page, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render'], out: 'o.mp4' }] };
   assert.equal(runDispatcher(plan, stub('[ "$1" = check ] && exit 0\nexit 4')).status, 4);

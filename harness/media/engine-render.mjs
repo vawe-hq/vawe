@@ -14,7 +14,7 @@ import { dataScript } from '../lib/page-params.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export function probeEngine(bin, page) {
-  const r = spawnSync(bin, ['check', page], { encoding: 'utf8' });
+  const r = spawnSync(bin, ['check', page, '--root', ROOT], { encoding: 'utf8' });
   if (r.error?.code === 'ENOENT') return { missing: true, status: null, output: '' };
   return { missing: false, status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
@@ -58,7 +58,7 @@ async function finish(plan, out) {
 async function renderNative(plan, bin) {
   if (plan.lockLength) console.log(lockPageLength(plan.page, await resolveLength(plan.page)));
   for (const { native, out } of plan.runs) {
-    const run = withData(plan.page, (page) => spawnSync(bin, native.map((a) => (a === plan.page ? page : a)), { stdio: 'inherit' }));
+    const run = withData(plan.page, (page) => spawnSync(bin, [...native.map((a) => (a === plan.page ? page : a)), '--root', ROOT], { stdio: 'inherit' }));
     if (run.status !== 0) return run.status ?? EXIT.ERROR;
     const failed = await finish(plan, out);
     if (failed) {
