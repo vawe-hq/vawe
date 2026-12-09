@@ -11,7 +11,7 @@ use ve_anim::{AnimatedValue, KeyframeInput};
 use ve_dom::{Document, NodeId};
 use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
 use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
-use ve_paint::{DisplayList, RasterImage, build_display_list_with_images, css::value_text};
+use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files, css::value_text};
 use ve_style::{StyleEngine, StyleMap};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -21,6 +21,7 @@ pub struct Timings {
     pub layout: Duration,
     pub paint: Duration,
     pub gpu: Duration,
+    pub readback: Duration,
 }
 
 /// Properties whose animated value moves no box: a frame that animates only these reuses the layout of the document.
@@ -31,6 +32,9 @@ fn paint_only(name: &str) -> bool {
     )
 }
 
+/// The document layout that script rect reads ask for and the animated layout of the frame live side by side.
+const LAYOUT_SLOTS: usize = 2;
+
 const INHERITED: [&str; 7] = ["visibility", "color", "letter-spacing", "line-height", "fill", "stroke", "stroke-width"];
 
 /// State of one page that the host and the renderer both read. One per worker thread.
@@ -40,16 +44,19 @@ pub struct Shared {
     layout: TaffyLayout,
     lines: LineShaper,
     viewport: (u32, u32),
+    files: Arc<ImageCache>,
     styles: Option<(u64, Rc<StyleMap>)>,
-    tree: Option<(String, Rc<LayoutTree>)>,
+    trees: Vec<(String, Rc<LayoutTree>)>,
     pub timings: Timings,
 }
 
 pub type SharedRef = Rc<RefCell<Shared>>;
 
 impl Shared {
-    pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32)) -> SharedRef {
-        Rc::new(RefCell::new(Shared { style, fonts, layout: TaffyLayout::new(), lines: LineShaper::new(), viewport, styles: None, tree: None, timings: Timings::default() }))
+    pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32), files: Arc<ImageCache>) -> SharedRef {
+        let mut layout = TaffyLayout::new();
+        layout.set_images(files.clone());
+        Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, files, styles: None, trees: Vec::new(), timings: Timings::default() }))
     }
 
     fn base_styles(&mut self, doc: &Document) -> Rc<StyleMap> {
@@ -67,10 +74,7 @@ impl Shared {
 
     fn layout_for(&mut self, doc: &Document, styles: &StyleMap, signature: &str) -> Option<Rc<LayoutTree>> {
         let key = format!("{}|{}|{}", doc.version(), self.fonts.faces().len(), signature);
-        if let Some((k, t)) = &self.tree
-            && *k == key
-            && std::env::var("VE_NO_LAYOUT_CACHE").is_err()
-        {
+        if let Some((_, t)) = self.trees.iter().find(|(k, _)| *k == key) {
             return Some(t.clone());
         }
         let t = Instant::now();
@@ -78,7 +82,10 @@ impl Shared {
         let laid = self.layout.layout(doc, styles, &self.fonts, viewport);
         let tree = Rc::new(laid.map_err(|e| ve_dom::diag::problem(e.to_string())).ok()?);
         self.timings.layout += t.elapsed();
-        self.tree = Some((key, tree.clone()));
+        if self.trees.len() == LAYOUT_SLOTS {
+            self.trees.remove(0);
+        }
+        self.trees.push((key, tree.clone()));
         Some(tree)
     }
 
@@ -120,7 +127,7 @@ impl Shared {
         }
         let tree = self.layout_for(doc, styles, &signature)?;
         let t = Instant::now();
-        let list = build_display_list_with_images(doc, &tree, styles, self.viewport.0, self.viewport.1, images);
+        let list = build_display_list_with_files(doc, &tree, styles, self.viewport.0, self.viewport.1, images, self.files.clone());
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }
@@ -157,6 +164,16 @@ impl PageHost for EngineHost {
             crate::computed::chrome_style(&mut map, cs.font_size());
         }
         Rc::new(map)
+    }
+
+    fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
+        let styles = self.shared.borrow_mut().base_styles(doc);
+        if let Some(p) = ve_style::Property::from_name(name)
+            && let Some(v) = styles.get(node).and_then(|cs| cs.get(p))
+        {
+            return Some(value_text(v));
+        }
+        self.basic.computed_style(doc, node).get(name).cloned()
     }
 
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)> {

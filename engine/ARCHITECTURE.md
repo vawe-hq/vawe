@@ -26,7 +26,7 @@ Today (M0) the chain is real but thin: `Document::parse`, `StyleEngine::resolve`
 
 ## Crates and their interfaces
 
-Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` -> `ve-anim`, `ve-dom`, `ve-canvas`; `ve-canvas` -> `ve-style`; `ve-comp` -> `ve-paint`, `ve-encode`; `ve-paint` -> `ve-layout`; `ve-layout` -> `ve-style`; `ve-anim` -> `ve-style`; `ve-style` -> `ve-dom`. No crate depends on a sibling it is not listed with. Never add an edge without editing this file.
+Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-layout`, `ve-paint`, `ve-comp` -> `ve-image`; `ve-js` -> `ve-anim`, `ve-dom`, `ve-canvas`; `ve-canvas` -> `ve-style`; `ve-comp` -> `ve-paint`, `ve-encode`; `ve-paint` -> `ve-layout`; `ve-layout` -> `ve-style`; `ve-anim` -> `ve-style`; `ve-style` -> `ve-dom`. No crate depends on a sibling it is not listed with. Never add an edge without editing this file.
 
 | crate | owns | public interface |
 |---|---|---|
@@ -36,8 +36,9 @@ Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` 
 | ve-layout | Taffy and Parley | `LayoutEngine::layout(doc, styles, fonts, viewport) -> LayoutTree` (impl `TaffyLayout`), `LayoutTree::{bounding_rect, font_bytes}`, `Rect`, `GlyphRun`, `FontRegistry`, `load_font_registry(faces, base_dir)` |
 | ve-paint | display list, svg | `DisplayList`, `DisplayItem`, `Brush`, `LayerParams`, `build_display_list`; feature `vello`: `scene::build_scene -> vello::Scene` |
 | ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
+| ve-image | image decode and per-worker cache | `ImageCache::{new, without_files, load, fit, svg_options, decode_blob}`, `Image::{Raster, Svg}`, `RasterImage`, `svg_at_size`; feature `svg-sink`: `sink::append_tree` (raster `<image>` callback and pattern fills over `vello_svg::RenderSink`) |
 | ve-canvas | canvas 2d on tiny-skia: pixels, state, paths, gradients, text outlines, filters | `Canvas::{new, reset, exec (one json command), get_image_data, put_image_data, pixmap, version}`, `Env` (`image`, `TextShaper::shape`), `FontSpec`, `ShapedText`, `parse_font`, `decode_image` |
-| ve-js | deno_core isolate and ops | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
+| ve-js | deno_core isolate and ops (feature `webgpu` adds `navigator.gpu` and `getContext('webgpu')`, frames in `PageState::canvas_frames`; page import maps) | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
 | ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
 | ve-cli | binary `vawe-engine` | `render`, `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
 
@@ -55,6 +56,10 @@ Rules that keep four agents apart:
 - A render of N frames at fps F splits into W contiguous slices. Worker k renders frames `[kN/W, (k+1)N/W)` in order, with its own page load and its own seeks. Frame order at the sink is restored by index (an ordered channel into the single `FrameSink`).
 - Because a frame is a pure function of `t`, a slice may start at any frame: the worker loads the page, seeks to its first `t`, and renders. Page scripts that accumulate state between seeks break this rule and are a contract failure (the Chrome pipeline has the same rule).
 - The GPU device is one per process; workers submit scenes to it through `Compositor`. M0 is single worker (`FrameRenderer`), the slice runner is the cli agent's job.
+
+## Canvas size
+
+A page lays out at the canvas of its `<meta name="aspect">` (1920x1080 for 16:9, the table of `core/layout/aspects.js`), whatever the frame size. `PageRenderer` scales the display list into the frame (`ve-render/src/design.rs`), as Chrome scales a capture, so a page in px looks the same at `--size 480x270`. The canvas is white under a transparent root, so frames are opaque.
 
 ## Determinism rules
 
@@ -109,6 +114,12 @@ Docs used:
 - https://docs.rs/deno_core/0.414.0/deno_core/ (`extension!`, `op2`, `JsRuntime`)
 - Wiring model: https://github.com/DioxusLabs/blitz (html5ever DOM, style, Taffy, Parley, Vello).
 
+## Images
+
+- `ve-image` decodes PNG, JPEG, WebP, GIF (first frame) and SVG from the page folder or a `data:` URL. A file outside the page folder, an absolute path and a remote URL do not load. AVIF is not supported (it needs a C decoder).
+- Layout reads the intrinsic size (`TaffyLayout::set_images`); an `<img>` with a missing file is 0 by 0. Paint emits `DisplayItem::Image` (a raster, tiled by the compositor with extend modes) or an `Svg` item for svg files. `DisplayItem::Resources` carries the cache so inline svg `<image href>` loads from the page folder.
+- Rasters more than 3x larger than their box are scaled down once and cached (`ImageCache::fit`).
+
 ## CPU path (no GPU)
 
 - `CpuCompositor` (`ve-comp`, feature `cpu`) draws the same display lists as `GpuCompositor`: fills, strokes, gradients, outer and inset box-shadow, layers, transforms, clips, blend modes, text, inline svg (vello_svg `RenderSink` over vello_cpu), css `blur` and `drop-shadow`, and motion-blur accumulation (`render_blurred`).
@@ -122,6 +133,13 @@ Docs used:
 ## Faithful or fail
 
 A render never writes a wrong film and exits 0. A stage that meets input it cannot draw as written calls `ve_dom::diag::unsupported(property, value, reason)` (or `problem(text)`); the list is per thread. `PageRenderer::problems()` joins that list with the `@font-face` sources that did not load (with the reason for each) and the uncaught page errors. `ve-cli` checks it after the page opens and after every frame, and exits 3 with `error:` and `fix:` lines. `check` also fails on an unreadable script, a missing module import, an empty page and every API in `NULL_FALLBACK_APIS`. A compositor that skips something (bad clip path, bad svg, a font that was never loaded) returns an error.
+
+## WebGPU pages (three.js `WebGPURenderer`)
+
+- `navigator.gpu` is Deno's WebGPU (`ve-js/src/webgpu.rs`, `js/webgpu.js`; deno_webgpu 0.228.0 pins wgpu-core 29, vello uses wgpu 30, so two copies live in the process and share no textures). `canvas.getContext('webgpu')` renders into an offscreen texture; at the end of each seek the frame is copied to `PageState::canvas_frames` and drawn as `DisplayItem::Image`.
+- Bare imports resolve through the page's `<script type="importmap">` (`examples/three-webgpu`).
+- three.js falls back to WebGL2 when it finds no adapter: check `renderer.backend.isWebGPUBackend` (class names are minified).
+- `getContext('webgl*')` reports a page error and returns null. `check` follows local module imports and fails a page that names WebGL, so vawe renders it with Chrome.
 
 ## Exit codes
 

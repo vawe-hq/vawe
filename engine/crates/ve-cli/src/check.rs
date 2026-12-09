@@ -32,35 +32,46 @@ fn is_script_type(kind: &str) -> bool {
     kind.is_empty() || kind == "module" || kind.contains("javascript")
 }
 
-/// Relative module specifiers of static `import ... from`, `import "x"` and `export ... from`.
+/// Relative and `/absolute` module specifiers of static `import ... from`, `import "x"` and `export ... from`.
 fn static_imports(source: &str) -> Vec<String> {
     let re = Regex::new(r#"(?m)(?:^|[;}\s])(?:import|export)\s*(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]"#).expect("import pattern");
-    re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../")) && !spec.contains("://")).collect()
+    re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../") || (spec.starts_with('/') && !spec.starts_with("//"))) && !spec.contains("://")).collect()
 }
 
-fn read_module_tree(path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
+/// The folder `/absolute` urls resolve against: the nearest parent that holds `core/engine/page-clock.js`.
+fn repo_root(dir: &Path) -> Option<std::path::PathBuf> {
+    dir.ancestors().find(|d| d.join("core/engine/page-clock.js").is_file()).map(Path::to_path_buf)
+}
+
+fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
     let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    if seen.contains(&key) {
+    // Vendored libraries are not the page's own code: three's WebGPU build also names the WebGL context.
+    if seen.contains(&key) || key.components().any(|c| c.as_os_str() == "vendor") {
         return;
     }
     seen.push(key);
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,
-        Err(e) => {
-            push_unique(problems, format!("cannot read module {}: {e}", path.display()));
+        Err(_) => {
+            push_unique(problems, format!("cannot read module {}", path.display()));
             return;
         }
     };
     let dir = path.parent().unwrap_or(Path::new("."));
     for spec in static_imports(&text) {
-        read_module_tree(&dir.join(spec.split(['?', '#']).next().unwrap_or(&spec)), seen, out, problems);
+        match ve_dom::contain::resolve_contained(root, dir, &spec) {
+            Ok(next) => read_module_tree(root, &next, seen, out, problems),
+            Err(e) => push_unique(problems, format!("cannot read module {spec}: {e}")),
+        }
     }
     out.push(text);
 }
 
 /// The text of every classic script and module the page runs, and the reasons a script could not be read.
 fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
+    let root = repo_root(&page.base_dir).unwrap_or_else(|| page.base_dir.clone());
     let doc = &page.doc;
+    let root = page.contract_root();
     let (mut out, mut problems, mut seen) = (Vec::new(), Vec::new(), Vec::new());
     for n in doc.descendants(doc.root()) {
         if doc.tag(n) != Some("script") {
@@ -73,14 +84,13 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
         let module = kind == "module";
         match doc.get_attribute(n, "src") {
             Some(src) if !src.contains("://") => {
-                let path = page.base_dir.join(src.split(['?', '#']).next().unwrap_or(src));
-                if module {
-                    read_module_tree(&path, &mut seen, &mut out, &mut problems);
-                } else {
-                    match std::fs::read_to_string(&path) {
+                match ve_dom::contain::resolve_contained(&root, &page.base_dir, src) {
+                    Ok(path) if module => read_module_tree(&root, &path, &mut seen, &mut out, &mut problems),
+                    Ok(path) => match std::fs::read_to_string(&path) {
                         Ok(text) => out.push(text),
-                        Err(e) => push_unique(&mut problems, format!("cannot read script {src}: {e}")),
-                    }
+                        Err(_) => push_unique(&mut problems, format!("cannot read script {src}")),
+                    },
+                    Err(e) => push_unique(&mut problems, format!("cannot read script {src}: {e}")),
                 }
             }
             Some(_) => {}
@@ -88,7 +98,10 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
                 let text = doc.text_content(n);
                 if module {
                     for spec in static_imports(&text) {
-                        read_module_tree(&page.base_dir.join(spec.split(['?', '#']).next().unwrap_or(&spec)), &mut seen, &mut out, &mut problems);
+                        match ve_dom::contain::resolve_contained(&root, &page.base_dir, &spec) {
+                            Ok(path) => read_module_tree(&root, &path, &mut seen, &mut out, &mut problems),
+                            Err(e) => push_unique(&mut problems, format!("cannot read module {spec}: {e}")),
+                        }
                     }
                 }
                 out.push(text);
@@ -124,6 +137,7 @@ pub fn check_source(page: &PageSource) -> CheckReport {
     }
     let (sources, problems) = script_sources(page);
     report.page_problems = problems;
+    report.page_problems.extend(page.core_problem());
     let scripts = sources.join("\n");
     if scripts.trim().is_empty() && !has_content(page) {
         report.page_problems.push("the page has nothing to draw: no content element, text or script".into());
@@ -142,12 +156,12 @@ pub fn check_source(page: &PageSource) -> CheckReport {
     report
 }
 
-pub fn check_page(path: &Path) -> Result<CheckReport, CliError> {
-    Ok(check_source(&PageSource::load(path)?))
+pub fn check_page(path: &Path, root: Option<&Path>) -> Result<CheckReport, CliError> {
+    Ok(check_source(&PageSource::load(path)?.with_root(root)))
 }
 
-pub fn run_check(path: &Path) -> Result<(), CliError> {
-    let report = check_page(path)?;
+pub fn run_check(path: &Path, root: Option<&Path>) -> Result<(), CliError> {
+    let report = check_page(path, root)?;
     for n in &report.notes {
         println!("note: {n}");
     }

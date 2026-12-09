@@ -26,11 +26,20 @@ pub(crate) struct Env {
     checked: std::collections::HashSet<String>,
     /// Shaped layouts by text and style, kept across frames; cleared when a font registers.
     pub shaped: HashMap<String, parley::Layout<u32>>,
+    pub images: Option<Arc<ve_image::ImageCache>>,
 }
 
 impl Env {
     pub fn new() -> Self {
-        Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new() }
+        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), images: None };
+        for (family, woff2) in crate::fonts::BUNDLED {
+            let data = Arc::new(crate::fonts::to_sfnt(woff2.to_vec()).expect("bundled font decodes"));
+            let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
+            env.font_bytes.insert(blob.id(), data);
+            let info = parley::fontique::FontInfoOverride { family_name: Some(family), ..Default::default() };
+            env.font_cx.collection.register_fonts(blob, Some(info));
+        }
+        env
     }
 
     /// Records a `font-family` list that none of the page's faces provides: parley would pick a system font, which differs per machine.
@@ -38,10 +47,16 @@ impl Env {
         if !self.checked.insert(stack.to_string()) {
             return;
         }
-        let found = stack.split(',').map(|f| f.trim().trim_matches(['"', '\'']).to_ascii_lowercase()).any(|f| self.families.contains(&f));
-        if !found {
-            ve_dom::diag::unsupported("font-family", stack, "no @font-face of the page provides it, so a system font would be used");
+        for name in stack.split(',').map(|f| f.trim().trim_matches(['"', '\''])) {
+            if self.families.contains(&name.to_ascii_lowercase()) || crate::fonts::BUNDLED.iter().any(|(b, _)| *b == name) {
+                return;
+            }
+            if self.font_cx.collection.family_id(name).is_some() {
+                ve_dom::diag::warn("font-family", stack, &format!("{name} is a system font here; other machines may draw another font"));
+                return;
+            }
         }
+        ve_dom::diag::unsupported("font-family", stack, "no @font-face of the page, pinned font or installed font provides it");
     }
 
     /// Registers page fonts not yet known. Faces register under the `@font-face` family name.
@@ -85,7 +100,7 @@ pub(crate) enum LineHeightSpec {
 impl TextStyle {
     pub fn of(cs: &ComputedStyle) -> TextStyle {
         TextStyle {
-            family: cs.raw(Property::FontFamily).unwrap_or("sans-serif").to_string(),
+            family: crate::fonts::pin_generics(cs.raw(Property::FontFamily).unwrap_or("sans-serif")),
             size: cs.font_size(),
             weight: cs.number(Property::FontWeight).unwrap_or(400.0),
             italic: matches!(cs.keyword(Property::FontStyle), Some("italic" | "oblique")),
@@ -241,8 +256,9 @@ impl<'a> Builder<'a> {
         let (inner, _) = display_of(cs)?;
         let replaced = is_replaced(self.doc, node);
         if replaced {
-            let size = self.replaced_size(node, cs);
-            let style = taffy_style(cs, Inner::Block, Some(size));
+            let (size, ratio) = self.replaced_size(node, cs);
+            let mut style = taffy_style(cs, Inner::Block, Some(size));
+            style.aspect_ratio = style.aspect_ratio.or(ratio);
             let t = keep(&mut self.errors, self.taffy.new_leaf(style), "replaced box")?;
             let kind = if self.doc.tag(node) == Some("svg") { BoxKind::Svg } else { BoxKind::Replaced };
             return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false }));
@@ -260,7 +276,7 @@ impl<'a> Builder<'a> {
         Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false }))
     }
 
-    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> Size<Option<f32>> {
+    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> (Size<Option<f32>>, Option<f32>) {
         let attr = |name: &str| self.doc.get_attribute(node, name).and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok());
         let (mut w, mut h) = (attr("width"), attr("height"));
         if self.doc.tag(node) == Some("svg") && (w.is_none() || h.is_none()) {
@@ -280,9 +296,26 @@ impl<'a> Builder<'a> {
             }
         }
         let tag = self.doc.tag(node).unwrap_or("");
-        let fallback = if tag == "img" { (0.0, 0.0) } else { (300.0, 150.0) };
-        let _ = cs;
-        Size { width: Some(w.unwrap_or(fallback.0)), height: Some(h.unwrap_or(fallback.1)) }
+        if tag == "img" {
+            return self.image_size(node, cs, w, h);
+        }
+        (Size { width: Some(w.unwrap_or(300.0)), height: Some(h.unwrap_or(150.0)) }, None)
+    }
+
+    /// The size of an `<img>`: what the attributes and css give, else the file's own size; the other side follows the aspect ratio.
+    fn image_size(&self, node: NodeId, cs: &ComputedStyle, w: Option<f32>, h: Option<f32>) -> (Size<Option<f32>>, Option<f32>) {
+        let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size()).filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0);
+        let Some((iw, ih)) = intrinsic else { return (Size { width: Some(w.unwrap_or(0.0)), height: Some(h.unwrap_or(0.0)) }, None) };
+        let ratio = Some(iw / ih);
+        let auto = |p| matches!(cs.get(p), Some(ve_style::Value::Keyword(k)) if k == "auto") || matches!(cs.length(p), Some(ve_style::Length::Auto));
+        let (w, h) = (w.filter(|_| !auto(Property::Width)), h.filter(|_| !auto(Property::Height)));
+        let css_w = cs.length(Property::Width).is_some() && !auto(Property::Width);
+        let css_h = cs.length(Property::Height).is_some() && !auto(Property::Height);
+        if w.is_none() && h.is_none() && !css_w && !css_h {
+            return (Size { width: Some(iw), height: Some(ih) }, None);
+        }
+        let (has_w, has_h) = (w.is_some() || css_w, h.is_some() || css_h);
+        (Size { width: w, height: h }, ratio.filter(|_| has_w != has_h))
     }
 
     /// The children of `node` in flow order, looking through plain inline elements.
@@ -468,7 +501,8 @@ impl<'a> Builder<'a> {
                     _ => Inner::Block,
                 };
                 let replaced = matches!(self.built[i].kind, BoxKind::Replaced | BoxKind::Svg).then(|| self.replaced_size(node, cs));
-                let style = taffy_style_in(cs, inner, replaced, Some(basis));
+                let mut style = taffy_style_in(cs, inner, replaced.map(|r| r.0), Some(basis));
+                style.aspect_ratio = style.aspect_ratio.or(replaced.and_then(|r| r.1));
                 let tn = self.built[i].t;
                 if self.taffy.style(tn).is_ok_and(|old| *old != style) {
                     let r = self.taffy.set_style(tn, style);

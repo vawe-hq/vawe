@@ -196,6 +196,29 @@ fn empty_registry_and_missing_fonts_are_fine() {
 
 
 #[test]
+fn img_size_comes_from_the_file_then_attributes_and_css() {
+    let svg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30'><rect width='60' height='30'/></svg>";
+    let html = format!("<style>body{{margin:0}}img{{display:block}}</style><body><img id=a src=\"{svg}\"><img id=b src=\"{svg}\" width=120><img id=c src=\"{svg}\" style=\"height:15px\"><img id=d src=missing.png><img id=e src=\"{svg}\" width=30 height=30 style=\"width:120px;height:auto\">");
+    let doc = Document::parse(&html);
+    let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    engine.set_viewport(1000.0, 600.0);
+    let styles = engine.resolve(&doc);
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let mut layout = TaffyLayout::new();
+    layout.set_images(ve_image::ImageCache::without_files());
+    let tree = layout.layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
+    let size = |id: &str| {
+        let r = rect(&doc, &tree, id);
+        (r.w, r.h)
+    };
+    assert_eq!(size("a"), (60.0, 30.0));
+    assert_eq!(size("b"), (120.0, 60.0));
+    assert_eq!(size("c"), (30.0, 15.0));
+    assert_eq!(size("d"), (0.0, 0.0));
+    assert_eq!(size("e"), (120.0, 60.0));
+}
+
+#[test]
 fn skipped_font_sources_are_reported_with_the_reason() {
     let dir = std::env::temp_dir().join(format!("ve-fonts-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -259,4 +282,46 @@ fn bad_grid_and_align_values_are_recorded() {
     let problems = ve_dom::diag::take_problems();
     assert!(problems.iter().any(|p| p.contains("grid-template-columns") && p.contains("banana")), "{problems:?}");
     assert!(problems.iter().any(|p| p.contains("align-items") && p.contains("wobble")), "{problems:?}");
+}
+
+fn font_problems(html: &str) -> Vec<String> {
+    let _ = ve_dom::diag::take_problems();
+    let _ = lay(html);
+    ve_dom::diag::take_problems()
+}
+
+#[test]
+fn generic_families_use_the_pinned_fonts_and_raise_no_problem() {
+    assert_eq!(crate::fonts::pin_generics("Inter, system-ui, sans-serif, monospace"), "Inter, \"VE Sans\", \"VE Sans\", \"VE Mono\"");
+    for stack in ["system-ui", "sans-serif", "serif", "ui-monospace", "-apple-system, BlinkMacSystemFont, sans-serif"] {
+        let p = font_problems(&format!("<p style='font-family:{stack}'>Hello</p>"));
+        assert!(p.is_empty(), "{stack}: {p:?}");
+    }
+}
+
+#[test]
+fn generic_text_is_the_same_bytes_on_every_machine() {
+    let (doc, tree) = lay("<p id=a style='font-family:sans-serif'>Hello</p>");
+    let run = &tree.get(tree.box_of(doc.children(doc.get_element_by_id("a").unwrap())[0]).unwrap()).text.as_ref().unwrap().runs[0];
+    let bytes = tree.font_bytes(run.font).unwrap();
+    let pinned = crate::fonts::to_sfnt(crate::fonts::BUNDLED[0].1.to_vec()).unwrap();
+    assert_eq!(**bytes, pinned);
+}
+
+#[test]
+fn an_unknown_family_alone_is_fatal_and_a_system_family_only_warns() {
+    let p = font_problems("<p style='font-family:\"No Such Face 9\"'>Hello</p>");
+    assert!(p.iter().any(|m| m.contains("No Such Face 9") && !m.starts_with("warning:")), "{p:?}");
+    let p = font_problems("<p style='font-family:\"No Such Face 9\", serif'>Hello</p>");
+    assert!(p.is_empty(), "{p:?}");
+    // Arial or DejaVu Sans, whichever this machine has.
+    let name = ["Arial", "Helvetica", "DejaVu Sans", "Times New Roman"].into_iter().find(|n| {
+        let mut cx = parley::FontContext::new();
+        cx.collection.family_id(n).is_some()
+    });
+    if let Some(name) = name {
+        let p = font_problems(&format!("<p style='font-family:\"{name}\"'>Hello</p>"));
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(p[0].starts_with("warning: "), "{p:?}");
+    }
 }

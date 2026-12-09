@@ -7,10 +7,11 @@ publish.workspace = true
 [features]
 default = []
 gpu = ["ve-paint/vello", "dep:wgpu", "dep:vello"]
-cpu = ["dep:vello_cpu", "dep:vello_svg", "dep:usvg", "dep:fearless_simd"]
+cpu = ["dep:vello_cpu", "dep:vello_svg", "dep:usvg", "dep:fearless_simd", "ve-image/svg-sink"]
 
 [dependencies]
 ve-paint.workspace = true
+ve-image.workspace = true
 ve-style.workspace = true
 ve-encode.workspace = true
 thiserror.workspace = true
