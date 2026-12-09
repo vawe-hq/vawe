@@ -21,7 +21,7 @@ const runDispatcher = (plan, bin) => spawnSync(process.execPath, ['harness/media
 
 test('--engine parses on dev and ship, defaults to chrome, and rejects a bad value', () => {
   for (const name of ['dev', 'ship']) {
-    assert.equal(parseEngine(parseArgs(verb(name), [page]).values.engine), 'chrome');
+    assert.equal(parseEngine(parseArgs(verb(name), [page]).values.engine, 'chrome'), 'chrome');
     assert.equal(parseArgs(verb(name), [page, '--engine', 'auto']).values.engine, 'auto');
     assert.equal(parseArgs(verb(name), [page, '--engine=native']).values.engine, 'native');
   }
@@ -29,9 +29,16 @@ test('--engine parses on dev and ship, defaults to chrome, and rejects a bad val
   assert.throws(() => parseArgs(verb('dev'), [page, '--engine']), UsageError);
 });
 
+test('dev defaults to auto, ship to chrome', () => {
+  assert.equal(parseEngine(parseArgs(verb('dev'), [page]).values.engine, 'auto'), 'auto');
+  assert.equal(parseEngine(parseArgs(verb('ship'), [page]).values.engine), 'chrome');
+});
+
 test('the binary is VAWE_ENGINE_BIN, else vawe-engine on PATH', () => {
   assert.equal(engineBin({ VAWE_ENGINE_BIN: '/x/ve' }), '/x/ve');
-  assert.equal(engineBin({}), 'vawe-engine');
+  assert.equal(engineBin({}, () => { throw new Error('absent'); }), 'vawe-engine');
+  assert.equal(engineBin({}, (id) => `/n/${id}`), `/n/@vawe/engine-${process.platform}-${process.arch}/bin/vawe-engine`);
+  assert.equal(engineBin({ VAWE_ENGINE_BIN: '/x/ve' }, () => '/never'), '/x/ve');
 });
 
 test('chrome keeps the Chrome step untouched', () => {

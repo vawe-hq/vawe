@@ -96,6 +96,12 @@
     "extensions": ["./pi/extension.mjs"],
     "skills": ["./skills"]
   },
+  "optionalDependencies": {
+    "@vawe/engine-darwin-arm64": "0.0.1",
+    "@vawe/engine-darwin-x64": "0.0.1",
+    "@vawe/engine-linux-arm64": "0.0.1",
+    "@vawe/engine-linux-x64": "0.0.1"
+  },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "1.5.2"
   },

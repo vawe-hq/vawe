@@ -2,21 +2,29 @@
 // chrome is the default pipeline. native runs the vawe-engine binary with the same arguments and outputs.
 // auto asks `vawe-engine check <page>` and adapts: native when it passes, chrome (with one line saying why) when it does not.
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import { UsageError } from './parse.mjs';
 
 export const ENGINES = ['chrome', 'native', 'auto'];
-export const ENGINE_FLAG = {
-  name: 'engine', type: 'string', default: 'chrome',
-  help: 'chrome, native (the vawe-engine binary: VAWE_ENGINE_BIN, else vawe-engine on PATH) or auto (native when `vawe-engine check` passes, else chrome with one line naming what native lacks). native and auto render in the foreground; the <audio> tags of the page are mixed in as on chrome (a whole render only)',
-};
+export const engineFlag = (fallback) => ({
+  name: 'engine', type: 'string', default: fallback,
+  help: 'chrome, native (the vawe-engine binary: VAWE_ENGINE_BIN, else the @vawe/engine-<platform> package, else vawe-engine on PATH) or auto (native when `vawe-engine check` passes, else chrome with one line naming what native lacks). native and auto render in the foreground; the <audio> tags of the page are mixed in as on chrome (a whole render only)',
+});
+export const ENGINE_FLAG = engineFlag('chrome');
 
-export function parseEngine(raw) {
-  if (raw === undefined) return 'chrome';
+export function parseEngine(raw, fallback = 'chrome') {
+  if (raw === undefined) return fallback;
   if (!ENGINES.includes(raw)) throw new UsageError(`unknown --engine ${raw}; valid: ${ENGINES.join(' ')}`);
   return raw;
 }
 
-export const engineBin = (env = process.env) => env.VAWE_ENGINE_BIN || 'vawe-engine';
+export const enginePackage = (platform = process.platform, arch = process.arch) => `@vawe/engine-${platform}-${arch}`;
+
+// The binary: VAWE_ENGINE_BIN, then the platform package (an optional dependency), then vawe-engine on PATH.
+export function engineBin(env = process.env, resolve = (id) => createRequire(import.meta.url).resolve(id)) {
+  if (env.VAWE_ENGINE_BIN) return env.VAWE_ENGINE_BIN;
+  try { return resolve(`${enginePackage()}/bin/vawe-engine`); } catch { return 'vawe-engine'; }
+}
 
 /** What the native engine cannot do for this call, one phrase each. Pure. */
 export function nativeBlockers(v) {
