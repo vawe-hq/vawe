@@ -3,14 +3,25 @@
 
 mod cascade;
 mod color;
+mod compute;
+pub mod inline;
 mod property;
+mod selector;
+mod sheet;
+mod text;
+mod value;
 
-pub use cascade::{StyleEngine, StyleSources, collect_style_sources, scan_inline_style_names, scan_property_names};
+pub use cascade::{StyleEngine, StyleSources, collect_style_sources, scan_inline_style_names, scan_property_names, substitute_vars};
 pub use color::Rgba;
 pub use property::{Property, PropertyClass, classify_property};
+pub use selector::{SelectorList, matches_in_scope, query_selector, query_selector_all};
+pub use sheet::{FontFaceRule, FontSource, ParsedSheet, parse_sheet};
+pub use text::{RawDecl, parse_declarations};
+pub use value::{Dim, LengthCtx, eval_dim, normalize_lengths, parse_color, parse_length, parse_number};
 
 use std::collections::BTreeMap;
-use ve_dom::{Document, NodeId};
+use std::sync::Arc;
+use ve_dom::NodeId;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StyleError {
@@ -22,6 +33,7 @@ pub enum StyleError {
     NotImplemented(&'static str),
 }
 
+/// A computed length. Relative units are already pixels; `Percent` and `Calc` still need the containing block.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Length {
     Px(f32),
@@ -31,9 +43,23 @@ pub enum Length {
     Vw(f32),
     Vh(f32),
     Auto,
+    /// `px + pct%` of the containing block (a `calc()` that mixes the two).
+    Calc { px: f32, pct: f32 },
 }
 
-/// A resolved declaration value. `Raw` carries what the cascade could not type yet (the css text).
+impl Length {
+    /// Pixels against `basis` (the containing block size) for the definite forms. `Auto` and the unresolved units give `None`.
+    pub fn resolve(self, basis: f32) -> Option<f32> {
+        match self {
+            Length::Px(v) => Some(v),
+            Length::Percent(p) => Some(p / 100.0 * basis),
+            Length::Calc { px, pct } => Some(px + pct / 100.0 * basis),
+            _ => None,
+        }
+    }
+}
+
+/// A resolved declaration value. See `compute.rs` for the form each property takes.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Keyword(String),
@@ -54,7 +80,7 @@ pub struct Declaration {
 #[derive(Clone, Debug, Default)]
 pub struct ComputedStyle {
     values: BTreeMap<Property, Value>,
-    custom: BTreeMap<String, String>,
+    custom: Arc<BTreeMap<String, String>>,
     unsupported: Vec<String>,
 }
 
@@ -67,12 +93,24 @@ impl ComputedStyle {
         self.values.insert(p, v);
     }
 
+    pub fn remove(&mut self, p: Property) {
+        self.values.remove(&p);
+    }
+
     pub fn custom(&self, name: &str) -> Option<&str> {
         self.custom.get(name).map(String::as_str)
     }
 
     pub fn set_custom(&mut self, name: &str, value: &str) {
-        self.custom.insert(name.to_string(), value.to_string());
+        Arc::make_mut(&mut self.custom).insert(name.to_string(), value.to_string());
+    }
+
+    pub fn custom_map(&self) -> Arc<BTreeMap<String, String>> {
+        self.custom.clone()
+    }
+
+    pub(crate) fn set_custom_map(&mut self, m: Arc<BTreeMap<String, String>>) {
+        self.custom = m;
     }
 
     pub fn unsupported(&self) -> &[String] {
@@ -95,6 +133,42 @@ impl ComputedStyle {
             _ => None,
         }
     }
+
+    pub fn length(&self, p: Property) -> Option<Length> {
+        match self.get(p) {
+            Some(Value::Length(l)) => Some(*l),
+            _ => None,
+        }
+    }
+
+    pub fn number(&self, p: Property) -> Option<f32> {
+        match self.get(p) {
+            Some(Value::Number(n)) => Some(*n),
+            _ => None,
+        }
+    }
+
+    pub fn keyword(&self, p: Property) -> Option<&str> {
+        match self.get(p) {
+            Some(Value::Keyword(k)) => Some(k.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn raw(&self, p: Property) -> Option<&str> {
+        match self.get(p) {
+            Some(Value::Raw(r)) => Some(r.as_str()),
+            _ => None,
+        }
+    }
+
+    /// Computed `font-size` in pixels (16 when unset).
+    pub fn font_size(&self) -> f32 {
+        match self.length(Property::FontSize) {
+            Some(Length::Px(v)) => v,
+            _ => 16.0,
+        }
+    }
 }
 
 /// One `ComputedStyle` per `NodeId` (text and comment nodes get an empty one).
@@ -104,6 +178,12 @@ pub struct StyleMap {
 }
 
 impl StyleMap {
+    pub fn grow_to(&mut self, n: usize) {
+        if self.styles.len() < n {
+            self.styles.resize(n, ComputedStyle::default());
+        }
+    }
+
     pub fn with_len(n: usize) -> Self {
         StyleMap { styles: vec![ComputedStyle::default(); n] }
     }
@@ -128,31 +208,4 @@ impl StyleMap {
         }
         out
     }
-}
-
-/// A parsed selector list. `query_selector_all` is the one entry point the JS ops use.
-#[derive(Clone, Debug)]
-pub struct SelectorList {
-    pub text: String,
-}
-
-impl SelectorList {
-    pub fn parse(text: &str) -> Result<Self, StyleError> {
-        Ok(SelectorList { text: text.to_string() })
-    }
-
-    pub fn matches(&self, _doc: &Document, _node: NodeId) -> Result<bool, StyleError> {
-        Err(StyleError::NotImplemented("selector matching (implement selectors::Element for a NodeId wrapper)"))
-    }
-}
-
-pub fn query_selector_all(doc: &Document, scope: NodeId, selector: &str) -> Result<Vec<NodeId>, StyleError> {
-    let list = SelectorList::parse(selector)?;
-    let mut out = Vec::new();
-    for n in doc.descendants(scope) {
-        if n != scope && doc.element(n).is_some() && list.matches(doc, n)? {
-            out.push(n);
-        }
-    }
-    Ok(out)
 }

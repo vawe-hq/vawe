@@ -1,0 +1,187 @@
+//! Stylesheet text to rules: lightningcss parses the sheet, each declaration becomes name and value text.
+
+use lightningcss::declaration::DeclarationBlock;
+use lightningcss::properties::Property as LProp;
+use lightningcss::rules::CssRule;
+use lightningcss::rules::style::StyleRule;
+use lightningcss::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
+use lightningcss::traits::ToCss;
+
+use crate::selector::SelectorList;
+use crate::text::{RawDecl, parse_declarations, split_top, split_ws};
+
+pub(crate) fn parse_opts<'i>() -> ParserOptions<'i> {
+    ParserOptions { error_recovery: true, ..Default::default() }
+}
+
+pub(crate) fn printer() -> PrinterOptions<'static> {
+    PrinterOptions::default()
+}
+
+pub(crate) fn prop_name(p: &LProp) -> String {
+    match p {
+        LProp::Custom(c) => c.name.as_ref().to_string(),
+        _ => p.property_id().name().to_string(),
+    }
+}
+
+pub(crate) fn decl_of(p: &LProp, important: bool) -> Option<RawDecl> {
+    let value = p.value_to_css_string(printer()).ok()?;
+    Some(RawDecl { name: prop_name(p), value: value.trim().to_string(), important })
+}
+
+pub(crate) fn block_decls(block: &DeclarationBlock) -> Vec<RawDecl> {
+    let normal = block.declarations.iter().filter_map(|p| decl_of(p, false));
+    let important = block.important_declarations.iter().filter_map(|p| decl_of(p, true));
+    normal.chain(important).collect()
+}
+
+/// A style rule: one selector list and its declarations in source order.
+#[derive(Clone, Debug)]
+pub struct Rule {
+    pub selectors: SelectorList,
+    pub decls: Vec<RawDecl>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FontSource {
+    pub url: String,
+    pub format: Option<String>,
+}
+
+/// One `@font-face` rule.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FontFaceRule {
+    pub family: String,
+    pub sources: Vec<FontSource>,
+    pub weight_min: u16,
+    pub weight_max: u16,
+    pub italic: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ParsedSheet {
+    pub rules: Vec<Rule>,
+    pub font_faces: Vec<FontFaceRule>,
+}
+
+fn media_applies(query: &str) -> bool {
+    let q = query.trim().to_ascii_lowercase();
+    q.is_empty() || q == "all" || q == "screen"
+}
+
+fn collect(rules: &[CssRule], out: &mut ParsedSheet) {
+    for rule in rules {
+        match rule {
+            CssRule::Style(s) => push_style(s, out),
+            CssRule::Media(m) => {
+                if media_applies(&m.query.to_css_string(printer()).unwrap_or_default()) {
+                    collect(&m.rules.0, out);
+                }
+            }
+            CssRule::Supports(m) => collect(&m.rules.0, out),
+            CssRule::LayerBlock(m) => collect(&m.rules.0, out),
+            CssRule::FontFace(_) => {
+                if let Ok(text) = rule.to_css_string(printer())
+                    && let Some(face) = parse_font_face(&text)
+                {
+                    out.font_faces.push(face);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn push_style(s: &StyleRule, out: &mut ParsedSheet) {
+    let Ok(text) = s.selectors.to_css_string(printer()) else { return };
+    let Ok(selectors) = SelectorList::parse(&text) else { return };
+    let mut decls: Vec<RawDecl> = Vec::new();
+    for p in &s.declarations.declarations {
+        decls.extend(decl_of(p, false));
+    }
+    for p in &s.declarations.important_declarations {
+        decls.extend(decl_of(p, true));
+    }
+    if !decls.is_empty() {
+        out.rules.push(Rule { selectors, decls });
+    }
+}
+
+pub fn parse_sheet(css: &str) -> ParsedSheet {
+    let mut out = ParsedSheet::default();
+    if let Ok(sheet) = StyleSheet::parse(css, parse_opts()) {
+        collect(&sheet.rules.0, &mut out);
+    }
+    out
+}
+
+fn unquote(s: &str) -> &str {
+    let s = s.trim();
+    if s.len() >= 2 && ((s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\''))) { &s[1..s.len() - 1] } else { s }
+}
+
+fn parse_font_face(text: &str) -> Option<FontFaceRule> {
+    let body = &text[text.find('{')? + 1..text.rfind('}')?];
+    let mut face = FontFaceRule { family: String::new(), sources: vec![], weight_min: 400, weight_max: 400, italic: false };
+    for d in parse_declarations(body) {
+        match d.name.as_str() {
+            "font-family" => face.family = unquote(&d.value).to_string(),
+            "src" => {
+                for entry in split_top(&d.value, ',') {
+                    let mut url = None;
+                    let mut format = None;
+                    for part in split_ws(entry) {
+                        let lower = part.to_ascii_lowercase();
+                        if lower.starts_with("url(") && part.ends_with(')') {
+                            url = Some(unquote(&part[4..part.len() - 1]).to_string());
+                        } else if lower.starts_with("format(") && part.ends_with(')') {
+                            format = Some(unquote(&part[7..part.len() - 1]).to_ascii_lowercase());
+                        }
+                    }
+                    if let Some(url) = url {
+                        face.sources.push(FontSource { url, format });
+                    }
+                }
+            }
+            "font-weight" => {
+                let nums: Vec<u16> = split_ws(&d.value).iter().filter_map(|t| weight_word(t)).collect();
+                if let Some(&lo) = nums.first() {
+                    face.weight_min = lo;
+                    face.weight_max = nums.get(1).copied().unwrap_or(lo).max(lo);
+                }
+            }
+            "font-style" => face.italic = d.value.starts_with("italic") || d.value.starts_with("oblique"),
+            _ => {}
+        }
+    }
+    (!face.family.is_empty() && !face.sources.is_empty()).then_some(face)
+}
+
+pub(crate) fn weight_word(t: &str) -> Option<u16> {
+    match t.to_ascii_lowercase().as_str() {
+        "normal" => Some(400),
+        "bold" => Some(700),
+        n => n.parse::<f32>().ok().map(|w| w.round().clamp(1.0, 1000.0) as u16),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rules_and_font_face() {
+        let s = parse_sheet(
+            "@font-face { font-family: \"Hanken Grotesk\"; src: url(\"assets/H.woff2\") format(\"woff2\"); font-weight: 100 900; }
+             .a, .b { color: red; width: calc(var(--vh) * 0.5) !important }
+             @media (min-width: 100px) { .c { color: blue } }",
+        );
+        assert_eq!(s.rules.len(), 1);
+        assert!(s.rules[0].decls.iter().any(|d| d.name == "width" && d.important && d.value.contains("var(--vh)")));
+        assert_eq!(s.font_faces.len(), 1);
+        let f = &s.font_faces[0];
+        assert_eq!((f.family.as_str(), f.weight_min, f.weight_max), ("Hanken Grotesk", 100, 900));
+        assert_eq!(f.sources[0].url, "assets/H.woff2");
+    }
+}

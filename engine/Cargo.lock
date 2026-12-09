@@ -3262,6 +3262,7 @@ version = "0.0.1"
 dependencies = [
  "cssparser 0.38.0",
  "lightningcss",
+ "precomputed-hash",
  "selectors",
  "thiserror",
  "ve-dom",

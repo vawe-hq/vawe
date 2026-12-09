@@ -10,3 +10,4 @@ lightningcss.workspace = true
 selectors.workspace = true
 cssparser.workspace = true
 thiserror.workspace = true
+precomputed-hash = "=0.1.1"
