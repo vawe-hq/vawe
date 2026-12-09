@@ -68,6 +68,7 @@ impl Shared {
         let key = format!("{}|{}|{}", doc.version(), self.fonts.faces().len(), signature);
         if let Some((k, t)) = &self.tree
             && *k == key
+            && std::env::var("VE_NO_LAYOUT_CACHE").is_err()
         {
             return Some(t.clone());
         }

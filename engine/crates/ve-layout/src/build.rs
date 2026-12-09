@@ -476,7 +476,7 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             }
         }
     }
-    let key = atomics.is_empty().then(|| shape_key(ifc, &text));
+    let key = (atomics.is_empty() && std::env::var("VE_NO_SHAPE_CACHE").is_err()).then(|| shape_key(ifc, &text));
     if let Some(hit) = key.as_ref().and_then(|k| env.shaped.get(k)) {
         ifc.layout = Some(hit.clone());
         ifc.text = text;

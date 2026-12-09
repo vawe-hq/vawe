@@ -46,14 +46,14 @@ enum Backend {
 }
 
 impl Backend {
+    /// The CPU path is the default: the GPU blur pass gives different pixels from run to run (`determinism` shows it), so `VE_BACKEND=gpu` opts in.
     fn new() -> Backend {
-        if std::env::var("VE_BACKEND").is_ok_and(|v| v == "cpu") {
-            return Backend::Cpu(Box::new(CpuCompositor::new()));
+        if std::env::var("VE_BACKEND").is_ok_and(|v| v == "gpu")
+            && let Ok(g) = GpuCompositor::new()
+        {
+            return Backend::Gpu(Box::new(g));
         }
-        match GpuCompositor::new() {
-            Ok(g) => Backend::Gpu(Box::new(g)),
-            Err(_) => Backend::Cpu(Box::new(CpuCompositor::new())),
-        }
+        Backend::Cpu(Box::new(CpuCompositor::new()))
     }
 
     fn insert_font(&mut self, id: u64, data: std::sync::Arc<Vec<u8>>) {
@@ -128,9 +128,9 @@ impl PageRenderer {
         let made = self.js.with_state(|s| {
             let samples = s.sample();
             if std::env::var("VE_DEBUG_S").is_ok() {
-                eprintln!("samples {} nodes {}", samples.len(), s.document.len());
-                for v in samples.iter().filter(|v| v.node.0 < 34 || v.property.contains("background") || v.property == "opacity").take(40) {
-                    eprintln!("  {:?} {} {}", v.node, v.property, v.value.css());
+                eprintln!("T={t_ms}");
+                for v in &samples {
+                    eprintln!("S {:?} {} {}", v.node, v.property, v.value.css());
                 }
             }
             shared.borrow_mut().list(&s.document, &samples)

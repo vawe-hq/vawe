@@ -26,3 +26,7 @@ png.workspace = true
 [[bin]]
 name = "compare"
 path = "src/bin/compare.rs"
+
+[[bin]]
+name = "determinism"
+path = "src/bin/determinism.rs"
