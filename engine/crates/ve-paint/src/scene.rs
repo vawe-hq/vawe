@@ -245,7 +245,7 @@ impl State<'_> {
                 self.note(r);
                 let data = ImageData { data: Blob::new(Arc::new(image.rgba.clone())), format: ImageFormat::Rgba8, alpha_type: ImageAlphaType::AlphaPremultiplied, width: image.width, height: image.height };
                 let tf = self.tf() * kurbo::Affine::translate((r.x0, r.y0)) * kurbo::Affine::scale_non_uniform(r.width() / image.width as f64, r.height() / image.height as f64);
-                self.scene().draw_image(&peniko::ImageBrush::new(data), tf);
+                self.scene().draw_image(&peniko::ImageBrush::new(data).with_quality(peniko::ImageQuality::Low), tf);
             }
             DisplayItem::FillRect { rect, radii, brush } => {
                 let r = rect_of(*rect);
