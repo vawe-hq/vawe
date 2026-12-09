@@ -176,6 +176,7 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
 fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRefs, times: &[f64], ours: &[Frame], r: &mut PageResult) {
     let made = refs.ensure(path, opts.size, times);
     let mut below: Vec<String> = Vec::new();
+    let mut blank: Vec<String> = Vec::new();
     let stem: String = label.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
     for ((t, frame), reference) in times.iter().zip(ours).zip(made) {
         let png = match reference {
@@ -196,6 +197,11 @@ fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &Chrom
             r.problems.push(format!("Chrome frame at {} s is {}x{}, ours is {}x{}", time_key(*t), chrome.width, chrome.height, frame.width, frame.height));
             continue;
         };
+        match (is_flat(frame), is_flat(&chrome)) {
+            (true, false) => blank.push(format!("engine {}", time_key(*t))),
+            (false, true) => blank.push(format!("chrome {}", time_key(*t))),
+            _ => {}
+        }
         r.min_ssim = Some(r.min_ssim.map_or(s, |m| m.min(s)));
         r.min_psnr = Some(r.min_psnr.map_or(p, |m| m.min(p)));
         if s < opts.min_ssim {
@@ -211,6 +217,13 @@ fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &Chrom
     if !below.is_empty() {
         r.problems.push(format!("ssim below {} at {}", opts.min_ssim, below.join(", ")));
     }
+    if !blank.is_empty() {
+        r.problems.push(format!("one side is a single flat colour, the other is not ({}): a stale engine binary or a blank Chrome frame", blank.join(", ")));
+    }
+}
+
+fn is_flat(f: &Frame) -> bool {
+    f.data.as_chunks::<4>().0.windows(2).all(|w| w[0] == w[1])
 }
 
 fn cell<T: std::fmt::Display>(v: Option<T>, fmt: impl Fn(T) -> String, none: &str) -> String {
@@ -383,6 +396,23 @@ mod tests {
         assert_eq!(res.images.len(), 5);
         let img = ve_encode::read_png(&o.out.join(&res.images[0].image)).unwrap();
         assert_eq!((img.width, img.height), (48, 16));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_flat_engine_frame_against_a_drawn_reference_is_named() {
+        let (dir, page) = setup("flat");
+        let (o, r) = (opts(&dir, true), refs(&dir));
+        let hash = super::super::refs::page_hash(&page).unwrap();
+        for t in default_times(0.5) {
+            let mut drawn = Frame::solid(16, 16, [0x33, 0x66, 0x99, 255]);
+            drawn.data[0..3].copy_from_slice(&[255, 255, 0]);
+            let png = r.path(hash, (16, 16), t);
+            std::fs::create_dir_all(png.parent().unwrap()).unwrap();
+            ve_encode::write_png(&drawn, &png).unwrap();
+        }
+        let res = verify_page(&page, "p", &o, &r);
+        assert!(res.problems.iter().any(|p| p.contains("single flat colour") && p.contains("engine 0.000")), "{:?}", res.problems);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
