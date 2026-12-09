@@ -5,12 +5,12 @@ use crate::image as geo;
 use crate::transform3d::Mat4;
 use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, Projection, RasterImage};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
 use ve_style::Rgba;
-use ve_style::typed::{self, BackfaceVisibility, TransformOp, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, Position, RepeatAxis, StyleMap, Visibility, css};
+use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, Position, RepeatAxis, StyleMap, Visibility, css};
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 pub fn build_display_list(layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32) -> DisplayList {
@@ -48,6 +48,11 @@ struct Builder<'a> {
     layers: RefCell<HashMap<BoxId, Option<LayerParams>>>,
     blends: RefCell<HashMap<BoxId, bool>>,
     images: Option<&'a HashMap<NodeId, Arc<RasterImage>>>,
+    /// The accumulated 3D map of each plane of a preserve-3d context, which replaces its own `plane`.
+    overrides: RefCell<HashMap<BoxId, Mat4>>,
+    /// The planes of every preserve-3d context: they paint only when their context emits them.
+    members: HashSet<BoxId>,
+    emitting: Option<BoxId>,
 }
 
 enum Flow {
@@ -64,7 +69,7 @@ struct Gathered {
 
 impl<'a> Builder<'a> {
     fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32) -> Self {
-        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files(), layers: Default::default(), blends: Default::default() }
+        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files(), layers: Default::default(), blends: Default::default(), overrides: Default::default(), members: HashSet::new(), emitting: None }
     }
 
     /// The style of an element box. A text box has none: its element owns the style.
@@ -194,10 +199,13 @@ impl<'a> Builder<'a> {
 
     /// The 3D map of the element's plane to its parent's: the parent's `perspective`, then `transform` about its origin.
     fn plane(&self, id: BoxId, s: &ComputedStyle) -> Mat4 {
+        if let Some(m) = self.overrides.borrow().get(&id) {
+            return *m;
+        }
         let rect = self.rect_of(id);
         let o = s.transform_origin();
-        let (px, py) = ((rect.x + o.x.resolve(rect.w)) as f64, (rect.y + o.y.resolve(rect.h)) as f64);
-        let own = Mat4::translate(px, py, 0.0).mul(&convert::matrix(s, rect)).mul(&Mat4::translate(-px, -py, 0.0));
+        let (px, py, pz) = ((rect.x + o.x.resolve(rect.w)) as f64, (rect.y + o.y.resolve(rect.h)) as f64, o.z as f64);
+        let own = Mat4::translate(px, py, pz).mul(&convert::matrix(s, rect)).mul(&Mat4::translate(-px, -py, -pz));
         let Some(parent) = self.layout.get(id).parent else { return own };
         let Some(d) = self.style(parent).and_then(|ps| ps.perspective().map(|d| (d, ps.perspective_origin()))) else { return own };
         let (d, po) = d;
@@ -211,14 +219,73 @@ impl<'a> Builder<'a> {
         s.backface_visibility() == BackfaceVisibility::Hidden && self.plane(id, s).is_back_facing()
     }
 
-    /// Chrome sorts the planes of a `preserve-3d` context by depth; this engine draws each element flat in its parent.
-    fn refuse_preserve_3d(&self, id: BoxId, s: &ComputedStyle) {
-        if s.transform_style() != TransformStyle::Preserve3d {
+    /// The used value of `transform-style`: the grouping properties of CSS Transforms 2 make it flat.
+    fn preserves_3d(&self, id: BoxId, s: &ComputedStyle) -> bool {
+        s.transform_style() == TransformStyle::Preserve3d
+            && s.opacity() >= 1.0
+            && s.filter().is_empty()
+            && s.clip_path().is_none()
+            && s.mix_blend_mode() == typed::BlendMode::Normal
+            && s.isolation() != Isolation::Isolate
+            && !(Self::clips_overflow(s) && !self.overflow_goes_to_viewport(id))
+    }
+
+    /// The children that are planes of their own in the parent's 3D context: those with a layer or a 3D map. The rest draw in the
+    /// parent's plane.
+    fn context_children(&self, id: BoxId, out: &mut Vec<BoxId>) {
+        for &c in &self.layout.get(id).children {
+            match self.style(c) {
+                Some(s) if self.layer_params(c, s).is_some() || self.plane(c, s) != Mat4::IDENTITY => out.push(c),
+                Some(_) => {}
+                None => self.context_children(c, out),
+            }
+        }
+    }
+
+    /// Every plane of the context rooted at `id`, with its map to the root's parent.
+    fn collect_planes(&self, id: BoxId, m: Mat4, out: &mut Vec<(BoxId, Mat4)>) {
+        out.push((id, m));
+        if !self.style(id).is_some_and(|s| self.preserves_3d(id, s)) {
             return;
         }
-        let deep = self.layout.get(id).children.iter().any(|c| self.style(*c).is_some_and(|cs| cs.transform().iter().any(is_3d)));
-        if deep {
-            record("transform-style", "preserve-3d", "a preserve-3d context with 3D transformed children is not drawn");
+        let mut kids = Vec::new();
+        self.context_children(id, &mut kids);
+        for c in kids {
+            let Some(cs) = self.style(c) else { continue };
+            self.collect_planes(c, m.mul(&self.plane(c, cs)), out);
+        }
+    }
+
+    /// Paints a preserve-3d context: each plane that draws something as its own layer under its accumulated map, back to front.
+    fn paint_context(&mut self, root: BoxId, s: &ComputedStyle) {
+        let mut planes = Vec::new();
+        self.collect_planes(root, self.plane(root, s), &mut planes);
+        for (id, m) in &planes[1..] {
+            self.overrides.borrow_mut().insert(*id, *m);
+            self.layers.borrow_mut().remove(id);
+        }
+        self.members.extend(planes.iter().map(|(id, _)| *id));
+        let saved = (self.emitting, std::mem::take(&mut self.items));
+        let mut drawn = Vec::new();
+        for (id, m) in &planes {
+            self.emitting = Some(*id);
+            self.paint_tree(*id);
+            let items = std::mem::take(&mut self.items);
+            if items.iter().any(|i| !matches!(i, DisplayItem::PushLayer(_) | DisplayItem::PopLayer)) {
+                let r = self.rect_of(*id);
+                let (x0, y0, x1, y1) = (r.x as f64, r.y as f64, (r.x + r.w) as f64, (r.y + r.h) as f64);
+                drawn.push(([m.project(x0, y0), m.project(x1, y0), m.project(x1, y1), m.project(x0, y1)], items));
+            }
+        }
+        (self.emitting, self.items) = saved;
+        let quads: Vec<_> = drawn.iter().map(|(q, _)| *q).collect();
+        let mut order = Vec::with_capacity(drawn.len());
+        if back_to_front(&quads, (0..drawn.len()).collect(), &mut order) {
+            record("transform-style", "preserve-3d", "intersecting planes in a preserve-3d context are drawn whole, not split");
+        }
+        let mut drawn: Vec<Option<Vec<DisplayItem>>> = drawn.into_iter().map(|(_, items)| Some(items)).collect();
+        for i in order {
+            self.items.extend(drawn[i].take().into_iter().flatten());
         }
     }
 
@@ -238,7 +305,7 @@ impl<'a> Builder<'a> {
     }
 
     fn forms_context(&self, s: &ComputedStyle, layer: &Option<LayerParams>) -> bool {
-        layer.is_some() || (s.position() != Position::Static && s.z_index().is_some())
+        layer.is_some() || s.transform_style() == TransformStyle::Preserve3d || (s.position() != Position::Static && s.z_index().is_some())
     }
 
     fn subtree_blends(&self, id: BoxId) -> bool {
@@ -252,12 +319,19 @@ impl<'a> Builder<'a> {
 
     /// Paints one element and everything inside it as a unit.
     fn paint_tree(&mut self, id: BoxId) {
+        let own_turn = self.emitting == Some(id);
+        if self.members.contains(&id) && !own_turn {
+            return;
+        }
         let style = self.style(id);
         if let Some(s) = style {
+            if !own_turn && self.preserves_3d(id, s) {
+                self.paint_context(id, s);
+                return;
+            }
             if self.culled(id, s) {
                 return;
             }
-            self.refuse_preserve_3d(id, s);
         }
         let mut layer = style.and_then(|s| self.layer_params(id, s));
         if let (Some(s), None) = (style, &layer)
@@ -328,6 +402,10 @@ impl<'a> Builder<'a> {
 
     fn gather(&mut self, id: BoxId, g: &mut Gathered) {
         let style = self.style(id);
+        if self.members.contains(&id) {
+            g.pos.push((0, id));
+            return;
+        }
         if let Some(s) = style {
             let layer = self.layer_params(id, s);
             let positioned = s.position() != Position::Static;
@@ -734,14 +812,33 @@ fn split_projection(l: LayerParams) -> Vec<LayerParams> {
     vec![LayerParams { clip: None, filters: vec![], ..l }, inner]
 }
 
-fn is_3d(op: &TransformOp) -> bool {
-    match *op {
-        TransformOp::Translate3d { z, .. } => z != 0.0,
-        TransformOp::Scale3d { z, .. } => z != 1.0,
-        TransformOp::Rotate3d { x, y, .. } => x != 0.0 || y != 0.0,
-        TransformOp::Perspective(_) | TransformOp::Matrix3d(_) => true,
-        TransformOp::Translate { .. } | TransformOp::Scale { .. } | TransformOp::Rotate(_) | TransformOp::Skew { .. } | TransformOp::Matrix { .. } => false,
+/// Chrome's BSP order of the planes of a 3D context without splitting: the first plane in DOM order divides the rest into
+/// those behind it and those in front (coplanar counts as in front), the viewer looking down -z. True if two planes cross.
+fn back_to_front(quads: &[[[f64; 3]; 4]], list: Vec<usize>, out: &mut Vec<usize>) -> bool {
+    let Some((&root, rest)) = list.split_first() else { return false };
+    let q = &quads[root];
+    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let (u, v) = (sub(q[1], q[0]), sub(q[3], q[0]));
+    let mut n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if n[2] < 0.0 {
+        n = n.map(|c| -c);
     }
+    let (mut back, mut front, mut crossed) = (Vec::new(), Vec::new(), false);
+    for &i in rest {
+        let side: Vec<f64> = quads[i].iter().map(|p| {
+            let d = sub(*p, q[0]);
+            if len == 0.0 { 0.0 } else { (n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / len }
+        }).collect();
+        const EPS: f64 = 0.01;
+        let behind = side.iter().all(|d| *d <= EPS) && side.iter().any(|d| *d < -EPS);
+        crossed |= !behind && side.iter().any(|d| *d < -EPS);
+
+        if behind { back.push(i) } else { front.push(i) }
+    }
+    crossed |= back_to_front(quads, back, out);
+    out.push(root);
+    crossed | back_to_front(quads, front, out)
 }
 
 #[cfg(test)]
@@ -860,14 +957,32 @@ mod tests {
         assert!((ls[0].transform.0[3] - 0.5).abs() < 1e-6, "{:?}", ls[0].transform);
     }
 
+    fn reds_of(html: &str) -> Vec<u8> {
+        let (doc, styles) = resolved(html);
+        let id = |n: &str| doc.get_element_by_id(n).unwrap();
+        let mut tree = LayoutTree::default();
+        let r = Rect { x: 100.0, y: 50.0, w: 200.0, h: 200.0 };
+        let pb = add(&mut tree, id("p"), r, None);
+        add(&mut tree, id("a"), r, Some(pb));
+        add(&mut tree, id("b"), r, Some(pb));
+        let list = build_display_list(&tree, &styles, 400, 300);
+        list.items.iter().filter_map(|i| match i {
+            DisplayItem::FillRect { brush: Brush::Solid(c), .. } => Some(c.r),
+            _ => None,
+        }).collect()
+    }
+
     #[test]
-    fn preserve_3d_with_3d_children_is_recorded() {
+    fn a_preserve_3d_context_draws_its_planes_back_to_front() {
         let _ = ve_dom::diag::take();
-        layers_of("<style>#p{transform-style:preserve-3d}#a{transform:rotateY(20deg)}</style><div id=p><div id=a></div></div>");
-        assert!(ve_dom::diag::take_problems().iter().any(|p| p.contains("preserve-3d")));
-        layers_of("<style>#p{transform-style:preserve-3d}#a{transform:rotate(20deg)}</style><div id=p><div id=a></div></div>");
-        let left = ve_dom::diag::take_problems();
-        assert!(left.is_empty(), "{left:?}");
+        let page = |far: &str| format!("<style>#p{{perspective:600px;transform-style:preserve-3d}}#a{{background:rgb(10,0,0);transform:translateZ({far})}}#b{{background:rgb(20,0,0);transform:translateZ(1px)}}</style><div id=p><div id=a></div><div id=b></div></div>");
+        assert_eq!(reds_of(&page("50px")), vec![20, 10], "the nearer plane is drawn last");
+        assert_eq!(reds_of(&page("-50px")), vec![10, 20]);
+        let flat = page("50px").replace("transform-style:preserve-3d", "transform-style:preserve-3d;opacity:0.5");
+        assert_eq!(reds_of(&flat), vec![10, 20], "opacity flattens: DOM order");
+        assert!(ve_dom::diag::take_problems().is_empty());
+        reds_of("<style>#p{transform-style:preserve-3d}#a{background:red;transform:rotateY(40deg)}#b{background:blue;transform:rotateY(-40deg)}</style><div id=p><div id=a></div><div id=b></div></div>");
+        assert!(ve_dom::diag::take_problems().iter().any(|p| p.contains("intersecting")));
     }
 
     #[test]

@@ -394,7 +394,11 @@ impl JsPage {
 
     /// Moves the timeline to `t_ms`, then runs the page's `window.__pageSeek(t)` to the end, as `seekAll` does.
     pub fn seek(&mut self, t_ms: f64) -> Result<(), JsError> {
-        self.with_state(|s| s.timeline.seek(t_ms));
+        self.with_state(|s| {
+            // CSS animations start when their style is first resolved: on load, at time 0, not at the first frame a worker seeks.
+            s.sync_css_animations();
+            s.timeline.seek(t_ms)
+        });
         self.run_async("seek", format!("(async () => {{ if (typeof window.__pageSeek === 'function') await window.__pageSeek({}); __ve.poll(); if (__ve.flushCanvases) __ve.flushCanvases(); }})()", t_ms / 1000.0), self.limits.seek_timeout)
     }
 

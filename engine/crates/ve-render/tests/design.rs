@@ -69,7 +69,7 @@ fn overflow_hidden_clips_a_child_that_sticks_out_of_its_box() {
 }
 
 #[test]
-fn a_3d_transform_renders_and_a_preserve_3d_context_fails_the_render() {
+fn a_3d_transform_renders_flat_and_in_a_preserve_3d_context() {
     let html = r#"<!DOCTYPE html><html><head><style>*{margin:0}body{background:#fff}#p{position:absolute;left:660px;top:240px;width:600px;height:600px;perspective:500px}
 #a{width:600px;height:600px;background:#f00;transform:rotateY(40deg)}</style></head><body><div id="p"><div id="a"></div></div></body></html>"#;
     let mut r = PageRenderer::from_html(html, Path::new("t3d.html"), (480, 270)).unwrap();
@@ -80,6 +80,7 @@ fn a_3d_transform_renders_and_a_preserve_3d_context_fails_the_render() {
     assert_eq!(pixel(&frame.data, 480, 300, 135), [0xff, 0xff, 0xff], "the far side moves in");
     let deep = html.replace("#p{", "#p{transform-style:preserve-3d;");
     let mut r = PageRenderer::from_html(&deep, Path::new("t3d-deep.html"), (480, 270)).unwrap();
-    let _ = r.frame_at(0.0);
-    assert!(r.problems().iter().any(|p| p.contains("preserve-3d")), "{:?}", r.problems());
+    let frame = r.frame_at(0.0).unwrap();
+    assert!(r.problems().is_empty(), "{:?}", r.problems());
+    assert_eq!(pixel(&frame.data, 480, 158, 135), [0xff, 0, 0], "one plane in a preserve-3d context draws as in a flat one");
 }

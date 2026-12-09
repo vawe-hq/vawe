@@ -21,6 +21,13 @@ impl Mat4 {
         Mat4(out)
     }
 
+    /// The point `(x, y, 0)` mapped and divided by w; a w at or below `W_MIN` is held at `W_MIN`.
+    pub fn project(&self, x: f64, y: f64) -> [f64; 3] {
+        let v = |r: usize| self.at(r, 0) * x + self.at(r, 1) * y + self.at(r, 3);
+        let w = v(3).max(W_MIN);
+        [v(0) / w, v(1) / w, v(2) / w]
+    }
+
     pub fn translate(x: f64, y: f64, z: f64) -> Mat4 {
         let mut m = Mat4::IDENTITY;
         m.0[12] = x;

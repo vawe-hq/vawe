@@ -145,11 +145,21 @@ pub enum TransformOp {
     Matrix3d([f32; 16]),
 }
 
-/// `transform-origin` (x and y; the z offset is not supported).
+/// `transform-origin` or `perspective-origin`; `z` is a px offset and stays 0 for `perspective-origin`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Origin {
     pub x: LengthPercentage,
     pub y: LengthPercentage,
+    pub z: f32,
+}
+
+/// The `rotate` property: an angle in radians about the axis `(x, y, z)`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AxisAngle {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub angle: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
