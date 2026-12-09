@@ -432,7 +432,7 @@ impl Canvas {
                     None => return,
                 }
             }
-            Some(m) if !(m > 0.0) => return,
+            Some(m) if m.is_nan() || m <= 0.0 => return,
             _ => path,
         };
         let (src, kind) = if stroke { (self.state.stroke.clone(), Kind::Stroke) } else { (self.state.fill.clone(), Kind::Fill(FillRule::Winding)) };

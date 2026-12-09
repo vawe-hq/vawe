@@ -31,6 +31,7 @@ impl LineShaper {
         LineShaper { env: Env::new() }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn shape(&mut self, fonts: &FontRegistry, text: &str, family: &str, size: f32, weight: f32, italic: bool, letter_spacing: f32) -> Option<ShapedLine> {
         self.env.sync_fonts(fonts);
         let env = &mut self.env;
