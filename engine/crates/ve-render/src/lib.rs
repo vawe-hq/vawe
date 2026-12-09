@@ -175,10 +175,23 @@ impl FrameSource for PageRenderer {
     }
 }
 
-/// The pixels of every canvas a script drew on, copied again only when the canvas changed since the last frame.
+fn connected(doc: &Document, mut node: ve_dom::NodeId) -> bool {
+    while node != doc.root() {
+        match doc.parent(node) {
+            Some(p) => node = p,
+            None => return false,
+        }
+    }
+    true
+}
+
+/// The pixels of every canvas in the page a script drew on, copied again only when the canvas changed since the last frame.
 fn canvas_images(s: &ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<RasterImage>)>) -> HashMap<ve_dom::NodeId, Arc<RasterImage>> {
     let mut out = HashMap::new();
     for (id, canvas) in &s.canvases {
+        if !connected(&s.document, ve_dom::NodeId(*id)) {
+            continue;
+        }
         let fresh = cache.get(id).is_some_and(|(v, _)| *v == canvas.version);
         if !fresh {
             let pm = canvas.pixmap();

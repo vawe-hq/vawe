@@ -26,7 +26,7 @@ Today (M0) the chain is real but thin: `Document::parse`, `StyleEngine::resolve`
 
 ## Crates and their interfaces
 
-Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` -> `ve-anim`, `ve-dom`; `ve-comp` -> `ve-paint`, `ve-encode`; `ve-paint` -> `ve-layout`; `ve-layout` -> `ve-style`; `ve-anim` -> `ve-style`; `ve-style` -> `ve-dom`. No crate depends on a sibling it is not listed with. Never add an edge without editing this file.
+Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` -> `ve-anim`, `ve-dom`, `ve-canvas`; `ve-canvas` -> `ve-style`; `ve-comp` -> `ve-paint`, `ve-encode`; `ve-paint` -> `ve-layout`; `ve-layout` -> `ve-style`; `ve-anim` -> `ve-style`; `ve-style` -> `ve-dom`. No crate depends on a sibling it is not listed with. Never add an edge without editing this file.
 
 | crate | owns | public interface |
 |---|---|---|
@@ -36,6 +36,7 @@ Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` 
 | ve-layout | Taffy and Parley | `LayoutEngine::layout(doc, styles, fonts, viewport) -> LayoutTree` (impl `TaffyLayout`), `LayoutTree::{bounding_rect, font_bytes}`, `Rect`, `GlyphRun`, `FontRegistry`, `load_font_registry(faces, base_dir)` |
 | ve-paint | display list, svg | `DisplayList`, `DisplayItem`, `Brush`, `LayerParams`, `build_display_list`; feature `vello`: `scene::build_scene -> vello::Scene` |
 | ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
+| ve-canvas | canvas 2d on tiny-skia: pixels, state, paths, gradients, text outlines, filters | `Canvas::{new, reset, exec (one json command), get_image_data, put_image_data, pixmap, version}`, `Env` (`image`, `TextShaper::shape`), `FontSpec`, `ShapedText`, `parse_font`, `decode_image` |
 | ve-js | deno_core isolate and ops | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
 | ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
 | ve-cli | binary `vawe-engine` | `render`, `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
@@ -65,7 +66,7 @@ Rules that keep four agents apart:
 
 ## MVP subset
 
-DOM APIs (`ve_dom::api::SUPPORTED_DOM_APIS`): `.animate`, `.style`, `querySelector`, `querySelectorAll`, `document.fonts` and `fonts.ready`, `getBoundingClientRect`, `createElement`, `textContent`, `setAttribute`, `getElementById`, `appendChild`, `getContext` (returns null for now, so the page takes its fallback), `innerHTML`, `classList`, `children`, `parentElement`, `documentElement`, `getAnimations`. Companions the list implies: `getAttribute`, `hasAttribute`, `removeAttribute`, `removeChild`, `createTextNode`.
+DOM APIs (`ve_dom::api::SUPPORTED_DOM_APIS`): `.animate`, `.style`, `querySelector`, `querySelectorAll`, `document.fonts` and `fonts.ready`, `getBoundingClientRect`, `createElement`, `textContent`, `setAttribute`, `getElementById`, `appendChild`, `getContext('2d')` (real: `js/canvas.js` records the calls, `ve-canvas` draws, `DisplayItem::Image` puts the pixels in the page; webgl and webgpu return null), `innerHTML`, `classList`, `children`, `parentElement`, `documentElement`, `getAnimations`. Companions the list implies: `getAttribute`, `hasAttribute`, `removeAttribute`, `removeChild`, `createTextNode`.
 
 CSS (`ve_style::Property`): background (colour, linear and radial gradient), position, inset, top, left, right, bottom, width, height, min-height, margin, padding, box-sizing, display (block, flex, grid, inline, none), gap, align-items, justify-*, place-*, flex, font-family, font-size, font-weight, font-style, letter-spacing, line-height, white-space, color, opacity, transform, transform-origin, border, border-radius, overflow, z-index, isolation, clip-path, box-shadow, mix-blend-mode, filter (blur, drop-shadow), stroke, fill, stroke-width, stroke-linecap, stroke-linejoin, custom properties with `var()`.
 
