@@ -197,8 +197,8 @@ impl CpuCompositor {
     }
 
     /// Draws the list and returns the finished canvas surface; hand it back with `recycle`.
-    fn draw(&mut self, list: &DisplayList) -> Surface {
-        let size = (list.width as u16, list.height as u16);
+    fn draw(&mut self, list: &DisplayList) -> Result<Surface, CompError> {
+        let size = crate::check_size(list.width, list.height)?;
         if self.size != size {
             self.spare.clear();
             self.size = size;
@@ -220,7 +220,7 @@ impl CpuCompositor {
         }
         let mut root = self.surfaces.pop().expect("root surface");
         root.rasterize(&mut self.resources);
-        root
+        Ok(root)
     }
 
     fn recycle(&mut self, s: Surface) {
@@ -228,11 +228,11 @@ impl CpuCompositor {
     }
 
     pub fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
-        let root = self.draw(list);
+        let root = self.draw(list)?;
         out.width = list.width;
         out.height = list.height;
         out.format = PixelFormat::Rgba8;
-        out.data.resize(list.width as usize * list.height as usize * 4, 0);
+        out.data.resize(usize::from(self.size.0) * usize::from(self.size.1) * 4, 0);
         for (dst, p) in out.data.as_chunks_mut::<4>().0.iter_mut().zip(root.pixmap.data()) {
             dst.copy_from_slice(&straight([p.r as u32, p.g as u32, p.b as u32, p.a as u32]));
         }
@@ -246,12 +246,13 @@ impl CpuCompositor {
         if subframes.len() == 1 {
             return self.render_into(first, out);
         }
-        let mut sum = vec![0u32; first.width as usize * first.height as usize * 4];
+        let (cw, ch) = crate::check_size(first.width, first.height)?;
+        let mut sum = vec![0u32; usize::from(cw) * usize::from(ch) * 4];
         for list in subframes {
             if (list.width, list.height) != (first.width, first.height) {
                 return Err(CompError::Render("subframes differ in size".into()));
             }
-            let root = self.draw(list);
+            let root = self.draw(list)?;
             for (acc, v) in sum.iter_mut().zip(root.pixmap.data_as_u8_slice()) {
                 *acc += *v as u32;
             }
@@ -419,7 +420,7 @@ impl CpuCompositor {
     }
 
     fn store_region(&self, w: usize, h: usize) -> Pixmap {
-        let mut pm = Pixmap::new(w as u16, h as u16);
+        let mut pm = Pixmap::new(u16::try_from(w).unwrap_or(u16::MAX), u16::try_from(h).unwrap_or(u16::MAX));
         for (dst, v) in pm.data_as_u8_slice_mut().iter_mut().zip(&self.buf) {
             *dst = (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
         }

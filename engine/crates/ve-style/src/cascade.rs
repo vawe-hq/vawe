@@ -32,7 +32,7 @@ pub fn collect_style_sources(doc: &Document, base_dir: &Path) -> StyleSources {
                 if href.contains("://") {
                     continue;
                 }
-                if let Ok(text) = std::fs::read_to_string(base_dir.join(href.split(['?', '#']).next().unwrap_or(href))) {
+                if let Ok(text) = ve_dom::contain::resolve_contained(base_dir, base_dir, href).map_err(|_| ()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ())) {
                     sheets.push(text);
                 }
             }

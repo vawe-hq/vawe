@@ -24,7 +24,7 @@ pub fn load_font_registry(faces: &[FontFaceRule], base_dir: &Path) -> (FontRegis
             if src.url.starts_with("data:") || src.url.contains("://") {
                 return None;
             }
-            let path = base_dir.join(src.url.split(['?', '#']).next().unwrap_or(&src.url));
+            let path = ve_dom::contain::resolve_contained(base_dir, base_dir, &src.url).ok()?;
             to_sfnt(std::fs::read(path).ok()?)
         });
         match loaded {

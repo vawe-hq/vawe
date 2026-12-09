@@ -86,6 +86,20 @@ impl FrameRenderer {
     }
 }
 
+/// Longest film and highest rate accepted; past these a typo would queue hours of frames.
+pub const MAX_DURATION_SECS: f64 = 3600.0;
+pub const MAX_FPS: f64 = 240.0;
+pub const MAX_FRAMES: u64 = 1_000_000;
+
+/// The one place a size is checked: each edge is rounded up to even (yuv420p needs it), then capped.
+pub fn checked_size(w: u32, h: u32, what: &str) -> Result<(u32, u32), CliError> {
+    let bad = || CliError::new(ExitCode::Usage, format!("{what} {w}x{h} is not a size from 2x2 to {}x{} within {} pixels", ve_comp::MAX_EDGE, ve_comp::MAX_EDGE, ve_comp::MAX_PIXELS), "use for example 1920x1080");
+    let even = |v: u32| v.checked_add(1).map(|n| n & !1);
+    let (w, h) = (even(w).ok_or_else(bad)?, even(h).ok_or_else(bad)?);
+    ve_comp::check_size(w, h).map_err(|_| bad())?;
+    Ok((w, h))
+}
+
 pub fn parse_size(s: &str) -> Result<(u32, u32), CliError> {
     let bad = || CliError::new(ExitCode::Usage, format!("--size {s:?} is not WIDTHxHEIGHT"), "use for example --size 1920x1080");
     let (w, h) = s.split_once('x').ok_or_else(bad)?;
@@ -93,7 +107,7 @@ pub fn parse_size(s: &str) -> Result<(u32, u32), CliError> {
     if w == 0 || h == 0 {
         return Err(bad());
     }
-    Ok((w, h))
+    checked_size(w, h, "--size")
 }
 
 /// The long edge of `reference` carries the ratio `W:H`; both edges are even so that yuv420p accepts them.
@@ -105,8 +119,9 @@ pub fn size_for_aspect(aspect: &str, reference: (u32, u32)) -> Result<(u32, u32)
         return Err(bad());
     }
     let long = reference.0.max(reference.1) as f64;
-    let even = |v: f64| ((v / 2.0).round() as u32).max(1) * 2;
-    Ok(if w >= h { (even(long), even(long * h as f64 / w as f64)) } else { (even(long * w as f64 / h as f64), even(long)) })
+    let edge = |v: f64| if v.is_finite() && v < f64::from(u32::MAX) / 2.0 { ((v / 2.0).round() as u32).max(1) * 2 } else { u32::MAX };
+    let (w, h) = if w >= h { (edge(long), edge(long * h as f64 / w as f64)) } else { (edge(long * w as f64 / h as f64), edge(long)) };
+    checked_size(w, h, "--aspect")
 }
 
 #[derive(Clone, Debug)]
@@ -128,15 +143,25 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
         Some(d) => d,
         None => page.meta_duration()?,
     };
+    if !(duration.is_finite() && duration > 0.0 && duration <= MAX_DURATION_SECS) {
+        return Err(CliError::new(ExitCode::Contract, format!("duration {duration} s is outside 0 to {MAX_DURATION_SECS} s"), "use a shorter film or pass --duration"));
+    }
+    if !(opts.fps.is_finite() && opts.fps > 0.0 && opts.fps <= MAX_FPS) {
+        return Err(CliError::new(ExitCode::Usage, format!("--fps {} is outside 0 to {MAX_FPS}", opts.fps), "use for example --fps 60"));
+    }
+    let size = checked_size(opts.size.0, opts.size.1, "size")?;
     let from = opts.from.unwrap_or(0.0);
     let to = opts.to.unwrap_or(duration);
-    if from < 0.0 || to <= from {
+    if !(from >= 0.0 && to > from) {
         return Err(CliError::new(ExitCode::Usage, format!("the range --from {from} --to {to} is empty"), "use --from smaller than --to, both in seconds"));
     }
     let first_frame = (from * opts.fps).round() as u64;
     let frames = ((to * opts.fps).round() as u64).saturating_sub(first_frame).max(1);
+    if frames > MAX_FRAMES {
+        return Err(CliError::new(ExitCode::Usage, format!("{frames} frames is above the limit of {MAX_FRAMES}"), "lower --fps or render a shorter range"));
+    }
     let workers = opts.workers.unwrap_or_else(|| auto_workers(frames));
-    Ok(RenderPlan { fps: opts.fps, first_frame, frames, size: opts.size, blur: opts.blur, workers })
+    Ok(RenderPlan { fps: opts.fps, first_frame, frames, size, blur: opts.blur, workers })
 }
 
 pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliError> {
@@ -258,5 +283,30 @@ mod tests {
         assert_eq!(size_for_aspect("9:16", (1920, 1080)).unwrap(), (1080, 1920));
         assert_eq!(size_for_aspect("1:1", (1920, 1080)).unwrap(), (1920, 1920));
         assert!(size_for_aspect("16-9", (1920, 1080)).is_err());
+    }
+
+    #[test]
+    fn size_is_capped_and_even() {
+        assert_eq!(parse_size("1921x1080").unwrap(), (1922, 1080));
+        assert_eq!(parse_size("3x3").unwrap(), (4, 4));
+        assert!(parse_size("8192x4320").is_ok());
+        assert!(parse_size("8193x100").is_err());
+        assert!(parse_size("8192x8192").is_err());
+        assert!(parse_size("4294967295x2").is_err());
+        assert!(parse_size("70000x70000").is_err());
+        assert!(size_for_aspect("1:1", (u32::MAX, 1080)).is_err());
+        assert_eq!(size_for_aspect("1:1", (1921, 1080)).unwrap(), (1922, 1922));
+    }
+
+    #[test]
+    fn plan_refuses_huge_sizes_rates_and_lengths() {
+        let page = PageSource::from_html(PAGE, Path::new("."));
+        assert_eq!(plan_for(&page, &RenderOpts { size: (1921, 1080), ..opts(1) }).unwrap().size, (1922, 1080));
+        assert!(plan_for(&page, &RenderOpts { size: (100_000, 100_000), ..opts(1) }).is_err());
+        assert!(plan_for(&page, &RenderOpts { fps: 10_000.0, ..opts(1) }).is_err());
+        assert!(plan_for(&page, &RenderOpts { fps: f64::NAN, ..opts(1) }).is_err());
+        assert!(plan_for(&page, &RenderOpts { duration: Some(1e9), ..opts(1) }).is_err());
+        assert!(plan_for(&page, &RenderOpts { duration: Some(f64::INFINITY), ..opts(1) }).is_err());
+        assert!(plan_for(&page, &RenderOpts { fps: 240.0, duration: Some(3600.0), ..opts(1) }).is_ok());
     }
 }

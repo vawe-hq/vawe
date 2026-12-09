@@ -39,7 +39,7 @@ fn script_sources(page: &PageSource) -> Vec<String> {
         }
         match doc.get_attribute(n, "src") {
             Some(src) if !src.contains("://") => {
-                if let Ok(text) = std::fs::read_to_string(page.base_dir.join(src.split(['?', '#']).next().unwrap_or(src))) {
+                if let Ok(text) = ve_dom::contain::resolve_contained(&page.base_dir, &page.base_dir, src).map_err(|_| ()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ())) {
                     out.push(text);
                 }
             }
