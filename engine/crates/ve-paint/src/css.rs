@@ -504,8 +504,8 @@ pub fn parse_stops(parts: &[&str], line_len: f32, current: Rgba, cx: &LenCtx) ->
     while i <= last {
         if raw[i].1.is_some() {
             let (a, b) = (raw[prev].1.unwrap(), raw[i].1.unwrap());
-            for k in prev + 1..i {
-                raw[k].1 = Some(a + (b - a) * (k - prev) as f32 / (i - prev) as f32);
+            for (k, stop) in raw.iter_mut().enumerate().take(i).skip(prev + 1) {
+                stop.1 = Some(a + (b - a) * (k - prev) as f32 / (i - prev) as f32);
             }
             prev = i;
         }

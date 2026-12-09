@@ -1,24 +1,58 @@
-//! CPU compositor on vello_cpu, for machines without a GPU. Same display list, same pixels as the GPU path for
-//! fills, strokes, gradients, shadows, layers, transforms, clips, blend modes and text. Css filters and inline svg
-//! are not drawn here.
+//! CPU compositor on vello_cpu, for machines without a GPU. Same display list, same picture as the GPU path: fills,
+//! strokes, gradients, outer and inset shadows, layers, transforms, clips, blend modes, text, inline svg, css filters
+//! (blur, drop-shadow) and motion-blur accumulation.
+//!
+//! The output is a pure function of the display list: vello_cpu runs at the scalar SIMD level (vector levels can round
+//! differently per machine) and without worker threads unless `with_threads` asks for them (rasterisation is per tile,
+//! so the thread count does not change a byte). A filter layer draws into its own canvas-sized surface; the surface is
+//! blurred in f32 on its alpha bounding box and drawn back as an image at a pixel-aligned origin.
 
+use crate::blur;
 use crate::{CompError, Compositor};
+use fearless_simd::Level;
 use std::collections::HashMap;
 use std::sync::Arc;
 use ve_encode::{Frame, PixelFormat};
-use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, LayerParams};
+use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use ve_style::Rgba;
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
-use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, Mix};
-use vello_cpu::{Glyph, Pixmap, RenderContext, Resources};
+use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
+use vello_cpu::{Glyph, Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
 
-pub struct CpuCompositor {
+struct Surface {
     ctx: RenderContext,
     pixmap: Pixmap,
-    resources: Resources,
+}
+
+enum Kind {
+    Neutral,
+    Layer,
+    Filter(LayerParams),
+}
+
+struct State {
+    tf: KAffine,
+    kind: Kind,
+}
+
+#[derive(Clone, Copy)]
+enum Op {
+    Blur { sigma: f32 },
+    DropShadow { dx: i32, dy: i32, sigma: f32, color: [f32; 4] },
+}
+
+pub struct CpuCompositor {
+    settings: RenderSettings,
     size: (u16, u16),
+    resources: Resources,
     fonts: HashMap<u64, FontData>,
-    layers: Vec<bool>,
+    svgs: HashMap<Arc<str>, Option<usvg::Tree>>,
+    surfaces: Vec<Surface>,
+    spare: Vec<Surface>,
+    frames: Vec<State>,
+    buf: Vec<f32>,
+    scratch: Vec<f32>,
+    shadow: Vec<f32>,
 }
 
 struct Bytes(Arc<Vec<u8>>);
@@ -59,141 +93,469 @@ fn blend(b: BlendMode) -> PBlend {
     PBlend::new(mix, if b == BlendMode::PlusLighter { Compose::PlusLighter } else { Compose::SrcOver })
 }
 
+fn set_brush(ctx: &mut RenderContext, brush: &Brush) {
+    ctx.reset_paint_transform();
+    let stops = |s: &[ve_paint::GradientStop]| -> Vec<(f32, Color)> { s.iter().map(|g| (g.offset, color(g.color))).collect() };
+    match brush {
+        Brush::Solid(c) => ctx.set_paint(color(*c)),
+        Brush::Linear { start, end, stops: s } => {
+            let g = Gradient::new_linear((start.0 as f64, start.1 as f64), (end.0 as f64, end.1 as f64))
+                .with_interpolation_alpha_space(InterpolationAlphaSpace::Premultiplied)
+                .with_stops(stops(s).as_slice());
+            ctx.set_paint(g);
+        }
+        Brush::Radial { center, radius, ratio, stops: s } => {
+            let (cx, cy) = (center.0 as f64, center.1 as f64);
+            let g = Gradient::new_radial((cx, cy), *radius)
+                .with_interpolation_alpha_space(InterpolationAlphaSpace::Premultiplied)
+                .with_stops(stops(s).as_slice());
+            ctx.set_paint(g);
+            ctx.set_paint_transform(KAffine::translate((cx, cy)) * KAffine::scale_non_uniform(1.0, *ratio as f64) * KAffine::translate((-cx, -cy)));
+        }
+    }
+}
+
+fn clip_path(clip: &Clip, canvas: Rect) -> BezPath {
+    match clip {
+        Clip::Rect { rect: r, radii } => rrect(rect(*r), *radii).to_path(0.1),
+        Clip::Path(d) => BezPath::from_svg(d).unwrap_or_else(|_| canvas.to_path(0.1)),
+    }
+}
+
+fn is_grouped(p: &LayerParams) -> bool {
+    p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate
+}
+
+fn push_group(ctx: &mut RenderContext, p: &LayerParams, tf: KAffine, canvas: Rect) {
+    ctx.set_transform(tf);
+    let clip = p.clip.as_ref().map(|c| clip_path(c, canvas));
+    let b = (p.blend != BlendMode::Normal).then(|| blend(p.blend));
+    let o = (p.opacity < 1.0).then_some(p.opacity);
+    ctx.push_layer(clip.as_ref(), b, o, None, None);
+}
+
+impl Surface {
+    fn new(w: u16, h: u16, settings: RenderSettings) -> Self {
+        Surface { ctx: RenderContext::new_with(w, h, settings), pixmap: Pixmap::new(w, h) }
+    }
+
+    fn rasterize(&mut self, resources: &mut Resources) {
+        self.ctx.flush();
+        self.ctx.render(&mut self.pixmap, resources);
+    }
+}
+
 impl CpuCompositor {
     pub fn new() -> Self {
-        CpuCompositor { ctx: RenderContext::new(1, 1), pixmap: Pixmap::new(1, 1), resources: Resources::new(), size: (1, 1), fonts: HashMap::new(), layers: Vec::new() }
+        CpuCompositor {
+            settings: RenderSettings { level: Level::fallback(), num_threads: 0 },
+            size: (0, 0),
+            resources: Resources::new(),
+            fonts: HashMap::new(),
+            svgs: HashMap::new(),
+            surfaces: Vec::new(),
+            spare: Vec::new(),
+            frames: Vec::new(),
+            buf: Vec::new(),
+            scratch: Vec::new(),
+            shadow: Vec::new(),
+        }
+    }
+
+    /// vello_cpu worker threads for rasterisation; the pixels do not depend on the count.
+    pub fn with_threads(mut self, threads: u16) -> Self {
+        self.settings.num_threads = threads;
+        self
+    }
+
+    /// Use the best vector level of this machine. Faster, but not guaranteed to match other machines byte for byte.
+    pub fn with_native_simd(mut self) -> Self {
+        self.settings.level = Level::try_detect().unwrap_or(Level::fallback());
+        self
     }
 
     pub fn insert_font(&mut self, blob_id: u64, data: Arc<Vec<u8>>, index: u32) {
         self.fonts.insert(blob_id, FontData::new(Blob::new(Arc::new(Bytes(data))), index));
     }
 
-    pub fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
-        let (w, h) = (list.width as u16, list.height as u16);
-        if self.size != (w, h) {
-            self.ctx = RenderContext::new(w, h);
-            self.pixmap = Pixmap::new(w, h);
-            self.size = (w, h);
+    fn canvas(&self) -> Rect {
+        Rect::new(0.0, 0.0, self.size.0 as f64, self.size.1 as f64)
+    }
+
+    fn tf(&self) -> KAffine {
+        self.frames.last().map_or(KAffine::IDENTITY, |f| f.tf)
+    }
+
+    fn cur(&mut self) -> &mut Surface {
+        self.surfaces.last_mut().expect("a surface is open while drawing")
+    }
+
+    fn new_surface(&mut self) {
+        let mut s = self.spare.pop().unwrap_or_else(|| Surface::new(self.size.0, self.size.1, self.settings));
+        s.ctx.reset();
+        self.surfaces.push(s);
+    }
+
+    /// Draws the list and returns the finished canvas surface; hand it back with `recycle`.
+    fn draw(&mut self, list: &DisplayList) -> Surface {
+        let size = (list.width as u16, list.height as u16);
+        if self.size != size {
+            self.spare.clear();
+            self.size = size;
         }
-        self.ctx.reset();
-        self.layers.clear();
-        self.ctx.set_transform(KAffine::IDENTITY);
-        self.ctx.set_paint(color(list.background));
-        self.ctx.fill_rect(&Rect::new(0.0, 0.0, w as f64, h as f64));
-        let mut stack: Vec<KAffine> = vec![KAffine::IDENTITY];
+        self.surfaces.clear();
+        self.frames.clear();
+        self.new_surface();
+        let canvas = self.canvas();
+        let ctx = &mut self.cur().ctx;
+        ctx.set_transform(KAffine::IDENTITY);
+        ctx.set_paint(color(list.background));
+        ctx.fill_rect(&canvas);
+        self.frames.push(State { tf: KAffine::IDENTITY, kind: Kind::Neutral });
         for item in &list.items {
-            self.item(item, &mut stack);
+            self.item(item);
         }
-        self.ctx.flush();
-        self.ctx.render(&mut self.pixmap, &mut self.resources);
+        while self.frames.len() > 1 {
+            self.pop();
+        }
+        let mut root = self.surfaces.pop().expect("root surface");
+        root.rasterize(&mut self.resources);
+        root
+    }
+
+    fn recycle(&mut self, s: Surface) {
+        self.spare.push(s);
+    }
+
+    pub fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
+        let root = self.draw(list);
         out.width = list.width;
         out.height = list.height;
         out.format = PixelFormat::Rgba8;
         out.data.resize(list.width as usize * list.height as usize * 4, 0);
-        for (dst, p) in out.data.chunks_exact_mut(4).zip(self.pixmap.data()) {
-            let a = p.a as u32;
-            let un = |c: u8| if a == 0 { 0 } else { ((c as u32 * 255 + a / 2) / a).min(255) as u8 };
-            dst.copy_from_slice(&[un(p.r), un(p.g), un(p.b), p.a]);
+        for (dst, p) in out.data.as_chunks_mut::<4>().0.iter_mut().zip(root.pixmap.data()) {
+            dst.copy_from_slice(&straight([p.r as u32, p.g as u32, p.b as u32, p.a as u32]));
+        }
+        self.recycle(root);
+        Ok(())
+    }
+
+    /// Motion blur: the mean of the subframes. The sum is in integers, so the order of the adds cannot matter.
+    pub fn render_blurred(&mut self, subframes: &[DisplayList], out: &mut Frame) -> Result<(), CompError> {
+        let Some(first) = subframes.first() else { return Err(CompError::Render("no subframes".into())) };
+        if subframes.len() == 1 {
+            return self.render_into(first, out);
+        }
+        let mut sum = vec![0u32; first.width as usize * first.height as usize * 4];
+        for list in subframes {
+            if (list.width, list.height) != (first.width, first.height) {
+                return Err(CompError::Render("subframes differ in size".into()));
+            }
+            let root = self.draw(list);
+            for (acc, v) in sum.iter_mut().zip(root.pixmap.data_as_u8_slice()) {
+                *acc += *v as u32;
+            }
+            self.recycle(root);
+        }
+        out.width = first.width;
+        out.height = first.height;
+        out.format = PixelFormat::Rgba8;
+        out.data.resize(sum.len(), 0);
+        let n = subframes.len() as u32;
+        for (dst, s) in out.data.as_chunks_mut::<4>().0.iter_mut().zip(sum.as_chunks::<4>().0) {
+            *dst = straight_mean(*s, n);
         }
         Ok(())
     }
 
-    fn set_brush(&mut self, brush: &Brush) {
-        match brush {
-            Brush::Solid(c) => self.ctx.set_paint(color(*c)),
-            Brush::Linear { start, end, stops } => {
-                let s: Vec<(f32, Color)> = stops.iter().map(|g| (g.offset, color(g.color))).collect();
-                let g = Gradient::new_linear((start.0 as f64, start.1 as f64), (end.0 as f64, end.1 as f64)).with_stops(s.as_slice());
-                self.ctx.set_paint(g);
-            }
-            Brush::Radial { center, radius, stops, .. } => {
-                let s: Vec<(f32, Color)> = stops.iter().map(|g| (g.offset, color(g.color))).collect();
-                let g = Gradient::new_radial((center.0 as f64, center.1 as f64), *radius).with_stops(s.as_slice());
-                self.ctx.set_paint(g);
-            }
-        }
-    }
-
-    fn path_of(clip: &Clip) -> BezPath {
-        match clip {
-            Clip::Rect { rect: r, radii } => rrect(rect(*r), *radii).to_path(0.1),
-            Clip::Path(d) => BezPath::from_svg(d).unwrap_or_default(),
-        }
-    }
-
-    fn item(&mut self, item: &DisplayItem, stack: &mut Vec<KAffine>) {
-        let tf = *stack.last().unwrap_or(&KAffine::IDENTITY);
-        self.ctx.set_transform(tf);
+    fn item(&mut self, item: &DisplayItem) {
+        let tf = self.tf();
         match item {
+            DisplayItem::PushLayer(p) => self.push(p),
+            DisplayItem::PopLayer => self.pop(),
+            DisplayItem::Text { run, brush, .. } => {
+                let Some(font) = self.fonts.get(&run.font.blob_id).cloned() else { return };
+                let s = self.surfaces.last_mut().expect("a surface is open while drawing");
+                s.ctx.set_transform(tf);
+                set_brush(&mut s.ctx, brush);
+                let glyphs: Vec<Glyph> = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y }).collect();
+                let _ = s.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).hint(false).fill_glyphs(glyphs.into_iter());
+            }
+            DisplayItem::Svg { rect: r, markup, .. } => {
+                if markup.is_empty() {
+                    return;
+                }
+                if self.svgs.len() > 256 {
+                    self.svgs.clear();
+                }
+                let tree = self.svgs.entry(markup.clone()).or_insert_with(|| usvg::Tree::from_str(markup, &usvg::Options::default()).ok());
+                let Some(tree) = tree.as_ref() else { return };
+                let s = self.surfaces.last_mut().expect("a surface is open while drawing");
+                let base = tf * KAffine::translate((r.x as f64, r.y as f64));
+                vello_svg::append_tree_with_transform(&mut Sink { ctx: &mut s.ctx }, tree, base);
+            }
             DisplayItem::FillRect { rect: r, radii, brush } => {
-                self.set_brush(brush);
-                self.ctx.fill_path(&rrect(rect(*r), *radii).to_path(0.1));
+                let ctx = &mut self.cur().ctx;
+                ctx.set_transform(tf);
+                set_brush(ctx, brush);
+                ctx.fill_path(&rrect(rect(*r), *radii).to_path(0.1));
             }
             DisplayItem::StrokeRect { rect: r, radii, width, brush } => {
-                self.set_brush(brush);
+                let ctx = &mut self.cur().ctx;
+                ctx.set_transform(tf);
+                set_brush(ctx, brush);
                 let half = (*width / 2.0) as f64;
                 let shrink = |v: f32| (v as f64 - half).max(0.0) as f32;
                 let rr = CornerRadii { top_left: shrink(radii.top_left), top_right: shrink(radii.top_right), bottom_right: shrink(radii.bottom_right), bottom_left: shrink(radii.bottom_left) };
-                self.ctx.set_stroke(Stroke::new(*width as f64));
-                self.ctx.stroke_path(&rrect(rect(*r).inflate(-half, -half), rr).to_path(0.1));
+                ctx.set_stroke(Stroke::new(*width as f64));
+                ctx.stroke_path(&rrect(rect(*r).inflate(-half, -half), rr).to_path(0.1));
             }
             DisplayItem::BoxShadow { rect: r, radii, dx, dy, blur, spread, color: c, inset } => {
-                let boxr = rect(*r);
-                let sigma = (*blur / 2.0).max(0.0);
-                let max_r = radii.top_left.max(radii.top_right).max(radii.bottom_right).max(radii.bottom_left);
-                self.ctx.set_paint(color(*c));
-                if *inset {
-                    return;
-                }
-                let sh = boxr.inflate(*spread as f64, *spread as f64) + vello_cpu::kurbo::Vec2::new(*dx as f64, *dy as f64);
-                let reach = 3.0 * sigma as f64 + 1.0;
-                let mut mask = sh.inflate(reach, reach).union(boxr).inflate(1.0, 1.0).to_path(0.1);
-                mask.extend(rrect(boxr, *radii).path_elements(0.1));
-                self.ctx.set_fill_rule(Fill::EvenOdd);
-                self.ctx.push_clip_layer(&mask);
-                self.ctx.set_fill_rule(Fill::NonZero);
-                if sigma < 0.01 {
-                    self.ctx.fill_path(&RoundedRect::from_rect(sh, (max_r + spread).max(0.0) as f64).to_path(0.1));
-                } else {
-                    self.ctx.fill_blurred_rounded_rect(&sh, (max_r + spread).max(0.0), sigma);
-                }
-                self.ctx.pop_layer();
+                let ctx = &mut self.cur().ctx;
+                ctx.set_transform(tf);
+                shadow(ctx, rect(*r), *radii, (*dx, *dy), *blur, *spread, *c, *inset);
             }
-            DisplayItem::Text { run, brush, .. } => {
-                let Some(font) = self.fonts.get(&run.font.blob_id).cloned() else { return };
-                self.set_brush(brush);
-                let glyphs: Vec<Glyph> = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y }).collect();
-                let _ = self.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).hint(false).fill_glyphs(glyphs.into_iter());
+        }
+    }
+
+    fn push(&mut self, p: &LayerParams) {
+        let tf = self.tf() * KAffine::new(p.transform.0);
+        if !p.filters.is_empty() {
+            self.new_surface();
+            self.frames.push(State { tf, kind: Kind::Filter(p.clone()) });
+            return;
+        }
+        if p.clip.is_none() && !is_grouped(p) {
+            self.frames.push(State { tf, kind: Kind::Neutral });
+            return;
+        }
+        let canvas = self.canvas();
+        push_group(&mut self.cur().ctx, p, tf, canvas);
+        self.frames.push(State { tf, kind: Kind::Layer });
+    }
+
+    fn pop(&mut self) {
+        if self.frames.len() <= 1 {
+            return;
+        }
+        let f = self.frames.pop().expect("checked above");
+        match f.kind {
+            Kind::Neutral => {}
+            Kind::Layer => self.cur().ctx.pop_layer(),
+            Kind::Filter(p) => self.finish_filter(f.tf, &p),
+        }
+    }
+
+    fn finish_filter(&mut self, tf: KAffine, p: &LayerParams) {
+        let mut s = self.surfaces.pop().expect("filter surface");
+        s.rasterize(&mut self.resources);
+        let [a, b, c, d, ..] = tf.as_coeffs();
+        let scale = (a * d - b * c).abs().sqrt();
+        let mut ops = Vec::new();
+        let (mut reach, mut shift) = (0u32, (0u32, 0u32));
+        for f in &p.filters {
+            match f {
+                Filter::Blur(r) => {
+                    let sigma = (*r as f64 * scale) as f32;
+                    reach += blur::reach(sigma);
+                    ops.push(Op::Blur { sigma });
+                }
+                Filter::DropShadow { dx, dy, blur: bl, color: col } => {
+                    let sigma = (*bl as f64 / 2.0 * scale) as f32;
+                    let (ox, oy) = (a * *dx as f64 + c * *dy as f64, b * *dx as f64 + d * *dy as f64);
+                    let (ix, iy) = (ox.round_ties_even() as i32, oy.round_ties_even() as i32);
+                    reach += blur::reach(sigma);
+                    shift = (shift.0.max(ix.unsigned_abs()), shift.1.max(iy.unsigned_abs()));
+                    ops.push(Op::DropShadow { dx: ix, dy: iy, sigma, color: [col.r as f32 / 255.0, col.g as f32 / 255.0, col.b as f32 / 255.0, col.a as f32 / 255.0] });
+                }
             }
-            DisplayItem::Svg { .. } => {}
-            DisplayItem::PushLayer(p) => self.push(p, stack),
-            DisplayItem::PopLayer => {
-                if stack.len() > 1 {
-                    stack.pop();
-                    if self.layers.pop().unwrap_or(false) {
-                        self.ctx.pop_layer();
+        }
+        if let Some((x0, y0, x1, y1)) = alpha_bounds(&s.pixmap) {
+            let (px, py) = ((reach + shift.0) as usize, (reach + shift.1) as usize);
+            let (cw, ch) = (self.size.0 as usize, self.size.1 as usize);
+            let (rx0, ry0) = (x0.saturating_sub(px), y0.saturating_sub(py));
+            let (rw, rh) = ((x1 + px).min(cw) - rx0, (y1 + py).min(ch) - ry0);
+            self.load_region(&s.pixmap, (rx0, ry0), (rw, rh));
+            for op in &ops {
+                self.apply(*op, rw, rh);
+            }
+            let image = self.store_region(rw, rh);
+            self.paint_image(image, (rx0, ry0), tf, p);
+        }
+        self.recycle(s);
+    }
+
+    fn load_region(&mut self, pm: &Pixmap, (x0, y0): (usize, usize), (w, h): (usize, usize)) {
+        self.buf.clear();
+        self.buf.reserve(w * h * 4);
+        let bytes = pm.data_as_u8_slice();
+        let stride = pm.width() as usize * 4;
+        for y in y0..y0 + h {
+            self.buf.extend(bytes[y * stride + x0 * 4..y * stride + (x0 + w) * 4].iter().map(|v| *v as f32 / 255.0));
+        }
+    }
+
+    fn apply(&mut self, op: Op, w: usize, h: usize) {
+        match op {
+            Op::Blur { sigma } => blur::gaussian(&mut self.buf, &mut self.scratch, w, h, sigma),
+            Op::DropShadow { dx, dy, sigma, color: col } => {
+                self.shadow.clone_from(&self.buf);
+                blur::gaussian(&mut self.shadow, &mut self.scratch, w, h, sigma);
+                for y in 0..h as i32 {
+                    for x in 0..w as i32 {
+                        let (sx, sy) = (x - dx, y - dy);
+                        let i = (y as usize * w + x as usize) * 4;
+                        let inside = sx >= 0 && sy >= 0 && sx < w as i32 && sy < h as i32;
+                        let sa = if inside { self.shadow[(sy as usize * w + sx as usize) * 4 + 3] * col[3] } else { 0.0 };
+                        let under = sa * (1.0 - self.buf[i + 3]);
+                        for (v, c) in self.buf[i..i + 3].iter_mut().zip(col) {
+                            *v += c * under;
+                        }
+                        self.buf[i + 3] += under;
                     }
                 }
             }
         }
     }
+
+    fn store_region(&self, w: usize, h: usize) -> Pixmap {
+        let mut pm = Pixmap::new(w as u16, h as u16);
+        for (dst, v) in pm.data_as_u8_slice_mut().iter_mut().zip(&self.buf) {
+            *dst = (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
+        }
+        pm
+    }
+
+    fn paint_image(&mut self, image: Pixmap, origin: (usize, usize), tf: KAffine, p: &LayerParams) {
+        let layered = is_grouped(p) || p.clip.is_some();
+        let canvas = self.canvas();
+        let ctx = &mut self.cur().ctx;
+        if layered {
+            push_group(ctx, p, tf, canvas);
+        }
+        let area = Rect::new(0.0, 0.0, image.width() as f64, image.height() as f64);
+        let sampler = ImageSampler { quality: ImageQuality::Low, ..Default::default() };
+        ctx.reset_paint_transform();
+        ctx.set_transform(KAffine::translate((origin.0 as f64, origin.1 as f64)));
+        ctx.set_paint(Image { image: ImageSource::Pixmap(Arc::new(image)), sampler });
+        ctx.fill_rect(&area);
+        if layered {
+            ctx.pop_layer();
+        }
+    }
 }
 
-impl CpuCompositor {
-    fn push(&mut self, p: &LayerParams, stack: &mut Vec<KAffine>) {
-        let tf = *stack.last().unwrap_or(&KAffine::IDENTITY) * KAffine::new(p.transform.0);
-        stack.push(tf);
-        let grouped = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate;
-        if p.clip.is_none() && !grouped {
-            self.layers.push(false);
-            return;
+/// Bounding box of the non-transparent pixels: `(x0, y0, x1, y1)`, end exclusive.
+fn alpha_bounds(pm: &Pixmap) -> Option<(usize, usize, usize, usize)> {
+    let w = pm.width() as usize;
+    let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+    for (i, p) in pm.data().iter().enumerate() {
+        if p.a != 0 {
+            let (x, y) = (i % w, i / w);
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x + 1);
+            y1 = y1.max(y + 1);
         }
-        self.ctx.set_transform(tf);
-        let clip = p.clip.as_ref().map(Self::path_of);
-        let b = (p.blend != BlendMode::Normal).then(|| blend(p.blend));
-        let o = (p.opacity < 1.0).then_some(p.opacity);
-        self.ctx.push_layer(clip.as_ref(), b, o, None, None);
-        self.layers.push(true);
+    }
+    (x1 > x0).then_some((x0, y0, x1, y1))
+}
+
+/// One premultiplied pixel to straight rgba8.
+fn straight(s: [u32; 4]) -> [u8; 4] {
+    straight_mean(s, 1)
+}
+
+/// The sum of `n` premultiplied pixels to the straight rgba8 pixel of their mean.
+fn straight_mean(s: [u32; 4], n: u32) -> [u8; 4] {
+    let a = s[3];
+    if a == 0 {
+        return [0; 4];
+    }
+    let un = |c: u32| ((c * 255 + a / 2) / a).min(255) as u8;
+    [un(s[0]), un(s[1]), un(s[2]), ((a + n / 2) / n) as u8]
+}
+
+#[allow(clippy::too_many_arguments)]
+fn shadow(ctx: &mut RenderContext, boxr: Rect, radii: CornerRadii, (dx, dy): (f32, f32), blur: f32, spread: f32, c: Rgba, inset: bool) {
+    let sigma = (blur / 2.0).max(0.0) as f64;
+    let sp = spread as f64;
+    let max_r = radii.top_left.max(radii.top_right).max(radii.bottom_right).max(radii.bottom_left) as f64;
+    let offset = vello_cpu::kurbo::Vec2::new(dx as f64, dy as f64);
+    ctx.reset_paint_transform();
+    ctx.set_paint(color(c));
+    if inset {
+        let shrunk = boxr.inflate(-sp, -sp) + offset;
+        let radius = (max_r - sp).max(0.0);
+        ctx.push_clip_layer(&rrect(boxr, radii).to_path(0.1));
+        if sigma < 0.01 {
+            let mut path = boxr.to_path(0.1);
+            path.extend(RoundedRect::from_rect(shrunk, radius).path_elements(0.1));
+            ctx.set_fill_rule(Fill::EvenOdd);
+            ctx.fill_path(&path);
+            ctx.set_fill_rule(Fill::NonZero);
+        } else {
+            ctx.fill_blurred_rounded_rect_in(&boxr.to_path(0.1), &shrunk, radius as f32, sigma as f32, true);
+        }
+        ctx.pop_layer();
+        return;
+    }
+    let sh = boxr.inflate(sp, sp) + offset;
+    let radius = (max_r + sp).max(0.0);
+    let reach = 3.0 * sigma + 1.0;
+    let mut mask = sh.inflate(reach, reach).union(boxr).inflate(1.0, 1.0).to_path(0.1);
+    mask.extend(rrect(boxr, radii).path_elements(0.1));
+    ctx.set_fill_rule(Fill::EvenOdd);
+    ctx.push_clip_layer(&mask);
+    ctx.set_fill_rule(Fill::NonZero);
+    if sigma < 0.01 {
+        ctx.fill_path(&RoundedRect::from_rect(sh, radius).to_path(0.1));
+    } else {
+        ctx.fill_blurred_rounded_rect(&sh, radius as f32, sigma as f32);
+    }
+    ctx.pop_layer();
+}
+
+struct Sink<'a> {
+    ctx: &'a mut RenderContext,
+}
+
+impl Sink<'_> {
+    fn paint(&mut self, brush: &vello_cpu::peniko::Brush, brush_transform: KAffine) {
+        match brush {
+            vello_cpu::peniko::Brush::Solid(c) => self.ctx.set_paint(*c),
+            vello_cpu::peniko::Brush::Gradient(g) => self.ctx.set_paint(g.clone()),
+            vello_cpu::peniko::Brush::Image(_) => self.ctx.set_paint(Color::TRANSPARENT),
+        }
+        self.ctx.set_paint_transform(brush_transform);
+    }
+}
+
+impl vello_svg::RenderSink for Sink<'_> {
+    fn push_layer(&mut self, b: impl Into<PBlend>, alpha: f32, transform: KAffine, shape: &impl Shape) {
+        self.ctx.set_transform(transform);
+        self.ctx.push_layer(Some(&shape.to_path(0.1)), Some(b.into()), Some(alpha), None, None);
+    }
+
+    fn pop_layer(&mut self) {
+        self.ctx.pop_layer();
+    }
+
+    fn fill(&mut self, fill: Fill, transform: KAffine, brush: &vello_cpu::peniko::Brush, brush_transform: KAffine, shape: &impl Shape) {
+        self.ctx.set_transform(transform);
+        self.paint(brush, brush_transform);
+        self.ctx.set_fill_rule(fill);
+        self.ctx.fill_path(&shape.to_path(0.1));
+        self.ctx.set_fill_rule(Fill::NonZero);
+        self.ctx.reset_paint_transform();
+    }
+
+    fn stroke(&mut self, stroke: &Stroke, transform: KAffine, brush: &vello_cpu::peniko::Brush, brush_transform: KAffine, shape: &impl Shape) {
+        self.ctx.set_transform(transform);
+        self.paint(brush, brush_transform);
+        self.ctx.set_stroke(stroke.clone());
+        self.ctx.stroke_path(&shape.to_path(0.1));
+        self.ctx.reset_paint_transform();
     }
 }
 

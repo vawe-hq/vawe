@@ -1,7 +1,7 @@
 //! GPU compositor: vello renders a `ScenePlan` into a texture, css filters run as compute passes on filter layers,
 //! and a resolve pass packs the result (or the running motion-blur sum) into a tight RGBA buffer that is read back once.
 
-use crate::{CompError, Compositor};
+use crate::{blur, CompError, Compositor};
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -39,6 +39,27 @@ const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const UNIFORM_STRIDE: u64 = 256;
 const MAX_STAGES: u64 = 256;
 
+enum Stage {
+    Blur(u8, u8, f32, u32),
+    Box { src: u8, dst: u8, dir: u32, left: u32, right: u32 },
+    Combine { src: u8, orig: u8, dst: u8, dx: f32, dy: f32, color: [f32; 4] },
+    Unpremul(u8),
+}
+
+/// A blur of `sigma` as stages from `cur` into `d`, using `t` as the other scratch texture. Small sigma is one pass of
+/// the direct kernel per axis, larger sigma is three box blurs per axis (the windows of `ve_comp::blur`).
+fn blur_stages(stages: &mut Vec<Stage>, cur: u8, t: u8, d: u8, sigma: f32) {
+    if sigma < blur::BOX_MIN_SIGMA {
+        stages.push(Stage::Blur(cur, t, sigma, 0));
+        stages.push(Stage::Blur(t, d, sigma, 1));
+        return;
+    }
+    let path = [(cur, t), (t, d), (d, t), (t, d), (d, t), (t, d)];
+    for (i, w) in blur::box_windows(sigma).iter().cycle().take(6).enumerate() {
+        stages.push(Stage::Box { src: path[i].0, dst: path[i].1, dir: (i / 3) as u32, left: w.left, right: w.right });
+    }
+}
+
 struct PassTextures {
     /// Three scratch textures and the final image texture (index 3).
     _tex: [Texture; 4],
@@ -49,6 +70,7 @@ struct PassTextures {
 struct Pipes {
     filter_layout: BindGroupLayout,
     blur: ComputePipeline,
+    box_blur: ComputePipeline,
     combine: ComputePipeline,
     unpremul: ComputePipeline,
     resolve_layout: BindGroupLayout,
@@ -213,24 +235,17 @@ impl GpuCompositor {
                 )
                 .map_err(|e| CompError::Render(e.to_string()))?;
         }
-        enum Stage {
-            Blur(u8, u8, f32, u32),
-            Combine { src: u8, orig: u8, dst: u8, dx: f32, dy: f32, color: [f32; 4] },
-            Unpremul(u8),
-        }
         let mut stages = Vec::new();
         let mut cur = 0u8;
         for op in &pass.ops {
             let (t, d) = ((cur + 1) % 3, (cur + 2) % 3);
             match *op {
                 FilterOp::Blur { sigma } => {
-                    stages.push(Stage::Blur(cur, t, sigma, 0));
-                    stages.push(Stage::Blur(t, d, sigma, 1));
+                    blur_stages(&mut stages, cur, t, d, sigma);
                     cur = d;
                 }
                 FilterOp::DropShadow { dx, dy, sigma, color } => {
-                    stages.push(Stage::Blur(cur, t, sigma, 0));
-                    stages.push(Stage::Blur(t, d, sigma, 1));
+                    blur_stages(&mut stages, cur, t, d, sigma);
                     stages.push(Stage::Combine { src: d, orig: cur, dst: t, dx, dy, color });
                     cur = t;
                 }
@@ -244,6 +259,7 @@ impl GpuCompositor {
         for (i, s) in stages.iter().enumerate() {
             let u = match s {
                 Stage::Blur(_, _, sigma, dir) => words(&[w, h, *dir, 0, f(*sigma), 0, 0, 0, 0, 0, 0, 0]),
+                Stage::Box { dir, left, right, .. } => words(&[w, h, *dir, 0, 0, f(*left as f32), f(*right as f32), 0, 0, 0, 0, 0]),
                 Stage::Combine { dx, dy, color, .. } => words(&[w, h, 0, 1, 0, f(*dx), f(*dy), 0, f(color[0]), f(color[1]), f(color[2]), f(color[3])]),
                 Stage::Unpremul(_) => words(&[w, h, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
             };
@@ -258,7 +274,7 @@ impl GpuCompositor {
         let mut groups_needed = Vec::new();
         for s in &stages {
             groups_needed.push(match s {
-                Stage::Blur(src, dst, ..) => (*src, *src, *dst),
+                Stage::Blur(src, dst, ..) | Stage::Box { src, dst, .. } => (*src, *src, *dst),
                 Stage::Combine { src, orig, dst, .. } => (*src, *orig, *dst),
                 Stage::Unpremul(src) => (*src, *src, 3),
             });
@@ -287,12 +303,16 @@ impl GpuCompositor {
             for (i, s) in stages.iter().enumerate() {
                 let pipe = match s {
                     Stage::Blur(..) => &self.pipes.blur,
+                    Stage::Box { .. } => &self.pipes.box_blur,
                     Stage::Combine { .. } => &self.pipes.combine,
                     Stage::Unpremul(_) => &self.pipes.unpremul,
                 };
                 cp.set_pipeline(pipe);
                 cp.set_bind_group(0, &pt.groups[&groups_needed[i]], &[offsets[i]]);
-                cp.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1);
+                match s {
+                    Stage::Box { dir, .. } => cp.dispatch_workgroups(if *dir == 0 { h } else { w }.div_ceil(64), 1, 1),
+                    _ => cp.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1),
+                }
             }
         }
         self.queue.submit([enc.finish()]);
@@ -454,6 +474,7 @@ impl Pipes {
         };
         Pipes {
             blur: pipe(&filter_layout, &filter_mod, "blur"),
+            box_blur: pipe(&filter_layout, &filter_mod, "box_blur"),
             combine: pipe(&filter_layout, &filter_mod, "combine"),
             unpremul: pipe(&filter_layout, &filter_mod, "unpremul"),
             accumulate: pipe(&resolve_layout, &resolve_mod, "accumulate"),

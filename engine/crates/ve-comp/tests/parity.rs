@@ -1,0 +1,65 @@
+//! GPU against CPU on the same display lists: max channel difference and PSNR per case, printed with `--nocapture`.
+mod common;
+use common::*;
+use ve_comp::{CpuCompositor, GpuCompositor};
+use ve_encode::Frame;
+use ve_paint::*;
+use ve_style::Rgba;
+
+fn list(items: Vec<DisplayItem>) -> DisplayList {
+    DisplayList { width: 256, height: 256, background: WHITE, items }
+}
+
+/// Max channel difference and PSNR over all rgba channels.
+fn diff(a: &Frame, b: &Frame) -> (u8, f64) {
+    assert_eq!(a.data.len(), b.data.len());
+    let (mut max, mut sq, mut at) = (0u8, 0f64, 0usize);
+    for (i, (x, y)) in a.data.iter().zip(&b.data).enumerate() {
+        let d = x.abs_diff(*y);
+        if d > max {
+            (max, at) = (d, i / 4);
+        }
+        sq += (d as f64) * (d as f64);
+    }
+    if max > 10 {
+        let (x, y) = (at as u32 % a.width, at as u32 / a.width);
+        println!("  max diff at ({x}, {y}): gpu {:?} cpu {:?}", px(a, x, y), px(b, x, y));
+    }
+    let mse = sq / a.data.len() as f64;
+    (max, if mse == 0.0 { f64::INFINITY } else { 10.0 * (255.0f64 * 255.0 / mse).log10() })
+}
+
+#[test]
+fn gpu_and_cpu_agree() {
+    let mut g = match GpuCompositor::new() {
+        Ok(g) => g,
+        Err(e) => return eprintln!("skipped, no GPU: {e}"),
+    };
+    let mut c = CpuCompositor::new();
+    let font = font_bytes();
+    if let Some(f) = &font {
+        g.builder_mut().fonts.insert(7, f.clone(), 0);
+        c.insert_font(7, f.clone(), 0);
+    }
+    let mut cases: Vec<(String, DisplayList)> = parity_cases().into_iter().map(|(n, i)| (n.to_string(), list(i))).collect();
+    if let Some(f) = &font {
+        let run = glyph_run(f, "Hello, vawe", 20.0, 130.0, 44.0, 7);
+        cases.push(("text".into(), list(vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }])));
+    }
+    cases.push(("bench scene 1080p".into(), bench_scene(0.0, true, font.as_deref().map(|v| v.as_slice()))));
+    let (mut gf, mut cf) = (Frame::solid(1, 1, [0; 4]), Frame::solid(1, 1, [0; 4]));
+    println!("{:<28} {:>8} {:>10}", "case", "max diff", "PSNR dB");
+    for (name, l) in &cases {
+        g.render_into(l, &mut gf).unwrap();
+        c.render_into(l, &mut cf).unwrap();
+        let (max, psnr) = diff(&gf, &cf);
+        println!("{name:<28} {max:>8} {psnr:>10.2}");
+        assert!(psnr > 28.0, "{name}: PSNR {psnr:.2} dB, max diff {max}");
+    }
+    let frames: Vec<DisplayList> = (0..4).map(|i| list(vec![DisplayItem::FillRect { rect: rect(i as f32 * 16.0, 100.0, 64.0, 20.0), radii: CornerRadii::default(), brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }])).collect();
+    g.render_blurred(&frames, &mut gf).unwrap();
+    c.render_blurred(&frames, &mut cf).unwrap();
+    let (max, psnr) = diff(&gf, &cf);
+    println!("{:<28} {max:>8} {psnr:>10.2}", "motion blur 4 subframes");
+    assert!(max <= 2, "motion blur max diff {max}");
+}

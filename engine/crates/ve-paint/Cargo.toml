@@ -13,7 +13,7 @@ ve-dom.workspace = true
 ve-style.workspace = true
 ve-layout.workspace = true
 vello = { workspace = true, optional = true }
-vello_svg = { workspace = true, optional = true }
+vello_svg = { workspace = true, optional = true, features = ["vello"] }
 usvg = { workspace = true, optional = true }
 kurbo = { workspace = true, optional = true }
 peniko = { workspace = true, optional = true }
