@@ -2,6 +2,7 @@
 //! the boxes from ve-layout, the display list from ve-paint and the pixels from the GPU (or the CPU when there is no adapter).
 
 mod host;
+mod video;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -79,6 +80,7 @@ pub struct PageRenderer {
     backend: Backend,
     registered: HashSet<u64>,
     rasters: HashMap<u32, (u64, Arc<RasterImage>)>,
+    videos: video::Videos,
     size: (u32, u32),
     out: Frame,
     pub missing_fonts: Vec<String>,
@@ -112,6 +114,7 @@ impl PageRenderer {
             backend: Backend::new()?,
             registered: HashSet::new(),
             rasters: HashMap::new(),
+            videos: video::Videos::default(),
             size,
             out: Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() },
             missing_fonts,
@@ -153,8 +156,10 @@ impl PageRenderer {
         self.js.seek(t_ms)?;
         let shared = self.shared.clone();
         let rasters = &mut self.rasters;
+        let videos = &mut self.videos;
         let made = self.js.with_state(|s| {
-            let images = canvas_images(s, rasters);
+            let mut images = canvas_images(s, rasters);
+            videos.images(s, &mut images);
             let samples = s.sample();
             if std::env::var("VE_DEBUG_S").is_ok() {
                 eprintln!("T={t_ms}");

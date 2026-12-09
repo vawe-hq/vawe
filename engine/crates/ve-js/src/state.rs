@@ -8,6 +8,8 @@ use std::path::PathBuf;
 use ve_anim::{AnimatedValue, AnimationTimeline, SampleContext, specs_from_longhands};
 use ve_dom::{Document, NodeId};
 
+use crate::video::VideoInfo;
+
 #[derive(Clone, Debug)]
 pub struct PageEnv {
     /// Folder of the page file: relative urls resolve here.
@@ -38,6 +40,9 @@ pub struct PageState {
     /// The 2d canvases a script drew on, by the node id of their `<canvas>`.
     pub canvases: BTreeMap<u32, ve_canvas::Canvas>,
     pub images: HashMap<String, Option<Arc<ve_canvas::Bitmap>>>,
+    /// The `currentTime` a script last set on each `<video>`, by node id, in seconds.
+    pub video_times: BTreeMap<u32, f64>,
+    video_probes: HashMap<PathBuf, Result<Arc<VideoInfo>, String>>,
     css_synced: Option<u64>,
     css_nodes: BTreeSet<NodeId>,
     sample_cache: Option<SampleCache>,
@@ -71,10 +76,23 @@ impl PageState {
             eval_result: None,
             canvases: BTreeMap::new(),
             images: HashMap::new(),
+            video_times: BTreeMap::new(),
+            video_probes: HashMap::new(),
             css_synced: None,
             css_nodes: BTreeSet::new(),
             sample_cache: None,
         }
+    }
+
+    /// The file a `<video src>` names.
+    pub fn video_path(&self, url: &str) -> PathBuf {
+        crate::ops::resolve_path(&self.env.base_dir, &self.env.root_dir, url)
+    }
+
+    /// The probe of a video file, run once per file.
+    pub fn video_info(&mut self, url: &str) -> Result<Arc<VideoInfo>, String> {
+        let path = self.video_path(url);
+        self.video_probes.entry(path.clone()).or_insert_with(|| crate::video::probe(&path).map(Arc::new).map_err(|e| format!("{}: {e}", path.display()))).clone()
     }
 
     /// Starts, retimes and cancels the CSS animations the style sheets and inline styles ask for.

@@ -30,14 +30,14 @@ Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` 
 
 | crate | owns | public interface |
 |---|---|---|
-| ve-dom | html5ever parse into an arena | `NodeId(u32)`, `Document` (`parse`, `node`, `children`, `parent`, `get_attribute`, `set_attribute`, `get_element_by_id`, `create_element`, `append_child`, `remove_child`, `text_content`, `set_text_content`, `set_inner_html`, `meta_content`, `descendants`, `version()`), `api::{SUPPORTED_DOM_APIS, UNSUPPORTED_DOM_APIS}` |
+| ve-dom | html5ever parse into an arena | `NodeId(u32)`, `Document` (`parse`, `node`, `children`, `parent`, `get_attribute`, `set_attribute`, `get_element_by_id`, `create_element`, `append_child`, `remove_child`, `text_content`, `set_text_content`, `set_inner_html`, `meta_content`, `descendants`, `version()`), `api::{SUPPORTED_DOM_APIS, UNSUPPORTED_DOM_APIS}`, `intrinsic_size` / `set_intrinsic_size` (natural size of a `<video>`, read by layout) |
 | ve-style | lightningcss parse, selectors match, cascade | `Property` (enum of the MVP subset), `classify_property` (`Supported`, `Custom`, `Unsupported`), `Value`, `ComputedStyle` (`get`, `custom`, `unsupported`), `StyleMap`, `StyleEngine::{new, set_viewport, resolve, resolve_subtree, font_faces}`, `inline::{set_property, remove_property, get_property, set_css_text}` (the `el.style` hooks), `SelectorList`, `query_selector_all`, `scan_property_names` |
 | ve-anim | WAAPI and CSS keyframes timing | `AnimationTimeline` (`seek(ms)`, `add`, `register_css_keyframes`, `start_css_animation`, `animations_of(node)`, `sample() -> Vec<AnimatedValue>`), `Timing::progress_at`, `Easing`, `Keyframe`, `interpolate` |
 | ve-layout | Taffy and Parley | `LayoutEngine::layout(doc, styles, fonts, viewport) -> LayoutTree` (impl `TaffyLayout`), `LayoutTree::{bounding_rect, font_bytes}`, `Rect`, `GlyphRun`, `FontRegistry`, `load_font_registry(faces, base_dir)` |
 | ve-paint | display list, svg | `DisplayList`, `DisplayItem`, `Brush`, `LayerParams`, `build_display_list`; feature `vello`: `scene::build_scene -> vello::Scene` |
 | ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
 | ve-canvas | canvas 2d on tiny-skia: pixels, state, paths, gradients, text outlines, filters | `Canvas::{new, reset, exec (one json command), get_image_data, put_image_data, pixmap, version}`, `Env` (`image`, `TextShaper::shape`), `FontSpec`, `ShapedText`, `parse_font`, `decode_image` |
-| ve-js | deno_core isolate and ops | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
+| ve-js | deno_core isolate and ops | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline, video_times }`, `video::{probe, VideoInfo}` (ffprobe), `js/bootstrap.js` |
 | ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
 | ve-cli | binary `vawe-engine` | `render`, `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
 
@@ -108,6 +108,16 @@ Docs used:
 - https://docs.rs/html5ever/0.40.1/html5ever/ and https://docs.rs/markup5ever_rcdom/0.40.1/
 - https://docs.rs/deno_core/0.414.0/deno_core/ (`extension!`, `op2`, `JsRuntime`)
 - Wiring model: https://github.com/DioxusLabs/blitz (html5ever DOM, style, Taffy, Parley, Vello).
+
+## Video
+
+`<video>` is a replaced box that paints as `DisplayItem::Image`. The seek decides the frame: the page contract (`page-seek.js`) sets `currentTime` from `data-at`, `data-trim`, `data-trim-end` and `data-rate`, and a script may set it too. `currentTime` is clamped to the duration; `play`, `pause`, `loop`, `playbackRate` and `muted` change nothing. The setter fires `seeking` and a later `seeked`; `requestVideoFrameCallback` calls back once.
+
+- `ve-js::video::probe` runs ffprobe once per file: size (times the sample aspect ratio), duration and every frame time.
+- `ve-render/src/video.rs` keeps one ffmpeg process per element, decoding in order to rgba. The frame shown is the last one at or before the time. A window of 4 frames serves the travel probe and motion-blur subframes. A jump back or more than 120 frames ahead restarts ffmpeg at that frame (`-ss` is exact), so any worker count gives the same pixels.
+- Colour follows Chrome, measured against `vawe frame`: the matrix comes from the frame height (601 below 720, 709 from 720) and the stream tag is ignored; `yuvj` streams are read as limited range.
+- Layout: width and height attributes, then css, then the stream size; one side set keeps the stream ratio. `ve-paint/src/fit.rs` applies `object-fit` and `object-position`, clipping to the content box.
+- Fails upfront (`ve_dom::diag`): unreadable file, alpha channel, `controls`. Not drawn: `poster` (the frame is always drawn), a video as a canvas `drawImage` source.
 
 ## CPU path (no GPU)
 

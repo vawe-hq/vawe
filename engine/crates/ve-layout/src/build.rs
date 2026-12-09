@@ -173,6 +173,27 @@ fn is_replaced(doc: &Document, n: NodeId) -> bool {
     doc.tag(n).is_some_and(|t| REPLACED.contains(&t))
 }
 
+/// A video box with no size of its own takes the stream size. With one side set (by css or attribute), the other side is left
+/// unset and `video_ratio` lets Taffy derive it from the stream's aspect ratio.
+fn video_size(cs: &ComputedStyle, attrs: (Option<f32>, Option<f32>), natural: (f32, f32)) -> Size<Option<f32>> {
+    let width_set = attrs.0.is_some() || cs.length(Property::Width).is_some();
+    let height_set = attrs.1.is_some() || cs.length(Property::Height).is_some();
+    match (width_set, height_set) {
+        (false, false) => Size { width: Some(natural.0), height: Some(natural.1) },
+        _ => Size { width: attrs.0, height: attrs.1 },
+    }
+}
+
+pub(crate) fn video_ratio(doc: &Document, node: NodeId, style: &mut taffy::Style) {
+    if doc.tag(node) == Some("video")
+        && style.aspect_ratio.is_none()
+        && let Some((iw, ih)) = doc.intrinsic_size(node)
+        && ih > 0.0
+    {
+        style.aspect_ratio = Some(iw / ih);
+    }
+}
+
 fn collapse_ws(s: &str, keep_newlines: bool) -> String {
     let mut out = String::with_capacity(s.len());
     let mut pending_space = false;
@@ -242,7 +263,8 @@ impl<'a> Builder<'a> {
         let replaced = is_replaced(self.doc, node);
         if replaced {
             let size = self.replaced_size(node, cs);
-            let style = taffy_style(cs, Inner::Block, Some(size));
+            let mut style = taffy_style(cs, Inner::Block, Some(size));
+            video_ratio(self.doc, node, &mut style);
             let t = keep(&mut self.errors, self.taffy.new_leaf(style), "replaced box")?;
             let kind = if self.doc.tag(node) == Some("svg") { BoxKind::Svg } else { BoxKind::Replaced };
             return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false }));
@@ -280,8 +302,12 @@ impl<'a> Builder<'a> {
             }
         }
         let tag = self.doc.tag(node).unwrap_or("");
+        if tag == "video"
+            && let Some((iw, ih)) = self.doc.intrinsic_size(node)
+        {
+            return video_size(cs, (w, h), (iw, ih));
+        }
         let fallback = if tag == "img" { (0.0, 0.0) } else { (300.0, 150.0) };
-        let _ = cs;
         Size { width: Some(w.unwrap_or(fallback.0)), height: Some(h.unwrap_or(fallback.1)) }
     }
 
@@ -468,7 +494,8 @@ impl<'a> Builder<'a> {
                     _ => Inner::Block,
                 };
                 let replaced = matches!(self.built[i].kind, BoxKind::Replaced | BoxKind::Svg).then(|| self.replaced_size(node, cs));
-                let style = taffy_style_in(cs, inner, replaced, Some(basis));
+                let mut style = taffy_style_in(cs, inner, replaced, Some(basis));
+                video_ratio(self.doc, node, &mut style);
                 let tn = self.built[i].t;
                 if self.taffy.style(tn).is_ok_and(|old| *old != style) {
                     let r = self.taffy.set_style(tn, style);

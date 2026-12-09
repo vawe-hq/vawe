@@ -11,6 +11,7 @@ mod loader;
 mod ops;
 mod selector;
 mod state;
+pub mod video;
 
 pub use host::{BasicHost, FontFaceDecl, PageHost, Rect};
 pub use selector::{SelectorList, query_all};

@@ -379,7 +379,18 @@ impl<'a> Builder<'a> {
             let (bd, pd) = (lb.border, lb.padding);
             let content = Rect { x: rect.x + bd.left + pd.left, y: rect.y + bd.top + pd.top, w: rect.w - bd.left - bd.right - pd.left - pd.right, h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom };
             if content.w > 0.0 && content.h > 0.0 {
-                self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
+                let fit = s.keyword(Property::ObjectFit).unwrap_or("fill");
+                let dest = crate::fit::fitted_rect(content, (image.width as f32, image.height as f32), fit, s.raw(Property::ObjectPosition));
+                let spills = dest != content;
+                if spills || radii != CornerRadii::default() {
+                    let inner = (bd.left.max(bd.right).max(bd.top).max(bd.bottom)).max(0.0);
+                    let radii = CornerRadii { top_left: (radii.top_left - inner).max(0.0), top_right: (radii.top_right - inner).max(0.0), bottom_right: (radii.bottom_right - inner).max(0.0), bottom_left: (radii.bottom_left - inner).max(0.0) };
+                    self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: content, radii }), ..LayerParams::default() }));
+                    self.items.push(DisplayItem::Image { node, rect: dest, image: image.clone() });
+                    self.items.push(DisplayItem::PopLayer);
+                } else {
+                    self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
+                }
             }
         }
     }

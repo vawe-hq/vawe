@@ -57,6 +57,8 @@ pub struct Node {
 pub struct Document {
     nodes: Vec<Node>,
     version: u64,
+    /// Natural size of replaced elements the renderer measured (a `<video>` stream), by node index.
+    intrinsic: std::collections::BTreeMap<u32, (f32, f32)>,
 }
 
 impl Default for Document {
@@ -67,7 +69,7 @@ impl Default for Document {
 
 impl Document {
     pub fn empty() -> Self {
-        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![] }], version: 0 }
+        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![] }], version: 0, intrinsic: Default::default() }
     }
 
     pub fn parse(html: &str) -> Document {
@@ -86,6 +88,17 @@ impl Document {
 
     pub fn version(&self) -> u64 {
         self.version
+    }
+
+    pub fn intrinsic_size(&self, id: NodeId) -> Option<(f32, f32)> {
+        self.intrinsic.get(&id.0).copied()
+    }
+
+    /// Bumps the version when the size is new, so the layout of the old size is not reused.
+    pub fn set_intrinsic_size(&mut self, id: NodeId, size: (f32, f32)) {
+        if self.intrinsic.insert(id.0, size) != Some(size) {
+            self.version += 1;
+        }
     }
 
     pub fn len(&self) -> usize {
