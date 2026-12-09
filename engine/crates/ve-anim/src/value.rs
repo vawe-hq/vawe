@@ -317,6 +317,28 @@ mod tests {
         assert_eq!(at("transform", "translate(0, 0)", "translate(100%, 50px)", 0.5), "translate(50%, 25px)");
     }
 
+    fn matrix3d_numbers(css: &str) -> Vec<f64> {
+        assert!(css.starts_with("matrix3d("), "{css}");
+        css.trim_start_matches("matrix3d(").trim_end_matches(')').split(", ").map(|n| n.parse().unwrap()).collect()
+    }
+
+    #[test]
+    fn transform_lists_with_3d_functions_blend_as_a_3d_matrix() {
+        let (s, c) = (std::f64::consts::FRAC_PI_4.sin() * 1.5, std::f64::consts::FRAC_PI_4.cos() * 1.5);
+        let mid = matrix3d_numbers(&at("transform", "translate(0, 0) rotateY(0deg)", "rotateY(90deg) scale(2)", 0.5));
+        let (z, w) = (s / 1.5, c / 1.5);
+        let want = [c, 0.0, -s, 0.0, 0.0, 1.5, 0.0, 0.0, z, 0.0, w, 0.0, 0.0, 0.0, 0.0, 1.0];
+        for (got, want) in mid.iter().zip(want) {
+            assert!((got - want).abs() < 1e-3, "{mid:?}");
+        }
+        let from = "perspective(900px) translate(-110px, 60px) scale(2.2) rotateX(10deg) rotateY(14deg) rotateZ(-9deg)";
+        let to = "translate(40px, 20px) scale(1.5) rotateZ(-5deg)";
+        let start = matrix3d_numbers(&at("transform", from, to, 0.0));
+        let end = matrix3d_numbers(&at("transform", from, to, 1.0));
+        assert!((start[0] - 2.2 * 14f64.to_radians().cos() * (-9f64).to_radians().cos()).abs() < 1e-2, "{start:?}");
+        assert!(end[11].abs() < 1e-6 && (end[12] - 40.0).abs() < 1e-3 && (end[13] - 20.0).abs() < 1e-3, "{end:?}");
+    }
+
     #[test]
     fn transform_lists_of_other_shapes_blend_as_a_matrix() {
         let m = at("transform", "translateX(100px)", "rotate(90deg)", 0.5);
