@@ -57,6 +57,10 @@ Rules that keep four agents apart:
 - Because a frame is a pure function of `t`, a slice may start at any frame: the worker loads the page, seeks to its first `t`, and renders. Page scripts that accumulate state between seeks break this rule and are a contract failure (the Chrome pipeline has the same rule).
 - The GPU device is one per process; workers submit scenes to it through `Compositor`. M0 is single worker (`FrameRenderer`), the slice runner is the cli agent's job.
 
+## Canvas size
+
+A page lays out at the canvas of its `<meta name="aspect">` (1920x1080 for 16:9, the table of `core/layout/aspects.js`), whatever the frame size. `PageRenderer` scales the display list into the frame (`ve-render/src/design.rs`), as Chrome scales a capture, so a page in px looks the same at `--size 480x270`. The canvas is white under a transparent root, so frames are opaque.
+
 ## Determinism rules
 
 - Time is the seek, never the clock. `page-clock.js` runs first in every isolate: `Date`, `performance.now`, `requestAnimationFrame`, `setTimeout` and `setInterval` follow the film time; callbacks flush once per `set(t)`.
