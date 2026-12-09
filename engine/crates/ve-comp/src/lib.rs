@@ -6,6 +6,8 @@ pub mod warp;
 #[cfg(feature = "gpu")]
 pub mod gpu;
 #[cfg(feature = "gpu")]
+mod reuse;
+#[cfg(feature = "gpu")]
 pub use gpu::GpuCompositor;
 #[cfg(feature = "cpu")]
 pub mod cpu;
