@@ -9,7 +9,7 @@ mod registry;
 mod types;
 mod unsupported;
 
-pub use cascade::{StyleEngine, StyleMap};
+pub use cascade::{StyleEngine, StyleMap, parse_declaration};
 pub use length::{resolve_length, resolve_lp};
 pub use registry::{ComputedStyle, Consumer, INERT, Longhand};
 pub use types::*;

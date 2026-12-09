@@ -3,7 +3,36 @@
 use crate::easing::Easing;
 use crate::effect::KeyframeInput;
 use crate::timing::{Direction, FillMode, Timing};
-use crate::value::split_top;
+
+/// Splits on `sep` outside parentheses; runs of whitespace count once when `sep` is a space.
+pub(crate) fn split_top(text: &str, sep: char) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut cur = String::new();
+    for c in text.chars() {
+        match c {
+            '(' => {
+                depth += 1;
+                cur.push(c);
+            }
+            ')' => {
+                depth -= 1;
+                cur.push(c);
+            }
+            c if depth == 0 && (c == sep || (sep == ' ' && c.is_whitespace())) => {
+                if sep != ' ' || !cur.is_empty() {
+                    out.push(cur.trim().to_string());
+                }
+                cur.clear();
+            }
+            c => cur.push(c),
+        }
+    }
+    if sep != ' ' || !cur.trim().is_empty() {
+        out.push(cur.trim().to_string());
+    }
+    out
+}
 
 /// Splits a declaration block (`a: b; c: d !important`) into `(name, value, important)`.
 pub fn parse_declarations(text: &str) -> Vec<(String, String, bool)> {
@@ -113,11 +142,12 @@ fn is_iteration_count(low: &str) -> bool {
     low == "infinite" || (low.starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == '+') && low.parse::<f64>().is_ok_and(|n| n.is_finite() && n >= 0.0))
 }
 
-fn time_or_default(property: &str, raw: &str, default: f64) -> f64 {
-    parse_time_ms(raw).unwrap_or_else(|| {
+fn time_value(property: &str, raw: &str) -> Option<f64> {
+    let ms = parse_time_ms(raw);
+    if ms.is_none() {
         ve_dom::diag::unsupported(property, raw, "not a time such as 1s or 250ms");
-        default
-    })
+    }
+    ms
 }
 
 const LONGHANDS: [&str; 8] = [
@@ -169,9 +199,10 @@ fn cycle<'a>(list: &'a [String], i: usize, default: &'a str) -> &'a str {
     if list.is_empty() { default } else { &list[i % list.len()] }
 }
 
-/// Builds the animation list from longhand values (`None` for a property the element does not set).
+/// Builds the animation list from longhand values (`None` for a property the element does not set). An entry with a value
+/// that does not parse is recorded as unsupported and left out.
 pub fn specs_from_longhands(get: &dyn Fn(&str) -> Option<String>) -> Vec<CssAnimationSpec> {
-    let list = |name: &str| -> Vec<String> { get(name).map(|v| split_top(&v, ',')).unwrap_or_default() };
+    let list = |name: &str| -> Vec<String> { get(name).map_or_else(Vec::new, |v| split_top(&v, ',')) };
     let names = list("animation-name");
     let (durations, easings, delays, counts, directions, fills, states) = (
         list("animation-duration"),
@@ -188,45 +219,56 @@ pub fn specs_from_longhands(get: &dyn Fn(&str) -> Option<String>) -> Vec<CssAnim
         if name.is_empty() || name.eq_ignore_ascii_case("none") {
             continue;
         }
-        let duration = time_or_default("animation-duration", cycle(&durations, i, "0s").trim(), 0.0).max(0.0);
-        let delay = time_or_default("animation-delay", cycle(&delays, i, "0s").trim(), 0.0);
-        let count_text = cycle(&counts, i, "1").trim().to_ascii_lowercase();
-        let count = if count_text == "infinite" {
-            f64::INFINITY
-        } else if is_iteration_count(&count_text) {
-            count_text.parse::<f64>().unwrap_or(1.0)
-        } else {
-            ve_dom::diag::unsupported("animation-iteration-count", &count_text, "not infinite or a non-negative number");
-            1.0
-        };
-        let direction_text = cycle(&directions, i, "normal").trim().to_ascii_lowercase();
-        let direction = Direction::parse(&direction_text).unwrap_or_else(|| {
-            ve_dom::diag::unsupported("animation-direction", &direction_text, "not normal, reverse, alternate or alternate-reverse");
-            Direction::Normal
-        });
-        let fill_text = cycle(&fills, i, "none").trim().to_ascii_lowercase();
-        let fill = FillMode::parse(&fill_text).unwrap_or_else(|| {
-            ve_dom::diag::unsupported("animation-fill-mode", &fill_text, "not none, forwards, backwards or both");
-            FillMode::None
-        });
-        let easing_text = cycle(&easings, i, "ease").trim();
-        let easing = Easing::parse(easing_text).unwrap_or_else(|| {
-            ve_dom::diag::unsupported("animation-timing-function", easing_text, "not a known easing");
-            Easing::EASE
-        });
-        let state_text = cycle(&states, i, "running").trim().to_ascii_lowercase();
-        if !matches!(state_text.as_str(), "running" | "paused") {
-            ve_dom::diag::unsupported("animation-play-state", &state_text, "not running or paused");
+        if let Some(spec) = spec_at(name, i, [&durations, &easings, &delays, &counts, &directions, &fills, &states]) {
+            out.push(spec);
         }
-        let paused = state_text == "paused";
-        out.push(CssAnimationSpec {
-            name: name.to_string(),
-            timing: Timing { delay_ms: delay, duration_ms: duration, duration_auto: false, iterations: count, direction, fill, easing: Easing::Linear, ..Timing::default() },
-            easing,
-            paused,
-        });
     }
     out
+}
+
+fn spec_at(name: &str, i: usize, lists: [&Vec<String>; 7]) -> Option<CssAnimationSpec> {
+    let [durations, easings, delays, counts, directions, fills, states] = lists;
+    let duration = time_value("animation-duration", cycle(durations, i, "0s").trim()).map(|d| d.max(0.0));
+    let delay = time_value("animation-delay", cycle(delays, i, "0s").trim());
+    let count_text = cycle(counts, i, "1").trim().to_ascii_lowercase();
+    let count = if count_text == "infinite" {
+        Some(f64::INFINITY)
+    } else if is_iteration_count(&count_text) {
+        count_text.parse::<f64>().ok()
+    } else {
+        ve_dom::diag::unsupported("animation-iteration-count", &count_text, "not infinite or a non-negative number");
+        None
+    };
+    let direction_text = cycle(directions, i, "normal").trim().to_ascii_lowercase();
+    let direction = Direction::parse(&direction_text);
+    if direction.is_none() {
+        ve_dom::diag::unsupported("animation-direction", &direction_text, "not normal, reverse, alternate or alternate-reverse");
+    }
+    let fill_text = cycle(fills, i, "none").trim().to_ascii_lowercase();
+    let fill = FillMode::parse(&fill_text);
+    if fill.is_none() {
+        ve_dom::diag::unsupported("animation-fill-mode", &fill_text, "not none, forwards, backwards or both");
+    }
+    let easing_text = cycle(easings, i, "ease").trim();
+    let easing = Easing::parse(easing_text);
+    if easing.is_none() {
+        ve_dom::diag::unsupported("animation-timing-function", easing_text, "not a known easing");
+    }
+    let state_text = cycle(states, i, "running").trim().to_ascii_lowercase();
+    let paused = match state_text.as_str() {
+        "running" => Some(false),
+        "paused" => Some(true),
+        _ => {
+            ve_dom::diag::unsupported("animation-play-state", &state_text, "not running or paused");
+            None
+        }
+    };
+    Some(CssAnimationSpec {
+        name: name.to_string(),
+        timing: Timing { delay_ms: delay?, duration_ms: duration?, duration_auto: false, iterations: count?, direction: direction?, fill: fill?, easing: Easing::Linear, ..Timing::default() },
+        easing: easing?,
+        paused: paused?,
+    })
 }
 
 #[cfg(test)]
@@ -305,7 +347,7 @@ mod tests {
             _ => None,
         };
         let specs = specs_from_longhands(&get);
-        assert_eq!(specs.len(), 1);
+        assert!(specs.is_empty());
         let problems = ve_dom::diag::take_problems().join("\n");
         for want in ["calc(1s)", "nan", "sideways", "always", "wiggle"] {
             assert!(problems.contains(want), "{want} missing in {problems}");

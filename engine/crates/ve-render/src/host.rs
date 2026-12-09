@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ve_anim::{AnimatedValue, KeyframeInput};
+use ve_anim::{AnimValue, AnimatedValue, KeyframeInput};
 use ve_dom::{Document, NodeId};
 use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
 use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
@@ -87,7 +87,7 @@ impl Shared {
     }
 
     /// Hands an animated inherited value to the descendants that still inherit it (the animated node's own base value equals theirs).
-    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, node: NodeId, property: &str, text: &str) {
+    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, node: NodeId, property: &str, value: &AnimValue) {
         let Some(prop) = ve_style::Property::from_name(property) else { return };
         let from = base.get(node).and_then(|s| s.get(prop)).cloned();
         for d in doc.descendants(node) {
@@ -95,7 +95,7 @@ impl Shared {
                 continue;
             }
             if let Some(cs) = out.get_mut(d) {
-                self.style.override_property(cs, property, text);
+                self.style.override_typed(cs, value.property());
             }
         }
     }
@@ -109,15 +109,14 @@ impl Shared {
         if !samples.is_empty() {
             animated = (*base).clone();
             for s in samples {
-                let text = s.value.css();
                 if let Some(cs) = animated.get_mut(s.node) {
-                    self.style.override_property(cs, &s.property, &text);
+                    self.style.override_typed(cs, s.value.property());
                 }
                 if INHERITED.contains(&s.property.as_str()) {
-                    self.inherit_down(doc, &base, &mut animated, s.node, &s.property, &text);
+                    self.inherit_down(doc, &base, &mut animated, s.node, &s.property, &s.value);
                 }
                 if !paint_only(&s.property) {
-                    signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, text));
+                    signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, s.value.css()));
                 }
             }
             styles = &animated;

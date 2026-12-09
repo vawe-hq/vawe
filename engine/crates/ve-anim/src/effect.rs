@@ -2,9 +2,13 @@
 
 use crate::easing::Easing;
 use crate::timing::Timing;
-use crate::value::{AnimValue, camel_to_kebab, interpolate, parse_value, split_top};
+use crate::css::split_top;
+use crate::value::{AnimValue, camel_to_kebab, interpolate};
+use lightningcss::properties::{Property as P, PropertyId};
+use lightningcss::values::color::RGBA;
 use std::collections::BTreeSet;
 use ve_dom::NodeId;
+use ve_style::typed::{Longhand, parse_declaration};
 
 /// What the effect needs from the style system while it samples.
 pub trait SampleContext {
@@ -44,12 +48,18 @@ pub struct Keyframe {
     pub props: Vec<(String, String)>,
 }
 
+/// A keyframe value of one longhand. A value with `var()` is parsed per sample, and again only when its text changes.
+#[derive(Clone, Debug)]
+enum FrameValue {
+    Parsed(P<'static>),
+    Var { text: String, last: Option<(String, Option<P<'static>>)> },
+}
+
 #[derive(Clone, Debug)]
 struct TrackFrame {
     offset: f64,
-    text: String,
+    value: FrameValue,
     easing: Easing,
-    parsed: Option<AnimValue>,
 }
 
 #[derive(Clone, Debug)]
@@ -150,21 +160,23 @@ impl Effect {
 
     fn set_keyframes_normalized(&mut self, keyframes: Vec<Keyframe>) {
         let mut names: Vec<String> = Vec::new();
+        let mut per_keyframe: Vec<Vec<(String, FrameValue)>> = Vec::with_capacity(keyframes.len());
         for k in &keyframes {
-            for (p, _) in &k.props {
-                if !names.contains(p) && p != "offset" && p != "easing" && p != "composite" {
-                    names.push(p.clone());
+            let values = keyframe_values(&k.props);
+            for (name, _) in &values {
+                if !names.contains(name) {
+                    names.push(name.clone());
                 }
             }
+            per_keyframe.push(values);
         }
         self.tracks = names
             .into_iter()
             .map(|prop| {
                 let frames = keyframes
                     .iter()
-                    .filter_map(|k| {
-                        k.props.iter().rev().find(|(p, _)| *p == prop).map(|(_, v)| TrackFrame { offset: k.computed_offset, text: v.clone(), easing: k.easing.clone(), parsed: None })
-                    })
+                    .zip(&per_keyframe)
+                    .filter_map(|(k, values)| values.iter().find(|(p, _)| *p == prop).map(|(_, v)| TrackFrame { offset: k.computed_offset, value: v.clone(), easing: k.easing.clone() }))
                     .collect();
                 Track { prop, frames }
             })
@@ -185,51 +197,128 @@ impl Effect {
     pub fn sample(&mut self, progress: f64, ctx: &dyn SampleContext, out: &mut Vec<(String, AnimValue)>) {
         let target = self.target;
         let default_easing = self.default_easing.clone();
+        let current = || {
+            let text = ctx.underlying(target?, "color")?;
+            match parse_longhand("color", &text)? {
+                P::Color(c) => RGBA::try_from(&c).ok(),
+                _ => None,
+            }
+        };
         for track in &mut self.tracks {
             if track.frames.is_empty() {
                 continue;
             }
             let prop = track.prop.clone();
-            let resolve = |text: &str| -> String {
-                match target {
-                    Some(node) if text.contains("var(") => substitute_vars(text, &|name| ctx.custom_property(node, name)),
-                    _ => text.to_string(),
-                }
-            };
-            let value_of = |f: &mut TrackFrame| -> AnimValue {
-                if f.text.contains("var(") {
-                    return parse_value(&prop, &resolve(&f.text));
-                }
-                f.parsed.get_or_insert_with(|| parse_value(&prop, &f.text)).clone()
-            };
-            let mut pts: Vec<(f64, AnimValue, Easing)> = Vec::with_capacity(track.frames.len() + 2);
+            let mut pts: Vec<(f64, P<'static>, Easing)> = Vec::with_capacity(track.frames.len() + 2);
             let first_offset = track.frames[0].offset;
             let last_offset = track.frames[track.frames.len() - 1].offset;
-            let base = if first_offset > 0.0 || last_offset < 1.0 { target.and_then(|n| ctx.underlying(n, &prop)).map(|t| parse_value(&prop, &t)) } else { None };
+            let mut base = None;
+            if (first_offset > 0.0 || last_offset < 1.0)
+                && let Some(text) = target.and_then(|n| ctx.underlying(n, &prop))
+            {
+                let Some(parsed) = parse_longhand(&prop, &text) else { continue };
+                base = Some(parsed);
+            }
+            let mut complete = true;
             if first_offset > 0.0 {
-                let v = match &base {
-                    Some(b) => b.clone(),
-                    None => value_of(&mut track.frames[0]),
-                };
-                pts.push((0.0, v, default_easing.clone()));
+                match base.clone().or_else(|| frame_value(&mut track.frames[0], &prop, target, ctx)) {
+                    Some(v) => pts.push((0.0, v, default_easing.clone())),
+                    None => complete = false,
+                }
             }
             for f in track.frames.iter_mut() {
-                let v = value_of(f);
-                pts.push((f.offset, v, f.easing.clone()));
+                match frame_value(f, &prop, target, ctx) {
+                    Some(v) => pts.push((f.offset, v, f.easing.clone())),
+                    None => complete = false,
+                }
             }
-            if last_offset < 1.0 {
-                let v = match &base {
-                    Some(b) => b.clone(),
-                    None => pts.last().unwrap().1.clone(),
-                };
-                pts.push((1.0, v, Easing::Linear));
+            if last_offset < 1.0 && complete {
+                match base.or_else(|| pts.last().map(|p| p.1.clone())) {
+                    Some(v) => pts.push((1.0, v, Easing::Linear)),
+                    None => complete = false,
+                }
             }
-            out.push((prop.clone(), sample_points(&prop, &pts, progress)));
+            if complete {
+                out.push((prop, AnimValue::new(sample_points(&pts, progress, &current))));
+            }
         }
     }
 }
 
-fn sample_points(prop: &str, pts: &[(f64, AnimValue, Easing)], p: f64) -> AnimValue {
+/// The longhands one keyframe declares, shorthands expanded; a later declaration of a longhand replaces an earlier one.
+fn keyframe_values(props: &[(String, String)]) -> Vec<(String, FrameValue)> {
+    let mut out: Vec<(String, FrameValue)> = Vec::new();
+    let mut set = |name: String, value: FrameValue| match out.iter_mut().find(|(n, _)| *n == name) {
+        Some(slot) => slot.1 = value,
+        None => out.push((name, value)),
+    };
+    for (name, text) in props {
+        if name == "offset" || name == "easing" || name == "composite" {
+            continue;
+        }
+        if text.contains("var(") {
+            if PropertyId::from(name.as_str()).longhands().is_some() {
+                ve_dom::diag::unsupported(name, text, "var() inside a shorthand keyframe value");
+            } else if Longhand::from_name(name).is_none() {
+                ve_dom::diag::unsupported(name, text, "not an animatable property");
+            } else {
+                set(name.clone(), FrameValue::Var { text: text.clone(), last: None });
+            }
+            continue;
+        }
+        match parse_declaration(name, text) {
+            Ok(list) => {
+                for p in list {
+                    let key = p.property_id().name().to_string();
+                    if Longhand::from_name(&key).is_none() {
+                        ve_dom::diag::unsupported(&key, text, "not an animatable property");
+                    } else {
+                        set(key, FrameValue::Parsed(p));
+                    }
+                }
+            }
+            Err(reason) => ve_dom::diag::unsupported(name, text, &reason),
+        }
+    }
+    out
+}
+
+/// One declaration of a longhand as a typed property; the failure is recorded.
+fn parse_longhand(prop: &str, text: &str) -> Option<P<'static>> {
+    match parse_declaration(prop, text) {
+        Ok(mut list) if list.len() == 1 => list.pop(),
+        Ok(_) => {
+            ve_dom::diag::unsupported(prop, text, "not one longhand");
+            None
+        }
+        Err(reason) => {
+            ve_dom::diag::unsupported(prop, text, &reason);
+            None
+        }
+    }
+}
+
+fn frame_value(f: &mut TrackFrame, prop: &str, target: Option<NodeId>, ctx: &dyn SampleContext) -> Option<P<'static>> {
+    match &mut f.value {
+        FrameValue::Parsed(p) => Some(p.clone()),
+        FrameValue::Var { text, last } => {
+            let resolved = match target {
+                Some(node) => substitute_vars(text, &|name| ctx.custom_property(node, name)),
+                None => text.clone(),
+            };
+            if let Some((seen, value)) = last
+                && *seen == resolved
+            {
+                return value.clone();
+            }
+            let value = parse_longhand(prop, &resolved);
+            *last = Some((resolved, value.clone()));
+            value
+        }
+    }
+}
+
+fn sample_points(pts: &[(f64, P<'static>, Easing)], p: f64, current: &dyn Fn() -> Option<RGBA>) -> P<'static> {
     if pts.len() == 1 {
         return pts[0].1.clone();
     }
@@ -247,7 +336,7 @@ fn sample_points(prop: &str, pts: &[(f64, AnimValue, Easing)], p: f64) -> AnimVa
     }
     let local = (p - start.0) / span;
     let eased = start.2.apply(local);
-    interpolate(prop, &start.1, &stop.1, eased)
+    interpolate(&start.1, &stop.1, eased, current)
 }
 
 /// Replaces `var(--name[, fallback])` with the custom property value.
@@ -373,7 +462,7 @@ mod tests {
         let mut e = Effect::new(Some(NodeId(1)), &[kf(Some(0.0), &[("translate", "0 0")]), kf(Some(1.0), &[("translate", "calc(var(--vw) * 0.05) 0")])], Timing::default(), Easing::Linear).unwrap();
         let mut out = Vec::new();
         e.sample(0.5, &Vars, &mut out);
-        assert_eq!(out[0].1.css(), "48px 0px");
+        assert_eq!(out[0].1.css(), "48px");
     }
 
     #[test]
