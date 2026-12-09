@@ -28,7 +28,7 @@ html5ever = "=0.40.1"
 markup5ever_rcdom = "=0.40.1"
 selectors = "=0.43.0"
 cssparser = "=0.38.0"
-lightningcss = { version = "=1.0.0-alpha.72", default-features = false }
+lightningcss = { version = "=1.0.0-alpha.72", default-features = false, features = ["into_owned"] }
 taffy = "=0.16.1"
 parley = "=0.14.0"
 fontique = "=0.14.0"

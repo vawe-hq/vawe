@@ -11,3 +11,4 @@ selectors.workspace = true
 cssparser.workspace = true
 thiserror.workspace = true
 precomputed-hash = "=0.1.1"
+static-self = "0.1.2"

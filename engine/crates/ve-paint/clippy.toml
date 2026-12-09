@@ -1,0 +1,15 @@
+# The string-keyed style API is replaced by ve_style::typed. A consumer must not use it (see crates/ve-style/API.md).
+disallowed-methods = [
+  { path = "ve_style::ComputedStyle::get", reason = "use the typed getters of ve_style::typed::ComputedStyle" },
+  { path = "ve_style::ComputedStyle::raw", reason = "use the typed getters of ve_style::typed::ComputedStyle" },
+  { path = "ve_style::ComputedStyle::keyword", reason = "use the typed getters of ve_style::typed::ComputedStyle" },
+  { path = "ve_style::ComputedStyle::length", reason = "use the typed getters of ve_style::typed::ComputedStyle" },
+  { path = "ve_style::ComputedStyle::number", reason = "use the typed getters of ve_style::typed::ComputedStyle" },
+  { path = "ve_style::ComputedStyle::iter", reason = "use the typed getters of ve_style::typed::ComputedStyle" },
+  { path = "core::option::Option::unwrap_or_default", reason = "a CSS value that fails to map is Unsupported, never a default" },
+  { path = "core::result::Result::unwrap_or_default", reason = "a CSS value that fails to map is Unsupported, never a default" },
+]
+disallowed-types = [
+  { path = "ve_style::property::Property", reason = "the registry's Longhand is the only property kind a consumer may name" },
+  { path = "ve_style::Value", reason = "read typed getters, not Value" },
+]

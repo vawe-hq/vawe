@@ -1,0 +1,577 @@
+//! lightningcss typed longhand to a field of `ComputedStyle`. The only `_ =>` arm of this module is the fallback of
+//! `apply_css`, whose match is over lightningcss's property enum (hundreds of variants): it is the "not supported" path.
+#![deny(clippy::wildcard_enum_match_arm)]
+
+use lightningcss::printer::PrinterOptions;
+use lightningcss::properties::Property as P;
+use lightningcss::properties::effects::{Filter, FilterList};
+use lightningcss::properties::font::{FontFamily, FontSize, FontWeight, LineHeight as CssLineHeight};
+use lightningcss::properties::masking::ClipPath as CssClipPath;
+use lightningcss::properties::position::ZIndex;
+use lightningcss::properties::size::{MaxSize, Size as CssSize};
+use lightningcss::properties::svg::SVGPaint;
+use lightningcss::properties::transform::{Rotate, Scale, Transform, Translate};
+use lightningcss::values::angle::Angle;
+use lightningcss::values::color::CssColor;
+use lightningcss::values::length::LengthPercentageOrAuto as CssLpa;
+use lightningcss::values::percentage::NumberOrPercentage;
+use lightningcss::values::time::Time;
+use lightningcss::traits::ToCss;
+
+use super::length::{resolve_length, resolve_lp};
+use super::registry::ComputedStyle;
+use super::types::*;
+use crate::{LengthCtx, Rgba};
+
+type Res<T> = Result<T, String>;
+
+/// What the conversion needs besides the value: units, the parent's `color` (for `color: currentcolor`) and weight.
+pub(crate) struct Cx {
+    pub len: LengthCtx,
+    pub parent_color: Rgba,
+    pub parent_weight: f32,
+}
+
+/// A parsed declaration: lightningcss's typed longhand, or one of the few keywords lightningcss has no type for.
+#[derive(Clone, Debug)]
+pub(crate) enum Decl {
+    Css(P<'static>),
+    Isolation(Isolation),
+    ObjectFit(ObjectFit),
+    Numeric(NumericFeatures),
+    Inert,
+}
+
+fn text<T: ToCss>(v: &T) -> Res<String> {
+    v.to_css_string(PrinterOptions::default()).map_err(|e| e.to_string())
+}
+
+fn key<T: ToCss, E>(v: &T, from: fn(&str) -> Option<E>, what: &str) -> Res<E> {
+    let t = text(v)?;
+    from(&t).ok_or_else(|| format!("{what} `{t}` is not supported"))
+}
+
+fn color(c: &CssColor) -> Res<ColorValue> {
+    if matches!(c, CssColor::CurrentColor) {
+        return Ok(ColorValue::Current);
+    }
+    crate::value::to_rgba(c).map(ColorValue::Rgba).ok_or_else(|| format!("colour `{}` cannot be converted to sRGB", text(c).unwrap_or_default()))
+}
+
+fn lpa(v: &CssLpa, c: LengthCtx) -> Res<LengthPercentageAuto> {
+    match v {
+        CssLpa::Auto => Ok(LengthPercentageAuto::Auto),
+        CssLpa::LengthPercentage(lp) => Ok(LengthPercentageAuto::Lp(resolve_lp(lp, c)?)),
+    }
+}
+
+fn padding(v: &CssLpa, c: LengthCtx) -> Res<LengthPercentage> {
+    match lpa(v, c)? {
+        LengthPercentageAuto::Auto => Err("padding cannot be auto".into()),
+        LengthPercentageAuto::Lp(lp) => Ok(lp),
+    }
+}
+
+fn size(v: &CssSize, c: LengthCtx) -> Res<Size> {
+    Ok(match v {
+        CssSize::Auto => Size::Auto,
+        CssSize::LengthPercentage(lp) => Size::Lp(resolve_lp(lp, c)?),
+        CssSize::MinContent(_) => Size::MinContent,
+        CssSize::MaxContent(_) => Size::MaxContent,
+        CssSize::FitContent(_) => Size::FitContent,
+        CssSize::FitContentFunction(_) => return Err("fit-content(<length>) is not supported".into()),
+        CssSize::Stretch(_) => return Err("stretch is not supported".into()),
+        CssSize::Contain => return Err("contain is not supported".into()),
+    })
+}
+
+fn max_size(v: &MaxSize, c: LengthCtx) -> Res<Size> {
+    Ok(match v {
+        MaxSize::None => Size::None,
+        MaxSize::LengthPercentage(lp) => Size::Lp(resolve_lp(lp, c)?),
+        MaxSize::MinContent(_) => Size::MinContent,
+        MaxSize::MaxContent(_) => Size::MaxContent,
+        MaxSize::FitContent(_) => Size::FitContent,
+        MaxSize::FitContentFunction(_) => return Err("fit-content(<length>) is not supported".into()),
+        MaxSize::Stretch(_) => return Err("stretch is not supported".into()),
+        MaxSize::Contain => return Err("contain is not supported".into()),
+    })
+}
+
+fn border_width(v: &lightningcss::properties::border::BorderSideWidth, c: LengthCtx) -> Res<f32> {
+    use lightningcss::properties::border::BorderSideWidth as W;
+    match v {
+        W::Thin => Ok(1.0),
+        W::Medium => Ok(3.0),
+        W::Thick => Ok(5.0),
+        W::Length(l) => resolve_length(l, c),
+    }
+}
+
+fn radius(v: &lightningcss::values::size::Size2D<lightningcss::values::length::LengthPercentage>, c: LengthCtx) -> Res<CornerRadius> {
+    Ok(CornerRadius { x: resolve_lp(&v.0, c)?, y: resolve_lp(&v.1, c)? })
+}
+
+fn number_or_percent(v: &NumberOrPercentage) -> f32 {
+    match v {
+        NumberOrPercentage::Number(n) => *n,
+        NumberOrPercentage::Percentage(p) => p.0,
+    }
+}
+
+fn zero_z(z: &lightningcss::values::length::Length, c: LengthCtx) -> Res<()> {
+    if resolve_length(z, c)? == 0.0 { Ok(()) } else { Err("3D transforms are not supported".into()) }
+}
+
+fn angle(a: &Angle) -> f32 {
+    a.to_radians()
+}
+
+fn transform_ops(list: &[Transform], c: LengthCtx) -> Res<Vec<TransformOp>> {
+    let zero = LengthPercentage::ZERO;
+    let mut out = Vec::with_capacity(list.len());
+    for t in list {
+        out.push(match t {
+            Transform::Translate(x, y) => TransformOp::Translate { x: resolve_lp(x, c)?, y: resolve_lp(y, c)? },
+            Transform::TranslateX(x) => TransformOp::Translate { x: resolve_lp(x, c)?, y: zero },
+            Transform::TranslateY(y) => TransformOp::Translate { x: zero, y: resolve_lp(y, c)? },
+            Transform::TranslateZ(z) => {
+                zero_z(z, c)?;
+                continue;
+            }
+            Transform::Translate3d(x, y, z) => {
+                zero_z(z, c)?;
+                TransformOp::Translate { x: resolve_lp(x, c)?, y: resolve_lp(y, c)? }
+            }
+            Transform::Scale(x, y) => TransformOp::Scale { x: number_or_percent(x), y: number_or_percent(y) },
+            Transform::ScaleX(x) => TransformOp::Scale { x: number_or_percent(x), y: 1.0 },
+            Transform::ScaleY(y) => TransformOp::Scale { x: 1.0, y: number_or_percent(y) },
+            Transform::ScaleZ(_) => continue,
+            Transform::Scale3d(x, y, z) => {
+                if number_or_percent(z) != 1.0 {
+                    return Err("3D transforms are not supported".into());
+                }
+                TransformOp::Scale { x: number_or_percent(x), y: number_or_percent(y) }
+            }
+            Transform::Rotate(a) | Transform::RotateZ(a) => TransformOp::Rotate(angle(a)),
+            Transform::RotateX(_) | Transform::RotateY(_) | Transform::Rotate3d(..) => return Err("3D transforms are not supported".into()),
+            Transform::Skew(x, y) => TransformOp::Skew { x: angle(x), y: angle(y) },
+            Transform::SkewX(x) => TransformOp::Skew { x: angle(x), y: 0.0 },
+            Transform::SkewY(y) => TransformOp::Skew { x: 0.0, y: angle(y) },
+            Transform::Perspective(_) => return Err("perspective() is not supported".into()),
+            Transform::Matrix(m) => TransformOp::Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e, f: m.f },
+            Transform::Matrix3d(_) => return Err("matrix3d() is not supported".into()),
+        });
+    }
+    Ok(out)
+}
+
+fn origin_component<S: ToCss>(v: &lightningcss::values::position::PositionComponent<S>, c: LengthCtx) -> Res<LengthPercentage> {
+    use lightningcss::values::position::PositionComponent as C;
+    match v {
+        C::Center => Ok(LengthPercentage::percent(50.0)),
+        C::Length(lp) => resolve_lp(lp, c),
+        C::Side { side, offset } => {
+            let offset = match offset {
+                Some(o) => resolve_lp(o, c)?,
+                None => LengthPercentage::ZERO,
+            };
+            match text(side)?.as_str() {
+                "left" | "top" => Ok(offset),
+                "right" | "bottom" => Ok(LengthPercentage::percent(100.0).add(offset, -1.0)),
+                other => Err(format!("position keyword `{other}` is not supported")),
+            }
+        }
+    }
+}
+
+fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
+    let FilterList::Filters(items) = list else { return Ok(Vec::new()) };
+    let mut out = Vec::new();
+    for f in items {
+        out.push(match f {
+            Filter::Blur(l) => FilterOp::Blur(resolve_length(l, c)?),
+            Filter::DropShadow(d) => FilterOp::DropShadow { dx: resolve_length(&d.x_offset, c)?, dy: resolve_length(&d.y_offset, c)?, blur: resolve_length(&d.blur, c)?, color: color(&d.color)? },
+            Filter::Brightness(_) => return Err("filter brightness() is not supported".into()),
+            Filter::Contrast(_) => return Err("filter contrast() is not supported".into()),
+            Filter::Grayscale(_) => return Err("filter grayscale() is not supported".into()),
+            Filter::HueRotate(_) => return Err("filter hue-rotate() is not supported".into()),
+            Filter::Invert(_) => return Err("filter invert() is not supported".into()),
+            Filter::Opacity(_) => return Err("filter opacity() is not supported".into()),
+            Filter::Saturate(_) => return Err("filter saturate() is not supported".into()),
+            Filter::Sepia(_) => return Err("filter sepia() is not supported".into()),
+            Filter::Url(_) => return Err("filter url() is not supported".into()),
+        });
+    }
+    Ok(out)
+}
+
+fn paint(v: &SVGPaint<'static>) -> Res<Paint> {
+    Ok(match v {
+        SVGPaint::None => Paint::None,
+        SVGPaint::Color(c) => Paint::Color(color(c)?),
+        SVGPaint::Url { url, fallback } => {
+            if fallback.is_some() {
+                return Err("paint fallback is not supported".into());
+            }
+            Paint::Url(url.url.to_string())
+        }
+        SVGPaint::ContextFill | SVGPaint::ContextStroke => return Err("context-fill and context-stroke are not supported".into()),
+    })
+}
+
+fn font_size(v: &FontSize, c: LengthCtx) -> Res<f32> {
+    let parent = c.font_size;
+    match v {
+        FontSize::Length(lp) => {
+            let lp = resolve_lp(lp, c)?;
+            Ok(lp.px + lp.percent / 100.0 * parent)
+        }
+        FontSize::Absolute(a) => match text(a)?.as_str() {
+            "xx-small" => Ok(9.0),
+            "x-small" => Ok(10.0),
+            "small" => Ok(13.0),
+            "medium" => Ok(16.0),
+            "large" => Ok(18.0),
+            "x-large" => Ok(24.0),
+            "xx-large" => Ok(32.0),
+            other => Err(format!("font-size `{other}` is not supported")),
+        },
+        FontSize::Relative(r) => match text(r)?.as_str() {
+            "larger" => Ok(parent * 1.2),
+            "smaller" => Ok(parent / 1.2),
+            other => Err(format!("font-size `{other}` is not supported")),
+        },
+    }
+}
+
+fn font_weight(v: &FontWeight, parent: f32) -> Res<f32> {
+    use lightningcss::properties::font::AbsoluteFontWeight as A;
+    Ok(match v {
+        FontWeight::Absolute(A::Weight(n)) => *n,
+        FontWeight::Absolute(A::Normal) => 400.0,
+        FontWeight::Absolute(A::Bold) => 700.0,
+        FontWeight::Bolder => {
+            if parent < 350.0 {
+                400.0
+            } else if parent < 550.0 {
+                700.0
+            } else {
+                900.0
+            }
+        }
+        FontWeight::Lighter => {
+            if parent < 550.0 {
+                100.0
+            } else if parent < 750.0 {
+                400.0
+            } else {
+                700.0
+            }
+        }
+    })
+}
+
+fn family_names(v: &[FontFamily<'static>]) -> Res<Vec<String>> {
+    v.iter()
+        .map(|f| {
+            let t = match f {
+                FontFamily::Generic(g) => text(g)?,
+                FontFamily::FamilyName(n) => text(n)?,
+            };
+            Ok(t.trim_matches(['"', '\'']).to_string())
+        })
+        .collect()
+}
+
+fn time_ms(t: &Time) -> f32 {
+    t.to_ms()
+}
+
+fn require_initial<T: ToCss>(name: &str, items: &[T], initial: &str) -> Res<()> {
+    for i in items {
+        let t = text(i)?;
+        if t != initial {
+            return Err(format!("{name} `{t}` is not supported (only the initial value `{initial}`)"));
+        }
+    }
+    Ok(())
+}
+
+fn numeric_features(t: &str) -> Res<NumericFeatures> {
+    let mut f = NumericFeatures::default();
+    for w in t.split_whitespace() {
+        match w {
+            "normal" => {}
+            "tabular-nums" => f.tabular = true,
+            "proportional-nums" => f.proportional = true,
+            "lining-nums" => f.lining = true,
+            "oldstyle-nums" => f.oldstyle = true,
+            "slashed-zero" => f.slashed_zero = true,
+            other => return Err(format!("font-variant-numeric `{other}` is not supported")),
+        }
+    }
+    Ok(f)
+}
+
+/// Parses the keyword properties lightningcss has no type for. `None`: `name` is not one of them.
+pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
+    let v = value.trim().to_ascii_lowercase();
+    let keyword = |from: fn(&str) -> Option<Decl>| from(&v).ok_or_else(|| format!("{name} `{v}` is not supported"));
+    Some(match name {
+        "isolation" => keyword(|t| Isolation::from_css(t).map(Decl::Isolation)),
+        "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
+        "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
+        n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
+        _ => return None,
+    })
+}
+
+pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
+    match d {
+        Decl::Css(p) => apply_css(style, p, cx),
+        Decl::Isolation(v) => {
+            style.isolation = *v;
+            Ok(())
+        }
+        Decl::ObjectFit(v) => {
+            style.object_fit = *v;
+            Ok(())
+        }
+        Decl::Numeric(v) => {
+            style.font_variant_numeric = *v;
+            Ok(())
+        }
+        Decl::Inert => Ok(()),
+    }
+}
+
+#[allow(clippy::wildcard_enum_match_arm, reason = "the match is over lightningcss's property enum; the fallback arm is the Unsupported path")]
+fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
+    let c = cx.len;
+    match p {
+        P::Display(v) => s.display = key(v, Display::from_css, "display")?,
+        P::Position(v) => s.position = key(v, Position::from_css, "position")?,
+        P::BoxSizing(v, _) => s.box_sizing = key(v, BoxSizing::from_css, "box-sizing")?,
+        P::OverflowX(v) => s.overflow_x = key(v, Overflow::from_css, "overflow")?,
+        P::OverflowY(v) => s.overflow_y = key(v, Overflow::from_css, "overflow")?,
+        P::Top(v) => s.top = lpa(v, c)?,
+        P::Right(v) => s.right = lpa(v, c)?,
+        P::Bottom(v) => s.bottom = lpa(v, c)?,
+        P::Left(v) => s.left = lpa(v, c)?,
+        P::Width(v) => s.width = size(v, c)?,
+        P::Height(v) => s.height = size(v, c)?,
+        P::MinWidth(v) => s.min_width = size(v, c)?,
+        P::MinHeight(v) => s.min_height = size(v, c)?,
+        P::MaxWidth(v) => s.max_width = max_size(v, c)?,
+        P::MaxHeight(v) => s.max_height = max_size(v, c)?,
+        P::MarginTop(v) => s.margin_top = lpa(v, c)?,
+        P::MarginRight(v) => s.margin_right = lpa(v, c)?,
+        P::MarginBottom(v) => s.margin_bottom = lpa(v, c)?,
+        P::MarginLeft(v) => s.margin_left = lpa(v, c)?,
+        P::PaddingTop(v) => s.padding_top = padding(v, c)?,
+        P::PaddingRight(v) => s.padding_right = padding(v, c)?,
+        P::PaddingBottom(v) => s.padding_bottom = padding(v, c)?,
+        P::PaddingLeft(v) => s.padding_left = padding(v, c)?,
+        P::BorderTopWidth(v) => s.border_top_width = border_width(v, c)?,
+        P::BorderRightWidth(v) => s.border_right_width = border_width(v, c)?,
+        P::BorderBottomWidth(v) => s.border_bottom_width = border_width(v, c)?,
+        P::BorderLeftWidth(v) => s.border_left_width = border_width(v, c)?,
+        P::BorderTopStyle(v) => s.border_top_style = key(v, BorderStyle::from_css, "border-style")?,
+        P::BorderRightStyle(v) => s.border_right_style = key(v, BorderStyle::from_css, "border-style")?,
+        P::BorderBottomStyle(v) => s.border_bottom_style = key(v, BorderStyle::from_css, "border-style")?,
+        P::BorderLeftStyle(v) => s.border_left_style = key(v, BorderStyle::from_css, "border-style")?,
+        P::BorderTopColor(v) => s.border_top_color = color(v)?,
+        P::BorderRightColor(v) => s.border_right_color = color(v)?,
+        P::BorderBottomColor(v) => s.border_bottom_color = color(v)?,
+        P::BorderLeftColor(v) => s.border_left_color = color(v)?,
+        P::BorderTopLeftRadius(v, _) => s.border_top_left_radius = radius(v, c)?,
+        P::BorderTopRightRadius(v, _) => s.border_top_right_radius = radius(v, c)?,
+        P::BorderBottomRightRadius(v, _) => s.border_bottom_right_radius = radius(v, c)?,
+        P::BorderBottomLeftRadius(v, _) => s.border_bottom_left_radius = radius(v, c)?,
+        P::RowGap(v) => s.row_gap = gap(v, c)?,
+        P::ColumnGap(v) => s.column_gap = gap(v, c)?,
+        P::FlexDirection(v, _) => s.flex_direction = key(v, FlexDirection::from_css, "flex-direction")?,
+        P::FlexWrap(v, _) => s.flex_wrap = key(v, FlexWrap::from_css, "flex-wrap")?,
+        P::FlexGrow(v, _) => s.flex_grow = *v,
+        P::FlexShrink(v, _) => s.flex_shrink = *v,
+        P::FlexBasis(v, _) => {
+            s.flex_basis = match lpa(v, c)? {
+                LengthPercentageAuto::Auto => Size::Auto,
+                LengthPercentageAuto::Lp(lp) => Size::Lp(lp),
+            }
+        }
+        P::Order(v, _) => s.order = *v,
+        P::AlignItems(v, _) => s.align_items = key(v, Align::from_css, "align-items")?,
+        P::AlignSelf(v, _) => s.align_self = key(v, Align::from_css, "align-self")?,
+        P::AlignContent(v, _) => s.align_content = key(v, Align::from_css, "align-content")?,
+        P::JustifyItems(v) => s.justify_items = key(v, Align::from_css, "justify-items")?,
+        P::JustifySelf(v) => s.justify_self = key(v, Align::from_css, "justify-self")?,
+        P::JustifyContent(v, _) => s.justify_content = key(v, Align::from_css, "justify-content")?,
+        P::AspectRatio(v) => s.aspect_ratio = v.ratio.as_ref().map(|r| r.0 / r.1),
+        P::GridTemplateColumns(v) => s.grid_template_columns = text(v)?,
+        P::GridTemplateRows(v) => s.grid_template_rows = text(v)?,
+        P::GridAutoColumns(v) => s.grid_auto_columns = text(v)?,
+        P::GridAutoRows(v) => s.grid_auto_rows = text(v)?,
+        P::GridAutoFlow(v) => s.grid_auto_flow = key(v, GridAutoFlow::from_css, "grid-auto-flow")?,
+        P::GridRowStart(v) => s.grid_row_start = text(v)?,
+        P::GridRowEnd(v) => s.grid_row_end = text(v)?,
+        P::GridColumnStart(v) => s.grid_column_start = text(v)?,
+        P::GridColumnEnd(v) => s.grid_column_end = text(v)?,
+        P::FontFamily(v) => s.font_family = family_names(v)?,
+        P::FontSize(v) => s.font_size = font_size(v, c)?,
+        P::FontWeight(v) => s.font_weight = font_weight(v, cx.parent_weight)?,
+        P::FontStyle(v) => {
+            let t = text(v)?;
+            let word = t.split_whitespace().next().unwrap_or_default();
+            s.font_style = FontStyle::from_css(word).ok_or_else(|| format!("font-style `{t}` is not supported"))?;
+        }
+        P::LetterSpacing(v) => {
+            use lightningcss::properties::text::Spacing;
+            s.letter_spacing = match v {
+                Spacing::Normal => 0.0,
+                Spacing::Length(l) => resolve_length(l, c)?,
+            }
+        }
+        P::LineHeight(v) => {
+            s.line_height = match v {
+                CssLineHeight::Normal => LineHeight::Normal,
+                CssLineHeight::Number(n) => LineHeight::Number(*n),
+                CssLineHeight::Length(lp) => {
+                    let lp = resolve_lp(lp, c)?;
+                    LineHeight::Px(lp.px + lp.percent / 100.0 * c.font_size)
+                }
+            }
+        }
+        P::WhiteSpace(v) => s.white_space = key(v, WhiteSpace::from_css, "white-space")?,
+        P::TextAlign(v) => s.text_align = key(v, TextAlign::from_css, "text-align")?,
+        P::TextTransform(v) => s.text_transform = key(v, TextTransform::from_css, "text-transform")?,
+        P::WordBreak(v) => s.word_break = key(v, WordBreak::from_css, "word-break")?,
+        P::OverflowWrap(v) => s.overflow_wrap = key(v, OverflowWrap::from_css, "overflow-wrap")?,
+        P::Color(v) => {
+            s.color = match color(v)? {
+                ColorValue::Current => cx.parent_color,
+                ColorValue::Rgba(r) => r,
+            }
+        }
+        P::Opacity(v) => s.opacity = v.0.clamp(0.0, 1.0),
+        P::Transform(v, _) => s.transform = transform_ops(&v.0, c)?,
+        P::Translate(v) => {
+            s.translate = match v {
+                Translate::None => None,
+                Translate::XYZ { x, y, z } => {
+                    zero_z(z, c)?;
+                    Some((resolve_lp(x, c)?, resolve_lp(y, c)?))
+                }
+            }
+        }
+        P::Rotate(v) => {
+            s.rotate = match v {
+                Rotate::None => 0.0,
+                Rotate::XYZ { x, y, z, angle: a } => {
+                    if *x != 0.0 || *y != 0.0 || *z != 1.0 {
+                        return Err("rotate around an axis other than z is not supported".into());
+                    }
+                    angle(a)
+                }
+            }
+        }
+        P::Scale(v) => {
+            s.scale = match v {
+                Scale::None => (1.0, 1.0),
+                Scale::XYZ { x, y, z } => {
+                    if number_or_percent(z) != 1.0 {
+                        return Err("3D scale is not supported".into());
+                    }
+                    (number_or_percent(x), number_or_percent(y))
+                }
+            }
+        }
+        P::TransformOrigin(v, _) => s.transform_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)? },
+        P::Filter(v, _) => s.filter = filters(v, c)?,
+        P::BoxShadow(v, _) => {
+            let mut out = Vec::new();
+            for b in v {
+                out.push(Shadow { dx: resolve_length(&b.x_offset, c)?, dy: resolve_length(&b.y_offset, c)?, blur: resolve_length(&b.blur, c)?, spread: resolve_length(&b.spread, c)?, color: color(&b.color)?, inset: b.inset });
+            }
+            s.box_shadow = out;
+        }
+        P::ClipPath(v, _) => {
+            s.clip_path = match v {
+                CssClipPath::None => None,
+                CssClipPath::Url(_) => return Err("clip-path url() is not supported".into()),
+                CssClipPath::Shape { .. } | CssClipPath::Box(_) => Some(v.clone()),
+            }
+        }
+        P::MixBlendMode(v) => s.mix_blend_mode = key(v, BlendMode::from_css, "mix-blend-mode")?,
+        P::ZIndex(v) => {
+            s.z_index = match v {
+                ZIndex::Auto => None,
+                ZIndex::Integer(n) => Some(*n),
+            }
+        }
+        P::Visibility(v) => s.visibility = key(v, Visibility::from_css, "visibility")?,
+        P::BackgroundColor(v) => s.background_color = color(v)?,
+        P::BackgroundImage(v) => s.background_image = v.iter().cloned().collect(),
+        P::Fill(v) => s.fill = paint(v)?,
+        P::Stroke(v) => s.stroke = paint(v)?,
+        P::StrokeWidth(v) => {
+            let lp = resolve_lp(v, c)?;
+            if !lp.is_px_only() {
+                return Err("a percentage stroke-width is not supported".into());
+            }
+            s.stroke_width = lp.px;
+        }
+        P::StrokeLinecap(v) => s.stroke_linecap = key(v, StrokeLinecap::from_css, "stroke-linecap")?,
+        P::StrokeLinejoin(v) => s.stroke_linejoin = key(v, StrokeLinejoin::from_css, "stroke-linejoin")?,
+        P::AnimationName(v, _) => {
+            use lightningcss::properties::animation::AnimationName as N;
+            s.animation_name = v
+                .iter()
+                .map(|n| match n {
+                    N::None => Ok("none".to_string()),
+                    N::Ident(_) | N::String(_) => text(n).map(|t| t.trim_matches(['"', '\'']).to_string()),
+                })
+                .collect::<Res<_>>()?;
+        }
+        P::AnimationDuration(v, _) => s.animation_duration = v.iter().map(time_ms).collect(),
+        P::AnimationDelay(v, _) => s.animation_delay = v.iter().map(time_ms).collect(),
+        P::AnimationTimingFunction(v, _) => s.animation_timing_function = v.iter().cloned().collect(),
+        P::AnimationIterationCount(v, _) => {
+            use lightningcss::properties::animation::AnimationIterationCount as I;
+            s.animation_iteration_count = v
+                .iter()
+                .map(|i| match i {
+                    I::Number(n) => *n,
+                    I::Infinite => f32::INFINITY,
+                })
+                .collect();
+        }
+        P::AnimationDirection(v, _) => s.animation_direction = v.iter().map(|d| key(d, AnimationDirection::from_css, "animation-direction")).collect::<Res<_>>()?,
+        P::AnimationFillMode(v, _) => s.animation_fill_mode = v.iter().map(|d| key(d, AnimationFillMode::from_css, "animation-fill-mode")).collect::<Res<_>>()?,
+        P::AnimationPlayState(v, _) => s.animation_play_state = v.iter().map(|d| key(d, AnimationPlayState::from_css, "animation-play-state")).collect::<Res<_>>()?,
+        // Longhands of shorthands that the engine draws only at their initial value.
+        P::BackgroundPositionX(v) => require_initial("background-position-x", v, "0%")?,
+        P::BackgroundPositionY(v) => require_initial("background-position-y", v, "0%")?,
+        P::BackgroundSize(v) => require_initial("background-size", v, "auto")?,
+        P::BackgroundRepeat(v) => require_initial("background-repeat", v, "repeat")?,
+        P::BackgroundAttachment(v) => require_initial("background-attachment", v, "scroll")?,
+        P::BackgroundClip(v, _) => require_initial("background-clip", v, "border-box")?,
+        P::BackgroundOrigin(v) => require_initial("background-origin", v, "padding-box")?,
+        P::FontStretch(v) => require_initial("font-stretch", std::slice::from_ref(v), "normal")?,
+        P::FontVariantCaps(v) => require_initial("font-variant-caps", std::slice::from_ref(v), "normal")?,
+        P::AnimationComposition(v) => require_initial("animation-composition", v, "replace")?,
+        P::AnimationTimeline(v) => require_initial("animation-timeline", v, "auto")?,
+        P::VerticalAlign(v) => require_initial("vertical-align", std::slice::from_ref(v), "baseline")?,
+        other => return Err(format!("{} is not supported", other.property_id().name())),
+    }
+    Ok(())
+}
+
+fn gap(v: &lightningcss::properties::align::GapValue, c: LengthCtx) -> Res<LengthPercentage> {
+    use lightningcss::properties::align::GapValue as G;
+    match v {
+        G::Normal => Ok(LengthPercentage::ZERO),
+        G::LengthPercentage(lp) => resolve_lp(lp, c),
+    }
+}

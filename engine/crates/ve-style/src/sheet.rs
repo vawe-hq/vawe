@@ -54,6 +54,7 @@ pub struct FontFaceRule {
 
 #[derive(Clone, Debug, Default)]
 pub struct ParsedSheet {
+    pub warnings: Vec<String>,
     pub rules: Vec<Rule>,
     pub font_faces: Vec<FontFaceRule>,
 }
@@ -103,8 +104,12 @@ fn push_style(s: &StyleRule, out: &mut ParsedSheet) {
 
 pub fn parse_sheet(css: &str) -> ParsedSheet {
     let mut out = ParsedSheet::default();
-    if let Ok(sheet) = StyleSheet::parse(css, parse_opts()) {
-        collect(&sheet.rules.0, &mut out);
+    match StyleSheet::parse(css, parse_opts()) {
+        Ok(sheet) => {
+            out.warnings = sheet.warnings.iter().map(|w| w.to_string()).collect();
+            collect(&sheet.rules.0, &mut out);
+        }
+        Err(e) => out.warnings.push(e.to_string()),
     }
     out
 }
