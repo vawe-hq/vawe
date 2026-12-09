@@ -7,7 +7,7 @@ import { UsageError } from './parse.mjs';
 export const ENGINES = ['chrome', 'native', 'auto'];
 export const ENGINE_FLAG = {
   name: 'engine', type: 'string', default: 'chrome',
-  help: 'chrome, native (the vawe-engine binary: VAWE_ENGINE_BIN, else vawe-engine on PATH) or auto (native when `vawe-engine check` passes, else chrome with one line naming what native lacks). native and auto render in the foreground and write no sound',
+  help: 'chrome, native (the vawe-engine binary: VAWE_ENGINE_BIN, else vawe-engine on PATH) or auto (native when `vawe-engine check` passes, else chrome with one line naming what native lacks). native and auto render in the foreground; the <audio> tags of the page are mixed in as on chrome (a whole render only)',
 };
 
 export function parseEngine(raw) {
@@ -19,7 +19,7 @@ export function parseEngine(raw) {
 export const engineBin = (env = process.env) => env.VAWE_ENGINE_BIN || 'vawe-engine';
 
 /** What the native engine cannot do for this call, one phrase each. Pure. */
-export function nativeBlockers(v, { hasAudio }) {
+export function nativeBlockers(v) {
   const blockers = [];
   if (v.param?.length) blockers.push('--param');
   if (v.data) blockers.push('--data');
@@ -27,7 +27,6 @@ export function nativeBlockers(v, { hasAudio }) {
   if (v.master) blockers.push('--master');
   if (v.small) blockers.push('--small');
   if (v['lock-length']) blockers.push('--lock-length');
-  if (hasAudio) blockers.push('audio (the page has <audio> or <video>; --silent skips it on dev)');
   return blockers;
 }
 
@@ -81,13 +80,16 @@ export function nativeArgs(kind, v, page, name) {
   return ['render', page, ...mode, ...size, ...range, '--out', v.out || defaultOut(kind, name, v)];
 }
 
+/** Whether the Chrome pipeline would mix sound into this call: not a silent dev, a whole render, a page with <audio> or <video>. */
+export const wantsSound = (kind, v, page) => !(kind === 'dev' && v.silent) && v.from === undefined && v.to === undefined && pageHasMedia(page);
+
 /**
  * The step that renders. `chrome` is the Chrome step the verb would have run; with --engine chrome it is returned as is.
  * Otherwise the step is the dispatcher, which decides at run time and runs either renderer.
  */
 export function renderStep({ engine, chrome, kind, v, page, name }) {
   if (engine === 'chrome') return chrome;
-  const blockers = nativeBlockers(v, { hasAudio: !(kind === 'dev' && v.silent) && pageHasMedia(page) });
-  const plan = { mode: engine, blockers, page, chrome: { script: chrome.script, args: chrome.args }, native: nativeArgs(kind, v, page, name) };
+  const native = nativeArgs(kind, v, page, name);
+  const plan = { mode: engine, blockers: nativeBlockers(v), page, sound: wantsSound(kind, v, page), out: native.at(-1), chrome: { script: chrome.script, args: chrome.args }, native };
   return { label: chrome.label, script: 'harness/media/engine-render.mjs', args: [JSON.stringify(plan)] };
 }

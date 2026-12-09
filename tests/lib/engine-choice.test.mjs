@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { parseArgs, UsageError } from '../../harness/cli/parse.mjs';
-import { parseEngine, engineBin, nativeBlockers, unsupportedFeatures, decideEngine, nativeArgs, defaultOut, renderStep } from '../../harness/cli/engine.mjs';
+import { parseEngine, engineBin, nativeBlockers, unsupportedFeatures, decideEngine, nativeArgs, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
 
 const verb = (name) => VERBS.find((x) => x.name === name);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-engine-'));
@@ -50,10 +50,16 @@ test('native arguments for ship and the default output names follow the Chrome p
   assert.equal(nativeArgs('dev', { out: 'o.mp4' }, 'p.html', 'x').at(-1), 'o.mp4');
 });
 
-test('what native cannot do is named, and sound only counts when it would play', () => {
-  assert.deepEqual(nativeBlockers({ param: ['look=riso'], aspect: 'all' }, { hasAudio: false }), ['--param', '--aspect all']);
-  assert.equal(nativeBlockers({}, { hasAudio: false }).length, 0);
-  assert.match(nativeBlockers({}, { hasAudio: true })[0], /^audio/);
+test('what native cannot do is named, and sound is wanted only where chrome would mix it', () => {
+  assert.deepEqual(nativeBlockers({ param: ['look=riso'], aspect: 'all' }), ['--param', '--aspect all']);
+  assert.equal(nativeBlockers({}).length, 0);
+  const withAudio = path.join(dir, 'audio.html');
+  fs.writeFileSync(withAudio, '<meta name="duration" content="1"><audio src="x.wav"></audio>');
+  assert.equal(wantsSound('dev', {}, withAudio), true);
+  assert.equal(wantsSound('ship', { silent: true }, withAudio), true);
+  assert.equal(wantsSound('dev', { silent: true }, withAudio), false);
+  assert.equal(wantsSound('dev', { from: 1 }, withAudio), false);
+  assert.equal(wantsSound('dev', {}, page), false);
 });
 
 test('unsupportedFeatures reads the check output', () => {
@@ -99,4 +105,26 @@ test('the dispatcher passes the exit code of the engine through, and native refu
   const refused = runDispatcher({ ...plan, blockers: ['--param'] }, stub('exit 0'));
   assert.equal(refused.status, 2);
   assert.match(refused.stderr, /use --engine chrome/);
+});
+
+test('native and auto add the page sound to the silent mp4 the engine wrote', () => {
+  const film = path.join(dir, 'film');
+  fs.mkdirSync(film);
+  fs.writeFileSync(path.join(film, 'page.html'), '<meta name="duration" content="1"><section data-world="a"></section><audio src="tone.wav" data-at="0.2"></audio>');
+  const tone = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.5', path.join(film, 'tone.wav')]);
+  assert.equal(tone.status, 0);
+  const out = path.join(film, 'out.mp4');
+  const engine = stub(`[ "$1" = check ] && exit 0\nffmpeg -y -loglevel error -f lavfi -i color=c=black:s=64x64:r=30:d=1 -c:v libx264 -pix_fmt yuv420p "${out}"`);
+  const hasAudio = () => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', out], { encoding: 'utf8' }).stdout.trim();
+  for (const mode of ['native', 'auto']) {
+    fs.rmSync(out, { force: true });
+    const plan = { mode, blockers: [], page: path.join(film, 'page.html'), sound: true, out, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, native: ['render'] };
+    const r = runDispatcher(plan, engine);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(hasAudio(), 'aac');
+  }
+  fs.rmSync(out, { force: true });
+  const silent = runDispatcher({ mode: 'native', blockers: [], page: path.join(film, 'page.html'), sound: false, out, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, native: ['render'] }, engine);
+  assert.equal(silent.status, 0);
+  assert.equal(hasAudio(), '');
 });
