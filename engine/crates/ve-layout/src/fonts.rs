@@ -16,15 +16,18 @@ pub struct Bundled {
 // Chrome on macOS draws sans-serif, serif and monospace in Helvetica, Times and Menlo. Their hhea
 // ascent and descent are 1577/471, 1536/512 and 1901/483 per 2048 em, and Blink adds 15% of
 // ascent + descent to the ascent of Helvetica, Times and Courier (simple_font_data.cc).
-// Liberation Sans has the advance widths of Helvetica; Menlo is drawn from DejaVu Sans Mono.
+// Liberation Sans has the advance widths of Helvetica, STIX General those of Times; Menlo is drawn from DejaVu Sans Mono.
 const HELVETICA: (f32, f32) = ((1577.0 + 0.15 * 2048.0) / 2048.0, 471.0 / 2048.0);
 const TIMES: (f32, f32) = ((1536.0 + 0.15 * 2048.0) / 2048.0, 512.0 / 2048.0);
 const MENLO: (f32, f32) = (1901.0 / 2048.0, 483.0 / 2048.0);
 
-pub const BUNDLED: [Bundled; 5] = [
+pub const BUNDLED: [Bundled; 8] = [
     Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Regular.woff"), ascent: HELVETICA.0, descent: HELVETICA.1 },
     Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Bold.woff"), ascent: HELVETICA.0, descent: HELVETICA.1 },
-    Bundled { family: "VE Serif", data: include_bytes!("../fonts/Fraunces.woff2"), ascent: TIMES.0, descent: TIMES.1 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/STIXGeneral-Regular.woff"), ascent: TIMES.0, descent: TIMES.1 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/STIXGeneral-Bold.woff"), ascent: TIMES.0, descent: TIMES.1 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/STIXGeneral-Italic.woff"), ascent: TIMES.0, descent: TIMES.1 },
+    Bundled { family: "VE Serif", data: include_bytes!("../fonts/STIXGeneral-BoldItalic.woff"), ascent: TIMES.0, descent: TIMES.1 },
     Bundled { family: "VE Mono", data: include_bytes!("../fonts/DejaVuSansMono.woff"), ascent: MENLO.0, descent: MENLO.1 },
     Bundled { family: "VE Mono", data: include_bytes!("../fonts/DejaVuSansMono-Bold.woff"), ascent: MENLO.0, descent: MENLO.1 },
 ];

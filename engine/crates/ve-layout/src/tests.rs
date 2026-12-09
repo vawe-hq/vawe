@@ -465,3 +465,11 @@ fn smoothing_widens_a_stem_on_both_sides_and_raises_only_its_top() {
     assert!((skewed[2] - plain[2] - 0.25 * -plain[1]).abs() < 1e-3, "{skewed:?} {plain:?}");
     assert_eq!(crate::outline::smoothing_dilation(10.0), 0.057);
 }
+
+#[test]
+fn serif_text_is_as_wide_as_times() {
+    // Times Roman advances, per 2048 em, of "Hamb 0123" at 50px: 234.69px.
+    let (doc, tree) = lay("<style>body{margin:0} span{font:50px serif;display:inline-block}</style><span id=a>Hamb 0123</span>");
+    let w = rect(&doc, &tree, "a").w;
+    assert!((w - 234.69).abs() < 0.05, "{w}");
+}
