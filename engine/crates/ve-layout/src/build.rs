@@ -269,9 +269,10 @@ impl<'a> Builder<'a> {
         let css_w = cs.length(Property::Width).is_some();
         let css_h = cs.length(Property::Height).is_some();
         if w.is_none() && h.is_none() && !css_w && !css_h {
-            return (Size { width: Some(iw), height: Some(ih) }, ratio);
+            return (Size { width: Some(iw), height: Some(ih) }, None);
         }
-        (Size { width: w, height: h }, ratio)
+        let (has_w, has_h) = (w.is_some() || css_w, h.is_some() || css_h);
+        (Size { width: w, height: h }, ratio.filter(|_| has_w != has_h))
     }
 
     /// The children of `node` in flow order, looking through plain inline elements.

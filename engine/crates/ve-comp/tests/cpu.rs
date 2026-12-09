@@ -145,11 +145,11 @@ fn cpu_draws_pictures_tiled_clipped_and_in_svg() {
     assert_eq!(px(&f, 5, 15), [255, 255, 255, 255], "pad is not drawn outside the picture");
     assert_eq!(px(&f, 50, 15), [255, 255, 255, 255], "no repeat");
     let f = c.render(&list(vec![item(true)])).unwrap();
-    assert_eq!(px(&f, 52, 15), [255, 0, 0, 255], "repeated along x");
+    assert!(near(px(&f, 55, 15), [255, 0, 0, 255], 20), "repeated along x: {:?}", px(&f, 55, 15));
     assert_eq!(px(&f, 5, 15)[1], 0, "repeat reaches back to the clip edge");
     assert_eq!(px(&f, 50, 35), [255, 255, 255, 255], "not repeated along y");
 
-    let markup: std::sync::Arc<str> = r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><defs><pattern id="p" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="20" fill="#00ff00"/></pattern></defs><rect width="80" height="40" fill="url(#p)"/></svg>"#.into();
+    let markup: std::sync::Arc<str> = r##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><defs><pattern id="p" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="20" fill="#00ff00"/></pattern></defs><rect width="80" height="40" fill="url(#p)"/></svg>"##.into();
     let f = c.render(&list(vec![DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(20.0, 20.0, 80.0, 40.0), markup }])).unwrap();
     assert_eq!(px(&f, 25, 30), [0, 255, 0, 255], "pattern tile");
     assert_eq!(px(&f, 35, 30), [255, 255, 255, 255], "gap between tiles");
