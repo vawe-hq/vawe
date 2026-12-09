@@ -2,6 +2,7 @@
 //! ve-comp (or the `vello` feature's `scene` module) turns it into pixels.
 
 mod build;
+mod resample;
 pub mod css;
 pub mod image;
 #[cfg(feature = "vello")]

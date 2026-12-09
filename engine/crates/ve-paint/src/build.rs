@@ -398,7 +398,21 @@ impl<'a> Builder<'a> {
             let (bd, pd) = (lb.border, lb.padding);
             let content = Rect { x: rect.x + bd.left + pd.left, y: rect.y + bd.top + pd.top, w: rect.w - bd.left - bd.right - pd.left - pd.right, h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom };
             if content.w > 0.0 && content.h > 0.0 {
-                self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
+                let cx = self.cx(id, content.w);
+                let pos = text_of(s, Property::ObjectPosition).map_or(Position::CENTER, |t| geo::parse_position(&t, &cx, Position::CENTER));
+                let dest = snap(geo::object_rect(geo::parse_fit(s.keyword(Property::ObjectFit)), content, (image.width as f32, image.height as f32), pos));
+                let content = snap(content);
+                let image = &crate::resample::resized(image, dest.w as u32, dest.h as u32);
+                let spills = dest != content;
+                if spills || radii != CornerRadii::default() {
+                    let inner = (bd.left.max(bd.right).max(bd.top).max(bd.bottom)).max(0.0);
+                    let radii = CornerRadii { top_left: (radii.top_left - inner).max(0.0), top_right: (radii.top_right - inner).max(0.0), bottom_right: (radii.bottom_right - inner).max(0.0), bottom_left: (radii.bottom_left - inner).max(0.0) };
+                    self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: content, radii }), ..LayerParams::default() }));
+                    self.items.push(DisplayItem::Image { node, rect: dest, image: image.clone() });
+                    self.items.push(DisplayItem::PopLayer);
+                } else {
+                    self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
+                }
             }
         }
     }
@@ -822,6 +836,13 @@ mod tests {
         assert_eq!(list.background, Rgba::new(16, 32, 48, 255));
         assert!(list.items.is_empty());
     }
+}
+
+/// Chrome draws a replaced element's pixels on whole device pixels. The CPU compositor also gives different bytes for the same
+/// scaled picture at a fractional offset depending on what it drew before, so a pixel grid keeps frames deterministic.
+fn snap(r: Rect) -> Rect {
+    let (x0, y0, x1, y1) = (r.x.round(), r.y.round(), (r.x + r.w).round(), (r.y + r.h).round());
+    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
 
 /// `translate`, `rotate`, `scale` and `transform` as one function list, in the order CSS applies them.

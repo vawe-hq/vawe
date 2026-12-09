@@ -4,6 +4,7 @@
 mod computed;
 mod design;
 mod host;
+mod video;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -104,6 +105,7 @@ pub struct PageRenderer {
     backend: Backend,
     registered: HashSet<u64>,
     rasters: HashMap<u32, (u64, Arc<RasterImage>)>,
+    videos: video::Videos,
     size: (u32, u32),
     design: Design,
     out: Frame,
@@ -149,6 +151,7 @@ impl PageRenderer {
             backend: Backend::new()?,
             registered: HashSet::new(),
             rasters: HashMap::new(),
+            videos: video::Videos::default(),
             size,
             design,
             out: Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() },
@@ -200,8 +203,10 @@ impl PageRenderer {
         self.js.seek(t_ms)?;
         let shared = self.shared.clone();
         let rasters = &mut self.rasters;
+        let videos = &mut self.videos;
         let made = self.js.with_state(|s| {
-            let images = canvas_images(s, rasters);
+            let mut images = canvas_images(s, rasters);
+            videos.images(s, &mut images);
             let samples = s.sample();
             shared.borrow_mut().list(&s.document, &samples, &images)
         });

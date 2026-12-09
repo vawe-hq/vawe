@@ -445,10 +445,49 @@
     load() {}
     canPlayType() { return ''; }
   }
+  // A video is never played: its time is whatever script last set, and the renderer draws the frame at that time.
   class HTMLVideoElement extends HTMLMediaElement {
-    get videoWidth() { return 0; }
-    get videoHeight() { return 0; }
-    requestVideoFrameCallback() { return 0; }
+    get currentSrc() { return this._probe().ok ? this.src : ''; }
+    get videoWidth() { return this._probe().info[0] ?? 0; }
+    get videoHeight() { return this._probe().info[1] ?? 0; }
+    get duration() { return this._probe().info[2] ?? NaN; }
+    get readyState() { return this._probe().ok ? 4 : 0; }
+    get networkState() { return this._probe().ok ? 1 : (this.src ? 3 : 0); }
+    get error() { const p = this._probe(); return !p.ok && this.src ? { code: 4, message: 'MEDIA_ELEMENT_ERROR: Format error' } : null; }
+    get seeking() { return !!this._seeking; }
+    get playbackRate() { return this._rate ?? 1; }
+    set playbackRate(v) { Object.defineProperty(this, '_rate', { value: Number(v), configurable: true, writable: true }); }
+    get currentTime() { return this._t || 0; }
+    set currentTime(v) {
+      v = Number(v);
+      if (!Number.isFinite(v)) throw new TypeError("Failed to set the 'currentTime' property on 'HTMLMediaElement': The provided double value is non-finite.");
+      const d = this.duration;
+      v = Math.max(0, Number.isFinite(d) ? Math.min(v, d) : v);
+      Object.defineProperty(this, '_t', { value: v, configurable: true, writable: true });
+      ops.op_ve_video_seek(this._id, v);
+      Object.defineProperty(this, '_seeking', { value: true, configurable: true, writable: true });
+      this.dispatchEvent(new Event('seeking'));
+      __ve.setTimeout(() => { this._seeking = false; this.dispatchEvent(new Event('seeked')); }, 0);
+    }
+    get src() { return this.getAttribute('src') ?? this.querySelector('source')?.getAttribute('src') ?? ''; }
+    set src(v) { this.setAttribute('src', v); }
+    load() {}
+    requestVideoFrameCallback(cb) {
+      const handle = (this._rvfc = (this._rvfc || 0) + 1);
+      __ve.setTimeout(() => cb(0, { presentationTime: 0, expectedDisplayTime: 0, width: this.videoWidth, height: this.videoHeight, mediaTime: this.currentTime, presentedFrames: 1 }), 0);
+      return handle;
+    }
+    cancelVideoFrameCallback() {}
+    _probe() {
+      const src = this.src;
+      let p = this._p;
+      if (!p || p.src !== src) {
+        const info = src && !src.startsWith('data:') ? ops.op_ve_video_info(src) : [];
+        p = { src, info, ok: info.length === 3 };
+        Object.defineProperty(this, '_p', { value: p, configurable: true, writable: true });
+      }
+      return p;
+    }
   }
   class HTMLAudioElement extends HTMLMediaElement {}
   class HTMLStyleElement extends HTMLElement { get sheet() { return null; } }

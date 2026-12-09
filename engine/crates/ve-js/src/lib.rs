@@ -11,6 +11,7 @@ mod loader;
 mod ops;
 mod selector;
 mod state;
+pub mod video;
 #[cfg(feature = "webgpu")]
 mod webgpu;
 
