@@ -18,6 +18,8 @@ pub struct PageSource {
     pub html: String,
     pub doc: Document,
     pub styles: StyleSources,
+    /// The query string the page reads as `location.search`, with its `?`, or empty.
+    pub search: String,
 }
 
 impl PageSource {
@@ -29,10 +31,15 @@ impl PageSource {
         Ok(page)
     }
 
+    pub fn with_search(mut self, search: &str) -> PageSource {
+        self.search = search.to_string();
+        self
+    }
+
     pub fn from_html(html: &str, base_dir: &Path) -> PageSource {
         let doc = Document::parse(html);
         let styles = collect_style_sources(&doc, base_dir);
-        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles }
+        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles, search: String::new() }
     }
 
     /// `<meta name="duration">` in seconds.
@@ -74,7 +81,7 @@ pub struct FrameRenderer {
 impl FrameRenderer {
     pub fn new(page: &PageSource, size: (u32, u32)) -> Result<FrameRenderer, CliError> {
         let path = if page.path.as_os_str().is_empty() { page.base_dir.join("page.html") } else { page.path.clone() };
-        let mut inner = PageRenderer::from_html(&page.html, &path, size)?;
+        let mut inner = PageRenderer::from_html_with_search(&page.html, &path, size, &page.search)?;
         inner.check_faithful()?;
         Ok(FrameRenderer { inner })
     }
@@ -126,6 +133,8 @@ pub struct RenderOpts {
     pub workers: Option<usize>,
     pub videotoolbox: bool,
     pub fake: bool,
+    pub search: String,
+    pub prores: bool,
 }
 
 pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliError> {
@@ -160,7 +169,7 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
 const MAX_FRAMES: u64 = 10_000_000;
 
 pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliError> {
-    let page = PageSource::load(path)?;
+    let page = PageSource::load(path)?.with_search(&opts.search);
     let plan = plan_for(&page, opts)?;
     if !opts.fake {
         let report = crate::check::check_source(&page);
@@ -176,16 +185,18 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
         quality: opts.quality,
         videotoolbox: opts.videotoolbox,
         audio: None,
+        prores: opts.prores.then(|| ve_encode::prores_path(out)),
         out: out.to_path_buf(),
     })?;
     let start = Instant::now();
     let size = plan.size;
     let fake = opts.fake;
+    let search = opts.search.clone();
     let factory = move || -> Result<Box<dyn Renderer>, CliError> {
         if fake {
             return Ok(Box::new(FakeRenderer::new(size)));
         }
-        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?, size)?))
+        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_search(&search), size)?))
     };
     let n = render_frames(&plan, &factory, &mut sink)?;
     let secs = start.elapsed().as_secs_f64();
@@ -250,7 +261,7 @@ mod tests {
     const PAGE: &str = "<meta name=duration content=0.5><style>body{background:#336699}</style><body>";
 
     fn opts(workers: usize) -> RenderOpts {
-        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false }
+        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false }
     }
 
     #[test]
@@ -312,6 +323,17 @@ mod tests {
         let err = r.frame_at(0.0).unwrap_err();
         assert_eq!(err.code, ExitCode::Contract);
         assert!(err.error.contains("banana"), "{}", err.error);
+    }
+
+    #[test]
+    fn the_page_reads_params_as_location_search_before_its_scripts_run() {
+        let html = "<meta name=duration content=0.5><body><script>document.body.style.background = new URLSearchParams(location.search).get('c') + location.search.length;</script>";
+        let search = crate::params::search_for(&["c=red".to_string(), "x=1".to_string()]).unwrap();
+        let page = PageSource::from_html(html, Path::new(".")).with_search(&search);
+        let r = FrameRenderer::new(&page, (4, 2));
+        assert!(r.is_ok(), "{:?}", r.err().map(|e| e.error));
+        let mut js = ve_js::JsPage::from_html(html, Path::new("/x/page.html"), ve_js::PageOptions { search: search.clone(), ..Default::default() }).unwrap();
+        assert_eq!(js.eval_json("[location.search, new URLSearchParams(location.search).get('c'), document.body.style.background]").unwrap(), r#"["?c=red&x=1","red","red12"]"#);
     }
 
     #[test]

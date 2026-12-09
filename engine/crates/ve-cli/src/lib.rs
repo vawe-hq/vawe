@@ -7,6 +7,7 @@ pub mod exit;
 pub mod fake;
 pub mod meta;
 pub mod metrics;
+pub mod params;
 pub mod pipeline;
 pub mod render;
 pub mod tools;
@@ -70,6 +71,12 @@ enum Command {
         /// After the render, print mean ms per stage over 10 sampled frames
         #[arg(long)]
         timings: bool,
+        /// key=value the page reads as location.search; repeatable
+        #[arg(long = "param", value_name = "KEY=VALUE")]
+        params: Vec<String>,
+        /// Also write <out>.prores.mov: ProRes 422 HQ tagged BT.709
+        #[arg(long)]
+        prores: bool,
     },
     /// Render one frame to a png
     Still {
@@ -143,7 +150,7 @@ enum Command {
 
 fn dispatch(cli: Cli) -> Result<(), CliError> {
     match cli.command {
-        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, blur, workers, videotoolbox, fake, timings } => {
+        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, blur, workers, videotoolbox, fake, timings, params, prores } => {
             if fps.is_nan() || fps <= 0.0 {
                 return Err(CliError::new(ExitCode::Usage, "--fps must be above 0", "use for example --fps 60"));
             }
@@ -157,7 +164,7 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
                 (None, None) => default_size,
             };
             let quality = if final_quality { Quality::Final } else { Quality::Draft };
-            let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake };
+            let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake, search: params::search_for(&params)?, prores };
             render::run_render(&page, &opts, &out)?;
             if timings {
                 tools::timings::print_render_sample(&page, &opts)?;
