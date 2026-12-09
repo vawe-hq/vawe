@@ -534,7 +534,7 @@ mod tests {
     }
 
     fn add(tree: &mut LayoutTree, node: NodeId, rect: Rect, parent: Option<BoxId>) -> BoxId {
-        tree.push(LayoutBox { node, kind: BoxKind::Block, rect, parent, children: vec![], text: None::<TextLayout> })
+        tree.push(LayoutBox { node, kind: BoxKind::Block, rect, parent, children: vec![], text: None::<TextLayout>, border: Default::default(), padding: Default::default() })
     }
 
     fn set(styles: &mut StyleMap, node: NodeId, p: Property, raw: &str) {
@@ -591,7 +591,7 @@ mod tests {
         let s = doc.get_element_by_id("s").unwrap();
         let c = doc.get_element_by_id("c").unwrap();
         let mut tree = LayoutTree::default();
-        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 10.0, y: 20.0, w: 80.0, h: 40.0 }, parent: None, children: vec![], text: None });
+        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 10.0, y: 20.0, w: 80.0, h: 40.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
         set(&mut styles, c, Property::Fill, "blue");
         let list = build_display_list_with_doc(&doc, &tree, &styles, 200, 100);
         let DisplayItem::Svg { markup, rect, .. } = &list.items[0] else { panic!("no svg item") };
