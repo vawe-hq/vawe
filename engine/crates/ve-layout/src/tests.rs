@@ -194,3 +194,134 @@ fn empty_registry_and_missing_fonts_are_fine() {
     let _ = FontRegistry::default();
 }
 
+
+#[test]
+fn img_size_comes_from_the_file_then_attributes_and_css() {
+    let svg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30'><rect width='60' height='30'/></svg>";
+    let html = format!("<style>body{{margin:0}}img{{display:block}}</style><body><img id=a src=\"{svg}\"><img id=b src=\"{svg}\" width=120><img id=c src=\"{svg}\" style=\"height:15px\"><img id=d src=missing.png><img id=e src=\"{svg}\" width=30 height=30 style=\"width:120px;height:auto\">");
+    let doc = Document::parse(&html);
+    let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    engine.set_viewport(1000.0, 600.0);
+    let styles = engine.resolve(&doc);
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let mut layout = TaffyLayout::new();
+    layout.set_images(ve_image::ImageCache::without_files());
+    let tree = layout.layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
+    let size = |id: &str| {
+        let r = rect(&doc, &tree, id);
+        (r.w, r.h)
+    };
+    assert_eq!(size("a"), (60.0, 30.0));
+    assert_eq!(size("b"), (120.0, 60.0));
+    assert_eq!(size("c"), (30.0, 15.0));
+    assert_eq!(size("d"), (0.0, 0.0));
+    assert_eq!(size("e"), (120.0, 60.0));
+}
+
+#[test]
+fn skipped_font_sources_are_reported_with_the_reason() {
+    let dir = std::env::temp_dir().join(format!("ve-fonts-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("bad.woff2"), b"wOF2 not really a font").unwrap();
+    let src = |url: &str| ve_style::FontSource { url: url.into(), format: None };
+    let face = |family: &str, urls: &[&str]| ve_style::FontFaceRule { family: family.into(), sources: urls.iter().map(|u| src(u)).collect(), weight_min: 400, weight_max: 400, italic: false };
+    let faces = [face("A", &["data:font/woff2;base64,AAAA", "https://x.test/a.woff2", "gone.ttf"]), face("B", &["bad.woff2"]), face("C", &[])];
+    let (reg, missing) = load_font_registry(&faces, &dir);
+    assert!(reg.faces().is_empty());
+    assert_eq!(missing.len(), 3);
+    assert!(missing[0].starts_with("A: ") && missing[0].contains("data: urls") && missing[0].contains("remote urls") && missing[0].contains("gone.ttf"), "{}", missing[0]);
+    assert!(missing[1].contains("woff2 decode failed"), "{}", missing[1]);
+    assert!(missing[2].contains("no src"), "{}", missing[2]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn calc_page(style: &str) -> (Document, LayoutTree) {
+    lay(&format!("<style>html,body{{margin:0}}#p{{width:400px;height:300px;position:relative}}{style}</style><div id=p><div id=c></div></div>"))
+}
+
+#[test]
+fn calc_with_percent_and_px_resolves_against_the_parent() {
+    let (doc, tree) = calc_page("#c{width:calc(100% - 40px);height:calc(50% + 10px)}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.w, r.h), (360.0, 160.0));
+}
+
+#[test]
+fn calc_in_padding_margin_inset_gap_and_max_width() {
+    let (doc, tree) = calc_page("#c{margin-left:calc(10% + 5px);width:calc(50% - 5px);height:20px}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.x, r.w), (45.0, 195.0));
+    let (doc, tree) = calc_page("#c{position:absolute;left:calc(50% + 10px);top:calc(100% - 30px);width:10px;height:10px}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.x, r.y), (210.0, 270.0));
+    let (doc, tree) = calc_page("#p{padding:calc(10% + 2px)}#c{height:10px}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.x, r.y, r.w), (102.0, 102.0, 400.0));
+    let (doc, tree) = calc_page("#c{max-width:calc(100% - 100px);height:10px;width:900px}");
+    assert_eq!(rect(&doc, &tree, "c").w, 300.0);
+}
+
+#[test]
+fn calc_with_percent_on_an_inline_block_is_recorded_not_guessed() {
+    let _ = ve_dom::diag::take_problems();
+    let _ = calc_page("#c{display:inline-block;width:calc(100% - 10px);height:5px}");
+    let problems = ve_dom::diag::take_problems();
+    assert!(problems.iter().any(|p| p.contains("inline-block")), "{problems:?}");
+}
+
+#[test]
+fn calc_nested_in_two_levels_settles() {
+    let (doc, tree) = lay("<style>html,body{margin:0}#a{width:calc(100% - 100px)}#b{width:calc(100% - 50px);height:5px}</style><div id=a><div id=b></div></div>");
+    assert_eq!(rect(&doc, &tree, "b").w, 1000.0 - 100.0 - 50.0);
+}
+
+#[test]
+fn bad_grid_and_align_values_are_recorded() {
+    let _ = ve_dom::diag::take_problems();
+    let _ = lay("<style>#g{display:grid;grid-template-columns:repeat(banana);align-items:wobble}</style><div id=g><i></i></div>");
+    let problems = ve_dom::diag::take_problems();
+    assert!(problems.iter().any(|p| p.contains("grid-template-columns") && p.contains("banana")), "{problems:?}");
+    assert!(problems.iter().any(|p| p.contains("align-items") && p.contains("wobble")), "{problems:?}");
+}
+
+fn font_problems(html: &str) -> Vec<String> {
+    let _ = ve_dom::diag::take_problems();
+    let _ = lay(html);
+    ve_dom::diag::take_problems()
+}
+
+#[test]
+fn generic_families_use_the_pinned_fonts_and_raise_no_problem() {
+    assert_eq!(crate::fonts::pin_generics("Inter, system-ui, sans-serif, monospace"), "Inter, \"VE Sans\", \"VE Sans\", \"VE Mono\"");
+    for stack in ["system-ui", "sans-serif", "serif", "ui-monospace", "-apple-system, BlinkMacSystemFont, sans-serif"] {
+        let p = font_problems(&format!("<p style='font-family:{stack}'>Hello</p>"));
+        assert!(p.is_empty(), "{stack}: {p:?}");
+    }
+}
+
+#[test]
+fn generic_text_is_the_same_bytes_on_every_machine() {
+    let (doc, tree) = lay("<p id=a style='font-family:sans-serif'>Hello</p>");
+    let run = &tree.get(tree.box_of(doc.children(doc.get_element_by_id("a").unwrap())[0]).unwrap()).text.as_ref().unwrap().runs[0];
+    let bytes = tree.font_bytes(run.font).unwrap();
+    let pinned = crate::fonts::to_sfnt(crate::fonts::BUNDLED[0].1.to_vec()).unwrap();
+    assert_eq!(**bytes, pinned);
+}
+
+#[test]
+fn an_unknown_family_alone_is_fatal_and_a_system_family_only_warns() {
+    let p = font_problems("<p style='font-family:\"No Such Face 9\"'>Hello</p>");
+    assert!(p.iter().any(|m| m.contains("No Such Face 9") && !m.starts_with("warning:")), "{p:?}");
+    let p = font_problems("<p style='font-family:\"No Such Face 9\", serif'>Hello</p>");
+    assert!(p.is_empty(), "{p:?}");
+    // Arial or DejaVu Sans, whichever this machine has.
+    let name = ["Arial", "Helvetica", "DejaVu Sans", "Times New Roman"].into_iter().find(|n| {
+        let mut cx = parley::FontContext::new();
+        cx.collection.family_id(n).is_some()
+    });
+    if let Some(name) = name {
+        let p = font_problems(&format!("<p style='font-family:\"{name}\"'>Hello</p>"));
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(p[0].starts_with("warning: "), "{p:?}");
+    }
+}

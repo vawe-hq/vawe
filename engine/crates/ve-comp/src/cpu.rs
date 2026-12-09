@@ -16,7 +16,7 @@ use ve_encode::{Frame, PixelFormat};
 use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use ve_style::Rgba;
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
-use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
+use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
 use vello_cpu::{Glyph, Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
 
 struct Surface {
@@ -46,7 +46,13 @@ pub struct CpuCompositor {
     size: (u16, u16),
     resources: Resources,
     fonts: HashMap<u64, FontData>,
-    svgs: HashMap<Arc<str>, Option<usvg::Tree>>,
+    svgs: HashMap<Arc<str>, Result<usvg::Tree, String>>,
+    rasters: HashMap<u64, Arc<Pixmap>>,
+    /// What this frame could not draw as written; `render_into` fails on any.
+    problems: Vec<String>,
+    /// Premultiplied pixels of decoded pictures by `ve_image::RasterImage::id`.
+    pictures: HashMap<u64, Arc<Pixmap>>,
+    page: Arc<ve_image::ImageCache>,
     surfaces: Vec<Surface>,
     spare: Vec<Surface>,
     frames: Vec<State>,
@@ -115,10 +121,13 @@ fn set_brush(ctx: &mut RenderContext, brush: &Brush) {
     }
 }
 
-fn clip_path(clip: &Clip, canvas: Rect) -> BezPath {
+fn clip_path(clip: &Clip, canvas: Rect) -> (BezPath, Option<String>) {
     match clip {
-        Clip::Rect { rect: r, radii } => rrect(rect(*r), *radii).to_path(0.1),
-        Clip::Path(d) => BezPath::from_svg(d).unwrap_or_else(|_| canvas.to_path(0.1)),
+        Clip::Rect { rect: r, radii } => (rrect(rect(*r), *radii).to_path(0.1), None),
+        Clip::Path(d) => match BezPath::from_svg(d) {
+            Ok(path) => (path, None),
+            Err(e) => (canvas.to_path(0.1), Some(format!("clip-path {d:?} is not a valid path: {e}"))),
+        },
     }
 }
 
@@ -126,12 +135,17 @@ fn is_grouped(p: &LayerParams) -> bool {
     p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate
 }
 
-fn push_group(ctx: &mut RenderContext, p: &LayerParams, tf: KAffine, canvas: Rect) {
+/// Pushes the layer of `p`; the error says the clip could not be read (the layer is then clipped to the canvas).
+fn push_group(ctx: &mut RenderContext, p: &LayerParams, tf: KAffine, canvas: Rect) -> Option<String> {
     ctx.set_transform(tf);
-    let clip = p.clip.as_ref().map(|c| clip_path(c, canvas));
+    let (clip, bad) = match p.clip.as_ref().map(|c| clip_path(c, canvas)) {
+        Some((path, bad)) => (Some(path), bad),
+        None => (None, None),
+    };
     let b = (p.blend != BlendMode::Normal).then(|| blend(p.blend));
     let o = (p.opacity < 1.0).then_some(p.opacity);
     ctx.push_layer(clip.as_ref(), b, o, None, None);
+    bad
 }
 
 impl Surface {
@@ -153,6 +167,10 @@ impl CpuCompositor {
             resources: Resources::new(),
             fonts: HashMap::new(),
             svgs: HashMap::new(),
+            rasters: HashMap::new(),
+            problems: Vec::new(),
+            pictures: HashMap::new(),
+            page: ve_image::ImageCache::without_files(),
             surfaces: Vec::new(),
             spare: Vec::new(),
             frames: Vec::new(),
@@ -197,14 +215,15 @@ impl CpuCompositor {
     }
 
     /// Draws the list and returns the finished canvas surface; hand it back with `recycle`.
-    fn draw(&mut self, list: &DisplayList) -> Surface {
-        let size = (list.width as u16, list.height as u16);
+    fn draw(&mut self, list: &DisplayList) -> Result<Surface, CompError> {
+        let size = crate::check_size(list.width, list.height)?;
         if self.size != size {
             self.spare.clear();
             self.size = size;
         }
         self.surfaces.clear();
         self.frames.clear();
+        self.problems.clear();
         self.new_surface();
         let canvas = self.canvas();
         let ctx = &mut self.cur().ctx;
@@ -220,7 +239,16 @@ impl CpuCompositor {
         }
         let mut root = self.surfaces.pop().expect("root surface");
         root.rasterize(&mut self.resources);
-        root
+        Ok(root)
+    }
+
+    fn take_problems(&mut self) -> Option<CompError> {
+        if self.problems.is_empty() {
+            return None;
+        }
+        self.problems.sort();
+        self.problems.dedup();
+        Some(CompError::Render(self.problems.join("; ")))
     }
 
     fn recycle(&mut self, s: Surface) {
@@ -228,11 +256,15 @@ impl CpuCompositor {
     }
 
     pub fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
-        let root = self.draw(list);
+        let root = self.draw(list)?;
+        if let Some(e) = self.take_problems() {
+            self.recycle(root);
+            return Err(e);
+        }
         out.width = list.width;
         out.height = list.height;
         out.format = PixelFormat::Rgba8;
-        out.data.resize(list.width as usize * list.height as usize * 4, 0);
+        out.data.resize(usize::from(self.size.0) * usize::from(self.size.1) * 4, 0);
         for (dst, p) in out.data.as_chunks_mut::<4>().0.iter_mut().zip(root.pixmap.data()) {
             dst.copy_from_slice(&straight([p.r as u32, p.g as u32, p.b as u32, p.a as u32]));
         }
@@ -246,12 +278,17 @@ impl CpuCompositor {
         if subframes.len() == 1 {
             return self.render_into(first, out);
         }
-        let mut sum = vec![0u32; first.width as usize * first.height as usize * 4];
+        let (cw, ch) = crate::check_size(first.width, first.height)?;
+        let mut sum = vec![0u32; usize::from(cw) * usize::from(ch) * 4];
         for list in subframes {
             if (list.width, list.height) != (first.width, first.height) {
                 return Err(CompError::Render("subframes differ in size".into()));
             }
-            let root = self.draw(list);
+            let root = self.draw(list)?;
+            if let Some(e) = self.take_problems() {
+                self.recycle(root);
+                return Err(e);
+            }
             for (acc, v) in sum.iter_mut().zip(root.pixmap.data_as_u8_slice()) {
                 *acc += *v as u32;
             }
@@ -274,12 +311,18 @@ impl CpuCompositor {
             DisplayItem::PushLayer(p) => self.push(p),
             DisplayItem::PopLayer => self.pop(),
             DisplayItem::Text { run, brush, .. } => {
-                let Some(font) = self.fonts.get(&run.font.blob_id).cloned() else { return };
+                let Some(font) = self.fonts.get(&run.font.blob_id).cloned() else {
+                    self.problems.push(format!("a text run uses font {} which was never loaded", run.font.blob_id));
+                    return;
+                };
                 let s = self.surfaces.last_mut().expect("a surface is open while drawing");
                 s.ctx.set_transform(tf);
                 set_brush(&mut s.ctx, brush);
                 let glyphs: Vec<Glyph> = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y }).collect();
-                let _ = s.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).hint(false).fill_glyphs(glyphs.into_iter());
+                let drawn = s.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).normalized_coords(&run.normalized_coords).hint(false).fill_glyphs(glyphs.into_iter());
+                if let Err(e) = drawn {
+                    self.problems.push(format!("a glyph run could not be drawn: {e:?}"));
+                }
             }
             DisplayItem::Svg { rect: r, markup, .. } => {
                 if markup.is_empty() {
@@ -288,11 +331,79 @@ impl CpuCompositor {
                 if self.svgs.len() > 256 {
                     self.svgs.clear();
                 }
-                let tree = self.svgs.entry(markup.clone()).or_insert_with(|| usvg::Tree::from_str(markup, &usvg::Options::default()).ok());
-                let Some(tree) = tree.as_ref() else { return };
+                let page = self.page.clone();
+                let tree = self.svgs.entry(markup.clone()).or_insert_with(|| usvg::Tree::from_str(markup, &page.svg_options()).map_err(|e| e.to_string()));
+                let tree = match tree {
+                    Ok(t) => t,
+                    Err(e) => {
+                        self.problems.push(format!("an inline svg could not be parsed: {e}"));
+                        return;
+                    }
+                };
                 let s = self.surfaces.last_mut().expect("a surface is open while drawing");
                 let base = tf * KAffine::translate((r.x as f64, r.y as f64));
-                vello_svg::append_tree_with_transform(&mut Sink { ctx: &mut s.ctx }, tree, base);
+                let pictures = &mut self.pictures;
+                let mut sink = Sink { ctx: &mut s.ctx, image_paint: false };
+                ve_image::sink::append_tree(&mut sink, tree, base, &mut |sink, img, at| {
+                    let Some(raster) = ve_image::raster_bytes(img.kind()).and_then(|b| page.decode_blob(b)) else { return };
+                    let pm = pixmap_of(pictures, &raster);
+                    let size = img.size();
+                    let at = at * KAffine::scale_non_uniform(size.width() as f64 / raster.width as f64, size.height() as f64 / raster.height as f64);
+                    draw_picture(sink.ctx, at, pm, &Rect::new(0.0, 0.0, raster.width as f64, raster.height as f64), KAffine::IDENTITY, false, false);
+                });
+                if sink.image_paint {
+                    self.problems.push("an inline svg paints with an image it cannot draw".into());
+                }
+            }
+            DisplayItem::Resources(c) => {
+                if !Arc::ptr_eq(&self.page, c) {
+                    self.page = c.clone();
+                    self.svgs.clear();
+                }
+            }
+            DisplayItem::Picture { clip, radii, image, dest, repeat_x, repeat_y } => {
+                let (c, d) = (rect(*clip), rect(*dest));
+                if d.width() <= 0.0 || d.height() <= 0.0 {
+                    return;
+                }
+                let (x0, x1) = if *repeat_x { (c.x0, c.x1) } else { (c.x0.max(d.x0), c.x1.min(d.x1)) };
+                let (y0, y1) = if *repeat_y { (c.y0, c.y1) } else { (c.y0.max(d.y0), c.y1.min(d.y1)) };
+                if x1 <= x0 || y1 <= y0 {
+                    return;
+                }
+                let pm = pixmap_of(&mut self.pictures, image);
+                let bt = KAffine::translate((d.x0, d.y0)) * KAffine::scale_non_uniform(d.width() / image.width as f64, d.height() / image.height as f64);
+                let ctx = &mut self.cur().ctx;
+                let rounded = radii.top_left > 0.0 || radii.top_right > 0.0 || radii.bottom_right > 0.0 || radii.bottom_left > 0.0;
+                ctx.set_transform(tf);
+                if rounded {
+                    ctx.push_clip_layer(&rrect(c, *radii).to_path(0.1));
+                }
+                draw_picture(ctx, tf, pm, &Rect::new(x0, y0, x1, y1), bt, *repeat_x, *repeat_y);
+                if rounded {
+                    ctx.pop_layer();
+                }
+            }
+            DisplayItem::Image { rect: r, image, .. } => {
+                if image.width == 0 || image.height == 0 || image.width > u16::MAX as u32 || image.height > u16::MAX as u32 {
+                    return;
+                }
+                if self.rasters.len() > 16 {
+                    self.rasters.clear();
+                }
+                let pm = self.rasters.entry(image.serial).or_insert_with(|| {
+                    let mut pm = Pixmap::new(image.width as u16, image.height as u16);
+                    pm.data_as_u8_slice_mut().copy_from_slice(&image.rgba);
+                    Arc::new(pm)
+                });
+                let pm = pm.clone();
+                let (sx, sy) = (r.w as f64 / image.width as f64, r.h as f64 / image.height as f64);
+                let quality = if (sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6 { ImageQuality::Low } else { ImageQuality::Medium };
+                let ctx = &mut self.cur().ctx;
+                ctx.reset_paint_transform();
+                ctx.set_transform(tf * KAffine::translate((r.x as f64, r.y as f64)) * KAffine::scale_non_uniform(sx, sy));
+                ctx.set_paint(Image { image: ImageSource::Pixmap(pm), sampler: ImageSampler { quality, ..Default::default() } });
+                ctx.fill_rect(&Rect::new(0.0, 0.0, image.width as f64, image.height as f64));
             }
             DisplayItem::FillRect { rect: r, radii, brush } => {
                 let ctx = &mut self.cur().ctx;
@@ -330,7 +441,8 @@ impl CpuCompositor {
             return;
         }
         let canvas = self.canvas();
-        push_group(&mut self.cur().ctx, p, tf, canvas);
+        let bad = push_group(&mut self.cur().ctx, p, tf, canvas);
+        self.problems.extend(bad);
         self.frames.push(State { tf, kind: Kind::Layer });
     }
 
@@ -419,7 +531,7 @@ impl CpuCompositor {
     }
 
     fn store_region(&self, w: usize, h: usize) -> Pixmap {
-        let mut pm = Pixmap::new(w as u16, h as u16);
+        let mut pm = Pixmap::new(u16::try_from(w).unwrap_or(u16::MAX), u16::try_from(h).unwrap_or(u16::MAX));
         for (dst, v) in pm.data_as_u8_slice_mut().iter_mut().zip(&self.buf) {
             *dst = (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
         }
@@ -430,9 +542,7 @@ impl CpuCompositor {
         let layered = is_grouped(p) || p.clip.is_some();
         let canvas = self.canvas();
         let ctx = &mut self.cur().ctx;
-        if layered {
-            push_group(ctx, p, tf, canvas);
-        }
+        let bad = if layered { push_group(ctx, p, tf, canvas) } else { None };
         let area = Rect::new(0.0, 0.0, image.width() as f64, image.height() as f64);
         let sampler = ImageSampler { quality: ImageQuality::Low, ..Default::default() };
         ctx.reset_paint_transform();
@@ -442,6 +552,7 @@ impl CpuCompositor {
         if layered {
             ctx.pop_layer();
         }
+        self.problems.extend(bad);
     }
 }
 
@@ -516,8 +627,40 @@ fn shadow(ctx: &mut RenderContext, boxr: Rect, radii: CornerRadii, (dx, dy): (f3
     ctx.pop_layer();
 }
 
+fn pixmap_of(cache: &mut HashMap<u64, Arc<Pixmap>>, image: &ve_image::RasterImage) -> Arc<Pixmap> {
+    if cache.len() > 128 {
+        cache.clear();
+    }
+    cache
+        .entry(image.id)
+        .or_insert_with(|| {
+            let mut pm = Pixmap::new(image.width as u16, image.height as u16);
+            for (dst, src) in pm.data_as_u8_slice_mut().chunks_exact_mut(4).zip(image.rgba.chunks_exact(4)) {
+                let a = src[3] as u32;
+                for k in 0..3 {
+                    dst[k] = ((src[k] as u32 * a + 127) / 255) as u8;
+                }
+                dst[3] = src[3];
+            }
+            Arc::new(pm)
+        })
+        .clone()
+}
+
+/// Fills `area` with `pm`; `paint_tf` maps picture pixels to user space.
+fn draw_picture(ctx: &mut RenderContext, tf: KAffine, pm: Arc<Pixmap>, area: &Rect, paint_tf: KAffine, repeat_x: bool, repeat_y: bool) {
+    let ext = |on: bool| if on { Extend::Repeat } else { Extend::Pad };
+    let sampler = ImageSampler { x_extend: ext(repeat_x), y_extend: ext(repeat_y), quality: ImageQuality::Medium, ..Default::default() };
+    ctx.set_transform(tf);
+    ctx.set_paint_transform(paint_tf);
+    ctx.set_paint(Image { image: ImageSource::Pixmap(pm), sampler });
+    ctx.fill_rect(area);
+    ctx.reset_paint_transform();
+}
+
 struct Sink<'a> {
     ctx: &'a mut RenderContext,
+    image_paint: bool,
 }
 
 impl Sink<'_> {
@@ -525,7 +668,10 @@ impl Sink<'_> {
         match brush {
             vello_cpu::peniko::Brush::Solid(c) => self.ctx.set_paint(*c),
             vello_cpu::peniko::Brush::Gradient(g) => self.ctx.set_paint(g.clone()),
-            vello_cpu::peniko::Brush::Image(_) => self.ctx.set_paint(Color::TRANSPARENT),
+            vello_cpu::peniko::Brush::Image(_) => {
+                self.image_paint = true;
+                self.ctx.set_paint(Color::TRANSPARENT);
+            }
         }
         self.ctx.set_paint_transform(brush_transform);
     }

@@ -1,12 +1,12 @@
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc;
+use std::sync::{Condvar, Mutex, mpsc};
 use std::time::Duration;
 
 use ve_encode::{Frame, FrameSink, ReorderBuffer};
 
 use crate::blur::frame_with_blur;
-use crate::exit::CliError;
+use crate::exit::{CliError, ExitCode};
 use crate::render::Renderer;
 
 /// Fixed slice length of `SLICE_FRAMES` in render-page.mjs: slice borders never depend on the worker count.
@@ -58,6 +58,10 @@ pub fn auto_workers(frames: u64) -> usize {
     worker_count(cores, free_memory_bytes().unwrap_or(WORKER_BYTES), frames)
 }
 
+fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
+    p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_else(|| "unknown panic".into())
+}
+
 pub type RendererFactory<'a> = dyn Fn() -> Result<Box<dyn Renderer>, CliError> + Sync + 'a;
 
 struct Shared {
@@ -65,6 +69,34 @@ struct Shared {
     written: AtomicU64,
     abort: AtomicBool,
     max_ahead: u64,
+    gate: Mutex<()>,
+    moved: Condvar,
+}
+
+impl Shared {
+    fn stop(&self) {
+        self.abort.store(true, Ordering::SeqCst);
+        let _g = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        self.moved.notify_all();
+    }
+
+    fn advance(&self, written: u64) {
+        self.written.store(written, Ordering::SeqCst);
+        let _g = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        self.moved.notify_all();
+    }
+
+    /// Blocks while `index` is too far ahead of the writer; false when the render was aborted.
+    fn wait_turn(&self, index: u64) -> bool {
+        let mut g = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        while index >= self.written.load(Ordering::SeqCst) + self.max_ahead {
+            if self.abort.load(Ordering::SeqCst) {
+                return false;
+            }
+            g = self.moved.wait_timeout(g, Duration::from_millis(250)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+        !self.abort.load(Ordering::SeqCst)
+    }
 }
 
 fn run_worker(plan: &RenderPlan, slices: &[Range<u64>], factory: &RendererFactory, shared: &Shared, tx: &mpsc::Sender<Result<(u64, Frame), CliError>>) -> Result<(), CliError> {
@@ -73,13 +105,7 @@ fn run_worker(plan: &RenderPlan, slices: &[Range<u64>], factory: &RendererFactor
         let k = shared.next_slice.fetch_add(1, Ordering::SeqCst) as usize;
         let Some(slice) = slices.get(k) else { return Ok(()) };
         for index in slice.clone() {
-            while index >= shared.written.load(Ordering::SeqCst) + shared.max_ahead {
-                if shared.abort.load(Ordering::SeqCst) {
-                    return Ok(());
-                }
-                std::thread::sleep(Duration::from_millis(1));
-            }
-            if shared.abort.load(Ordering::SeqCst) {
+            if !shared.wait_turn(index) {
                 return Ok(());
             }
             let frame = frame_with_blur(renderer.as_mut(), plan.t_ms(index), plan.fps, plan.blur)?;
@@ -97,7 +123,7 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
     let frame_bytes = plan.size.0 as u64 * plan.size.1 as u64 * 4;
     let workers = plan.workers.clamp(1, MAX_WORKERS);
     let max_ahead = (BUFFER_BYTES / frame_bytes.max(1)).clamp(SLICE_FRAMES, workers as u64 * SLICE_FRAMES);
-    let shared = Shared { next_slice: AtomicU64::new(0), written: AtomicU64::new(0), abort: AtomicBool::new(false), max_ahead };
+    let shared = Shared { next_slice: AtomicU64::new(0), written: AtomicU64::new(0), abort: AtomicBool::new(false), max_ahead, gate: Mutex::new(()), moved: Condvar::new() };
     let (tx, rx) = mpsc::channel();
     let mut failure: Option<CliError> = None;
     let mut buffer = ReorderBuffer::new();
@@ -105,8 +131,14 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
         for _ in 0..workers {
             let (tx, slices, shared) = (tx.clone(), &slices, &shared);
             scope.spawn(move || {
-                if let Err(e) = run_worker(plan, slices, factory, shared, &tx) {
-                    shared.abort.store(true, Ordering::SeqCst);
+                let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_worker(plan, slices, factory, shared, &tx)));
+                let failed = match run {
+                    Ok(Ok(())) => None,
+                    Ok(Err(e)) => Some(e),
+                    Err(p) => Some(CliError::new(ExitCode::Engine, format!("a render worker panicked: {}", panic_text(p.as_ref())), "run again; if it repeats, report it with the page")),
+                };
+                if let Some(e) = failed {
+                    shared.stop();
                     let _ = tx.send(Err(e));
                 }
             });
@@ -117,17 +149,22 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
                 for ready in buffer.push(index, frame) {
                     sink.write_frame(&ready)?;
                 }
-                shared.written.store(buffer.next_index(), Ordering::SeqCst);
+                shared.advance(buffer.next_index());
                 Ok(())
             });
             if let Err(e) = step {
-                shared.abort.store(true, Ordering::SeqCst);
+                shared.stop();
                 failure.get_or_insert(e);
             }
         }
     });
     if let Some(e) = failure {
+        sink.abort();
         return Err(e);
+    }
+    if buffer.next_index() != plan.frames {
+        sink.abort();
+        return Err(CliError::new(ExitCode::Engine, format!("only {} of {} frames were rendered", buffer.next_index(), plan.frames), "run again; if it repeats, report it with the page"));
     }
     sink.finish()?;
     Ok(buffer.next_index())
@@ -203,5 +240,46 @@ mod tests {
         let p = RenderPlan { size: (2, 2), ..plan(300, 3, 1) };
         let err = render_frames(&p, &factory, &mut sink).unwrap_err();
         assert_eq!(err.error, "boom");
+    }
+
+    #[test]
+    fn a_panicking_worker_fails_the_render_and_never_hangs() {
+        struct Panics;
+        impl Renderer for Panics {
+            fn frame_at(&mut self, t_ms: f64) -> Result<Frame, CliError> {
+                if t_ms > 1000.0 {
+                    panic!("kaboom");
+                }
+                Ok(Frame::solid(2, 2, [0; 4]))
+            }
+        }
+        let factory = || -> Result<Box<dyn Renderer>, CliError> { Ok(Box::new(Panics)) };
+        let mut sink = MemorySink::default();
+        let p = RenderPlan { size: (2, 2), ..plan(600, 3, 1) };
+        let err = render_frames(&p, &factory, &mut sink).unwrap_err();
+        assert!(err.error.contains("kaboom"), "{}", err.error);
+    }
+
+    #[test]
+    fn the_sink_is_aborted_on_failure() {
+        #[derive(Default)]
+        struct Spy {
+            aborted: bool,
+        }
+        impl FrameSink for Spy {
+            fn write_frame(&mut self, _: &Frame) -> Result<(), ve_encode::EncodeError> {
+                Ok(())
+            }
+            fn finish(&mut self) -> Result<ve_encode::EncodeSummary, ve_encode::EncodeError> {
+                Ok(Default::default())
+            }
+            fn abort(&mut self) {
+                self.aborted = true;
+            }
+        }
+        let factory = || -> Result<Box<dyn Renderer>, CliError> { Err(CliError::new(ExitCode::Engine, "no renderer", "none")) };
+        let mut sink = Spy::default();
+        assert!(render_frames(&plan(10, 1, 1), &factory, &mut sink).is_err());
+        assert!(sink.aborted);
     }
 }

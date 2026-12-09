@@ -204,3 +204,31 @@ fn bench_film_runs_and_seeks_deterministically() {
     assert_eq!(first[1], first[3]);
     assert!(first.iter().map(Vec::len).sum::<usize>() > 0, "the film animates nothing");
 }
+
+#[test]
+fn canvas_2d_draws_and_reads_back() {
+    let mut p = open(
+        "canvas",
+        r#"<body><canvas id="c" width="40" height="20"></canvas><script>
+        const c = document.getElementById('c'), g = c.getContext('2d');
+        window.__pageSeek = (t) => {
+          g.fillStyle = '#ff0000'; g.fillRect(0, 0, 10, 10);
+          const lg = g.createLinearGradient(0, 0, 40, 0); lg.addColorStop(0, '#000'); lg.addColorStop(1, '#fff');
+          g.fillStyle = lg; g.fillRect(0, 10, 40, 10);
+        };
+        </script></body>"#,
+    );
+    p.seek(0.0).unwrap();
+    assert_eq!(value(&mut p, "Array.from(document.getElementById('c').getContext('2d').getImageData(2, 2, 1, 1).data)"), "[255,0,0,255]");
+    let v: Vec<u8> = ve_json(&value(&mut p, "Array.from(document.getElementById('c').getContext('2d').getImageData(38, 15, 1, 1).data)"));
+    assert!(v[0] > 230 && v[3] == 255, "{v:?}");
+    assert_eq!(value(&mut p, "document.getElementById('c').width"), "40");
+    assert_eq!(value(&mut p, "document.getElementById('c').getContext('2d').measureText('x').width >= 0"), "true");
+    assert!(value(&mut p, "document.getElementById('c').toDataURL()").starts_with("\"data:image/png;base64,"));
+    let drawn = p.with_state(|s| s.canvases.len());
+    assert_eq!(drawn, 1);
+}
+
+fn ve_json(text: &str) -> Vec<u8> {
+    text.trim_matches(['[', ']']).split(',').map(|n| n.trim().parse().unwrap()).collect()
+}

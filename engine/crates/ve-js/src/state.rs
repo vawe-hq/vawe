@@ -3,6 +3,7 @@
 use crate::host::{FontFaceDecl, PageHost};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 use std::path::PathBuf;
 use ve_anim::{AnimatedValue, AnimationTimeline, SampleContext, specs_from_longhands};
 use ve_dom::{Document, NodeId};
@@ -15,6 +16,8 @@ pub struct PageEnv {
     pub root_dir: PathBuf,
     /// `file://` url of the page.
     pub page_url: String,
+    /// The query string `location.search` reports, with its `?`, or empty.
+    pub search: String,
     pub width: u32,
     pub height: u32,
 }
@@ -23,6 +26,15 @@ struct SampleCache {
     timeline_version: u64,
     document_version: u64,
     by_node: HashMap<NodeId, BTreeMap<String, String>>,
+}
+
+/// What a page rendered into a WebGPU canvas: premultiplied RGBA8, and a number that changes with every frame.
+#[derive(Clone, Debug)]
+pub struct CanvasFrame {
+    pub width: u32,
+    pub height: u32,
+    pub version: u64,
+    pub rgba: std::sync::Arc<[u8]>,
 }
 
 pub struct PageState {
@@ -34,6 +46,10 @@ pub struct PageState {
     pub errors: Vec<String>,
     pub loaded_fonts: Vec<FontFaceDecl>,
     pub eval_result: Option<String>,
+    /// The 2d canvases a script drew on, by the node id of their `<canvas>`.
+    pub canvases: BTreeMap<u32, ve_canvas::Canvas>,
+    pub canvas_frames: BTreeMap<NodeId, CanvasFrame>,
+    pub images: HashMap<String, Option<Arc<ve_canvas::Bitmap>>>,
     css_synced: Option<u64>,
     css_nodes: BTreeSet<NodeId>,
     sample_cache: Option<SampleCache>,
@@ -46,11 +62,11 @@ struct Ctx<'a> {
 
 impl SampleContext for Ctx<'_> {
     fn custom_property(&self, node: NodeId, name: &str) -> Option<String> {
-        self.host.borrow_mut().computed_style(self.doc, node).get(name).cloned()
+        self.host.borrow_mut().computed_property(self.doc, node, name)
     }
 
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String> {
-        self.host.borrow_mut().computed_style(self.doc, node).get(prop).cloned()
+        self.host.borrow_mut().computed_property(self.doc, node, prop)
     }
 }
 
@@ -65,6 +81,9 @@ impl PageState {
             errors: Vec::new(),
             loaded_fonts: Vec::new(),
             eval_result: None,
+            canvases: BTreeMap::new(),
+            canvas_frames: BTreeMap::new(),
+            images: HashMap::new(),
             css_synced: None,
             css_nodes: BTreeSet::new(),
             sample_cache: None,

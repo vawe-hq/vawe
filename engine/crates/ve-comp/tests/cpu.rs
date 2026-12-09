@@ -132,3 +132,70 @@ fn cpu_bytes_do_not_depend_on_run_or_thread_count() {
     c.render(&lists[8]).unwrap();
     assert_eq!(a, c.render(&lists[3]).unwrap(), "a reused compositor leaves no state behind");
 }
+
+#[test]
+fn cpu_draws_pictures_tiled_clipped_and_in_svg() {
+    let rgba = vec![255, 0, 0, 255, 0, 0, 255, 255];
+    let image = std::sync::Arc::new(ve_image::RasterImage { id: 9001, width: 2, height: 1, rgba: std::sync::Arc::new(rgba) });
+    let mut c = CpuCompositor::new();
+    let item = |repeat_x| DisplayItem::Picture { clip: rect(0.0, 0.0, 100.0, 40.0), radii: CornerRadii::default(), image: image.clone(), dest: rect(10.0, 10.0, 20.0, 10.0), repeat_x, repeat_y: false };
+    let f = c.render(&list(vec![item(false)])).unwrap();
+    assert_eq!(px(&f, 12, 15), [255, 0, 0, 255], "left half red");
+    assert_eq!(px(&f, 28, 15), [0, 0, 255, 255], "right half blue");
+    assert_eq!(px(&f, 5, 15), [255, 255, 255, 255], "pad is not drawn outside the picture");
+    assert_eq!(px(&f, 50, 15), [255, 255, 255, 255], "no repeat");
+    let f = c.render(&list(vec![item(true)])).unwrap();
+    assert!(near(px(&f, 55, 15), [255, 0, 0, 255], 20), "repeated along x: {:?}", px(&f, 55, 15));
+    assert_eq!(px(&f, 5, 15)[1], 0, "repeat reaches back to the clip edge");
+    assert_eq!(px(&f, 50, 35), [255, 255, 255, 255], "not repeated along y");
+
+    let markup: std::sync::Arc<str> = r##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><defs><pattern id="p" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="10" height="20" fill="#00ff00"/></pattern></defs><rect width="80" height="40" fill="url(#p)"/></svg>"##.into();
+    let f = c.render(&list(vec![DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(20.0, 20.0, 80.0, 40.0), markup }])).unwrap();
+    assert_eq!(px(&f, 25, 30), [0, 255, 0, 255], "pattern tile");
+    assert_eq!(px(&f, 35, 30), [255, 255, 255, 255], "gap between tiles");
+    assert_eq!(px(&f, 45, 30), [0, 255, 0, 255], "second tile");
+}
+
+fn render_error(items: Vec<DisplayItem>) -> String {
+    CpuCompositor::new().render(&list(items)).expect_err("the render must fail").to_string()
+}
+
+#[test]
+fn cpu_fails_on_a_bad_clip_path() {
+    let bad = layer(LayerParams { clip: Some(Clip::Path("M 0 0 L nope".into())), ..Default::default() });
+    let msg = render_error(vec![bad, red_box(rect(10.0, 10.0, 50.0, 50.0)), DisplayItem::PopLayer]);
+    assert!(msg.contains("clip-path"), "{msg}");
+}
+
+#[test]
+fn cpu_fails_on_a_bad_svg_and_a_missing_font() {
+    let svg = DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(0.0, 0.0, 50.0, 50.0), markup: "<svg".into() };
+    let msg = render_error(vec![svg]);
+    assert!(msg.contains("svg"), "{msg}");
+    let run = ve_layout::GlyphRun::new(ve_layout::FontRef { blob_id: 99, index: 0 }, 10.0, vec![ve_layout::PositionedGlyph { id: 1, x: 0.0, y: 0.0 }]);
+    let text = DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(RED) };
+    let msg = render_error(vec![text]);
+    assert!(msg.contains("font 99"), "{msg}");
+}
+
+#[test]
+fn cpu_applies_variable_font_axes_to_the_outlines() {
+    use skrifa::MetadataProvider;
+    let Ok(bytes) = std::fs::read("/System/Library/Fonts/SFNS.ttf") else { return };
+    let font = std::sync::Arc::new(bytes);
+    let Ok(f) = skrifa::FontRef::new(&font) else { return };
+    if f.axes().is_empty() {
+        return;
+    }
+    let draw = |coords: Vec<i16>| {
+        let mut c = CpuCompositor::new();
+        c.insert_font(5, font.clone(), 0);
+        let mut run = glyph_run(&font, "Hi", 10.0, 80.0, 70.0, 5);
+        run.normalized_coords = coords;
+        let items = vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }];
+        c.render(&DisplayList { width: 200, height: 100, background: WHITE, items }).unwrap()
+    };
+    let ink = |f: &ve_encode::Frame| f.data.chunks(4).filter(|p| p[0] < 128).count();
+    let (regular, heavy) = (draw(vec![]), draw(vec![16384, 0, 0, 0, 0].into_iter().take(f.axes().len()).collect()));
+    assert!(ink(&heavy) != ink(&regular), "the axis coordinates must change the outlines");
+}

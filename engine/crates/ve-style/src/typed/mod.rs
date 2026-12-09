@@ -1,0 +1,27 @@
+//! The typed style contract: lightningcss parses every declaration into a typed longhand, the cascade applies them onto a
+//! `ComputedStyle` whose fields are typed, and a declaration that does not map is recorded as `Unsupported`.
+//! See `crates/ve-style/API.md`.
+
+mod cascade;
+mod convert;
+mod length;
+mod registry;
+mod types;
+mod unsupported;
+
+pub use cascade::{StyleEngine, StyleMap};
+pub use length::{resolve_length, resolve_lp};
+pub use registry::{ComputedStyle, Consumer, INERT, Longhand};
+pub use types::*;
+pub use unsupported::Unsupported;
+
+/// lightningcss types that appear in the API (structured values that stay in lightningcss form).
+pub mod css {
+    pub use lightningcss::properties::Property;
+    pub use lightningcss::properties::masking::ClipPath;
+    pub use lightningcss::values::easing::EasingFunction;
+    pub use lightningcss::values::image::Image;
+}
+
+#[cfg(test)]
+mod tests;

@@ -12,6 +12,7 @@ engine = ["dep:taffy", "dep:parley", "dep:fontique", "dep:skrifa", "dep:wuff"]
 [dependencies]
 ve-dom.workspace = true
 ve-style.workspace = true
+ve-image.workspace = true
 thiserror.workspace = true
 taffy = { workspace = true, optional = true, features = ["parse"] }
 parley = { workspace = true, optional = true }

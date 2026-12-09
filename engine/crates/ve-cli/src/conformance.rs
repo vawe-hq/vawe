@@ -25,21 +25,20 @@ pub fn reference_key(dir: &Path, page: &Path) -> String {
     rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("__")
 }
 
-/// Reference frames of one page: files `<key>@<seconds>.png`, sorted by seconds.
-pub fn references_of(chrome_ref: &Path, key: &str) -> Vec<(f64, PathBuf)> {
+/// Reference frames of one page: files `<key>@<seconds>.png`, sorted by seconds. A folder that cannot be read is an error.
+pub fn references_of(chrome_ref: &Path, key: &str) -> Result<Vec<(f64, PathBuf)>, CliError> {
     let prefix = format!("{key}@");
-    let mut found: Vec<(f64, PathBuf)> = std::fs::read_dir(chrome_ref)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            let t = name.strip_prefix(&prefix)?.strip_suffix(".png")?.parse::<f64>().ok()?;
-            Some((t, e.path()))
-        })
-        .collect();
+    let entries = std::fs::read_dir(chrome_ref).map_err(|e| CliError::new(ExitCode::Io, format!("cannot read the reference folder {}: {e}", chrome_ref.display()), "pass the folder scripts/chrome-refs.sh wrote"))?;
+    let mut found: Vec<(f64, PathBuf)> = Vec::new();
+    for e in entries {
+        let e = e.map_err(|e| CliError::io(chrome_ref, &e))?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        if let Some(t) = name.strip_prefix(&prefix).and_then(|n| n.strip_suffix(".png")).and_then(|n| n.parse::<f64>().ok()) {
+            found.push((t, e.path()));
+        }
+    }
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
-    found
+    Ok(found)
 }
 
 struct Row {
@@ -52,10 +51,12 @@ fn compare_page(page: &Path, refs: &[(f64, PathBuf)]) -> Result<Vec<(f64, f64, f
     let source = PageSource::load(page)?;
     let mut rows = Vec::new();
     for (t, png) in refs {
-        let reference = ve_encode::read_png(png)?;
+        let reference = ve_encode::read_png(png).map_err(|e| CliError::new(ExitCode::Io, format!("cannot read the reference {}: {e}", png.display()), "make the reference again with scripts/chrome-refs.sh"))?;
         let ours = FrameRenderer::new(&source, (reference.width, reference.height))?.frame_at(t * 1000.0)?;
-        let (s, p) = (ssim(&ours, &reference), psnr(&ours, &reference));
-        rows.push((*t, s.unwrap_or(0.0), p.unwrap_or(0.0)));
+        let (Some(s), Some(p)) = (ssim(&ours, &reference), psnr(&ours, &reference)) else {
+            return Err(CliError::new(ExitCode::Error, format!("cannot compare {}: the frame has no pixels", png.display()), "make the reference again with scripts/chrome-refs.sh"));
+        };
+        rows.push((*t, s, p));
     }
     Ok(rows)
 }
@@ -76,11 +77,15 @@ fn print_table(rows: &[Row], min_ssim: f64) -> usize {
 pub fn run_conformance(dir: &Path, strict: bool, chrome_ref: Option<&Path>, min_ssim: f64) -> Result<(), CliError> {
     let mut files = Vec::new();
     html_files(dir, &mut files).map_err(|e| CliError::io(dir, &e))?;
+    if files.is_empty() {
+        return Err(CliError::new(ExitCode::Usage, format!("no .html pages under {}", dir.display()), "pass the folder that holds the pages"));
+    }
+    let mut unreferenced = Vec::new();
     let mut failing = 0;
     let mut rows = Vec::new();
     for f in &files {
         let rel = f.strip_prefix(dir).unwrap_or(f).display();
-        match check_page(f) {
+        match check_page(f, None) {
             Ok(r) if r.is_clean() => println!("ok           {rel}"),
             Ok(r) => {
                 failing += 1;
@@ -92,7 +97,10 @@ pub fn run_conformance(dir: &Path, strict: bool, chrome_ref: Option<&Path>, min_
             }
         }
         if let Some(chrome_ref) = chrome_ref {
-            let refs = references_of(chrome_ref, &reference_key(dir, f));
+            let refs = references_of(chrome_ref, &reference_key(dir, f))?;
+            if refs.is_empty() {
+                unreferenced.push(rel.to_string());
+            }
             for (t, s, p) in compare_page(f, &refs)? {
                 rows.push(Row { label: format!("{rel} @ {t}"), ssim: s, psnr: p });
             }
@@ -103,6 +111,9 @@ pub fn run_conformance(dir: &Path, strict: bool, chrome_ref: Option<&Path>, min_
     if chrome_ref.is_some() {
         below = print_table(&rows, min_ssim);
         println!("{} frames compared, {below} below ssim {min_ssim}", rows.len());
+    }
+    if !unreferenced.is_empty() {
+        return Err(CliError::new(ExitCode::Contract, format!("no Chrome reference for {} page(s): {}", unreferenced.len(), unreferenced.join(", ")), "make them with scripts/chrome-refs.sh, or check the names are <page path with / as __>@<seconds>.png"));
     }
     if strict && failing + below > 0 {
         return Err(CliError::new(ExitCode::Contract, format!("{failing} page(s) use unsupported features, {below} frame(s) below ssim {min_ssim}"), "implement the missing features or drop the page from the suite"));
@@ -123,8 +134,10 @@ mod tests {
         for n in ["a__page@1.5.png", "a__page@0.png", "b__page@0.png", "a__page@x.png"] {
             std::fs::write(tmp.join(n), b"").unwrap();
         }
-        let ts: Vec<f64> = references_of(&tmp, "a__page").into_iter().map(|r| r.0).collect();
+        let ts: Vec<f64> = references_of(&tmp, "a__page").unwrap().into_iter().map(|r| r.0).collect();
         assert_eq!(ts, vec![0.0, 1.5]);
+        assert!(references_of(&tmp, "nope").unwrap().is_empty());
+        assert!(references_of(&tmp.join("missing"), "a__page").is_err());
         std::fs::remove_dir_all(&tmp).unwrap();
     }
 
@@ -136,8 +149,24 @@ mod tests {
         std::fs::write(&page, "<meta name=duration content=1><style>body{background:#336699}</style><body>").unwrap();
         let png = tmp.join("p@0.png");
         ve_encode::write_png(&ve_encode::Frame::solid(16, 16, [0x33, 0x66, 0x99, 255]), &png).unwrap();
-        let rows = compare_page(&page, &[(0.0, png)]).unwrap();
+        let rows = compare_page(&page, &[(0.0, png.clone())]).unwrap();
         assert!(rows[0].1 > 0.999 && rows[0].2 >= 99.0, "{rows:?}");
+        std::fs::write(&png, b"not a png").unwrap();
+        assert!(compare_page(&page, &[(0.0, png)]).is_err());
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
+    #[test]
+    fn no_pages_and_no_references_are_errors() {
+        let tmp = std::env::temp_dir().join(format!("ve-conf-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        assert_eq!(run_conformance(&tmp, false, None, 0.98).unwrap_err().code, ExitCode::Usage);
+        std::fs::write(tmp.join("p.html"), "<meta name=duration content=1><body>").unwrap();
+        assert!(run_conformance(&tmp, false, None, 0.98).is_ok());
+        let refs = tmp.join("refs");
+        std::fs::create_dir_all(&refs).unwrap();
+        assert_eq!(run_conformance(&tmp, false, Some(&refs), 0.98).unwrap_err().code, ExitCode::Contract);
+        assert_eq!(run_conformance(&tmp, false, Some(&tmp.join("misnamed")), 0.98).unwrap_err().code, ExitCode::Io);
         std::fs::remove_dir_all(&tmp).unwrap();
     }
 }

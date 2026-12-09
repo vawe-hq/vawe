@@ -10,6 +10,7 @@ mod selector;
 mod sheet;
 mod text;
 mod value;
+pub mod typed;
 
 pub use cascade::{StyleEngine, StyleSources, collect_style_sources, scan_inline_style_names, scan_property_names, substitute_vars};
 pub use color::Rgba;

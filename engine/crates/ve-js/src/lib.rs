@@ -11,14 +11,21 @@ mod loader;
 mod ops;
 mod selector;
 mod state;
+#[cfg(feature = "webgpu")]
+mod webgpu;
 
 pub use host::{BasicHost, FontFaceDecl, PageHost, Rect};
 pub use selector::{SelectorList, query_all};
-pub use state::{PageEnv, PageState};
+pub use state::{CanvasFrame, PageEnv, PageState};
 
 use deno_core::{JsRuntime, ModuleSpecifier, PollEventLoopOptions, RuntimeOptions};
+use deno_core::v8;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::time::Duration;
 use ve_anim::AnimatedValue;
 use ve_dom::{Document, NodeId};
 
@@ -30,21 +37,61 @@ pub enum JsError {
     Io { path: String, message: String },
 }
 
+/// Ceilings for one page isolate. A page past one gets a render error, never a hang or a crash.
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    pub script_timeout: Duration,
+    pub seek_timeout: Duration,
+    pub heap_bytes: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits { script_timeout: Duration::from_secs(10), seek_timeout: Duration::from_secs(10), heap_bytes: 1 << 30 }
+    }
+}
+
+#[derive(Default)]
+struct Tripped {
+    timeout: AtomicBool,
+    heap: AtomicBool,
+}
+
+/// Ends the watchdog thread when dropped.
+struct Watchdog {
+    _stop: mpsc::Sender<()>,
+}
+
+fn watchdog(handle: v8::IsolateHandle, limit: Duration, tripped: Arc<Tripped>) -> Watchdog {
+    let (stop, wait) = mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        if wait.recv_timeout(limit) == Err(mpsc::RecvTimeoutError::Timeout) {
+            tripped.timeout.store(true, Ordering::SeqCst);
+            handle.terminate_execution();
+        }
+    });
+    Watchdog { _stop: stop }
+}
+
 /// What a page is told about the frame it renders into.
 pub struct PageOptions {
     pub width: u32,
     pub height: u32,
-    /// Folder that `/core/...` style urls resolve against; found by walking up from the page when `None`.
+    /// Folder that `/core/...` style urls resolve against, and the only tree a page can read from.
+    /// `None` takes `$VAWE_ROOT`, then the page folder.
     pub root_dir: Option<PathBuf>,
     pub aspect: String,
     /// The measured length of an `auto` page, in seconds.
     pub duration: Option<f64>,
     pub host: Option<Box<dyn PageHost>>,
+    /// The query string `location.search` reports, with its `?`, or empty.
+    pub search: String,
+    pub limits: Limits,
 }
 
 impl Default for PageOptions {
     fn default() -> Self {
-        PageOptions { width: 1920, height: 1080, root_dir: None, aspect: "16:9".into(), duration: None, host: None }
+        PageOptions { width: 1920, height: 1080, root_dir: None, aspect: "16:9".into(), duration: None, host: None, search: String::new(), limits: Limits::default() }
     }
 }
 
@@ -52,6 +99,9 @@ pub struct JsPage {
     runtime: JsRuntime,
     rt: tokio::runtime::Runtime,
     facts: PageFacts,
+    limits: Limits,
+    handle: v8::IsolateHandle,
+    tripped: Arc<Tripped>,
 }
 
 struct PageFacts {
@@ -61,22 +111,16 @@ struct PageFacts {
     duration: Option<f64>,
 }
 
-const BOOTSTRAP: [(&str, &str); 3] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js"))];
+const BOOTSTRAP: [(&str, &str); 5] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js")), ("ve:webgpu", include_str!("../js/webgpu.js"))];
 const CONTRACT_SCRIPTS: [&str; 2] = ["page-clock.js", "page-seek.js"];
 
 fn script_error(name: &str, e: impl std::fmt::Display) -> JsError {
     JsError::Script { name: name.to_string(), message: e.to_string() }
 }
 
-fn find_root(page: &Path) -> PathBuf {
-    let mut dir = page.parent();
-    while let Some(d) = dir {
-        if d.join("core/engine/page-clock.js").is_file() {
-            return d.to_path_buf();
-        }
-        dir = d.parent();
-    }
-    page.parent().unwrap_or(Path::new("/")).to_path_buf()
+/// The folder `/core/...` urls resolve against: `given`, else `$VAWE_ROOT`, else the page folder.
+pub fn contract_root(page: &Path, given: Option<PathBuf>) -> PathBuf {
+    given.or_else(|| std::env::var_os("VAWE_ROOT").filter(|v| !v.is_empty()).map(PathBuf::from)).unwrap_or_else(|| page.parent().unwrap_or(Path::new("/")).to_path_buf())
 }
 
 /// The page-contract files are `export function` modules; as classic scripts the exports are dropped.
@@ -87,20 +131,38 @@ fn strip_exports(source: &str) -> String {
 impl JsPage {
     /// A page with an empty environment and no page scripts run: the shims only.
     pub fn new(document: Document) -> Result<JsPage, JsError> {
-        let env = PageEnv { base_dir: PathBuf::from("/"), root_dir: PathBuf::from("/"), page_url: "file:///page.html".into(), width: 1920, height: 1080 };
+        let env = PageEnv { base_dir: PathBuf::from("/"), root_dir: PathBuf::from("/"), page_url: "file:///page.html".into(), search: String::new(), width: 1920, height: 1080 };
         let host = Box::new(BasicHost::new(&env.base_dir, (1920.0, 1080.0)));
-        JsPage::with_document(document, host, env, PageFacts { aspect: "16:9".into(), width: 1920, height: 1080, duration: None })
+        JsPage::with_document(document, host, env, PageFacts { aspect: "16:9".into(), width: 1920, height: 1080, duration: None }, Limits::default())
     }
 
-    fn with_document(document: Document, host: Box<dyn PageHost>, env: PageEnv, facts: PageFacts) -> Result<JsPage, JsError> {
-        let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone()));
+    fn with_document(document: Document, host: Box<dyn PageHost>, env: PageEnv, facts: PageFacts, limits: Limits) -> Result<JsPage, JsError> {
+        let maps: Vec<String> = document.descendants(document.root()).into_iter().filter(|&n| document.tag(n) == Some("script") && document.get_attribute(n, "type").is_some_and(|t| t.trim().eq_ignore_ascii_case("importmap"))).map(|n| document.text_content(n)).collect();
+        let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone(), ModuleSpecifier::parse(&env.page_url).ok(), loader::import_map(&maps)));
         let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().map_err(|e| script_error("tokio", e))?;
         let runtime = {
             let _entered = rt.enter();
-            JsRuntime::new(RuntimeOptions { extensions: vec![ops::ve_page::init()], module_loader: Some(loader), ..Default::default() })
+            let create_params = v8::CreateParams::default().heap_limits(0, limits.heap_bytes);
+            let mut extensions = Vec::new();
+            #[cfg(feature = "webgpu")]
+            extensions.extend(webgpu::extensions());
+            extensions.push(ops::ve_page::init());
+            JsRuntime::new(RuntimeOptions { extensions, module_loader: Some(loader), create_params: Some(create_params), ..Default::default() })
         };
+        let mut runtime = runtime;
+        let handle = runtime.v8_isolate().thread_safe_handle();
+        let tripped = Arc::new(Tripped::default());
+        {
+            let (handle, tripped) = (handle.clone(), tripped.clone());
+            // V8 aborts the process when the callback cannot make room, so it gets headroom while the terminate lands.
+            runtime.add_near_heap_limit_callback(move |current, _initial| {
+                tripped.heap.store(true, Ordering::SeqCst);
+                handle.terminate_execution();
+                current + (64 << 20)
+            });
+        }
         runtime.op_state().borrow_mut().put(PageState::new(document, host, env));
-        let mut page = JsPage { runtime, rt, facts };
+        let mut page = JsPage { runtime, rt, facts, limits, handle, tripped };
         for (name, source) in BOOTSTRAP {
             page.run_script(name, source)?;
         }
@@ -117,12 +179,12 @@ impl JsPage {
 
     pub fn from_html(html: &str, page_path: &Path, options: PageOptions) -> Result<JsPage, JsError> {
         let base_dir = page_path.parent().unwrap_or(Path::new("/")).to_path_buf();
-        let root_dir = options.root_dir.clone().unwrap_or_else(|| find_root(page_path));
+        let root_dir = contract_root(page_path, options.root_dir.clone());
         let page_url = ModuleSpecifier::from_file_path(page_path).map(|u| u.to_string()).unwrap_or_else(|_| "file:///page.html".into());
-        let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, width: options.width, height: options.height };
+        let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, search: options.search.clone(), width: options.width, height: options.height };
         let host = options.host.unwrap_or_else(|| Box::new(BasicHost::new(&base_dir, (options.width as f64, options.height as f64))));
         let facts = PageFacts { aspect: options.aspect, width: options.width, height: options.height, duration: options.duration };
-        let mut page = JsPage::with_document(Document::parse(html), host, env, facts)?;
+        let mut page = JsPage::with_document(Document::parse(html), host, env, facts, options.limits)?;
         page.run_page()?;
         Ok(page)
     }
@@ -232,16 +294,39 @@ impl JsPage {
 
     fn read_text(&mut self, src: &str) -> Result<String, String> {
         let env = self.env();
-        let path = ops::resolve_path(&env.base_dir, &env.root_dir, src);
-        std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+        let path = ops::resolve_path(&env.base_dir, &env.root_dir, src).map_err(|e| e.to_string())?;
+        std::fs::read_to_string(&path).map_err(|_| "cannot read script".to_string())
     }
 
     fn set_current_script(&mut self, node: Option<NodeId>) {
         let id = node.map_or(-1, |n| n.0 as i64);
-        let _ = self.run_script("ve:current", &format!("__ve.currentScript = {id};"));
+        if let Err(e) = self.run_script("ve:current", &format!("__ve.currentScript = {id};")) {
+            self.record_error("ve:current", e);
+        }
+    }
+
+    fn arm(&self, limit: Duration) -> Watchdog {
+        self.tripped.timeout.store(false, Ordering::SeqCst);
+        self.tripped.heap.store(false, Ordering::SeqCst);
+        watchdog(self.handle.clone(), limit, self.tripped.clone())
+    }
+
+    /// The message for a limit that stopped the last guarded call, after the isolate is usable again.
+    fn limit_hit(&mut self, limit: Duration) -> Option<String> {
+        let message = if self.tripped.heap.load(Ordering::SeqCst) {
+            format!("JS heap limit of {} MB exceeded", self.limits.heap_bytes >> 20)
+        } else if self.tripped.timeout.load(Ordering::SeqCst) {
+            format!("JS ran longer than {:.1} s and was stopped", limit.as_secs_f64())
+        } else {
+            return None;
+        };
+        self.runtime.v8_isolate().cancel_terminate_execution();
+        Some(message)
     }
 
     fn run_module(&mut self, spec: &ModuleSpecifier, code: Option<String>) {
+        let limit = self.limits.script_timeout;
+        let _dog = self.arm(limit);
         let name = spec.to_string();
         let loaded = self.rt.block_on(async {
             match code {
@@ -251,47 +336,65 @@ impl JsPage {
         });
         let id = match loaded {
             Ok(id) => id,
-            Err(e) => return self.record_error(&name, e),
+            Err(e) => return self.record_module_error(&name, e, limit),
         };
         let _entered = self.rt.enter();
         let evaluation = self.runtime.mod_evaluate(id);
         let result = self.rt.block_on(self.runtime.with_event_loop_promise(Box::pin(evaluation), PollEventLoopOptions::default()));
         if let Err(e) = result {
-            self.record_error(&name, e);
+            self.record_module_error(&name, e, limit);
+        }
+    }
+
+    fn record_module_error(&mut self, name: &str, e: impl std::fmt::Display, limit: Duration) {
+        match self.limit_hit(limit) {
+            Some(message) => self.record_error(name, message),
+            None => self.record_error(name, e),
         }
     }
 
     /// Runs timers, promises and image loads to quiet.
     fn pump(&mut self, what: &str) {
+        let limit = self.limits.script_timeout;
+        let _dog = self.arm(limit);
         if let Err(e) = self.rt.block_on(self.runtime.run_event_loop(PollEventLoopOptions::default())) {
-            self.record_error(what, e);
+            self.record_module_error(what, e, limit);
         }
     }
 
     pub fn run_script(&mut self, name: &str, source: &str) -> Result<(), JsError> {
         let name: &'static str = Box::leak(name.to_string().into_boxed_str());
         let _entered = self.rt.enter();
-        self.runtime.execute_script(name, source.to_string()).map(|_| ()).map_err(|e| script_error(name, e))
+        let limit = self.limits.script_timeout;
+        let _dog = self.arm(limit);
+        let result = self.runtime.execute_script(name, source.to_string()).map(|_| ());
+        result.map_err(|e| script_error(name, self.limit_hit(limit).unwrap_or_else(|| e.to_string())))
     }
 
-    fn run_async(&mut self, name: &str, code: String) -> Result<(), JsError> {
+    fn run_async(&mut self, name: &str, code: String, limit: Duration) -> Result<(), JsError> {
         let _entered = self.rt.enter();
-        let promise = self.runtime.execute_script("ve:async", code).map_err(|e| script_error(name, e))?;
+        let _dog = self.arm(limit);
+        let result = self.run_async_inner(code);
+        result.map_err(|e| script_error(name, self.limit_hit(limit).unwrap_or(e)))
+    }
+
+    fn run_async_inner(&mut self, code: String) -> Result<(), String> {
+        let promise = self.runtime.execute_script("ve:async", code).map_err(|e| e.to_string())?;
         let resolved = self.runtime.resolve(promise);
-        self.rt.block_on(self.runtime.with_event_loop_promise(Box::pin(resolved), PollEventLoopOptions::default())).map_err(|e| script_error(name, e))?;
+        self.rt.block_on(self.runtime.with_event_loop_promise(Box::pin(resolved), PollEventLoopOptions::default())).map_err(|e| e.to_string())?;
         Ok(())
     }
 
     /// Evaluates an expression and returns it as JSON text. A promise is awaited.
     pub fn eval_json(&mut self, expression: &str) -> Result<String, JsError> {
-        self.run_async("eval", format!("(async () => {{ __ve.ops.op_ve_eval_result(JSON.stringify(await ({expression}))); }})()"))?;
+        self.run_async("eval", format!("(async () => {{ __ve.ops.op_ve_eval_result(JSON.stringify(await ({expression}))); }})()"), self.limits.script_timeout)?;
         Ok(self.with_state(|s| s.eval_result.take().unwrap_or_else(|| "null".into())))
     }
 
     /// Moves the timeline to `t_ms`, then runs the page's `window.__pageSeek(t)` to the end, as `seekAll` does.
     pub fn seek(&mut self, t_ms: f64) -> Result<(), JsError> {
         self.with_state(|s| s.timeline.seek(t_ms));
-        self.run_async("seek", format!("(async () => {{ if (typeof window.__pageSeek === 'function') await window.__pageSeek({}); __ve.poll(); }})()", t_ms / 1000.0))
+        self.run_async("seek", format!("(async () => {{ if (typeof window.__pageSeek === 'function') await window.__pageSeek({}); __ve.poll(); if (__ve.flushCanvases) __ve.flushCanvases(); }})()", t_ms / 1000.0), self.limits.seek_timeout)
     }
 
     /// The animated value of every property of every animation at the current time.

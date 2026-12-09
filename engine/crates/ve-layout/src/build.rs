@@ -4,12 +4,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use parley::{FontContext, FontStyle, FontWeight, InlineBox, LayoutContext, LineHeight, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse};
-use taffy::style_helpers::length;
+use taffy::style_helpers::{TaffyAuto, length};
 use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::{ComputedStyle, Property, StyleMap};
 
-use crate::map::{Inner, display_of, taffy_style};
+use crate::map::{Basis, Inner, display_of, taffy_style, taffy_style_in, uses_pct_calc};
 use crate::{BoxKind, FontRegistry};
 
 pub(crate) type TNode = taffy::NodeId;
@@ -20,23 +20,55 @@ pub(crate) struct Env {
     pub layout_cx: LayoutContext<u32>,
     pub font_bytes: HashMap<u64, Arc<Vec<u8>>>,
     pub registered: usize,
+    /// Lowercase family names of the page's `@font-face` faces.
+    families: std::collections::HashSet<String>,
+    /// Font-family lists already compared with `families`.
+    checked: std::collections::HashSet<String>,
     /// Shaped layouts by text and style, kept across frames; cleared when a font registers.
     pub shaped: HashMap<String, parley::Layout<u32>>,
+    pub images: Option<Arc<ve_image::ImageCache>>,
 }
 
 impl Env {
     pub fn new() -> Self {
-        Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, shaped: HashMap::new() }
+        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), images: None };
+        for (family, woff2) in crate::fonts::BUNDLED {
+            let data = Arc::new(crate::fonts::to_sfnt(woff2.to_vec()).expect("bundled font decodes"));
+            let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
+            env.font_bytes.insert(blob.id(), data);
+            let info = parley::fontique::FontInfoOverride { family_name: Some(family), ..Default::default() };
+            env.font_cx.collection.register_fonts(blob, Some(info));
+        }
+        env
+    }
+
+    /// Records a `font-family` list that none of the page's faces provides: parley would pick a system font, which differs per machine.
+    fn note_family(&mut self, stack: &str) {
+        if !self.checked.insert(stack.to_string()) {
+            return;
+        }
+        for name in stack.split(',').map(|f| f.trim().trim_matches(['"', '\''])) {
+            if self.families.contains(&name.to_ascii_lowercase()) || crate::fonts::BUNDLED.iter().any(|(b, _)| *b == name) {
+                return;
+            }
+            if self.font_cx.collection.family_id(name).is_some() {
+                ve_dom::diag::warn("font-family", stack, &format!("{name} is a system font here; other machines may draw another font"));
+                return;
+            }
+        }
+        ve_dom::diag::unsupported("font-family", stack, "no @font-face of the page, pinned font or installed font provides it");
     }
 
     /// Registers page fonts not yet known. Faces register under the `@font-face` family name.
     pub fn sync_fonts(&mut self, fonts: &FontRegistry) {
         if self.registered != fonts.faces().len() {
             self.shaped.clear();
+            self.checked.clear();
         }
         for face in &fonts.faces()[self.registered.min(fonts.faces().len())..] {
             let blob = parley::fontique::Blob::new(face.data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
             self.font_bytes.insert(blob.id(), face.data.clone());
+            self.families.insert(face.family.to_ascii_lowercase());
             let weight = (face.weight_min == face.weight_max).then(|| parley::fontique::FontWeight::new(face.weight_min as f32));
             let info = parley::fontique::FontInfoOverride { family_name: Some(face.family.as_str()), weight, style: face.italic.then_some(parley::fontique::FontStyle::Italic), ..Default::default() };
             self.font_cx.collection.register_fonts(blob, Some(info));
@@ -68,7 +100,7 @@ pub(crate) enum LineHeightSpec {
 impl TextStyle {
     pub fn of(cs: &ComputedStyle) -> TextStyle {
         TextStyle {
-            family: cs.raw(Property::FontFamily).unwrap_or("sans-serif").to_string(),
+            family: crate::fonts::pin_generics(cs.raw(Property::FontFamily).unwrap_or("sans-serif")),
             size: cs.font_size(),
             weight: cs.number(Property::FontWeight).unwrap_or(400.0),
             italic: matches!(cs.keyword(Property::FontStyle), Some("italic" | "oblique")),
@@ -136,6 +168,18 @@ pub(crate) struct Builder<'a> {
     pub taffy: TaffyTree<Ctx>,
     pub built: Vec<Built>,
     pub env: &'a mut Env,
+    /// Taffy failures; `layout` returns them as an error.
+    pub errors: Vec<String>,
+}
+
+pub(crate) fn keep<T, E: std::fmt::Debug>(errors: &mut Vec<String>, r: Result<T, E>, what: &str) -> Option<T> {
+    match r {
+        Ok(v) => Some(v),
+        Err(e) => {
+            errors.push(format!("{what}: {e:?}"));
+            None
+        }
+    }
 }
 
 const REPLACED: [&str; 6] = ["img", "canvas", "video", "svg", "iframe", "picture"];
@@ -202,7 +246,7 @@ impl<'a> Builder<'a> {
     pub fn build_root(&mut self, root: NodeId, width: f32, height: f32) -> Option<usize> {
         let html = self.build_element(root)?;
         let style = taffy::Style { display: taffy::Display::Block, size: Size { width: length(width), height: length(height) }, ..Default::default() };
-        let t = self.taffy.new_with_children(style, &[self.built[html].t]).ok()?;
+        let t = keep(&mut self.errors, self.taffy.new_with_children(style, &[self.built[html].t]), "viewport box")?;
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![html], ifc: false }))
     }
 
@@ -212,9 +256,10 @@ impl<'a> Builder<'a> {
         let (inner, _) = display_of(cs)?;
         let replaced = is_replaced(self.doc, node);
         if replaced {
-            let size = self.replaced_size(node, cs);
-            let style = taffy_style(cs, Inner::Block, Some(size));
-            let t = self.taffy.new_leaf(style).ok()?;
+            let (size, ratio) = self.replaced_size(node, cs);
+            let mut style = taffy_style(cs, Inner::Block, Some(size));
+            style.aspect_ratio = style.aspect_ratio.or(ratio);
+            let t = keep(&mut self.errors, self.taffy.new_leaf(style), "replaced box")?;
             let kind = if self.doc.tag(node) == Some("svg") { BoxKind::Svg } else { BoxKind::Replaced };
             return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false }));
         }
@@ -222,7 +267,7 @@ impl<'a> Builder<'a> {
         let children = self.build_children(node, cs, inner, flow);
         let style = taffy_style(cs, inner, None);
         let tids: Vec<TNode> = children.iter().map(|&c| self.built[c].t).collect();
-        let t = self.taffy.new_with_children(style, &tids).ok()?;
+        let t = keep(&mut self.errors, self.taffy.new_with_children(style, &tids), "element box")?;
         let kind = match inner {
             Inner::Block => BoxKind::Block,
             Inner::Flex => BoxKind::Flex,
@@ -231,7 +276,7 @@ impl<'a> Builder<'a> {
         Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false }))
     }
 
-    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> Size<Option<f32>> {
+    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> (Size<Option<f32>>, Option<f32>) {
         let attr = |name: &str| self.doc.get_attribute(node, name).and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok());
         let (mut w, mut h) = (attr("width"), attr("height"));
         if self.doc.tag(node) == Some("svg") && (w.is_none() || h.is_none()) {
@@ -251,9 +296,26 @@ impl<'a> Builder<'a> {
             }
         }
         let tag = self.doc.tag(node).unwrap_or("");
-        let fallback = if tag == "img" { (0.0, 0.0) } else { (300.0, 150.0) };
-        let _ = cs;
-        Size { width: Some(w.unwrap_or(fallback.0)), height: Some(h.unwrap_or(fallback.1)) }
+        if tag == "img" {
+            return self.image_size(node, cs, w, h);
+        }
+        (Size { width: Some(w.unwrap_or(300.0)), height: Some(h.unwrap_or(150.0)) }, None)
+    }
+
+    /// The size of an `<img>`: what the attributes and css give, else the file's own size; the other side follows the aspect ratio.
+    fn image_size(&self, node: NodeId, cs: &ComputedStyle, w: Option<f32>, h: Option<f32>) -> (Size<Option<f32>>, Option<f32>) {
+        let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size()).filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0);
+        let Some((iw, ih)) = intrinsic else { return (Size { width: Some(w.unwrap_or(0.0)), height: Some(h.unwrap_or(0.0)) }, None) };
+        let ratio = Some(iw / ih);
+        let auto = |p| matches!(cs.get(p), Some(ve_style::Value::Keyword(k)) if k == "auto") || matches!(cs.length(p), Some(ve_style::Length::Auto));
+        let (w, h) = (w.filter(|_| !auto(Property::Width)), h.filter(|_| !auto(Property::Height)));
+        let css_w = cs.length(Property::Width).is_some() && !auto(Property::Width);
+        let css_h = cs.length(Property::Height).is_some() && !auto(Property::Height);
+        if w.is_none() && h.is_none() && !css_w && !css_h {
+            return (Size { width: Some(iw), height: Some(ih) }, None);
+        }
+        let (has_w, has_h) = (w.is_some() || css_w, h.is_some() || css_h);
+        (Size { width: w, height: h }, ratio.filter(|_| has_w != has_h))
     }
 
     /// The children of `node` in flow order, looking through plain inline elements.
@@ -367,7 +429,7 @@ impl<'a> Builder<'a> {
                     let Some(b) = self.build_element(c) else { continue };
                     let t = self.built[b].t;
                     self.compute_subtree(t);
-                    let lay = *self.taffy.layout(t).ok()?;
+                    let lay = *keep(&mut self.errors, self.taffy.layout(t), "atomic inline layout")?;
                     let baseline = self.atomic_baseline(b);
                     items.push(Item::Atomic {
                         built: b,
@@ -398,13 +460,78 @@ impl<'a> Builder<'a> {
             _ => parley::Alignment::Left,
         };
         let ifc = Ifc { items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(ws, "nowrap" | "pre"), align, layout: None };
-        let t = self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))).ok()?;
+        let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true }))
+    }
+
+    /// Lays out the whole tree at the viewport size.
+    pub fn compute_root(&mut self, t: TNode, width: f32, height: f32) {
+        let env = &mut *self.env;
+        let r = self.taffy.compute_layout_with_measure(t, Size { width: AvailableSpace::Definite(width), height: AvailableSpace::Definite(height) }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
+        keep(&mut self.errors, r, "layout");
+    }
+
+    /// Taffy cannot resolve `calc()` that mixes `%` and a fixed part, so those boxes are laid out once with the `%` part
+    /// alone, then restyled with the value resolved against the containing block, until no box changes.
+    pub fn resolve_calc(&mut self, top: usize, width: f32, height: f32) {
+        let pending: Vec<usize> = (0..self.built.len()).filter(|&i| self.built[i].dom.and_then(|n| self.style_of(n)).is_some_and(uses_pct_calc)).collect();
+        if pending.is_empty() {
+            return;
+        }
+        let mut parent: Vec<Option<usize>> = vec![None; self.built.len()];
+        for (i, b) in self.built.iter().enumerate() {
+            for &c in &b.children {
+                parent[c] = Some(i);
+            }
+        }
+        let t = self.built[top].t;
+        for _ in 0..8 {
+            let mut changed = false;
+            for &i in &pending {
+                let Some(node) = self.built[i].dom else { continue };
+                let Some(cs) = self.style_of(node) else { continue };
+                let Some(p) = parent[i] else {
+                    ve_dom::diag::problem("calc() with a percentage on an inline-block or inline-flex box is not supported");
+                    continue;
+                };
+                let Some(basis) = self.basis_of(p) else { continue };
+                let inner = match self.built[i].kind {
+                    BoxKind::Flex => Inner::Flex,
+                    BoxKind::Grid => Inner::Grid,
+                    _ => Inner::Block,
+                };
+                let replaced = matches!(self.built[i].kind, BoxKind::Replaced | BoxKind::Svg).then(|| self.replaced_size(node, cs));
+                let mut style = taffy_style_in(cs, inner, replaced.map(|r| r.0), Some(basis));
+                style.aspect_ratio = style.aspect_ratio.or(replaced.and_then(|r| r.1));
+                let tn = self.built[i].t;
+                if self.taffy.style(tn).is_ok_and(|old| *old != style) {
+                    let r = self.taffy.set_style(tn, style);
+                    keep(&mut self.errors, r, "calc() restyle");
+                    changed = true;
+                }
+            }
+            if !changed {
+                return;
+            }
+            self.compute_root(t, width, height);
+        }
+        ve_dom::diag::problem("calc() with a percentage does not settle after 8 layout passes");
+    }
+
+    /// The content box of built box `p`: what a percentage on its child resolves against.
+    fn basis_of(&mut self, p: usize) -> Option<Basis> {
+        let tn = self.built[p].t;
+        let lay = *keep(&mut self.errors, self.taffy.layout(tn), "containing block layout")?;
+        let width = lay.size.width - lay.padding.left - lay.padding.right - lay.border.left - lay.border.right;
+        let definite_height = self.taffy.style(tn).is_ok_and(|s| s.size.height != taffy::Dimension::AUTO) || self.built[p].dom.is_none();
+        let height = definite_height.then_some(lay.size.height - lay.padding.top - lay.padding.bottom - lay.border.top - lay.border.bottom);
+        Some(Basis { width, height })
     }
 
     pub fn compute_subtree(&mut self, t: TNode) {
         let env = &mut *self.env;
-        let _ = self.taffy.compute_layout_with_measure(t, Size { width: AvailableSpace::MaxContent, height: AvailableSpace::MaxContent }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
+        let r = self.taffy.compute_layout_with_measure(t, Size { width: AvailableSpace::MaxContent, height: AvailableSpace::MaxContent }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
+        keep(&mut self.errors, r, "inline box layout");
     }
 
     fn atomic_baseline(&mut self, b: usize) -> Option<f32> {
@@ -414,14 +541,14 @@ impl<'a> Builder<'a> {
             let built = &self.built[cur];
             if built.ifc {
                 let t = built.t;
-                let w = self.taffy.layout(t).ok()?.size.width;
+                let w = keep(&mut self.errors, self.taffy.layout(t), "baseline layout")?.size.width;
                 let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(t) else { return None };
                 let layout = ifc.layout.as_mut()?;
                 layout.break_all_lines(Some(w));
                 return layout.last_baseline().map(|bl| y + bl);
             }
             let last = *built.children.last()?;
-            y += self.taffy.layout(self.built[last].t).ok()?.location.y;
+            y += keep(&mut self.errors, self.taffy.layout(self.built[last].t), "baseline layout")?.location.y;
             cur = last;
         }
     }
@@ -474,6 +601,13 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
                 atomics.push((text.len(), *width, *height, *baseline, idx as u64));
                 text.push('\u{FFFC}');
             }
+        }
+    }
+    for it in &ifc.items {
+        if let Item::Text { style, range, .. } = it
+            && !range.is_empty()
+        {
+            env.note_family(&style.family);
         }
     }
     let key = (atomics.is_empty() && std::env::var("VE_NO_SHAPE_CACHE").is_err()).then(|| shape_key(ifc, &text));

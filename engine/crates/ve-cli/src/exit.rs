@@ -65,6 +65,11 @@ impl From<ve_render::RenderError> for CliError {
     fn from(e: ve_render::RenderError) -> Self {
         match e {
             ve_render::RenderError::Js(_) => CliError::new(ExitCode::Contract, e.to_string(), "fix the page script, or run vawe-engine check on the page"),
+            ve_render::RenderError::Unfaithful(_) => CliError::new(
+                ExitCode::Contract,
+                e.to_string(),
+                "use the supported subset (ARCHITECTURE.md), put the fonts next to the page and fix script errors, or render this page with the Chrome pipeline (bin/vawe --engine chrome)",
+            ),
             ve_render::RenderError::Io(_) => CliError::new(ExitCode::Io, e.to_string(), "check the path"),
             _ => CliError::new(ExitCode::Engine, e.to_string(), "run again; if it repeats, report it with the page"),
         }

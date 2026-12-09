@@ -70,6 +70,9 @@ pub struct EncodeSummary {
 pub trait FrameSink {
     fn write_frame(&mut self, frame: &Frame) -> Result<(), EncodeError>;
     fn finish(&mut self) -> Result<EncodeSummary, EncodeError>;
+
+    /// Stops the sink after a failure and discards what it wrote.
+    fn abort(&mut self) {}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,8 +91,23 @@ pub struct EncodeConfig {
     pub videotoolbox: bool,
     /// An audio file muxed in as AAC, cut to the video length.
     pub audio: Option<PathBuf>,
+    /// A second output from the same frames: ProRes 422 HQ tagged BT.709, the master of vawe's `--master prores`.
+    pub prores: Option<PathBuf>,
     pub out: PathBuf,
 }
+
+/// `<out>.prores.mov`, next to the mp4, as `proresOut` in render-page.mjs names it.
+pub fn prores_path(out: &Path) -> PathBuf {
+    let s = out.to_string_lossy();
+    PathBuf::from(format!("{}.prores.mov", s.strip_suffix(".mp4").unwrap_or(&s)))
+}
+
+// ffmpeg's RGB to YUV default is BT.601 and untagged: the matrix is named and the tags set, as `toBt709` in render-page.mjs does.
+const PRORES_ARGS: [&str; 20] = [
+    "-map", "0:v", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv422p10le,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv",
+    "-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", "-vendor", "apl0",
+    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+];
 
 const DITHER: &str = "noise=alls=3:allf=t:all_seed=7";
 
@@ -104,15 +122,25 @@ fn codec_args(quality: Quality, videotoolbox: bool) -> Vec<&'static str> {
     }
 }
 
+/// A path ffmpeg cannot read as an option: one that starts with `-` gets a `./`.
+fn path_arg(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    if text.starts_with('-') { format!("./{text}") } else { text }
+}
+
 /// The ffmpeg argument list for one encode; the x264 settings are those of `x264Args` in render-page.mjs of the vawe repo.
 pub fn ffmpeg_args(cfg: &EncodeConfig) -> Vec<String> {
     let mut args: Vec<String> = ["-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", cfg.format.ffmpeg_name()].map(String::from).into();
     args.extend(["-s".into(), format!("{}x{}", cfg.width, cfg.height), "-framerate".into(), cfg.fps.to_string(), "-i".into(), "pipe:0".into()]);
     if let Some(audio) = &cfg.audio {
-        args.extend(["-i".into(), audio.display().to_string(), "-map".into(), "0:v".into(), "-map".into(), "1:a".into(), "-c:a".into(), "aac".into(), "-shortest".into()]);
+        args.extend(["-protocol_whitelist".into(), "file".into(), "-i".into(), path_arg(audio), "-map".into(), "0:v".into(), "-map".into(), "1:a".into(), "-c:a".into(), "aac".into(), "-shortest".into()]);
     }
     args.extend(codec_args(cfg.quality, cfg.videotoolbox).into_iter().map(String::from));
-    args.push(cfg.out.display().to_string());
+    args.push(path_arg(&cfg.out));
+    if let Some(prores) = &cfg.prores {
+        args.extend(PRORES_ARGS.map(String::from));
+        args.push(path_arg(prores));
+    }
     args
 }
 
@@ -158,8 +186,20 @@ impl<T> ReorderBuffer<T> {
 pub struct FfmpegSink {
     child: Child,
     stdin: Option<ChildStdin>,
+    stderr: Option<std::thread::JoinHandle<String>>,
+    outputs: Vec<PathBuf>,
     size: (u32, u32),
     frames: u64,
+    done: bool,
+}
+
+const STDERR_TAIL: usize = 2000;
+
+fn tail(s: &str) -> String {
+    let s = s.trim();
+    let start = s.len().saturating_sub(STDERR_TAIL);
+    let start = (start..=s.len()).find(|i| s.is_char_boundary(*i)).unwrap_or(s.len());
+    s[start..].to_string()
 }
 
 impl FfmpegSink {
@@ -172,7 +212,46 @@ impl FfmpegSink {
             .spawn()
             .map_err(|e| if e.kind() == std::io::ErrorKind::NotFound { EncodeError::FfmpegMissing } else { e.into() })?;
         let stdin = child.stdin.take();
-        Ok(FfmpegSink { child, stdin, size: (cfg.width, cfg.height), frames: 0 })
+        // A full stderr pipe would stall ffmpeg, so a thread drains it for the whole run.
+        let stderr = child.stderr.take().map(|mut s| {
+            std::thread::spawn(move || {
+                let mut text = String::new();
+                let mut bytes = Vec::new();
+                let _ = std::io::Read::read_to_end(&mut s, &mut bytes);
+                text.push_str(&String::from_utf8_lossy(&bytes));
+                text
+            })
+        });
+        Ok(FfmpegSink { child, stdin, stderr, outputs: std::iter::once(cfg.out.clone()).chain(cfg.prores.clone()).collect(), size: (cfg.width, cfg.height), frames: 0, done: false })
+    }
+
+    fn remove_outputs(&self) {
+        for out in &self.outputs {
+            let _ = std::fs::remove_file(out);
+        }
+    }
+
+    fn collect_stderr(&mut self) -> String {
+        self.stderr.take().and_then(|h| h.join().ok()).map(|t| tail(&t)).unwrap_or_default()
+    }
+
+    /// Stops ffmpeg, deletes the partial output and returns the error with ffmpeg's last words.
+    fn fail(&mut self, reason: &str) -> EncodeError {
+        drop(self.stdin.take());
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let err = self.collect_stderr();
+        self.remove_outputs();
+        self.done = true;
+        if err.is_empty() { EncodeError::FfmpegFailed(reason.to_string()) } else { EncodeError::FfmpegFailed(format!("{reason}: {err}")) }
+    }
+}
+
+impl Drop for FfmpegSink {
+    fn drop(&mut self) {
+        if !self.done {
+            self.abort();
+        }
     }
 }
 
@@ -181,22 +260,33 @@ impl FrameSink for FfmpegSink {
         if (frame.width, frame.height) != self.size {
             return Err(EncodeError::SizeMismatch { got: (frame.width, frame.height), want: self.size });
         }
-        let stdin = self.stdin.as_mut().ok_or_else(|| EncodeError::FfmpegFailed("sink already finished".into()))?;
-        stdin.write_all(&frame.data).map_err(|e| EncodeError::FfmpegFailed(format!("pipe closed: {e}")))?;
+        let Some(stdin) = self.stdin.as_mut() else { return Err(EncodeError::FfmpegFailed("sink already finished".into())) };
+        if let Err(e) = stdin.write_all(&frame.data) {
+            return Err(self.fail(&format!("pipe closed: {e}")));
+        }
         self.frames += 1;
         Ok(())
     }
 
     fn finish(&mut self) -> Result<EncodeSummary, EncodeError> {
         drop(self.stdin.take());
-        let mut err = String::new();
-        if let Some(mut s) = self.child.stderr.take() {
-            std::io::Read::read_to_string(&mut s, &mut err)?;
-        }
-        if !self.child.wait()?.success() {
-            return Err(EncodeError::FfmpegFailed(err.trim().to_string()));
+        let status = match self.child.wait() {
+            Ok(s) => s,
+            Err(e) => return Err(self.fail(&format!("wait: {e}"))),
+        };
+        let err = self.collect_stderr();
+        self.done = true;
+        if !status.success() {
+            self.remove_outputs();
+            return Err(EncodeError::FfmpegFailed(err));
         }
         Ok(EncodeSummary { frames: self.frames })
+    }
+
+    fn abort(&mut self) {
+        if !self.done {
+            let _ = self.fail("aborted");
+        }
     }
 }
 
@@ -273,6 +363,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn output_and_audio_paths_never_read_as_options() {
+        let args = ffmpeg_args(&EncodeConfig { out: PathBuf::from("-evil.mp4"), ..cfg(Quality::Draft, false, Some("-a.wav")) });
+        assert_eq!(args.last().unwrap(), "./-evil.mp4");
+        let i = args.iter().position(|a| a == "-protocol_whitelist").unwrap();
+        assert_eq!(args[i + 1..i + 4], ["file", "-i", "./-a.wav"]);
+        assert_eq!(ffmpeg_args(&EncodeConfig { out: PathBuf::from("/tmp/out.mp4"), ..cfg(Quality::Draft, false, None) }).last().unwrap(), "/tmp/out.mp4");
+    }
+
+    #[test]
     fn diff_of_equal_frames_is_zero() {
         let a = Frame::solid(2, 2, [10, 20, 30, 255]);
         assert_eq!(a.mean_abs_diff(&a.clone()), Some(0.0));
@@ -302,7 +401,7 @@ mod tests {
     }
 
     fn cfg(quality: Quality, videotoolbox: bool, audio: Option<&str>) -> EncodeConfig {
-        EncodeConfig { width: 64, height: 36, fps: 30.0, format: PixelFormat::Rgba8, quality, videotoolbox, audio: audio.map(PathBuf::from), out: PathBuf::from("o.mp4") }
+        EncodeConfig { width: 64, height: 36, fps: 30.0, format: PixelFormat::Rgba8, quality, videotoolbox, audio: audio.map(PathBuf::from), prores: None, out: PathBuf::from("o.mp4") }
     }
 
     #[test]
@@ -314,10 +413,74 @@ mod tests {
     }
 
     #[test]
+    fn prores_is_a_second_bt709_tagged_output_next_to_the_mp4() {
+        assert_eq!(prores_path(Path::new("out/x.mp4")), PathBuf::from("out/x.prores.mov"));
+        assert_eq!(prores_path(Path::new("out/x")), PathBuf::from("out/x.prores.mov"));
+        let mut c = cfg(Quality::Final, false, Some("a.wav"));
+        c.prores = Some(prores_path(&c.out));
+        let a = ffmpeg_args(&c);
+        let at = a.iter().position(|x| x == "o.mp4").unwrap();
+        let (first, second) = (a[..=at].join(" "), a[at + 1..].join(" "));
+        assert!(first.contains("libx264") && !first.contains("prores"), "{first}");
+        assert!(second.starts_with("-map 0:v -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv422p10le,setparams="), "{second}");
+        assert!(second.contains("-c:v prores_ks -profile:v 3 -pix_fmt yuv422p10le -vendor apl0"), "{second}");
+        assert!(second.contains("-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv"), "{second}");
+        assert!(second.ends_with("o.prores.mov"), "{second}");
+    }
+
+    #[test]
+    fn prores_file_is_written_when_ffmpeg_is_there() {
+        if Command::new("ffmpeg").arg("-version").output().is_err() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("ve-encode-prores-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut c = cfg(Quality::Draft, false, None);
+        c.out = dir.join("o.mp4");
+        c.prores = Some(prores_path(&c.out));
+        let mut sink = FfmpegSink::spawn(&c).unwrap();
+        for _ in 0..3 {
+            sink.write_frame(&Frame::solid(64, 36, [1, 2, 3, 255])).unwrap();
+        }
+        sink.finish().unwrap();
+        assert!(std::fs::metadata(dir.join("o.prores.mov")).unwrap().len() > 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn draft_args_are_fast_and_flags_switch_codec_and_audio() {
         let a = ffmpeg_args(&cfg(Quality::Draft, false, None)).join(" ");
         assert!(a.contains("-preset ultrafast -crf 20") && !a.contains("noise="), "{a}");
         let v = ffmpeg_args(&cfg(Quality::Draft, true, Some("a.wav"))).join(" ");
         assert!(v.contains("h264_videotoolbox") && v.contains("-i a.wav") && v.contains("-shortest"), "{v}");
+    }
+
+    #[test]
+    fn a_dying_ffmpeg_gives_its_stderr_and_leaves_no_output() {
+        if Command::new("ffmpeg").arg("-version").output().is_err() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("ve-encode-fail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("o.mp4");
+        let mut c = cfg(Quality::Draft, false, Some("/nonexistent/audio.wav"));
+        c.out = out.clone();
+        let mut sink = FfmpegSink::spawn(&c).unwrap();
+        let frame = Frame::solid(64, 36, [1, 2, 3, 255]);
+        let mut err = None;
+        for _ in 0..200 {
+            if let Err(e) = sink.write_frame(&frame) {
+                err = Some(e);
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let msg = match err {
+            Some(e) => e.to_string(),
+            None => sink.finish().unwrap_err().to_string(),
+        };
+        assert!(msg.contains("audio.wav"), "{msg}");
+        assert!(!out.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

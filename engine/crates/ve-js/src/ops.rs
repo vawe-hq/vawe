@@ -590,7 +590,7 @@ fn op_ve_font_faces(state: &mut OpState) -> String {
 #[op2(fast)]
 fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weight: String, #[string] style: String, #[string] src: String) -> Result<(), JsErrorBox> {
     let s = ps(state);
-    let path = if src.is_empty() { String::new() } else { resolve_path(&s.env.base_dir, &s.env.root_dir, &src).display().to_string() };
+    let path = if src.is_empty() { String::new() } else { resolve_path(&s.env.base_dir, &s.env.root_dir, &src)?.display().to_string() };
     let face = FontFaceDecl { family, weight, style, path };
     s.host.load_font(&face).map_err(JsErrorBox::generic)?;
     if !s.loaded_fonts.contains(&face) {
@@ -599,37 +599,29 @@ fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weig
     Ok(())
 }
 
-pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -> PathBuf {
-    let u = url.split(['?', '#']).next().unwrap_or(url);
-    let u = u.strip_prefix("file://").unwrap_or(u);
-    if u.starts_with('/') && !std::path::Path::new(u).starts_with(root) && !std::path::Path::new(u).starts_with(base) {
-        root.join(u.trim_start_matches('/'))
-    } else if u.starts_with('/') {
-        PathBuf::from(u)
-    } else {
-        base.join(u)
-    }
+pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -> Result<PathBuf, JsErrorBox> {
+    ve_dom::contain::resolve_contained(root, base, url).map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
 }
 
 #[op2]
 #[buffer]
 fn op_ve_read_file(state: &mut OpState, #[string] url: String) -> Result<Vec<u8>, JsErrorBox> {
     let s = ps(state);
-    let path = resolve_path(&s.env.base_dir, &s.env.root_dir, &url);
-    std::fs::read(&path).map_err(|e| JsErrorBox::generic(format!("NetworkError: {}: {e}", path.display())))
+    let path = resolve_path(&s.env.base_dir, &s.env.root_dir, &url)?;
+    std::fs::read(path).map_err(|_| JsErrorBox::generic("NetworkError: cannot read file"))
 }
 
 #[op2(fast)]
 fn op_ve_file_exists(state: &mut OpState, #[string] url: String) -> bool {
     let s = ps(state);
-    resolve_path(&s.env.base_dir, &s.env.root_dir, &url).is_file()
+    resolve_path(&s.env.base_dir, &s.env.root_dir, &url).is_ok_and(|p| p.is_file())
 }
 
 #[op2]
 #[serde]
 fn op_ve_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
     let s = ps(state);
-    let path = resolve_path(&s.env.base_dir, &s.env.root_dir, &url);
+    let Ok(path) = resolve_path(&s.env.base_dir, &s.env.root_dir, &url) else { return vec![] };
     let Ok(mut file) = std::fs::File::open(path) else { return vec![] };
     let mut head = vec![0u8; 65536];
     let n = std::io::Read::read(&mut file, &mut head).unwrap_or(0);
@@ -642,7 +634,7 @@ fn op_ve_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
 fn op_ve_page_info(state: &mut OpState) -> String {
     {
     let e = &ps(state).env;
-    json!({"url": e.page_url, "width": e.width, "height": e.height, "baseDir": e.base_dir.display().to_string()})
+    json!({"url": e.page_url, "search": e.search, "width": e.width, "height": e.height, "baseDir": e.base_dir.display().to_string()})
 }.to_string()
 }
 
@@ -669,6 +661,102 @@ async fn op_ve_yield() {
     tokio::task::yield_now().await;
 }
 
+
+// ---- canvas 2d ------------------------------------------------------------------------------------------------------
+
+struct CanvasEnv<'a> {
+    host: &'a mut dyn crate::host::PageHost,
+    canvases: &'a std::collections::BTreeMap<u32, ve_canvas::Canvas>,
+    images: &'a mut std::collections::HashMap<String, Option<std::sync::Arc<ve_canvas::Bitmap>>>,
+    base_dir: &'a std::path::Path,
+    root_dir: &'a std::path::Path,
+}
+
+impl ve_canvas::TextShaper for CanvasEnv<'_> {
+    fn shape(&mut self, text: &str, font: &ve_canvas::FontSpec) -> Option<ve_canvas::ShapedText> {
+        self.host.shape_text(text, font)
+    }
+}
+
+impl ve_canvas::Env for CanvasEnv<'_> {
+    fn image(&mut self, src: &ve_canvas::ImageRef) -> Option<std::sync::Arc<ve_canvas::Bitmap>> {
+        match src {
+            ve_canvas::ImageRef::Canvas(id) => self.canvases.get(id).map(|c| std::sync::Arc::new(c.pixmap().clone())),
+            ve_canvas::ImageRef::Url(url) => {
+                if let Some(hit) = self.images.get(url) {
+                    return hit.clone();
+                }
+                let bytes = ve_canvas::data_url_bytes(url).or_else(|| resolve_path(self.base_dir, self.root_dir, url).ok().and_then(|p| std::fs::read(p).ok()));
+                let decoded = bytes.and_then(|b| ve_canvas::decode_image(&b)).map(std::sync::Arc::new);
+                self.images.insert(url.clone(), decoded.clone());
+                decoded
+            }
+        }
+    }
+}
+
+fn canvas_for(s: &mut PageState, id: u32, w: u32, h: u32) -> ve_canvas::Canvas {
+    match s.canvases.remove(&id) {
+        Some(c) => c,
+        None => ve_canvas::Canvas::new(id, w, h),
+    }
+}
+
+/// Runs a batch of recorded commands on canvas `id` (created at `w` x `h` on first use); returns the answer of the last one as json.
+#[op2]
+#[string]
+fn op_ve_canvas_exec(state: &mut OpState, id: u32, w: u32, h: u32, #[string] batch: String) -> String {
+    let s = ps(state);
+    let Ok(Value::Array(cmds)) = deno_core::serde_json::from_str::<Value>(&batch) else { return "null".into() };
+    let mut canvas = canvas_for(s, id, w.clamp(1, 16384), h.clamp(1, 16384));
+    let PageState { host, canvases, images, env, .. } = &mut *s;
+    let mut cenv = CanvasEnv { host: &mut **host, canvases, images, base_dir: &env.base_dir, root_dir: &env.root_dir };
+    let mut last = Value::Null;
+    for c in &cmds {
+        last = canvas.exec(c, &mut cenv);
+    }
+    s.canvases.insert(id, canvas);
+    last.to_string()
+}
+
+#[op2(fast)]
+fn op_ve_canvas_reset(state: &mut OpState, id: u32, w: u32, h: u32) {
+    let s = ps(state);
+    let mut c = canvas_for(s, id, w.clamp(1, 16384), h.clamp(1, 16384));
+    c.reset(w.clamp(1, 16384), h.clamp(1, 16384));
+    s.canvases.insert(id, c);
+}
+
+#[op2]
+#[buffer]
+fn op_ve_canvas_get_image(state: &mut OpState, id: u32, x: i32, y: i32, w: u32, h: u32) -> Vec<u8> {
+    match ps(state).canvases.get(&id) {
+        Some(c) => c.get_image_data(x, y, w, h),
+        None => vec![0; (w as usize) * (h as usize) * 4],
+    }
+}
+
+#[op2(fast)]
+fn op_ve_canvas_put_image(state: &mut OpState, id: u32, cw: u32, ch: u32, #[buffer] data: &[u8], w: u32, h: u32, dx: i32, dy: i32) {
+    let s = ps(state);
+    if data.len() < (w as usize) * (h as usize) * 4 {
+        return;
+    }
+    let mut c = canvas_for(s, id, cw.max(1), ch.max(1));
+    c.put_image_data(data, w, h, dx, dy);
+    s.canvases.insert(id, c);
+}
+
+#[op2]
+#[string]
+fn op_ve_canvas_data_url(state: &mut OpState, id: u32, w: u32, h: u32) -> String {
+    let s = ps(state);
+    let c = canvas_for(s, id, w.max(1), h.max(1));
+    let url = ve_canvas::png_data_url(c.pixmap()).unwrap_or_else(|| "data:,".into());
+    s.canvases.insert(id, c);
+    url
+}
+
 deno_core::extension!(
     ve_page,
     ops = [
@@ -677,5 +765,6 @@ deno_core::extension!(
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
         op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
+        op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,
     ],
 );
