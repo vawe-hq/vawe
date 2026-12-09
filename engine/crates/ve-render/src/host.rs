@@ -137,20 +137,21 @@ impl Shared {
         Some(tree)
     }
 
-    /// Hands an animated inherited value to the descendants that still inherit it (the animated node's own base value equals theirs).
-    fn inherit_down(&self, doc: &Document, base: &typed::StyleMap, laid: &mut Overlay, painted: &mut Overlay, changed: &mut Vec<(NodeId, String)>, node: NodeId, longhand: Longhand, value: &AnimValue) {
+    /// Hands an animated inherited value to the descendants that still inherit it (the animated node's own base value equals theirs)
+    /// and returns them.
+    fn inherit_down(&self, doc: &Document, base: &typed::StyleMap, laid: &mut Overlay, painted: &mut Overlay, node: NodeId, longhand: Longhand, value: &AnimValue) -> Vec<NodeId> {
         let text = |n: NodeId| base.get(n).map(|s| s.longhand_text(longhand));
         let from = text(node);
+        let mut heirs = Vec::new();
         for d in doc.descendants(node) {
             if d == node || text(d) != from {
                 continue;
             }
             self.override_layout(laid, d, longhand.name(), value);
             self.override_paint(painted, d, longhand.name(), value);
-            if !paint_only(longhand.name()) {
-                changed.push((d, longhand.name().to_string()));
-            }
+            heirs.push(d);
         }
+        heirs
     }
 
     /// Lays an animated value over the typed style that paint reads. A value the typed style cannot hold fails the render.
@@ -189,7 +190,10 @@ impl Shared {
             self.override_layout(&mut laid, s.node, &s.property, &s.value);
             self.override_paint(&mut painted, s.node, &s.property, &s.value);
             if let Some(l) = Longhand::from_name(&s.property).filter(|l| INHERITED.contains(l)) {
-                self.inherit_down(doc, &base, &mut laid, &mut painted, &mut changed, s.node, l, &s.value);
+                let heirs = self.inherit_down(doc, &base, &mut laid, &mut painted, s.node, l, &s.value);
+                if !paint_only(l.name()) {
+                    changed.extend(heirs.into_iter().map(|d| (d, l.name().to_string())));
+                }
             }
             if !paint_only(&s.property) {
                 signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, s.value.css()));
