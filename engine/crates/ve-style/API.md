@@ -40,7 +40,10 @@ Paint: `color() Rgba`, `opacity() f32`, `transform() &[TransformOp]`, `translate
 `clip_path() &Option<css::ClipPath<'static>>`, `mix_blend_mode()`, `isolation()`, `z_index() Option<i32>`, `visibility()`,
 `background_color() ColorValue`, `background_image() &[css::Image<'static>]`, `border_*_style()`, `border_*_color()
 ColorValue`, `border_{top_left,top_right,bottom_right,bottom_left}_radius() CornerRadius`, `fill()/stroke() &Paint`,
-`stroke_width() f32`, `stroke_linecap()`, `stroke_linejoin()`, `object_fit()`.
+`stroke_width() f32`, `stroke_linecap()`, `stroke_linejoin()`, `object_fit()`, `object_position() Offset2`,
+`background_size() &[BackgroundSize]`, `background_position_x()/background_position_y() &[LengthPercentage]` (resolve against the
+free space: area minus tile), `background_repeat() &[BackgroundRepeat]` (`space` is Unsupported). Layers cycle: layer `i` reads
+entry `i % len`.
 
 Anim (CSS animations): `animation_name() &[String]`, `animation_duration()/animation_delay() &[f32]` (ms),
 `animation_timing_function() &[css::EasingFunction]`, `animation_iteration_count() &[f32]` (infinity allowed),
@@ -57,7 +60,9 @@ a basis is applied: `lp.resolve(basis_px)`. `Size {Auto, None, Lp, MinContent, M
 `LengthPercentageAuto {Auto, Lp}`. There is no API that returns percent-or-px.
 
 For a lightningcss length inside a structured value (`background_image`, `clip_path`):
-`typed::resolve_lp(&css_lp, style.length_ctx()) -> Result<LengthPercentage, String>` and `typed::resolve_length`.
+`typed::resolve_lp(&css_lp, style.length_ctx()) -> Result<LengthPercentage, String>` and `typed::resolve_length`. Also
+`typed::resolve_css_color(&css_color, current)`, `typed::resolve_position(&css_position, ctx) -> Offset2` and
+`typed::polygon_points(&polygon, ctx) -> Vec<Offset2>`.
 
 ## Unsupported
 

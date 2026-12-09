@@ -18,7 +18,9 @@ fn list(html: &str) -> DisplayList {
     let mut layout = TaffyLayout::new();
     layout.set_images(images.clone());
     let tree = layout.layout(&doc, &styles, &fonts, Viewport { width: 400.0, height: 300.0, scale: 1.0 }).unwrap();
-    build_display_list_with_files(&doc, &tree, &styles, 400, 300, &Default::default(), images)
+    let mut typed = ve_style::typed::StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    typed.set_viewport(400.0, 300.0);
+    build_display_list_with_files(&doc, &tree, &typed.resolve(&doc), 400, 300, &Default::default(), images)
 }
 
 #[test]

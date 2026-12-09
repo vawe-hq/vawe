@@ -11,8 +11,8 @@ use ve_anim::{AnimatedValue, KeyframeInput};
 use ve_dom::{Document, NodeId};
 use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
 use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
-use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files, css::value_text};
-use ve_style::{StyleEngine, StyleMap};
+use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files};
+use ve_style::{Length, StyleEngine, StyleMap, Value, typed};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Timings {
@@ -40,12 +40,14 @@ const INHERITED: [&str; 7] = ["visibility", "color", "letter-spacing", "line-hei
 /// State of one page that the host and the renderer both read. One per worker thread.
 pub struct Shared {
     style: StyleEngine,
+    typed: typed::StyleEngine,
     fonts: FontRegistry,
     layout: TaffyLayout,
     lines: LineShaper,
     viewport: (u32, u32),
     files: Arc<ImageCache>,
     styles: Option<(u64, Rc<StyleMap>)>,
+    typed_styles: Option<(u64, Rc<typed::StyleMap>)>,
     trees: Vec<(String, Rc<LayoutTree>)>,
     pub timings: Timings,
 }
@@ -53,10 +55,10 @@ pub struct Shared {
 pub type SharedRef = Rc<RefCell<Shared>>;
 
 impl Shared {
-    pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32), files: Arc<ImageCache>) -> SharedRef {
+    pub fn new(style: StyleEngine, typed: typed::StyleEngine, fonts: FontRegistry, viewport: (u32, u32), files: Arc<ImageCache>) -> SharedRef {
         let mut layout = TaffyLayout::new();
         layout.set_images(files.clone());
-        Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, files, styles: None, trees: Vec::new(), timings: Timings::default() }))
+        Rc::new(RefCell::new(Shared { style, typed, fonts, layout, lines: LineShaper::new(), viewport, files, styles: None, typed_styles: None, trees: Vec::new(), timings: Timings::default() }))
     }
 
     fn base_styles(&mut self, doc: &Document) -> Rc<StyleMap> {
@@ -70,6 +72,25 @@ impl Shared {
         self.timings.style += t.elapsed();
         self.styles = Some((doc.version(), s.clone()));
         s
+    }
+
+    fn base_typed(&mut self, doc: &Document) -> Rc<typed::StyleMap> {
+        if let Some((v, s)) = &self.typed_styles
+            && *v == doc.version()
+        {
+            return s.clone();
+        }
+        let s = Rc::new(self.typed.resolve(doc));
+        self.typed_styles = Some((doc.version(), s.clone()));
+        s
+    }
+
+    /// Lays an animated value over a typed style. A value the typed style cannot hold is recorded as a warning: the animation
+    /// layer still hands over text that its own var() substitution may have emptied.
+    fn override_typed(&self, style: &mut typed::ComputedStyle, property: &str, text: &str) {
+        if let Err(reason) = self.typed.override_property(style, property, text) {
+            ve_dom::diag::warn(property, text, &reason);
+        }
     }
 
     fn layout_for(&mut self, doc: &Document, styles: &StyleMap, signature: &str) -> Option<Rc<LayoutTree>> {
@@ -90,7 +111,7 @@ impl Shared {
     }
 
     /// Hands an animated inherited value to the descendants that still inherit it (the animated node's own base value equals theirs).
-    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, node: NodeId, property: &str, text: &str) {
+    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, typed_out: &mut typed::StyleMap, node: NodeId, property: &str, text: &str) {
         let Some(prop) = ve_style::Property::from_name(property) else { return };
         let from = base.get(node).and_then(|s| s.get(prop)).cloned();
         for d in doc.descendants(node) {
@@ -100,34 +121,45 @@ impl Shared {
             if let Some(cs) = out.get_mut(d) {
                 self.style.override_property(cs, property, text);
             }
+            if let Some(cs) = typed_out.get_mut(d) {
+                self.override_typed(cs, property, text);
+            }
         }
     }
 
     /// The display list of the document with `samples` laid over its computed styles, and the layout it came from.
     pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let base = self.base_styles(doc);
+        let typed_base = self.base_typed(doc);
         let mut animated;
+        let mut typed_animated;
         let mut styles: &StyleMap = &base;
+        let mut typed_styles: &typed::StyleMap = &typed_base;
         let mut signature = String::new();
         if !samples.is_empty() {
             animated = (*base).clone();
+            typed_animated = (*typed_base).clone();
             for s in samples {
                 let text = s.value.css();
                 if let Some(cs) = animated.get_mut(s.node) {
                     self.style.override_property(cs, &s.property, &text);
                 }
+                if let Some(cs) = typed_animated.get_mut(s.node) {
+                    self.override_typed(cs, &s.property, &text);
+                }
                 if INHERITED.contains(&s.property.as_str()) {
-                    self.inherit_down(doc, &base, &mut animated, s.node, &s.property, &text);
+                    self.inherit_down(doc, &base, &mut animated, &mut typed_animated, s.node, &s.property, &text);
                 }
                 if !paint_only(&s.property) {
                     signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, text));
                 }
             }
             styles = &animated;
+            typed_styles = &typed_animated;
         }
         let tree = self.layout_for(doc, styles, &signature)?;
         let t = Instant::now();
-        let list = build_display_list_with_files(doc, &tree, styles, self.viewport.0, self.viewport.1, images, self.files.clone());
+        let list = build_display_list_with_files(doc, &tree, typed_styles, self.viewport.0, self.viewport.1, images, self.files.clone());
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }
@@ -222,5 +254,32 @@ impl PageHost for EngineHost {
 
     fn css_animation_nodes(&mut self, doc: &Document) -> Vec<NodeId> {
         self.basic.css_animation_nodes(doc)
+    }
+}
+
+fn value_text(v: &Value) -> String {
+    match v {
+        Value::Keyword(s) | Value::Raw(s) => s.clone(),
+        Value::Number(n) => format!("{n}"),
+        Value::Length(l) => length_text(*l),
+        Value::Color(c) => format!("rgba({},{},{},{})", c.r, c.g, c.b, c.a as f32 / 255.0),
+        Value::List(items) => {
+            let nested = items.iter().any(|i| matches!(i, Value::List(_)));
+            let parts: Vec<String> = items.iter().map(value_text).collect();
+            parts.join(if nested { ", " } else { " " })
+        }
+    }
+}
+
+fn length_text(l: Length) -> String {
+    match l {
+        Length::Px(v) => format!("{v}px"),
+        Length::Percent(v) => format!("{v}%"),
+        Length::Em(v) => format!("{v}em"),
+        Length::Rem(v) => format!("{v}rem"),
+        Length::Vw(v) => format!("{v}vw"),
+        Length::Vh(v) => format!("{v}vh"),
+        Length::Auto => "auto".into(),
+        Length::Calc { px, pct } => format!("calc({px}px + {pct}%)"),
     }
 }

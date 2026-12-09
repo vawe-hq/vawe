@@ -2,7 +2,6 @@
 //! become `FilterPass`es: the layer's content is drawn into its own scene, the compositor blurs it on the GPU,
 //! and the main scene draws the result back as an image at the layer's place in paint order.
 
-use crate::build::parse_blend;
 use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use kurbo::{BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
@@ -193,7 +192,9 @@ impl SceneBuilder {
         while st.frames.len() > 1 {
             st.pop();
         }
-        ScenePlan { scene: st.scenes.pop().unwrap_or_default(), passes: st.passes, missing_fonts: st.missing_fonts }
+        #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
+        let scene = st.scenes.pop().unwrap_or_default();
+        ScenePlan { scene, passes: st.passes, missing_fonts: st.missing_fonts }
     }
 
     fn image_for(&mut self, slot: usize, w: u32, h: u32) -> ImageData {
@@ -317,6 +318,7 @@ impl State<'_> {
             Kind::Neutral => {}
             Kind::Layer => self.scene().pop_layer(),
             Kind::Filter { params } => {
+                #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
                 let sub = self.scenes.pop().unwrap_or_default();
                 bbox = self.finish_filter(f.tf, params, sub, f.bbox);
             }
@@ -526,9 +528,4 @@ fn svg_scene(markup: &str, resources: &Arc<ve_image::ImageCache>) -> Option<Scen
 
 pub fn build_scene(list: &DisplayList) -> Scene {
     SceneBuilder::new().build(list).scene
-}
-
-#[allow(dead_code)]
-fn _blend_from_css(s: &str) -> BlendMode {
-    parse_blend(s)
 }

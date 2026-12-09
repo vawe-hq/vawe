@@ -127,10 +127,10 @@ registry! {
     PaddingRight, "padding-right", padding_right, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
     PaddingBottom, "padding-bottom", padding_bottom, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
     PaddingLeft, "padding-left", padding_left, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
-    BorderTopWidth, "border-top-width", border_top_width, f32, 0.0, copy, false, Layout;
-    BorderRightWidth, "border-right-width", border_right_width, f32, 0.0, copy, false, Layout;
-    BorderBottomWidth, "border-bottom-width", border_bottom_width, f32, 0.0, copy, false, Layout;
-    BorderLeftWidth, "border-left-width", border_left_width, f32, 0.0, copy, false, Layout;
+    BorderTopWidth, "border-top-width", border_top_width, f32, 3.0, copy, false, Layout;
+    BorderRightWidth, "border-right-width", border_right_width, f32, 3.0, copy, false, Layout;
+    BorderBottomWidth, "border-bottom-width", border_bottom_width, f32, 3.0, copy, false, Layout;
+    BorderLeftWidth, "border-left-width", border_left_width, f32, 3.0, copy, false, Layout;
     BorderTopStyle, "border-top-style", border_top_style, BorderStyle, BorderStyle::None, copy, false, Paint;
     BorderRightStyle, "border-right-style", border_right_style, BorderStyle, BorderStyle::None, copy, false, Paint;
     BorderBottomStyle, "border-bottom-style", border_bottom_style, BorderStyle, BorderStyle::None, copy, false, Paint;
@@ -195,6 +195,11 @@ registry! {
     Visibility, "visibility", visibility, Visibility, Visibility::Visible, copy, true, Paint;
     BackgroundColor, "background-color", background_color, ColorValue, ColorValue::Rgba(Rgba::TRANSPARENT), copy, false, Paint;
     BackgroundImage, "background-image", background_image, Vec<Image<'static>>, Vec::new(), ref, false, Paint;
+    BackgroundPositionX, "background-position-x", background_position_x, Vec<LengthPercentage>, vec![LengthPercentage::ZERO], ref, false, Paint;
+    BackgroundPositionY, "background-position-y", background_position_y, Vec<LengthPercentage>, vec![LengthPercentage::ZERO], ref, false, Paint;
+    BackgroundSize, "background-size", background_size, Vec<BackgroundSize>, vec![BackgroundSize::Explicit(SizeSide::Auto, SizeSide::Auto)], ref, false, Paint;
+    BackgroundRepeat, "background-repeat", background_repeat, Vec<BackgroundRepeat>, vec![BackgroundRepeat { x: RepeatAxis::Repeat, y: RepeatAxis::Repeat }], ref, false, Paint;
+    ObjectPosition, "object-position", object_position, Offset2, Offset2 { x: LengthPercentage::percent(50.0), y: LengthPercentage::percent(50.0) }, copy, false, Images;
     Fill, "fill", fill, Paint, Paint::Color(ColorValue::Rgba(Rgba::BLACK)), ref, true, Paint;
     Stroke, "stroke", stroke, Paint, Paint::None, ref, true, Paint;
     StrokeWidth, "stroke-width", stroke_width, f32, 1.0, copy, true, Paint;

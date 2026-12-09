@@ -2,8 +2,10 @@
 //! ve-comp (or the `vello` feature's `scene` module) turns it into pixels.
 
 mod build;
-pub mod css;
+mod convert;
 pub mod image;
+#[cfg(test)]
+mod testing;
 #[cfg(feature = "vello")]
 pub mod scene;
 
@@ -20,6 +22,21 @@ pub struct Affine(pub [f64; 6]);
 
 impl Affine {
     pub const IDENTITY: Affine = Affine([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+
+    /// `self` applied after `rhs` (matrix product `self * rhs`).
+    pub fn then_after(self, rhs: Affine) -> Affine {
+        let [a, b, c, d, e, f] = self.0;
+        let [a2, b2, c2, d2, e2, f2] = rhs.0;
+        Affine([a * a2 + c * b2, b * a2 + d * b2, a * c2 + c * d2, b * c2 + d * d2, a * e2 + c * f2 + e, b * e2 + d * f2 + f])
+    }
+
+    pub fn translate(x: f64, y: f64) -> Affine {
+        Affine([1.0, 0.0, 0.0, 1.0, x, y])
+    }
+
+    pub fn is_identity(&self) -> bool {
+        self.0 == Affine::IDENTITY.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

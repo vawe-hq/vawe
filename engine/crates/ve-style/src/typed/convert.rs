@@ -16,7 +16,7 @@ use lightningcss::values::color::CssColor;
 use lightningcss::values::length::LengthPercentageOrAuto as CssLpa;
 use lightningcss::values::percentage::NumberOrPercentage;
 use lightningcss::values::time::Time;
-use lightningcss::traits::ToCss;
+use lightningcss::traits::{Parse, ToCss};
 
 use super::length::{resolve_length, resolve_lp};
 use super::registry::ComputedStyle;
@@ -39,6 +39,7 @@ pub(crate) enum Decl {
     Css(P<'static>),
     Isolation(Isolation),
     ObjectFit(ObjectFit),
+    ObjectPosition(lightningcss::values::position::Position),
     Numeric(NumericFeatures),
     Inert,
 }
@@ -167,7 +168,7 @@ fn transform_ops(list: &[Transform], c: LengthCtx) -> Res<Vec<TransformOp>> {
     Ok(out)
 }
 
-fn origin_component<S: ToCss>(v: &lightningcss::values::position::PositionComponent<S>, c: LengthCtx) -> Res<LengthPercentage> {
+pub(crate) fn origin_component<S: ToCss>(v: &lightningcss::values::position::PositionComponent<S>, c: LengthCtx) -> Res<LengthPercentage> {
     use lightningcss::values::position::PositionComponent as C;
     match v {
         C::Center => Ok(LengthPercentage::percent(50.0)),
@@ -184,6 +185,36 @@ fn origin_component<S: ToCss>(v: &lightningcss::values::position::PositionCompon
             }
         }
     }
+}
+
+fn size_side(v: &CssLpa, c: LengthCtx) -> Res<SizeSide> {
+    Ok(match lpa(v, c)? {
+        LengthPercentageAuto::Auto => SizeSide::Auto,
+        LengthPercentageAuto::Lp(lp) => SizeSide::Lp(lp),
+    })
+}
+
+fn background_size(v: &lightningcss::properties::background::BackgroundSize, c: LengthCtx) -> Res<BackgroundSize> {
+    use lightningcss::properties::background::BackgroundSize as B;
+    Ok(match v {
+        B::Cover => BackgroundSize::Cover,
+        B::Contain => BackgroundSize::Contain,
+        B::Explicit { width, height } => BackgroundSize::Explicit(size_side(width, c)?, size_side(height, c)?),
+    })
+}
+
+fn repeat_axis(v: &lightningcss::properties::background::BackgroundRepeatKeyword) -> Res<RepeatAxis> {
+    use lightningcss::properties::background::BackgroundRepeatKeyword as K;
+    Ok(match v {
+        K::Repeat => RepeatAxis::Repeat,
+        K::NoRepeat => RepeatAxis::NoRepeat,
+        K::Round => RepeatAxis::Round,
+        K::Space => return Err("background-repeat: space is not supported".into()),
+    })
+}
+
+fn background_repeat(v: &lightningcss::properties::background::BackgroundRepeat) -> Res<BackgroundRepeat> {
+    Ok(BackgroundRepeat { x: repeat_axis(&v.x)?, y: repeat_axis(&v.y)? })
 }
 
 fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
@@ -322,6 +353,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
     Some(match name {
         "isolation" => keyword(|t| Isolation::from_css(t).map(Decl::Isolation)),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
+        "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
         _ => return None,
@@ -337,6 +369,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::ObjectFit(v) => {
             style.object_fit = *v;
+            Ok(())
+        }
+        Decl::ObjectPosition(v) => {
+            style.object_position = Offset2 { x: origin_component(&v.x, cx.len)?, y: origin_component(&v.y, cx.len)? };
             Ok(())
         }
         Decl::Numeric(v) => {
@@ -552,10 +588,10 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::AnimationFillMode(v, _) => s.animation_fill_mode = v.iter().map(|d| key(d, AnimationFillMode::from_css, "animation-fill-mode")).collect::<Res<_>>()?,
         P::AnimationPlayState(v, _) => s.animation_play_state = v.iter().map(|d| key(d, AnimationPlayState::from_css, "animation-play-state")).collect::<Res<_>>()?,
         // Longhands of shorthands that the engine draws only at their initial value.
-        P::BackgroundPositionX(v) => require_initial("background-position-x", v, "0%")?,
-        P::BackgroundPositionY(v) => require_initial("background-position-y", v, "0%")?,
-        P::BackgroundSize(v) => require_initial("background-size", v, "auto")?,
-        P::BackgroundRepeat(v) => require_initial("background-repeat", v, "repeat")?,
+        P::BackgroundPositionX(v) => s.background_position_x = v.iter().map(|p| origin_component(p, c)).collect::<Res<_>>()?,
+        P::BackgroundPositionY(v) => s.background_position_y = v.iter().map(|p| origin_component(p, c)).collect::<Res<_>>()?,
+        P::BackgroundSize(v) => s.background_size = v.iter().map(|b| background_size(b, c)).collect::<Res<_>>()?,
+        P::BackgroundRepeat(v) => s.background_repeat = v.iter().map(background_repeat).collect::<Res<_>>()?,
         P::BackgroundAttachment(v) => require_initial("background-attachment", v, "scroll")?,
         P::BackgroundClip(v, _) => require_initial("background-clip", v, "border-box")?,
         P::BackgroundOrigin(v) => require_initial("background-origin", v, "padding-box")?,
@@ -575,4 +611,29 @@ fn gap(v: &lightningcss::properties::align::GapValue, c: LengthCtx) -> Res<Lengt
         G::Normal => Ok(LengthPercentage::ZERO),
         G::LengthPercentage(lp) => resolve_lp(lp, c),
     }
+}
+
+/// A lightningcss colour as sRGB; `currentcolor` becomes `current`.
+pub fn resolve_css_color(c: &CssColor, current: Rgba) -> Res<Rgba> {
+    Ok(match color(c)? {
+        ColorValue::Current => current,
+        ColorValue::Rgba(r) => r,
+    })
+}
+
+/// A lightningcss `<position>` (gradient centre, `clip-path` circle centre) as offsets against the box it sits in.
+pub fn resolve_position(p: &lightningcss::values::position::Position, c: LengthCtx) -> Res<Offset2> {
+    Ok(Offset2 { x: origin_component(&p.x, c)?, y: origin_component(&p.y, c)? })
+}
+
+/// The vertices of a `polygon()` (a lightningcss `Point` has private fields, so a pair is read back through its text form).
+pub fn polygon_points(poly: &lightningcss::values::shape::Polygon, c: LengthCtx) -> Res<Vec<Offset2>> {
+    poly.points
+        .iter()
+        .map(|pt| {
+            let t = text(pt)?;
+            let pos = lightningcss::values::position::Position::parse_string(&t).map_err(|e| format!("polygon point `{t}`: {}", e.kind))?;
+            resolve_position(&pos, c)
+        })
+        .collect()
 }

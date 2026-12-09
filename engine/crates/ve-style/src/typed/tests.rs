@@ -144,3 +144,10 @@ fn registry_names_are_unique_longhands() {
         }
     }
 }
+
+#[test]
+fn border_style_alone_is_medium_wide() {
+    let (doc, map) = resolve("<style>#a{border-style:solid}#b{}</style><body><div id=a></div><div id=b>");
+    assert_eq!(of(&doc, &map, "a").border_left_width(), 3.0);
+    assert_eq!(of(&doc, &map, "b").border_left_width(), 0.0);
+}

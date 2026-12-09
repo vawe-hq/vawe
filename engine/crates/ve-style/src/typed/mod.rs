@@ -10,6 +10,7 @@ mod types;
 mod unsupported;
 
 pub use cascade::{StyleEngine, StyleMap};
+pub use convert::{polygon_points, resolve_css_color, resolve_position};
 pub use length::{resolve_length, resolve_lp};
 pub use registry::{ComputedStyle, Consumer, INERT, Longhand};
 pub use types::*;

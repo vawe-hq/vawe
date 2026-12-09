@@ -67,6 +67,43 @@ pub struct CornerRadius {
     pub y: LengthPercentage,
 }
 
+/// One side of `background-size`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SizeSide {
+    Auto,
+    Lp(LengthPercentage),
+}
+
+/// One layer of `background-size`. A percentage is of the positioning area.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BackgroundSize {
+    Cover,
+    Contain,
+    Explicit(SizeSide, SizeSide),
+}
+
+/// One axis of `background-repeat` (`space` is Unsupported).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RepeatAxis {
+    Repeat,
+    NoRepeat,
+    Round,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BackgroundRepeat {
+    pub x: RepeatAxis,
+    pub y: RepeatAxis,
+}
+
+/// `object-position`: each offset resolves against the free space (container minus content), so `right 10px` is
+/// `{ px: -10, percent: 100 }`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Offset2 {
+    pub x: LengthPercentage,
+    pub y: LengthPercentage,
+}
+
 /// A colour that may still be `currentcolor`. Resolve with `ComputedStyle::resolve_color`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ColorValue {
