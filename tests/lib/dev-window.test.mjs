@@ -38,7 +38,7 @@ test('dev with an empty plan renders the whole film at the usual size, and --who
   const dev = VERBS.find((v) => v.name === 'dev');
   const f = film(EMPTY);
   const page = path.relative(process.cwd(), f.page);
-  const render = (v) => dev.build(v, [page]).find((s) => s.script.endsWith('render-page.mjs'));
+  const render = (v) => dev.build({ engine: 'chrome', ...v }, [page]).find((s) => s.script.endsWith('render-page.mjs'));
   const plain = render({});
   assert.equal(plain.args.includes('--from') || plain.args.includes('--to') || plain.args.includes('--small'), false);
   assert.equal(plain.env, undefined);
