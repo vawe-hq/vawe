@@ -473,3 +473,49 @@ fn serif_text_is_as_wide_as_times() {
     let w = rect(&doc, &tree, "a").w;
     assert!((w - 234.69).abs() < 0.05, "{w}");
 }
+
+/// The styles of `html` with `css` set inline on each element of `ids`; the nodes are those of a parse of the same text.
+fn styles_with(html: &str, ids: &[(&str, &str, &str)]) -> ve_style::typed::StyleMap {
+    let mut doc = Document::parse(html);
+    for (id, name, value) in ids {
+        let node = doc.get_element_by_id(id).unwrap();
+        inline::set_property(&mut doc, node, name, value);
+    }
+    StyleEngine::new(collect_style_sources(&doc, Path::new("."))).resolve(&doc)
+}
+
+/// The boxes of `tree` as text, without font blob ids: each engine numbers its blobs itself.
+fn boxes_text(tree: &LayoutTree) -> String {
+    let text = format!("{:?}", tree.boxes);
+    text.split("blob_id: ").enumerate().map(|(i, part)| if i == 0 { part } else { part.trim_start_matches(|c: char| c.is_ascii_digit()) }).collect()
+}
+
+#[test]
+fn restyled_layout_equals_a_fresh_one() {
+    let html = "<style>body{margin:0} .f{position:absolute;inset:0;display:grid} .r{display:flex;font:20px serif;letter-spacing:2px} .r b{display:inline-block} \
+        .w{position:absolute;top:0;display:flex;font:30px serif} .w i{display:block;height:1em;overflow:hidden}</style>\
+        <div class=f><div class=r><b>A</b><b>B</b><b>C</b></div><div class=r><b>D</b><b>E</b></div></div>\
+        <div class=w id=w><i id=s1>X Y</i><i id=s2>Z</i></div>";
+    let doc = Document::parse(html);
+    let fonts = FontRegistry::default();
+    let w = doc.get_element_by_id("w").unwrap();
+    let s1 = doc.get_element_by_id("s1").unwrap();
+    let mut kept = TaffyLayout::new();
+    let base = styles_with(html, &[]);
+    kept.layout_changed(&doc, &base, &fonts, VIEWPORT, &[]).unwrap();
+    let steps: [&[(&str, &str, &str)]; 3] = [&[("w", "letter-spacing", "3px"), ("s1", "width", "40px")], &[("w", "letter-spacing", "5.5px"), ("s1", "width", "41.25px")], &[]];
+    for set in steps {
+        let styles = styles_with(html, set);
+        let mut changed: Vec<(ve_dom::NodeId, String)> = Vec::new();
+        for (id, name, _) in set {
+            let node = doc.get_element_by_id(id).unwrap();
+            changed.extend(doc.descendants(node).into_iter().chain([node]).map(|n| (n, name.to_string())));
+        }
+        let fresh = TaffyLayout::new().layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
+        let reused = kept.layout_changed(&doc, &styles, &fonts, VIEWPORT, &changed).unwrap();
+        assert_eq!(boxes_text(&reused), boxes_text(&fresh), "{set:?}");
+    }
+    let moved = rect(&doc, &kept.layout_changed(&doc, &styles_with(html, &[("s1", "width", "40px")]), &fonts, VIEWPORT, &[(s1, "width".into())]).unwrap(), "s1");
+    assert_eq!(moved.w, 40.0);
+    let _ = w;
+}

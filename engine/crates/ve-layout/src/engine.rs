@@ -8,12 +8,45 @@ use taffy::TaffyTree;
 use ve_dom::{Document, NodeId};
 use ve_style::typed::StyleMap;
 
-use crate::build::{Builder, Ctx, Env, Item, ensure_layout};
+use crate::build::{Built, Builder, Ctx, Env, Item, ensure_layout};
 use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextFragment, TextLayout, Viewport};
 
 /// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
 pub struct TaffyLayout {
     env: Env,
+    kept: Option<Kept>,
+}
+
+/// The tree of the last layout. The next layout of the same document restyles the boxes whose style changed in place,
+/// and Taffy lays out again only those boxes and the boxes above them.
+struct Kept {
+    key: KeptKey,
+    taffy: TaffyTree<Ctx>,
+    built: Vec<Built>,
+    top: usize,
+    boxes: HashMap<NodeId, usize>,
+    /// The properties whose value differs from the computed style of the document, by node.
+    changed: Vec<(NodeId, String)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct KeptKey {
+    doc: u64,
+    fonts: usize,
+    viewport: [u32; 3],
+}
+
+/// Properties that change the size of a box or the spacing of its text, never which boxes exist.
+fn restyles_in_place(property: &str) -> bool {
+    matches!(
+        property,
+        "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height"
+            | "margin" | "margin-top" | "margin-right" | "margin-bottom" | "margin-left"
+            | "padding" | "padding-top" | "padding-right" | "padding-bottom" | "padding-left"
+            | "inset" | "top" | "right" | "bottom" | "left"
+            | "gap" | "row-gap" | "column-gap" | "flex-basis" | "flex-grow" | "flex-shrink"
+            | "letter-spacing" | "word-spacing"
+    )
 }
 
 impl Default for TaffyLayout {
@@ -24,31 +57,52 @@ impl Default for TaffyLayout {
 
 impl TaffyLayout {
     pub fn new() -> Self {
-        TaffyLayout { env: Env::new() }
+        TaffyLayout { env: Env::new(), kept: None }
     }
 
     /// Where `<img src>` files load from and what is already decoded. Without it every image is 0 by 0.
     pub fn set_images(&mut self, images: Arc<ve_image::ImageCache>) {
         self.env.images = Some(images);
     }
-}
 
-impl LayoutEngine for TaffyLayout {
-    fn layout(&mut self, doc: &Document, styles: &StyleMap, fonts: &FontRegistry, viewport: Viewport) -> Result<LayoutTree, LayoutError> {
+    /// Lays out `doc` with `styles`, the computed styles of the document with the values in `changed` laid over them.
+    pub fn layout_changed(&mut self, doc: &Document, styles: &StyleMap, fonts: &FontRegistry, viewport: Viewport, changed: &[(NodeId, String)]) -> Result<LayoutTree, LayoutError> {
         self.env.sync_fonts(fonts);
+        let key = KeptKey { doc: doc.version(), fonts: fonts.faces().len(), viewport: [viewport.width.to_bits(), viewport.height.to_bits(), viewport.scale.to_bits()] };
         let mut tree = LayoutTree::default();
         let Some(root) = doc.document_element() else { return Ok(tree) };
-        let mut taffy: TaffyTree<Ctx> = TaffyTree::new();
-        taffy.disable_rounding();
-        let mut b = Builder { doc, styles, taffy, built: Vec::new(), env: &mut self.env, errors: Vec::new() };
-        let top = b.build_root(root, viewport.width, viewport.height);
-        if !b.errors.is_empty() {
-            return Err(LayoutError::Failed(b.errors.join("; ")));
+        let kept = self.kept.take().filter(|k| k.key == key && k.changed.iter().chain(changed).all(|(_, p)| restyles_in_place(p)));
+        let mut b = Builder { doc, styles, taffy: TaffyTree::new(), built: Vec::new(), env: &mut self.env, errors: Vec::new(), atomic_depth: 0 };
+        let mut reused = None;
+        if let Some(k) = kept {
+            let nodes = k.changed.iter().chain(changed).map(|(n, _)| *n).collect();
+            (b.taffy, b.built) = (k.taffy, k.built);
+            if b.restyle(&k.boxes, &nodes) && b.errors.is_empty() {
+                reused = Some((k.top, k.boxes));
+            } else {
+                (b.taffy, b.built, b.errors) = (TaffyTree::new(), Vec::new(), Vec::new());
+            }
         }
-        let Some(top) = top else { return Ok(tree) };
-        let t = b.built[top].t;
-        b.compute_root(t, viewport.width, viewport.height);
-        b.resolve_calc(top, viewport.width, viewport.height);
+        let (top, boxes, keepable) = match reused {
+            Some((top, boxes)) => {
+                let t = b.built[top].t;
+                b.compute_root(t, viewport.width, viewport.height);
+                (top, boxes, true)
+            }
+            None => {
+                b.taffy.disable_rounding();
+                let top = b.build_root(root, viewport.width, viewport.height);
+                if !b.errors.is_empty() {
+                    return Err(LayoutError::Failed(b.errors.join("; ")));
+                }
+                let Some(top) = top else { return Ok(tree) };
+                let t = b.built[top].t;
+                b.compute_root(t, viewport.width, viewport.height);
+                let keepable = !b.resolve_calc(top, viewport.width, viewport.height);
+                let boxes = b.built.iter().enumerate().filter_map(|(i, x)| x.dom.map(|n| (n, i))).collect();
+                (top, boxes, keepable)
+            }
+        };
         if !b.errors.is_empty() {
             return Err(LayoutError::Failed(b.errors.join("; ")));
         }
@@ -63,7 +117,19 @@ impl LayoutEngine for TaffyLayout {
                 tree.font_data.insert(*id, bytes.clone());
             }
         }
+        if keepable {
+            self.kept = Some(Kept { key, taffy: b.taffy, built: b.built, top, boxes, changed: changed.to_vec() });
+        }
         Ok(tree)
+    }
+}
+
+impl LayoutEngine for TaffyLayout {
+    fn layout(&mut self, doc: &Document, styles: &StyleMap, fonts: &FontRegistry, viewport: Viewport) -> Result<LayoutTree, LayoutError> {
+        self.kept = None;
+        let tree = self.layout_changed(doc, styles, fonts, viewport, &[]);
+        self.kept = None;
+        tree
     }
 }
 

@@ -1,6 +1,6 @@
 //! DOM and computed styles to a Taffy tree. Inline content becomes one text leaf per inline formatting context.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use parley::{FontContext, FontStyle, FontWeight, FontWidth, InlineBox, LayoutContext, LineHeight, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse};
@@ -216,6 +216,8 @@ pub(crate) enum Item {
 
 /// One inline formatting context: its items, the string handed to parley, and the shaped layout once built.
 pub(crate) struct Ifc {
+    /// The block container whose style is the default text style.
+    pub owner: NodeId,
     pub items: Vec<Item>,
     pub text: String,
     pub block: TextStyle,
@@ -234,6 +236,8 @@ pub(crate) struct Built {
     pub t: TNode,
     pub children: Vec<usize>,
     pub ifc: bool,
+    /// Inside an atomic inline, whose size the enclosing text took at build time.
+    pub in_atomic: bool,
 }
 
 enum Flow {
@@ -252,6 +256,8 @@ pub(crate) struct Builder<'a> {
     pub env: &'a mut Env,
     /// Taffy failures; `layout` returns them as an error.
     pub errors: Vec<String>,
+    /// How many atomic inlines enclose the box being built.
+    pub atomic_depth: u32,
 }
 
 pub(crate) fn keep<T, E: std::fmt::Debug>(errors: &mut Vec<String>, r: Result<T, E>, what: &str) -> Option<T> {
@@ -338,7 +344,8 @@ impl<'a> Builder<'a> {
             .unwrap_or(VerticalAlign::BASELINE)
     }
 
-    fn push_built(&mut self, b: Built) -> usize {
+    fn push_built(&mut self, mut b: Built) -> usize {
+        b.in_atomic = self.atomic_depth > 0;
         self.built.push(b);
         self.built.len() - 1
     }
@@ -348,7 +355,7 @@ impl<'a> Builder<'a> {
         let html = self.build_element(root)?;
         let style = taffy::Style { display: taffy::Display::Block, size: Size { width: length(width), height: length(height) }, ..Default::default() };
         let t = keep(&mut self.errors, self.taffy.new_with_children(style, &[self.built[html].t]), "viewport box")?;
-        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![html], ifc: false }))
+        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![html], ifc: false, in_atomic: false }))
     }
 
     /// An element box and everything below it.
@@ -362,7 +369,7 @@ impl<'a> Builder<'a> {
             style.aspect_ratio = style.aspect_ratio.or(ratio);
             let t = keep(&mut self.errors, self.taffy.new_leaf(style), "replaced box")?;
             let kind = if self.doc.tag(node) == Some("svg") { BoxKind::Svg } else { BoxKind::Replaced };
-            return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false }));
+            return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false, in_atomic: false }));
         }
         let flow = self.flatten(node, cs, inner);
         let children = self.build_children(node, cs, inner, flow);
@@ -374,7 +381,7 @@ impl<'a> Builder<'a> {
             Inner::Flex => BoxKind::Flex,
             Inner::Grid => BoxKind::Grid,
         };
-        Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false }))
+        Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false, in_atomic: false }))
     }
 
     fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> (Size<Option<f32>>, Option<f32>) {
@@ -501,7 +508,6 @@ impl<'a> Builder<'a> {
 
     /// One text leaf for a run of text and atomic inlines under `block`.
     fn build_ifc(&mut self, block: NodeId, bcs: &ComputedStyle, flow: Vec<Flow>) -> Option<usize> {
-        let _ = block;
         let mut items: Vec<Item> = Vec::new();
         for f in flow {
             match f {
@@ -522,7 +528,10 @@ impl<'a> Builder<'a> {
                     items.push(Item::Text { node, owners, raw: "\n".to_string(), style: TextStyle::of(pcs), collapse: false, range: 0..0, align: VerticalAlign::BASELINE });
                 }
                 Flow::Atomic(c, owners) => {
-                    let Some(b) = self.build_element(c) else { continue };
+                    self.atomic_depth += 1;
+                    let b = self.build_element(c);
+                    self.atomic_depth -= 1;
+                    let Some(b) = b else { continue };
                     let t = self.built[b].t;
                     self.compute_subtree(t);
                     let lay = *keep(&mut self.errors, self.taffy.layout(t), "atomic inline layout")?;
@@ -556,9 +565,9 @@ impl<'a> Builder<'a> {
             css::TextAlign::Justify => parley::Alignment::Justify,
             css::TextAlign::Start | css::TextAlign::Left | css::TextAlign::MatchParent => parley::Alignment::Left,
         };
-        let ifc = Ifc { items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(bcs.white_space(), css::WhiteSpace::NoWrap | css::WhiteSpace::Pre), align, layout: None };
+        let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(bcs.white_space(), css::WhiteSpace::NoWrap | css::WhiteSpace::Pre), align, layout: None };
         let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
-        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true }))
+        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false }))
     }
 
     /// Lays out the whole tree at the viewport size.
@@ -569,11 +578,11 @@ impl<'a> Builder<'a> {
     }
 
     /// Taffy cannot resolve `calc()` that mixes `%` and a fixed part, so those boxes are laid out once with the `%` part
-    /// alone, then restyled with the value resolved against the containing block, until no box changes.
-    pub fn resolve_calc(&mut self, top: usize, width: f32, height: f32) {
+    /// alone, then restyled with the value resolved against the containing block, until no box changes. True when a box has one.
+    pub fn resolve_calc(&mut self, top: usize, width: f32, height: f32) -> bool {
         let pending: Vec<usize> = (0..self.built.len()).filter(|&i| self.built[i].dom.and_then(|n| self.style_of(n)).is_some_and(uses_pct_calc)).collect();
         if pending.is_empty() {
-            return;
+            return false;
         }
         let mut parent: Vec<Option<usize>> = vec![None; self.built.len()];
         for (i, b) in self.built.iter().enumerate() {
@@ -608,11 +617,12 @@ impl<'a> Builder<'a> {
                 }
             }
             if !changed {
-                return;
+                return true;
             }
             self.compute_root(t, width, height);
         }
         ve_dom::diag::problem("calc() with a percentage does not settle after 8 layout passes");
+        true
     }
 
     /// The content box of built box `p`: what a percentage on its child resolves against.
@@ -623,6 +633,68 @@ impl<'a> Builder<'a> {
         let definite_height = self.taffy.style(tn).is_ok_and(|s| s.size.height != taffy::Dimension::AUTO) || self.built[p].dom.is_none();
         let height = definite_height.then_some(lay.size.height - lay.padding.top - lay.padding.bottom - lay.border.top - lay.border.bottom);
         Some(Basis { width, height })
+    }
+
+    /// Gives the boxes and text of `nodes` their style in `self.styles`, in a tree built from other styles that differ only
+    /// in properties `restyles_in_place` names. False when a box of `nodes` needs the tree built again.
+    pub fn restyle(&mut self, boxes: &HashMap<NodeId, usize>, nodes: &HashSet<NodeId>) -> bool {
+        let (doc, styles) = (self.doc, self.styles);
+        for n in nodes {
+            let Some(&bi) = boxes.get(n) else { continue };
+            let (t, kind, in_atomic) = (self.built[bi].t, self.built[bi].kind, self.built[bi].in_atomic);
+            let inner = match kind {
+                BoxKind::Block => Inner::Block,
+                BoxKind::Flex => Inner::Flex,
+                BoxKind::Grid => Inner::Grid,
+                _ => return false,
+            };
+            let Some(cs) = styles.get(*n) else { return false };
+            if in_atomic || uses_pct_calc(cs) {
+                return false;
+            }
+            let style = taffy_style(cs, inner, None);
+            if self.taffy.style(t).is_ok_and(|old| *old != style) {
+                let r = self.taffy.set_style(t, style);
+                keep(&mut self.errors, r, "restyle");
+                self.dirty_up(t);
+            }
+        }
+        for bi in 0..self.built.len() {
+            let Built { t, ifc: true, in_atomic, .. } = self.built[bi] else { continue };
+            let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(t) else { continue };
+            let text_parent = |it: &Item| match it {
+                Item::Text { node, .. } => doc.parent(*node),
+                Item::Atomic { .. } => None,
+            };
+            if !nodes.contains(&ifc.owner) && !ifc.items.iter().any(|it| text_parent(it).is_some_and(|p| nodes.contains(&p))) {
+                continue;
+            }
+            let Some(bcs) = styles.get(ifc.owner) else { return false };
+            if in_atomic {
+                return false;
+            }
+            ifc.block = TextStyle::of(bcs);
+            for it in &mut ifc.items {
+                let parent = text_parent(it);
+                if let Item::Text { style, .. } = it {
+                    *style = TextStyle::of(parent.and_then(|p| styles.get(p)).unwrap_or(bcs));
+                }
+            }
+            ifc.layout = None;
+            self.dirty_up(t);
+        }
+        true
+    }
+
+    /// Clears the layout cache of `t` and of every box above it.
+    fn dirty_up(&mut self, mut t: TNode) {
+        loop {
+            let _ = self.taffy.mark_dirty(t);
+            match self.taffy.parent(t) {
+                Some(p) => t = p,
+                None => return,
+            }
+        }
     }
 
     pub fn compute_subtree(&mut self, t: TNode) {

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use ve_anim::{AnimValue, AnimatedValue, CssAnimationSpec, KeyframeInput, specs_from_style};
 use ve_dom::{Document, NodeId};
 use ve_js::{FontFaceDecl, PageHost, Rect, animation_nodes, font_decls, keyframe_inputs, style_base, style_property};
-use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
+use ve_layout::{FontFace, FontRegistry, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
 use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files};
 use ve_style::typed::{self, Consumer, Longhand};
 
@@ -119,14 +119,15 @@ impl Shared {
         s
     }
 
-    fn layout_for(&mut self, doc: &Document, styles: &typed::StyleMap, signature: &str) -> Option<Rc<LayoutTree>> {
+    /// `changed`: the properties whose value in `styles` differs from the computed style of the document, by node.
+    fn layout_for(&mut self, doc: &Document, styles: &typed::StyleMap, signature: &str, changed: &[(NodeId, String)]) -> Option<Rc<LayoutTree>> {
         let key = format!("{}|{}|{}", doc.version(), self.fonts.faces().len(), signature);
         if let Some((_, t)) = self.trees.iter().find(|(k, _)| *k == key) {
             return Some(t.clone());
         }
         let t = Instant::now();
         let viewport = Viewport { width: self.viewport.0 as f32, height: self.viewport.1 as f32, scale: self.device_scale };
-        let laid = self.layout.layout(doc, styles, &self.fonts, viewport);
+        let laid = self.layout.layout_changed(doc, styles, &self.fonts, viewport, changed);
         let tree = Rc::new(laid.map_err(|e| ve_dom::diag::problem(e.to_string())).ok()?);
         self.timings.layout += t.elapsed();
         if self.trees.len() == LAYOUT_SLOTS {
@@ -137,7 +138,7 @@ impl Shared {
     }
 
     /// Hands an animated inherited value to the descendants that still inherit it (the animated node's own base value equals theirs).
-    fn inherit_down(&self, doc: &Document, base: &typed::StyleMap, laid: &mut Overlay, painted: &mut Overlay, node: NodeId, longhand: Longhand, value: &AnimValue) {
+    fn inherit_down(&self, doc: &Document, base: &typed::StyleMap, laid: &mut Overlay, painted: &mut Overlay, changed: &mut Vec<(NodeId, String)>, node: NodeId, longhand: Longhand, value: &AnimValue) {
         let text = |n: NodeId| base.get(n).map(|s| s.longhand_text(longhand));
         let from = text(node);
         for d in doc.descendants(node) {
@@ -146,6 +147,9 @@ impl Shared {
             }
             self.override_layout(laid, d, longhand.name(), value);
             self.override_paint(painted, d, longhand.name(), value);
+            if !paint_only(longhand.name()) {
+                changed.push((d, longhand.name().to_string()));
+            }
         }
     }
 
@@ -174,29 +178,31 @@ impl Shared {
     pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let base = self.base_styles(doc);
         if samples.is_empty() {
-            return self.list_with(doc, &base, &base, "", images);
+            return self.list_with(doc, &base, &base, "", &[], images);
         }
         let (mut laid, mut painted) = (std::mem::take(&mut self.laid), std::mem::take(&mut self.painted));
         laid.reset(&base);
         painted.reset(&base);
         let mut signature = String::new();
+        let mut changed = Vec::new();
         for s in samples {
             self.override_layout(&mut laid, s.node, &s.property, &s.value);
             self.override_paint(&mut painted, s.node, &s.property, &s.value);
             if let Some(l) = Longhand::from_name(&s.property).filter(|l| INHERITED.contains(l)) {
-                self.inherit_down(doc, &base, &mut laid, &mut painted, s.node, l, &s.value);
+                self.inherit_down(doc, &base, &mut laid, &mut painted, &mut changed, s.node, l, &s.value);
             }
             if !paint_only(&s.property) {
                 signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, s.value.css()));
+                changed.push((s.node, s.property.clone()));
             }
         }
-        let made = self.list_with(doc, &laid.map, &painted.map, &signature, images);
+        let made = self.list_with(doc, &laid.map, &painted.map, &signature, &changed, images);
         (self.laid, self.painted) = (laid, painted);
         made
     }
 
-    fn list_with(&mut self, doc: &Document, laid: &typed::StyleMap, painted: &typed::StyleMap, signature: &str, images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
-        let tree = self.layout_for(doc, laid, signature)?;
+    fn list_with(&mut self, doc: &Document, laid: &typed::StyleMap, painted: &typed::StyleMap, signature: &str, changed: &[(NodeId, String)], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
+        let tree = self.layout_for(doc, laid, signature, changed)?;
         let t = Instant::now();
         let list = build_display_list_with_files(doc, &tree, painted, self.viewport.0, self.viewport.1, images, self.files.clone());
         self.timings.paint += t.elapsed();
@@ -249,7 +255,7 @@ impl PageHost for EngineHost {
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
         let mut shared = self.shared.borrow_mut();
         let styles = shared.base_styles(doc);
-        match shared.layout_for(doc, &styles, "").and_then(|t| t.bounding_rect(node)) {
+        match shared.layout_for(doc, &styles, "", &[]).and_then(|t| t.bounding_rect(node)) {
             Some(r) => Rect { x: r.x as f64, y: r.y as f64, width: r.w as f64, height: r.h as f64 },
             None if matches!(doc.tag(node), Some("html" | "body")) => Rect { x: 0.0, y: 0.0, width: self.viewport.0, height: self.viewport.1 },
             None => Rect::default(),
