@@ -634,7 +634,7 @@ fn op_ve_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
 fn op_ve_page_info(state: &mut OpState) -> String {
     {
     let e = &ps(state).env;
-    json!({"url": e.page_url, "width": e.width, "height": e.height, "baseDir": e.base_dir.display().to_string()})
+    json!({"url": e.page_url, "search": e.search, "width": e.width, "height": e.height, "baseDir": e.base_dir.display().to_string()})
 }.to_string()
 }
 

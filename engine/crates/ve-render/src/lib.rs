@@ -5,7 +5,7 @@ mod host;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Instant;
 
@@ -121,6 +121,12 @@ impl PageRenderer {
 
     /// `path` names the page for relative urls; it need not exist when the page has none.
     pub fn from_html(html: &str, path: &Path, size: (u32, u32)) -> Result<Self, RenderError> {
+        Self::from_html_with(html, path, size, "", None)
+    }
+
+    /// As `from_html`; the page reads `search` (a query string with its `?`) as `location.search` before its scripts run,
+    /// and `root` is the folder `/core/...` urls resolve against.
+    pub fn from_html_with(html: &str, path: &Path, size: (u32, u32), search: &str, root: Option<PathBuf>) -> Result<Self, RenderError> {
         let _ = ve_dom::diag::take_problems();
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -130,7 +136,7 @@ impl PageRenderer {
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base);
         let shared = Shared::new(style, fonts, size, ve_paint::ImageCache::new(&base));
         let host = EngineHost::new(base, size, shared.clone());
-        let options = PageOptions { width: size.0, height: size.1, host: Some(Box::new(host)), ..Default::default() };
+        let options = PageOptions { width: size.0, height: size.1, host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;
         Ok(PageRenderer {
             js,

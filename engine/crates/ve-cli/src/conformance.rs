@@ -85,7 +85,7 @@ pub fn run_conformance(dir: &Path, strict: bool, chrome_ref: Option<&Path>, min_
     let mut rows = Vec::new();
     for f in &files {
         let rel = f.strip_prefix(dir).unwrap_or(f).display();
-        match check_page(f) {
+        match check_page(f, None) {
             Ok(r) if r.is_clean() => println!("ok           {rel}"),
             Ok(r) => {
                 failing += 1;

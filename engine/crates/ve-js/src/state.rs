@@ -16,6 +16,8 @@ pub struct PageEnv {
     pub root_dir: PathBuf,
     /// `file://` url of the page.
     pub page_url: String,
+    /// The query string `location.search` reports, with its `?`, or empty.
+    pub search: String,
     pub width: u32,
     pub height: u32,
 }
