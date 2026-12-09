@@ -97,38 +97,16 @@ impl Backend {
         }
     }
 
-    fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
+    /// Starts one frame. The GPU only submits it; the CPU draws it now and hands it back.
+    fn submit_one(&mut self, list: &DisplayList) -> Result<Option<Frame>, CompError> {
         match self {
             #[cfg(feature = "gpu")]
-            Backend::Gpu(g) => g.render_into(list, out),
-            #[cfg(feature = "cpu")]
-            Backend::Cpu(c) => c.render_into(list, out),
-        }
-    }
-
-    /// Drawn and summed on the GPU while the next subframe's list is built; the CPU path draws each and sums on readback.
-    fn add_subframe(&mut self, list: &DisplayList, frames: &mut Vec<Frame>) -> Result<(), CompError> {
-        match self {
-            #[cfg(feature = "gpu")]
-            Backend::Gpu(g) => g.add_subframe(list),
+            Backend::Gpu(g) => g.submit_frame(list).map(|()| None),
             #[cfg(feature = "cpu")]
             Backend::Cpu(c) => {
-                let mut out = Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() };
+                let mut out = empty_frame();
                 c.render_into(list, &mut out)?;
-                frames.push(out);
-                Ok(())
-            }
-        }
-    }
-
-    fn finish_blurred(&mut self, frames: &[Frame], out: &mut Frame) -> Result<(), CompError> {
-        match self {
-            #[cfg(feature = "gpu")]
-            Backend::Gpu(g) => g.finish_accumulation(out),
-            #[cfg(feature = "cpu")]
-            Backend::Cpu(_) => {
-                *out = ve_comp::accumulate(frames).ok_or_else(|| CompError::Render("no subframes".into()))?;
-                Ok(())
+                Ok(Some(out))
             }
         }
     }
@@ -139,6 +117,50 @@ impl Backend {
             g.begin_accumulation();
         }
     }
+
+    /// Drawn and summed on the GPU while the next subframe's list is built; the CPU path draws each into `frames`.
+    fn add_subframe(&mut self, list: &DisplayList, frames: &mut Vec<Frame>) -> Result<(), CompError> {
+        match self {
+            #[cfg(feature = "gpu")]
+            Backend::Gpu(g) => g.add_subframe(list),
+            #[cfg(feature = "cpu")]
+            Backend::Cpu(c) => {
+                let mut out = empty_frame();
+                c.render_into(list, &mut out)?;
+                frames.push(out);
+                Ok(())
+            }
+        }
+    }
+
+    fn submit_blurred(&mut self, frames: &[Frame]) -> Result<Option<Frame>, CompError> {
+        match self {
+            #[cfg(feature = "gpu")]
+            Backend::Gpu(g) => g.submit_accumulation().map(|()| None),
+            #[cfg(feature = "cpu")]
+            Backend::Cpu(_) => ve_comp::accumulate(frames).map(Some).ok_or_else(|| CompError::Render("no subframes".into())),
+        }
+    }
+
+    /// The oldest frame the GPU was given; the CPU path never has one waiting.
+    fn collect(&mut self, out: &mut Frame) -> Result<(), CompError> {
+        match self {
+            #[cfg(feature = "gpu")]
+            Backend::Gpu(g) => g.collect(out),
+            #[cfg(feature = "cpu")]
+            Backend::Cpu(_) => Err(CompError::Render("the CPU path has no frame in flight".into())),
+        }
+    }
+}
+
+fn empty_frame() -> Frame {
+    Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() }
+}
+
+/// A submitted frame: its stage times so far, and the pixels when the backend drew it at once.
+struct InFlight {
+    timings: Timings,
+    drawn: Option<Frame>,
 }
 
 pub struct PageRenderer {
@@ -154,6 +176,7 @@ pub struct PageRenderer {
     pub missing_fonts: Vec<String>,
     recorded: Vec<ve_dom::diag::Unsupported>,
     pub timings: Timings,
+    in_flight: std::collections::VecDeque<InFlight>,
     /// The lists of the last few seeks, newest last: motion blur asks for the same `t` again as the next frame's start.
     recent: Vec<(u64, Rc<DisplayList>, Rc<ve_layout::LayoutTree>)>,
 }
@@ -199,10 +222,11 @@ impl PageRenderer {
             videos: video::Videos::default(),
             size,
             design,
-            out: Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() },
+            out: empty_frame(),
             missing_fonts,
             recorded: Vec::new(),
             timings: Timings::default(),
+            in_flight: Default::default(),
             recent: Vec::new(),
         })
     }
@@ -279,46 +303,78 @@ impl PageRenderer {
     }
 }
 
-impl FrameSource for PageRenderer {
-    fn frame_blurred(&mut self, times: &[f64]) -> Result<Frame, RenderError> {
-        if times.len() == 1 {
-            return self.frame_at(times[0]);
+impl PageRenderer {
+    /// Starts the frame that is the mean of the frames at `times` (one time: a sharp frame) and returns before the GPU is
+    /// done; `collect` returns frames in submit order. At most `MAX_IN_FLIGHT` frames wait at once.
+    pub fn submit(&mut self, times: &[f64]) -> Result<(), RenderError> {
+        if self.in_flight.len() >= MAX_IN_FLIGHT {
+            return Err(RenderError::Comp(CompError::Render(format!("{MAX_IN_FLIGHT} frames are in flight: collect one first"))));
         }
         self.shared.borrow_mut().timings = Timings::default();
         let mut draw = std::time::Duration::ZERO;
-        let mut frames = Vec::new();
-        self.backend.begin_blurred();
-        for t in times {
+        let drawn = if let [t] = times {
             let (list, tree) = self.list_at(*t)?;
             self.register_fonts(&tree);
             let start = Instant::now();
-            self.backend.add_subframe(&list, &mut frames)?;
+            let drawn = self.backend.submit_one(&list)?;
+            draw = start.elapsed();
+            drawn
+        } else {
+            let mut frames = Vec::new();
+            self.backend.begin_blurred();
+            for t in times {
+                let (list, tree) = self.list_at(*t)?;
+                self.register_fonts(&tree);
+                let start = Instant::now();
+                self.backend.add_subframe(&list, &mut frames)?;
+                draw += start.elapsed();
+            }
+            let start = Instant::now();
+            let drawn = self.backend.submit_blurred(&frames)?;
             draw += start.elapsed();
-        }
-        let start = Instant::now();
-        self.backend.finish_blurred(&frames, &mut self.out)?;
+            drawn
+        };
         let mut timings = self.shared.borrow().timings;
-        (timings.gpu, timings.readback) = (draw, start.elapsed());
+        timings.gpu = draw;
         timings.js = timings.js.saturating_sub(timings.style + timings.layout + timings.paint);
-        self.timings = timings;
-        Ok(self.out.clone())
+        self.in_flight.push_back(InFlight { timings, drawn });
+        Ok(())
+    }
+
+    /// The oldest submitted frame; `timings` becomes its stage times, with the wait for the GPU as readback.
+    pub fn collect(&mut self) -> Result<Frame, RenderError> {
+        let f = self.in_flight.pop_front().ok_or_else(|| RenderError::Comp(CompError::Render("no frame was submitted".into())))?;
+        let start = Instant::now();
+        let frame = match f.drawn {
+            Some(frame) => frame,
+            None => {
+                self.backend.collect(&mut self.out)?;
+                self.out.clone()
+            }
+        };
+        self.timings = Timings { readback: start.elapsed(), ..f.timings };
+        Ok(frame)
+    }
+
+    pub fn in_flight(&self) -> usize {
+        self.in_flight.len()
+    }
+}
+
+/// Frames a renderer may hold between `submit` and `collect`: one read back while the next is drawn.
+pub const MAX_IN_FLIGHT: usize = 2;
+
+impl FrameSource for PageRenderer {
+    fn frame_blurred(&mut self, times: &[f64]) -> Result<Frame, RenderError> {
+        if !self.in_flight.is_empty() {
+            return Err(RenderError::Comp(CompError::Render("frames are in flight: collect them first".into())));
+        }
+        self.submit(times)?;
+        self.collect()
     }
 
     fn frame_at(&mut self, t_ms: f64) -> Result<Frame, RenderError> {
-        self.shared.borrow_mut().timings = Timings::default();
-        let (list, tree) = self.list_at(t_ms)?;
-        self.register_fonts(&tree);
-        let t = Instant::now();
-        self.backend.render_into(&list, &mut self.out)?;
-        let mut timings = self.shared.borrow().timings;
-        timings.gpu = t.elapsed();
-        #[cfg(feature = "gpu")]
-        if let Backend::Gpu(g) = &self.backend {
-            (timings.gpu, timings.readback) = g.last_split;
-        }
-        timings.js = timings.js.saturating_sub(timings.style + timings.layout + timings.paint);
-        self.timings = timings;
-        Ok(self.out.clone())
+        self.frame_blurred(&[t_ms])
     }
 
     fn travel_px(&mut self, t_ms: f64, next_ms: f64) -> Result<f64, RenderError> {

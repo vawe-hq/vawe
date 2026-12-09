@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, mpsc};
@@ -5,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use ve_encode::{Frame, FrameSink, ReorderBuffer};
 
-use crate::blur::frame_with_blur;
+use crate::blur::subframe_times;
 use crate::exit::{CliError, ExitCode};
 use crate::render::Renderer;
 use crate::tools::timings::{ENCODE, StageTotals};
@@ -101,18 +102,36 @@ impl Shared {
     }
 }
 
+/// Sends a frame the renderer handed back under the index it was submitted with; false when the writer is gone.
+fn hand_back(frame: Frame, waiting: &mut VecDeque<(u64, usize)>, r: &dyn Renderer, stages: &mut StageTotals, tx: &mpsc::Sender<Result<(u64, Frame), CliError>>) -> bool {
+    let (index, subframes) = waiting.pop_front().expect("a returned frame was submitted");
+    stages.add_subframes(&r.timings(), subframes as u64);
+    stages.count_frame();
+    tx.send(Ok((index, frame))).is_ok()
+}
+
 fn run_worker(plan: &RenderPlan, slices: &[Range<u64>], factory: &RendererFactory, shared: &Shared, tx: &mpsc::Sender<Result<(u64, Frame), CliError>>) -> Result<(), CliError> {
     let mut renderer = factory()?;
     let mut stages = StageTotals::default();
     let run = (|| loop {
         let k = shared.next_slice.fetch_add(1, Ordering::SeqCst) as usize;
         let Some(slice) = slices.get(k) else { return Ok(()) };
+        // (frame index, subframes) of each submitted frame not yet handed back, oldest first.
+        let mut waiting = VecDeque::new();
         for index in slice.clone() {
             if !shared.wait_turn(index) {
                 return Ok(());
             }
-            let frame = frame_with_blur(renderer.as_mut(), plan.t_ms(index), plan.fps, plan.blur, &mut stages)?;
-            if tx.send(Ok((index, frame))).is_err() {
+            let times = subframe_times(renderer.as_mut(), plan.t_ms(index), plan.fps, plan.blur, &mut stages)?;
+            waiting.push_back((index, times.len()));
+            if let Some(frame) = renderer.submit(&times)?
+                && !hand_back(frame, &mut waiting, renderer.as_ref(), &mut stages, tx)
+            {
+                return Ok(());
+            }
+        }
+        while let Some(frame) = renderer.flush()? {
+            if !hand_back(frame, &mut waiting, renderer.as_ref(), &mut stages, tx) {
                 return Ok(());
             }
         }

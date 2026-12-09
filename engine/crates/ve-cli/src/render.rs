@@ -106,7 +106,21 @@ pub trait Renderer {
         Ok(ve_comp::accumulate(&frames).expect("at least one subframe time"))
     }
 
-    /// Stage times of the last `frame_at`, `frame_blurred` or `travel_px`.
+    /// Starts the output frame that is the mean of the frames at `times`. A renderer that holds frames while the GPU works
+    /// returns the oldest one once it holds as many as it may, else `None`; this default draws the frame at once.
+    fn submit(&mut self, times: &[f64]) -> Result<Option<Frame>, CliError> {
+        Ok(Some(match times {
+            [t] => self.frame_at(*t)?,
+            _ => self.frame_blurred(times)?,
+        }))
+    }
+
+    /// The oldest frame still held after the last `submit`; call until `None`.
+    fn flush(&mut self) -> Result<Option<Frame>, CliError> {
+        Ok(None)
+    }
+
+    /// Stage times of the frame last returned, or of the last `travel_px`.
     fn timings(&self) -> ve_render::Timings {
         ve_render::Timings::default()
     }
@@ -125,6 +139,23 @@ impl Renderer for FrameRenderer {
         let frame = self.inner.frame_blurred(times)?;
         self.inner.check_faithful()?;
         Ok(frame)
+    }
+
+    fn submit(&mut self, times: &[f64]) -> Result<Option<Frame>, CliError> {
+        self.inner.submit(times)?;
+        if self.inner.in_flight() < ve_render::MAX_IN_FLIGHT {
+            return Ok(None);
+        }
+        self.flush()
+    }
+
+    fn flush(&mut self) -> Result<Option<Frame>, CliError> {
+        if self.inner.in_flight() == 0 {
+            return Ok(None);
+        }
+        let frame = self.inner.collect()?;
+        self.inner.check_faithful()?;
+        Ok(Some(frame))
     }
 
     fn timings(&self) -> ve_render::Timings {
