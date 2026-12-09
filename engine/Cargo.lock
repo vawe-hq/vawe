@@ -3224,6 +3224,7 @@ version = "0.0.1"
 dependencies = [
  "deno_core",
  "deno_error",
+ "serde_json",
  "thiserror",
  "tokio",
  "ve-anim",

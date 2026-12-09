@@ -365,13 +365,12 @@ impl Parser {
                     if ch == q {
                         break;
                     }
-                    if ch == '\\' {
-                        if let Some(n) = self.peek() {
+                    if ch == '\\'
+                        && let Some(n) = self.peek() {
                             v.push(n);
                             self.i += 1;
                             continue;
                         }
-                    }
                     v.push(ch);
                 }
                 v
@@ -457,16 +456,14 @@ fn element_sibling(doc: &Document, node: NodeId, dir: i32) -> Option<NodeId> {
 
 fn match_compound(doc: &Document, node: NodeId, c: &Compound) -> bool {
     let Some(el) = doc.element(node) else { return false };
-    if let Some(t) = &c.tag {
-        if !el.tag.eq_ignore_ascii_case(t) {
+    if let Some(t) = &c.tag
+        && !el.tag.eq_ignore_ascii_case(t) {
             return false;
         }
-    }
-    if let Some(id) = &c.id {
-        if doc.get_attribute(node, "id") != Some(id.as_str()) {
+    if let Some(id) = &c.id
+        && doc.get_attribute(node, "id") != Some(id.as_str()) {
             return false;
         }
-    }
     if !c.classes.is_empty() {
         let class = doc.get_attribute(node, "class").unwrap_or("");
         if !c.classes.iter().all(|want| class.split_whitespace().any(|have| have == want)) {

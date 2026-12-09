@@ -47,11 +47,11 @@
   // ---- classes ----
   const registry = new Map();
   const live = new Set();
-  const infoOf = (id) => JSON.parse(ops.op_anim_info(id));
+  const infoOf = (id) => JSON.parse(ops.op_ve_anim_info(id));
   const targetOf = (info) => (info && info[4] >= 0 ? wrap(info[4]) : null);
 
   class AnimationTimeline {
-    get currentTime() { return ops.op_timeline_time(); }
+    get currentTime() { return ops.op_ve_timeline_time(); }
     get duration() { return null; }
   }
   class DocumentTimeline extends AnimationTimeline { constructor() { super(); } }
@@ -60,28 +60,27 @@
   class AnimationEffect {
     constructor(id) { Object.defineProperty(this, '_id', { value: id, writable: true }); }
     getTiming() {
-      const t = JSON.parse(ops.op_anim_computed_timing(this._id));
+      const t = JSON.parse(ops.op_ve_anim_computed_timing(this._id));
       return { delay: t.delay, endDelay: t.endDelay, fill: t.fill, iterationStart: t.iterationStart, iterations: num(t.iterations), duration: num(t.duration), direction: t.direction, easing: this._easing || 'linear' };
     }
     getComputedTiming() {
-      const t = JSON.parse(ops.op_anim_computed_timing(this._id));
+      const t = JSON.parse(ops.op_ve_anim_computed_timing(this._id));
       const out = { ...this.getTiming(), endTime: num(t.endTime), activeDuration: num(t.activeDuration), localTime: num(t.localTime), progress: num(t.progress), currentIteration: num(t.currentIteration) };
       return out;
     }
     updateTiming(o) {
-      const t = JSON.parse(ops.op_anim_computed_timing(this._id));
+      const t = JSON.parse(ops.op_ve_anim_computed_timing(this._id));
       const base = { delay: t.delay, endDelay: t.endDelay, fill: t.fill, iterationStart: t.iterationStart, iterations: num(t.iterations), duration: num(t.duration), direction: t.direction, easing: this._easing };
       const merged = { ...base };
       for (const [k, v] of Object.entries(timingOf(o))) if (v !== undefined) merged[k] = v;
-      call(() => ops.op_anim_set_timing(this._id, json(merged)));
+      call(() => ops.op_ve_anim_set_timing(this._id, json(merged)));
       if (merged.easing) this._easing = merged.easing;
-      __ve.poll();
     }
   }
   class KeyframeEffect extends AnimationEffect {
     constructor(target, keyframes, options, existing) {
       if (target instanceof KeyframeEffect) { super(target._id); return; }
-      const id = existing ?? call(() => ops.op_anim_create(target ? target._id : -1, json(normalizeKeyframes(keyframes)), json(timingOf(options)), false));
+      const id = existing ?? call(() => ops.op_ve_anim_create(target ? target._id : -1, json(normalizeKeyframes(keyframes)), json(timingOf(options)), false));
       super(id);
       if (options && typeof options === 'object' && options.easing) this._easing = options.easing;
       Object.defineProperty(this, 'target', { value: target ?? null, writable: true, enumerable: true });
@@ -89,13 +88,13 @@
       this.composite = 'replace';
     }
     getKeyframes() {
-      return JSON.parse(ops.op_anim_keyframes(this._id)).map((k) => {
+      return JSON.parse(ops.op_ve_anim_keyframes(this._id)).map((k) => {
         const f = { offset: k.offset, computedOffset: k.computedOffset, easing: k.easing || 'linear', composite: k.composite || 'auto' };
         for (const [p, v] of k.props) f[camel(p)] = v;
         return f;
       });
     }
-    setKeyframes(kfs) { call(() => ops.op_anim_set_keyframes(this._id, json(normalizeKeyframes(kfs)))); }
+    setKeyframes(kfs) { call(() => ops.op_ve_anim_set_keyframes(this._id, json(normalizeKeyframes(kfs)))); }
   }
 
   const fireEvent = (anim, type) => {
@@ -108,7 +107,7 @@
   class Animation extends classes.EventTarget {
     constructor(effect, tl) {
       super();
-      const id = effect ? effect._id : ops.op_anim_create(-1, '[]', '{}', false);
+      const id = effect ? effect._id : ops.op_ve_anim_create(-1, '[]', '{}', false);
       Object.defineProperties(this, { _id: { value: id }, _l: { value: {} }, _fin: { value: null, writable: true }, _ready: { value: null, writable: true }, _wasFinished: { value: false, writable: true }, _wasIdle: { value: true, writable: true }, id: { value: '', writable: true, enumerable: true } });
       this.onfinish = null; this.oncancel = null; this.onremove = null;
       registry.set(id, this);
@@ -134,8 +133,8 @@
       return this._fin.promise;
     }
     _do(cmd, arg) {
-      call(() => ops.op_anim_do(this._id, cmd, arg ?? 0, arg !== undefined));
-      __ve.poll();
+      call(() => ops.op_ve_anim_do(this._id, cmd, arg ?? 0, arg !== undefined));
+      this._poll();
     }
     play() { this._do('play'); }
     pause() { this._do('pause'); }
@@ -188,15 +187,15 @@
   Object.defineProperty(E, 'animate', {
     configurable: true, writable: true,
     value(keyframes, options) {
-      const id = call(() => ops.op_anim_create(this._id, json(normalizeKeyframes(keyframes)), json(timingOf(options)), true));
+      const id = call(() => ops.op_ve_anim_create(this._id, json(normalizeKeyframes(keyframes)), json(timingOf(options)), true));
       const a = animForId(id);
       if (options && typeof options === 'object' && options.id !== undefined) a.id = String(options.id);
       if (options && typeof options === 'object' && options.easing) a.effect._easing = options.easing;
       return a;
     },
   });
-  Object.defineProperty(E, 'getAnimations', { configurable: true, writable: true, value() { return __ve.animations(ops.op_node_animations(this._id)); } });
-  Object.defineProperty(document, 'getAnimations', { configurable: true, writable: true, value() { return __ve.animations(ops.op_doc_animations()); } });
+  Object.defineProperty(E, 'getAnimations', { configurable: true, writable: true, value() { return __ve.animations(ops.op_ve_node_animations(this._id)); } });
+  Object.defineProperty(document, 'getAnimations', { configurable: true, writable: true, value() { return __ve.animations(ops.op_ve_doc_animations()); } });
   Object.defineProperty(document, 'timeline', { value: timeline, configurable: true });
 
   // ---- fonts ----
@@ -223,7 +222,7 @@
       this.status = 'loading';
       const m = /url\(\s*(['"]?)(.*?)\1\s*\)/.exec(this._src);
       try {
-        ops.op_font_load(this.family, String(this.weight), String(this.style), m ? m[2] : this._src);
+        ops.op_ve_font_load(this.family, String(this.weight), String(this.style), m ? m[2] : this._src);
         this.status = 'loaded';
         this._d.resolve(this);
       } catch (e) {
@@ -237,7 +236,7 @@
     constructor() { super(); Object.defineProperty(this, '_faces', { value: null, writable: true }); this.status = 'loaded'; this.onloading = null; this.onloadingdone = null; }
     _all() {
       if (!this._faces) {
-        this._faces = JSON.parse(ops.op_font_faces()).map((f) => {
+        this._faces = JSON.parse(ops.op_ve_font_faces()).map((f) => {
           const face = new FontFace(f.family, '', { weight: f.weight, style: f.style });
           face._src = f.path;
           return face;
@@ -278,7 +277,7 @@
   hide('DocumentTimeline', DocumentTimeline);
 
   // ---- window ----
-  const info = JSON.parse(ops.op_page_info());
+  const info = JSON.parse(ops.op_ve_page_info());
   const url = new URL(info.url);
   hide('location', Object.assign(url, { assign() {}, replace() {}, reload() {} }));
   hide('innerWidth', info.width);
@@ -311,9 +310,9 @@
 
   const marks = new Map();
   hide('performance', {
-    now: () => ops.op_timeline_time(), timeOrigin: 0,
-    mark(n) { marks.set(n, ops.op_timeline_time()); return { name: n, startTime: marks.get(n) }; },
-    measure(n, a, b) { return { name: n, startTime: marks.get(a) ?? 0, duration: (marks.get(b) ?? ops.op_timeline_time()) - (marks.get(a) ?? 0) }; },
+    now: () => ops.op_ve_timeline_time(), timeOrigin: 0,
+    mark(n) { marks.set(n, ops.op_ve_timeline_time()); return { name: n, startTime: marks.get(n) }; },
+    measure(n, a, b) { return { name: n, startTime: marks.get(a) ?? 0, duration: (marks.get(b) ?? ops.op_ve_timeline_time()) - (marks.get(a) ?? 0) }; },
     getEntriesByName: () => [], getEntriesByType: () => [], clearMarks() {}, clearMeasures() {}, toJSON: () => ({}),
   });
   let seed = 0x2545f491;
@@ -326,7 +325,7 @@
   const RealDate = Date;
   const EPOCH = 1700000000000;
   hide('Date', class extends RealDate {
-    constructor(...a) { if (a.length) super(...a); else super(EPOCH + ops.op_timeline_time()); }
-    static now() { return EPOCH + ops.op_timeline_time(); }
+    constructor(...a) { if (a.length) super(...a); else super(EPOCH + ops.op_ve_timeline_time()); }
+    static now() { return EPOCH + ops.op_ve_timeline_time(); }
   });
 })();

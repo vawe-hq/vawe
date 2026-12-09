@@ -26,7 +26,7 @@ fn valid(doc: &Document, id: u32) -> bool {
 /// `[kind, tag, namespace]`: kind 9 document, 1 element, 3 text, 8 comment; namespace 0 html, 1 svg, 2 other.
 #[op2]
 #[string]
-fn op_node_meta(state: &mut OpState, id: u32) -> String {
+fn op_ve_node_meta(state: &mut OpState, id: u32) -> String {
     (|| -> Value {
     let doc = &ps(state).document;
     if !valid(doc, id) {
@@ -42,26 +42,26 @@ fn op_node_meta(state: &mut OpState, id: u32) -> String {
 }
 
 #[op2(fast)]
-fn op_parent(state: &mut OpState, id: u32) -> i32 {
+fn op_ve_parent(state: &mut OpState, id: u32) -> i32 {
     ps(state).document.parent(node(id)).map_or(-1, |p| p.0 as i32)
 }
 
 #[op2]
 #[serde]
-fn op_children(state: &mut OpState, id: u32) -> Vec<u32> {
+fn op_ve_children(state: &mut OpState, id: u32) -> Vec<u32> {
     ps(state).document.children(node(id)).iter().map(|c| c.0).collect()
 }
 
 #[op2]
 #[serde]
-fn op_root(state: &mut OpState) -> Vec<i32> {
+fn op_ve_root(state: &mut OpState) -> Vec<i32> {
     let d = &ps(state).document;
     let doc_el = d.document_element().map_or(-1, |n| n.0 as i32);
     vec![d.root().0 as i32, doc_el, d.head().map_or(-1, |n| n.0 as i32), d.body().map_or(-1, |n| n.0 as i32)]
 }
 
 #[op2(fast)]
-fn op_is_connected(state: &mut OpState, id: u32) -> bool {
+fn op_ve_is_connected(state: &mut OpState, id: u32) -> bool {
     let d = &ps(state).document;
     let mut cur = node(id);
     loop {
@@ -76,7 +76,7 @@ fn op_is_connected(state: &mut OpState, id: u32) -> bool {
 }
 
 #[op2(fast)]
-fn op_create_element(state: &mut OpState, #[string] ns: String, #[string] tag: String) -> u32 {
+fn op_ve_create_element(state: &mut OpState, #[string] ns: String, #[string] tag: String) -> u32 {
     let d = &mut ps(state).document;
     if ns.is_empty() || ns.ends_with("/xhtml") {
         d.create_element(&tag).0
@@ -88,13 +88,13 @@ fn op_create_element(state: &mut OpState, #[string] ns: String, #[string] tag: S
 }
 
 #[op2(fast)]
-fn op_create_text(state: &mut OpState, #[string] text: String, comment: bool) -> u32 {
+fn op_ve_create_text(state: &mut OpState, #[string] text: String, comment: bool) -> u32 {
     let d = &mut ps(state).document;
     if comment { d.create_comment(&text).0 } else { d.create_text(&text).0 }
 }
 
 #[op2(fast)]
-fn op_append(state: &mut OpState, parent: u32, child: u32) {
+fn op_ve_append(state: &mut OpState, parent: u32, child: u32) {
     let d = &mut ps(state).document;
     if valid(d, parent) && valid(d, child) && !is_ancestor(d, node(child), node(parent)) {
         d.append_child(node(parent), node(child));
@@ -113,7 +113,7 @@ fn is_ancestor(d: &Document, maybe_ancestor: NodeId, of: NodeId) -> bool {
 }
 
 #[op2(fast)]
-fn op_insert_before(state: &mut OpState, parent: u32, child: u32, reference: i32) {
+fn op_ve_insert_before(state: &mut OpState, parent: u32, child: u32, reference: i32) {
     let d = &mut ps(state).document;
     if valid(d, parent) && valid(d, child) && !is_ancestor(d, node(child), node(parent)) {
         d.insert_before(node(parent), node(child), (reference >= 0).then(|| node(reference as u32)));
@@ -121,13 +121,13 @@ fn op_insert_before(state: &mut OpState, parent: u32, child: u32, reference: i32
 }
 
 #[op2(fast)]
-fn op_remove(state: &mut OpState, child: u32) {
+fn op_ve_remove(state: &mut OpState, child: u32) {
     ps(state).document.remove_child(node(child));
 }
 
 #[op2]
 #[string]
-fn op_text_content(state: &mut OpState, id: u32) -> String {
+fn op_ve_text_content(state: &mut OpState, id: u32) -> String {
     let d = &ps(state).document;
     match &d.node(node(id)).kind {
         NodeKind::Text(t) | NodeKind::Comment(t) => t.clone(),
@@ -137,7 +137,7 @@ fn op_text_content(state: &mut OpState, id: u32) -> String {
 }
 
 #[op2(fast)]
-fn op_set_text_content(state: &mut OpState, id: u32, #[string] text: String) {
+fn op_ve_set_text_content(state: &mut OpState, id: u32, #[string] text: String) {
     let d = &mut ps(state).document;
     match d.node(node(id)).kind {
         NodeKind::Text(_) | NodeKind::Comment(_) => d.set_comment_or_text(node(id), &text),
@@ -148,23 +148,23 @@ fn op_set_text_content(state: &mut OpState, id: u32, #[string] text: String) {
 /// One element when the attribute exists, none otherwise.
 #[op2]
 #[serde]
-fn op_attr_get(state: &mut OpState, id: u32, #[string] name: String) -> Vec<String> {
+fn op_ve_attr_get(state: &mut OpState, id: u32, #[string] name: String) -> Vec<String> {
     ps(state).document.get_attribute(node(id), &name.to_ascii_lowercase()).map(str::to_string).into_iter().collect()
 }
 
 #[op2(fast)]
-fn op_attr_set(state: &mut OpState, id: u32, #[string] name: String, #[string] value: String) {
+fn op_ve_attr_set(state: &mut OpState, id: u32, #[string] name: String, #[string] value: String) {
     ps(state).document.set_attribute(node(id), &name.to_ascii_lowercase(), &value);
 }
 
 #[op2(fast)]
-fn op_attr_remove(state: &mut OpState, id: u32, #[string] name: String) {
+fn op_ve_attr_remove(state: &mut OpState, id: u32, #[string] name: String) {
     ps(state).document.remove_attribute(node(id), &name.to_ascii_lowercase());
 }
 
 #[op2]
 #[serde]
-fn op_attr_list(state: &mut OpState, id: u32) -> Vec<(String, String)> {
+fn op_ve_attr_list(state: &mut OpState, id: u32) -> Vec<(String, String)> {
     ps(state).document.element(node(id)).map(|e| e.attrs.iter().map(|a| (a.name.clone(), a.value.clone())).collect()).unwrap_or_default()
 }
 
@@ -210,7 +210,7 @@ fn serialize(d: &Document, id: NodeId, out: &mut String) {
 
 #[op2]
 #[string]
-fn op_serialize(state: &mut OpState, id: u32, outer: bool) -> String {
+fn op_ve_serialize(state: &mut OpState, id: u32, outer: bool) -> String {
     let d = &ps(state).document;
     let mut out = String::new();
     if outer {
@@ -222,7 +222,7 @@ fn op_serialize(state: &mut OpState, id: u32, outer: bool) -> String {
 }
 
 #[op2(fast)]
-fn op_set_inner_html(state: &mut OpState, id: u32, #[string] html: String) {
+fn op_ve_set_inner_html(state: &mut OpState, id: u32, #[string] html: String) {
     ps(state).document.set_inner_html(node(id), &html);
 }
 
@@ -249,25 +249,25 @@ fn clone_subtree(d: &mut Document, id: NodeId, deep: bool) -> NodeId {
 }
 
 #[op2(fast)]
-fn op_clone(state: &mut OpState, id: u32, deep: bool) -> u32 {
+fn op_ve_clone(state: &mut OpState, id: u32, deep: bool) -> u32 {
     clone_subtree(&mut ps(state).document, node(id), deep).0
 }
 
 #[op2]
 #[serde]
-fn op_query_all(state: &mut OpState, scope: u32, #[string] selector: String) -> Result<Vec<u32>, JsErrorBox> {
+fn op_ve_query_all(state: &mut OpState, scope: u32, #[string] selector: String) -> Result<Vec<u32>, JsErrorBox> {
     let PageState { document, host, .. } = ps(state);
     host.query_selector_all(document, node(scope), &selector).map(|v| v.into_iter().map(|n| n.0).collect()).map_err(|e| JsErrorBox::generic(format!("SyntaxError: {e}")))
 }
 
 #[op2(fast)]
-fn op_matches(state: &mut OpState, id: u32, #[string] selector: String) -> Result<bool, JsErrorBox> {
+fn op_ve_matches(state: &mut OpState, id: u32, #[string] selector: String) -> Result<bool, JsErrorBox> {
     let PageState { document, host, .. } = ps(state);
     host.matches(document, node(id), &selector).map_err(|e| JsErrorBox::generic(format!("SyntaxError: {e}")))
 }
 
 #[op2(fast)]
-fn op_by_id(state: &mut OpState, #[string] id: String) -> i32 {
+fn op_ve_by_id(state: &mut OpState, #[string] id: String) -> i32 {
     ps(state).document.get_element_by_id(&id).map_or(-1, |n| n.0 as i32)
 }
 
@@ -291,20 +291,20 @@ fn style_key(name: &str) -> String {
 
 #[op2]
 #[string]
-fn op_style_get(state: &mut OpState, id: u32, #[string] name: String) -> String {
+fn op_ve_style_get(state: &mut OpState, id: u32, #[string] name: String) -> String {
     let key = style_key(&name);
     style_decls(&ps(state).document, node(id)).into_iter().rev().find(|d| d.0 == key).map(|d| d.1).unwrap_or_default()
 }
 
 #[op2]
 #[string]
-fn op_style_priority(state: &mut OpState, id: u32, #[string] name: String) -> String {
+fn op_ve_style_priority(state: &mut OpState, id: u32, #[string] name: String) -> String {
     let key = style_key(&name);
     style_decls(&ps(state).document, node(id)).into_iter().rev().find(|d| d.0 == key).map(|d| if d.2 { "important" } else { "" }.to_string()).unwrap_or_default()
 }
 
 #[op2(fast)]
-fn op_style_set(state: &mut OpState, id: u32, #[string] name: String, #[string] value: String, important: bool) {
+fn op_ve_style_set(state: &mut OpState, id: u32, #[string] name: String, #[string] value: String, important: bool) {
     let d = &mut ps(state).document;
     let key = style_key(&name);
     let mut decls = style_decls(d, node(id));
@@ -317,7 +317,7 @@ fn op_style_set(state: &mut OpState, id: u32, #[string] name: String, #[string] 
 
 #[op2]
 #[serde]
-fn op_style_names(state: &mut OpState, id: u32) -> Vec<String> {
+fn op_ve_style_names(state: &mut OpState, id: u32) -> Vec<String> {
     style_decls(&ps(state).document, node(id)).into_iter().map(|d| d.0).collect()
 }
 
@@ -325,7 +325,7 @@ fn op_style_names(state: &mut OpState, id: u32) -> Vec<String> {
 
 #[op2]
 #[string]
-fn op_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> String {
+fn op_ve_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> String {
     let key = style_key(&name);
     let animated = ps(state).animated_values(node(id));
     if let Some(v) = animated.get(&key) {
@@ -345,14 +345,14 @@ fn op_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> Stri
 
 #[op2]
 #[serde]
-fn op_computed_names(state: &mut OpState, id: u32) -> Vec<String> {
+fn op_ve_computed_names(state: &mut OpState, id: u32) -> Vec<String> {
     let PageState { document, host, .. } = ps(state);
     host.computed_style(document, node(id)).keys().cloned().collect()
 }
 
 #[op2]
 #[serde]
-fn op_rect(state: &mut OpState, id: u32) -> Vec<f64> {
+fn op_ve_rect(state: &mut OpState, id: u32) -> Vec<f64> {
     let PageState { document, host, .. } = ps(state);
     let r = host.bounding_rect(document, node(id));
     vec![r.x, r.y, r.width, r.height]
@@ -433,7 +433,7 @@ fn parse_json(s: &str) -> Result<Value, JsErrorBox> {
 }
 
 #[op2(fast)]
-fn op_anim_create(state: &mut OpState, target: i32, #[string] keyframes: String, #[string] timing: String, play: bool) -> Result<u32, JsErrorBox> {
+fn op_ve_anim_create(state: &mut OpState, target: i32, #[string] keyframes: String, #[string] timing: String, play: bool) -> Result<u32, JsErrorBox> {
     let frames = parse_keyframes(&parse_json(&keyframes)?);
     let timing = parse_timing(&parse_json(&timing)?)?;
     let target = (target >= 0).then(|| node(target as u32));
@@ -455,7 +455,7 @@ fn opt(v: Option<f64>) -> Value {
 /// `[currentTime, startTime, playbackRate, playState, target, kind, cssName]`.
 #[op2]
 #[string]
-fn op_anim_info(state: &mut OpState, id: u32) -> String {
+fn op_ve_anim_info(state: &mut OpState, id: u32) -> String {
     (|| -> Value {
     let tl = &ps(state).timeline;
     let a = AnimationId(id);
@@ -469,7 +469,7 @@ fn op_anim_info(state: &mut OpState, id: u32) -> String {
 }
 
 #[op2(fast)]
-fn op_anim_do(state: &mut OpState, id: u32, #[string] cmd: String, arg: f64, has_arg: bool) -> Result<(), JsErrorBox> {
+fn op_ve_anim_do(state: &mut OpState, id: u32, #[string] cmd: String, arg: f64, has_arg: bool) -> Result<(), JsErrorBox> {
     let tl = &mut ps(state).timeline;
     let a = AnimationId(id);
     let arg_opt = has_arg.then_some(arg);
@@ -498,8 +498,8 @@ fn op_anim_do(state: &mut OpState, id: u32, #[string] cmd: String, arg: f64, has
 
 #[op2]
 #[string]
-fn op_anim_computed_timing(state: &mut OpState, id: u32) -> String {
-    (|| -> Value {
+fn op_ve_anim_computed_timing(state: &mut OpState, id: u32) -> String {
+    {
     let tl = &ps(state).timeline;
     let a = AnimationId(id);
     let c = tl.computed_timing(a);
@@ -510,11 +510,11 @@ fn op_anim_computed_timing(state: &mut OpState, id: u32) -> String {
         "direction": t.direction.name(), "endTime": opt(Some(c.end_time)), "activeDuration": opt(Some(c.active_duration)),
         "localTime": opt(c.local_time), "progress": opt(c.progress), "currentIteration": opt(c.current_iteration),
     })
-})().to_string()
+}.to_string()
 }
 
 #[op2(fast)]
-fn op_anim_set_timing(state: &mut OpState, id: u32, #[string] timing: String) -> Result<(), JsErrorBox> {
+fn op_ve_anim_set_timing(state: &mut OpState, id: u32, #[string] timing: String) -> Result<(), JsErrorBox> {
     let t = parse_timing(&parse_json(&timing)?)?;
     let tl = &mut ps(state).timeline;
     if let Some(e) = tl.effect_mut(AnimationId(id)) {
@@ -524,7 +524,7 @@ fn op_anim_set_timing(state: &mut OpState, id: u32, #[string] timing: String) ->
 }
 
 #[op2(fast)]
-fn op_anim_set_keyframes(state: &mut OpState, id: u32, #[string] keyframes: String) -> Result<(), JsErrorBox> {
+fn op_ve_anim_set_keyframes(state: &mut OpState, id: u32, #[string] keyframes: String) -> Result<(), JsErrorBox> {
     let frames = parse_keyframes(&parse_json(&keyframes)?);
     let tl = &mut ps(state).timeline;
     if let Some(e) = tl.effect_mut(AnimationId(id)) {
@@ -535,7 +535,7 @@ fn op_anim_set_keyframes(state: &mut OpState, id: u32, #[string] keyframes: Stri
 
 #[op2]
 #[string]
-fn op_anim_keyframes(state: &mut OpState, id: u32) -> String {
+fn op_ve_anim_keyframes(state: &mut OpState, id: u32) -> String {
     (|| -> Value {
     let tl = &ps(state).timeline;
     let Some(a) = tl.get(AnimationId(id)) else { return json!([]) };
@@ -551,7 +551,7 @@ fn op_anim_keyframes(state: &mut OpState, id: u32) -> String {
 
 #[op2]
 #[serde]
-fn op_doc_animations(state: &mut OpState) -> Vec<u32> {
+fn op_ve_doc_animations(state: &mut OpState) -> Vec<u32> {
     let s = ps(state);
     s.sync_css_animations();
     s.timeline.relevant().into_iter().map(|a| a.0).collect()
@@ -559,20 +559,20 @@ fn op_doc_animations(state: &mut OpState) -> Vec<u32> {
 
 #[op2]
 #[serde]
-fn op_node_animations(state: &mut OpState, id: u32) -> Vec<u32> {
+fn op_ve_node_animations(state: &mut OpState, id: u32) -> Vec<u32> {
     let s = ps(state);
     s.sync_css_animations();
     s.timeline.animations_of(node(id)).into_iter().map(|a| a.0).collect()
 }
 
 #[op2(fast)]
-fn op_timeline_time(state: &mut OpState) -> f64 {
+fn op_ve_timeline_time(state: &mut OpState) -> f64 {
     ps(state).timeline.current_time()
 }
 
 #[op2]
 #[serde]
-fn op_animated_values(state: &mut OpState, id: u32) -> Vec<(String, String)> {
+fn op_ve_animated_values(state: &mut OpState, id: u32) -> Vec<(String, String)> {
     ps(state).animated_values(node(id)).into_iter().collect()
 }
 
@@ -580,15 +580,15 @@ fn op_animated_values(state: &mut OpState, id: u32) -> Vec<(String, String)> {
 
 #[op2]
 #[string]
-fn op_font_faces(state: &mut OpState) -> String {
-    (|| -> Value {
+fn op_ve_font_faces(state: &mut OpState) -> String {
+    {
     let PageState { document, host, .. } = ps(state);
     Value::Array(host.font_faces(document).into_iter().map(|f| json!({"family": f.family, "weight": f.weight, "style": f.style, "path": f.path})).collect())
-})().to_string()
+}.to_string()
 }
 
 #[op2(fast)]
-fn op_font_load(state: &mut OpState, #[string] family: String, #[string] weight: String, #[string] style: String, #[string] src: String) -> Result<(), JsErrorBox> {
+fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weight: String, #[string] style: String, #[string] src: String) -> Result<(), JsErrorBox> {
     let s = ps(state);
     let path = if src.is_empty() { String::new() } else { resolve_path(&s.env.base_dir, &s.env.root_dir, &src).display().to_string() };
     let face = FontFaceDecl { family, weight, style, path };
@@ -613,21 +613,21 @@ pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -
 
 #[op2]
 #[buffer]
-fn op_read_file(state: &mut OpState, #[string] url: String) -> Result<Vec<u8>, JsErrorBox> {
+fn op_ve_read_file(state: &mut OpState, #[string] url: String) -> Result<Vec<u8>, JsErrorBox> {
     let s = ps(state);
     let path = resolve_path(&s.env.base_dir, &s.env.root_dir, &url);
     std::fs::read(&path).map_err(|e| JsErrorBox::generic(format!("NetworkError: {}: {e}", path.display())))
 }
 
 #[op2(fast)]
-fn op_file_exists(state: &mut OpState, #[string] url: String) -> bool {
+fn op_ve_file_exists(state: &mut OpState, #[string] url: String) -> bool {
     let s = ps(state);
     resolve_path(&s.env.base_dir, &s.env.root_dir, &url).is_file()
 }
 
 #[op2]
 #[serde]
-fn op_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
+fn op_ve_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
     let s = ps(state);
     let path = resolve_path(&s.env.base_dir, &s.env.root_dir, &url);
     let Ok(mut file) = std::fs::File::open(path) else { return vec![] };
@@ -639,15 +639,15 @@ fn op_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
 
 #[op2]
 #[string]
-fn op_page_info(state: &mut OpState) -> String {
-    (|| -> Value {
+fn op_ve_page_info(state: &mut OpState) -> String {
+    {
     let e = &ps(state).env;
     json!({"url": e.page_url, "width": e.width, "height": e.height, "baseDir": e.base_dir.display().to_string()})
-})().to_string()
+}.to_string()
 }
 
 #[op2(fast)]
-fn op_console(state: &mut OpState, #[string] level: String, #[string] text: String) {
+fn op_ve_console(state: &mut OpState, #[string] level: String, #[string] text: String) {
     let s = ps(state);
     if s.console.len() < 20000 {
         s.console.push((level, text));
@@ -655,25 +655,27 @@ fn op_console(state: &mut OpState, #[string] level: String, #[string] text: Stri
 }
 
 #[op2(fast)]
-fn op_report_error(state: &mut OpState, #[string] text: String) {
+fn op_ve_report_error(state: &mut OpState, #[string] text: String) {
     ps(state).errors.push(text);
 }
 
 #[op2(fast)]
-fn op_eval_result(state: &mut OpState, #[string] text: String) {
+fn op_ve_eval_result(state: &mut OpState, #[string] text: String) {
     ps(state).eval_result = Some(text);
 }
 
 #[op2]
-async fn op_ve_yield() {}
+async fn op_ve_yield() {
+    tokio::task::yield_now().await;
+}
 
 deno_core::extension!(
     ve_page,
     ops = [
-        op_node_meta, op_parent, op_children, op_root, op_is_connected, op_create_element, op_create_text, op_append, op_insert_before, op_remove, op_text_content,
-        op_set_text_content, op_attr_get, op_attr_set, op_attr_remove, op_attr_list, op_serialize, op_set_inner_html, op_clone, op_query_all, op_matches, op_by_id,
-        op_style_get, op_style_priority, op_style_set, op_style_names, op_computed_get, op_computed_names, op_rect, op_anim_create, op_anim_info, op_anim_do,
-        op_anim_computed_timing, op_anim_set_timing, op_anim_set_keyframes, op_anim_keyframes, op_doc_animations, op_node_animations, op_timeline_time,
-        op_animated_values, op_font_faces, op_font_load, op_read_file, op_file_exists, op_image_size, op_page_info, op_console, op_report_error, op_eval_result, op_ve_yield,
+        op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
+        op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
+        op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_do,
+        op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
+        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
     ],
 );

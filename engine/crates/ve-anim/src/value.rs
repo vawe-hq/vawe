@@ -40,6 +40,9 @@ impl Calc {
                 _ => out.push((u, v)),
             }
         }
+        if out.iter().any(|t| t.1 != 0.0) {
+            out.retain(|t| t.1 != 0.0);
+        }
         Calc { terms: out }
     }
 
@@ -234,20 +237,18 @@ pub fn parse_value(prop: &str, text: &str) -> AnimValue {
 fn parse_generic(prop: &str, text: &str) -> Option<AnimValue> {
     let lower = text.to_ascii_lowercase();
     if NUMBER_PROPS.contains(&prop) {
-        if let Ok(n) = lower.parse::<f64>() {
+        if let Some(n) = lower.parse::<f64>().ok().filter(|n| n.is_finite()) {
             return Some(AnimValue::Number(n));
         }
-        if PERCENT_NUMBER_PROPS.contains(&prop) {
-            if let Some(p) = lower.strip_suffix('%').and_then(|n| n.trim().parse::<f64>().ok()) {
+        if PERCENT_NUMBER_PROPS.contains(&prop)
+            && let Some(p) = lower.strip_suffix('%').and_then(|n| n.trim().parse::<f64>().ok()) {
                 return Some(AnimValue::Number(p / 100.0));
             }
-        }
     }
-    if is_color_prop(prop) {
-        if let Some(c) = parse_color(text) {
+    if is_color_prop(prop)
+        && let Some(c) = parse_color(text) {
             return Some(AnimValue::Color(c));
         }
-    }
     if let Some(c) = parse_calc_value(text) {
         return Some(match c.as_number() {
             Some(n) if !(n == 0.0 && is_lengthy(prop)) => AnimValue::Number(n),
@@ -257,11 +258,10 @@ fn parse_generic(prop: &str, text: &str) -> Option<AnimValue> {
     let toks = split_top(text, ' ');
     if toks.len() > 1 && toks.len() <= 4 {
         let dims: Option<Vec<Calc>> = toks.iter().map(|t| parse_calc_value(t).map(|c| if c.as_number() == Some(0.0) { Calc::zero() } else { c })).collect();
-        if let Some(d) = dims {
-            if d.iter().all(|c| c.as_number().is_none()) {
+        if let Some(d) = dims
+            && d.iter().all(|c| c.as_number().is_none()) {
                 return Some(AnimValue::DimList(d));
             }
-        }
     }
     parse_color(text).map(AnimValue::Color)
 }
@@ -447,10 +447,9 @@ impl CalcParser<'_> {
                     let rhs = self.factor()?;
                     acc = if let Some(k) = rhs.as_number() {
                         scale_calc(acc, k)
-                    } else if let Some(k) = acc.as_number() {
-                        scale_calc(rhs, k)
                     } else {
-                        return None;
+                        let k = acc.as_number()?;
+                        scale_calc(rhs, k)
                     };
                 }
                 Some(b'/') => {
@@ -826,11 +825,10 @@ const AMOUNT_FILTERS: &[&str] = &["brightness", "contrast", "grayscale", "invert
 
 fn parse_func_arg(name: &str, tok: &str) -> Option<FuncArg> {
     let low = tok.to_ascii_lowercase();
-    if let Some(a) = parse_angle(&low) {
-        if low.ends_with("deg") || low.ends_with("rad") || low.ends_with("turn") || low.ends_with("grad") {
+    if let Some(a) = parse_angle(&low)
+        && (low.ends_with("deg") || low.ends_with("rad") || low.ends_with("turn") || low.ends_with("grad")) {
             return Some(FuncArg::Angle(a));
         }
-    }
     if AMOUNT_FILTERS.contains(&name) {
         if let Some(p) = low.strip_suffix('%') {
             return Some(FuncArg::Num(p.parse::<f64>().ok()? / 100.0));

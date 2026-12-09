@@ -1,0 +1,206 @@
+use std::path::{Path, PathBuf};
+use ve_js::{JsPage, PageOptions};
+
+fn temp_page(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("ve-js-test-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (file, text) in files {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    dir.join("page.html")
+}
+
+fn open(name: &str, html: &str) -> JsPage {
+    let page = temp_page(name, &[("page.html", html)]);
+    JsPage::open(&page, PageOptions::default()).unwrap()
+}
+
+fn value(page: &mut JsPage, expr: &str) -> String {
+    page.eval_json(expr).unwrap()
+}
+
+#[test]
+fn dom_and_style_basics() {
+    let mut p = open(
+        "dom",
+        r#"<body><div id="a" class="x y" style="color: red; --n: 3">hi<span>there</span></div>
+        <script>
+          const a = document.getElementById('a');
+          a.classList.add('z'); a.classList.toggle('x');
+          a.style.opacity = '0.5'; a.style.setProperty('--m', '7px'); a.style.letterSpacing = '2px';
+          const b = document.createElement('p'); b.textContent = 'made'; document.body.appendChild(b);
+          a.insertAdjacentHTML('beforeend', '<i data-k="v">i</i>');
+          window.out = { cls: a.className, op: a.style.opacity, m: a.style.getPropertyValue('--m'), ls: a.style.getPropertyValue('letter-spacing'),
+            text: a.textContent, kids: a.children.length, q: document.querySelectorAll('div > span, p').length, ds: a.querySelector('i').dataset.k,
+            html: a.innerHTML, cs: getComputedStyle(a).getPropertyValue('--n'), closest: a.querySelector('span').closest('#a') === a };
+        </script></body>"#,
+    );
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let out: serde_json::Value = serde_json::from_str(&value(&mut p, "window.out")).unwrap();
+    assert_eq!(out["cls"], "y z");
+    assert_eq!(out["op"], "0.5");
+    assert_eq!(out["m"], "7px");
+    assert_eq!(out["ls"], "2px");
+    assert_eq!(out["text"], "hitherei");
+    assert_eq!(out["kids"], 2);
+    assert_eq!(out["q"], 2);
+    assert_eq!(out["ds"], "v");
+    assert_eq!(out["html"], "hi<span>there</span><i data-k=\"v\">i</i>");
+    assert_eq!(out["cs"], "3");
+    assert_eq!(out["closest"], true);
+}
+
+// A thread holds one live isolate at a time: a page is dropped before the next one opens.
+fn samples(page: &Path, times: &[f64], options: PageOptions) -> Vec<Vec<ve_anim::AnimatedValue>> {
+    let mut p = JsPage::open(page, options).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    times
+        .iter()
+        .map(|&t| {
+            p.seek(t).unwrap();
+            p.sample()
+        })
+        .collect()
+}
+
+#[test]
+fn element_animate_is_seeked_and_deterministic() {
+    let html = r#"<body><div id="a"></div><script>
+        window.__pageSeek = (t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; } };
+        window.anim = document.getElementById('a').animate([{ opacity: 0, translate: '0px 0px' }, { opacity: 1, translate: '100px 0px' }], { duration: 1000, fill: 'both', easing: 'linear' });
+    </script></body>"#;
+    let page = temp_page("anim", &[("page.html", html)]);
+    let times = [0.0, 250.0, 500.0, 1000.0, 1500.0, 250.0];
+    let first = samples(&page, &times, PageOptions::default());
+    let second = samples(&page, &times, PageOptions::default());
+    assert_eq!(first, second);
+    assert_eq!(first[1], first[5]);
+    let opacity = first[1].iter().find(|v| v.property == "opacity").unwrap();
+    assert_eq!(opacity.value.css(), "0.25");
+
+    let mut a = JsPage::open(&page, PageOptions::default()).unwrap();
+    a.seek(250.0).unwrap();
+    assert_eq!(value(&mut a, "document.getAnimations().length"), "1");
+    assert_eq!(value(&mut a, "window.anim.playState"), "\"paused\"");
+    a.seek(1500.0).unwrap();
+    assert_eq!(value(&mut a, "document.getAnimations()[0].effect.getComputedTiming().progress"), "1");
+}
+
+#[test]
+fn css_keyframes_make_animations() {
+    let mut p = open(
+        "css",
+        r#"<head><style>
+          @keyframes grow { from { width: 0px } to { width: 200px } }
+          .g { animation: grow 2s linear both }
+        </style></head><body><div class="g" id="g"></div></body>"#,
+    );
+    assert_eq!(value(&mut p, "document.getAnimations().length"), "1");
+    assert_eq!(value(&mut p, "document.getAnimations()[0].animationName"), "\"grow\"");
+    p.seek(1000.0).unwrap();
+    assert_eq!(value(&mut p, "getComputedStyle(document.getElementById('g')).width"), "\"100px\"");
+}
+
+#[test]
+fn modules_with_top_level_await_and_relative_imports() {
+    let page = temp_page(
+        "modules",
+        &[
+            ("page.html", r#"<body><script type="module">import { n } from './lib/n.js'; await Promise.resolve(); window.got = n + 1; await document.fonts.ready;</script></body>"#),
+            ("lib/n.js", "export const n = 41;"),
+        ],
+    );
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.got"), "42");
+}
+
+#[test]
+fn page_errors_are_collected_not_fatal() {
+    let mut p = open("errors", "<body><script>throw new Error('boom')</script><script>window.after = 1</script></body>");
+    assert_eq!(p.errors().len(), 1);
+    assert!(p.errors()[0].contains("boom"));
+    assert_eq!(value(&mut p, "window.after"), "1");
+}
+
+#[test]
+fn timers_run_in_virtual_time() {
+    let mut p = open("timers", "<body><script>window.order = []; setTimeout(() => order.push('b'), 20); setTimeout(() => order.push('a'), 10); requestAnimationFrame(() => order.push('raf'));</script></body>");
+    assert_eq!(value(&mut p, "window.order"), r#"["a","raf","b"]"#);
+}
+
+fn repo() -> Option<PathBuf> {
+    let root = PathBuf::from(std::env::var("VAWE_REPO").unwrap_or_else(|_| "~/Developer/code/shortwave/.claude/worktrees/vawe-photo-editing-a193e4".into()));
+    root.join("core/engine/page-clock.js").is_file().then_some(root)
+}
+
+fn html_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            html_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "html") {
+            out.push(p);
+        }
+    }
+}
+
+#[test]
+fn vawe_fixture_pages_run() {
+    let Some(root) = repo() else { return };
+    let mut files = Vec::new();
+    html_files(&root.join("tests/fixtures/pages"), &mut files);
+    files.sort();
+    let mut report = Vec::new();
+    for f in &files {
+        let rel = f.strip_prefix(&root).unwrap().display().to_string();
+        match JsPage::open(f, PageOptions { root_dir: Some(root.clone()), ..Default::default() }) {
+            Ok(mut p) => {
+                let mut errors = p.errors();
+                for t in [0.0, 400.0, 1250.0] {
+                    if let Err(e) = p.seek(t) {
+                        errors.push(format!("seek {t}: {e}"));
+                        break;
+                    }
+                }
+                errors.extend(p.errors().into_iter().skip(errors.len()));
+                report.push((rel, errors));
+            }
+            Err(e) => report.push((rel, vec![e.to_string()])),
+        }
+    }
+    // Pages that must fail: a negative fixture, or one that needs WebGL (no GPU here), a missing module, or a bare `three` import.
+    let expected_to_fail = ["invariant-script-bad", "invariant-throw-bad", "legacy-three-timeline", "lens-html-changing", "lens.html", "shader-field"];
+    let mut unexpected = Vec::new();
+    for (f, errors) in &report {
+        let allowed = expected_to_fail.iter().any(|n| f.contains(n));
+        eprintln!("{} {}", if errors.is_empty() { "OK  " } else { "FAIL" }, f);
+        if errors.is_empty() == allowed {
+            unexpected.push(format!("{f}: {:?}", errors.first()));
+        }
+    }
+    assert!(unexpected.is_empty(), "{unexpected:#?}");
+}
+
+#[test]
+fn bench_film_runs_and_seeks_deterministically() {
+    let Some(root) = repo() else { return };
+    let page = root.join("films/bench-kinetic-type-mwkobjk4/page.html");
+    if !page.is_file() {
+        return;
+    }
+    let options = || PageOptions { root_dir: Some(root.clone()), ..Default::default() };
+    let times = [0.0, 600.0, 1800.0, 600.0, 4000.0];
+    let first = samples(&page, &times, options());
+    let second = samples(&page, &times, options());
+    for (i, (a, b)) in first.iter().zip(&second).enumerate() {
+        let diff: Vec<_> = a.iter().zip(b).filter(|(x, y)| x != y).take(3).collect();
+        assert!(a.len() == b.len() && diff.is_empty(), "t index {i}: len {} vs {}, first diffs {diff:?}", a.len(), b.len());
+    }
+    assert_eq!(first[1], first[3]);
+    assert!(first.iter().map(Vec::len).sum::<usize>() > 0, "the film animates nothing");
+}

@@ -127,7 +127,7 @@ pub fn normalize_keyframes(inputs: &[KeyframeInput], default_easing: &Easing) ->
                 easing,
                 easing_text,
                 composite,
-                props: k.props.iter().map(|(p, v)| (camel_to_kebab(p), v.clone())).collect(),
+                props: k.props.iter().filter(|(_, v)| !is_invalid_number(v)).map(|(p, v)| (camel_to_kebab(p), v.clone())).collect(),
             })
         })
         .collect()
@@ -292,6 +292,11 @@ pub fn substitute_vars(text: &str, lookup: &dyn Fn(&str) -> Option<String>) -> S
     }
     out.push_str(rest);
     out
+}
+
+/// A script that computes `NaN` or `Infinity` gives a keyframe value the CSS parser rejects, so the property drops out of that keyframe.
+fn is_invalid_number(v: &str) -> bool {
+    matches!(v.trim(), "NaN" | "Infinity" | "-Infinity" | "undefined" | "null")
 }
 
 #[cfg(test)]

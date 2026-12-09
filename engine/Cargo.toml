@@ -22,7 +22,7 @@ ve-encode = { path = "crates/ve-encode" }
 
 deno_core = "=0.414.0"
 deno_error = "=0.7.1"
-tokio = { version = "=1.54.1", default-features = false, features = ["rt"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "time"] }
 html5ever = "=0.40.1"
 markup5ever_rcdom = "=0.40.1"
 selectors = "=0.43.0"

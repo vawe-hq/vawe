@@ -45,12 +45,11 @@ pub fn parse_declarations(text: &str) -> Vec<(String, String, bool)> {
         let mut value = value.trim().to_string();
         let mut important = false;
         let lower = value.to_ascii_lowercase();
-        if let Some(pos) = lower.rfind("!important") {
-            if lower[pos + 10..].trim().is_empty() {
+        if let Some(pos) = lower.rfind("!important")
+            && lower[pos + 10..].trim().is_empty() {
                 value = value[..pos].trim().to_string();
                 important = true;
             }
-        }
         let name = if name.starts_with("--") { name.to_string() } else { name.to_ascii_lowercase() };
         out.push((name, value, important));
     }

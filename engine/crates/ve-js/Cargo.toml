@@ -11,3 +11,6 @@ deno_core.workspace = true
 deno_error.workspace = true
 tokio.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+serde_json = "=1.0.157"

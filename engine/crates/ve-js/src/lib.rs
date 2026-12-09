@@ -94,8 +94,11 @@ impl JsPage {
 
     fn with_document(document: Document, host: Box<dyn PageHost>, env: PageEnv, facts: PageFacts) -> Result<JsPage, JsError> {
         let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone()));
-        let rt = tokio::runtime::Builder::new_current_thread().build().map_err(|e| script_error("tokio", e))?;
-        let runtime = JsRuntime::new(RuntimeOptions { extensions: vec![ops::ve_page::init()], module_loader: Some(loader), ..Default::default() });
+        let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().map_err(|e| script_error("tokio", e))?;
+        let runtime = {
+            let _entered = rt.enter();
+            JsRuntime::new(RuntimeOptions { extensions: vec![ops::ve_page::init()], module_loader: Some(loader), ..Default::default() })
+        };
         runtime.op_state().borrow_mut().put(PageState::new(document, host, env));
         let mut page = JsPage { runtime, rt, facts };
         for (name, source) in BOOTSTRAP {
@@ -136,6 +139,9 @@ impl JsPage {
     fn install_contract(&mut self) -> Result<(), JsError> {
         let env = self.env();
         let engine = env.root_dir.join("core/engine");
+        if !engine.join("page-clock.js").is_file() {
+            return Ok(());
+        }
         for file in CONTRACT_SCRIPTS {
             let path = engine.join(file);
             let source = std::fs::read_to_string(&path).map_err(|e| JsError::Io { path: path.display().to_string(), message: e.to_string() })?;
@@ -247,6 +253,7 @@ impl JsPage {
             Ok(id) => id,
             Err(e) => return self.record_error(&name, e),
         };
+        let _entered = self.rt.enter();
         let evaluation = self.runtime.mod_evaluate(id);
         let result = self.rt.block_on(self.runtime.with_event_loop_promise(Box::pin(evaluation), PollEventLoopOptions::default()));
         if let Err(e) = result {
@@ -263,10 +270,12 @@ impl JsPage {
 
     pub fn run_script(&mut self, name: &str, source: &str) -> Result<(), JsError> {
         let name: &'static str = Box::leak(name.to_string().into_boxed_str());
+        let _entered = self.rt.enter();
         self.runtime.execute_script(name, source.to_string()).map(|_| ()).map_err(|e| script_error(name, e))
     }
 
     fn run_async(&mut self, name: &str, code: String) -> Result<(), JsError> {
+        let _entered = self.rt.enter();
         let promise = self.runtime.execute_script("ve:async", code).map_err(|e| script_error(name, e))?;
         let resolved = self.runtime.resolve(promise);
         self.rt.block_on(self.runtime.with_event_loop_promise(Box::pin(resolved), PollEventLoopOptions::default())).map_err(|e| script_error(name, e))?;
@@ -275,7 +284,7 @@ impl JsPage {
 
     /// Evaluates an expression and returns it as JSON text. A promise is awaited.
     pub fn eval_json(&mut self, expression: &str) -> Result<String, JsError> {
-        self.run_async("eval", format!("(async () => {{ __ve.ops.op_eval_result(JSON.stringify(await ({expression}))); }})()"))?;
+        self.run_async("eval", format!("(async () => {{ __ve.ops.op_ve_eval_result(JSON.stringify(await ({expression}))); }})()"))?;
         Ok(self.with_state(|s| s.eval_result.take().unwrap_or_else(|| "null".into())))
     }
 

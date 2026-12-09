@@ -243,7 +243,7 @@ fn parse_rules(css: &str, dir: &Path, out: &mut Sheets) {
         let prelude = rest[..open].trim();
         let end = block_end(rest, open);
         let body = &rest[open + 1..end.min(rest.len())];
-        rest = if end + 1 <= rest.len() { &rest[end + 1..] } else { "" };
+        rest = if end < rest.len() { &rest[end + 1..] } else { "" };
         if let Some(at) = prelude.strip_prefix('@') {
             let (kind, arg) = at.split_once(char::is_whitespace).unwrap_or((at, ""));
             match kind.to_ascii_lowercase().as_str() {
@@ -320,11 +320,10 @@ impl PageHost for BasicHost {
         let declared = self.cascade(doc, node);
         let mut full: BTreeMap<String, String> = (*declared).clone();
         for p in ["opacity", "visibility", "transform", "position", "display", "color", "font-size", "font-weight", "translate", "rotate", "scale", "filter", "clip-path", "z-index", "background-clip", "animation-name"] {
-            if !full.contains_key(p) {
-                if let Some(d) = default_for(doc, node, p) {
+            if !full.contains_key(p)
+                && let Some(d) = default_for(doc, node, p) {
                     full.insert(p.to_string(), d.to_string());
                 }
-            }
         }
         if let Some(v) = full.get("-webkit-background-clip").cloned() {
             full.entry("background-clip".into()).or_insert(v);

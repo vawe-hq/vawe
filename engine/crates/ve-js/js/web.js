@@ -14,14 +14,14 @@
     if (a instanceof Error) return a.stack || `${a.name}: ${a.message}`;
     try { return typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a); } catch { return String(a); }
   };
-  const level = (name) => (...args) => ops.op_console(name, args.map(show).join(' '));
+  const level = (name) => (...args) => ops.op_ve_console(name, args.map(show).join(' '));
   const none = () => {};
   hide('console', {
     log: level('log'), info: level('info'), warn: level('warn'), error: level('error'), debug: level('debug'), trace: level('trace'),
     dir: level('log'), table: level('log'), assert(ok, ...a) { if (!ok) level('error')('Assertion failed:', ...a); },
     group: none, groupEnd: none, groupCollapsed: none, time: none, timeEnd: none, timeLog: none, count: none, countReset: none, clear: none,
   });
-  const reportError = (e) => ops.op_report_error(String((e && e.stack) || e));
+  const reportError = (e) => ops.op_ve_report_error(String((e && e.stack) || e));
   hide('reportError', reportError);
 
   const CODES = { IndexSizeError: 1, HierarchyRequestError: 3, InvalidCharacterError: 5, NotFoundError: 8, NotSupportedError: 9, InvalidStateError: 11, SyntaxError: 12, AbortError: 20, TimeoutError: 23, DataCloneError: 25 };
@@ -68,6 +68,8 @@
     return id;
   });
   hide('clearTimeout', (id) => { const i = queue.findIndex((t) => t.id === id); if (i >= 0) queue.splice(i, 1); });
+  // Page scripts may replace the global timers (page-clock does); the shims keep these.
+  g.__ve.setTimeout = g.setTimeout;
   hide('setInterval', g.setTimeout);
   hide('clearInterval', g.clearTimeout);
   hide('requestAnimationFrame', (cb) => g.setTimeout(() => cb(realNow), 16));
@@ -197,7 +199,7 @@
   hide('fetch', async (input, init) => {
     const url = String((input && input.url) || input);
     if (/^(https?:|data:|blob:)/.test(url)) throw new TypeError(`Failed to fetch: ${url} (no network in the renderer)`);
-    try { return new Response(ops.op_read_file(url), { status: 200, url }); } catch (e) { throw new TypeError(`Failed to fetch: ${url}`); }
+    try { return new Response(ops.op_ve_read_file(url), { status: 200, url }); } catch (e) { throw new TypeError(`Failed to fetch: ${url}`); }
   });
 
   hide('crypto', {
