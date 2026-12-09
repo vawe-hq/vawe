@@ -8,10 +8,14 @@ mod engine;
 #[cfg(feature = "engine")]
 mod fonts;
 #[cfg(feature = "engine")]
+mod line;
+#[cfg(feature = "engine")]
 mod map;
 
 #[cfg(feature = "engine")]
 pub use engine::TaffyLayout;
+#[cfg(feature = "engine")]
+pub use line::{LineShaper, ShapedLine};
 #[cfg(feature = "engine")]
 pub use fonts::{load_font_registry, to_sfnt};
 

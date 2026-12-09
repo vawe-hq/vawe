@@ -10,6 +10,10 @@ fn hash(data: &[u8]) -> u64 {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
+    if args.len() < 2 {
+        eprintln!("usage: determinism <page.html> [step_ms]");
+        std::process::exit(2);
+    }
     let page = Path::new(&args[1]);
     let step: f64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(250.0);
     let size = (960, 540);
@@ -25,5 +29,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     println!("{} of {} frames differ", bad, times.len());
+    if bad > 0 {
+        std::process::exit(1);
+    }
     Ok(())
 }

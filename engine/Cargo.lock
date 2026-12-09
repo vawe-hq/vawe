@@ -1539,6 +1539,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jpeg-decoder"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00810f1d8b74be64b13dbf3db89ac67740615d6c891f0e7b6179326533011a07"
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3124,6 +3130,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiny-skia"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47ffee5eaaf5527f630fb0e356b90ebdec84d5d18d937c5e440350f88c5a91ea"
+dependencies = [
+ "arrayref",
+ "arrayvec",
+ "bytemuck",
+ "cfg-if",
+ "log",
+ "png",
+ "tiny-skia-path",
+]
+
+[[package]]
 name = "tiny-skia-path"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3334,6 +3355,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ve-canvas"
+version = "0.0.1"
+dependencies = [
+ "jpeg-decoder",
+ "kurbo",
+ "png",
+ "serde_json",
+ "skrifa 0.50.0",
+ "tiny-skia",
+ "ve-style",
+]
+
+[[package]]
 name = "ve-cli"
 version = "0.0.1"
 dependencies = [
@@ -3395,6 +3429,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "ve-anim",
+ "ve-canvas",
  "ve-dom",
 ]
 
@@ -3433,6 +3468,7 @@ dependencies = [
  "png",
  "thiserror",
  "ve-anim",
+ "ve-canvas",
  "ve-comp",
  "ve-dom",
  "ve-encode",
