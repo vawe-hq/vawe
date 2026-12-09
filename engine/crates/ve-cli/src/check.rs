@@ -11,12 +11,14 @@ use crate::render::PageSource;
 pub struct CheckReport {
     pub unsupported_css: Vec<String>,
     pub unsupported_dom: Vec<String>,
+    /// Script files that cannot be read, and a page with nothing to draw.
+    pub page_problems: Vec<String>,
     pub notes: Vec<String>,
 }
 
 impl CheckReport {
     pub fn is_clean(&self) -> bool {
-        self.unsupported_css.is_empty() && self.unsupported_dom.is_empty()
+        self.unsupported_css.is_empty() && self.unsupported_dom.is_empty() && self.page_problems.is_empty()
     }
 }
 
@@ -26,28 +28,85 @@ fn push_unique(v: &mut Vec<String>, s: String) {
     }
 }
 
-fn script_sources(page: &PageSource) -> Vec<String> {
+fn is_script_type(kind: &str) -> bool {
+    kind.is_empty() || kind == "module" || kind.contains("javascript")
+}
+
+/// Relative module specifiers of static `import ... from`, `import "x"` and `export ... from`.
+fn static_imports(source: &str) -> Vec<String> {
+    let re = Regex::new(r#"(?m)(?:^|[;}\s])(?:import|export)\s*(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]"#).expect("import pattern");
+    re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../")) && !spec.contains("://")).collect()
+}
+
+fn read_module_tree(path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
+    let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    if seen.contains(&key) {
+        return;
+    }
+    seen.push(key);
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            push_unique(problems, format!("cannot read module {}: {e}", path.display()));
+            return;
+        }
+    };
+    let dir = path.parent().unwrap_or(Path::new("."));
+    for spec in static_imports(&text) {
+        read_module_tree(&dir.join(spec.split(['?', '#']).next().unwrap_or(&spec)), seen, out, problems);
+    }
+    out.push(text);
+}
+
+/// The text of every classic script and module the page runs, and the reasons a script could not be read.
+fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
     let doc = &page.doc;
-    let mut out = Vec::new();
+    let (mut out, mut problems, mut seen) = (Vec::new(), Vec::new(), Vec::new());
     for n in doc.descendants(doc.root()) {
         if doc.tag(n) != Some("script") {
             continue;
         }
-        let kind = doc.get_attribute(n, "type").unwrap_or("");
-        if !(kind.is_empty() || kind == "module" || kind.contains("javascript")) {
+        let kind = doc.get_attribute(n, "type").unwrap_or("").trim().to_ascii_lowercase();
+        if !is_script_type(&kind) {
             continue;
         }
+        let module = kind == "module";
         match doc.get_attribute(n, "src") {
             Some(src) if !src.contains("://") => {
-                if let Ok(text) = std::fs::read_to_string(page.base_dir.join(src.split(['?', '#']).next().unwrap_or(src))) {
-                    out.push(text);
+                let path = page.base_dir.join(src.split(['?', '#']).next().unwrap_or(src));
+                if module {
+                    read_module_tree(&path, &mut seen, &mut out, &mut problems);
+                } else {
+                    match std::fs::read_to_string(&path) {
+                        Ok(text) => out.push(text),
+                        Err(e) => push_unique(&mut problems, format!("cannot read script {src}: {e}")),
+                    }
                 }
             }
             Some(_) => {}
-            None => out.push(doc.text_content(n)),
+            None => {
+                let text = doc.text_content(n);
+                if module {
+                    for spec in static_imports(&text) {
+                        read_module_tree(&page.base_dir.join(spec.split(['?', '#']).next().unwrap_or(&spec)), &mut seen, &mut out, &mut problems);
+                    }
+                }
+                out.push(text);
+            }
         }
     }
-    out
+    (out, problems)
+}
+
+fn has_content(page: &PageSource) -> bool {
+    const NO_CONTENT: [&str; 11] = ["html", "head", "body", "script", "style", "meta", "link", "title", "template", "noscript", "base"];
+    let doc = &page.doc;
+    let styled = page.styles.sheets.iter().any(|css| !css.trim().is_empty());
+    styled
+        || doc.descendants(doc.root()).into_iter().any(|n| match doc.tag(n) {
+            Some(tag) => !NO_CONTENT.contains(&tag),
+            None => doc.parent(n).and_then(|p| doc.tag(p)) == Some("body") && !doc.text_content(n).trim().is_empty(),
+        })
 }
 
 pub fn check_source(page: &PageSource) -> CheckReport {
@@ -63,15 +122,21 @@ pub fn check_source(page: &PageSource) -> CheckReport {
             push_unique(&mut report.unsupported_css, u);
         }
     }
-    let scripts = script_sources(page).join("\n");
+    let (sources, problems) = script_sources(page);
+    report.page_problems = problems;
+    let scripts = sources.join("\n");
+    if scripts.trim().is_empty() && !has_content(page) {
+        report.page_problems.push("the page has nothing to draw: no content element, text or script".into());
+    }
     for (pattern, label) in UNSUPPORTED_DOM_APIS {
         if Regex::new(pattern).expect("api pattern").is_match(&scripts) {
             push_unique(&mut report.unsupported_dom, label.to_string());
         }
     }
+    // Every API in NULL_FALLBACK_APIS fails the check; delete a name there when its context is implemented.
     for api in NULL_FALLBACK_APIS {
         if scripts.contains(&format!("{api}(")) {
-            report.notes.push(format!("{api} returns null: the page must take its fallback path"));
+            push_unique(&mut report.unsupported_dom, api.to_string());
         }
     }
     report
@@ -92,15 +157,29 @@ pub fn run_check(path: &Path) -> Result<(), CliError> {
     for a in &report.unsupported_dom {
         println!("unsupported dom api: {a}");
     }
+    for p in &report.page_problems {
+        println!("page problem: {p}");
+    }
     if report.is_clean() {
         println!("check ok: {}", path.display());
         return Ok(());
     }
-    Err(CliError::new(
+    Err(unclean_error(path, &report))
+}
+
+pub fn unclean_error(path: &Path, report: &CheckReport) -> CliError {
+    CliError::new(
         ExitCode::Contract,
-        format!("{} uses {} unsupported css propert(ies) and {} unsupported dom api(s)", path.display(), report.unsupported_css.len(), report.unsupported_dom.len()),
+        format!(
+            "{} uses {} unsupported css propert(ies) and {} unsupported dom api(s) and has {} page problem(s){}",
+            path.display(),
+            report.unsupported_css.len(),
+            report.unsupported_dom.len(),
+            report.page_problems.len(),
+            report.page_problems.iter().map(|p| format!("\n{p}")).collect::<String>()
+        ),
         "use the supported subset (ARCHITECTURE.md, MVP subset) or render this page with the Chrome pipeline (bin/vawe)",
-    ))
+    )
 }
 
 #[cfg(test)]
@@ -118,11 +197,60 @@ mod tests {
         ));
         assert_eq!(r.unsupported_css, vec!["zoom", "mask-image"]);
         assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
-        assert_eq!(r.notes.len(), 0);
     }
 
     #[test]
     fn clean_page_is_clean() {
         assert!(check_source(&page("<style>body{background:#000;opacity:.5}</style><script>document.querySelector('a')</script>")).is_clean());
+    }
+
+    fn page_in(dir: &Path, html: &str) -> PageSource {
+        PageSource::from_html(html, dir)
+    }
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("ve-check-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn an_unreadable_script_src_fails_the_check() {
+        let dir = temp_dir("src");
+        let r = check_source(&page_in(&dir, "<div>x</div><script src='missing.js'></script>"));
+        assert!(!r.is_clean());
+        assert!(r.page_problems.iter().any(|p| p.contains("missing.js")), "{:?}", r.page_problems);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn module_imports_are_followed_and_a_missing_one_fails() {
+        let dir = temp_dir("mod");
+        std::fs::write(dir.join("a.js"), "import { b } from './b.js'; export const a = b;").unwrap();
+        std::fs::write(dir.join("b.js"), "export const b = new ResizeObserver(() => {});").unwrap();
+        let r = check_source(&page_in(&dir, "<div>x</div><script type=module src='a.js'></script>"));
+        assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
+        assert!(r.page_problems.is_empty());
+        let r = check_source(&page_in(&dir, "<div>x</div><script type=module>import './gone.js';</script>"));
+        assert!(r.page_problems.iter().any(|p| p.contains("gone.js")), "{:?}", r.page_problems);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_empty_page_is_not_clean() {
+        assert!(!check_source(&page("")).is_clean());
+        assert!(check_source(&page("<style>body{background:#000}</style><body></body>")).is_clean(), "a styled page is a page");
+        assert!(check_source(&page("<body>hello</body>")).is_clean());
+        assert!(check_source(&page("<script>document.body.append('x')</script>")).is_clean());
+    }
+
+    #[test]
+    fn every_null_fallback_api_and_webgl_fail_the_check() {
+        let r = check_source(&page("<script>c.getContext('webgl')</script>"));
+        assert_eq!(r.unsupported_dom, vec!["getContext(webgl)"]);
+        for api in NULL_FALLBACK_APIS {
+            let r = check_source(&page(&format!("<div>x</div><script>x.{api}(1)</script>")));
+            assert!(r.unsupported_dom.contains(&api.to_string()), "{api}");
+        }
     }
 }

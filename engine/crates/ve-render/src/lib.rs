@@ -27,6 +27,8 @@ pub enum RenderError {
     Js(#[from] JsError),
     #[error("layout failed")]
     Layout,
+    #[error("the page cannot be drawn faithfully:\n{0}")]
+    Unfaithful(String),
     #[error(transparent)]
     Comp(#[from] CompError),
 }
@@ -48,13 +50,12 @@ enum Backend {
 
 impl Backend {
     /// The CPU path is the default: the GPU blur pass gives different pixels from run to run (`determinism` shows it), so `VE_BACKEND=gpu` opts in.
-    fn new() -> Backend {
-        if std::env::var("VE_BACKEND").is_ok_and(|v| v == "gpu")
-            && let Ok(g) = GpuCompositor::new()
-        {
-            return Backend::Gpu(Box::new(g));
+    fn new() -> Result<Backend, CompError> {
+        match std::env::var("VE_BACKEND").as_deref() {
+            Ok("gpu") => Ok(Backend::Gpu(Box::new(GpuCompositor::new()?))),
+            Ok("cpu") | Ok("") | Err(_) => Ok(Backend::Cpu(Box::new(CpuCompositor::new()))),
+            Ok(other) => Err(CompError::Render(format!("VE_BACKEND={other} is not gpu or cpu"))),
         }
-        Backend::Cpu(Box::new(CpuCompositor::new()))
     }
 
     fn insert_font(&mut self, id: u64, data: std::sync::Arc<Vec<u8>>) {
@@ -81,6 +82,7 @@ pub struct PageRenderer {
     size: (u32, u32),
     out: Frame,
     pub missing_fonts: Vec<String>,
+    recorded: Vec<String>,
     pub timings: Timings,
 }
 
@@ -93,6 +95,7 @@ impl PageRenderer {
 
     /// `path` names the page for relative urls; it need not exist when the page has none.
     pub fn from_html(html: &str, path: &Path, size: (u32, u32)) -> Result<Self, RenderError> {
+        let _ = ve_dom::diag::take_problems();
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let doc = Document::parse(html);
@@ -106,18 +109,39 @@ impl PageRenderer {
         Ok(PageRenderer {
             js,
             shared,
-            backend: Backend::new(),
+            backend: Backend::new()?,
             registered: HashSet::new(),
             rasters: HashMap::new(),
             size,
             out: Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() },
             missing_fonts,
+            recorded: Vec::new(),
             timings: Timings::default(),
         })
     }
 
     pub fn page_errors(&mut self) -> Vec<String> {
         self.js.errors()
+    }
+
+    /// Everything that makes the frames differ from what the page asks for: `@font-face` sources that did not load,
+    /// uncaught page errors, and css or layout input the engine did not understand. Empty means the render is faithful so far.
+    pub fn problems(&mut self) -> Vec<String> {
+        for p in ve_dom::diag::take_problems() {
+            if !self.recorded.contains(&p) {
+                self.recorded.push(p);
+            }
+        }
+        let mut out: Vec<String> = self.missing_fonts.iter().map(|f| format!("font not loaded: {f}")).collect();
+        out.extend(self.js.errors().into_iter().map(|e| format!("page script error: {e}")));
+        out.extend(self.recorded.iter().cloned());
+        out
+    }
+
+    /// `Err(Unfaithful)` when `problems` is not empty.
+    pub fn check_faithful(&mut self) -> Result<(), RenderError> {
+        let problems = self.problems();
+        if problems.is_empty() { Ok(()) } else { Err(RenderError::Unfaithful(problems.join("\n"))) }
     }
 
     pub fn size(&self) -> (u32, u32) {
@@ -146,7 +170,10 @@ impl PageRenderer {
         {
             eprintln!("list bg {:?} items {}", l.background, l.items.len());
         }
-        made.ok_or(RenderError::Layout)
+        made.ok_or_else(|| match self.check_faithful() {
+            Err(e) => e,
+            Ok(()) => RenderError::Layout,
+        })
     }
 }
 
