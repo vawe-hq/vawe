@@ -48,6 +48,8 @@ struct Overlay {
 impl Overlay {
     fn reset(&mut self, base: &Rc<typed::StyleMap>) {
         if self.base.as_ref().is_some_and(|b| Rc::ptr_eq(b, base)) {
+            self.touched.sort_unstable();
+            self.touched.dedup();
             for n in self.touched.drain(..) {
                 if let (Some(d), Some(s)) = (self.map.get_mut(n), base.get(n)) {
                     d.clone_from(s);
