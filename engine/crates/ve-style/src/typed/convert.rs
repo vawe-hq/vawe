@@ -352,6 +352,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
+        "font-optical-sizing" | "font-feature-settings" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
         _ => return None,
     })
 }
@@ -603,12 +604,13 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::BackgroundAttachment(v) => require_initial("background-attachment", v, "scroll")?,
         P::BackgroundClip(v, _) => require_initial("background-clip", v, "border-box")?,
         P::BackgroundOrigin(v) => require_initial("background-origin", v, "padding-box")?,
-        P::FontStretch(v) => require_initial("font-stretch", std::slice::from_ref(v), "normal")?,
         P::FontVariantCaps(v) => require_initial("font-variant-caps", std::slice::from_ref(v), "normal")?,
         P::AnimationComposition(v) => require_initial("animation-composition", v, "replace")?,
         P::AnimationTimeline(v) => require_initial("animation-timeline", v, "auto")?,
-        P::VerticalAlign(v) => require_initial("vertical-align", std::slice::from_ref(v), "baseline")?,
-        other => return Err(format!("{} is not supported", other.property_id().name())),
+        other => match super::noop::check(other) {
+            Some(r) => r?,
+            None => return Err(format!("{} is not supported", other.property_id().name())),
+        },
     }
     Ok(())
 }

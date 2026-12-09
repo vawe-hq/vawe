@@ -67,10 +67,6 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
     if let Some(p) = no_shadow(name, value) {
         return Ok(Arc::new(vec![Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }]));
     }
-    if let Some(d) = extra(name, value) {
-        let decl = d?;
-        return Ok(Arc::new(vec![Item { longhand: Longhand::from_name(name), action: Action::Set(decl) }]));
-    }
     if is_css_wide(value) {
         let kind = match value.trim().to_ascii_lowercase().as_str() {
             "inherit" => Wide::Inherit,
@@ -83,10 +79,15 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
         for n in names {
             match Longhand::from_name(&n) {
                 Some(l) => items.push(Item { longhand: Some(l), action: Action::Wide(kind, l) }),
+                None if super::noop::NAMES.contains(&n.as_str()) || super::registry::INERT.contains(&n.as_str()) => items.push(Item { longhand: None, action: Action::Set(Decl::Inert) }),
                 None => return Err(format!("{n} is not supported")),
             }
         }
         return Ok(Arc::new(items));
+    }
+    if let Some(d) = extra(name, value) {
+        let decl = d?;
+        return Ok(Arc::new(vec![Item { longhand: Longhand::from_name(name), action: Action::Set(decl) }]));
     }
     let prop = P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))?;
     match prop {
