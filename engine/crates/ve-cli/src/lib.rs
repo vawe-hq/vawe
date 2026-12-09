@@ -1,8 +1,13 @@
 //! `vawe-engine`: renders a vawe page.html to mp4 without a browser.
 
+pub mod blur;
 pub mod check;
 pub mod conformance;
 pub mod exit;
+pub mod fake;
+pub mod meta;
+pub mod metrics;
+pub mod pipeline;
 pub mod render;
 
 use std::path::PathBuf;
@@ -10,6 +15,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 use exit::{CliError, EXIT_HELP, ExitCode};
+use ve_encode::Quality;
 
 #[derive(Parser)]
 #[command(name = "vawe-engine", version, about = "Render a vawe page to mp4 without a browser", after_help = EXIT_HELP)]
@@ -28,10 +34,38 @@ enum Command {
         /// Seconds; default is the page's <meta name="duration">
         #[arg(long)]
         duration: Option<f64>,
+        /// Start second
+        #[arg(long)]
+        from: Option<f64>,
+        /// End second
+        #[arg(long)]
+        to: Option<f64>,
         #[arg(long, default_value = "out.mp4")]
         out: PathBuf,
-        #[arg(long, default_value = "1920x1080")]
-        size: String,
+        /// WIDTHxHEIGHT; default 1920x1080
+        #[arg(long, conflicts_with = "aspect")]
+        size: Option<String>,
+        /// W:H; keeps the long edge of 1920
+        #[arg(long)]
+        aspect: Option<String>,
+        /// Lossless-grade x264 (CRF 16) as vawe's final
+        #[arg(long = "final", conflicts_with = "draft")]
+        final_quality: bool,
+        /// Fast encode (the default)
+        #[arg(long)]
+        draft: bool,
+        /// Most subframes of one frame; 1 turns motion blur off
+        #[arg(long, default_value_t = 1)]
+        blur: u32,
+        /// Worker threads; default from cores and free memory, at most 4
+        #[arg(long)]
+        workers: Option<usize>,
+        /// Encode with h264_videotoolbox
+        #[arg(long)]
+        videotoolbox: bool,
+        /// Use the built-in moving rect instead of the page
+        #[arg(long, hide = true)]
+        fake: bool,
     },
     /// Render one frame to a png
     Still {
@@ -48,9 +82,14 @@ enum Command {
     /// List the pages of a directory with their check result
     Conformance {
         dir: PathBuf,
-        /// Exit 3 when any page uses an unsupported feature
+        /// Exit 3 when any page uses an unsupported feature or a frame is below --min-ssim
         #[arg(long)]
         strict: bool,
+        /// Folder of Chrome reference pngs named <page path with / as __>@<seconds>.png (scripts/chrome-refs.sh makes them)
+        #[arg(long)]
+        chrome_ref: Option<PathBuf>,
+        #[arg(long, default_value_t = 0.98)]
+        min_ssim: f64,
     },
     /// Print ms per frame
     Bench {
@@ -64,16 +103,26 @@ enum Command {
 
 fn dispatch(cli: Cli) -> Result<(), CliError> {
     match cli.command {
-        Command::Render { page, fps, duration, out, size } => {
+        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, blur, workers, videotoolbox, fake } => {
             if fps.is_nan() || fps <= 0.0 {
                 return Err(CliError::new(ExitCode::Usage, "--fps must be above 0", "use for example --fps 60"));
             }
-            let opts = render::RenderOpts { fps, duration, size: render::parse_size(&size)? };
+            if blur == 0 || workers == Some(0) {
+                return Err(CliError::new(ExitCode::Usage, "--blur and --workers must be at least 1", "use --blur 1 for no motion blur"));
+            }
+            let default_size = render::parse_size("1920x1080")?;
+            let size = match (size, aspect) {
+                (Some(s), _) => render::parse_size(&s)?,
+                (None, Some(a)) => render::size_for_aspect(&a, default_size)?,
+                (None, None) => default_size,
+            };
+            let quality = if final_quality { Quality::Final } else { Quality::Draft };
+            let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake };
             render::run_render(&page, &opts, &out)
         }
         Command::Still { page, t, out, size } => render::run_still(&page, t, render::parse_size(&size)?, &out),
         Command::Check { page } => check::run_check(&page),
-        Command::Conformance { dir, strict } => conformance::run_conformance(&dir, strict),
+        Command::Conformance { dir, strict, chrome_ref, min_ssim } => conformance::run_conformance(&dir, strict, chrome_ref.as_deref(), min_ssim),
         Command::Bench { page, frames, size } => render::run_bench(&page, frames, render::parse_size(&size)?),
     }
 }
