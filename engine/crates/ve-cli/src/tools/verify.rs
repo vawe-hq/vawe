@@ -326,8 +326,9 @@ mod tests {
 
     fn setup(name: &str) -> (PathBuf, PathBuf) {
         let dir = std::env::temp_dir().join(format!("ve-verify-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let page = dir.join("page.html");
+        let film = dir.join("film");
+        std::fs::create_dir_all(&film).unwrap();
+        let page = film.join("page.html");
         std::fs::write(&page, PAGE).unwrap();
         (dir, page)
     }
@@ -405,16 +406,17 @@ mod tests {
 
     #[test]
     fn discover_takes_page_html_of_a_film_and_every_html_otherwise() {
-        let (dir, _page) = setup("walk");
+        let (root, page) = setup("walk");
+        let dir = page.parent().unwrap().to_path_buf();
         std::fs::write(dir.join("frames.html"), "x").unwrap();
-        let loose = dir.join("loose");
+        let loose = root.join("loose");
         std::fs::create_dir_all(&loose).unwrap();
         std::fs::write(loose.join("a.html"), "x").unwrap();
         std::fs::write(loose.join("b.html"), "x").unwrap();
         assert_eq!(discover(&[dir.clone()]).unwrap(), vec![dir.join("page.html")]);
         assert_eq!(discover(&[loose.clone()]).unwrap().len(), 2);
         assert!(discover(&[dir.join("nope")]).is_err());
-        std::fs::remove_dir_all(&dir).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
