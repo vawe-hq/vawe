@@ -1,0 +1,246 @@
+//! The registry: one table of every supported longhand. It generates `Longhand`, the `ComputedStyle` fields and getters, the
+//! initial values, the inherited flags and the copy used by `inherit`, `initial` and `unset`.
+//! A property that is not in this table is `Unsupported`; there is no second list.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use super::types::*;
+use super::unsupported::Unsupported;
+use crate::{LengthCtx, Rgba};
+use lightningcss::properties::masking::ClipPath as CssClipPath;
+use lightningcss::values::easing::EasingFunction;
+use lightningcss::values::image::Image;
+
+/// The crate that reads a longhand. A longhand with no reader would be accepted and then ignored, so every row names one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Consumer {
+    Layout,
+    Text,
+    Paint,
+    Comp,
+    Anim,
+    Images,
+}
+
+macro_rules! getter {
+    (copy, $f:ident, $t:ty) => {
+        pub fn $f(&self) -> $t {
+            self.$f
+        }
+    };
+    (ref, $f:ident, $t:ty) => {
+        pub fn $f(&self) -> &$t {
+            &self.$f
+        }
+    };
+}
+
+macro_rules! registry {
+    ($($var:ident, $css:literal, $f:ident, $t:ty, $init:expr, $acc:ident, $inh:literal, $consumer:ident;)*) => {
+        /// A longhand property. Shorthands have no variant: the cascade expands them before anything is stored.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+        pub enum Longhand { $($var),* }
+
+        impl Longhand {
+            pub const ALL: &'static [Longhand] = &[$(Longhand::$var),*];
+
+            pub fn name(self) -> &'static str {
+                match self { $(Longhand::$var => $css),* }
+            }
+
+            pub fn from_name(name: &str) -> Option<Longhand> {
+                match name { $($css => Some(Longhand::$var),)* _ => None }
+            }
+
+            /// The name of the `ComputedStyle` getter for this longhand.
+            pub fn field(self) -> &'static str {
+                match self { $(Longhand::$var => stringify!($f)),* }
+            }
+
+            pub fn inherited(self) -> bool {
+                match self { $(Longhand::$var => $inh),* }
+            }
+
+            pub fn consumer(self) -> Consumer {
+                match self { $(Longhand::$var => Consumer::$consumer),* }
+            }
+        }
+
+        /// The computed style of one element: one typed field per registry row. Fields are readable through the getters only.
+        #[derive(Clone, Debug)]
+        pub struct ComputedStyle {
+            $(pub(crate) $f: $t,)*
+            pub(crate) custom: Arc<BTreeMap<String, String>>,
+            pub(crate) unsupported: Vec<Unsupported>,
+            pub(crate) ctx: LengthCtx,
+        }
+
+        impl Default for ComputedStyle {
+            fn default() -> Self {
+                ComputedStyle {
+                    $($f: $init,)*
+                    custom: Arc::default(),
+                    unsupported: Vec::new(),
+                    ctx: LengthCtx::default(),
+                }
+            }
+        }
+
+        impl ComputedStyle {
+            $(getter!($acc, $f, $t);)*
+
+            /// Takes every inherited longhand from `parent`.
+            pub(crate) fn inherit_from(&mut self, parent: &ComputedStyle) {
+                $(if $inh { self.$f = parent.$f.clone(); })*
+            }
+
+            /// Copies one longhand from `from` (`inherit` copies from the parent, `initial` from a default style).
+            pub(crate) fn copy_longhand(&mut self, from: &ComputedStyle, l: Longhand) {
+                match l { $(Longhand::$var => self.$f = from.$f.clone()),* }
+            }
+        }
+    };
+}
+
+registry! {
+    Display, "display", display, Display, Display::Inline, copy, false, Layout;
+    Position, "position", position, Position, Position::Static, copy, false, Layout;
+    BoxSizing, "box-sizing", box_sizing, BoxSizing, BoxSizing::ContentBox, copy, false, Layout;
+    OverflowX, "overflow-x", overflow_x, Overflow, Overflow::Visible, copy, false, Layout;
+    OverflowY, "overflow-y", overflow_y, Overflow, Overflow::Visible, copy, false, Layout;
+    Top, "top", top, LengthPercentageAuto, LengthPercentageAuto::Auto, copy, false, Layout;
+    Right, "right", right, LengthPercentageAuto, LengthPercentageAuto::Auto, copy, false, Layout;
+    Bottom, "bottom", bottom, LengthPercentageAuto, LengthPercentageAuto::Auto, copy, false, Layout;
+    Left, "left", left, LengthPercentageAuto, LengthPercentageAuto::Auto, copy, false, Layout;
+    Width, "width", width, Size, Size::Auto, copy, false, Layout;
+    Height, "height", height, Size, Size::Auto, copy, false, Layout;
+    MinWidth, "min-width", min_width, Size, Size::Auto, copy, false, Layout;
+    MinHeight, "min-height", min_height, Size, Size::Auto, copy, false, Layout;
+    MaxWidth, "max-width", max_width, Size, Size::None, copy, false, Layout;
+    MaxHeight, "max-height", max_height, Size, Size::None, copy, false, Layout;
+    MarginTop, "margin-top", margin_top, LengthPercentageAuto, LengthPercentageAuto::ZERO, copy, false, Layout;
+    MarginRight, "margin-right", margin_right, LengthPercentageAuto, LengthPercentageAuto::ZERO, copy, false, Layout;
+    MarginBottom, "margin-bottom", margin_bottom, LengthPercentageAuto, LengthPercentageAuto::ZERO, copy, false, Layout;
+    MarginLeft, "margin-left", margin_left, LengthPercentageAuto, LengthPercentageAuto::ZERO, copy, false, Layout;
+    PaddingTop, "padding-top", padding_top, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
+    PaddingRight, "padding-right", padding_right, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
+    PaddingBottom, "padding-bottom", padding_bottom, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
+    PaddingLeft, "padding-left", padding_left, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
+    BorderTopWidth, "border-top-width", border_top_width, f32, 0.0, copy, false, Layout;
+    BorderRightWidth, "border-right-width", border_right_width, f32, 0.0, copy, false, Layout;
+    BorderBottomWidth, "border-bottom-width", border_bottom_width, f32, 0.0, copy, false, Layout;
+    BorderLeftWidth, "border-left-width", border_left_width, f32, 0.0, copy, false, Layout;
+    BorderTopStyle, "border-top-style", border_top_style, BorderStyle, BorderStyle::None, copy, false, Paint;
+    BorderRightStyle, "border-right-style", border_right_style, BorderStyle, BorderStyle::None, copy, false, Paint;
+    BorderBottomStyle, "border-bottom-style", border_bottom_style, BorderStyle, BorderStyle::None, copy, false, Paint;
+    BorderLeftStyle, "border-left-style", border_left_style, BorderStyle, BorderStyle::None, copy, false, Paint;
+    BorderTopColor, "border-top-color", border_top_color, ColorValue, ColorValue::Current, copy, false, Paint;
+    BorderRightColor, "border-right-color", border_right_color, ColorValue, ColorValue::Current, copy, false, Paint;
+    BorderBottomColor, "border-bottom-color", border_bottom_color, ColorValue, ColorValue::Current, copy, false, Paint;
+    BorderLeftColor, "border-left-color", border_left_color, ColorValue, ColorValue::Current, copy, false, Paint;
+    BorderTopLeftRadius, "border-top-left-radius", border_top_left_radius, CornerRadius, CornerRadius::default(), copy, false, Paint;
+    BorderTopRightRadius, "border-top-right-radius", border_top_right_radius, CornerRadius, CornerRadius::default(), copy, false, Paint;
+    BorderBottomRightRadius, "border-bottom-right-radius", border_bottom_right_radius, CornerRadius, CornerRadius::default(), copy, false, Paint;
+    BorderBottomLeftRadius, "border-bottom-left-radius", border_bottom_left_radius, CornerRadius, CornerRadius::default(), copy, false, Paint;
+    RowGap, "row-gap", row_gap, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
+    ColumnGap, "column-gap", column_gap, LengthPercentage, LengthPercentage::ZERO, copy, false, Layout;
+    FlexDirection, "flex-direction", flex_direction, FlexDirection, FlexDirection::Row, copy, false, Layout;
+    FlexWrap, "flex-wrap", flex_wrap, FlexWrap, FlexWrap::NoWrap, copy, false, Layout;
+    FlexGrow, "flex-grow", flex_grow, f32, 0.0, copy, false, Layout;
+    FlexShrink, "flex-shrink", flex_shrink, f32, 1.0, copy, false, Layout;
+    FlexBasis, "flex-basis", flex_basis, Size, Size::Auto, copy, false, Layout;
+    Order, "order", order, i32, 0, copy, false, Layout;
+    AlignItems, "align-items", align_items, Align, Align::Normal, copy, false, Layout;
+    AlignSelf, "align-self", align_self, Align, Align::Auto, copy, false, Layout;
+    AlignContent, "align-content", align_content, Align, Align::Normal, copy, false, Layout;
+    JustifyItems, "justify-items", justify_items, Align, Align::Normal, copy, false, Layout;
+    JustifySelf, "justify-self", justify_self, Align, Align::Auto, copy, false, Layout;
+    JustifyContent, "justify-content", justify_content, Align, Align::Normal, copy, false, Layout;
+    AspectRatio, "aspect-ratio", aspect_ratio, Option<f32>, None, copy, false, Layout;
+    GridTemplateColumns, "grid-template-columns", grid_template_columns, String, String::new(), ref, false, Layout;
+    GridTemplateRows, "grid-template-rows", grid_template_rows, String, String::new(), ref, false, Layout;
+    GridAutoColumns, "grid-auto-columns", grid_auto_columns, String, String::new(), ref, false, Layout;
+    GridAutoRows, "grid-auto-rows", grid_auto_rows, String, String::new(), ref, false, Layout;
+    GridAutoFlow, "grid-auto-flow", grid_auto_flow, GridAutoFlow, GridAutoFlow::Row, copy, false, Layout;
+    GridRowStart, "grid-row-start", grid_row_start, String, String::new(), ref, false, Layout;
+    GridRowEnd, "grid-row-end", grid_row_end, String, String::new(), ref, false, Layout;
+    GridColumnStart, "grid-column-start", grid_column_start, String, String::new(), ref, false, Layout;
+    GridColumnEnd, "grid-column-end", grid_column_end, String, String::new(), ref, false, Layout;
+    FontFamily, "font-family", font_family, Vec<String>, vec!["sans-serif".to_string()], ref, true, Text;
+    FontSize, "font-size", font_size, f32, 16.0, copy, true, Text;
+    FontWeight, "font-weight", font_weight, f32, 400.0, copy, true, Text;
+    FontStyle, "font-style", font_style, FontStyle, FontStyle::Normal, copy, true, Text;
+    LetterSpacing, "letter-spacing", letter_spacing, f32, 0.0, copy, true, Text;
+    LineHeight, "line-height", line_height, LineHeight, LineHeight::Normal, copy, true, Text;
+    WhiteSpace, "white-space", white_space, WhiteSpace, WhiteSpace::Normal, copy, true, Text;
+    TextAlign, "text-align", text_align, TextAlign, TextAlign::Start, copy, true, Text;
+    TextTransform, "text-transform", text_transform, TextTransform, TextTransform::None, copy, true, Text;
+    WordBreak, "word-break", word_break, WordBreak, WordBreak::Normal, copy, true, Text;
+    OverflowWrap, "overflow-wrap", overflow_wrap, OverflowWrap, OverflowWrap::Normal, copy, true, Text;
+    FontVariantNumeric, "font-variant-numeric", font_variant_numeric, NumericFeatures, NumericFeatures::default(), copy, true, Text;
+    Color, "color", color, Rgba, Rgba::BLACK, copy, true, Paint;
+    Opacity, "opacity", opacity, f32, 1.0, copy, false, Paint;
+    Transform, "transform", transform, Vec<TransformOp>, Vec::new(), ref, false, Paint;
+    Translate, "translate", translate, Option<(LengthPercentage, LengthPercentage)>, None, copy, false, Paint;
+    Rotate, "rotate", rotate, f32, 0.0, copy, false, Paint;
+    Scale, "scale", scale, (f32, f32), (1.0, 1.0), copy, false, Paint;
+    TransformOrigin, "transform-origin", transform_origin, Origin, Origin { x: LengthPercentage::percent(50.0), y: LengthPercentage::percent(50.0) }, copy, false, Paint;
+    Filter, "filter", filter, Vec<FilterOp>, Vec::new(), ref, false, Paint;
+    BoxShadow, "box-shadow", box_shadow, Vec<Shadow>, Vec::new(), ref, false, Paint;
+    ClipPath, "clip-path", clip_path, Option<CssClipPath<'static>>, None, ref, false, Paint;
+    MixBlendMode, "mix-blend-mode", mix_blend_mode, BlendMode, BlendMode::Normal, copy, false, Paint;
+    Isolation, "isolation", isolation, Isolation, Isolation::Auto, copy, false, Paint;
+    ZIndex, "z-index", z_index, Option<i32>, None, copy, false, Paint;
+    Visibility, "visibility", visibility, Visibility, Visibility::Visible, copy, true, Paint;
+    BackgroundColor, "background-color", background_color, ColorValue, ColorValue::Rgba(Rgba::TRANSPARENT), copy, false, Paint;
+    BackgroundImage, "background-image", background_image, Vec<Image<'static>>, Vec::new(), ref, false, Paint;
+    Fill, "fill", fill, Paint, Paint::Color(ColorValue::Rgba(Rgba::BLACK)), ref, true, Paint;
+    Stroke, "stroke", stroke, Paint, Paint::None, ref, true, Paint;
+    StrokeWidth, "stroke-width", stroke_width, f32, 1.0, copy, true, Paint;
+    StrokeLinecap, "stroke-linecap", stroke_linecap, StrokeLinecap, StrokeLinecap::Butt, copy, true, Paint;
+    StrokeLinejoin, "stroke-linejoin", stroke_linejoin, StrokeLinejoin, StrokeLinejoin::Miter, copy, true, Paint;
+    ObjectFit, "object-fit", object_fit, ObjectFit, ObjectFit::Fill, copy, false, Images;
+    AnimationName, "animation-name", animation_name, Vec<String>, Vec::new(), ref, false, Anim;
+    AnimationDuration, "animation-duration", animation_duration, Vec<f32>, vec![0.0], ref, false, Anim;
+    AnimationDelay, "animation-delay", animation_delay, Vec<f32>, vec![0.0], ref, false, Anim;
+    AnimationTimingFunction, "animation-timing-function", animation_timing_function, Vec<EasingFunction>, vec![EasingFunction::Ease], ref, false, Anim;
+    AnimationIterationCount, "animation-iteration-count", animation_iteration_count, Vec<f32>, vec![1.0], ref, false, Anim;
+    AnimationDirection, "animation-direction", animation_direction, Vec<AnimationDirection>, vec![AnimationDirection::Normal], ref, false, Anim;
+    AnimationFillMode, "animation-fill-mode", animation_fill_mode, Vec<AnimationFillMode>, vec![AnimationFillMode::None], ref, false, Anim;
+    AnimationPlayState, "animation-play-state", animation_play_state, Vec<AnimationPlayState>, vec![AnimationPlayState::Running], ref, false, Anim;
+}
+
+/// Properties the engine accepts and has no effect to draw: they change nothing in a still frame. Anything else that is not in
+/// the registry is `Unsupported`.
+pub const INERT: &[&str] = &["cursor", "pointer-events", "user-select", "-webkit-user-select", "will-change", "contain", "text-rendering", "-webkit-font-smoothing", "-moz-osx-font-smoothing", "font-synthesis", "scroll-behavior", "-webkit-tap-highlight-color"];
+
+impl ComputedStyle {
+    /// A `ColorValue` as sRGB: `currentcolor` takes this element's `color`.
+    pub fn resolve_color(&self, c: ColorValue) -> Rgba {
+        match c {
+            ColorValue::Current => self.color,
+            ColorValue::Rgba(rgba) => rgba,
+        }
+    }
+
+    /// The length context (font size, root font size, viewport) that was in force when this style was computed. Use it with
+    /// `typed::resolve_lp` on a lightningcss length inside `background_image` or `clip_path`.
+    pub fn length_ctx(&self) -> LengthCtx {
+        self.ctx
+    }
+
+    /// Custom property (`--x`) value, resolved.
+    pub fn custom(&self, name: &str) -> Option<&str> {
+        self.custom.get(name).map(String::as_str)
+    }
+
+    pub fn custom_map(&self) -> Arc<BTreeMap<String, String>> {
+        self.custom.clone()
+    }
+
+    /// Declarations on this element that the engine does not support. A render with any of these is wrong.
+    pub fn unsupported(&self) -> &[Unsupported] {
+        &self.unsupported
+    }
+}

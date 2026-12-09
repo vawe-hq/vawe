@@ -1,0 +1,146 @@
+use std::path::Path;
+
+use ve_dom::Document;
+
+use super::*;
+use crate::{Rgba, collect_style_sources};
+
+fn resolve(html: &str) -> (Document, StyleMap) {
+    let doc = Document::parse(html);
+    let map = StyleEngine::new(collect_style_sources(&doc, Path::new("."))).resolve(&doc);
+    (doc, map)
+}
+
+fn of<'a>(doc: &Document, map: &'a StyleMap, id: &str) -> &'a ComputedStyle {
+    map.get(doc.get_element_by_id(id).unwrap()).unwrap()
+}
+
+#[test]
+fn border_shorthand_reaches_every_side() {
+    let (doc, map) = resolve("<style>#a{border:2px solid #ff0000}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert_eq!([s.border_top_width(), s.border_right_width(), s.border_bottom_width(), s.border_left_width()], [2.0; 4]);
+    assert_eq!(s.border_left_style(), BorderStyle::Solid);
+    assert_eq!(s.resolve_color(s.border_bottom_color()), Rgba::new(255, 0, 0, 255));
+    assert!(s.unsupported().is_empty());
+}
+
+#[test]
+fn border_width_without_a_style_is_zero() {
+    let (doc, map) = resolve("<style>#a{border-width:4px}</style><body><div id=a>");
+    assert_eq!(of(&doc, &map, "a").border_top_width(), 0.0);
+}
+
+#[test]
+fn border_colour_defaults_to_currentcolor() {
+    let (doc, map) = resolve("<style>#a{color:#00ff00;border:1px solid}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert_eq!(s.resolve_color(s.border_top_color()), Rgba::new(0, 255, 0, 255));
+}
+
+#[test]
+fn radius_and_overflow_shorthands() {
+    let (doc, map) = resolve("<style>#a{border-radius:4px 8px;overflow:hidden auto}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert_eq!(s.border_top_left_radius().x, LengthPercentage::px(4.0));
+    assert_eq!(s.border_top_right_radius().x, LengthPercentage::px(8.0));
+    assert_eq!(s.border_bottom_right_radius().x, LengthPercentage::px(4.0));
+    assert_eq!((s.overflow_x(), s.overflow_y()), (Overflow::Hidden, Overflow::Auto));
+}
+
+#[test]
+fn calc_keeps_the_pixel_and_the_percent_part() {
+    let (doc, map) = resolve("<style>#a{font-size:10px;width:calc(50% - 2em);padding-left:calc(10px + 5%)}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert_eq!(s.width(), Size::Lp(LengthPercentage { px: -20.0, percent: 50.0 }));
+    assert_eq!(s.padding_left(), LengthPercentage { px: 10.0, percent: 5.0 });
+    assert_eq!(s.padding_left().resolve(200.0), 20.0);
+}
+
+#[test]
+fn margin_shorthand_forms() {
+    let (doc, map) = resolve("<style>#a{margin:1px 2px 3px}#b{margin:0 auto}</style><body><div id=a><div id=b>");
+    let a = of(&doc, &map, "a");
+    assert_eq!(a.margin_left(), LengthPercentageAuto::Lp(LengthPercentage::px(2.0)));
+    assert_eq!(a.margin_bottom(), LengthPercentageAuto::Lp(LengthPercentage::px(3.0)));
+    assert_eq!(of(&doc, &map, "b").margin_right(), LengthPercentageAuto::Auto);
+}
+
+#[test]
+fn font_shorthand_expands() {
+    let (doc, map) = resolve("<style>#a{font:italic 700 20px/1.5 \"Hanken Grotesk\", sans-serif}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert_eq!((s.font_style(), s.font_weight(), s.font_size()), (FontStyle::Italic, 700.0, 20.0));
+    assert_eq!(s.line_height(), LineHeight::Number(1.5));
+    assert_eq!(s.font_family(), &["Hanken Grotesk".to_string(), "sans-serif".to_string()]);
+    assert!(s.unsupported().is_empty());
+}
+
+#[test]
+fn inherit_initial_and_unset() {
+    let (doc, map) = resolve("<style>body{color:#112233;font-size:20px}#a{color:inherit;width:inherit}#b{color:initial}</style><body><div id=wrap style='width:50px'><div id=a></div></div><div id=b>");
+    assert_eq!(of(&doc, &map, "a").color(), Rgba::new(17, 34, 51, 255));
+    assert_eq!(of(&doc, &map, "a").width(), Size::Lp(LengthPercentage::px(50.0)));
+    assert_eq!(of(&doc, &map, "b").color(), Rgba::BLACK);
+}
+
+#[test]
+fn custom_properties_and_vh_units() {
+    let (doc, map) = resolve("<html style='--k: 12px'><style>#a{width:calc(var(--k) * 2);height:10vh}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert_eq!(s.width(), Size::Lp(LengthPercentage::px(24.0)));
+    assert_eq!(s.height(), Size::Lp(LengthPercentage::px(108.0)));
+}
+
+#[test]
+fn transform_properties_are_typed() {
+    let (doc, map) = resolve("<style>#a{font-size:10px;transform:translate(-50%, 1em) rotate(90deg) scale(2);translate:5px 6px;rotate:10deg}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert_eq!(s.transform()[0], TransformOp::Translate { x: LengthPercentage::percent(-50.0), y: LengthPercentage::px(10.0) });
+    assert_eq!(s.transform()[2], TransformOp::Scale { x: 2.0, y: 2.0 });
+    assert_eq!(s.translate(), Some((LengthPercentage::px(5.0), LengthPercentage::px(6.0))));
+    assert!((s.rotate() - 10f32.to_radians()).abs() < 1e-6);
+}
+
+#[test]
+fn unsupported_declarations_are_recorded_with_the_element() {
+    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:brightness(2);transform:rotateX(3deg);vertical-align:middle;display:flex}</style><body><div id=a class=k>");
+    let s = of(&doc, &map, "a");
+    assert_eq!(s.display(), Display::Flex);
+    let props: Vec<&str> = s.unsupported().iter().map(|u| u.property.as_str()).collect();
+    assert_eq!(props, vec!["zoom", "width", "filter", "transform", "vertical-align"]);
+    assert!(s.unsupported().iter().all(|u| u.element == "div#a.k" && !u.reason.is_empty()));
+    let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    let sheet: Vec<&str> = engine.unsupported().iter().map(|u| u.property.as_str()).collect();
+    assert!(sheet.contains(&"zoom") && sheet.contains(&"width"), "{sheet:?}");
+    assert!(engine.unsupported().iter().all(|u| u.element == "#a" || u.element == "<stylesheet>"), "{:?}", engine.unsupported());
+}
+
+#[test]
+fn unsupported_inline_style_and_var_declarations_are_recorded() {
+    let (doc, map) = resolve("<style>#a{--w: bogus; width:var(--w)}</style><body><div id=a style='mask-image:none'>");
+    let props: Vec<String> = of(&doc, &map, "a").unsupported().iter().map(|u| u.property.clone()).collect();
+    assert_eq!(props, vec!["width".to_string(), "mask-image".to_string()]);
+}
+
+#[test]
+fn inert_and_extra_keywords_are_accepted() {
+    let (doc, map) = resolve("<style>#a{cursor:pointer;pointer-events:none;isolation:isolate;object-fit:cover;font-variant-numeric:tabular-nums lining-nums}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert!(s.unsupported().is_empty(), "{:?}", s.unsupported());
+    assert_eq!((s.isolation(), s.object_fit()), (Isolation::Isolate, ObjectFit::Cover));
+    assert!(s.font_variant_numeric().tabular && s.font_variant_numeric().lining);
+}
+
+#[test]
+fn registry_names_are_unique_longhands() {
+    use lightningcss::properties::PropertyId;
+    let mut seen = std::collections::BTreeSet::new();
+    for l in Longhand::ALL {
+        assert!(seen.insert(l.name()), "duplicate {}", l.name());
+        assert_eq!(Longhand::from_name(l.name()), Some(*l));
+        if !matches!(l, Longhand::Isolation | Longhand::ObjectFit | Longhand::FontVariantNumeric) {
+            assert!(PropertyId::from(l.name()).longhands().is_none(), "{} is a shorthand", l.name());
+        }
+    }
+}

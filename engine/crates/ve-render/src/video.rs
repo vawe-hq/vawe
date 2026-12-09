@@ -83,7 +83,7 @@ impl Videos {
         for n in nodes {
             let Some(src) = video_src(&s.document, n) else { continue };
             let Ok(info) = s.video_info(&src) else { continue };
-            let path = s.video_path(&src);
+            let Ok(path) = s.video_path(&src) else { continue };
             let t = s.video_times.get(&n.0).copied().unwrap_or(0.0);
             match self.frame(n, &path, &info, t) {
                 Ok(image) => {

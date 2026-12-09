@@ -590,7 +590,7 @@ fn op_ve_font_faces(state: &mut OpState) -> String {
 #[op2(fast)]
 fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weight: String, #[string] style: String, #[string] src: String) -> Result<(), JsErrorBox> {
     let s = ps(state);
-    let path = if src.is_empty() { String::new() } else { resolve_path(&s.env.base_dir, &s.env.root_dir, &src).display().to_string() };
+    let path = if src.is_empty() { String::new() } else { resolve_path(&s.env.base_dir, &s.env.root_dir, &src)?.display().to_string() };
     let face = FontFaceDecl { family, weight, style, path };
     s.host.load_font(&face).map_err(JsErrorBox::generic)?;
     if !s.loaded_fonts.contains(&face) {
@@ -599,37 +599,29 @@ fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weig
     Ok(())
 }
 
-pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -> PathBuf {
-    let u = url.split(['?', '#']).next().unwrap_or(url);
-    let u = u.strip_prefix("file://").unwrap_or(u);
-    if u.starts_with('/') && !std::path::Path::new(u).starts_with(root) && !std::path::Path::new(u).starts_with(base) {
-        root.join(u.trim_start_matches('/'))
-    } else if u.starts_with('/') {
-        PathBuf::from(u)
-    } else {
-        base.join(u)
-    }
+pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -> Result<PathBuf, JsErrorBox> {
+    ve_dom::contain::resolve_contained(root, base, url).map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
 }
 
 #[op2]
 #[buffer]
 fn op_ve_read_file(state: &mut OpState, #[string] url: String) -> Result<Vec<u8>, JsErrorBox> {
     let s = ps(state);
-    let path = resolve_path(&s.env.base_dir, &s.env.root_dir, &url);
-    std::fs::read(&path).map_err(|e| JsErrorBox::generic(format!("NetworkError: {}: {e}", path.display())))
+    let path = resolve_path(&s.env.base_dir, &s.env.root_dir, &url)?;
+    std::fs::read(path).map_err(|_| JsErrorBox::generic("NetworkError: cannot read file"))
 }
 
 #[op2(fast)]
 fn op_ve_file_exists(state: &mut OpState, #[string] url: String) -> bool {
     let s = ps(state);
-    resolve_path(&s.env.base_dir, &s.env.root_dir, &url).is_file()
+    resolve_path(&s.env.base_dir, &s.env.root_dir, &url).is_ok_and(|p| p.is_file())
 }
 
 #[op2]
 #[serde]
 fn op_ve_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
     let s = ps(state);
-    let path = resolve_path(&s.env.base_dir, &s.env.root_dir, &url);
+    let Ok(path) = resolve_path(&s.env.base_dir, &s.env.root_dir, &url) else { return vec![] };
     let Ok(mut file) = std::fs::File::open(path) else { return vec![] };
     let mut head = vec![0u8; 65536];
     let n = std::io::Read::read(&mut file, &mut head).unwrap_or(0);
@@ -660,7 +652,7 @@ fn op_ve_video_seek(state: &mut OpState, id: u32, t: f64) {
 fn op_ve_page_info(state: &mut OpState) -> String {
     {
     let e = &ps(state).env;
-    json!({"url": e.page_url, "width": e.width, "height": e.height, "baseDir": e.base_dir.display().to_string()})
+    json!({"url": e.page_url, "search": e.search, "width": e.width, "height": e.height, "baseDir": e.base_dir.display().to_string()})
 }.to_string()
 }
 
@@ -712,7 +704,7 @@ impl ve_canvas::Env for CanvasEnv<'_> {
                 if let Some(hit) = self.images.get(url) {
                     return hit.clone();
                 }
-                let bytes = ve_canvas::data_url_bytes(url).or_else(|| std::fs::read(resolve_path(self.base_dir, self.root_dir, url)).ok());
+                let bytes = ve_canvas::data_url_bytes(url).or_else(|| resolve_path(self.base_dir, self.root_dir, url).ok().and_then(|p| std::fs::read(p).ok()));
                 let decoded = bytes.and_then(|b| ve_canvas::decode_image(&b)).map(std::sync::Arc::new);
                 self.images.insert(url.clone(), decoded.clone());
                 decoded

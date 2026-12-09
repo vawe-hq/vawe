@@ -2,6 +2,7 @@
 //! Every mutation bumps `Document::version()` so downstream caches (style, layout) know to rebuild.
 
 pub mod api;
+pub mod contain;
 pub mod diag;
 
 use html5ever::tendril::TendrilSink;
@@ -166,6 +167,7 @@ impl Document {
     pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) {
         let NodeKind::Element(e) = &mut self.nodes[id.index()].kind else { return };
         match e.attrs.iter_mut().find(|a| a.name == name) {
+            Some(a) if a.value == value => return,
             Some(a) => a.value = value.to_string(),
             None => e.attrs.push(Attribute { name: name.to_string(), value: value.to_string() }),
         }

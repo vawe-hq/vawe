@@ -32,7 +32,7 @@ pub fn collect_style_sources(doc: &Document, base_dir: &Path) -> StyleSources {
                 if href.contains("://") {
                     continue;
                 }
-                if let Ok(text) = std::fs::read_to_string(base_dir.join(href.split(['?', '#']).next().unwrap_or(href))) {
+                if let Ok(text) = ve_dom::contain::resolve_contained(base_dir, base_dir, href).map_err(|_| ()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ())) {
                     sheets.push(text);
                 }
             }
@@ -95,7 +95,7 @@ pub fn scan_inline_style_names(css: &str) -> Vec<String> {
     out
 }
 
-const UA_CSS: &str = "
+pub(crate) const UA_CSS: &str = "
 html, body, div, section, article, aside, header, footer, nav, main, p, h1, h2, h3, h4, h5, h6, ul, ol, li, dl, dt, dd,
 pre, blockquote, figure, figcaption, form, fieldset, hr, address, details, summary, table { display: block }
 head, script, style, meta, link, title, template, noscript, base, area, datalist, audio, source, track { display: none }
@@ -119,15 +119,15 @@ small { font-size: smaller }
 ";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Origin {
+pub(crate) enum Origin {
     UserAgent,
     Author,
 }
 
 #[derive(Clone)]
-struct RankedRule {
-    origin: Origin,
-    rule: Rule,
+pub(crate) struct RankedRule {
+    pub(crate) origin: Origin,
+    pub(crate) rule: Rule,
 }
 
 /// Cascade: UA rules, then the page's sheets, then `style=""`. Sheets are parsed once in `new`.
@@ -152,12 +152,12 @@ impl std::fmt::Debug for StyleEngine {
     }
 }
 
-struct Candidate<'a> {
-    key: (u8, u32, u32, u32),
-    decl: &'a RawDecl,
+pub(crate) struct Candidate<'a> {
+    pub(crate) key: (u8, u32, u32, u32),
+    pub(crate) decl: &'a RawDecl,
 }
 
-fn rank(origin: Origin, important: bool) -> u8 {
+pub(crate) fn rank(origin: Origin, important: bool) -> u8 {
     match (origin, important) {
         (Origin::UserAgent, false) => 1,
         (Origin::Author, false) => 2,
@@ -166,7 +166,7 @@ fn rank(origin: Origin, important: bool) -> u8 {
     }
 }
 
-const PRESENTATION: [&str; 5] = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"];
+pub(crate) const PRESENTATION: [&str; 5] = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"];
 
 impl StyleEngine {
     pub fn new(sources: StyleSources) -> Self {
@@ -280,7 +280,7 @@ impl StyleEngine {
         cands.sort_by_key(|c| c.key);
 
         let mut style = ComputedStyle::default();
-        let custom = resolve_custom(parent, &cands);
+        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands);
         let len_base = LengthCtx { font_size: 16.0, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 };
 
         let mut decided: BTreeMap<Property, String> = BTreeMap::new();
@@ -361,16 +361,18 @@ fn zero_hidden_borders(style: &mut ComputedStyle) {
         let visible = matches!(style.get(s), Some(Value::Keyword(k)) if k != "none" && k != "hidden");
         if !visible {
             style.set(w, Value::Length(Length::Px(0.0)));
+        } else if style.get(w).is_none() {
+            style.set(w, Value::Length(Length::Px(3.0)));
         }
     }
 }
 
-fn resolve_custom(parent: Option<&ComputedStyle>, cands: &[Candidate]) -> Arc<BTreeMap<String, String>> {
+pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, cands: &[Candidate]) -> Arc<BTreeMap<String, String>> {
     let own: Vec<&RawDecl> = cands.iter().map(|c| c.decl).filter(|d| d.name.starts_with("--")).collect();
     if own.is_empty() {
-        return parent.map(ComputedStyle::custom_map).unwrap_or_default();
+        return parent.cloned().unwrap_or_default();
     }
-    let mut merged: BTreeMap<String, String> = parent.map(|p| (*p.custom_map()).clone()).unwrap_or_default();
+    let mut merged: BTreeMap<String, String> = parent.map(|p| (**p).clone()).unwrap_or_default();
     let mut names: Vec<String> = Vec::new();
     for d in own {
         merged.insert(d.name.clone(), d.value.trim().to_string());

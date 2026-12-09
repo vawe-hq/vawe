@@ -1,7 +1,9 @@
 //! LayoutTree + StyleMap to DisplayList: paint order (stacking contexts, z-index), decorations and effect layers.
 
 use crate::css::{self, LenCtx, ShadowSpec};
-use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, LayerParams, RasterImage};
+use crate::image::{self as geo, Position};
+use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, RasterImage};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
@@ -24,6 +26,14 @@ pub fn build_display_list_with_images(doc: &Document, layout: &LayoutTree, style
     b.run()
 }
 
+/// As `build_display_list_with_images`, and the files of the page too (`<img>`, `background-image: url()`, svg `<image>`).
+pub fn build_display_list_with_files(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, canvases: &HashMap<NodeId, Arc<RasterImage>>, files: Arc<ImageCache>) -> DisplayList {
+    let mut b = Builder::new(Some(doc), layout, styles, width, height);
+    b.images = Some(canvases);
+    b.files = files;
+    b.run()
+}
+
 struct Builder<'a> {
     doc: Option<&'a Document>,
     layout: &'a LayoutTree,
@@ -32,6 +42,10 @@ struct Builder<'a> {
     height: u32,
     items: Vec<DisplayItem>,
     canvas_source: Option<BoxId>,
+    files: Arc<ImageCache>,
+    font_sizes: RefCell<HashMap<BoxId, f32>>,
+    layers: RefCell<HashMap<BoxId, Option<LayerParams>>>,
+    blends: RefCell<HashMap<BoxId, bool>>,
     images: Option<&'a HashMap<NodeId, Arc<RasterImage>>>,
 }
 
@@ -53,7 +67,7 @@ fn text_of(s: &ComputedStyle, p: Property) -> Option<String> {
 
 impl<'a> Builder<'a> {
     fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32) -> Self {
-        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None }
+        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files(), font_sizes: Default::default(), layers: Default::default(), blends: Default::default() }
     }
 
     fn style(&self, id: BoxId) -> Option<&'a ComputedStyle> {
@@ -61,20 +75,13 @@ impl<'a> Builder<'a> {
     }
 
     fn font_size(&self, id: BoxId) -> f32 {
-        let cx = LenCtx { percent_base: 16.0, font_size: 16.0, vw: self.width as f32, vh: self.height as f32 };
-        let mut chain = Vec::new();
-        let mut cur = Some(id);
-        while let Some(b) = cur {
-            chain.push(b);
-            cur = self.layout.get(b).parent;
+        if let Some(v) = self.font_sizes.borrow().get(&id) {
+            return *v;
         }
-        let mut size = 16.0;
-        for b in chain.into_iter().rev() {
-            if let Some(t) = self.style(b).and_then(|s| text_of(s, Property::FontSize))
-                && let Some(v) = css::parse_len(&t, &LenCtx { percent_base: size, font_size: size, ..cx }) {
-                    size = v;
-                }
-        }
+        let parent = self.layout.get(id).parent.map_or(16.0, |p| self.font_size(p));
+        let cx = LenCtx { percent_base: parent, font_size: parent, vw: self.width as f32, vh: self.height as f32 };
+        let size = self.style(id).and_then(|s| text_of(s, Property::FontSize)).and_then(|t| css::parse_len(&t, &cx)).unwrap_or(parent);
+        self.font_sizes.borrow_mut().insert(id, size);
         size
     }
 
@@ -109,6 +116,9 @@ impl<'a> Builder<'a> {
 
     fn run(mut self) -> DisplayList {
         let mut background = Rgba::TRANSPARENT;
+        if self.files.root().is_some() {
+            self.items.push(DisplayItem::Resources(self.files.clone()));
+        }
         if let Some(root) = self.layout.root {
             let body = self
                 .layout
@@ -142,7 +152,7 @@ impl<'a> Builder<'a> {
     }
 
     fn clips_overflow(s: &ComputedStyle) -> bool {
-        text_of(s, Property::Overflow).is_some_and(|t| t.split_whitespace().any(|v| v != "visible"))
+        [Property::OverflowX, Property::OverflowY].into_iter().any(|p| s.keyword(p).is_some_and(|v| v != "visible"))
     }
 
     fn rect_of(&self, id: BoxId) -> Rect {
@@ -151,6 +161,15 @@ impl<'a> Builder<'a> {
 
     /// Opacity, transform, filter, blend, clip-path and isolation of one element, if any is set.
     fn layer_params(&self, id: BoxId, s: &ComputedStyle) -> Option<LayerParams> {
+        if let Some(hit) = self.layers.borrow().get(&id) {
+            return hit.clone();
+        }
+        let made = self.layer_params_uncached(id, s);
+        self.layers.borrow_mut().insert(id, made.clone());
+        made
+    }
+
+    fn layer_params_uncached(&self, id: BoxId, s: &ComputedStyle) -> Option<LayerParams> {
         let rect = self.rect_of(id);
         let cx = self.cx(id, rect.w);
         let mut l = LayerParams::default();
@@ -220,9 +239,14 @@ impl<'a> Builder<'a> {
     }
 
     fn subtree_blends(&self, id: BoxId) -> bool {
-        self.layout.get(id).children.iter().any(|c| {
+        if let Some(hit) = self.blends.borrow().get(&id) {
+            return *hit;
+        }
+        let found = self.layout.get(id).children.iter().any(|c| {
             self.style(*c).and_then(|s| text_of(s, Property::MixBlendMode)).is_some_and(|t| parse_blend(&t) != BlendMode::Normal) || self.subtree_blends(*c)
-        })
+        });
+        self.blends.borrow_mut().insert(id, found);
+        found
     }
 
     /// Paints one element and everything inside it as a unit.
@@ -308,7 +332,12 @@ impl<'a> Builder<'a> {
 
     fn radii(&self, id: BoxId, s: &ComputedStyle) -> CornerRadii {
         let r = self.rect_of(id);
-        text_of(s, Property::BorderRadius).map(|t| css::parse_radii(&t, r.w, r.h, &self.cx(id, r.w))).unwrap_or_default()
+        let corners = [Property::BorderTopLeftRadius, Property::BorderTopRightRadius, Property::BorderBottomRightRadius, Property::BorderBottomLeftRadius];
+        if corners.iter().all(|p| s.get(*p).is_none()) {
+            return CornerRadii::default();
+        }
+        let text: Vec<String> = corners.iter().map(|p| text_of(s, *p).unwrap_or_else(|| "0".into())).collect();
+        css::parse_radii(&text.join(" "), r.w, r.h, &self.cx(id, r.w))
     }
 
     /// An element's own paint: shadows, background, border, text, svg.
@@ -318,6 +347,7 @@ impl<'a> Builder<'a> {
         }
         let b = self.layout.get(id);
         let rect = b.rect;
+        let mut svg_item = None;
         match b.kind {
             BoxKind::Text => {
                 if let Some(t) = &b.text {
@@ -330,16 +360,15 @@ impl<'a> Builder<'a> {
                 }
                 return;
             }
-            BoxKind::Svg => {
-                if let Some(markup) = self.svg_markup(id) {
-                    self.items.push(DisplayItem::Svg { node: b.node, rect, markup });
-                }
-                return;
-            }
+            BoxKind::Svg => svg_item = self.svg_markup(id).map(|markup| DisplayItem::Svg { node: b.node, rect, markup }),
             _ => {}
         }
-        let Some(s) = self.style(id) else { return };
+        let Some(s) = self.style(id) else {
+            self.items.extend(svg_item);
+            return;
+        };
         if rect.w <= 0.0 || rect.h <= 0.0 {
+            self.items.extend(svg_item);
             return;
         }
         let cx = self.cx(id, rect.w);
@@ -354,33 +383,26 @@ impl<'a> Builder<'a> {
             && let Some(c) = self.color_prop(id, s, Property::BackgroundColor).filter(|c| c.a > 0) {
                 self.items.push(DisplayItem::FillRect { rect, radii, brush: Brush::Solid(c) });
             }
-        let image = text_of(s, Property::BackgroundImage).or_else(|| {
-            text_of(s, Property::Background).filter(|t| t.contains("gradient("))
-        });
-        if let Some(img) = image {
-            let layers = css::gradient_layers(&img);
-            for layer in layers.iter().rev() {
-                let g = extract_gradient(layer);
-                if let Some(brush) = css::parse_gradient(g, rect, current, &cx) {
-                    self.items.push(DisplayItem::FillRect { rect, radii, brush });
-                }
-            }
-        }
+        self.paint_backgrounds(id, s, rect, radii, current);
         for sh in shadows.iter().filter(|x| x.inset) {
             self.push_shadow(rect, radii, sh);
         }
-        if let Some(t) = text_of(s, Property::Border)
-            && let Some((width, color)) = self.parse_border(id, &t, current, &cx) {
-                self.items.push(DisplayItem::StrokeRect { rect, radii, width, brush: Brush::Solid(color) });
-            }
+        self.items.extend(svg_item);
+        self.push_border(id, s, rect, radii);
+        if b.kind == BoxKind::Replaced && self.doc.is_some_and(|d| d.tag(b.node) == Some("img")) {
+            self.paint_img(id, s, rect, radii);
+        }
         let node = self.layout.get(id).node;
         if let Some(image) = self.images.and_then(|m| m.get(&node)) {
             let lb = self.layout.get(id);
             let (bd, pd) = (lb.border, lb.padding);
             let content = Rect { x: rect.x + bd.left + pd.left, y: rect.y + bd.top + pd.top, w: rect.w - bd.left - bd.right - pd.left - pd.right, h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom };
             if content.w > 0.0 && content.h > 0.0 {
-                let fit = s.keyword(Property::ObjectFit).unwrap_or("fill");
-                let dest = crate::fit::fitted_rect(content, (image.width as f32, image.height as f32), fit, s.raw(Property::ObjectPosition));
+                let cx = self.cx(id, content.w);
+                let pos = text_of(s, Property::ObjectPosition).map_or(Position::CENTER, |t| geo::parse_position(&t, &cx, Position::CENTER));
+                let dest = snap(geo::object_rect(geo::parse_fit(s.keyword(Property::ObjectFit)), content, (image.width as f32, image.height as f32), pos));
+                let content = snap(content);
+                let image = &crate::resample::resized(image, dest.w as u32, dest.h as u32);
                 let spills = dest != content;
                 if spills || radii != CornerRadii::default() {
                     let inner = (bd.left.max(bd.right).max(bd.top).max(bd.bottom)).max(0.0);
@@ -391,6 +413,133 @@ impl<'a> Builder<'a> {
                 } else {
                     self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
                 }
+            }
+        }
+    }
+
+    fn list_of(s: &ComputedStyle, p: Property) -> Vec<String> {
+        text_of(s, p).map(|t| css::split_top(&t, ',').iter().map(|x| x.trim().to_string()).collect()).unwrap_or_default()
+    }
+
+    fn padding_box(&self, id: BoxId, rect: Rect) -> Rect {
+        let e = self.layout.get(id).border;
+        Rect { x: rect.x + e.left, y: rect.y + e.top, w: (rect.w - e.left - e.right).max(0.0), h: (rect.h - e.top - e.bottom).max(0.0) }
+    }
+
+    /// `background-image` layers, last layer first so the first one ends on top.
+    fn paint_backgrounds(&mut self, id: BoxId, s: &ComputedStyle, rect: Rect, radii: CornerRadii, current: Rgba) {
+        let Some(image) = text_of(s, Property::BackgroundImage).or_else(|| text_of(s, Property::Background).filter(|t| t.contains("gradient(") || t.contains("url("))) else { return };
+        let cx = self.cx(id, rect.w);
+        let layers = css::gradient_layers(&image);
+        let (sizes, positions, repeats) = (Self::list_of(s, Property::BackgroundSize), Self::list_of(s, Property::BackgroundPosition), Self::list_of(s, Property::BackgroundRepeat));
+        let pick = |v: &[String], i: usize| -> String { if v.is_empty() { String::new() } else { v[i % v.len()].clone() } };
+        let area = self.padding_box(id, rect);
+        for (i, layer) in layers.iter().enumerate().rev() {
+            let spec = geo::parse_size(&pick(&sizes, i), &cx);
+            let pos = geo::parse_position(&pick(&positions, i), &cx, Position::default());
+            let repeat = geo::parse_repeat(&pick(&repeats, i));
+            if let Some(url) = url_of(layer) {
+                self.paint_url_layer(id, rect, radii, area, &url, spec, pos, repeat);
+                continue;
+            }
+            let g = extract_gradient(layer);
+            if spec == geo::SizeSpec::Explicit(geo::Side::Auto, geo::Side::Auto) && pos == Position::default() && repeat.x && repeat.y {
+                if let Some(brush) = css::parse_gradient(g, rect, current, &cx) {
+                    self.items.push(DisplayItem::FillRect { rect, radii, brush });
+                }
+                continue;
+            }
+            let mut tile = geo::tile_size(spec, None, (area.w, area.h));
+            if repeat.round {
+                tile = round_tile(tile, &area, repeat);
+            }
+            if tile.0 <= 0.0 || tile.1 <= 0.0 {
+                continue;
+            }
+            let (ox, oy) = geo::tile_origin(area, tile, pos);
+            let xs = geo::axis_starts(ox, tile.0, rect.x, rect.x + rect.w, repeat.x);
+            let ys = geo::axis_starts(oy, tile.1, rect.y, rect.y + rect.h, repeat.y);
+            if xs.len() * ys.len() > MAX_TILES {
+                continue;
+            }
+            self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
+            for &y in &ys {
+                for &x in &xs {
+                    let t = Rect { x, y, w: tile.0, h: tile.1 };
+                    if let Some(brush) = css::parse_gradient(g, t, current, &cx) {
+                        self.items.push(DisplayItem::FillRect { rect: t, radii: CornerRadii::default(), brush });
+                    }
+                }
+            }
+            self.items.push(DisplayItem::PopLayer);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn paint_url_layer(&mut self, id: BoxId, rect: Rect, radii: CornerRadii, area: Rect, url: &str, spec: geo::SizeSpec, pos: Position, repeat: geo::Repeat) {
+        let Some(img) = self.files.load(url) else { return };
+        let mut tile = geo::tile_size(spec, Some(img.size()), (area.w, area.h));
+        if repeat.round {
+            tile = round_tile(tile, &area, repeat);
+        }
+        if tile.0 <= 0.0 || tile.1 <= 0.0 {
+            return;
+        }
+        let (ox, oy) = geo::tile_origin(area, tile, pos);
+        match &img {
+            Image::Raster(r) => {
+                let image = self.files.fit(r, (tile.0 * 1.5).ceil() as u32, (tile.1 * 1.5).ceil() as u32);
+                self.items.push(DisplayItem::Picture { clip: rect, radii, image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: repeat.x, repeat_y: repeat.y });
+            }
+            Image::Svg(svg) => {
+                let xs = geo::axis_starts(ox, tile.0, rect.x, rect.x + rect.w, repeat.x);
+                let ys = geo::axis_starts(oy, tile.1, rect.y, rect.y + rect.h, repeat.y);
+                if xs.len() * ys.len() > MAX_TILES {
+                    return;
+                }
+                let markup = ve_image::svg_at_size(svg, tile.0, tile.1);
+                let node = self.layout.get(id).node;
+                self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
+                for &y in &ys {
+                    for &x in &xs {
+                        self.items.push(DisplayItem::Svg { node, rect: Rect { x, y, w: tile.0, h: tile.1 }, markup: markup.clone() });
+                    }
+                }
+                self.items.push(DisplayItem::PopLayer);
+            }
+        }
+    }
+
+    /// The picture of an `<img>`: sized by `object-fit`, placed by `object-position`, clipped to the content box.
+    fn paint_img(&mut self, id: BoxId, s: &ComputedStyle, rect: Rect, radii: CornerRadii) {
+        let b = self.layout.get(id);
+        let (e, p) = (b.border, b.padding);
+        let content = Rect { x: rect.x + e.left + p.left, y: rect.y + e.top + p.top, w: (rect.w - e.left - e.right - p.left - p.right).max(0.0), h: (rect.h - e.top - e.bottom - p.top - p.bottom).max(0.0) };
+        let Some(img) = self.doc.and_then(|d| d.get_attribute(b.node, "src")).and_then(|src| self.files.load(src)) else { return };
+        let (iw, ih) = img.size();
+        if content.w <= 0.0 || content.h <= 0.0 || iw <= 0.0 || ih <= 0.0 {
+            return;
+        }
+        let cx = self.cx(id, content.w);
+        let pos = text_of(s, Property::ObjectPosition).map_or(Position::CENTER, |t| geo::parse_position(&t, &cx, Position::CENTER));
+        let dest = geo::object_rect(geo::parse_fit(s.keyword(Property::ObjectFit)), content, (iw, ih), pos);
+        let inset = |r: f32, a: f32, b: f32| (r - a.max(b)).max(0.0);
+        let clip_radii = CornerRadii {
+            top_left: inset(radii.top_left, e.top + p.top, e.left + p.left),
+            top_right: inset(radii.top_right, e.top + p.top, e.right + p.right),
+            bottom_right: inset(radii.bottom_right, e.bottom + p.bottom, e.right + p.right),
+            bottom_left: inset(radii.bottom_left, e.bottom + p.bottom, e.left + p.left),
+        };
+        match &img {
+            Image::Raster(r) => {
+                let image = self.files.fit(r, (dest.w * 1.5).ceil() as u32, (dest.h * 1.5).ceil() as u32);
+                self.items.push(DisplayItem::Picture { clip: content, radii: clip_radii, image, dest, repeat_x: false, repeat_y: false });
+            }
+            Image::Svg(svg) => {
+                let markup = ve_image::svg_at_size(svg, dest.w, dest.h);
+                self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: content, radii: clip_radii }), ..LayerParams::default() }));
+                self.items.push(DisplayItem::Svg { node: b.node, rect: dest, markup });
+                self.items.push(DisplayItem::PopLayer);
             }
         }
     }
@@ -411,29 +560,51 @@ impl<'a> Builder<'a> {
         });
     }
 
-    fn parse_border(&self, id: BoxId, text: &str, current: Rgba, cx: &LenCtx) -> Option<(f32, Rgba)> {
-        let toks = css::split_ws(text);
-        if toks.iter().any(|t| matches!(*t, "none" | "hidden")) {
+    fn border_side(&self, id: BoxId, s: &ComputedStyle, side: [Property; 3]) -> Option<(f32, Rgba)> {
+        let [w, st, c] = side;
+        if s.keyword(st).is_none_or(|k| matches!(k, "none" | "hidden")) {
             return None;
         }
-        let mut width = 3.0;
-        let mut color = current;
-        for t in &toks {
-            if t.eq_ignore_ascii_case("currentcolor") {
-                color = self.text_color(id);
-            } else if let Some(c) = css::parse_color(t) {
-                color = c;
-            } else if let Some(w) = css::parse_len(t, cx) {
-                width = w;
-            } else if *t == "thin" {
-                width = 1.0;
-            } else if *t == "medium" {
-                width = 3.0;
-            } else if *t == "thick" {
-                width = 5.0;
+        let width = text_of(s, w).and_then(|t| css::parse_len(&t, &self.cx(id, 0.0)))?;
+        let color = self.color_prop(id, s, c).unwrap_or_else(|| self.text_color(id));
+        (width > 0.0 && color.a > 0).then_some((width, color))
+    }
+
+    fn push_border(&mut self, id: BoxId, s: &ComputedStyle, rect: Rect, radii: CornerRadii) {
+        use Property as P;
+        let sides = [
+            self.border_side(id, s, [P::BorderTopWidth, P::BorderTopStyle, P::BorderTopColor]),
+            self.border_side(id, s, [P::BorderRightWidth, P::BorderRightStyle, P::BorderRightColor]),
+            self.border_side(id, s, [P::BorderBottomWidth, P::BorderBottomStyle, P::BorderBottomColor]),
+            self.border_side(id, s, [P::BorderLeftWidth, P::BorderLeftStyle, P::BorderLeftColor]),
+        ];
+        if sides.iter().all(Option::is_none) {
+            return;
+        }
+        if let [Some(a), Some(b), Some(c), Some(d)] = sides
+            && a == b
+            && b == c
+            && c == d
+        {
+            self.items.push(DisplayItem::StrokeRect { rect, radii, width: a.0, brush: Brush::Solid(a.1) });
+            return;
+        }
+        let w = |i: usize| sides[i].map_or(0.0, |x| x.0);
+        let (t, r, b, l) = (w(0), w(1), w(2), w(3));
+        let quads = [
+            (0, Rect { x: rect.x, y: rect.y, w: rect.w, h: t }),
+            (2, Rect { x: rect.x, y: rect.y + rect.h - b, w: rect.w, h: b }),
+            (3, Rect { x: rect.x, y: rect.y + t, w: l, h: rect.h - t - b }),
+            (1, Rect { x: rect.x + rect.w - r, y: rect.y + t, w: r, h: rect.h - t - b }),
+        ];
+        for (i, q) in quads {
+            if let Some((_, color)) = sides[i]
+                && q.w > 0.0
+                && q.h > 0.0
+            {
+                self.items.push(DisplayItem::FillRect { rect: q, radii: CornerRadii::default(), brush: Brush::Solid(color) });
             }
         }
-        (width > 0.0 && color.a > 0).then_some((width, color))
     }
 
     fn svg_markup(&self, id: BoxId) -> Option<Arc<str>> {
@@ -444,6 +615,29 @@ impl<'a> Builder<'a> {
         write_svg(doc, self.styles, node, true, rect, &mut out);
         Some(out.into())
     }
+}
+
+const MAX_TILES: usize = 2048;
+
+fn round_tile(tile: (f32, f32), area: &Rect, repeat: geo::Repeat) -> (f32, f32) {
+    let fit = |t: f32, a: f32, on: bool| if on && t > 0.0 { a / (a / t).round().max(1.0) } else { t };
+    (fit(tile.0, area.w, repeat.x), fit(tile.1, area.h, repeat.y))
+}
+
+/// The path or data URL inside a `url(...)` layer.
+fn url_of(layer: &str) -> Option<String> {
+    let start = layer.to_ascii_lowercase().find("url(")?;
+    let rest = &layer[start + 4..];
+    let rest = rest.trim_start();
+    let (quote, body) = match rest.chars().next() {
+        Some(q @ ('"' | '\'')) => (Some(q), &rest[1..]),
+        _ => (None, rest),
+    };
+    let end = match quote {
+        Some(q) => body.find(q)?,
+        None => body.rfind(')')?,
+    };
+    Some(body[..end].trim().to_string())
 }
 
 /// The gradient function inside one background layer (`url(..) center / cover, linear-gradient(..)` keeps just the function).
@@ -642,6 +836,13 @@ mod tests {
         assert_eq!(list.background, Rgba::new(16, 32, 48, 255));
         assert!(list.items.is_empty());
     }
+}
+
+/// Chrome draws a replaced element's pixels on whole device pixels. The CPU compositor also gives different bytes for the same
+/// scaled picture at a fractional offset depending on what it drew before, so a pixel grid keeps frames deterministic.
+fn snap(r: Rect) -> Rect {
+    let (x0, y0, x1, y1) = (r.x.round(), r.y.round(), (r.x + r.w).round(), (r.y + r.h).round());
+    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
 
 /// `translate`, `rotate`, `scale` and `transform` as one function list, in the order CSS applies them.

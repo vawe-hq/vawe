@@ -25,6 +25,8 @@ pub struct VerifyOpts {
     pub out: PathBuf,
     pub chrome: bool,
     pub timings: bool,
+    /// The vawe checkout that `/core/...` urls resolve against.
+    pub root: Option<PathBuf>,
 }
 
 #[derive(Default)]
@@ -52,8 +54,8 @@ struct Pass {
     timings: StageTotals,
 }
 
-fn render_pass(path: &Path, size: (u32, u32), times: &[f64], keep: bool) -> Result<Pass, CliError> {
-    let mut renderer = FrameRenderer::new(&PageSource::load(path)?, size)?;
+fn render_pass(path: &Path, root: Option<&Path>, size: (u32, u32), times: &[f64], keep: bool) -> Result<Pass, CliError> {
+    let mut renderer = FrameRenderer::new(&PageSource::load(path)?.with_root(root), size)?;
     let mut pass = Pass { hashes: Vec::new(), frames: Vec::new(), timings: StageTotals::default() };
     for t in times {
         let frame = renderer.frame_at(t * 1000.0)?;
@@ -76,17 +78,17 @@ struct Renders {
     sliced: Vec<u64>,
 }
 
-fn render_all(path: &Path, size: (u32, u32), times: &[f64]) -> Result<Renders, CliError> {
+fn render_all(path: &Path, root: Option<&Path>, size: (u32, u32), times: &[f64]) -> Result<Renders, CliError> {
     let slices = worker_slices(times);
     let panicked = || CliError::new(ExitCode::Engine, "a render thread panicked", "run again; if it repeats, report it with the page");
     std::thread::scope(|s| {
-        let a = s.spawn(|| render_pass(path, size, times, true));
-        let b = s.spawn(|| render_pass(path, size, times, false));
+        let a = s.spawn(|| render_pass(path, root, size, times, true));
+        let b = s.spawn(|| render_pass(path, root, size, times, false));
         let workers: Vec<_> = slices
             .iter()
             .map(|idx| {
                 let own: Vec<f64> = idx.iter().map(|i| times[*i]).collect();
-                s.spawn(move || render_pass(path, size, &own, false))
+                s.spawn(move || render_pass(path, root, size, &own, false))
             })
             .collect();
         let first = a.join().map_err(|_| panicked())??;
@@ -124,7 +126,7 @@ pub fn parse_times(list: &str) -> Result<Vec<f64>, CliError> {
 pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRefs) -> PageResult {
     let mut r = PageResult { label: label.to_string(), ..PageResult::default() };
     let source = match PageSource::load(path) {
-        Ok(s) => s,
+        Ok(s) => s.with_root(opts.root.as_deref()),
         Err(e) => {
             r.problems.push(format!("cannot load the page: {}", e.error));
             return r;
@@ -146,7 +148,7 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
         },
     };
     r.frames = times.len();
-    let renders = match render_all(path, opts.size, &times) {
+    let renders = match render_all(path, opts.root.as_deref(), opts.size, &times) {
         Ok(x) => x,
         Err(e) => {
             r.problems.push(format!("render failed: {}", e.error));
@@ -176,6 +178,7 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
 fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRefs, times: &[f64], ours: &[Frame], r: &mut PageResult) {
     let made = refs.ensure(path, opts.size, times);
     let mut below: Vec<String> = Vec::new();
+    let mut blank: Vec<String> = Vec::new();
     let stem: String = label.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
     for ((t, frame), reference) in times.iter().zip(ours).zip(made) {
         let png = match reference {
@@ -196,6 +199,11 @@ fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &Chrom
             r.problems.push(format!("Chrome frame at {} s is {}x{}, ours is {}x{}", time_key(*t), chrome.width, chrome.height, frame.width, frame.height));
             continue;
         };
+        match (is_flat(frame), is_flat(&chrome)) {
+            (true, false) => blank.push(format!("engine {}", time_key(*t))),
+            (false, true) => blank.push(format!("chrome {}", time_key(*t))),
+            _ => {}
+        }
         r.min_ssim = Some(r.min_ssim.map_or(s, |m| m.min(s)));
         r.min_psnr = Some(r.min_psnr.map_or(p, |m| m.min(p)));
         if s < opts.min_ssim {
@@ -211,6 +219,13 @@ fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &Chrom
     if !below.is_empty() {
         r.problems.push(format!("ssim below {} at {}", opts.min_ssim, below.join(", ")));
     }
+    if !blank.is_empty() {
+        r.problems.push(format!("one side is a single flat colour, the other is not ({}): a stale engine binary or a blank Chrome frame", blank.join(", ")));
+    }
+}
+
+fn is_flat(f: &Frame) -> bool {
+    f.data.as_chunks::<4>().0.windows(2).all(|w| w[0] == w[1])
 }
 
 fn cell<T: std::fmt::Display>(v: Option<T>, fmt: impl Fn(T) -> String, none: &str) -> String {
@@ -337,7 +352,7 @@ mod tests {
     }
 
     fn opts(dir: &Path, chrome: bool) -> VerifyOpts {
-        VerifyOpts { size: (16, 16), at: None, min_ssim: 0.98, out: dir.join("out"), chrome, timings: true }
+        VerifyOpts { size: (16, 16), at: None, min_ssim: 0.98, out: dir.join("out"), chrome, timings: true, root: None }
     }
 
     fn refs(dir: &Path) -> ChromeRefs {
@@ -383,6 +398,23 @@ mod tests {
         assert_eq!(res.images.len(), 5);
         let img = ve_encode::read_png(&o.out.join(&res.images[0].image)).unwrap();
         assert_eq!((img.width, img.height), (48, 16));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_flat_engine_frame_against_a_drawn_reference_is_named() {
+        let (dir, page) = setup("flat");
+        let (o, r) = (opts(&dir, true), refs(&dir));
+        let hash = super::super::refs::page_hash(&page).unwrap();
+        for t in default_times(0.5) {
+            let mut drawn = Frame::solid(16, 16, [0x33, 0x66, 0x99, 255]);
+            drawn.data[0..3].copy_from_slice(&[255, 255, 0]);
+            let png = r.path(hash, (16, 16), t);
+            std::fs::create_dir_all(png.parent().unwrap()).unwrap();
+            ve_encode::write_png(&drawn, &png).unwrap();
+        }
+        let res = verify_page(&page, "p", &o, &r);
+        assert!(res.problems.iter().any(|p| p.contains("single flat colour") && p.contains("engine 0.000")), "{:?}", res.problems);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

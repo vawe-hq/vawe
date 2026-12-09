@@ -6,10 +6,15 @@ mod video;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::Instant;
 
-use ve_comp::{CompError, CpuCompositor, GpuCompositor};
+use ve_comp::CompError;
+#[cfg(feature = "cpu")]
+use ve_comp::CpuCompositor;
+#[cfg(feature = "gpu")]
+use ve_comp::GpuCompositor;
 use ve_dom::Document;
 use ve_encode::{Frame, PixelFormat};
 use ve_js::{JsError, JsPage, PageOptions};
@@ -45,30 +50,47 @@ pub trait FrameSource {
 }
 
 enum Backend {
+    #[cfg(feature = "gpu")]
     Gpu(Box<GpuCompositor>),
+    #[cfg(feature = "cpu")]
     Cpu(Box<CpuCompositor>),
 }
 
 impl Backend {
-    /// The CPU path is the default: the GPU blur pass gives different pixels from run to run (`determinism` shows it), so `VE_BACKEND=gpu` opts in.
+    /// The GPU when it exists, the CPU path otherwise or when `VE_BACKEND=cpu`; `VE_BACKEND=gpu` fails without a GPU.
     fn new() -> Result<Backend, CompError> {
-        match std::env::var("VE_BACKEND").as_deref() {
-            Ok("gpu") => Ok(Backend::Gpu(Box::new(GpuCompositor::new()?))),
-            Ok("cpu") | Ok("") | Err(_) => Ok(Backend::Cpu(Box::new(CpuCompositor::new()))),
-            Ok(other) => Err(CompError::Render(format!("VE_BACKEND={other} is not gpu or cpu"))),
+        let wanted = std::env::var("VE_BACKEND").unwrap_or_default();
+        if !matches!(wanted.as_str(), "" | "cpu" | "gpu") {
+            return Err(CompError::Render(format!("VE_BACKEND={wanted} is not gpu or cpu")));
         }
+        #[cfg(feature = "gpu")]
+        if wanted != "cpu" {
+            match GpuCompositor::new() {
+                Ok(g) => return Ok(Backend::Gpu(Box::new(g))),
+                Err(e) if wanted == "gpu" => return Err(e),
+                Err(_) => {}
+            }
+        }
+        #[cfg(feature = "cpu")]
+        return Ok(Backend::Cpu(Box::new(CpuCompositor::new())));
+        #[cfg(not(feature = "cpu"))]
+        Err(CompError::Render("no usable backend: the GPU is missing and the cpu feature is off".into()))
     }
 
     fn insert_font(&mut self, id: u64, data: std::sync::Arc<Vec<u8>>) {
         match self {
+            #[cfg(feature = "gpu")]
             Backend::Gpu(g) => g.builder_mut().fonts.insert(id, data, 0),
+            #[cfg(feature = "cpu")]
             Backend::Cpu(c) => c.insert_font(id, data, 0),
         }
     }
 
     fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
         match self {
+            #[cfg(feature = "gpu")]
             Backend::Gpu(g) => g.render_into(list, out),
+            #[cfg(feature = "cpu")]
             Backend::Cpu(c) => c.render_into(list, out),
         }
     }
@@ -84,9 +106,13 @@ pub struct PageRenderer {
     size: (u32, u32),
     out: Frame,
     pub missing_fonts: Vec<String>,
-    recorded: Vec<String>,
+    recorded: Vec<ve_dom::diag::Unsupported>,
     pub timings: Timings,
+    /// The lists of the last few seeks, newest last: motion blur asks for the same `t` again as the next frame's start.
+    recent: Vec<(u64, Rc<DisplayList>, Rc<ve_layout::LayoutTree>)>,
 }
+
+const RECENT_LISTS: usize = 4;
 
 impl PageRenderer {
     /// Run on the thread that renders: the V8 isolate inside cannot move between threads.
@@ -97,6 +123,12 @@ impl PageRenderer {
 
     /// `path` names the page for relative urls; it need not exist when the page has none.
     pub fn from_html(html: &str, path: &Path, size: (u32, u32)) -> Result<Self, RenderError> {
+        Self::from_html_with(html, path, size, "", None)
+    }
+
+    /// As `from_html`; the page reads `search` (a query string with its `?`) as `location.search` before its scripts run,
+    /// and `root` is the folder `/core/...` urls resolve against.
+    pub fn from_html_with(html: &str, path: &Path, size: (u32, u32), search: &str, root: Option<PathBuf>) -> Result<Self, RenderError> {
         let _ = ve_dom::diag::take_problems();
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -104,9 +136,9 @@ impl PageRenderer {
         let mut style = StyleEngine::new(collect_style_sources(&doc, &base));
         style.set_viewport(size.0 as f32, size.1 as f32);
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base);
-        let shared = Shared::new(style, fonts, size);
+        let shared = Shared::new(style, fonts, size, ve_paint::ImageCache::new(&base));
         let host = EngineHost::new(base, size, shared.clone());
-        let options = PageOptions { width: size.0, height: size.1, host: Some(Box::new(host)), ..Default::default() };
+        let options = PageOptions { width: size.0, height: size.1, host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;
         Ok(PageRenderer {
             js,
@@ -120,6 +152,7 @@ impl PageRenderer {
             missing_fonts,
             recorded: Vec::new(),
             timings: Timings::default(),
+            recent: Vec::new(),
         })
     }
 
@@ -130,28 +163,31 @@ impl PageRenderer {
     /// Everything that makes the frames differ from what the page asks for: `@font-face` sources that did not load,
     /// uncaught page errors, and css or layout input the engine did not understand. Empty means the render is faithful so far.
     pub fn problems(&mut self) -> Vec<String> {
-        for p in ve_dom::diag::take_problems() {
+        for p in ve_dom::diag::take() {
             if !self.recorded.contains(&p) {
                 self.recorded.push(p);
             }
         }
         let mut out: Vec<String> = self.missing_fonts.iter().map(|f| format!("font not loaded: {f}")).collect();
         out.extend(self.js.errors().into_iter().map(|e| format!("page script error: {e}")));
-        out.extend(self.recorded.iter().cloned());
+        out.extend(self.recorded.iter().map(ToString::to_string));
         out
     }
 
-    /// `Err(Unfaithful)` when `problems` is not empty.
+    /// `Err(Unfaithful)` when `problems` holds anything but warnings.
     pub fn check_faithful(&mut self) -> Result<(), RenderError> {
-        let problems = self.problems();
-        if problems.is_empty() { Ok(()) } else { Err(RenderError::Unfaithful(problems.join("\n"))) }
+        let fatal: Vec<String> = self.problems().into_iter().filter(|p| !p.starts_with("warning: ")).collect();
+        if fatal.is_empty() { Ok(()) } else { Err(RenderError::Unfaithful(fatal.join("\n"))) }
     }
 
     pub fn size(&self) -> (u32, u32) {
         self.size
     }
 
-    fn list_at(&mut self, t_ms: f64) -> Result<(DisplayList, std::rc::Rc<ve_layout::LayoutTree>), RenderError> {
+    fn list_at(&mut self, t_ms: f64) -> Result<(Rc<DisplayList>, Rc<ve_layout::LayoutTree>), RenderError> {
+        if let Some((_, l, tree)) = self.recent.iter().find(|(k, ..)| *k == t_ms.to_bits()) {
+            return Ok((l.clone(), tree.clone()));
+        }
         let t = Instant::now();
         self.js.seek(t_ms)?;
         let shared = self.shared.clone();
@@ -161,24 +197,19 @@ impl PageRenderer {
             let mut images = canvas_images(s, rasters);
             videos.images(s, &mut images);
             let samples = s.sample();
-            if std::env::var("VE_DEBUG_S").is_ok() {
-                eprintln!("T={t_ms}");
-                for v in &samples {
-                    eprintln!("S {:?} {} {}", v.node, v.property, v.value.css());
-                }
-            }
             shared.borrow_mut().list(&s.document, &samples, &images)
         });
         self.shared.borrow_mut().timings.js += t.elapsed();
-        if std::env::var("VE_DEBUG").is_ok()
-            && let Some((l, _)) = &made
-        {
-            eprintln!("list bg {:?} items {}", l.background, l.items.len());
-        }
-        made.ok_or_else(|| match self.check_faithful() {
+        let (list, tree) = made.ok_or_else(|| match self.check_faithful() {
             Err(e) => e,
             Ok(()) => RenderError::Layout,
-        })
+        })?;
+        let list = Rc::new(list);
+        if self.recent.len() == RECENT_LISTS {
+            self.recent.remove(0);
+        }
+        self.recent.push((t_ms.to_bits(), list.clone(), tree.clone()));
+        Ok((list, tree))
     }
 }
 
@@ -195,6 +226,10 @@ impl FrameSource for PageRenderer {
         self.backend.render_into(&list, &mut self.out)?;
         let mut timings = self.shared.borrow().timings;
         timings.gpu = t.elapsed();
+        #[cfg(feature = "gpu")]
+        if let Backend::Gpu(g) = &self.backend {
+            (timings.gpu, timings.readback) = g.last_split;
+        }
         timings.js = timings.js.saturating_sub(timings.style + timings.layout + timings.paint);
         self.timings = timings;
         Ok(self.out.clone())
@@ -217,6 +252,9 @@ fn connected(doc: &Document, mut node: ve_dom::NodeId) -> bool {
     true
 }
 
+/// Set in the serial of a WebGPU frame so it never equals the version of a 2d canvas.
+const GPU_SERIAL: u64 = 1 << 39;
+
 /// The pixels of every canvas in the page a script drew on, copied again only when the canvas changed since the last frame.
 fn canvas_images(s: &ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<RasterImage>)>) -> HashMap<ve_dom::NodeId, Arc<RasterImage>> {
     let mut out = HashMap::new();
@@ -231,6 +269,17 @@ fn canvas_images(s: &ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<Raster
             cache.insert(*id, (canvas.version, Arc::new(image)));
         }
         out.insert(ve_dom::NodeId(*id), cache[id].1.clone());
+    }
+    for (node, frame) in &s.canvas_frames {
+        if !connected(&s.document, *node) {
+            continue;
+        }
+        let fresh = cache.get(&node.0).is_some_and(|(v, _)| *v == frame.version | GPU_SERIAL);
+        if !fresh {
+            let image = RasterImage { width: frame.width, height: frame.height, serial: ((node.0 as u64) << 40) | frame.version | GPU_SERIAL, rgba: frame.rgba.to_vec() };
+            cache.insert(node.0, (frame.version | GPU_SERIAL, Arc::new(image)));
+        }
+        out.insert(*node, cache[&node.0].1.clone());
     }
     out
 }

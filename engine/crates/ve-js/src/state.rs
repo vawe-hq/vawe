@@ -18,6 +18,8 @@ pub struct PageEnv {
     pub root_dir: PathBuf,
     /// `file://` url of the page.
     pub page_url: String,
+    /// The query string `location.search` reports, with its `?`, or empty.
+    pub search: String,
     pub width: u32,
     pub height: u32,
 }
@@ -26,6 +28,15 @@ struct SampleCache {
     timeline_version: u64,
     document_version: u64,
     by_node: HashMap<NodeId, BTreeMap<String, String>>,
+}
+
+/// What a page rendered into a WebGPU canvas: premultiplied RGBA8, and a number that changes with every frame.
+#[derive(Clone, Debug)]
+pub struct CanvasFrame {
+    pub width: u32,
+    pub height: u32,
+    pub version: u64,
+    pub rgba: std::sync::Arc<[u8]>,
 }
 
 pub struct PageState {
@@ -39,6 +50,7 @@ pub struct PageState {
     pub eval_result: Option<String>,
     /// The 2d canvases a script drew on, by the node id of their `<canvas>`.
     pub canvases: BTreeMap<u32, ve_canvas::Canvas>,
+    pub canvas_frames: BTreeMap<NodeId, CanvasFrame>,
     pub images: HashMap<String, Option<Arc<ve_canvas::Bitmap>>>,
     /// The `currentTime` a script last set on each `<video>`, by node id, in seconds.
     pub video_times: BTreeMap<u32, f64>,
@@ -55,11 +67,11 @@ struct Ctx<'a> {
 
 impl SampleContext for Ctx<'_> {
     fn custom_property(&self, node: NodeId, name: &str) -> Option<String> {
-        self.host.borrow_mut().computed_style(self.doc, node).get(name).cloned()
+        self.host.borrow_mut().computed_property(self.doc, node, name)
     }
 
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String> {
-        self.host.borrow_mut().computed_style(self.doc, node).get(prop).cloned()
+        self.host.borrow_mut().computed_property(self.doc, node, prop)
     }
 }
 
@@ -75,6 +87,7 @@ impl PageState {
             loaded_fonts: Vec::new(),
             eval_result: None,
             canvases: BTreeMap::new(),
+            canvas_frames: BTreeMap::new(),
             images: HashMap::new(),
             video_times: BTreeMap::new(),
             video_probes: HashMap::new(),
@@ -85,13 +98,13 @@ impl PageState {
     }
 
     /// The file a `<video src>` names.
-    pub fn video_path(&self, url: &str) -> PathBuf {
-        crate::ops::resolve_path(&self.env.base_dir, &self.env.root_dir, url)
+    pub fn video_path(&self, url: &str) -> Result<PathBuf, String> {
+        crate::ops::resolve_path(&self.env.base_dir, &self.env.root_dir, url).map_err(|e| format!("{url}: {e}"))
     }
 
     /// The probe of a video file, run once per file.
     pub fn video_info(&mut self, url: &str) -> Result<Arc<VideoInfo>, String> {
-        let path = self.video_path(url);
+        let path = self.video_path(url)?;
         self.video_probes.entry(path.clone()).or_insert_with(|| crate::video::probe(&path).map(Arc::new).map_err(|e| format!("{}: {e}", path.display()))).clone()
     }
 
