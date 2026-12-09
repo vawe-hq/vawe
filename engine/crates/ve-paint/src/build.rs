@@ -61,11 +61,10 @@ impl<'a> Builder<'a> {
         }
         let mut size = 16.0;
         for b in chain.into_iter().rev() {
-            if let Some(t) = self.style(b).and_then(|s| text_of(s, Property::FontSize)) {
-                if let Some(v) = css::parse_len(&t, &LenCtx { percent_base: size, font_size: size, ..cx }) {
+            if let Some(t) = self.style(b).and_then(|s| text_of(s, Property::FontSize))
+                && let Some(v) = css::parse_len(&t, &LenCtx { percent_base: size, font_size: size, ..cx }) {
                     size = v;
                 }
-            }
         }
         size
     }
@@ -111,12 +110,11 @@ impl<'a> Builder<'a> {
                 .find(|c| self.doc.is_some_and(|d| d.tag(self.layout.get(*c).node) == Some("body")));
             let mut source = Some(root);
             let mut bg = self.style(root).and_then(|s| self.color_prop(root, s, Property::BackgroundColor)).filter(|c| c.a > 0);
-            if bg.is_none() {
-                if let Some(b) = body {
+            if bg.is_none()
+                && let Some(b) = body {
                     bg = self.style(b).and_then(|s| self.color_prop(b, s, Property::BackgroundColor)).filter(|c| c.a > 0);
                     source = Some(b);
                 }
-            }
             if let Some(c) = bg {
                 background = c;
                 self.canvas_source = source;
@@ -154,12 +152,11 @@ impl<'a> Builder<'a> {
                 Some(p) => p.parse::<f32>().ok().map(|v| v / 100.0),
                 None => t.parse::<f32>().ok(),
             }
-        }) {
-            if o < 1.0 {
+        })
+            && o < 1.0 {
                 l.opacity = o.clamp(0.0, 1.0);
                 any = true;
             }
-        }
         if let Some(t) = text_of(s, Property::Transform).filter(|t| t.trim() != "none") {
             let m = css::parse_transform(&t, rect.w, rect.h, &cx);
             if !m.is_identity() {
@@ -179,12 +176,11 @@ impl<'a> Builder<'a> {
             l.blend = parse_blend(&t);
             any |= l.blend != BlendMode::Normal;
         }
-        if let Some(t) = text_of(s, Property::ClipPath).filter(|t| t.trim() != "none") {
-            if let Some(c) = css::parse_clip_path(&t, rect, &cx) {
+        if let Some(t) = text_of(s, Property::ClipPath).filter(|t| t.trim() != "none")
+            && let Some(c) = css::parse_clip_path(&t, rect, &cx) {
                 l.clip = Some(c);
                 any = true;
             }
-        }
         if text_of(s, Property::Isolation).is_some_and(|t| t.trim() == "isolate") {
             l.isolate = true;
             any = true;
@@ -206,11 +202,10 @@ impl<'a> Builder<'a> {
     fn paint_tree(&mut self, id: BoxId) {
         let style = self.style(id);
         let mut layer = style.and_then(|s| self.layer_params(id, s));
-        if let (Some(s), None) = (style, &layer) {
-            if self.forms_context(s, &layer) && self.subtree_blends(id) {
+        if let (Some(s), None) = (style, &layer)
+            && self.forms_context(s, &layer) && self.subtree_blends(id) {
                 layer = Some(LayerParams { isolate: true, ..LayerParams::default() });
             }
-        }
         if let Some(l) = &layer {
             self.items.push(DisplayItem::PushLayer(l.clone()));
         }
@@ -325,11 +320,10 @@ impl<'a> Builder<'a> {
             self.push_shadow(rect, radii, sh);
         }
         let bg_is_canvas = self.canvas_source == Some(id);
-        if !bg_is_canvas {
-            if let Some(c) = self.color_prop(id, s, Property::BackgroundColor).filter(|c| c.a > 0) {
+        if !bg_is_canvas
+            && let Some(c) = self.color_prop(id, s, Property::BackgroundColor).filter(|c| c.a > 0) {
                 self.items.push(DisplayItem::FillRect { rect, radii, brush: Brush::Solid(c) });
             }
-        }
         let image = text_of(s, Property::BackgroundImage).or_else(|| {
             text_of(s, Property::Background).filter(|t| t.contains("gradient("))
         });
@@ -345,11 +339,10 @@ impl<'a> Builder<'a> {
         for sh in shadows.iter().filter(|x| x.inset) {
             self.push_shadow(rect, radii, sh);
         }
-        if let Some(t) = text_of(s, Property::Border) {
-            if let Some((width, color)) = self.parse_border(id, &t, current, &cx) {
+        if let Some(t) = text_of(s, Property::Border)
+            && let Some((width, color)) = self.parse_border(id, &t, current, &cx) {
                 self.items.push(DisplayItem::StrokeRect { rect, radii, width, brush: Brush::Solid(color) });
             }
-        }
     }
 
     fn push_shadow(&mut self, rect: Rect, radii: CornerRadii, sh: &ShadowSpec) {

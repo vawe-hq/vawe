@@ -60,3 +60,27 @@ fn unpremul(@builtin(global_invocation_id) id: vec3<u32>) {
     if (o.a > 0.0) { rgb = o.rgb / o.a; }
     textureStore(dst_t, c, vec4<f32>(rgb, o.a));
 }
+
+// Mean of src over [i - left, i + right] along one line (left in dx, right in dy), outside the texture counts as
+// transparent. One invocation per line, running sum, so the cost does not depend on the window.
+@compute @workgroup_size(64)
+fn box_blur(@builtin(global_invocation_id) id: vec3<u32>) {
+    let horizontal = p.dir == 0u;
+    let len = select(i32(p.dims.y), i32(p.dims.x), horizontal);
+    let lines = select(i32(p.dims.x), i32(p.dims.y), horizontal);
+    let line = i32(id.x);
+    if (line >= lines) { return; }
+    let l = i32(p.dx);
+    let r = i32(p.dy);
+    let inv = 1.0 / f32(l + r + 1);
+    var acc = vec4<f32>(0.0);
+    for (var i = 0; i <= min(r, len - 1); i++) {
+        acc += textureLoad(src_t, select(vec2<i32>(line, i), vec2<i32>(i, line), horizontal), 0);
+    }
+    for (var i = 0; i < len; i++) {
+        textureStore(dst_t, select(vec2<i32>(line, i), vec2<i32>(i, line), horizontal), acc * inv);
+        let add = i + 1 + r;
+        if (add < len) { acc += textureLoad(src_t, select(vec2<i32>(line, add), vec2<i32>(add, line), horizontal), 0); }
+        if (i >= l) { acc -= textureLoad(src_t, select(vec2<i32>(line, i - l), vec2<i32>(i - l, line), horizontal), 0); }
+    }
+}

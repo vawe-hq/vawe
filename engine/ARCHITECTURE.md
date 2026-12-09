@@ -35,7 +35,7 @@ Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` 
 | ve-anim | WAAPI and CSS keyframes timing | `AnimationTimeline` (`seek(ms)`, `add`, `register_css_keyframes`, `start_css_animation`, `animations_of(node)`, `sample() -> Vec<AnimatedValue>`), `Timing::progress_at`, `Easing`, `Keyframe`, `interpolate` |
 | ve-layout | Taffy and Parley | `LayoutEngine::layout(doc, styles, fonts, viewport) -> LayoutTree`, `LayoutTree::bounding_rect(NodeId)`, `Rect`, `GlyphRun`, `FontRegistry` |
 | ve-paint | display list, svg | `DisplayList`, `DisplayItem`, `Brush`, `LayerParams`, `build_display_list`; feature `vello`: `scene::build_scene -> vello::Scene` |
-| ve-comp | GPU compositor, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`; feature `gpu` |
+| ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
 | ve-js | deno_core isolate and ops | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
 | ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
 | ve-cli | binary `vawe-engine` | `render`, `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
@@ -87,9 +87,10 @@ Checked on crates.io and docs.rs on 2026-12-09. Pins are exact in the root `Carg
 | skrifa | 0.50.0 | the exact version vello 0.12.1 asks for |
 | vello | 0.12.1 | requires wgpu ^30, peniko ^0.6.1, skrifa ^0.50 |
 | wgpu | 30.0.2 | NOT 31: vello 0.12.1 asks for ^30.0.0 |
-| vello_svg | 0.12.0 | requires vello ^0.12, usvg ^0.48, kurbo ^0.13.1, peniko ^0.6.1 |
+| vello_svg | 0.12.0 | requires vello ^0.12, usvg ^0.48, kurbo ^0.13.1, peniko ^0.6.1; the root pin has `default-features = false` so the cpu build does not pull vello, `ve-paint/vello` turns the `vello` feature on |
 | usvg | 0.48.0 | NOT 0.51: vello_svg 0.12.0 asks for ^0.48 |
-| vello_cpu | 0.5.0 | fallback renderer; not wired yet |
+| vello_cpu | 0.5.0 | `CpuCompositor` (feature `cpu`), with its `multithreading` feature so the thread count can be tested |
+| fearless_simd | 1.3.0 | the exact version vello_cpu 0.5.0 uses; feature `force_support_fallback` gives the scalar level that `CpuCompositor` runs at |
 | kurbo, peniko | 0.13.1, 0.6.1 | shared by vello, vello_svg, parley |
 | clap 4.6.10, regex 1.13.2, png 0.18.1, thiserror 2.0.21 | | tooling |
 
@@ -106,6 +107,16 @@ Docs used:
 - https://docs.rs/html5ever/0.40.1/html5ever/ and https://docs.rs/markup5ever_rcdom/0.40.1/
 - https://docs.rs/deno_core/0.414.0/deno_core/ (`extension!`, `op2`, `JsRuntime`)
 - Wiring model: https://github.com/DioxusLabs/blitz (html5ever DOM, style, Taffy, Parley, Vello).
+
+## CPU path (no GPU)
+
+- `CpuCompositor` (`ve-comp`, feature `cpu`) draws the same display lists as `GpuCompositor`: fills, strokes, gradients, outer and inset box-shadow, layers, transforms, clips, blend modes, text, inline svg (vello_svg `RenderSink` over vello_cpu), css `blur` and `drop-shadow`, and motion-blur accumulation (`render_blurred`).
+- A filter layer draws into its own canvas-sized surface, is blurred in f32 on its alpha bounding box (`blur::gaussian`) and is drawn back as an image.
+- Blur: sigma below 5 is a direct kernel, from 5 up three box blurs per axis with a running sum (`blur::box_windows`, Kovesi widths). The cost does not depend on sigma. The GPU filter shader (`box_blur` in `filter.wgsl`) uses the same windows.
+- Determinism: vello_cpu runs at the scalar SIMD level with no worker threads by default. `tests/cpu.rs` checks that the bytes are equal across runs and across 0, 1, 3 and 8 threads. `with_native_simd()` is faster but not guaranteed equal across machines.
+- Docker: the `Dockerfile` at the root builds the cpu feature only on `rust:1.99-slim-bookworm` and runs `render_png` in `debian:bookworm-slim` with ffmpeg installed. `ve-cli` cannot build without the GPU yet (it depends on `ve-comp` with no feature choice and on ve-js), so the image holds the `render_png` example until ve-cli grows a `cpu` feature.
+- `render_png` of the fixed scene gives the same PNG bytes (sha256 59fc3158...) on macOS arm64 and in the Linux arm64 container. x86_64 Linux is not tested yet.
+- Parity (`cargo test -p ve-comp --features gpu,cpu --test parity -- --nocapture`) prints max channel difference and PSNR per case; every case is above 44 dB.
 
 ## Exit codes
 

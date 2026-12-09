@@ -1,6 +1,7 @@
 //! Turns a `DisplayList` into a `Frame`. `Compositor` is the boundary; M0 ships a CPU solid-colour implementation,
 //! the `gpu` feature is for the vello + wgpu one (render, readback, motion-blur accumulation).
 
+pub mod blur;
 #[cfg(feature = "gpu")]
 pub mod gpu;
 #[cfg(feature = "gpu")]
