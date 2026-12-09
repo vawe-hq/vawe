@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn flags_unsupported_css_and_dom() {
         let r = check_source(&page(
-            "<style>div{zoom:2;color:red}</style><div style='mask-image:none'></div><script>new ResizeObserver(()=>{}); c.getContext('2d')</script>",
+            "<style>div{zoom:2;color:red}</style><div style='mask-image:linear-gradient(red,blue)'></div><script>new ResizeObserver(()=>{}); c.getContext('2d')</script>",
         ));
         assert_eq!(r.unsupported_css, vec!["zoom", "mask-image"]);
         assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
