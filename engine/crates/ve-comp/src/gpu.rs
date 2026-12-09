@@ -1,0 +1,466 @@
+//! GPU compositor: vello renders a `ScenePlan` into a texture, css filters run as compute passes on filter layers,
+//! and a resolve pass packs the result (or the running motion-blur sum) into a tight RGBA buffer that is read back once.
+
+use crate::{CompError, Compositor};
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
+use std::thread::Thread;
+use ve_encode::{Frame, PixelFormat};
+use ve_paint::scene::{FilterOp, FilterPass, SceneBuilder};
+use ve_paint::DisplayList;
+use vello::peniko::Color;
+use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions};
+use wgpu::{
+    BindGroup, BindGroupLayout, Buffer, ComputePipeline, Device, Queue, Texture, TextureFormat, TextureUsages, TextureView,
+};
+
+fn block_on<F: Future>(fut: F) -> F::Output {
+    struct Unpark(Thread);
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let waker = Waker::from(Arc::new(Unpark(std::thread::current())));
+    let mut cx = Context::from_waker(&waker);
+    let mut fut = std::pin::pin!(fut);
+    loop {
+        match Pin::as_mut(&mut fut).poll(&mut cx) {
+            Poll::Ready(v) => return v,
+            Poll::Pending => std::thread::park(),
+        }
+    }
+}
+
+const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
+const UNIFORM_STRIDE: u64 = 256;
+const MAX_STAGES: u64 = 256;
+
+struct PassTextures {
+    /// Three scratch textures and the final image texture (index 3).
+    _tex: [Texture; 4],
+    views: [TextureView; 4],
+    groups: HashMap<(u8, u8, u8), BindGroup>,
+}
+
+struct Pipes {
+    filter_layout: BindGroupLayout,
+    blur: ComputePipeline,
+    combine: ComputePipeline,
+    unpremul: ComputePipeline,
+    resolve_layout: BindGroupLayout,
+    accumulate: ComputePipeline,
+    resolve_acc: ComputePipeline,
+    resolve_tex: ComputePipeline,
+}
+
+struct Targets {
+    width: u32,
+    height: u32,
+    _texture: Texture,
+    view: TextureView,
+    _accum: Buffer,
+    out: Buffer,
+    readback: Buffer,
+    resolve_uniform: Buffer,
+    resolve_group: BindGroup,
+    accum_count: u32,
+}
+
+pub struct GpuCompositor {
+    device: Device,
+    queue: Queue,
+    renderer: Renderer,
+    pipes: Pipes,
+    filter_uniform: Buffer,
+    passes: HashMap<u64, PassTextures>,
+    targets: Option<Targets>,
+    builder: SceneBuilder,
+    pub adapter_name: String,
+}
+
+fn words(w: &[u32]) -> Vec<u8> {
+    w.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+
+fn f(v: f32) -> u32 {
+    v.to_bits()
+}
+
+fn storage_texture(device: &Device, w: u32, h: u32, extra: TextureUsages) -> Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: FORMAT,
+        usage: TextureUsages::STORAGE_BINDING | TextureUsages::TEXTURE_BINDING | extra,
+        view_formats: &[],
+    })
+}
+
+impl GpuCompositor {
+    pub fn new() -> Result<Self, CompError> {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            ..Default::default()
+        }))
+        .map_err(|e| CompError::NoAdapter(e.to_string()))?;
+        let adapter_name = adapter.get_info().name;
+        let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("ve-comp"),
+            required_limits: adapter.limits(),
+            ..Default::default()
+        }))
+        .map_err(|e| CompError::NoAdapter(e.to_string()))?;
+        let renderer = Renderer::new(
+            &device,
+            RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() },
+        )
+        .map_err(|e| CompError::Render(e.to_string()))?;
+        let pipes = Pipes::new(&device);
+        let filter_uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("filter uniforms"),
+            size: UNIFORM_STRIDE * MAX_STAGES,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        Ok(GpuCompositor { device, queue, renderer, pipes, filter_uniform, passes: HashMap::new(), targets: None, builder: SceneBuilder::new(), adapter_name })
+    }
+
+    pub fn builder_mut(&mut self) -> &mut SceneBuilder {
+        &mut self.builder
+    }
+
+    fn ensure_targets(&mut self, w: u32, h: u32) {
+        if self.targets.as_ref().is_some_and(|t| t.width == w && t.height == h) {
+            return;
+        }
+        let texture = storage_texture(&self.device, w, h, TextureUsages::COPY_SRC);
+        let view = texture.create_view(&Default::default());
+        let px = w as u64 * h as u64;
+        let buf = |label, size, usage| self.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
+        let accum = buf("accum", px * 16, wgpu::BufferUsages::STORAGE);
+        let out = buf("out", px * 4, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
+        let readback = buf("readback", px * 4, wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
+        let resolve_uniform = buf("resolve uniform", 16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
+        let resolve_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.pipes.resolve_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+                wgpu::BindGroupEntry { binding: 1, resource: accum.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: out.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: resolve_uniform.as_entire_binding() },
+            ],
+        });
+        self.targets = Some(Targets { width: w, height: h, _texture: texture, view, _accum: accum, out, readback, resolve_uniform, resolve_group, accum_count: 0 });
+    }
+
+    /// Renders the filter passes, then the main scene, into the target texture.
+    fn draw(&mut self, list: &DisplayList) -> Result<(), CompError> {
+        self.ensure_targets(list.width, list.height);
+        let plan = self.builder.build(list);
+        for pass in &plan.passes {
+            self.run_pass(pass)?;
+        }
+        let base = Color::from_rgba8(list.background.r, list.background.g, list.background.b, list.background.a);
+        let t = self.targets.as_ref().expect("targets exist");
+        self.renderer
+            .render_to_texture(
+                &self.device,
+                &self.queue,
+                &plan.scene,
+                &t.view,
+                &RenderParams { base_color: base, width: list.width, height: list.height, antialiasing_method: AaConfig::Area },
+            )
+            .map_err(|e| CompError::Render(e.to_string()))
+    }
+
+    fn pass_textures(&mut self, pass: &FilterPass) -> &mut PassTextures {
+        let key = pass.image.data.id();
+        if !self.passes.contains_key(&key) {
+            let mk = |extra| storage_texture(&self.device, pass.width, pass.height, extra);
+            let tex = [mk(TextureUsages::empty()), mk(TextureUsages::empty()), mk(TextureUsages::empty()), mk(TextureUsages::COPY_SRC)];
+            let views = [0, 1, 2, 3].map(|i| tex[i].create_view(&Default::default()));
+            self.renderer.override_image(
+                &pass.image,
+                Some(wgpu::TexelCopyTextureInfoBase { texture: tex[3].clone(), mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }),
+            );
+            self.passes.insert(key, PassTextures { _tex: tex, views, groups: HashMap::new() });
+        }
+        self.passes.get_mut(&key).expect("just inserted")
+    }
+
+    fn run_pass(&mut self, pass: &FilterPass) -> Result<(), CompError> {
+        let (w, h) = (pass.width, pass.height);
+        let key = pass.image.data.id();
+        self.pass_textures(pass);
+        {
+            let pt = &self.passes[&key];
+            self.renderer
+                .render_to_texture(
+                    &self.device,
+                    &self.queue,
+                    &pass.scene,
+                    &pt.views[0],
+                    &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AaConfig::Area },
+                )
+                .map_err(|e| CompError::Render(e.to_string()))?;
+        }
+        enum Stage {
+            Blur(u8, u8, f32, u32),
+            Combine { src: u8, orig: u8, dst: u8, dx: f32, dy: f32, color: [f32; 4] },
+            Unpremul(u8),
+        }
+        let mut stages = Vec::new();
+        let mut cur = 0u8;
+        for op in &pass.ops {
+            let (t, d) = ((cur + 1) % 3, (cur + 2) % 3);
+            match *op {
+                FilterOp::Blur { sigma } => {
+                    stages.push(Stage::Blur(cur, t, sigma, 0));
+                    stages.push(Stage::Blur(t, d, sigma, 1));
+                    cur = d;
+                }
+                FilterOp::DropShadow { dx, dy, sigma, color } => {
+                    stages.push(Stage::Blur(cur, t, sigma, 0));
+                    stages.push(Stage::Blur(t, d, sigma, 1));
+                    stages.push(Stage::Combine { src: d, orig: cur, dst: t, dx, dy, color });
+                    cur = t;
+                }
+            }
+        }
+        stages.push(Stage::Unpremul(cur));
+        if stages.len() as u64 > MAX_STAGES {
+            return Err(CompError::Render("too many filter stages".into()));
+        }
+        let mut offsets = Vec::new();
+        for (i, s) in stages.iter().enumerate() {
+            let u = match s {
+                Stage::Blur(_, _, sigma, dir) => words(&[w, h, *dir, 0, f(*sigma), 0, 0, 0, 0, 0, 0, 0]),
+                Stage::Combine { dx, dy, color, .. } => words(&[w, h, 0, 1, 0, f(*dx), f(*dy), 0, f(color[0]), f(color[1]), f(color[2]), f(color[3])]),
+                Stage::Unpremul(_) => words(&[w, h, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
+            };
+            let off = i as u64 * UNIFORM_STRIDE;
+            self.queue.write_buffer(&self.filter_uniform, off, &u);
+            offsets.push(off as u32);
+        }
+        let layout = self.pipes.filter_layout.clone();
+        let uniform = &self.filter_uniform;
+        let device = &self.device;
+        let pt = self.passes.get_mut(&key).expect("pass textures exist");
+        let mut groups_needed = Vec::new();
+        for s in &stages {
+            groups_needed.push(match s {
+                Stage::Blur(src, dst, ..) => (*src, *src, *dst),
+                Stage::Combine { src, orig, dst, .. } => (*src, *orig, *dst),
+                Stage::Unpremul(src) => (*src, *src, 3),
+            });
+        }
+        for k in &groups_needed {
+            if !pt.groups.contains_key(k) {
+                let g = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: None,
+                    layout: &layout,
+                    entries: &[
+                        wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&pt.views[k.0 as usize]) },
+                        wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&pt.views[k.1 as usize]) },
+                        wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&pt.views[k.2 as usize]) },
+                        wgpu::BindGroupEntry {
+                            binding: 3,
+                            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: uniform, offset: 0, size: wgpu::BufferSize::new(48) }),
+                        },
+                    ],
+                });
+                pt.groups.insert(*k, g);
+            }
+        }
+        let mut enc = device.create_command_encoder(&Default::default());
+        {
+            let mut cp = enc.begin_compute_pass(&Default::default());
+            for (i, s) in stages.iter().enumerate() {
+                let pipe = match s {
+                    Stage::Blur(..) => &self.pipes.blur,
+                    Stage::Combine { .. } => &self.pipes.combine,
+                    Stage::Unpremul(_) => &self.pipes.unpremul,
+                };
+                cp.set_pipeline(pipe);
+                cp.set_bind_group(0, &pt.groups[&groups_needed[i]], &[offsets[i]]);
+                cp.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1);
+            }
+        }
+        self.queue.submit([enc.finish()]);
+        self.renderer.mark_override_image_dirty(&pass.image);
+        Ok(())
+    }
+
+    fn resolve_and_read(&mut self, from_accum: bool, out: &mut Frame) -> Result<(), CompError> {
+        let t = self.targets.as_ref().expect("targets exist");
+        let (w, h) = (t.width, t.height);
+        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[w, h, f(1.0), 0]));
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        {
+            let mut cp = enc.begin_compute_pass(&Default::default());
+            cp.set_pipeline(if from_accum { &self.pipes.resolve_acc } else { &self.pipes.resolve_tex });
+            cp.set_bind_group(0, &t.resolve_group, &[]);
+            cp.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1);
+        }
+        let size = w as u64 * h as u64 * 4;
+        enc.copy_buffer_to_buffer(&t.out, 0, &t.readback, 0, size);
+        self.queue.submit([enc.finish()]);
+        let slice = t.readback.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| CompError::Render(e.to_string()))?;
+        rx.recv().map_err(|e| CompError::Render(e.to_string()))?.map_err(|e| CompError::Render(e.to_string()))?;
+        {
+            let view = slice.get_mapped_range().map_err(|e| CompError::Render(e.to_string()))?;
+            out.width = w;
+            out.height = h;
+            out.format = PixelFormat::Rgba8;
+            out.data.resize(size as usize, 0);
+            out.data.copy_from_slice(&view);
+        }
+        t.readback.unmap();
+        Ok(())
+    }
+
+    /// One frame, no motion blur. `out` is reused when it already has the right size.
+    pub fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
+        self.draw(list)?;
+        self.resolve_and_read(false, out)
+    }
+
+    pub fn begin_accumulation(&mut self) {
+        if let Some(t) = self.targets.as_mut() {
+            t.accum_count = 0;
+        }
+    }
+
+    /// Renders one subframe and adds it to the running sum with `weight` (1/N for N subframes).
+    pub fn add_subframe(&mut self, list: &DisplayList, weight: f32) -> Result<(), CompError> {
+        self.draw(list)?;
+        let t = self.targets.as_mut().expect("targets exist");
+        let first = (t.accum_count == 0) as u32;
+        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[t.width, t.height, f(weight), first]));
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        {
+            let mut cp = enc.begin_compute_pass(&Default::default());
+            cp.set_pipeline(&self.pipes.accumulate);
+            cp.set_bind_group(0, &t.resolve_group, &[]);
+            cp.dispatch_workgroups(t.width.div_ceil(8), t.height.div_ceil(8), 1);
+        }
+        self.queue.submit([enc.finish()]);
+        t.accum_count += 1;
+        Ok(())
+    }
+
+    pub fn finish_accumulation(&mut self, out: &mut Frame) -> Result<(), CompError> {
+        self.resolve_and_read(true, out)
+    }
+
+    /// Motion blur: the mean of the subframes, read back once.
+    pub fn render_blurred(&mut self, subframes: &[DisplayList], out: &mut Frame) -> Result<(), CompError> {
+        if subframes.len() <= 1 {
+            return match subframes.first() {
+                Some(l) => self.render_into(l, out),
+                None => Err(CompError::Render("no subframes".into())),
+            };
+        }
+        let w = 1.0 / subframes.len() as f32;
+        self.begin_accumulation();
+        for l in subframes {
+            self.add_subframe(l, w)?;
+        }
+        self.finish_accumulation(out)
+    }
+}
+
+impl Compositor for GpuCompositor {
+    fn render(&mut self, list: &DisplayList) -> Result<Frame, CompError> {
+        let mut out = Frame { width: 0, height: 0, format: PixelFormat::Rgba8, data: Vec::new() };
+        self.render_into(list, &mut out)?;
+        Ok(out)
+    }
+}
+
+impl Pipes {
+    fn new(device: &Device) -> Pipes {
+        let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+            count: None,
+        };
+        let filter_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("filter"),
+            entries: &[
+                tex_entry(0),
+                tex_entry(1),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::StorageTexture { access: wgpu::StorageTextureAccess::WriteOnly, format: FORMAT, view_dimension: wgpu::TextureViewDimension::D2 },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(48) },
+                    count: None,
+                },
+            ],
+        });
+        let storage = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, has_dynamic_offset: false, min_binding_size: None },
+            count: None,
+        };
+        let resolve_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("resolve"),
+            entries: &[
+                tex_entry(0),
+                storage(1),
+                storage(2),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::COMPUTE,
+                    ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: wgpu::BufferSize::new(16) },
+                    count: None,
+                },
+            ],
+        });
+        let filter_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("filter"), source: wgpu::ShaderSource::Wgsl(include_str!("shaders/filter.wgsl").into()) });
+        let resolve_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("resolve"), source: wgpu::ShaderSource::Wgsl(include_str!("shaders/resolve.wgsl").into()) });
+        let pipe = |layout: &BindGroupLayout, module: &wgpu::ShaderModule, entry: &str| {
+            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(layout)], immediate_size: 0 });
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some(entry),
+                layout: Some(&pl),
+                module,
+                entry_point: Some(entry),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        };
+        Pipes {
+            blur: pipe(&filter_layout, &filter_mod, "blur"),
+            combine: pipe(&filter_layout, &filter_mod, "combine"),
+            unpremul: pipe(&filter_layout, &filter_mod, "unpremul"),
+            accumulate: pipe(&resolve_layout, &resolve_mod, "accumulate"),
+            resolve_acc: pipe(&resolve_layout, &resolve_mod, "resolve_acc"),
+            resolve_tex: pipe(&resolve_layout, &resolve_mod, "resolve_tex"),
+            filter_layout,
+            resolve_layout,
+        }
+    }
+}

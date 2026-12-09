@@ -7,6 +7,7 @@ publish.workspace = true
 [features]
 default = []
 gpu = ["ve-paint/vello", "dep:wgpu", "dep:vello"]
+cpu = ["dep:vello_cpu"]
 
 [dependencies]
 ve-paint.workspace = true
@@ -15,3 +16,21 @@ ve-encode.workspace = true
 thiserror.workspace = true
 wgpu = { workspace = true, optional = true }
 vello = { workspace = true, optional = true }
+vello_cpu = { workspace = true, optional = true }
+
+[dev-dependencies]
+ve-layout.workspace = true
+ve-dom.workspace = true
+skrifa.workspace = true
+
+[[example]]
+name = "bench"
+required-features = ["gpu"]
+
+[[test]]
+name = "gpu"
+required-features = ["gpu"]
+
+[[test]]
+name = "cpu"
+required-features = ["cpu"]

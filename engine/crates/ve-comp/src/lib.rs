@@ -1,6 +1,15 @@
 //! Turns a `DisplayList` into a `Frame`. `Compositor` is the boundary; M0 ships a CPU solid-colour implementation,
 //! the `gpu` feature is for the vello + wgpu one (render, readback, motion-blur accumulation).
 
+#[cfg(feature = "gpu")]
+pub mod gpu;
+#[cfg(feature = "gpu")]
+pub use gpu::GpuCompositor;
+#[cfg(feature = "cpu")]
+pub mod cpu;
+#[cfg(feature = "cpu")]
+pub use cpu::CpuCompositor;
+
 use ve_encode::{Frame, PixelFormat};
 use ve_paint::{Brush, DisplayItem, DisplayList};
 use ve_style::Rgba;

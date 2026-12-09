@@ -1,12 +1,17 @@
 //! Display list: what to draw, in paint order, with no pixels. `build_display_list` turns layout + styles into it;
 //! ve-comp (or the `vello` feature's `scene` module) turns it into pixels.
 
+mod build;
+pub mod css;
 #[cfg(feature = "vello")]
 pub mod scene;
 
+use std::sync::Arc;
 use ve_dom::NodeId;
-use ve_layout::{GlyphRun, LayoutTree, Rect};
-use ve_style::{Property, Rgba, StyleMap};
+pub use ve_layout::{GlyphRun, Rect};
+use ve_style::Rgba;
+
+pub use build::{build_display_list, build_display_list_with_doc};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine(pub [f64; 6]);
@@ -33,7 +38,8 @@ pub struct GradientStop {
 pub enum Brush {
     Solid(Rgba),
     Linear { start: (f32, f32), end: (f32, f32), stops: Vec<GradientStop> },
-    Radial { center: (f32, f32), radius: f32, stops: Vec<GradientStop> },
+    /// `ratio` is the vertical radius over `radius`, so an ellipse is one radius and a ratio.
+    Radial { center: (f32, f32), radius: f32, ratio: f32, stops: Vec<GradientStop> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,9 +76,19 @@ pub enum Clip {
 pub struct LayerParams {
     pub opacity: f32,
     pub blend: BlendMode,
+    /// Relative to the parent layer; it moves the clip and everything drawn until the matching `PopLayer`.
     pub transform: Affine,
+    /// In this layer's own coordinates (after `transform`).
     pub clip: Option<Clip>,
     pub filters: Vec<Filter>,
+    /// Force a real compositing group (`isolation: isolate`, or a context that holds a blended child).
+    pub isolate: bool,
+}
+
+impl Default for LayerParams {
+    fn default() -> Self {
+        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -82,7 +98,7 @@ pub enum DisplayItem {
     BoxShadow { rect: Rect, radii: CornerRadii, dx: f32, dy: f32, blur: f32, spread: f32, color: Rgba, inset: bool },
     Text { node: NodeId, run: GlyphRun, brush: Brush },
     /// An inline `<svg>`: drawn through usvg and vello_svg.
-    Svg { node: NodeId, rect: Rect },
+    Svg { node: NodeId, rect: Rect, markup: Arc<str> },
     PushLayer(LayerParams),
     PopLayer,
 }
@@ -96,12 +112,3 @@ pub struct DisplayList {
     pub items: Vec<DisplayItem>,
 }
 
-/// M0: the canvas background from the document element's (or body's) computed `background-color`, no items.
-pub fn build_display_list(layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32) -> DisplayList {
-    let background = layout
-        .root
-        .and_then(|r| styles.get(layout.get(r).node))
-        .and_then(|s| s.color(Property::BackgroundColor))
-        .unwrap_or(Rgba::TRANSPARENT);
-    DisplayList { width, height, background, items: vec![] }
-}
