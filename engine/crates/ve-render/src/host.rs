@@ -58,7 +58,7 @@ impl Shared {
         Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, files, styles: None, trees: Vec::new(), timings: Timings::default() }))
     }
 
-    /// The typed cascade of the document. What layout and text cannot hold is recorded as unsupported.
+    /// The typed cascade of the document. What layout and text cannot hold, and a transform paint cannot draw, is recorded as unsupported.
     fn base_styles(&mut self, doc: &Document) -> Rc<typed::StyleMap> {
         if let Some((v, s)) = &self.styles
             && *v == doc.version()
@@ -68,7 +68,7 @@ impl Shared {
         let t = Instant::now();
         let map = self.style.resolve(doc);
         for u in self.style.unsupported().iter().cloned().chain(map.unsupported()) {
-            if Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
+            if u.property == "transform" || Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
                 ve_dom::diag::record(u);
             }
         }

@@ -13,6 +13,7 @@ use fearless_simd::Level;
 use std::collections::HashMap;
 use std::sync::Arc;
 use ve_encode::{Frame, PixelFormat};
+use ve_paint::transform3d::{LayerRaster, plan_layer};
 use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use ve_style::Rgba;
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
@@ -28,6 +29,7 @@ enum Kind {
     Neutral,
     Layer,
     Filter(LayerParams),
+    Project(LayerParams, Option<LayerRaster>),
 }
 
 struct State {
@@ -59,6 +61,7 @@ pub struct CpuCompositor {
     buf: Vec<f32>,
     scratch: Vec<f32>,
     shadow: Vec<f32>,
+    warped: Vec<u8>,
 }
 
 struct Bytes(Arc<Vec<u8>>);
@@ -227,6 +230,7 @@ impl CpuCompositor {
             buf: Vec::new(),
             scratch: Vec::new(),
             shadow: Vec::new(),
+            warped: Vec::new(),
         }
     }
 
@@ -246,8 +250,14 @@ impl CpuCompositor {
         self.fonts.insert(blob_id, FontData::new(Blob::new(Arc::new(Bytes(data))), index));
     }
 
+    /// The pixel size of the surface being drawn: the frame, or the texture of the projected layer that holds it.
+    fn target(&self) -> (u16, u16) {
+        self.surfaces.last().map_or(self.size, |s| (s.pixmap.width(), s.pixmap.height()))
+    }
+
     fn canvas(&self) -> Rect {
-        Rect::new(0.0, 0.0, self.size.0 as f64, self.size.1 as f64)
+        let (w, h) = self.target();
+        Rect::new(0.0, 0.0, w as f64, h as f64)
     }
 
     fn tf(&self) -> KAffine {
@@ -259,7 +269,15 @@ impl CpuCompositor {
     }
 
     fn new_surface(&mut self) {
-        let mut s = self.spare.pop().unwrap_or_else(|| Surface::new(self.size.0, self.size.1, self.settings));
+        let (w, h) = self.target();
+        self.new_surface_sized(w, h);
+    }
+
+    fn new_surface_sized(&mut self, w: u16, h: u16) {
+        let mut s = match self.spare.iter().position(|s| (s.pixmap.width(), s.pixmap.height()) == (w, h)) {
+            Some(i) => self.spare.swap_remove(i),
+            None => Surface::new(w, h, self.settings),
+        };
         s.ctx.reset();
         self.surfaces.push(s);
     }
@@ -274,7 +292,7 @@ impl CpuCompositor {
         self.surfaces.clear();
         self.frames.clear();
         self.problems.clear();
-        self.new_surface();
+        self.new_surface_sized(size.0, size.1);
         let canvas = self.canvas();
         let ctx = &mut self.cur().ctx;
         ctx.set_transform(KAffine::IDENTITY);
@@ -302,6 +320,9 @@ impl CpuCompositor {
     }
 
     fn recycle(&mut self, s: Surface) {
+        if self.spare.len() >= 8 {
+            self.spare.remove(0);
+        }
         self.spare.push(s);
     }
 
@@ -480,6 +501,20 @@ impl CpuCompositor {
 
     fn push(&mut self, p: &LayerParams) {
         let tf = self.tf() * KAffine::new(p.transform.0);
+        if let Some(proj) = &p.projection {
+            let (w, h) = self.target();
+            let plan = plan_layer(tf.as_coeffs(), proj, (w as u32, h as u32));
+            let (size, raster) = match &plan {
+                Some(r) => ((r.size.0 as u16, r.size.1 as u16), KAffine::new(r.raster)),
+                None => ((1, 1), KAffine::IDENTITY),
+            };
+            self.new_surface_sized(size.0, size.1);
+            let ctx = &mut self.cur().ctx;
+            ctx.set_transform(KAffine::IDENTITY);
+            ctx.push_clip_layer(&Rect::new(1.0, 1.0, size.0 as f64 - 1.0, size.1 as f64 - 1.0).to_path(0.1));
+            self.frames.push(State { tf: raster, kind: Kind::Project(p.clone(), plan) });
+            return;
+        }
         if !p.filters.is_empty() {
             self.new_surface();
             self.frames.push(State { tf, kind: Kind::Filter(p.clone()) });
@@ -504,7 +539,25 @@ impl CpuCompositor {
             Kind::Neutral => {}
             Kind::Layer => self.cur().ctx.pop_layer(),
             Kind::Filter(p) => self.finish_filter(f.tf, &p),
+            Kind::Project(p, plan) => self.finish_project(&p, plan),
         }
+    }
+
+    fn finish_project(&mut self, p: &LayerParams, plan: Option<LayerRaster>) {
+        let mut s = self.surfaces.pop().expect("projected layer surface");
+        s.ctx.pop_layer();
+        if let Some(plan) = plan {
+            s.rasterize(&mut self.resources);
+            let mut px = std::mem::take(&mut self.warped);
+            crate::warp::resample(s.pixmap.data_as_u8_slice(), plan.size, &plan.warp, (false, false), &mut px);
+            let [x, y, w, h] = plan.warp.region;
+            let mut image = Pixmap::new(w as u16, h as u16);
+            image.data_as_u8_slice_mut().copy_from_slice(&px);
+            self.warped = px;
+            let tf = self.tf();
+            self.paint_image(image, (x as usize, y as usize), tf, p);
+        }
+        self.recycle(s);
     }
 
     fn finish_filter(&mut self, tf: KAffine, p: &LayerParams) {
@@ -533,7 +586,7 @@ impl CpuCompositor {
         }
         if let Some((x0, y0, x1, y1)) = alpha_bounds(&s.pixmap) {
             let (px, py) = ((reach + shift.0) as usize, (reach + shift.1) as usize);
-            let (cw, ch) = (self.size.0 as usize, self.size.1 as usize);
+            let (cw, ch) = (s.pixmap.width() as usize, s.pixmap.height() as usize);
             let (rx0, ry0) = (x0.saturating_sub(px), y0.saturating_sub(py));
             let (rw, rh) = ((x1 + px).min(cw) - rx0, (y1 + py).min(ch) - ry0);
             self.load_region(&s.pixmap, (rx0, ry0), (rw, rh));
@@ -684,7 +737,7 @@ fn pixmap_of(cache: &mut HashMap<u64, Arc<Pixmap>>, image: &ve_image::RasterImag
         .entry(image.id)
         .or_insert_with(|| {
             let mut pm = Pixmap::new(image.width as u16, image.height as u16);
-            for (dst, src) in pm.data_as_u8_slice_mut().chunks_exact_mut(4).zip(image.rgba.chunks_exact(4)) {
+            for (dst, src) in pm.data_as_u8_slice_mut().as_chunks_mut::<4>().0.iter_mut().zip(image.rgba.as_chunks::<4>().0) {
                 let a = src[3] as u32;
                 for k in 0..3 {
                     dst[k] = ((src[k] as u32 * a + 127) / 255) as u8;

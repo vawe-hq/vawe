@@ -69,7 +69,6 @@ fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>
 
 /// The text of every classic script and module the page runs, and the reasons a script could not be read.
 fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
-    let root = repo_root(&page.base_dir).unwrap_or_else(|| page.base_dir.clone());
     let doc = &page.doc;
     let root = page.contract_root();
     let (mut out, mut problems, mut seen) = (Vec::new(), Vec::new(), Vec::new());
@@ -205,6 +204,12 @@ mod tests {
         ));
         assert_eq!(r.unsupported_css, vec!["zoom", "mask-image"]);
         assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
+    }
+
+    #[test]
+    fn a_3d_transform_and_its_properties_pass_the_check() {
+        let r = check_source(&page("<style>a{transform:rotateY(10deg);perspective:800px;perspective-origin:0 0;transform-style:flat;backface-visibility:hidden}</style><script>el.animate([{transform:'perspective(900px) rotateX(4deg)'}])</script>"));
+        assert!(r.is_clean(), "{r:?}");
     }
 
     #[test]

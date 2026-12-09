@@ -2,7 +2,8 @@
 //! nothing for it.
 #![deny(clippy::wildcard_enum_match_arm)]
 
-use crate::{Affine, BlendMode, Brush, Clip, Corner, CornerRadii, Filter, GradientStop};
+use crate::transform3d::Mat4;
+use crate::{BlendMode, Brush, Clip, Corner, CornerRadii, Filter, GradientStop};
 use lightningcss::properties::border_radius::BorderRadius;
 use lightningcss::properties::masking::{ClipPath, GeometryBox};
 use lightningcss::values::gradient::{Circle, Ellipse, EndingShape, Gradient, GradientItem, LineDirection, LinearGradient, RadialGradient, ShapeExtent};
@@ -25,27 +26,28 @@ pub(crate) fn css_text(v: &impl ToCss) -> String {
 }
 
 /// `translate`, `rotate`, `scale` and `transform` as one matrix about the box origin, in the order CSS applies them.
-pub(crate) fn affine(s: &ComputedStyle, rect: Rect) -> Affine {
-    let mut m = Affine::IDENTITY;
+pub(crate) fn matrix(s: &ComputedStyle, rect: Rect) -> Mat4 {
+    let mut m = Mat4::IDENTITY;
     if let Some((x, y)) = s.translate() {
-        m = m.then_after(Affine::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64));
+        m = m.mul(&Mat4::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64, 0.0));
     }
-    let (sn, cs) = (s.rotate() as f64).sin_cos();
-    m = m.then_after(Affine([cs, sn, -sn, cs, 0.0, 0.0]));
+    m = m.mul(&Mat4::rotate3d(0.0, 0.0, 1.0, s.rotate() as f64));
     let (sx, sy) = s.scale();
-    m = m.then_after(Affine([sx as f64, 0.0, 0.0, sy as f64, 0.0, 0.0]));
+    m = m.mul(&Mat4::scale(sx as f64, sy as f64, 1.0));
     for op in s.transform() {
         let t = match *op {
-            TransformOp::Translate { x, y } => Affine::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64),
-            TransformOp::Scale { x, y } => Affine([x as f64, 0.0, 0.0, y as f64, 0.0, 0.0]),
-            TransformOp::Rotate(a) => {
-                let (sn, cs) = (a as f64).sin_cos();
-                Affine([cs, sn, -sn, cs, 0.0, 0.0])
-            }
-            TransformOp::Skew { x, y } => Affine([1.0, (y as f64).tan(), (x as f64).tan(), 1.0, 0.0, 0.0]),
-            TransformOp::Matrix { a, b, c, d, e, f } => Affine([a as f64, b as f64, c as f64, d as f64, e as f64, f as f64]),
+            TransformOp::Translate { x, y } => Mat4::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64, 0.0),
+            TransformOp::Translate3d { x, y, z } => Mat4::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64, z as f64),
+            TransformOp::Scale { x, y } => Mat4::scale(x as f64, y as f64, 1.0),
+            TransformOp::Scale3d { x, y, z } => Mat4::scale(x as f64, y as f64, z as f64),
+            TransformOp::Rotate(a) => Mat4::rotate3d(0.0, 0.0, 1.0, a as f64),
+            TransformOp::Rotate3d { x, y, z, angle } => Mat4::rotate3d(x as f64, y as f64, z as f64, angle as f64),
+            TransformOp::Skew { x, y } => Mat4::affine([1.0, (y as f64).tan(), (x as f64).tan(), 1.0, 0.0, 0.0]),
+            TransformOp::Matrix { a, b, c, d, e, f } => Mat4::affine([a, b, c, d, e, f].map(f64::from)),
+            TransformOp::Perspective(d) => Mat4::perspective(d as f64),
+            TransformOp::Matrix3d(m) => Mat4(m.map(f64::from)),
         };
-        m = m.then_after(t);
+        m = m.mul(&t);
     }
     m
 }
@@ -304,9 +306,9 @@ mod tests {
     fn transform_composes_left_to_right_and_percent_follows_the_box() {
         let (doc, styles) = first("<div id=a style='transform: translate(10px, 20px) scale(2)'></div><div id=b style='translate: 50% 0'></div>");
         let a = styles.get(doc.get_element_by_id("a").unwrap()).unwrap();
-        assert_eq!(affine(a, Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }).0, [2.0, 0.0, 0.0, 2.0, 10.0, 20.0]);
+        assert_eq!(matrix(a, Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }).flatten().as_affine(), Some([2.0, 0.0, 0.0, 2.0, 10.0, 20.0]));
         let b = styles.get(doc.get_element_by_id("b").unwrap()).unwrap();
-        assert_eq!(affine(b, Rect { x: 0.0, y: 0.0, w: 200.0, h: 100.0 }).0[4], 100.0);
+        assert_eq!(matrix(b, Rect { x: 0.0, y: 0.0, w: 200.0, h: 100.0 }).0[12], 100.0);
     }
 
     #[test]

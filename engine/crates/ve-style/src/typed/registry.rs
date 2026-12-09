@@ -186,6 +186,10 @@ registry! {
     Rotate, "rotate", rotate, f32, 0.0, copy, false, Paint;
     Scale, "scale", scale, (f32, f32), (1.0, 1.0), copy, false, Paint;
     TransformOrigin, "transform-origin", transform_origin, Origin, Origin { x: LengthPercentage::percent(50.0), y: LengthPercentage::percent(50.0) }, copy, false, Paint;
+    Perspective, "perspective", perspective, Option<f32>, None, copy, false, Paint;
+    PerspectiveOrigin, "perspective-origin", perspective_origin, Origin, Origin { x: LengthPercentage::percent(50.0), y: LengthPercentage::percent(50.0) }, copy, false, Paint;
+    TransformStyle, "transform-style", transform_style, TransformStyle, TransformStyle::Flat, copy, false, Paint;
+    BackfaceVisibility, "backface-visibility", backface_visibility, BackfaceVisibility, BackfaceVisibility::Visible, copy, false, Paint;
     Filter, "filter", filter, Vec<FilterOp>, Vec::new(), ref, false, Paint;
     BoxShadow, "box-shadow", box_shadow, Vec<Shadow>, Vec::new(), ref, false, Paint;
     ClipPath, "clip-path", clip_path, Option<CssClipPath<'static>>, None, ref, false, Paint;

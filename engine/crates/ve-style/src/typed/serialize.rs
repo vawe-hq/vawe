@@ -109,6 +109,7 @@ fn op_matrix(op: &TransformOp) -> Option<[f32; 6]> {
         TransformOp::Rotate(a) => [a.cos(), a.sin(), -a.sin(), a.cos(), 0.0, 0.0],
         TransformOp::Skew { x, y } => [1.0, y.tan(), x.tan(), 1.0, 0.0, 0.0],
         TransformOp::Matrix { a, b, c, d, e, f } => [a, b, c, d, e, f],
+        TransformOp::Translate3d { .. } | TransformOp::Scale3d { .. } | TransformOp::Rotate3d { .. } | TransformOp::Perspective(_) | TransformOp::Matrix3d(_) => return None,
     })
 }
 
@@ -130,6 +131,11 @@ fn op_text(op: &TransformOp) -> String {
         TransformOp::Rotate(a) => format!("rotate({})", degrees(a)),
         TransformOp::Skew { x, y } => format!("skew({}, {})", degrees(x), degrees(y)),
         TransformOp::Matrix { a, b, c, d, e, f } => format!("matrix({}, {}, {}, {}, {}, {})", num(a), num(b), num(c), num(d), num(e), num(f)),
+        TransformOp::Translate3d { x, y, z } => format!("translate3d({}, {}, {})", lp(x), lp(y), px(z)),
+        TransformOp::Scale3d { x, y, z } => format!("scale3d({}, {}, {})", num(x), num(y), num(z)),
+        TransformOp::Rotate3d { x, y, z, angle } => format!("rotate3d({}, {}, {}, {})", num(x), num(y), num(z), degrees(angle)),
+        TransformOp::Perspective(d) => format!("perspective({})", px(d)),
+        TransformOp::Matrix3d(m) => format!("matrix3d({})", m.iter().map(|v| num(*v)).collect::<Vec<_>>().join(", ")),
     }
 }
 
@@ -304,6 +310,10 @@ impl ComputedStyle {
                 (x, y) if x == y => num(x),
                 (x, y) => format!("{} {}", num(x), num(y)),
             },
+            Longhand::Perspective => self.perspective.map_or_else(|| "none".into(), px),
+            Longhand::PerspectiveOrigin => format!("{} {}", lp(self.perspective_origin.x), lp(self.perspective_origin.y)),
+            Longhand::TransformStyle => self.transform_style.as_css().into(),
+            Longhand::BackfaceVisibility => self.backface_visibility.as_css().into(),
             Longhand::TransformOrigin => format!("{} {}", lp(self.transform_origin.x), lp(self.transform_origin.y)),
             Longhand::Filter => filters(&self.filter, cx),
             Longhand::BoxShadow => if self.box_shadow.is_empty() { "none".into() } else { list(&self.box_shadow, |s| shadow(s, cx)) },
