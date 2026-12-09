@@ -53,6 +53,16 @@ fn dom_and_style_basics() {
     assert_eq!(out["closest"], true);
 }
 
+#[test]
+fn meta_content_and_name_are_reflected() {
+    let mut p = open("meta", r#"<head><meta name="duration" content="5.5"><meta charset="utf-8"></head><body><script>
+        const m = document.querySelector('meta[name="duration"]');
+        window.out = [parseFloat(m.content), m.name, m instanceof HTMLMetaElement, document.querySelector('meta[charset]').charset];
+    </script></body>"#);
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"[5.5,"duration",true,"utf-8"]"#);
+}
+
 // A thread holds one live isolate at a time: a page is dropped before the next one opens.
 fn samples(page: &Path, times: &[f64], options: PageOptions) -> Vec<Vec<ve_anim::AnimatedValue>> {
     let mut p = JsPage::open(page, options).unwrap();
@@ -231,4 +241,29 @@ fn canvas_2d_draws_and_reads_back() {
 
 fn ve_json(text: &str) -> Vec<u8> {
     text.trim_matches(['[', ']']).split(',').map(|n| n.trim().parse().unwrap()).collect()
+}
+
+#[test]
+fn video_element_reports_the_stream_and_follows_current_time() {
+    let clip = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/video/clip.mp4");
+    let page = temp_page("video", &[("page.html", r#"<body><video id="v" src="clip.mp4" muted></video><video id="m" src="missing.mp4"></video></body>"#)]);
+    std::fs::copy(clip, page.with_file_name("clip.mp4")).unwrap();
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    let json = value(
+        &mut p,
+        r#"(async () => {
+          const v = document.getElementById('v');
+          const seeked = new Promise((r) => v.addEventListener('seeked', () => r(true), { once: true }));
+          v.currentTime = 1.5;
+          const during = v.seeking;
+          await seeked;
+          const frames = await new Promise((r) => v.requestVideoFrameCallback((_, meta) => r(meta.width)));
+          const at = v.currentTime;
+          const after = v.seeking;
+          v.currentTime = 99;
+          return { w: v.videoWidth, h: v.videoHeight, d: Math.round(v.duration * 10), ready: v.readyState, during, after, at, clamped: Math.round(v.currentTime * 10), frames,
+            err: document.getElementById('m').error !== null, mReady: document.getElementById('m').readyState, paused: v.paused };
+        })()"#,
+    );
+    assert_eq!(json, r#"{"w":320,"h":180,"d":20,"ready":4,"during":true,"after":false,"at":1.5,"clamped":20,"frames":320,"err":true,"mReady":0,"paused":true}"#);
 }

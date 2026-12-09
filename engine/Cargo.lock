@@ -3773,7 +3773,9 @@ dependencies = [
 name = "ve-anim"
 version = "0.0.1"
 dependencies = [
+ "lightningcss",
  "ve-dom",
+ "ve-style",
 ]
 
 [[package]]
@@ -3816,6 +3818,7 @@ dependencies = [
  "usvg",
  "ve-dom",
  "ve-encode",
+ "ve-image",
  "ve-layout",
  "ve-paint",
  "ve-style",
@@ -3839,6 +3842,17 @@ version = "0.0.1"
 dependencies = [
  "png",
  "thiserror",
+]
+
+[[package]]
+name = "ve-image"
+version = "0.0.1"
+dependencies = [
+ "image",
+ "kurbo",
+ "peniko",
+ "usvg",
+ "vello_svg",
 ]
 
 [[package]]
@@ -3869,6 +3883,7 @@ dependencies = [
  "taffy",
  "thiserror",
  "ve-dom",
+ "ve-image",
  "ve-style",
  "wuff",
 ]
@@ -3881,6 +3896,7 @@ dependencies = [
  "peniko",
  "usvg",
  "ve-dom",
+ "ve-image",
  "ve-layout",
  "ve-style",
  "vello",

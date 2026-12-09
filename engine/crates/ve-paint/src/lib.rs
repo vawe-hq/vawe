@@ -2,16 +2,19 @@
 //! ve-comp (or the `vello` feature's `scene` module) turns it into pixels.
 
 mod build;
+mod resample;
 pub mod css;
+pub mod image;
 #[cfg(feature = "vello")]
 pub mod scene;
 
 use std::sync::Arc;
 use ve_dom::NodeId;
+pub use ve_image::{Image, ImageCache, SvgImage};
 pub use ve_layout::{GlyphRun, Rect};
 use ve_style::Rgba;
 
-pub use build::{build_display_list, build_display_list_with_doc, build_display_list_with_images};
+pub use build::{build_display_list, build_display_list_with_doc, build_display_list_with_files, build_display_list_with_images};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine(pub [f64; 6]);
@@ -99,6 +102,10 @@ pub enum DisplayItem {
     Text { node: NodeId, run: GlyphRun, brush: Brush },
     /// An inline `<svg>`: drawn through usvg and vello_svg.
     Svg { node: NodeId, rect: Rect, markup: Arc<str> },
+    /// A raster picture of `dest` size at `dest`, repeated along the axes that ask, clipped to `clip` with `radii`.
+    Picture { clip: Rect, radii: CornerRadii, image: Arc<ve_image::RasterImage>, dest: Rect, repeat_x: bool, repeat_y: bool },
+    /// Where the page's files are: an inline `<svg>` that holds an `<image href>` loads it from here. First item of a list.
+    Resources(Arc<ImageCache>),
     /// Pixels a script drew on a `<canvas>`, stretched over its content box.
     Image { node: NodeId, rect: Rect, image: Arc<RasterImage> },
     PushLayer(LayerParams),

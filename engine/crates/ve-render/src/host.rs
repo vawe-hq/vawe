@@ -7,11 +7,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ve_anim::{AnimatedValue, KeyframeInput};
+use ve_anim::{AnimValue, AnimatedValue, KeyframeInput};
 use ve_dom::{Document, NodeId};
 use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
 use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
-use ve_paint::{DisplayList, RasterImage, build_display_list_with_images, css::value_text};
+use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files, css::value_text};
 use ve_style::typed::{self, Consumer, Longhand};
 use ve_style::{StyleEngine, StyleMap};
 
@@ -47,6 +47,7 @@ pub struct Shared {
     layout: TaffyLayout,
     lines: LineShaper,
     viewport: (u32, u32),
+    files: Arc<ImageCache>,
     styles: Option<(u64, Rc<StyleMap>)>,
     layout_styles: Option<(u64, Rc<typed::StyleMap>)>,
     trees: Vec<(String, Rc<LayoutTree>)>,
@@ -56,8 +57,10 @@ pub struct Shared {
 pub type SharedRef = Rc<RefCell<Shared>>;
 
 impl Shared {
-    pub fn new(style: StyleEngine, layout_style: typed::StyleEngine, fonts: FontRegistry, viewport: (u32, u32)) -> SharedRef {
-        Rc::new(RefCell::new(Shared { style, layout_style, fonts, layout: TaffyLayout::new(), lines: LineShaper::new(), viewport, styles: None, layout_styles: None, trees: Vec::new(), timings: Timings::default() }))
+    pub fn new(style: StyleEngine, layout_style: typed::StyleEngine, fonts: FontRegistry, viewport: (u32, u32), files: Arc<ImageCache>) -> SharedRef {
+        let mut layout = TaffyLayout::new();
+        layout.set_images(files.clone());
+        Rc::new(RefCell::new(Shared { style, layout_style, fonts, layout, lines: LineShaper::new(), viewport, files, styles: None, layout_styles: None, trees: Vec::new(), timings: Timings::default() }))
     }
 
     /// The typed cascade of the document. What layout and text cannot hold is recorded as unsupported.
@@ -111,7 +114,7 @@ impl Shared {
     }
 
     /// Hands an animated inherited value to the descendants that still inherit it (the animated node's own base value equals theirs).
-    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, laid: &mut typed::StyleMap, node: NodeId, property: &str, text: &str) {
+    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, laid: &mut typed::StyleMap, node: NodeId, property: &str, value: &AnimValue) {
         let Some(prop) = ve_style::Property::from_name(property) else { return };
         let from = base.get(node).and_then(|s| s.get(prop)).cloned();
         for d in doc.descendants(node) {
@@ -119,21 +122,21 @@ impl Shared {
                 continue;
             }
             if let Some(cs) = out.get_mut(d) {
-                self.style.override_property(cs, property, text);
+                self.style.override_typed(cs, value.property());
             }
-            self.override_layout(laid, d, property, text);
+            self.override_layout(laid, d, property, value);
         }
     }
 
     /// Lays an animated value over the typed style of `node`, unless it moves no box.
-    fn override_layout(&self, laid: &mut typed::StyleMap, node: NodeId, property: &str, text: &str) {
+    fn override_layout(&self, laid: &mut typed::StyleMap, node: NodeId, property: &str, value: &AnimValue) {
         if paint_only(property) {
             return;
         }
         if let Some(cs) = laid.get_mut(node)
-            && let Err(why) = self.layout_style.override_property(cs, property, text)
+            && let Err(why) = self.layout_style.apply_property(cs, value.property())
         {
-            ve_dom::diag::unsupported(property, text, &why);
+            ve_dom::diag::unsupported(property, &value.css(), &why);
         }
     }
 
@@ -150,16 +153,15 @@ impl Shared {
             animated = (*base).clone();
             laid_out = (*layout_base).clone();
             for s in samples {
-                let text = s.value.css();
                 if let Some(cs) = animated.get_mut(s.node) {
-                    self.style.override_property(cs, &s.property, &text);
+                    self.style.override_typed(cs, s.value.property());
                 }
-                self.override_layout(&mut laid_out, s.node, &s.property, &text);
+                self.override_layout(&mut laid_out, s.node, &s.property, &s.value);
                 if INHERITED.contains(&s.property.as_str()) {
-                    self.inherit_down(doc, &base, &mut animated, &mut laid_out, s.node, &s.property, &text);
+                    self.inherit_down(doc, &base, &mut animated, &mut laid_out, s.node, &s.property, &s.value);
                 }
                 if !paint_only(&s.property) {
-                    signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, text));
+                    signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, s.value.css()));
                 }
             }
             styles = &animated;
@@ -167,7 +169,7 @@ impl Shared {
         }
         let tree = self.layout_for(doc, laid, &signature)?;
         let t = Instant::now();
-        let list = build_display_list_with_images(doc, &tree, styles, self.viewport.0, self.viewport.1, images);
+        let list = build_display_list_with_files(doc, &tree, styles, self.viewport.0, self.viewport.1, images, self.files.clone());
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }
@@ -201,6 +203,7 @@ impl PageHost for EngineHost {
             for (p, v) in cs.iter() {
                 map.insert(p.name().to_string(), value_text(v));
             }
+            crate::computed::chrome_style(&mut map, cs.font_size());
         }
         Rc::new(map)
     }

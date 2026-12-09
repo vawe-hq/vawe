@@ -26,11 +26,12 @@ pub(crate) struct Env {
     checked: std::collections::HashSet<String>,
     /// Shaped layouts by text and style, kept across frames; cleared when a font registers.
     pub shaped: HashMap<String, parley::Layout<u32>>,
+    pub images: Option<Arc<ve_image::ImageCache>>,
 }
 
 impl Env {
     pub fn new() -> Self {
-        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new() };
+        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), images: None };
         for (family, woff2) in crate::fonts::BUNDLED {
             let data = Arc::new(crate::fonts::to_sfnt(woff2.to_vec()).expect("bundled font decodes"));
             let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
@@ -205,6 +206,18 @@ fn is_replaced(doc: &Document, n: NodeId) -> bool {
     doc.tag(n).is_some_and(|t| REPLACED.contains(&t))
 }
 
+/// The size of a replaced box: what the attributes and css give, else the natural size; the other side follows the aspect ratio.
+fn natural_size(cs: &ComputedStyle, w: Option<f32>, h: Option<f32>, natural: Option<(f32, f32)>, missing: (f32, f32)) -> (Size<Option<f32>>, Option<f32>) {
+    let Some((iw, ih)) = natural.filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0) else { return (Size { width: Some(w.unwrap_or(missing.0)), height: Some(h.unwrap_or(missing.1)) }, None) };
+    let ratio = Some(iw / ih);
+    let (css_w, css_h) = (matches!(cs.width(), css::Size::Lp(_)), matches!(cs.height(), css::Size::Lp(_)));
+    if w.is_none() && h.is_none() && !css_w && !css_h {
+        return (Size { width: Some(iw), height: Some(ih) }, None);
+    }
+    let (has_w, has_h) = (w.is_some() || css_w, h.is_some() || css_h);
+    (Size { width: w, height: h }, ratio.filter(|_| has_w != has_h))
+}
+
 fn collapse_ws(s: &str, keep_newlines: bool) -> String {
     let mut out = String::with_capacity(s.len());
     let mut pending_space = false;
@@ -273,8 +286,9 @@ impl<'a> Builder<'a> {
         let (inner, _) = display_of(cs)?;
         let replaced = is_replaced(self.doc, node);
         if replaced {
-            let size = self.replaced_size(node, cs);
-            let style = taffy_style(cs, Inner::Block, Some(size));
+            let (size, ratio) = self.replaced_size(node, cs);
+            let mut style = taffy_style(cs, Inner::Block, Some(size));
+            style.aspect_ratio = style.aspect_ratio.or(ratio);
             let t = keep(&mut self.errors, self.taffy.new_leaf(style), "replaced box")?;
             let kind = if self.doc.tag(node) == Some("svg") { BoxKind::Svg } else { BoxKind::Replaced };
             return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false }));
@@ -292,7 +306,7 @@ impl<'a> Builder<'a> {
         Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false }))
     }
 
-    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> Size<Option<f32>> {
+    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> (Size<Option<f32>>, Option<f32>) {
         let attr = |name: &str| self.doc.get_attribute(node, name).and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok());
         let (mut w, mut h) = (attr("width"), attr("height"));
         if self.doc.tag(node) == Some("svg") && (w.is_none() || h.is_none()) {
@@ -312,9 +326,14 @@ impl<'a> Builder<'a> {
             }
         }
         let tag = self.doc.tag(node).unwrap_or("");
-        let fallback = if tag == "img" { (0.0, 0.0) } else { (300.0, 150.0) };
-        let _ = cs;
-        Size { width: Some(w.unwrap_or(fallback.0)), height: Some(h.unwrap_or(fallback.1)) }
+        if tag == "img" {
+            let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size());
+            return natural_size(cs, w, h, intrinsic, (0.0, 0.0));
+        }
+        if tag == "video" {
+            return natural_size(cs, w, h, self.doc.intrinsic_size(node), (300.0, 150.0));
+        }
+        (Size { width: Some(w.unwrap_or(300.0)), height: Some(h.unwrap_or(150.0)) }, None)
     }
 
     /// The children of `node` in flow order, looking through plain inline elements.
@@ -503,7 +522,8 @@ impl<'a> Builder<'a> {
                     _ => Inner::Block,
                 };
                 let replaced = matches!(self.built[i].kind, BoxKind::Replaced | BoxKind::Svg).then(|| self.replaced_size(node, cs));
-                let style = taffy_style_in(cs, inner, replaced, Some(basis));
+                let mut style = taffy_style_in(cs, inner, replaced.map(|r| r.0), Some(basis));
+                style.aspect_ratio = style.aspect_ratio.or(replaced.and_then(|r| r.1));
                 let tn = self.built[i].t;
                 if self.taffy.style(tn).is_ok_and(|old| *old != style) {
                     let r = self.taffy.set_style(tn, style);

@@ -26,6 +26,11 @@ impl TaffyLayout {
     pub fn new() -> Self {
         TaffyLayout { env: Env::new() }
     }
+
+    /// Where `<img src>` files load from and what is already decoded. Without it every image is 0 by 0.
+    pub fn set_images(&mut self, images: Arc<ve_image::ImageCache>) {
+        self.env.images = Some(images);
+    }
 }
 
 impl LayoutEngine for TaffyLayout {

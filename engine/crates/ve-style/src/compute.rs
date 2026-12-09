@@ -86,7 +86,7 @@ fn longhands(prop: Property) -> Vec<Property> {
         P::PlaceSelf => vec![P::AlignSelf, P::JustifySelf],
         P::FlexFlow => vec![P::FlexDirection, P::FlexWrap],
         P::Flex => vec![P::FlexGrow, P::FlexShrink, P::FlexBasis],
-        P::Background => vec![P::BackgroundColor, P::BackgroundImage],
+        P::Background => vec![P::BackgroundColor, P::BackgroundImage, P::BackgroundSize, P::BackgroundPosition, P::BackgroundRepeat],
         P::Font => vec![P::FontStyle, P::FontWeight, P::FontSize, P::LineHeight, P::FontFamily],
         _ => vec![prop],
     }
@@ -213,23 +213,38 @@ fn expand_flex(out: &mut Vec<(Property, String)>, v: &str) {
 }
 
 fn expand_background(out: &mut Vec<(Property, String)>, v: &str) {
+    const REPEAT: [&str; 6] = ["repeat", "no-repeat", "repeat-x", "repeat-y", "space", "round"];
     let layers = split_top(v, ',');
-    let mut images = Vec::new();
+    let (mut images, mut sizes, mut positions, mut repeats) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut color = "transparent".to_string();
     for (i, layer) in layers.iter().enumerate() {
         let mut image = None;
+        let mut repeat: Vec<&str> = Vec::new();
+        let mut placement: Vec<&str> = Vec::new();
         for t in split_ws(layer) {
             let l = t.to_ascii_lowercase();
             if l.contains("gradient(") || l.starts_with("url(") || l == "none" {
                 image = Some(t.to_string());
+            } else if REPEAT.contains(&l.as_str()) {
+                repeat.push(t);
             } else if i + 1 == layers.len() && parse_color(t, Rgba::BLACK).is_some() {
                 color = t.to_string();
+            } else if !matches!(l.as_str(), "scroll" | "fixed" | "local" | "border-box" | "padding-box" | "content-box" | "text") {
+                placement.push(t);
             }
         }
+        let joined = placement.join(" ");
+        let (pos, size) = joined.split_once('/').map_or((joined.as_str(), ""), |(p, s)| (p, s));
         images.push(image.unwrap_or_else(|| "none".to_string()));
+        positions.push(if pos.trim().is_empty() { "0% 0%".to_string() } else { pos.trim().to_string() });
+        sizes.push(if size.trim().is_empty() { "auto".to_string() } else { size.trim().to_string() });
+        repeats.push(if repeat.is_empty() { "repeat".to_string() } else { repeat.join(" ") });
     }
     out.push((Property::BackgroundColor, color));
     out.push((Property::BackgroundImage, images.join(", ")));
+    out.push((Property::BackgroundPosition, positions.join(", ")));
+    out.push((Property::BackgroundSize, sizes.join(", ")));
+    out.push((Property::BackgroundRepeat, repeats.join(", ")));
 }
 
 fn expand_font(out: &mut Vec<(Property, String)>, v: &str) {
@@ -423,7 +438,7 @@ pub(crate) fn compute(prop: Property, text: &str, cx: &Cx) -> Option<Value> {
             if lower == "none" || lower == "auto" { Some(Value::Keyword(lower)) } else { Some(Value::Raw(normalize_lengths(t, cx.len))) }
         }
         P::FontVariantNumeric | P::UserSelect | P::TextRendering | P::ObjectFit | P::TextTransform | P::VerticalAlign | P::WordBreak | P::OverflowWrap => Some(keyword(t)),
-        P::Animation | P::AnimationName | P::AnimationDuration | P::AnimationDelay | P::AnimationTimingFunction | P::AnimationIterationCount | P::AnimationDirection | P::AnimationFillMode | P::AnimationPlayState | P::Cursor | P::WillChange | P::Contain | P::ObjectPosition => Some(Value::Raw(t.to_string())),
+        P::Animation | P::AnimationName | P::AnimationDuration | P::AnimationDelay | P::AnimationTimingFunction | P::AnimationIterationCount | P::AnimationDirection | P::AnimationFillMode | P::AnimationPlayState | P::Cursor | P::WillChange | P::Contain | P::ObjectPosition | P::BackgroundSize | P::BackgroundPosition | P::BackgroundRepeat => Some(Value::Raw(t.to_string())),
         P::Position | P::Display | P::BoxSizing | P::AlignItems | P::JustifyContent | P::JustifyItems | P::JustifySelf | P::AlignSelf | P::AlignContent | P::FlexDirection | P::FlexWrap | P::FontStyle | P::WhiteSpace | P::TextAlign | P::OverflowX | P::OverflowY | P::Isolation | P::MixBlendMode | P::PointerEvents | P::Visibility | P::BorderTopStyle | P::BorderRightStyle | P::BorderBottomStyle | P::BorderLeftStyle | P::StrokeLinecap | P::StrokeLinejoin | P::GridAutoFlow => Some(keyword(t)),
         _ => None,
     }

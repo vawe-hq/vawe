@@ -16,7 +16,7 @@ use ve_encode::{Frame, PixelFormat};
 use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use ve_style::Rgba;
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
-use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
+use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
 use vello_cpu::{Glyph, Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
 
 struct Surface {
@@ -50,6 +50,9 @@ pub struct CpuCompositor {
     rasters: HashMap<u64, Arc<Pixmap>>,
     /// What this frame could not draw as written; `render_into` fails on any.
     problems: Vec<String>,
+    /// Premultiplied pixels of decoded pictures by `ve_image::RasterImage::id`.
+    pictures: HashMap<u64, Arc<Pixmap>>,
+    page: Arc<ve_image::ImageCache>,
     surfaces: Vec<Surface>,
     spare: Vec<Surface>,
     frames: Vec<State>,
@@ -166,6 +169,8 @@ impl CpuCompositor {
             svgs: HashMap::new(),
             rasters: HashMap::new(),
             problems: Vec::new(),
+            pictures: HashMap::new(),
+            page: ve_image::ImageCache::without_files(),
             surfaces: Vec::new(),
             spare: Vec::new(),
             frames: Vec::new(),
@@ -326,7 +331,8 @@ impl CpuCompositor {
                 if self.svgs.len() > 256 {
                     self.svgs.clear();
                 }
-                let tree = self.svgs.entry(markup.clone()).or_insert_with(|| usvg::Tree::from_str(markup, &usvg::Options::default()).map_err(|e| e.to_string()));
+                let page = self.page.clone();
+                let tree = self.svgs.entry(markup.clone()).or_insert_with(|| usvg::Tree::from_str(markup, &page.svg_options()).map_err(|e| e.to_string()));
                 let tree = match tree {
                     Ok(t) => t,
                     Err(e) => {
@@ -336,10 +342,46 @@ impl CpuCompositor {
                 };
                 let s = self.surfaces.last_mut().expect("a surface is open while drawing");
                 let base = tf * KAffine::translate((r.x as f64, r.y as f64));
+                let pictures = &mut self.pictures;
                 let mut sink = Sink { ctx: &mut s.ctx, image_paint: false };
-                vello_svg::append_tree_with_transform(&mut sink, tree, base);
+                ve_image::sink::append_tree(&mut sink, tree, base, &mut |sink, img, at| {
+                    let Some(raster) = ve_image::raster_bytes(img.kind()).and_then(|b| page.decode_blob(b)) else { return };
+                    let pm = pixmap_of(pictures, &raster);
+                    let size = img.size();
+                    let at = at * KAffine::scale_non_uniform(size.width() as f64 / raster.width as f64, size.height() as f64 / raster.height as f64);
+                    draw_picture(sink.ctx, at, pm, &Rect::new(0.0, 0.0, raster.width as f64, raster.height as f64), KAffine::IDENTITY, false, false);
+                });
                 if sink.image_paint {
-                    self.problems.push("an inline svg paints with an image (pattern or <image>), which is not drawn yet".into());
+                    self.problems.push("an inline svg paints with an image it cannot draw".into());
+                }
+            }
+            DisplayItem::Resources(c) => {
+                if !Arc::ptr_eq(&self.page, c) {
+                    self.page = c.clone();
+                    self.svgs.clear();
+                }
+            }
+            DisplayItem::Picture { clip, radii, image, dest, repeat_x, repeat_y } => {
+                let (c, d) = (rect(*clip), rect(*dest));
+                if d.width() <= 0.0 || d.height() <= 0.0 {
+                    return;
+                }
+                let (x0, x1) = if *repeat_x { (c.x0, c.x1) } else { (c.x0.max(d.x0), c.x1.min(d.x1)) };
+                let (y0, y1) = if *repeat_y { (c.y0, c.y1) } else { (c.y0.max(d.y0), c.y1.min(d.y1)) };
+                if x1 <= x0 || y1 <= y0 {
+                    return;
+                }
+                let pm = pixmap_of(&mut self.pictures, image);
+                let bt = KAffine::translate((d.x0, d.y0)) * KAffine::scale_non_uniform(d.width() / image.width as f64, d.height() / image.height as f64);
+                let ctx = &mut self.cur().ctx;
+                let rounded = radii.top_left > 0.0 || radii.top_right > 0.0 || radii.bottom_right > 0.0 || radii.bottom_left > 0.0;
+                ctx.set_transform(tf);
+                if rounded {
+                    ctx.push_clip_layer(&rrect(c, *radii).to_path(0.1));
+                }
+                draw_picture(ctx, tf, pm, &Rect::new(x0, y0, x1, y1), bt, *repeat_x, *repeat_y);
+                if rounded {
+                    ctx.pop_layer();
                 }
             }
             DisplayItem::Image { rect: r, image, .. } => {
@@ -583,6 +625,37 @@ fn shadow(ctx: &mut RenderContext, boxr: Rect, radii: CornerRadii, (dx, dy): (f3
         ctx.fill_blurred_rounded_rect(&sh, radius as f32, sigma as f32);
     }
     ctx.pop_layer();
+}
+
+fn pixmap_of(cache: &mut HashMap<u64, Arc<Pixmap>>, image: &ve_image::RasterImage) -> Arc<Pixmap> {
+    if cache.len() > 128 {
+        cache.clear();
+    }
+    cache
+        .entry(image.id)
+        .or_insert_with(|| {
+            let mut pm = Pixmap::new(image.width as u16, image.height as u16);
+            for (dst, src) in pm.data_as_u8_slice_mut().chunks_exact_mut(4).zip(image.rgba.chunks_exact(4)) {
+                let a = src[3] as u32;
+                for k in 0..3 {
+                    dst[k] = ((src[k] as u32 * a + 127) / 255) as u8;
+                }
+                dst[3] = src[3];
+            }
+            Arc::new(pm)
+        })
+        .clone()
+}
+
+/// Fills `area` with `pm`; `paint_tf` maps picture pixels to user space.
+fn draw_picture(ctx: &mut RenderContext, tf: KAffine, pm: Arc<Pixmap>, area: &Rect, paint_tf: KAffine, repeat_x: bool, repeat_y: bool) {
+    let ext = |on: bool| if on { Extend::Repeat } else { Extend::Pad };
+    let sampler = ImageSampler { x_extend: ext(repeat_x), y_extend: ext(repeat_y), quality: ImageQuality::Medium, ..Default::default() };
+    ctx.set_transform(tf);
+    ctx.set_paint_transform(paint_tf);
+    ctx.set_paint(Image { image: ImageSource::Pixmap(pm), sampler });
+    ctx.fill_rect(area);
+    ctx.reset_paint_transform();
 }
 
 struct Sink<'a> {

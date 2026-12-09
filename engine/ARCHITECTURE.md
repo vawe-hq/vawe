@@ -26,18 +26,19 @@ Today (M0) the chain is real but thin: `Document::parse`, `StyleEngine::resolve`
 
 ## Crates and their interfaces
 
-Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` -> `ve-anim`, `ve-dom`, `ve-canvas`; `ve-canvas` -> `ve-style`; `ve-comp` -> `ve-paint`, `ve-encode`; `ve-paint` -> `ve-layout`; `ve-layout` -> `ve-style`; `ve-anim` -> `ve-style`; `ve-style` -> `ve-dom`. No crate depends on a sibling it is not listed with. Never add an edge without editing this file.
+Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-layout`, `ve-paint`, `ve-comp` -> `ve-image`; `ve-js` -> `ve-anim`, `ve-dom`, `ve-canvas`; `ve-canvas` -> `ve-style`; `ve-comp` -> `ve-paint`, `ve-encode`; `ve-paint` -> `ve-layout`; `ve-layout` -> `ve-style`; `ve-anim` -> `ve-style`; `ve-style` -> `ve-dom`. No crate depends on a sibling it is not listed with. Never add an edge without editing this file.
 
 | crate | owns | public interface |
 |---|---|---|
-| ve-dom | html5ever parse into an arena | `NodeId(u32)`, `Document` (`parse`, `node`, `children`, `parent`, `get_attribute`, `set_attribute`, `get_element_by_id`, `create_element`, `append_child`, `remove_child`, `text_content`, `set_text_content`, `set_inner_html`, `meta_content`, `descendants`, `version()`), `api::{SUPPORTED_DOM_APIS, UNSUPPORTED_DOM_APIS}` |
+| ve-dom | html5ever parse into an arena | `NodeId(u32)`, `Document` (`parse`, `node`, `children`, `parent`, `get_attribute`, `set_attribute`, `get_element_by_id`, `create_element`, `append_child`, `remove_child`, `text_content`, `set_text_content`, `set_inner_html`, `meta_content`, `descendants`, `version()`), `api::{SUPPORTED_DOM_APIS, UNSUPPORTED_DOM_APIS}`, `intrinsic_size` / `set_intrinsic_size` (natural size of a `<video>`, read by layout) |
 | ve-style | lightningcss parse, selectors match, cascade | `Property` (enum of the MVP subset), `classify_property` (`Supported`, `Custom`, `Unsupported`), `Value`, `ComputedStyle` (`get`, `custom`, `unsupported`), `StyleMap`, `StyleEngine::{new, set_viewport, resolve, resolve_subtree, font_faces}`, `inline::{set_property, remove_property, get_property, set_css_text}` (the `el.style` hooks), `SelectorList`, `query_selector_all`, `scan_property_names` |
 | ve-anim | WAAPI and CSS keyframes timing | `AnimationTimeline` (`seek(ms)`, `add`, `register_css_keyframes`, `start_css_animation`, `animations_of(node)`, `sample() -> Vec<AnimatedValue>`), `Timing::progress_at`, `Easing`, `Keyframe`, `interpolate` |
 | ve-layout | Taffy and Parley | `LayoutEngine::layout(doc, styles, fonts, viewport) -> LayoutTree` (impl `TaffyLayout`), `LayoutTree::{bounding_rect, font_bytes}`, `Rect`, `GlyphRun`, `FontRegistry`, `load_font_registry(faces, base_dir)` |
 | ve-paint | display list, svg | `DisplayList`, `DisplayItem`, `Brush`, `LayerParams`, `build_display_list`; feature `vello`: `scene::build_scene -> vello::Scene` |
 | ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
+| ve-image | image decode and per-worker cache | `ImageCache::{new, without_files, load, fit, svg_options, decode_blob}`, `Image::{Raster, Svg}`, `RasterImage`, `svg_at_size`; feature `svg-sink`: `sink::append_tree` (raster `<image>` callback and pattern fills over `vello_svg::RenderSink`) |
 | ve-canvas | canvas 2d on tiny-skia: pixels, state, paths, gradients, text outlines, filters | `Canvas::{new, reset, exec (one json command), get_image_data, put_image_data, pixmap, version}`, `Env` (`image`, `TextShaper::shape`), `FontSpec`, `ShapedText`, `parse_font`, `decode_image` |
-| ve-js | deno_core isolate and ops (feature `webgpu` adds `navigator.gpu` and `getContext('webgpu')`, frames in `PageState::canvas_frames`; page import maps) | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
+| ve-js | deno_core isolate and ops (feature `webgpu` adds `navigator.gpu` and `getContext('webgpu')`, frames in `PageState::canvas_frames`; page import maps) | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline, video_times }`, `video::{probe, VideoInfo}` (ffprobe), `js/bootstrap.js` |
 | ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
 | ve-cli | binary `vawe-engine` | `render`, `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
 
@@ -55,6 +56,10 @@ Rules that keep four agents apart:
 - A render of N frames at fps F splits into W contiguous slices. Worker k renders frames `[kN/W, (k+1)N/W)` in order, with its own page load and its own seeks. Frame order at the sink is restored by index (an ordered channel into the single `FrameSink`).
 - Because a frame is a pure function of `t`, a slice may start at any frame: the worker loads the page, seeks to its first `t`, and renders. Page scripts that accumulate state between seeks break this rule and are a contract failure (the Chrome pipeline has the same rule).
 - The GPU device is one per process; workers submit scenes to it through `Compositor`. M0 is single worker (`FrameRenderer`), the slice runner is the cli agent's job.
+
+## Canvas size
+
+A page lays out at the canvas of its `<meta name="aspect">` (1920x1080 for 16:9, the table of `core/layout/aspects.js`), whatever the frame size. `PageRenderer` scales the display list into the frame (`ve-render/src/design.rs`), as Chrome scales a capture, so a page in px looks the same at `--size 480x270`. The canvas is white under a transparent root, so frames are opaque.
 
 ## Determinism rules
 
@@ -108,6 +113,22 @@ Docs used:
 - https://docs.rs/html5ever/0.40.1/html5ever/ and https://docs.rs/markup5ever_rcdom/0.40.1/
 - https://docs.rs/deno_core/0.414.0/deno_core/ (`extension!`, `op2`, `JsRuntime`)
 - Wiring model: https://github.com/DioxusLabs/blitz (html5ever DOM, style, Taffy, Parley, Vello).
+
+## Images
+
+- `ve-image` decodes PNG, JPEG, WebP, GIF (first frame) and SVG from the page folder or a `data:` URL. A file outside the page folder, an absolute path and a remote URL do not load. AVIF is not supported (it needs a C decoder).
+- Layout reads the intrinsic size (`TaffyLayout::set_images`); an `<img>` with a missing file is 0 by 0. Paint emits `DisplayItem::Image` (a raster, tiled by the compositor with extend modes) or an `Svg` item for svg files. `DisplayItem::Resources` carries the cache so inline svg `<image href>` loads from the page folder.
+- Rasters more than 3x larger than their box are scaled down once and cached (`ImageCache::fit`).
+
+## Video
+
+`<video>` is a replaced box that paints as `DisplayItem::Image`. The seek decides the frame: the page contract (`page-seek.js`) sets `currentTime` from `data-at`, `data-trim`, `data-trim-end` and `data-rate`, and a script may set it too. `currentTime` is clamped to the duration; `play`, `pause`, `loop`, `playbackRate` and `muted` change nothing. The setter fires `seeking` and a later `seeked`; `requestVideoFrameCallback` calls back once.
+
+- `ve-js::video::probe` runs ffprobe once per file: size (times the sample aspect ratio), duration and every frame time.
+- `ve-render/src/video.rs` keeps one ffmpeg process per element, decoding in order to rgba. The frame shown is the last one at or before the time. A window of 4 frames serves the travel probe and motion-blur subframes. A jump back or more than 120 frames ahead restarts ffmpeg at that frame (`-ss` is exact), so any worker count gives the same pixels.
+- Colour follows Chrome, measured against `vawe frame`: the matrix comes from the frame height (601 below 720, 709 from 720) and the stream tag is ignored; `yuvj` streams are read as limited range.
+- Layout: width and height attributes, then css, then the stream size; one side set keeps the stream ratio. `ve-paint` applies `object-fit` and `object-position`, clipping to the content box.
+- Fails upfront (`ve_dom::diag`): unreadable file, alpha channel, `controls`. Not drawn: `poster` (the frame is always drawn), a video as a canvas `drawImage` source.
 
 ## CPU path (no GPU)
 

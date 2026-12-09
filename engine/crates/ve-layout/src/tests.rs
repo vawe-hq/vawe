@@ -197,6 +197,29 @@ fn empty_registry_and_missing_fonts_are_fine() {
 
 
 #[test]
+fn img_size_comes_from_the_file_then_attributes_and_css() {
+    let svg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30'><rect width='60' height='30'/></svg>";
+    let html = format!("<style>body{{margin:0}}img{{display:block}}</style><body><img id=a src=\"{svg}\"><img id=b src=\"{svg}\" width=120><img id=c src=\"{svg}\" style=\"height:15px\"><img id=d src=missing.png><img id=e src=\"{svg}\" width=30 height=30 style=\"width:120px;height:auto\">");
+    let doc = Document::parse(&html);
+    let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    engine.set_viewport(1000.0, 600.0);
+    let styles = engine.resolve(&doc);
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let mut layout = TaffyLayout::new();
+    layout.set_images(ve_image::ImageCache::without_files());
+    let tree = layout.layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
+    let size = |id: &str| {
+        let r = rect(&doc, &tree, id);
+        (r.w, r.h)
+    };
+    assert_eq!(size("a"), (60.0, 30.0));
+    assert_eq!(size("b"), (120.0, 60.0));
+    assert_eq!(size("c"), (30.0, 15.0));
+    assert_eq!(size("d"), (0.0, 0.0));
+    assert_eq!(size("e"), (120.0, 60.0));
+}
+
+#[test]
 fn skipped_font_sources_are_reported_with_the_reason() {
     let dir = std::env::temp_dir().join(format!("ve-fonts-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -331,4 +354,31 @@ fn intrinsic_size_keywords_are_recorded_as_unsupported() {
     let _ = lay("<style>#a{width:min-content}</style><body><div id=a>x</div>");
     let found = ve_dom::diag::take();
     assert!(found.iter().any(|u| u.property == "width"), "{found:?}");
+}
+
+fn lay_video(html: &str) -> (Document, LayoutTree) {
+    let mut doc = Document::parse(html);
+    for n in doc.descendants(doc.root()) {
+        if doc.tag(n) == Some("video") {
+            doc.set_intrinsic_size(n, (320.0, 180.0));
+        }
+    }
+    let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    let styles = engine.resolve(&doc);
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let tree = TaffyLayout::new().layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
+    (doc, tree)
+}
+
+#[test]
+fn a_video_takes_the_stream_size_and_keeps_its_ratio_when_one_side_is_set() {
+    let (doc, tree) = lay_video("<style>body{margin:0} video{display:block}</style><body><video id=a></video><video id=b style='width:640px'></video><video id=c height=90></video><video id=d width=100 height=100></video>");
+    let size = |id| {
+        let r = rect(&doc, &tree, id);
+        (r.w, r.h)
+    };
+    assert_eq!(size("a"), (320.0, 180.0));
+    assert_eq!(size("b"), (640.0, 360.0));
+    assert_eq!(size("c"), (160.0, 90.0));
+    assert_eq!(size("d"), (100.0, 100.0));
 }

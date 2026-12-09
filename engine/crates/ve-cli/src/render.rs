@@ -18,6 +18,10 @@ pub struct PageSource {
     pub html: String,
     pub doc: Document,
     pub styles: StyleSources,
+    /// The query string the page reads as `location.search`, with its `?`, or empty.
+    pub search: String,
+    /// The vawe checkout that `/core/...` urls resolve against; `$VAWE_ROOT` or the page folder when `None`.
+    pub root: Option<PathBuf>,
 }
 
 impl PageSource {
@@ -29,10 +33,35 @@ impl PageSource {
         Ok(page)
     }
 
+    pub fn with_search(mut self, search: &str) -> PageSource {
+        self.search = search.to_string();
+        self
+    }
+
+    pub fn with_root(mut self, root: Option<&Path>) -> PageSource {
+        self.root = root.map(Path::to_path_buf);
+        self
+    }
+
+    pub fn contract_root(&self) -> PathBuf {
+        let page = if self.path.as_os_str().is_empty() { self.base_dir.join("page.html") } else { self.path.clone() };
+        ve_js::contract_root(&page, self.root.clone())
+    }
+
+    /// A page that loads `/core/...` needs `core/engine/page-clock.js` under its root: without it the page would render with no clock.
+    pub fn core_problem(&self) -> Option<String> {
+        if !(self.html.contains("/core/") || self.html.contains("page-clock")) {
+            return None;
+        }
+        let root = self.contract_root();
+        let clock = root.join("core/engine/page-clock.js");
+        (!clock.is_file()).then(|| format!("the page uses /core/ but {} does not exist", clock.display()))
+    }
+
     pub fn from_html(html: &str, base_dir: &Path) -> PageSource {
         let doc = Document::parse(html);
         let styles = collect_style_sources(&doc, base_dir);
-        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles }
+        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles, search: String::new(), root: None }
     }
 
     /// `<meta name="duration">` in seconds.
@@ -73,8 +102,11 @@ pub struct FrameRenderer {
 
 impl FrameRenderer {
     pub fn new(page: &PageSource, size: (u32, u32)) -> Result<FrameRenderer, CliError> {
+        if let Some(problem) = page.core_problem() {
+            return Err(core_error(problem));
+        }
         let path = if page.path.as_os_str().is_empty() { page.base_dir.join("page.html") } else { page.path.clone() };
-        let mut inner = PageRenderer::from_html(&page.html, &path, size)?;
+        let mut inner = PageRenderer::from_html_with(&page.html, &path, size, &page.search, page.root.clone())?;
         inner.check_faithful()?;
         Ok(FrameRenderer { inner })
     }
@@ -103,6 +135,10 @@ pub fn checked_size(w: u32, h: u32, what: &str) -> Result<(u32, u32), CliError> 
     let (w, h) = (even(w).ok_or_else(bad)?, even(h).ok_or_else(bad)?);
     ve_comp::check_size(w, h).map_err(|_| bad())?;
     Ok((w, h))
+}
+
+pub fn core_error(problem: String) -> CliError {
+    CliError::new(ExitCode::Contract, problem, "pass --root <the vawe checkout> or set VAWE_ROOT")
 }
 
 pub fn parse_size(s: &str) -> Result<(u32, u32), CliError> {
@@ -141,6 +177,9 @@ pub struct RenderOpts {
     pub workers: Option<usize>,
     pub videotoolbox: bool,
     pub fake: bool,
+    pub search: String,
+    pub prores: bool,
+    pub root: Option<PathBuf>,
 }
 
 pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliError> {
@@ -177,7 +216,7 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
 }
 
 pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliError> {
-    let page = PageSource::load(path)?;
+    let page = PageSource::load(path)?.with_search(&opts.search).with_root(opts.root.as_deref());
     let plan = plan_for(&page, opts)?;
     if !opts.fake {
         let report = crate::check::check_source(&page);
@@ -193,16 +232,19 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
         quality: opts.quality,
         videotoolbox: opts.videotoolbox,
         audio: None,
+        prores: opts.prores.then(|| ve_encode::prores_path(out)),
         out: out.to_path_buf(),
     })?;
     let start = Instant::now();
     let size = plan.size;
     let fake = opts.fake;
+    let search = opts.search.clone();
+    let root = opts.root.clone();
     let factory = move || -> Result<Box<dyn Renderer>, CliError> {
         if fake {
             return Ok(Box::new(FakeRenderer::new(size)));
         }
-        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?, size)?))
+        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_search(&search).with_root(root.as_deref()), size)?))
     };
     let n = render_frames(&plan, &factory, &mut sink)?;
     let secs = start.elapsed().as_secs_f64();
@@ -230,8 +272,8 @@ fn render_meta(page: &Path, plan: &RenderPlan, opts: &RenderOpts, out: &Path, fr
     ])
 }
 
-pub fn run_still(path: &Path, t_secs: f64, size: (u32, u32), out: &Path) -> Result<(), CliError> {
-    let page = PageSource::load(path)?;
+pub fn run_still(path: &Path, t_secs: f64, size: (u32, u32), out: &Path, root: Option<&Path>) -> Result<(), CliError> {
+    let page = PageSource::load(path)?.with_root(root);
     let frame = FrameRenderer::new(&page, size)?.frame_at(t_secs * 1000.0)?;
     ve_encode::write_png(&frame, out)?;
     println!("still at {t_secs} s: {}", out.display());
@@ -268,7 +310,7 @@ mod tests {
     const PAGE: &str = "<meta name=duration content=0.5><style>body{background:#336699}</style><body>";
 
     fn opts(workers: usize) -> RenderOpts {
-        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false }
+        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None }
     }
 
     #[test]
@@ -330,6 +372,36 @@ mod tests {
         let err = r.frame_at(0.0).unwrap_err();
         assert_eq!(err.code, ExitCode::Contract);
         assert!(err.error.contains("banana"), "{}", err.error);
+    }
+
+    #[test]
+    fn the_page_reads_params_as_location_search_before_its_scripts_run() {
+        let html = "<meta name=duration content=0.5><body><script>document.body.style.background = new URLSearchParams(location.search).get('c') + location.search.length;</script>";
+        let search = crate::params::search_for(&["c=red".to_string(), "x=1".to_string()]).unwrap();
+        let page = PageSource::from_html(html, Path::new(".")).with_search(&search);
+        let r = FrameRenderer::new(&page, (4, 2));
+        assert!(r.is_ok(), "{:?}", r.err().map(|e| e.error));
+        let mut js = ve_js::JsPage::from_html(html, Path::new("/x/page.html"), ve_js::PageOptions { search: search.clone(), ..Default::default() }).unwrap();
+        assert_eq!(js.eval_json("[location.search, new URLSearchParams(location.search).get('c'), document.body.style.background]").unwrap(), r#"["?c=red&x=1","red","red10"]"#);
+    }
+
+    #[test]
+    fn a_page_using_core_without_the_page_clock_under_its_root_fails_with_a_fix() {
+        let dir = std::env::temp_dir().join(format!("ve-core-root-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("root/core/engine")).unwrap();
+        std::fs::create_dir_all(dir.join("films")).unwrap();
+        let html = "<meta name=duration content=0.5><body><script src=\"/core/engine/page-clock.js\"></script>";
+        let page = PageSource::from_html(html, &dir.join("films"));
+        let err = FrameRenderer::new(&page, (4, 2)).err().expect("no clock must fail");
+        assert_eq!(err.code, ExitCode::Contract);
+        assert!(err.error.contains("page-clock.js") && err.fix.contains("--root"), "{} / {}", err.error, err.fix);
+        assert!(crate::check::check_source(&page).page_problems.iter().any(|p| p.contains("page-clock.js")));
+        std::fs::write(dir.join("root/core/engine/page-clock.js"), "").unwrap();
+        let rooted = PageSource::from_html(html, &dir.join("films")).with_root(Some(&dir.join("root")));
+        assert!(rooted.core_problem().is_none());
+        assert!(PageSource::from_html("<body>hi", &dir.join("films")).core_problem().is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
