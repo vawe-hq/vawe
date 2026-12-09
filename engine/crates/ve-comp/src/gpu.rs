@@ -5,7 +5,7 @@ use crate::{blur, CompError, Compositor};
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::Thread;
 use ve_encode::{Frame, PixelFormat};
@@ -35,6 +35,9 @@ fn block_on<F: Future>(fut: F) -> F::Output {
     }
 }
 
+/// Area coverage sums the segments of a tile in the order that a GPU atomic hands them out, so the last bit of a pixel changes
+/// from run to run. The MSAA mask only combines segments with bit operations, which do not depend on that order.
+const AA: AaConfig = AaConfig::Msaa16;
 const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const UNIFORM_STRIDE: u64 = 256;
 const MAX_STAGES: u64 = 256;
@@ -102,6 +105,32 @@ pub struct GpuCompositor {
     targets: Option<Targets>,
     builder: SceneBuilder,
     pub adapter_name: String,
+    /// Time of the last `render_into`: scene and filters, then the resolve pass and readback.
+    pub last_split: (std::time::Duration, std::time::Duration),
+}
+
+/// One adapter and device per process: every worker thread submits to the same queue.
+fn shared_device() -> Result<(Device, Queue, String), CompError> {
+    static DEVICE: OnceLock<Result<(Device, Queue, String), String>> = OnceLock::new();
+    DEVICE
+        .get_or_init(|| {
+            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+            let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::HighPerformance,
+                ..Default::default()
+            }))
+            .map_err(|e| e.to_string())?;
+            let name = adapter.get_info().name;
+            let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+                label: Some("ve-comp"),
+                required_limits: adapter.limits(),
+                ..Default::default()
+            }))
+            .map_err(|e| e.to_string())?;
+            Ok((device, queue, name))
+        })
+        .clone()
+        .map_err(CompError::NoAdapter)
 }
 
 fn words(w: &[u32]) -> Vec<u8> {
@@ -127,22 +156,10 @@ fn storage_texture(device: &Device, w: u32, h: u32, extra: TextureUsages) -> Tex
 
 impl GpuCompositor {
     pub fn new() -> Result<Self, CompError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            ..Default::default()
-        }))
-        .map_err(|e| CompError::NoAdapter(e.to_string()))?;
-        let adapter_name = adapter.get_info().name;
-        let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("ve-comp"),
-            required_limits: adapter.limits(),
-            ..Default::default()
-        }))
-        .map_err(|e| CompError::NoAdapter(e.to_string()))?;
+        let (device, queue, adapter_name) = shared_device()?;
         let renderer = Renderer::new(
             &device,
-            RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() },
+            RendererOptions { antialiasing_support: AaSupport { area: false, msaa8: false, msaa16: true }, ..Default::default() },
         )
         .map_err(|e| CompError::Render(e.to_string()))?;
         let pipes = Pipes::new(&device);
@@ -152,7 +169,7 @@ impl GpuCompositor {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        Ok(GpuCompositor { device, queue, renderer, pipes, filter_uniform, passes: HashMap::new(), targets: None, builder: SceneBuilder::new(), adapter_name })
+        Ok(GpuCompositor { device, queue, renderer, pipes, filter_uniform, passes: HashMap::new(), targets: None, builder: SceneBuilder::new(), adapter_name, last_split: Default::default() })
     }
 
     pub fn builder_mut(&mut self) -> &mut SceneBuilder {
@@ -202,7 +219,7 @@ impl GpuCompositor {
                 &self.queue,
                 &plan.scene,
                 &t.view,
-                &RenderParams { base_color: base, width: list.width, height: list.height, antialiasing_method: AaConfig::Area },
+                &RenderParams { base_color: base, width: list.width, height: list.height, antialiasing_method: AA },
             )
             .map_err(|e| CompError::Render(e.to_string()))
     }
@@ -234,7 +251,7 @@ impl GpuCompositor {
                     &self.queue,
                     &pass.scene,
                     &pt.views[0],
-                    &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AaConfig::Area },
+                    &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AA },
                 )
                 .map_err(|e| CompError::Render(e.to_string()))?;
         }
@@ -358,8 +375,12 @@ impl GpuCompositor {
 
     /// One frame, no motion blur. `out` is reused when it already has the right size.
     pub fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
+        let t = std::time::Instant::now();
         self.draw(list)?;
-        self.resolve_and_read(false, out)
+        let drawn = t.elapsed();
+        self.resolve_and_read(false, out)?;
+        self.last_split = (drawn, t.elapsed() - drawn);
+        Ok(())
     }
 
     pub fn begin_accumulation(&mut self) {

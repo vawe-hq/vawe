@@ -5,6 +5,34 @@ use ve_style::FontFaceRule;
 
 use crate::{FontFace, FontRegistry};
 
+/// The pinned font of each generic family: `(family name, woff2 bytes)`.
+pub const BUNDLED: [(&str, &[u8]); 3] =
+    [("VE Sans", include_bytes!("../fonts/InterVariable.woff2")), ("VE Serif", include_bytes!("../fonts/Fraunces.woff2")), ("VE Mono", include_bytes!("../fonts/IBMPlexMono-400.woff2"))];
+
+fn bundled_for(generic: &str) -> Option<&'static str> {
+    match generic {
+        "serif" | "ui-serif" => Some("VE Serif"),
+        "monospace" | "ui-monospace" => Some("VE Mono"),
+        "sans-serif" | "system-ui" | "ui-sans-serif" | "ui-rounded" | "-apple-system" | "blinkmacsystemfont" | "cursive" | "fantasy" | "math" | "emoji" => Some("VE Sans"),
+        _ => None,
+    }
+}
+
+/// Replaces each unquoted generic family of a `font-family` list with the pinned font of that generic.
+pub fn pin_generics(stack: &str) -> String {
+    stack
+        .split(',')
+        .map(|f| {
+            let f = f.trim();
+            match bundled_for(&f.to_ascii_lowercase()) {
+                Some(name) => format!("\"{name}\""),
+                None => f.to_string(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Raw font bytes as `sfnt`: a WOFF or WOFF2 file is decoded, anything else passes through.
 pub fn to_sfnt(bytes: Vec<u8>) -> Option<Vec<u8>> {
     decode_sfnt(bytes).ok()
@@ -26,8 +54,8 @@ fn read_source(url: &str, base_dir: &Path) -> Result<Vec<u8>, String> {
     if url.contains("://") {
         return Err("remote urls are not fetched".into());
     }
-    let path = base_dir.join(url.split(['?', '#']).next().unwrap_or(url));
-    let bytes = std::fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let path = ve_dom::contain::resolve_contained(base_dir, base_dir, url).map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(&path).map_err(|_| "cannot read the file".to_string())?;
     decode_sfnt(bytes)
 }
 

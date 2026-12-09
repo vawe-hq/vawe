@@ -38,7 +38,7 @@ Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-layo
 | ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
 | ve-image | image decode and per-worker cache | `ImageCache::{new, without_files, load, fit, svg_options, decode_blob}`, `Image::{Raster, Svg}`, `RasterImage`, `svg_at_size`; feature `svg-sink`: `sink::append_tree` (raster `<image>` callback and pattern fills over `vello_svg::RenderSink`) |
 | ve-canvas | canvas 2d on tiny-skia: pixels, state, paths, gradients, text outlines, filters | `Canvas::{new, reset, exec (one json command), get_image_data, put_image_data, pixmap, version}`, `Env` (`image`, `TextShaper::shape`), `FontSpec`, `ShapedText`, `parse_font`, `decode_image` |
-| ve-js | deno_core isolate and ops | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
+| ve-js | deno_core isolate and ops (feature `webgpu` adds `navigator.gpu` and `getContext('webgpu')`, frames in `PageState::canvas_frames`; page import maps) | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
 | ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
 | ve-cli | binary `vawe-engine` | `render`, `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
 
@@ -129,6 +129,13 @@ Docs used:
 ## Faithful or fail
 
 A render never writes a wrong film and exits 0. A stage that meets input it cannot draw as written calls `ve_dom::diag::unsupported(property, value, reason)` (or `problem(text)`); the list is per thread. `PageRenderer::problems()` joins that list with the `@font-face` sources that did not load (with the reason for each) and the uncaught page errors. `ve-cli` checks it after the page opens and after every frame, and exits 3 with `error:` and `fix:` lines. `check` also fails on an unreadable script, a missing module import, an empty page and every API in `NULL_FALLBACK_APIS`. A compositor that skips something (bad clip path, bad svg, a font that was never loaded) returns an error.
+
+## WebGPU pages (three.js `WebGPURenderer`)
+
+- `navigator.gpu` is Deno's WebGPU (`ve-js/src/webgpu.rs`, `js/webgpu.js`; deno_webgpu 0.228.0 pins wgpu-core 29, vello uses wgpu 30, so two copies live in the process and share no textures). `canvas.getContext('webgpu')` renders into an offscreen texture; at the end of each seek the frame is copied to `PageState::canvas_frames` and drawn as `DisplayItem::Image`.
+- Bare imports resolve through the page's `<script type="importmap">` (`examples/three-webgpu`).
+- three.js falls back to WebGL2 when it finds no adapter: check `renderer.backend.isWebGPUBackend` (class names are minified).
+- `getContext('webgl*')` reports a page error and returns null. `check` follows local module imports and fails a page that names WebGL, so vawe renders it with Chrome.
 
 ## Exit codes
 

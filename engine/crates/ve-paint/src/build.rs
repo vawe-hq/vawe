@@ -3,6 +3,7 @@
 use crate::css::{self, LenCtx, ShadowSpec};
 use crate::image::{self as geo, Position};
 use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, RasterImage};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
@@ -42,6 +43,9 @@ struct Builder<'a> {
     items: Vec<DisplayItem>,
     canvas_source: Option<BoxId>,
     files: Arc<ImageCache>,
+    font_sizes: RefCell<HashMap<BoxId, f32>>,
+    layers: RefCell<HashMap<BoxId, Option<LayerParams>>>,
+    blends: RefCell<HashMap<BoxId, bool>>,
     images: Option<&'a HashMap<NodeId, Arc<RasterImage>>>,
 }
 
@@ -63,7 +67,7 @@ fn text_of(s: &ComputedStyle, p: Property) -> Option<String> {
 
 impl<'a> Builder<'a> {
     fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32) -> Self {
-        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files() }
+        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files(), font_sizes: Default::default(), layers: Default::default(), blends: Default::default() }
     }
 
     fn style(&self, id: BoxId) -> Option<&'a ComputedStyle> {
@@ -71,20 +75,13 @@ impl<'a> Builder<'a> {
     }
 
     fn font_size(&self, id: BoxId) -> f32 {
-        let cx = LenCtx { percent_base: 16.0, font_size: 16.0, vw: self.width as f32, vh: self.height as f32 };
-        let mut chain = Vec::new();
-        let mut cur = Some(id);
-        while let Some(b) = cur {
-            chain.push(b);
-            cur = self.layout.get(b).parent;
+        if let Some(v) = self.font_sizes.borrow().get(&id) {
+            return *v;
         }
-        let mut size = 16.0;
-        for b in chain.into_iter().rev() {
-            if let Some(t) = self.style(b).and_then(|s| text_of(s, Property::FontSize))
-                && let Some(v) = css::parse_len(&t, &LenCtx { percent_base: size, font_size: size, ..cx }) {
-                    size = v;
-                }
-        }
+        let parent = self.layout.get(id).parent.map_or(16.0, |p| self.font_size(p));
+        let cx = LenCtx { percent_base: parent, font_size: parent, vw: self.width as f32, vh: self.height as f32 };
+        let size = self.style(id).and_then(|s| text_of(s, Property::FontSize)).and_then(|t| css::parse_len(&t, &cx)).unwrap_or(parent);
+        self.font_sizes.borrow_mut().insert(id, size);
         size
     }
 
@@ -164,6 +161,15 @@ impl<'a> Builder<'a> {
 
     /// Opacity, transform, filter, blend, clip-path and isolation of one element, if any is set.
     fn layer_params(&self, id: BoxId, s: &ComputedStyle) -> Option<LayerParams> {
+        if let Some(hit) = self.layers.borrow().get(&id) {
+            return hit.clone();
+        }
+        let made = self.layer_params_uncached(id, s);
+        self.layers.borrow_mut().insert(id, made.clone());
+        made
+    }
+
+    fn layer_params_uncached(&self, id: BoxId, s: &ComputedStyle) -> Option<LayerParams> {
         let rect = self.rect_of(id);
         let cx = self.cx(id, rect.w);
         let mut l = LayerParams::default();
@@ -233,9 +239,14 @@ impl<'a> Builder<'a> {
     }
 
     fn subtree_blends(&self, id: BoxId) -> bool {
-        self.layout.get(id).children.iter().any(|c| {
+        if let Some(hit) = self.blends.borrow().get(&id) {
+            return *hit;
+        }
+        let found = self.layout.get(id).children.iter().any(|c| {
             self.style(*c).and_then(|s| text_of(s, Property::MixBlendMode)).is_some_and(|t| parse_blend(&t) != BlendMode::Normal) || self.subtree_blends(*c)
-        })
+        });
+        self.blends.borrow_mut().insert(id, found);
+        found
     }
 
     /// Paints one element and everything inside it as a unit.

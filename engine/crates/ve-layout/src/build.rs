@@ -31,7 +31,15 @@ pub(crate) struct Env {
 
 impl Env {
     pub fn new() -> Self {
-        Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), images: None }
+        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), images: None };
+        for (family, woff2) in crate::fonts::BUNDLED {
+            let data = Arc::new(crate::fonts::to_sfnt(woff2.to_vec()).expect("bundled font decodes"));
+            let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
+            env.font_bytes.insert(blob.id(), data);
+            let info = parley::fontique::FontInfoOverride { family_name: Some(family), ..Default::default() };
+            env.font_cx.collection.register_fonts(blob, Some(info));
+        }
+        env
     }
 
     /// Records a `font-family` list that none of the page's faces provides: parley would pick a system font, which differs per machine.
@@ -39,10 +47,16 @@ impl Env {
         if !self.checked.insert(stack.to_string()) {
             return;
         }
-        let found = stack.split(',').map(|f| f.trim().trim_matches(['"', '\'']).to_ascii_lowercase()).any(|f| self.families.contains(&f));
-        if !found {
-            ve_dom::diag::unsupported("font-family", stack, "no @font-face of the page provides it, so a system font would be used");
+        for name in stack.split(',').map(|f| f.trim().trim_matches(['"', '\''])) {
+            if self.families.contains(&name.to_ascii_lowercase()) || crate::fonts::BUNDLED.iter().any(|(b, _)| *b == name) {
+                return;
+            }
+            if self.font_cx.collection.family_id(name).is_some() {
+                ve_dom::diag::warn("font-family", stack, &format!("{name} is a system font here; other machines may draw another font"));
+                return;
+            }
         }
+        ve_dom::diag::unsupported("font-family", stack, "no @font-face of the page, pinned font or installed font provides it");
     }
 
     /// Registers page fonts not yet known. Faces register under the `@font-face` family name.
@@ -86,7 +100,7 @@ pub(crate) enum LineHeightSpec {
 impl TextStyle {
     pub fn of(cs: &ComputedStyle) -> TextStyle {
         TextStyle {
-            family: cs.raw(Property::FontFamily).unwrap_or("sans-serif").to_string(),
+            family: crate::fonts::pin_generics(cs.raw(Property::FontFamily).unwrap_or("sans-serif")),
             size: cs.font_size(),
             weight: cs.number(Property::FontWeight).unwrap_or(400.0),
             italic: matches!(cs.keyword(Property::FontStyle), Some("italic" | "oblique")),
