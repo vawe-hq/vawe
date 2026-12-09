@@ -185,7 +185,25 @@ impl<'a> Builder<'a> {
             l.isolate = true;
             any = true;
         }
+        if any && l.clip.is_none() && l.filters.is_empty() && (l.opacity < 1.0 || l.blend != BlendMode::Normal || l.isolate) && text_of(s, Property::BoxShadow).is_none_or(|t| t.trim() == "none") {
+            l.clip = Some(Clip::Rect { rect: self.ink_bounds(id), radii: CornerRadii::default() });
+        }
         any.then_some(l)
+    }
+
+    /// The boxes of the subtree plus room for glyph ink, so a group layer need not span the canvas.
+    fn ink_bounds(&self, id: BoxId) -> Rect {
+        let mut r = self.rect_of(id);
+        let mut stack = self.layout.get(id).children.clone();
+        while let Some(c) = stack.pop() {
+            let b = self.rect_of(c);
+            let (x0, y0) = (r.x.min(b.x), r.y.min(b.y));
+            let (x1, y1) = ((r.x + r.w).max(b.x + b.w), (r.y + r.h).max(b.y + b.h));
+            r = Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+            stack.extend(self.layout.get(c).children.iter().copied());
+        }
+        let m = 2.0 * self.font_size(id) + 8.0;
+        Rect { x: r.x - m, y: r.y - m, w: r.w + 2.0 * m, h: r.h + 2.0 * m }
     }
 
     fn forms_context(&self, s: &ComputedStyle, layer: &Option<LayerParams>) -> bool {
@@ -286,6 +304,9 @@ impl<'a> Builder<'a> {
 
     /// An element's own paint: shadows, background, border, text, svg.
     fn decor(&mut self, id: BoxId) {
+        if self.style(id).and_then(|s| s.keyword(Property::Visibility)).is_some_and(|k| k == "hidden" || k == "collapse") {
+            return;
+        }
         let b = self.layout.get(id);
         let rect = b.rect;
         match b.kind {

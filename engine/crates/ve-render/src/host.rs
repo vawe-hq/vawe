@@ -31,6 +31,8 @@ fn paint_only(name: &str) -> bool {
     )
 }
 
+const INHERITED: [&str; 7] = ["visibility", "color", "letter-spacing", "line-height", "fill", "stroke", "stroke-width"];
+
 /// State of one page that the host and the renderer both read. One per worker thread.
 pub struct Shared {
     style: StyleEngine,
@@ -77,6 +79,20 @@ impl Shared {
         Some(tree)
     }
 
+    /// Hands an animated inherited value to the descendants that still inherit it (the animated node's own base value equals theirs).
+    fn inherit_down(&self, doc: &Document, base: &StyleMap, out: &mut StyleMap, node: NodeId, property: &str, text: &str) {
+        let Some(prop) = ve_style::Property::from_name(property) else { return };
+        let from = base.get(node).and_then(|s| s.get(prop)).cloned();
+        for d in doc.descendants(node) {
+            if d == node || base.get(d).and_then(|s| s.get(prop)).cloned() != from {
+                continue;
+            }
+            if let Some(cs) = out.get_mut(d) {
+                self.style.override_property(cs, property, text);
+            }
+        }
+    }
+
     /// The display list of the document with `samples` laid over its computed styles, and the layout it came from.
     pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue]) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let base = self.base_styles(doc);
@@ -89,6 +105,9 @@ impl Shared {
                 let text = s.value.css();
                 if let Some(cs) = animated.get_mut(s.node) {
                     self.style.override_property(cs, &s.property, &text);
+                }
+                if INHERITED.contains(&s.property.as_str()) {
+                    self.inherit_down(doc, &base, &mut animated, s.node, &s.property, &text);
                 }
                 if !paint_only(&s.property) {
                     signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, text));

@@ -127,9 +127,20 @@ impl PageRenderer {
         let shared = self.shared.clone();
         let made = self.js.with_state(|s| {
             let samples = s.sample();
+            if std::env::var("VE_DEBUG_S").is_ok() {
+                eprintln!("samples {} nodes {}", samples.len(), s.document.len());
+                for v in samples.iter().filter(|v| v.node.0 < 34 || v.property.contains("background") || v.property == "opacity").take(40) {
+                    eprintln!("  {:?} {} {}", v.node, v.property, v.value.css());
+                }
+            }
             shared.borrow_mut().list(&s.document, &samples)
         });
         self.shared.borrow_mut().timings.js += t.elapsed();
+        if std::env::var("VE_DEBUG").is_ok()
+            && let Some((l, _)) = &made
+        {
+            eprintln!("list bg {:?} items {}", l.background, l.items.len());
+        }
         made.ok_or(RenderError::Layout)
     }
 }

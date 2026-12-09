@@ -22,9 +22,13 @@ fn run(page: &Path, out: &Path, size: (u32, u32)) -> Result<(), Box<dyn std::err
     for f in &r.missing_fonts {
         eprintln!("warn: font not found: {f}");
     }
-    let frame = r.frame_at(0.0)?;
+    let t_ms = std::env::var("T_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0);
+    let frame = r.frame_at(t_ms)?;
     ve_encode::write_png(&frame, out)?;
+    for e in r.page_errors() {
+        eprintln!("page error: {e}");
+    }
     let t = r.timings;
-    eprintln!("style {:.1} ms, layout {:.1} ms, paint {:.1} ms, gpu {:.1} ms", t.style.as_secs_f64() * 1e3, t.layout.as_secs_f64() * 1e3, t.paint.as_secs_f64() * 1e3, t.gpu.as_secs_f64() * 1e3);
+    eprintln!("js {:.1} ms, style {:.1} ms, layout {:.1} ms, paint {:.1} ms, gpu {:.1} ms", t.js.as_secs_f64() * 1e3, t.style.as_secs_f64() * 1e3, t.layout.as_secs_f64() * 1e3, t.paint.as_secs_f64() * 1e3, t.gpu.as_secs_f64() * 1e3);
     Ok(())
 }
