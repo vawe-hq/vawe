@@ -649,6 +649,13 @@ fn write_svg(doc: &Document, styles: &StyleMap, node: NodeId, root: bool, rect: 
     }
 }
 
+/// Chrome draws a replaced element's pixels on whole device pixels. The CPU compositor also gives different bytes for the same
+/// scaled picture at a fractional offset depending on what it drew before, so a pixel grid keeps frames deterministic.
+fn snap(r: Rect) -> Rect {
+    let (x0, y0, x1, y1) = (r.x.round(), r.y.round(), (r.x + r.w).round(), (r.y + r.h).round());
+    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -721,11 +728,4 @@ mod tests {
         assert_eq!(list.background, Rgba::new(16, 32, 48, 255));
         assert!(list.items.is_empty());
     }
-}
-
-/// Chrome draws a replaced element's pixels on whole device pixels. The CPU compositor also gives different bytes for the same
-/// scaled picture at a fractional offset depending on what it drew before, so a pixel grid keeps frames deterministic.
-fn snap(r: Rect) -> Rect {
-    let (x0, y0, x1, y1) = (r.x.round(), r.y.round(), (r.x + r.w).round(), (r.y + r.h).round());
-    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
