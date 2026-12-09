@@ -8,6 +8,8 @@ import { EXIT } from '../lib/exit-codes.mjs';
 import { decideEngine, engineBin } from '../cli/engine.mjs';
 import { readTimeline } from './timeline.mjs';
 import { mixAndMux } from './page-audio.mjs';
+import { lockPageLength, resolveLength } from './page-duration.mjs';
+import { dataScript } from '../lib/page-params.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -27,25 +29,57 @@ export async function addSound(page, out) {
   return true;
 }
 
+// The engine reads no VAWE_DATA: a copy of the page next to it carries the data script, so relative assets still resolve.
+export function withData(page, run) {
+  const script = dataScript();
+  if (!script) return run(page);
+  const copy = path.join(path.dirname(path.resolve(page)), `.vawe-data-${process.pid}-${path.basename(page)}`);
+  fs.writeFileSync(copy, `<script>${script}</script>\n${fs.readFileSync(page, 'utf8')}`);
+  try { return run(copy); } finally { fs.rmSync(copy, { force: true }); }
+}
+
+// dev --small is x264 preset fast at CRF 24, which the engine CLI has no flag for: its draft is encoded again.
+export async function shrink(out) {
+  const { x264Args } = await import('./render-page.mjs');
+  const small = `${out}.small-${process.pid}${path.extname(out) || '.mp4'}`;
+  const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, ...x264Args(false, true), small], { stdio: 'inherit' });
+  if (r.status !== 0) { fs.rmSync(small, { force: true }); throw new Error('ffmpeg could not encode the small copy'); }
+  fs.renameSync(small, out);
+}
+
+async function finish(plan, out) {
+  try {
+    if (plan.small) await shrink(out);
+    if (plan.sound) await addSound(plan.page, out);
+    return null;
+  } catch (e) { return e.message; }
+}
+
+async function renderNative(plan, bin) {
+  if (plan.lockLength) console.log(lockPageLength(plan.page, await resolveLength(plan.page)));
+  for (const { native, out } of plan.runs) {
+    const run = withData(plan.page, (page) => spawnSync(bin, native.map((a) => (a === plan.page ? page : a)), { stdio: 'inherit' }));
+    if (run.status !== 0) return run.status ?? EXIT.ERROR;
+    const failed = await finish(plan, out);
+    if (failed) {
+      console.error(`vawe: the engine wrote the picture, but the ${plan.small ? 'small copy or ' : ''}sound failed: ${failed}`);
+      return EXIT.ERROR;
+    }
+  }
+  return 0;
+}
+
 async function main() {
   const plan = JSON.parse(process.argv[2]);
   const bin = engineBin();
   const decision = decideEngine({ mode: plan.mode, blockers: plan.blockers, probe: () => probeEngine(bin, plan.page) });
   if (decision.use === 'refuse') {
-    console.error(`vawe: ${decision.line}`);
+    console.error(`error: ${decision.line}`);
     process.exit(EXIT.USAGE);
   }
   if (decision.line) console.log(decision.line);
-  const run = decision.use === 'native'
-    ? spawnSync(bin, plan.native, { stdio: 'inherit' })
-    : spawnSync(process.execPath, [path.join(ROOT, plan.chrome.script), ...plan.chrome.args], { stdio: 'inherit' });
-  if (decision.use === 'native' && run.status === 0 && plan.sound) {
-    try { await addSound(plan.page, plan.out); } catch (e) {
-      console.error(`vawe: the engine wrote the picture, but the sound failed: ${e.message}`);
-      process.exit(EXIT.ERROR);
-    }
-  }
-  process.exit(run.status ?? EXIT.ERROR);
+  if (decision.use === 'native') process.exit(await renderNative(plan, bin));
+  process.exit(spawnSync(process.execPath, [path.join(ROOT, plan.chrome.script), ...plan.chrome.args], { stdio: 'inherit' }).status ?? EXIT.ERROR);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

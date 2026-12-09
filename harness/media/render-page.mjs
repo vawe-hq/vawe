@@ -607,7 +607,7 @@ const chain = (...filters) => filters.filter(Boolean).join(',');
 // (preset faster is 2x quicker but leaves a 54 px flat run on the dark ramp of render-banding.test.mjs). Draft is ultrafast. aq-mode=3 spends bits on dark flat areas, where 8-bit bands.
 // A small draft (dev --small) is a file to post, such as a share loop: preset fast at CRF 24 measured 1.0 MB against
 // 4.7 MB for the plain draft on a 5 s print-grain loop at 960x504, 37.6 dB PSNR.
-function x264Args(final, small = false) {
+export function x264Args(final, small = false) {
   const settings = final
     ? ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-preset', 'fast', '-crf', '16', '-x264-params', 'aq-mode=3', '-movflags', '+faststart']
     : small

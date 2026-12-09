@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { parseArgs, UsageError } from '../../harness/cli/parse.mjs';
-import { parseEngine, engineBin, nativeBlockers, unsupportedFeatures, decideEngine, nativeArgs, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { parseEngine, engineBin, nativeBlockers, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
 
 const verb = (name) => VERBS.find((x) => x.name === name);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-engine-'));
@@ -48,7 +48,7 @@ test('chrome keeps the Chrome step untouched', () => {
   assert.equal(step.script, 'harness/media/engine-render.mjs');
   const plan = JSON.parse(step.args[0]);
   assert.deepEqual(plan.chrome, chrome);
-  assert.deepEqual(plan.native, ['render', page, '--draft', '--fps', '30', '--size', '960x540', '--from', '2', '--to', '6', '--out', 'out/x-draft-2-6.mp4']);
+  assert.deepEqual(plan.runs, [{ native: ['render', page, '--draft', '--fps', '30', '--size', '960x540', '--from', '2', '--to', '6', '--out', 'out/x-draft-2-6.mp4'], out: 'out/x-draft-2-6.mp4' }]);
 });
 
 test('native arguments for ship and the default output names follow the Chrome pipeline', () => {
@@ -57,8 +57,23 @@ test('native arguments for ship and the default output names follow the Chrome p
   assert.equal(nativeArgs('dev', { out: 'o.mp4' }, 'p.html', 'x').at(-1), 'o.mp4');
 });
 
+test('--aspect all is one native render per aspect, with the Chrome file names; --out with it is refused', () => {
+  const runs = nativeRuns('ship', { aspect: 'all' }, 'p.html', 'x');
+  assert.deepEqual(runs.map((r) => r.out), ['out/x-16x9.mp4', 'out/x-9x16.mp4', 'out/x-1x1.mp4', 'out/x-4x5.mp4', 'out/x-4x3.mp4']);
+  assert.deepEqual(runs[1].native, ['render', 'p.html', '--final', '--fps', '60', '--blur', '16', '--aspect', '9:16', '--out', 'out/x-9x16.mp4']);
+  assert.throws(() => nativeRuns('ship', { aspect: 'all', out: 'o.mp4' }, 'p.html', 'x'), UsageError);
+});
+
+test('--data puts a hash in the default native output name, as on chrome', () => {
+  const data = path.join(dir, 'data.json');
+  fs.writeFileSync(data, '{"b":1,"a":2}');
+  assert.match(defaultOut('dev', 'x', { data }), /^out\/x-data-[0-9a-f]{8}-draft\.mp4$/);
+  assert.match(defaultOut('ship', 'x', { data, aspect: '9:16' }), /^out\/x-data-[0-9a-f]{8}_9x16\.mp4$/);
+  assert.throws(() => defaultOut('dev', 'x', { data: path.join(dir, 'none.json') }), UsageError);
+});
+
 test('what native cannot do is named, and sound is wanted only where chrome would mix it', () => {
-  assert.deepEqual(nativeBlockers({ param: ['look=riso'], aspect: 'all' }), ['--param', '--aspect all']);
+  assert.deepEqual(nativeBlockers({ param: ['look=riso'], master: 'prores', aspect: 'all', data: 'd.json', small: true, 'lock-length': true }), ['--param', '--master']);
   assert.equal(nativeBlockers({}).length, 0);
   const withAudio = path.join(dir, 'audio.html');
   fs.writeFileSync(withAudio, '<meta name="duration" content="1"><audio src="x.wav"></audio>');
@@ -95,7 +110,7 @@ test('native refuses a call it cannot do and a missing binary, each with a fix',
 
 test('the dispatcher runs a stub binary: native on check ok, chrome on check failure', () => {
   const chrome = { script: 'tests/fixtures/engine-chrome-stub.mjs', args: ['from-chrome'] };
-  const plan = { mode: 'auto', blockers: [], page, chrome, native: ['render', page] };
+  const plan = { mode: 'auto', blockers: [], page, chrome, runs: [{ native: ['render', page], out: 'o.mp4' }] };
   const good = runDispatcher(plan, stub('[ "$1" = check ] && exit 0\necho "native $@"'));
   assert.equal(good.status, 0);
   assert.match(good.stdout, /engine auto: using native\nnative render /);
@@ -107,11 +122,11 @@ test('the dispatcher runs a stub binary: native on check ok, chrome on check fai
 });
 
 test('the dispatcher passes the exit code of the engine through, and native refuses with exit 2', () => {
-  const plan = { mode: 'native', blockers: [], page, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, native: ['render'] };
+  const plan = { mode: 'native', blockers: [], page, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render'], out: 'o.mp4' }] };
   assert.equal(runDispatcher(plan, stub('[ "$1" = check ] && exit 0\nexit 4')).status, 4);
   const refused = runDispatcher({ ...plan, blockers: ['--param'] }, stub('exit 0'));
   assert.equal(refused.status, 2);
-  assert.match(refused.stderr, /use --engine chrome/);
+  assert.match(refused.stderr, /^error: .*--param \(vawe-engine needs --param key=value.*\nfix: use --engine chrome/s);
 });
 
 test('native and auto add the page sound to the silent mp4 the engine wrote', () => {
@@ -125,13 +140,41 @@ test('native and auto add the page sound to the silent mp4 the engine wrote', ()
   const hasAudio = () => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', out], { encoding: 'utf8' }).stdout.trim();
   for (const mode of ['native', 'auto']) {
     fs.rmSync(out, { force: true });
-    const plan = { mode, blockers: [], page: path.join(film, 'page.html'), sound: true, out, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, native: ['render'] };
+    const plan = { mode, blockers: [], page: path.join(film, 'page.html'), sound: true, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render'], out }] };
     const r = runDispatcher(plan, engine);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(hasAudio(), 'aac');
   }
   fs.rmSync(out, { force: true });
-  const silent = runDispatcher({ mode: 'native', blockers: [], page: path.join(film, 'page.html'), sound: false, out, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, native: ['render'] }, engine);
+  const silent = runDispatcher({ mode: 'native', blockers: [], page: path.join(film, 'page.html'), sound: false, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render'], out }] }, engine);
   assert.equal(silent.status, 0);
   assert.equal(hasAudio(), '');
+});
+
+test('native --data renders a sibling copy of the page that sets window.VAWE_DATA, and removes it; --small encodes the output again', () => {
+  const film = path.join(dir, 'datafilm');
+  fs.mkdirSync(film);
+  const html = '<meta name="duration" content="1"><section data-world="a"></section>';
+  fs.writeFileSync(path.join(film, 'page.html'), html);
+  const seen = path.join(film, 'seen.html');
+  const out = path.join(film, 'out.mp4');
+  const engine = stub(`[ "$1" = check ] && exit 0\ncp "$2" "${seen}"\nffmpeg -y -loglevel error -f lavfi -i color=c=black:s=64x64:r=30:d=1 -c:v libx264 -pix_fmt yuv420p "${out}"`);
+  const page = path.join(film, 'page.html');
+  const plan = { mode: 'native', blockers: [], page, sound: false, small: true, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render', page, '--out', out], out }] };
+  const r = spawnSync(process.execPath, ['harness/media/engine-render.mjs', JSON.stringify(plan)], { encoding: 'utf8', env: { ...process.env, VAWE_ENGINE_BIN: engine, VAWE_DATA: '{"a":"</script>"}' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(seen, 'utf8'), /^<script>window\.VAWE_DATA = \{"a":"\\u003c\/script>"\};<\/script>\n<meta name="duration"/);
+  assert.deepEqual(fs.readdirSync(film).filter((f) => f.startsWith('.vawe-data')), []);
+  assert.ok(fs.statSync(out).size > 0);
+});
+
+test('native --lock-length writes the stated length back as the meta says, and says so when it is already a number', () => {
+  const film = path.join(dir, 'lockfilm');
+  fs.mkdirSync(film);
+  const page = path.join(film, 'page.html');
+  fs.writeFileSync(page, '<meta name="duration" content="1"><section data-world="a"></section>');
+  const plan = { mode: 'native', blockers: [], page, sound: false, lockLength: true, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render'], out: path.join(film, 'o.mp4') }] };
+  const r = runDispatcher(plan, stub('[ "$1" = check ] && exit 0\nexit 0'));
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /the length is already a number, nothing to lock/);
 });
