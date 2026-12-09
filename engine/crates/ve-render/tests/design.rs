@@ -67,3 +67,16 @@ fn overflow_hidden_clips_a_child_that_sticks_out_of_its_box() {
     assert_eq!(pixel(&frame.data, 1920, 400, 200), [0x10, 0x18, 0x20]);
     assert_eq!(pixel(&frame.data, 1920, 200, 400), [0x10, 0x18, 0x20]);
 }
+
+#[test]
+fn a_3d_transform_fails_the_render_instead_of_drawing_flat() {
+    let css = r#"<!DOCTYPE html><html><head><style>#a{width:100px;height:100px;background:red;transform:perspective(400px) rotateY(30deg)}</style></head><body><div id="a"></div></body></html>"#;
+    let mut r = PageRenderer::from_html(css, Path::new("t3d.html"), (480, 270)).unwrap();
+    let _ = r.frame_at(0.0);
+    assert!(r.problems().iter().any(|p| p.contains("transform")), "{:?}", r.problems());
+    let js = r#"<!DOCTYPE html><html><head><style>#a{width:100px;height:100px;background:red}</style></head><body><div id="a"></div>
+<script>document.getElementById('a').animate([{transform:'rotateY(0deg)'},{transform:'rotateY(80deg)'}],{duration:1000,fill:'both'})</script></body></html>"#;
+    let mut r = PageRenderer::from_html(js, Path::new("t3d-anim.html"), (480, 270)).unwrap();
+    let _ = r.frame_at(500.0);
+    assert!(r.problems().iter().any(|p| p.contains("transform")), "{:?}", r.problems());
+}

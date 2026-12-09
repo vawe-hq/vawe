@@ -63,7 +63,7 @@ impl Shared {
         Rc::new(RefCell::new(Shared { style, layout_style, fonts, layout, lines: LineShaper::new(), viewport, files, styles: None, layout_styles: None, trees: Vec::new(), timings: Timings::default() }))
     }
 
-    /// The typed cascade of the document. What layout and text cannot hold is recorded as unsupported.
+    /// The typed cascade of the document. What layout and text cannot hold, and a transform paint cannot draw, is recorded as unsupported.
     fn layout_base(&mut self, doc: &Document) -> Rc<typed::StyleMap> {
         if let Some((v, s)) = &self.layout_styles
             && *v == doc.version()
@@ -73,7 +73,7 @@ impl Shared {
         let t = Instant::now();
         let map = self.layout_style.resolve(doc);
         for u in self.layout_style.unsupported().iter().cloned().chain(map.unsupported()) {
-            if Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
+            if u.property == "transform" || Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
                 ve_dom::diag::record(u);
             }
         }
@@ -129,13 +129,17 @@ impl Shared {
         }
     }
 
-    /// Lays an animated value over the typed style that paint reads. A value the typed style cannot hold is a warning: the
-    /// animation layer may hand over text that its own var() substitution emptied.
+    /// Lays an animated value over the typed style that paint reads. A value the typed style cannot hold is a warning (the
+    /// animation layer may hand over text that its own var() substitution emptied), except a transform, which would draw flat.
     fn override_paint(&self, painted: &mut typed::StyleMap, node: NodeId, property: &str, value: &AnimValue) {
         if let Some(cs) = painted.get_mut(node)
             && let Err(why) = self.layout_style.apply_property(cs, value.property())
         {
-            ve_dom::diag::warn(property, &value.css(), &why);
+            if property == "transform" {
+                ve_dom::diag::unsupported(property, &value.css(), &why);
+            } else {
+                ve_dom::diag::warn(property, &value.css(), &why);
+            }
         }
     }
 
