@@ -1,0 +1,121 @@
+//! The Rust side of one page: document, animation timeline, host, and the bookkeeping the ops share.
+
+use crate::host::{FontFaceDecl, PageHost};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
+use ve_anim::{AnimatedValue, AnimationTimeline, SampleContext, specs_from_longhands};
+use ve_dom::{Document, NodeId};
+
+#[derive(Clone, Debug)]
+pub struct PageEnv {
+    /// Folder of the page file: relative urls resolve here.
+    pub base_dir: PathBuf,
+    /// Folder that `/absolute` urls resolve against (the repo root the Chrome pipeline serves).
+    pub root_dir: PathBuf,
+    /// `file://` url of the page.
+    pub page_url: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+struct SampleCache {
+    timeline_version: u64,
+    document_version: u64,
+    by_node: HashMap<NodeId, BTreeMap<String, String>>,
+}
+
+pub struct PageState {
+    pub document: Document,
+    pub timeline: AnimationTimeline,
+    pub host: Box<dyn PageHost>,
+    pub env: PageEnv,
+    pub console: Vec<(String, String)>,
+    pub errors: Vec<String>,
+    pub loaded_fonts: Vec<FontFaceDecl>,
+    pub eval_result: Option<String>,
+    css_synced: Option<u64>,
+    css_nodes: BTreeSet<NodeId>,
+    sample_cache: Option<SampleCache>,
+}
+
+struct Ctx<'a> {
+    doc: &'a Document,
+    host: RefCell<&'a mut dyn PageHost>,
+}
+
+impl SampleContext for Ctx<'_> {
+    fn custom_property(&self, node: NodeId, name: &str) -> Option<String> {
+        self.host.borrow_mut().computed_style(self.doc, node).get(name).cloned()
+    }
+
+    fn underlying(&self, node: NodeId, prop: &str) -> Option<String> {
+        self.host.borrow_mut().computed_style(self.doc, node).get(prop).cloned()
+    }
+}
+
+impl PageState {
+    pub fn new(document: Document, host: Box<dyn PageHost>, env: PageEnv) -> PageState {
+        PageState {
+            document,
+            timeline: AnimationTimeline::new(),
+            host,
+            env,
+            console: Vec::new(),
+            errors: Vec::new(),
+            loaded_fonts: Vec::new(),
+            eval_result: None,
+            css_synced: None,
+            css_nodes: BTreeSet::new(),
+            sample_cache: None,
+        }
+    }
+
+    /// Starts, retimes and cancels the CSS animations the style sheets and inline styles ask for.
+    pub fn sync_css_animations(&mut self) {
+        if self.css_synced == Some(self.document.version()) {
+            return;
+        }
+        let PageState { document, timeline, host, css_nodes, .. } = self;
+        for (name, frames) in host.keyframes(document) {
+            timeline.register_css_keyframes(&name, frames);
+        }
+        let mut nodes: BTreeSet<NodeId> = host.css_animation_nodes(document).into_iter().collect();
+        nodes.extend(css_nodes.iter().copied());
+        css_nodes.clear();
+        for node in nodes {
+            let style = host.computed_style(document, node);
+            let specs = specs_from_longhands(&|n| style.get(n).cloned());
+            if !specs.is_empty() {
+                css_nodes.insert(node);
+            }
+            timeline.sync_css_animations(node, &specs);
+        }
+        self.css_synced = Some(self.document.version());
+    }
+
+    /// Animated values of one node (property name to css text) at the current timeline time.
+    pub fn animated_values(&mut self, node: NodeId) -> BTreeMap<String, String> {
+        self.sync_css_animations();
+        let stale = self.sample_cache.as_ref().is_none_or(|c| c.timeline_version != self.timeline.version() || c.document_version != self.document.version());
+        if stale {
+            let PageState { document, timeline, host, .. } = self;
+            let ctx = Ctx { doc: document, host: RefCell::new(&mut **host) };
+            let samples: Vec<AnimatedValue> = timeline.sample(&ctx);
+            let mut by_node: HashMap<NodeId, BTreeMap<String, String>> = HashMap::new();
+            for s in samples {
+                by_node.entry(s.node).or_default().insert(s.property, s.value.css());
+            }
+            self.sample_cache = Some(SampleCache { timeline_version: self.timeline.version(), document_version: self.document.version(), by_node });
+        }
+        self.sample_cache.as_ref().and_then(|c| c.by_node.get(&node).cloned()).unwrap_or_default()
+    }
+
+    /// Every animated value at the current time, for the style stage to lay over the computed styles.
+    pub fn sample(&mut self) -> Vec<AnimatedValue> {
+        self.sync_css_animations();
+        let PageState { document, timeline, host, .. } = self;
+        let ctx = Ctx { doc: document, host: RefCell::new(&mut **host) };
+        timeline.sample(&ctx)
+    }
+}

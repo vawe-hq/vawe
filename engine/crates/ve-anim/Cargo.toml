@@ -6,4 +6,3 @@ publish.workspace = true
 
 [dependencies]
 ve-dom.workspace = true
-ve-style.workspace = true
