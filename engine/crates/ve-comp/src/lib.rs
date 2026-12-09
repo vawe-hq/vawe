@@ -5,6 +5,10 @@
 pub mod gpu;
 #[cfg(feature = "gpu")]
 pub use gpu::GpuCompositor;
+#[cfg(feature = "cpu")]
+pub mod cpu;
+#[cfg(feature = "cpu")]
+pub use cpu::CpuCompositor;
 
 use ve_encode::{Frame, PixelFormat};
 use ve_paint::{Brush, DisplayItem, DisplayList};

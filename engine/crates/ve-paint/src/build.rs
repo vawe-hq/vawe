@@ -570,4 +570,33 @@ mod tests {
         let DisplayItem::PushLayer(l) = &list.items[0] else { panic!("no layer") };
         assert_eq!(l.transform.0, [2.0, 0.0, 0.0, 2.0, -150.0, -150.0]);
     }
+
+    #[test]
+    fn svg_box_serialises_with_css_paint_and_rect_size() {
+        let (doc, mut styles) = doc_and_styles("<html><body><svg id=s viewBox='0 0 10 10'><circle id=c cx=5 cy=5 r=4 fill=red></circle></svg></body></html>");
+        let s = doc.get_element_by_id("s").unwrap();
+        let c = doc.get_element_by_id("c").unwrap();
+        let mut tree = LayoutTree::default();
+        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 10.0, y: 20.0, w: 80.0, h: 40.0 }, parent: None, children: vec![], text: None });
+        set(&mut styles, c, Property::Fill, "blue");
+        let list = build_display_list_with_doc(&doc, &tree, &styles, 200, 100);
+        let DisplayItem::Svg { markup, rect, .. } = &list.items[0] else { panic!("no svg item") };
+        assert_eq!(rect.w, 80.0);
+        assert!(markup.contains("width=\"80\" height=\"40\""), "{markup}");
+        assert!(markup.contains("fill=\"blue\"") && !markup.contains("fill=\"red\""), "{markup}");
+    }
+
+    #[test]
+    fn body_background_becomes_the_canvas() {
+        let (doc, mut styles) = doc_and_styles("<html><body></body></html>");
+        let root = doc.document_element().unwrap();
+        let body = doc.body().unwrap();
+        let mut tree = LayoutTree::default();
+        let r = add(&mut tree, root, Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, None);
+        add(&mut tree, body, Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, Some(r));
+        set(&mut styles, body, Property::BackgroundColor, "#102030");
+        let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
+        assert_eq!(list.background, Rgba::new(16, 32, 48, 255));
+        assert!(list.items.is_empty());
+    }
 }
