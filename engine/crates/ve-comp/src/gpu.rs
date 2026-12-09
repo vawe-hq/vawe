@@ -2,7 +2,7 @@
 //! and a resolve pass packs the result (or the running motion-blur sum) into a tight RGBA buffer that is read back once.
 
 use crate::{blur, CompError, Compositor};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
@@ -11,6 +11,7 @@ use std::thread::Thread;
 use ve_encode::{Frame, PixelFormat};
 use ve_paint::scene::{FilterOp, FilterPass, Pass, SceneBuilder, WarpPass, WarpSource};
 use ve_paint::DisplayList;
+use vello::low_level::vello_encoding::Encoding;
 use vello::peniko::Color;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions};
 use wgpu::{
@@ -68,6 +69,8 @@ struct PassTextures {
     _tex: [Texture; 4],
     views: [TextureView; 4],
     groups: HashMap<(u8, u8, u8), BindGroup>,
+    /// The scene and stage uniforms the image texture holds the result of.
+    drawn: Option<(Encoding, Vec<u8>)>,
 }
 
 /// The textures of one warp output: the source it samples and the result vello draws.
@@ -80,6 +83,10 @@ struct WarpTextures {
     group: BindGroup,
     image: vello::peniko::ImageData,
     uploaded: Option<(u8, u64)>,
+    /// The scene in `src` when it came from a scene.
+    drawn_scene: Option<Encoding>,
+    /// The uniform of the last warp into the result texture.
+    warped: Option<Vec<u8>>,
 }
 
 /// Warp outputs kept between frames; past this the cache starts over.
@@ -106,11 +113,24 @@ struct Targets {
     view: TextureView,
     _accum: Buffer,
     out: Buffer,
-    readback: Buffer,
+    /// Two, so one frame maps while the next renders.
+    readback: [Buffer; 2],
+    next_readback: usize,
     resolve_uniform: Buffer,
     resolve_group: BindGroup,
     accum_count: u32,
 }
+
+/// A frame whose resolve and copy are submitted; `collect` waits for its submission only, not for later ones.
+struct InFlight {
+    buffer: Buffer,
+    size: (u32, u32),
+    submission: wgpu::SubmissionIndex,
+    mapped: std::sync::mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>,
+}
+
+/// Frames that may be in flight at once: one mapping while the next renders.
+pub const MAX_IN_FLIGHT: usize = 2;
 
 pub struct GpuCompositor {
     device: Device,
@@ -122,6 +142,10 @@ pub struct GpuCompositor {
     warps: HashMap<u64, WarpTextures>,
     targets: Option<Targets>,
     builder: SceneBuilder,
+    /// Pass images drawn again in the current `draw`; a pass that samples one of them is drawn again too.
+    redrawn: HashSet<u64>,
+    /// Frames submitted and not yet collected, oldest first.
+    in_flight: std::collections::VecDeque<InFlight>,
     pub adapter_name: String,
     /// Time of the last `render_into`: scene and filters, then the resolve pass and readback.
     pub last_split: (std::time::Duration, std::time::Duration),
@@ -187,7 +211,7 @@ impl GpuCompositor {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        Ok(GpuCompositor { device, queue, renderer, pipes, filter_uniform, passes: HashMap::new(), warps: HashMap::new(), targets: None, builder: SceneBuilder::new(), adapter_name, last_split: Default::default() })
+        Ok(GpuCompositor { device, queue, renderer, pipes, filter_uniform, passes: HashMap::new(), warps: HashMap::new(), targets: None, builder: SceneBuilder::new(), redrawn: HashSet::new(), in_flight: Default::default(), adapter_name, last_split: Default::default() })
     }
 
     pub fn builder_mut(&mut self) -> &mut SceneBuilder {
@@ -204,7 +228,7 @@ impl GpuCompositor {
         let buf = |label, size, usage| self.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
         let accum = buf("accum", px * 16, wgpu::BufferUsages::STORAGE);
         let out = buf("out", px * 4, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
-        let readback = buf("readback", px * 4, wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
+        let readback = [0, 1].map(|_| buf("readback", px * 4, wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST));
         let resolve_uniform = buf("resolve uniform", 16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
         let resolve_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
@@ -216,7 +240,7 @@ impl GpuCompositor {
                 wgpu::BindGroupEntry { binding: 3, resource: resolve_uniform.as_entire_binding() },
             ],
         });
-        self.targets = Some(Targets { width: w, height: h, _texture: texture, view, _accum: accum, out, readback, resolve_uniform, resolve_group, accum_count: 0 });
+        self.targets = Some(Targets { width: w, height: h, _texture: texture, view, _accum: accum, out, readback, next_readback: 0, resolve_uniform, resolve_group, accum_count: 0 });
     }
 
     /// Renders the filter passes, then the main scene, into the target texture.
@@ -226,6 +250,7 @@ impl GpuCompositor {
         if plan.missing_fonts > 0 {
             return Err(CompError::Render(format!("{} text runs use a font that was never loaded", plan.missing_fonts)));
         }
+        self.redrawn.clear();
         for pass in &plan.passes {
             match pass {
                 Pass::Filter(f) => self.run_pass(f)?,
@@ -255,7 +280,7 @@ impl GpuCompositor {
                 &pass.image,
                 Some(wgpu::TexelCopyTextureInfoBase { texture: tex[3].clone(), mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }),
             );
-            self.passes.insert(key, PassTextures { _tex: tex, views, groups: HashMap::new() });
+            self.passes.insert(key, PassTextures { _tex: tex, views, groups: HashMap::new(), drawn: None });
         }
         self.passes.get_mut(&key).expect("just inserted")
     }
@@ -264,18 +289,6 @@ impl GpuCompositor {
         let (w, h) = (pass.width, pass.height);
         let key = pass.image.data.id();
         self.pass_textures(pass);
-        {
-            let pt = &self.passes[&key];
-            self.renderer
-                .render_to_texture(
-                    &self.device,
-                    &self.queue,
-                    &pass.scene,
-                    &pt.views[0],
-                    &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AA },
-                )
-                .map_err(|e| CompError::Render(e.to_string()))?;
-        }
         let mut stages = Vec::new();
         let mut cur = 0u8;
         for op in &pass.ops {
@@ -296,16 +309,36 @@ impl GpuCompositor {
         if stages.len() as u64 > MAX_STAGES {
             return Err(CompError::Render("too many filter stages".into()));
         }
-        let mut offsets = Vec::new();
-        for (i, s) in stages.iter().enumerate() {
-            let u = match s {
+        let uniforms: Vec<Vec<u8>> = stages
+            .iter()
+            .map(|s| match s {
                 Stage::Blur(_, _, sigma, dir) => words(&[w, h, *dir, 0, f(*sigma), 0, 0, 0, 0, 0, 0, 0]),
                 Stage::Box { dir, left, right, .. } => words(&[w, h, *dir, 0, 0, f(*left as f32), f(*right as f32), 0, 0, 0, 0, 0]),
                 Stage::Combine { dx, dy, color, .. } => words(&[w, h, 0, 1, 0, f(*dx), f(*dy), 0, f(color[0]), f(color[1]), f(color[2]), f(color[3])]),
                 Stage::Unpremul(_) => words(&[w, h, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
-            };
+            })
+            .collect();
+        let mut params = uniforms.concat();
+        for s in &stages {
+            params.extend(match s {
+                Stage::Blur(a, b, ..) | Stage::Box { src: a, dst: b, .. } => [0, *a, *b, 0],
+                Stage::Combine { src, orig, dst, .. } => [1, *src, *orig, *dst],
+                Stage::Unpremul(a) => [2, *a, 0, 0],
+            });
+        }
+        let same = self.passes[&key].drawn.as_ref().is_some_and(|(scene, p)| *p == params && crate::reuse::same_scene(scene, pass.scene.encoding(), &self.redrawn));
+        if same {
+            self.renderer.mark_override_image_dirty(&pass.image);
+            return Ok(());
+        }
+        self.passes.get_mut(&key).expect("created above").drawn = None;
+        self.renderer
+            .render_to_texture(&self.device, &self.queue, &pass.scene, &self.passes[&key].views[0], &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AA })
+            .map_err(|e| CompError::Render(e.to_string()))?;
+        let mut offsets = Vec::new();
+        for (i, u) in uniforms.iter().enumerate() {
             let off = i as u64 * UNIFORM_STRIDE;
-            self.queue.write_buffer(&self.filter_uniform, off, &u);
+            self.queue.write_buffer(&self.filter_uniform, off, u);
             offsets.push(off as u32);
         }
         let layout = self.pipes.filter_layout.clone();
@@ -358,6 +391,8 @@ impl GpuCompositor {
         }
         self.queue.submit([enc.finish()]);
         self.renderer.mark_override_image_dirty(&pass.image);
+        pt.drawn = Some((pass.scene.encoding().clone(), params));
+        self.redrawn.insert(key);
         Ok(())
     }
 
@@ -393,7 +428,7 @@ impl GpuCompositor {
                 &pass.image,
                 Some(wgpu::TexelCopyTextureInfoBase { texture: dst.clone(), mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }),
             );
-            self.warps.insert(key, WarpTextures { src, src_view, src_size: pass.source_size, _dst: dst, uniform, group, image: pass.image.clone(), uploaded: None });
+            self.warps.insert(key, WarpTextures { src, src_view, src_size: pass.source_size, _dst: dst, uniform, group, image: pass.image.clone(), uploaded: None, drawn_scene: None, warped: None });
         }
         self.warps.get_mut(&key).expect("just inserted")
     }
@@ -417,15 +452,25 @@ impl GpuCompositor {
         self.warp_textures(pass);
         let t = self.warps.get_mut(&key).ok_or_else(|| CompError::Render("warp textures were not created".into()))?;
         let (sw, sh) = pass.source_size;
+        let mut source_changed = true;
         match &pass.source {
+            WarpSource::Scene(scene) if t.drawn_scene.as_ref().is_some_and(|d| crate::reuse::same_scene(d, scene.encoding(), &self.redrawn)) => source_changed = false,
             WarpSource::Scene(scene) => {
+                t.drawn_scene = None;
                 self.renderer
                     .render_to_texture(&self.device, &self.queue, scene, &t.src_view, &RenderParams { base_color: Color::TRANSPARENT, width: sw, height: sh, antialiasing_method: AA })
                     .map_err(|e| CompError::Render(e.to_string()))?;
                 t.uploaded = None;
+                t.drawn_scene = Some(scene.encoding().clone());
             }
-            WarpSource::Canvas(image) => Self::upload(&self.queue, t, (1, image.serial), &image.rgba),
+            WarpSource::Canvas(image) if t.uploaded == Some((1, image.serial)) => source_changed = false,
+            WarpSource::Picture(image) if t.uploaded == Some((2, image.id)) => source_changed = false,
+            WarpSource::Canvas(image) => {
+                t.drawn_scene = None;
+                Self::upload(&self.queue, t, (1, image.serial), &image.rgba);
+            }
             WarpSource::Picture(image) => {
+                t.drawn_scene = None;
                 if t.uploaded != Some((2, image.id)) {
                     let premul: Vec<u8> = image.rgba.as_chunks::<4>().0.iter().flat_map(|p| {
                         let a = p[3] as u32;
@@ -441,6 +486,10 @@ impl GpuCompositor {
             f(m[0]), f(m[1]), f(m[2]), 0, f(m[3]), f(m[4]), f(m[5]), 0, f(m[6]), f(m[7]), f(m[8]), 0,
             rx, ry, rw, rh, sw, sh, pass.repeat.0 as u32, pass.repeat.1 as u32,
         ]);
+        if !source_changed && t.warped.as_ref() == Some(&u) {
+            self.renderer.mark_override_image_dirty(&pass.image);
+            return Ok(());
+        }
         self.queue.write_buffer(&t.uniform, 0, &u);
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
@@ -451,13 +500,18 @@ impl GpuCompositor {
         }
         self.queue.submit([enc.finish()]);
         self.renderer.mark_override_image_dirty(&pass.image);
+        t.warped = Some(u);
+        self.redrawn.insert(key);
         Ok(())
     }
 
-    fn resolve_and_read(&mut self, from_accum: bool, out: &mut Frame) -> Result<(), CompError> {
-        let t = self.targets.as_ref().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
+    fn resolve_and_submit(&mut self, from_accum: bool) -> Result<(), CompError> {
+        if self.in_flight.len() >= MAX_IN_FLIGHT {
+            return Err(CompError::Render(format!("{MAX_IN_FLIGHT} frames are in flight: collect one first")));
+        }
+        let t = self.targets.as_mut().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
         let (w, h) = (t.width, t.height);
-        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[w, h, f(1.0), 0]));
+        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[w, h, t.accum_count.max(1), 0]));
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
             let mut cp = enc.begin_compute_pass(&Default::default());
@@ -465,34 +519,62 @@ impl GpuCompositor {
             cp.set_bind_group(0, &t.resolve_group, &[]);
             cp.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1);
         }
-        let size = w as u64 * h as u64 * 4;
-        enc.copy_buffer_to_buffer(&t.out, 0, &t.readback, 0, size);
-        self.queue.submit([enc.finish()]);
-        let slice = t.readback.slice(..);
-        let (tx, rx) = std::sync::mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |r| {
+        let buffer = t.readback[t.next_readback].clone();
+        t.next_readback = (t.next_readback + 1) % MAX_IN_FLIGHT;
+        enc.copy_buffer_to_buffer(&t.out, 0, &buffer, 0, w as u64 * h as u64 * 4);
+        let submission = self.queue.submit([enc.finish()]);
+        let (tx, mapped) = std::sync::mpsc::channel();
+        buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| CompError::Render(e.to_string()))?;
-        rx.recv().map_err(|e| CompError::Render(e.to_string()))?.map_err(|e| CompError::Render(e.to_string()))?;
+        self.in_flight.push_back(InFlight { buffer, size: (w, h), submission, mapped });
+        Ok(())
+    }
+
+    fn nothing_in_flight(&self) -> Result<(), CompError> {
+        match self.in_flight.len() {
+            0 => Ok(()),
+            n => Err(CompError::Render(format!("{n} submitted frames were not collected"))),
+        }
+    }
+
+    /// Waits for the oldest submitted frame and copies it into `out`.
+    pub fn collect(&mut self, out: &mut Frame) -> Result<(), CompError> {
+        let f = self.in_flight.pop_front().ok_or_else(|| CompError::Render("no frame was submitted".into()))?;
+        let render = |e: &dyn std::fmt::Display| CompError::Render(e.to_string());
+        self.device.poll(wgpu::PollType::Wait { submission_index: Some(f.submission), timeout: None }).map_err(|e| render(&e))?;
+        f.mapped.recv().map_err(|e| render(&e))?.map_err(|e| render(&e))?;
         {
-            let view = slice.get_mapped_range().map_err(|e| CompError::Render(e.to_string()))?;
-            out.width = w;
-            out.height = h;
+            let view = f.buffer.slice(..).get_mapped_range().map_err(|e| render(&e))?;
+            out.width = f.size.0;
+            out.height = f.size.1;
             out.format = PixelFormat::Rgba8;
-            out.data.resize(size as usize, 0);
+            out.data.resize(view.len(), 0);
             out.data.copy_from_slice(&view);
         }
-        t.readback.unmap();
+        f.buffer.unmap();
         Ok(())
+    }
+
+    /// Draws one frame, no motion blur, and submits its readback; `collect` returns it.
+    pub fn submit_frame(&mut self, list: &DisplayList) -> Result<(), CompError> {
+        self.draw(list)?;
+        self.resolve_and_submit(false)
+    }
+
+    /// Submits the readback of the subframes added since `begin_accumulation`; `collect` returns their mean.
+    pub fn submit_accumulation(&mut self) -> Result<(), CompError> {
+        self.resolve_and_submit(true)
     }
 
     /// One frame, no motion blur. `out` is reused when it already has the right size.
     pub fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
+        self.nothing_in_flight()?;
         let t = std::time::Instant::now();
         self.draw(list)?;
         let drawn = t.elapsed();
-        self.resolve_and_read(false, out)?;
+        self.resolve_and_submit(false)?;
+        self.collect(out)?;
         self.last_split = (drawn, t.elapsed() - drawn);
         Ok(())
     }
@@ -503,12 +585,12 @@ impl GpuCompositor {
         }
     }
 
-    /// Renders one subframe and adds it to the running sum with `weight` (1/N for N subframes).
-    pub fn add_subframe(&mut self, list: &DisplayList, weight: f32) -> Result<(), CompError> {
+    /// Renders one subframe and adds its 8-bit straight pixels to the running integer sum. Nothing waits for the GPU.
+    pub fn add_subframe(&mut self, list: &DisplayList) -> Result<(), CompError> {
         self.draw(list)?;
         let t = self.targets.as_mut().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
         let first = (t.accum_count == 0) as u32;
-        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[t.width, t.height, f(weight), first]));
+        self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[t.width, t.height, 0, first]));
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
             let mut cp = enc.begin_compute_pass(&Default::default());
@@ -521,8 +603,14 @@ impl GpuCompositor {
         Ok(())
     }
 
+    /// The rounded mean of the subframes added since `begin_accumulation`, byte for byte `ve_comp::accumulate` of their frames.
     pub fn finish_accumulation(&mut self, out: &mut Frame) -> Result<(), CompError> {
-        self.resolve_and_read(true, out)
+        self.nothing_in_flight()?;
+        let t = std::time::Instant::now();
+        self.resolve_and_submit(true)?;
+        self.collect(out)?;
+        self.last_split = (std::time::Duration::ZERO, t.elapsed());
+        Ok(())
     }
 
     /// Motion blur: the mean of the subframes, read back once.
@@ -533,10 +621,9 @@ impl GpuCompositor {
                 None => Err(CompError::Render("no subframes".into())),
             };
         }
-        let w = 1.0 / subframes.len() as f32;
         self.begin_accumulation();
         for l in subframes {
-            self.add_subframe(l, w)?;
+            self.add_subframe(l)?;
         }
         self.finish_accumulation(out)
     }

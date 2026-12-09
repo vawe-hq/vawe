@@ -8,6 +8,7 @@
   const kebab = (p) => (p === 'cssFloat' ? 'float' : p.startsWith('--') ? p : p.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()));
   const camel = (p) => (p === 'float' ? 'cssFloat' : p.startsWith('--') ? p : p.replace(/-([a-z])/g, (_, c) => c.toUpperCase()));
   const json = (v) => JSON.stringify(v, (_, x) => (x === Infinity ? 'Infinity' : x === -Infinity ? '-Infinity' : x));
+  const PLAY_STATES = ['idle', 'running', 'paused', 'finished'];
   const call = (fn) => { try { return fn(); } catch (e) { return __ve.rethrow(e); } };
 
   // ---- keyframes and timing to the plain shapes the ops take ----
@@ -124,7 +125,7 @@
     set startTime(v) { this._do('set_start_time', v === null ? undefined : Number(v)); }
     get playbackRate() { return infoOf(this._id)[2]; }
     set playbackRate(v) { this._do('set_rate', Number(v)); }
-    get playState() { return infoOf(this._id)[3]; }
+    get playState() { const s = ops.op_ve_anim_state(this._id); return s < 0 ? infoOf(this._id)[3] : PLAY_STATES[s]; }
     get pending() { return false; }
     get replaceState() { return 'active'; }
     get ready() { return Promise.resolve(this); }

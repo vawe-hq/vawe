@@ -26,12 +26,14 @@ pub(crate) struct Env {
     checked: std::collections::HashSet<String>,
     /// Shaped layouts by text and style, kept across frames; cleared when a font registers.
     pub shaped: HashMap<String, parley::Layout<u32>>,
+    /// `VE_NO_SHAPE_CACHE` set: shape every frame again.
+    no_shape_cache: bool,
     pub images: Option<Arc<ve_image::ImageCache>>,
 }
 
 impl Env {
     pub fn new() -> Self {
-        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), images: None };
+        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), no_shape_cache: std::env::var_os("VE_NO_SHAPE_CACHE").is_some(), images: None };
         for face in &crate::fonts::BUNDLED {
             let data = Arc::new(face.sfnt());
             let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
@@ -134,6 +136,34 @@ impl TextStyle {
                 },
             features: numeric_features(cs.font_variant_numeric()),
         }
+    }
+
+    /// Every field, floats as their bits and strings with their length, so two styles share a key only when they are equal.
+    fn write_key(&self, k: &mut String) {
+        use std::fmt::Write;
+        let lh = match self.line_height {
+            LineHeightSpec::Normal => (0, 0),
+            LineHeightSpec::Number(n) => (1, n.to_bits()),
+            LineHeightSpec::Px(v) => (2, v.to_bits()),
+        };
+        let _ = write!(
+            k,
+            "{}:{}:{:x}:{:x}:{}:{:x}:{:x}:{:x}:{}.{:x}:{:?}:{}:{}:{}",
+            self.family.len(),
+            self.family,
+            self.size.to_bits(),
+            self.weight.to_bits(),
+            self.italic as u8,
+            self.letter_spacing.to_bits(),
+            self.word_spacing.to_bits(),
+            self.font_stretch.to_bits(),
+            lh.0,
+            lh.1,
+            self.word_break,
+            self.overflow_anywhere as u8,
+            self.features.len(),
+            self.features
+        );
     }
 
     fn line_height(&self) -> LineHeight {
@@ -677,7 +707,7 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             env.note_family(&style.family);
         }
     }
-    let key = (atomics.is_empty() && std::env::var("VE_NO_SHAPE_CACHE").is_err()).then(|| shape_key(ifc, &text));
+    let key = (atomics.is_empty() && !env.no_shape_cache).then(|| shape_key(ifc, &text));
     if let Some(hit) = key.as_ref().and_then(|k| env.shaped.get(k)) {
         ifc.layout = Some(hit.clone());
         ifc.text = text;
@@ -729,10 +759,15 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
 
 /// Everything that changes the shaped glyphs: the text, the block style, the nowrap flag and each item's range and style.
 fn shape_key(ifc: &Ifc, text: &str) -> String {
-    let mut k = format!("{:?}|{}|{:?}|", ifc.block, ifc.nowrap, ifc.align);
+    use std::fmt::Write;
+    let mut k = String::with_capacity(64 + text.len());
+    ifc.block.write_key(&mut k);
+    let _ = write!(k, "|{}|{:?}|", ifc.nowrap as u8, ifc.align);
     for it in &ifc.items {
         if let Item::Text { style, range, align, .. } = it {
-            k.push_str(&format!("{range:?}{style:?}{align:?};"));
+            let _ = write!(k, "{}-{}", range.start, range.end);
+            style.write_key(&mut k);
+            let _ = write!(k, "{align:?};");
         }
     }
     k.push('|');

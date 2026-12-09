@@ -160,3 +160,28 @@ fn inline_svg_draws() {
     assert_eq!(px(&out, 52, 52), [255, 255, 255, 255]);
     let _ = BoxKind::Svg;
 }
+
+#[test]
+fn a_pass_drawn_again_with_the_same_scene_keeps_its_pixels_and_a_changed_one_redraws() {
+    let Some(mut g) = gpu() else { return };
+    let blurred = |c: Rgba, x: f32| vec![layer(LayerParams { filters: vec![Filter::Blur(4.0)], ..Default::default() }), fill(rect(x, 40.0, 90.0, 90.0), c), DisplayItem::PopLayer];
+    let nested = |c: Rgba| {
+        vec![
+            layer(LayerParams { filters: vec![Filter::Blur(3.0)], ..Default::default() }),
+            layer(LayerParams { filters: vec![Filter::Blur(2.0)], ..Default::default() }),
+            fill(rect(40.0, 40.0, 90.0, 90.0), c),
+            DisplayItem::PopLayer,
+            DisplayItem::PopLayer,
+        ]
+    };
+    let red = render(&mut g, blurred(RED, 40.0));
+    let blue = render(&mut g, blurred(Rgba::new(0, 0, 255, 255), 40.0));
+    assert_ne!(red, blue, "a new colour draws the pass again");
+    assert_ne!(render(&mut g, blurred(RED, 60.0)), red, "a moved rect draws the pass again");
+    assert_eq!(render(&mut g, blurred(RED, 40.0)), red);
+    assert_eq!(render(&mut g, blurred(RED, 40.0)), red, "the kept texture gives the same bytes");
+    let outer_red = render(&mut g, nested(RED));
+    let outer_blue = render(&mut g, nested(Rgba::new(0, 0, 255, 255)));
+    assert_ne!(outer_red, outer_blue, "an outer pass over a redrawn inner pass draws again");
+    assert_eq!(render(&mut g, nested(RED)), outer_red);
+}
