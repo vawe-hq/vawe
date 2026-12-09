@@ -32,7 +32,7 @@ fn border_and_overflow_clip_reach_the_list() {
 #[test]
 fn border_radius_reaches_the_fill() {
     let l = list("<style>body{margin:0}#a{width:100px;height:100px;border-radius:50px;background:#00f}</style><div id=a></div>");
-    assert!(l.items.iter().any(|i| matches!(i, DisplayItem::FillRect { radii, .. } if radii.top_left == 50.0 && radii.bottom_right == 50.0)), "{:?}", l.items);
+    assert!(l.items.iter().any(|i| matches!(i, DisplayItem::FillRect { radii, .. } if *radii == ve_paint::CornerRadii::circular(50.0))), "{:?}", l.items);
 }
 
 #[test]

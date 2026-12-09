@@ -1,7 +1,6 @@
 //! `PageRenderer`: page.html in, RGBA frame out. The page scripts and animations run in ve-js, the styles come from ve-style,
 //! the boxes from ve-layout, the display list from ve-paint and the pixels from the GPU (or the CPU when there is no adapter).
 
-mod computed;
 mod design;
 mod host;
 mod video;
@@ -22,7 +21,7 @@ use ve_encode::{Frame, PixelFormat};
 use ve_js::{JsError, JsPage, PageOptions};
 use ve_layout::load_font_registry;
 use ve_paint::{DisplayItem, DisplayList, RasterImage};
-use ve_style::{StyleEngine, collect_style_sources};
+use ve_style::collect_style_sources;
 
 pub use host::Timings;
 use design::{Design, fit_list};
@@ -62,7 +61,7 @@ enum Backend {
 impl Backend {
     /// The GPU when it exists, the CPU path otherwise or when `VE_BACKEND=cpu`; `VE_BACKEND=gpu` fails without a GPU.
     fn new() -> Result<Backend, CompError> {
-        let wanted = std::env::var("VE_BACKEND").unwrap_or_default();
+        let wanted = std::env::var("VE_BACKEND").unwrap_or_else(|_| String::new());
         if !matches!(wanted.as_str(), "" | "cpu" | "gpu") {
             return Err(CompError::Render(format!("VE_BACKEND={wanted} is not gpu or cpu")));
         }
@@ -135,16 +134,15 @@ impl PageRenderer {
     pub fn from_html_with(html: &str, path: &Path, size: (u32, u32), search: &str, root: Option<PathBuf>) -> Result<Self, RenderError> {
         let _ = ve_dom::diag::take_problems();
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-        let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        let base = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
         let doc = Document::parse(html);
         let design = Design::for_output(doc.meta_content("aspect"), size);
         let sources = collect_style_sources(&doc, &base);
-        let mut layout_style = ve_style::typed::StyleEngine::new(sources.clone());
-        layout_style.set_viewport(design.size.0 as f32, design.size.1 as f32);
-        let mut style = StyleEngine::new(sources);
+        let mut style = ve_style::typed::StyleEngine::new(sources);
         style.set_viewport(design.size.0 as f32, design.size.1 as f32);
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base);
-        let shared = Shared::new(style, layout_style, fonts, design.size, ve_paint::ImageCache::new(&base));
+        let shared = Shared::new(style, fonts, design.size, ve_paint::ImageCache::new(&base));
+        shared.borrow_mut().set_device_scale(design.scale(size) as f32);
         let host = EngineHost::new(base, design.size, shared.clone());
         let options = PageOptions { width: design.size.0, height: design.size.1, aspect: design.aspect.clone(), host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;

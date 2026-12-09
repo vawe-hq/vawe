@@ -3,7 +3,7 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use crate::transform3d::Mat4;
-use crate::{BlendMode, Brush, Clip, CornerRadii, Filter, GradientStop};
+use crate::{BlendMode, Brush, Clip, Corner, CornerRadii, Filter, GradientStop};
 use lightningcss::properties::border_radius::BorderRadius;
 use lightningcss::properties::masking::{ClipPath, GeometryBox};
 use lightningcss::values::gradient::{Circle, Ellipse, EndingShape, Gradient, GradientItem, LineDirection, LinearGradient, RadialGradient, ShapeExtent};
@@ -84,22 +84,18 @@ pub(crate) fn blend(b: StyleBlend) -> BlendMode {
     }
 }
 
-fn circular(property: &str, r: CornerRadius, w: f32, h: f32) -> f32 {
-    let (x, y) = (r.x.resolve(w).max(0.0), r.y.resolve(h).max(0.0));
-    if x > 0.0 && y > 0.0 && (x - y).abs() > 0.01 {
-        ve_dom::diag::warn(property, &format!("{x}px {y}px"), "an elliptical corner is painted as a circle");
-    }
-    x.min(y)
+fn corner(r: CornerRadius, w: f32, h: f32) -> Corner {
+    Corner { x: r.x.resolve(w).max(0.0), y: r.y.resolve(h).max(0.0) }
 }
 
 /// The four corner radii of a box, scaled down together when two radii on one side exceed it.
 pub(crate) fn radii(s: &ComputedStyle, w: f32, h: f32) -> CornerRadii {
     clamp_radii(
         CornerRadii {
-            top_left: circular("border-top-left-radius", s.border_top_left_radius(), w, h),
-            top_right: circular("border-top-right-radius", s.border_top_right_radius(), w, h),
-            bottom_right: circular("border-bottom-right-radius", s.border_bottom_right_radius(), w, h),
-            bottom_left: circular("border-bottom-left-radius", s.border_bottom_left_radius(), w, h),
+            top_left: corner(s.border_top_left_radius(), w, h),
+            top_right: corner(s.border_top_right_radius(), w, h),
+            bottom_right: corner(s.border_bottom_right_radius(), w, h),
+            bottom_left: corner(s.border_bottom_left_radius(), w, h),
         },
         w,
         h,
@@ -108,11 +104,12 @@ pub(crate) fn radii(s: &ComputedStyle, w: f32, h: f32) -> CornerRadii {
 
 fn clamp_radii(r: CornerRadii, w: f32, h: f32) -> CornerRadii {
     let ratio = |side: f32, a: f32, b: f32| if a + b > side && a + b > 0.0 { side / (a + b) } else { 1.0 };
-    let f = ratio(w, r.top_left, r.top_right)
-        .min(ratio(w, r.bottom_left, r.bottom_right))
-        .min(ratio(h, r.top_left, r.bottom_left))
-        .min(ratio(h, r.top_right, r.bottom_right));
-    CornerRadii { top_left: r.top_left * f, top_right: r.top_right * f, bottom_right: r.bottom_right * f, bottom_left: r.bottom_left * f }
+    let f = ratio(w, r.top_left.x, r.top_right.x)
+        .min(ratio(w, r.bottom_left.x, r.bottom_right.x))
+        .min(ratio(h, r.top_left.y, r.bottom_left.y))
+        .min(ratio(h, r.top_right.y, r.bottom_right.y));
+    let k = |c: Corner| Corner { x: c.x * f, y: c.y * f };
+    CornerRadii { top_left: k(r.top_left), top_right: k(r.top_right), bottom_right: k(r.bottom_right), bottom_left: k(r.bottom_left) }
 }
 
 fn css_radius(v: &Size2D<lightningcss::values::length::LengthPercentage>, ctx: LengthCtx) -> Res<CornerRadius> {
@@ -121,10 +118,10 @@ fn css_radius(v: &Size2D<lightningcss::values::length::LengthPercentage>, ctx: L
 
 fn inset_radii(b: &BorderRadius, w: f32, h: f32, ctx: LengthCtx) -> Res<CornerRadii> {
     let r = CornerRadii {
-        top_left: circular("clip-path", css_radius(&b.top_left, ctx)?, w, h),
-        top_right: circular("clip-path", css_radius(&b.top_right, ctx)?, w, h),
-        bottom_right: circular("clip-path", css_radius(&b.bottom_right, ctx)?, w, h),
-        bottom_left: circular("clip-path", css_radius(&b.bottom_left, ctx)?, w, h),
+        top_left: corner(css_radius(&b.top_left, ctx)?, w, h),
+        top_right: corner(css_radius(&b.top_right, ctx)?, w, h),
+        bottom_right: corner(css_radius(&b.bottom_right, ctx)?, w, h),
+        bottom_left: corner(css_radius(&b.bottom_left, ctx)?, w, h),
     };
     Ok(clamp_radii(r, w, h))
 }
@@ -320,9 +317,12 @@ mod tests {
         let (doc, styles) = first("<div id=a style='border-radius: 10px 20px'></div><div id=b style='border-radius: 100px'></div>");
         let a = styles.get(doc.get_element_by_id("a").unwrap()).unwrap();
         let r = radii(a, 100.0, 100.0);
-        assert_eq!((r.top_left, r.top_right, r.bottom_right, r.bottom_left), (10.0, 20.0, 10.0, 20.0));
+        assert_eq!(r, CornerRadii { top_left: Corner::circle(10.0), top_right: Corner::circle(20.0), bottom_right: Corner::circle(10.0), bottom_left: Corner::circle(20.0) });
         let b = styles.get(doc.get_element_by_id("b").unwrap()).unwrap();
-        assert_eq!(radii(b, 100.0, 40.0).top_left, 20.0);
+        assert_eq!(radii(b, 100.0, 40.0).top_left, Corner::circle(20.0));
+        let (doc, styles) = first("<div id=e style='border-radius: 50% / 20%'></div>");
+        let e = radii(styles.get(doc.get_element_by_id("e").unwrap()).unwrap(), 100.0, 50.0);
+        assert_eq!(e.top_left, Corner { x: 50.0, y: 10.0 });
     }
 
     #[test]
@@ -349,7 +349,7 @@ mod tests {
             let s = styles.get(doc.get_element_by_id(id).unwrap()).unwrap();
             clip_path(s.clip_path().as_ref().unwrap(), rect, s.length_ctx()).unwrap()
         };
-        assert_eq!(clip("a"), Clip::Rect { rect: Rect { x: 30.0, y: 20.0, w: 60.0, h: 30.0 }, radii: CornerRadii { top_left: 5.0, top_right: 5.0, bottom_right: 5.0, bottom_left: 5.0 } });
+        assert_eq!(clip("a"), Clip::Rect { rect: Rect { x: 30.0, y: 20.0, w: 60.0, h: 30.0 }, radii: CornerRadii::circular(5.0) });
         assert_eq!(clip("b"), Clip::Path("M 10 10 L 110 10 L 60 60 Z".into()));
     }
 

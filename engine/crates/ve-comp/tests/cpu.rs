@@ -201,6 +201,18 @@ fn cpu_applies_variable_font_axes_to_the_outlines() {
 }
 
 #[test]
+fn cpu_draws_elliptical_corners_as_ellipses() {
+    let mut c = CpuCompositor::new();
+    let radii = CornerRadii { top_left: Corner { x: 80.0, y: 20.0 }, ..CornerRadii::default() };
+    let items = vec![DisplayItem::FillRect { rect: rect(20.0, 20.0, 200.0, 100.0), radii, brush: Brush::Solid(RED) }];
+    let f = c.render(&list(items)).unwrap();
+    assert_eq!(px(&f, 26, 26), [255, 255, 255, 255], "outside the ellipse, inside the circle of radius 20");
+    assert_eq!(px(&f, 40, 30), [255, 0, 0, 255]);
+    assert_eq!(px(&f, 120, 21), [255, 0, 0, 255]);
+    assert_eq!(px(&f, 21, 119), [255, 0, 0, 255], "the other corners stay square");
+}
+
+#[test]
 fn cpu_projects_a_perspective_layer_and_clips_what_is_behind_the_eye() {
     let mut c = CpuCompositor::new();
     let f = c.render(&list(card(40.0, 1.0, Affine::IDENTITY))).unwrap();

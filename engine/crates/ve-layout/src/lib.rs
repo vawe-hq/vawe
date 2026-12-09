@@ -11,6 +11,8 @@ mod fonts;
 mod line;
 #[cfg(feature = "engine")]
 mod map;
+#[cfg(feature = "engine")]
+pub mod outline;
 
 #[cfg(feature = "engine")]
 pub use engine::TaffyLayout;
@@ -78,11 +80,15 @@ pub struct GlyphRun {
     pub glyphs: Vec<PositionedGlyph>,
     /// Variable-font axis coordinates (normalized, as skrifa reads them); empty for a static font.
     pub normalized_coords: Vec<i16>,
+    /// Synthetic oblique of a face with no italic: tan of the slant, positive leans right.
+    pub skew: f32,
+    /// Synthetic bold of a face lighter than asked for: the outward offset of each edge in pixels.
+    pub embolden: f32,
 }
 
 impl GlyphRun {
     pub fn new(font: FontRef, font_size: f32, glyphs: Vec<PositionedGlyph>) -> Self {
-        GlyphRun { font, font_size, glyphs, normalized_coords: Vec::new() }
+        GlyphRun { font, font_size, glyphs, normalized_coords: Vec::new(), skew: 0.0, embolden: 0.0 }
     }
 }
 

@@ -1,5 +1,4 @@
 //! Every registry longhand has a reader in the crate its row names, and every getter a crate calls is a registry getter.
-//! Enable (remove `ignore`) when the consumer crates have moved to `ve_style::typed`.
 
 use std::path::{Path, PathBuf};
 use ve_style::typed::{Consumer, Longhand};
@@ -33,7 +32,6 @@ fn crates_of(c: Consumer) -> &'static [&'static str] {
 }
 
 #[test]
-#[ignore = "enable once ve-layout, ve-paint, ve-anim and ve-js read ve_style::typed"]
 fn every_longhand_has_a_reader_in_its_consumer_crate() {
     let mut missing = Vec::new();
     for l in Longhand::ALL {

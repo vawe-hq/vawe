@@ -52,7 +52,8 @@ impl LayoutEngine for TaffyLayout {
         if !b.errors.is_empty() {
             return Err(LayoutError::Failed(b.errors.join("; ")));
         }
-        let mut walk = Walk { b: &mut b, tree: &mut tree };
+        let device_scale = if viewport.scale > 0.0 { viewport.scale } else { 1.0 };
+        let mut walk = Walk { b: &mut b, tree: &mut tree, device_scale };
         walk.built(top, (0.0, 0.0), None, false);
         if !b.errors.is_empty() {
             return Err(LayoutError::Failed(b.errors.join("; ")));
@@ -69,6 +70,8 @@ impl LayoutEngine for TaffyLayout {
 struct Walk<'w, 'a> {
     b: &'w mut Builder<'a>,
     tree: &'w mut LayoutTree,
+    /// Device pixels per layout pixel.
+    device_scale: f32,
 }
 
 struct IfcOut {
@@ -171,6 +174,7 @@ impl Walk<'_, '_> {
     /// Breaks the lines at the final width and reads glyph runs and atomic positions out of parley.
     fn shape(&mut self, t: taffy::NodeId, origin: (f32, f32), width: f32) -> Option<IfcOut> {
         let env = &mut *self.b.env;
+        let scale = self.device_scale;
         let Some(Ctx::Ifc(ifc)) = self.b.taffy.get_node_context_mut(t) else { return None };
         ensure_layout(env, ifc);
         let align = ifc.align;
@@ -189,9 +193,11 @@ impl Walk<'_, '_> {
                         let font = run.font();
                         let blob_id = font.data.id();
                         env.font_bytes.entry(blob_id).or_insert_with(|| Arc::new(font.data.as_ref().to_vec()));
-                        let glyphs: Vec<PositionedGlyph> = gr.positioned_glyphs().map(|g| PositionedGlyph { id: g.id, x: origin.0 + g.x, y: origin.1 + g.y }).collect();
+                        let glyphs: Vec<PositionedGlyph> = gr.positioned_glyphs().map(|g| PositionedGlyph { id: g.id, x: snap(origin.0 + g.x, scale * 4.0), y: snap(origin.1 + g.y, scale) }).collect();
                         let mut r = GlyphRun::new(FontRef { blob_id, index: font.index }, run.font_size(), glyphs);
                         r.normalized_coords = run.normalized_coords().iter().map(|c| c.to_bits()).collect();
+                        let synth = run.synthesis();
+                        (r.skew, r.embolden) = crate::outline::synthesis(synth.skew(), synth.embolden(), run.font_size());
                         let tl = out.text.entry(idx).or_default();
                         tl.runs.push(r);
                         let frag = Rect { x: origin.0 + gr.offset(), y: top, w: gr.advance(), h: bottom - top };
@@ -208,6 +214,12 @@ impl Walk<'_, '_> {
         }
         Some(out)
     }
+}
+
+/// `v` on a grid of `per_px` steps per layout pixel. Skia places an unrotated glyph on a whole device pixel vertically
+/// and on a quarter device pixel horizontally (its subpixel glyph variants).
+fn snap(v: f32, per_px: f32) -> f32 {
+    (v * per_px).round() / per_px
 }
 
 enum ItemInfo {

@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 use std::path::PathBuf;
-use ve_anim::{AnimatedValue, AnimationTimeline, SampleContext, specs_from_longhands};
+use ve_anim::{AnimatedValue, AnimationTimeline, SampleContext};
 use ve_dom::{Document, NodeId};
 
 use crate::video::VideoInfo;
@@ -67,11 +67,11 @@ struct Ctx<'a> {
 
 impl SampleContext for Ctx<'_> {
     fn custom_property(&self, node: NodeId, name: &str) -> Option<String> {
-        self.host.borrow_mut().computed_property(self.doc, node, name)
+        self.host.borrow_mut().animation_base(self.doc, node, name)
     }
 
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String> {
-        self.host.borrow_mut().computed_property(self.doc, node, prop)
+        self.host.borrow_mut().animation_base(self.doc, node, prop)
     }
 }
 
@@ -121,8 +121,7 @@ impl PageState {
         nodes.extend(css_nodes.iter().copied());
         css_nodes.clear();
         for node in nodes {
-            let style = host.computed_style(document, node);
-            let specs = specs_from_longhands(&|n| style.get(n).cloned());
+            let specs = host.css_animations(document, node);
             if !specs.is_empty() {
                 css_nodes.insert(node);
             }
@@ -145,7 +144,7 @@ impl PageState {
             }
             self.sample_cache = Some(SampleCache { timeline_version: self.timeline.version(), document_version: self.document.version(), by_node });
         }
-        self.sample_cache.as_ref().and_then(|c| c.by_node.get(&node).cloned()).unwrap_or_default()
+        self.sample_cache.as_ref().and_then(|c| c.by_node.get(&node)).map_or_else(BTreeMap::new, Clone::clone)
     }
 
     /// Every animated value at the current time, for the style stage to lay over the computed styles.

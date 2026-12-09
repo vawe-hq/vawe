@@ -5,6 +5,7 @@
 //! finishing-an-animation,reversing-an-animation,pausing-an-animation,canceling-an-animation,updating-the-finished-state}.html`.
 //! A test that waits for animation frames moves the timeline with `seek` instead.
 
+use crate::css::{parse_keyframes_body, specs_from_longhands};
 use crate::*;
 
 #[derive(Clone, Copy, Debug)]
