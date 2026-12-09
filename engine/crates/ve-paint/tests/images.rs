@@ -4,7 +4,8 @@ use std::path::Path;
 use ve_dom::Document;
 use ve_layout::{LayoutEngine, TaffyLayout, Viewport, load_font_registry};
 use ve_paint::{Brush, Clip, DisplayItem, DisplayList, ImageCache, build_display_list_with_files};
-use ve_style::{StyleEngine, collect_style_sources};
+use ve_style::collect_style_sources;
+use ve_style::typed::StyleEngine;
 
 const PNG_1X1: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
@@ -18,9 +19,7 @@ fn list(html: &str) -> DisplayList {
     let mut layout = TaffyLayout::new();
     layout.set_images(images.clone());
     let tree = layout.layout(&doc, &styles, &fonts, Viewport { width: 400.0, height: 300.0, scale: 1.0 }).unwrap();
-    let mut typed = ve_style::typed::StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
-    typed.set_viewport(400.0, 300.0);
-    build_display_list_with_files(&doc, &tree, &typed.resolve(&doc), 400, 300, &Default::default(), images)
+    build_display_list_with_files(&doc, &tree, &styles, 400, 300, &Default::default(), images)
 }
 
 #[test]

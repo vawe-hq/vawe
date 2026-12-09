@@ -65,6 +65,9 @@ fn longhand_names(id: &PropertyId<'_>, out: &mut Vec<String>) {
 }
 
 fn parse_decl(name: &str, value: &str) -> Parsed {
+    if let Some(p) = no_shadow(name, value) {
+        return Ok(Arc::new(vec![Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }]));
+    }
     if let Some(d) = extra(name, value) {
         let decl = d?;
         return Ok(Arc::new(vec![Item { longhand: Longhand::from_name(name), action: Action::Set(decl) }]));
@@ -94,6 +97,34 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
             let mut props = Vec::new();
             expand(other, &mut props);
             Ok(Arc::new(props.into_iter().map(|p| Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }).collect()))
+        }
+    }
+}
+
+/// lightningcss rejects `box-shadow: none`, so it is the empty shadow list here.
+fn no_shadow(name: &str, value: &str) -> Option<P<'static>> {
+    (name == "box-shadow" && value.trim().eq_ignore_ascii_case("none")).then(|| P::BoxShadow(Default::default(), lightningcss::vendor_prefix::VendorPrefix::None))
+}
+
+/// One declaration as typed longhands, shorthands expanded: what `apply_property` takes. Keyword properties lightningcss has
+/// no type for, `inherit`-style values and custom properties are an `Err`.
+pub fn parse_declaration(name: &str, value: &str) -> Result<Vec<P<'static>>, String> {
+    if let Some(p) = no_shadow(name, value) {
+        return Ok(vec![p]);
+    }
+    if extra(name, value).is_some() {
+        return Err(format!("{name} has no typed value"));
+    }
+    if is_css_wide(value) {
+        return Err(format!("`{}` is not a value", value.trim()));
+    }
+    match P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))? {
+        P::Unparsed(_) => Err("the value cannot be parsed".to_string()),
+        P::Custom(_) => Err("the property is not supported".to_string()),
+        other => {
+            let mut props = Vec::new();
+            expand(other, &mut props);
+            Ok(props)
         }
     }
 }
@@ -263,6 +294,8 @@ impl StyleEngine {
             .iter()
             .filter_map(|n| doc.get_attribute(node, n).map(|v| RawDecl { name: (*n).to_string(), value: v.trim().to_string(), important: false }))
             .collect();
+        let hints = size_hints(doc, node);
+        let presentation: Vec<RawDecl> = presentation.into_iter().chain(hints).collect();
 
         let mut cands: Vec<Candidate> = Vec::new();
         for (i, d) in presentation.iter().enumerate() {
@@ -416,4 +449,19 @@ impl StyleMap {
         }
         out
     }
+}
+
+/// The `width` and `height` attributes of an image, video or canvas, as the presentational hints they are: below every author rule.
+fn size_hints(doc: &Document, node: NodeId) -> Vec<RawDecl> {
+    if !matches!(doc.tag(node), Some("img" | "video" | "canvas")) {
+        return Vec::new();
+    }
+    ["width", "height"]
+        .iter()
+        .filter_map(|n| {
+            let v = doc.get_attribute(node, n)?.trim();
+            let value = if v.ends_with('%') { v.to_string() } else { format!("{}px", v.trim_end_matches("px")) };
+            v.trim_end_matches(['%', 'p', 'x']).parse::<f32>().ok().map(|_| RawDecl { name: (*n).to_string(), value, important: false })
+        })
+        .collect()
 }

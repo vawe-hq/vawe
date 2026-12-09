@@ -7,7 +7,7 @@ use parley::{FontContext, FontStyle, FontWeight, InlineBox, LayoutContext, LineH
 use taffy::style_helpers::{TaffyAuto, length};
 use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
 use ve_dom::{Document, NodeId, NodeKind};
-use ve_style::{ComputedStyle, Property, StyleMap};
+use ve_style::typed::{self as css, ComputedStyle, StyleMap};
 
 use crate::map::{Basis, Inner, display_of, taffy_style, taffy_style_in, uses_pct_calc};
 use crate::{BoxKind, FontRegistry};
@@ -86,8 +86,10 @@ pub(crate) struct TextStyle {
     pub italic: bool,
     pub letter_spacing: f32,
     pub line_height: LineHeightSpec,
-    pub break_all: bool,
+    pub word_break: parley::WordBreak,
     pub overflow_anywhere: bool,
+    /// `font-feature-settings` source for `font-variant-numeric`; empty when none applies.
+    pub features: String,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -99,22 +101,33 @@ pub(crate) enum LineHeightSpec {
 
 impl TextStyle {
     pub fn of(cs: &ComputedStyle) -> TextStyle {
+        let (word_break, word_break_anywhere) = match cs.word_break() {
+            css::WordBreak::Normal => (parley::WordBreak::Normal, false),
+            css::WordBreak::KeepAll => (parley::WordBreak::KeepAll, false),
+            css::WordBreak::BreakAll => (parley::WordBreak::BreakAll, false),
+            css::WordBreak::BreakWord => (parley::WordBreak::Normal, true),
+        };
         TextStyle {
-            family: crate::fonts::pin_generics(cs.raw(Property::FontFamily).unwrap_or("sans-serif")),
+            family: crate::fonts::pin_generics(cs.font_family()),
             size: cs.font_size(),
-            weight: cs.number(Property::FontWeight).unwrap_or(400.0),
-            italic: matches!(cs.keyword(Property::FontStyle), Some("italic" | "oblique")),
-            letter_spacing: match cs.length(Property::LetterSpacing) {
-                Some(ve_style::Length::Px(v)) => v,
-                _ => 0.0,
+            weight: cs.font_weight(),
+            italic: match cs.font_style() {
+                css::FontStyle::Normal => false,
+                css::FontStyle::Italic | css::FontStyle::Oblique => true,
             },
-            line_height: match cs.get(Property::LineHeight) {
-                Some(ve_style::Value::Number(n)) => LineHeightSpec::Number(*n),
-                Some(ve_style::Value::Length(ve_style::Length::Px(v))) => LineHeightSpec::Px(*v),
-                _ => LineHeightSpec::Normal,
+            letter_spacing: cs.letter_spacing(),
+            line_height: match cs.line_height() {
+                css::LineHeight::Normal => LineHeightSpec::Normal,
+                css::LineHeight::Number(n) => LineHeightSpec::Number(n),
+                css::LineHeight::Px(v) => LineHeightSpec::Px(v),
             },
-            break_all: cs.keyword(Property::WordBreak) == Some("break-all"),
-            overflow_anywhere: matches!(cs.keyword(Property::OverflowWrap), Some("anywhere" | "break-word")),
+            word_break,
+            overflow_anywhere: word_break_anywhere
+                || match cs.overflow_wrap() {
+                    css::OverflowWrap::Normal => false,
+                    css::OverflowWrap::Anywhere | css::OverflowWrap::BreakWord => true,
+                },
+            features: numeric_features(cs.font_variant_numeric()),
         }
     }
 
@@ -125,6 +138,11 @@ impl TextStyle {
             LineHeightSpec::Px(v) => LineHeight::Absolute(v),
         }
     }
+}
+
+fn numeric_features(n: css::NumericFeatures) -> String {
+    let tags = [(n.tabular, "tnum"), (n.proportional, "pnum"), (n.lining, "lnum"), (n.oldstyle, "onum"), (n.slashed_zero, "zero")];
+    tags.iter().filter(|(on, _)| *on).map(|(_, tag)| format!("\"{tag}\" 1")).collect::<Vec<_>>().join(", ")
 }
 
 pub(crate) enum Item {
@@ -192,10 +210,7 @@ fn is_replaced(doc: &Document, n: NodeId) -> bool {
 fn natural_size(cs: &ComputedStyle, w: Option<f32>, h: Option<f32>, natural: Option<(f32, f32)>, missing: (f32, f32)) -> (Size<Option<f32>>, Option<f32>) {
     let Some((iw, ih)) = natural.filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0) else { return (Size { width: Some(w.unwrap_or(missing.0)), height: Some(h.unwrap_or(missing.1)) }, None) };
     let ratio = Some(iw / ih);
-    let auto = |p| matches!(cs.get(p), Some(ve_style::Value::Keyword(k)) if k == "auto") || matches!(cs.length(p), Some(ve_style::Length::Auto));
-    let (w, h) = (w.filter(|_| !auto(Property::Width)), h.filter(|_| !auto(Property::Height)));
-    let css_w = cs.length(Property::Width).is_some() && !auto(Property::Width);
-    let css_h = cs.length(Property::Height).is_some() && !auto(Property::Height);
+    let (css_w, css_h) = (matches!(cs.width(), css::Size::Lp(_)), matches!(cs.height(), css::Size::Lp(_)));
     if w.is_none() && h.is_none() && !css_w && !css_h {
         return (Size { width: Some(iw), height: Some(ih) }, None);
     }
@@ -229,11 +244,11 @@ fn collapse_ws(s: &str, keep_newlines: bool) -> String {
     out
 }
 
-fn transform_text(s: &str, mode: Option<&str>) -> String {
+fn transform_text(s: &str, mode: css::TextTransform) -> String {
     match mode {
-        Some("uppercase") => s.to_uppercase(),
-        Some("lowercase") => s.to_lowercase(),
-        Some("capitalize") => {
+        css::TextTransform::Uppercase => s.to_uppercase(),
+        css::TextTransform::Lowercase => s.to_lowercase(),
+        css::TextTransform::Capitalize => {
             let mut prev_alpha = false;
             s.chars()
                 .map(|c| {
@@ -243,7 +258,7 @@ fn transform_text(s: &str, mode: Option<&str>) -> String {
                 })
                 .collect()
         }
-        _ => s.to_string(),
+        css::TextTransform::None => s.to_string(),
     }
 }
 
@@ -295,7 +310,7 @@ impl<'a> Builder<'a> {
         let attr = |name: &str| self.doc.get_attribute(node, name).and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok());
         let (mut w, mut h) = (attr("width"), attr("height"));
         if self.doc.tag(node) == Some("svg") && (w.is_none() || h.is_none()) {
-            let vb: Vec<f32> = self.doc.get_attribute(node, "viewBox").map(|v| v.split([' ', ',']).filter_map(|p| p.parse().ok()).collect()).unwrap_or_default();
+            let vb: Vec<f32> = self.doc.get_attribute(node, "viewBox").map_or_else(Vec::new, |v| v.split([' ', ',']).filter_map(|p| p.parse().ok()).collect());
             if let [_, _, vw, vh] = vb[..]
                 && vw > 0.0
                 && vh > 0.0
@@ -312,10 +327,12 @@ impl<'a> Builder<'a> {
         }
         let tag = self.doc.tag(node).unwrap_or("");
         if tag == "img" {
+            (w, h) = (None, None);
             let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size());
             return natural_size(cs, w, h, intrinsic, (0.0, 0.0));
         }
         if tag == "video" {
+            (w, h) = (None, None);
             return natural_size(cs, w, h, self.doc.intrinsic_size(node), (300.0, 150.0));
         }
         (Size { width: Some(w.unwrap_or(300.0)), height: Some(h.unwrap_or(150.0)) }, None)
@@ -326,6 +343,12 @@ impl<'a> Builder<'a> {
         let _ = cs;
         let mut out = Vec::new();
         self.flatten_into(node, inner, &mut Vec::new(), &mut out);
+        if inner != Inner::Block {
+            out.sort_by_key(|f| match f {
+                Flow::Block(c) | Flow::Oof(c) | Flow::Atomic(c, _) => self.style_of(*c).map_or(0, ComputedStyle::order),
+                Flow::Text { .. } | Flow::Br { .. } => 0,
+            });
+        }
         out
     }
 
@@ -336,8 +359,7 @@ impl<'a> Builder<'a> {
                 NodeKind::Element(e) => {
                     let Some(cs) = self.style_of(c) else { continue };
                     let Some((_, inline_level)) = display_of(cs) else { continue };
-                    let pos = cs.keyword(Property::Position);
-                    if matches!(pos, Some("absolute" | "fixed")) {
+                    if matches!(cs.position(), css::Position::Absolute | css::Position::Fixed) {
                         out.push(Flow::Oof(c));
                         continue;
                     }
@@ -349,8 +371,7 @@ impl<'a> Builder<'a> {
                         out.push(Flow::Block(c));
                         continue;
                     }
-                    let display = cs.keyword(Property::Display).unwrap_or("inline");
-                    let plain_inline = inline_level && matches!(display, "inline") && !is_replaced(self.doc, c);
+                    let plain_inline = inline_level && cs.display() == css::Display::Inline && !is_replaced(self.doc, c);
                     if plain_inline {
                         owners.push(c);
                         self.flatten_into(c, container_inner, owners, out);
@@ -416,10 +437,10 @@ impl<'a> Builder<'a> {
                 Flow::Text { node, owners } => {
                     let parent = self.doc.parent(node)?;
                     let pcs = self.style_of(parent).unwrap_or(bcs);
-                    let ws = pcs.keyword(Property::WhiteSpace).unwrap_or("normal");
-                    let preserve = matches!(ws, "pre" | "pre-wrap" | "break-spaces");
-                    let raw = transform_text(&self.doc.text_content(node), pcs.keyword(Property::TextTransform));
-                    let collapse_keep_nl = ws == "pre-line";
+                    let ws = pcs.white_space();
+                    let preserve = matches!(ws, css::WhiteSpace::Pre | css::WhiteSpace::PreWrap | css::WhiteSpace::BreakSpaces);
+                    let raw = transform_text(&self.doc.text_content(node), pcs.text_transform());
+                    let collapse_keep_nl = ws == css::WhiteSpace::PreLine;
                     let raw = if preserve { raw } else { collapse_ws(&raw, collapse_keep_nl) };
                     items.push(Item::Text { node, owners, raw, style: TextStyle::of(pcs), collapse: !preserve, range: 0..0 });
                 }
@@ -455,14 +476,13 @@ impl<'a> Builder<'a> {
         if !has_content {
             return None;
         }
-        let ws = bcs.keyword(Property::WhiteSpace).unwrap_or("normal");
-        let align = match bcs.keyword(Property::TextAlign) {
-            Some("center") => parley::Alignment::Center,
-            Some("right" | "end") => parley::Alignment::Right,
-            Some("justify") => parley::Alignment::Justify,
-            _ => parley::Alignment::Left,
+        let align = match bcs.text_align() {
+            css::TextAlign::Center => parley::Alignment::Center,
+            css::TextAlign::Right | css::TextAlign::End => parley::Alignment::Right,
+            css::TextAlign::Justify => parley::Alignment::Justify,
+            css::TextAlign::Start | css::TextAlign::Left | css::TextAlign::MatchParent => parley::Alignment::Left,
         };
-        let ifc = Ifc { items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(ws, "nowrap" | "pre"), align, layout: None };
+        let ifc = Ifc { items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(bcs.white_space(), css::WhiteSpace::NoWrap | css::WhiteSpace::Pre), align, layout: None };
         let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true }))
     }
@@ -638,8 +658,11 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             builder.push(StyleProperty::LetterSpacing(style.letter_spacing), range.clone());
             builder.push(StyleProperty::LineHeight(style.line_height()), range.clone());
             builder.push(StyleProperty::Brush(idx as u32), range.clone());
-            if style.break_all {
-                builder.push(StyleProperty::WordBreak(parley::WordBreak::BreakAll), range.clone());
+            if style.word_break != parley::WordBreak::Normal {
+                builder.push(StyleProperty::WordBreak(style.word_break), range.clone());
+            }
+            if !style.features.is_empty() {
+                builder.push(StyleProperty::FontFeatures(style.features.as_str().into()), range.clone());
             }
             if style.overflow_anywhere {
                 builder.push(StyleProperty::OverflowWrap(parley::OverflowWrap::Anywhere), range.clone());

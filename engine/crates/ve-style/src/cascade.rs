@@ -230,6 +230,14 @@ impl StyleEngine {
         }
     }
 
+    /// `override_property` for a typed lightningcss value, as an animation samples it.
+    pub fn override_typed(&self, style: &mut ComputedStyle, prop: &LProp<'static>) {
+        use lightningcss::stylesheet::PrinterOptions;
+        if let Ok(text) = prop.value_to_css_string(PrinterOptions::default()) {
+            self.override_property(style, prop.property_id().name(), &text);
+        }
+    }
+
     /// Re-resolves `node` and everything under it after a style or attribute change there. `map` must come from `resolve`
     /// of the same document; nodes created since then are grown into it.
     pub fn resolve_subtree(&self, doc: &Document, map: &mut StyleMap, node: NodeId) {
