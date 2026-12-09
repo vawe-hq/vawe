@@ -490,7 +490,7 @@ impl<'a> Builder<'a> {
         let lay = *keep(&mut self.errors, self.taffy.layout(tn), "containing block layout")?;
         let width = lay.size.width - lay.padding.left - lay.padding.right - lay.border.left - lay.border.right;
         let definite_height = self.taffy.style(tn).is_ok_and(|s| s.size.height != taffy::Dimension::AUTO) || self.built[p].dom.is_none();
-        let height = definite_height.then(|| lay.size.height - lay.padding.top - lay.padding.bottom - lay.border.top - lay.border.bottom);
+        let height = definite_height.then_some(lay.size.height - lay.padding.top - lay.padding.bottom - lay.border.top - lay.border.bottom);
         Some(Basis { width, height })
     }
 

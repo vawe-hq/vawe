@@ -311,7 +311,10 @@ impl CpuCompositor {
                 s.ctx.set_transform(tf);
                 set_brush(&mut s.ctx, brush);
                 let glyphs: Vec<Glyph> = run.glyphs.iter().map(|g| Glyph { id: g.id, x: g.x, y: g.y }).collect();
-                s.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).normalized_coords(&run.normalized_coords).hint(false).fill_glyphs(glyphs.into_iter());
+                let drawn = s.ctx.glyph_run(&mut self.resources, &font).font_size(run.font_size).normalized_coords(&run.normalized_coords).hint(false).fill_glyphs(glyphs.into_iter());
+                if let Err(e) = drawn {
+                    self.problems.push(format!("a glyph run could not be drawn: {e:?}"));
+                }
             }
             DisplayItem::Svg { rect: r, markup, .. } => {
                 if markup.is_empty() {

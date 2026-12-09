@@ -161,7 +161,7 @@ fn cpu_applies_variable_font_axes_to_the_outlines() {
     let Ok(bytes) = std::fs::read("/System/Library/Fonts/SFNS.ttf") else { return };
     let font = std::sync::Arc::new(bytes);
     let Ok(f) = skrifa::FontRef::new(&font) else { return };
-    if f.axes().len() == 0 {
+    if f.axes().is_empty() {
         return;
     }
     let draw = |coords: Vec<i16>| {
