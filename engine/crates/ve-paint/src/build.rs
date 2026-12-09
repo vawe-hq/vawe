@@ -99,7 +99,7 @@ impl<'a> Builder<'a> {
         while let Some(b) = cur {
             if let Some(s) = self.style(b) {
                 if !s.text_decoration_line().is_none() {
-                    out.push(Decoration { line: s.text_decoration_line(), style: s.text_decoration_style(), color: s.resolve_color(s.text_decoration_color()), thickness: s.text_decoration_thickness(), offset: s.text_underline_offset() });
+                    out.push(Decoration { line: s.text_decoration_line(), style: s.text_decoration_style(), color: s.resolve_color(s.text_decoration_color()), thickness: s.text_decoration_thickness(), offset: s.text_underline_offset(), skip_ink: s.text_decoration_skip_ink() });
                 }
                 let atomic = matches!(s.display(), typed::Display::InlineBlock | typed::Display::InlineFlex | typed::Display::InlineGrid | typed::Display::InlineTable);
                 if atomic || matches!(s.position(), Position::Absolute | Position::Fixed) {
@@ -473,13 +473,13 @@ impl<'a> Builder<'a> {
                     let color = self.text_color(id);
                     let decorations = self.decorations(id);
                     let font_size = self.owner_style(id).map_or(16.0, ComputedStyle::font_size);
-                    decoration::paint(&mut self.items, t, font_size, &decorations, Layer::UnderGlyphs);
+                    decoration::paint(&mut self.items, self.layout, t, font_size, &decorations, Layer::UnderGlyphs);
                     if color.a > 0 {
                         for run in &t.runs {
                             self.items.push(DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color) });
                         }
                     }
-                    decoration::paint(&mut self.items, t, font_size, &decorations, Layer::OverGlyphs);
+                    decoration::paint(&mut self.items, self.layout, t, font_size, &decorations, Layer::OverGlyphs);
                 }
                 return;
             }

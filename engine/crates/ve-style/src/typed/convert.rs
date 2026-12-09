@@ -601,6 +601,7 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
                 T::LengthPercentage(lp) => DecorationThickness::Px(px_of_em(resolve_lp(lp, c)?, c.font_size)),
             }
         }
+        P::TextDecorationSkipInk(v, _) => s.text_decoration_skip_ink = key(v, TextDecorationSkipInk::from_css, "text-decoration-skip-ink")?,
         P::StrokeDasharray(v) => s.stroke_dasharray = dasharray(v, c)?,
         P::StrokeDashoffset(v) => s.stroke_dashoffset = dash_length(v, c, "stroke-dashoffset")?,
         P::LetterSpacing(v) => {

@@ -284,6 +284,7 @@ keywords! {
     TransformStyle { Flat = "flat", Preserve3d = "preserve-3d" }
     BackfaceVisibility { Visible = "visible", Hidden = "hidden" }
     TextDecorationStyle { Solid = "solid", Double = "double", Dotted = "dotted", Dashed = "dashed", Wavy = "wavy" }
+    TextDecorationSkipInk { Auto = "auto", None = "none", All = "all" }
     StrokeLinecap { Butt = "butt", Round = "round", Square = "square" }
     StrokeLinejoin { Miter = "miter", Round = "round", Bevel = "bevel", MiterClip = "miter-clip", Arcs = "arcs" }
     ObjectFit { Fill = "fill", Contain = "contain", Cover = "cover", None = "none", ScaleDown = "scale-down" }

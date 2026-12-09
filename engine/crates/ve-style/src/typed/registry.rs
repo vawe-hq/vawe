@@ -187,6 +187,7 @@ registry! {
     TextDecorationColor, "text-decoration-color", text_decoration_color, ColorValue, ColorValue::Current, copy, false, Paint;
     TextDecorationThickness, "text-decoration-thickness", text_decoration_thickness, DecorationThickness, DecorationThickness::Auto, copy, false, Paint;
     TextUnderlineOffset, "text-underline-offset", text_underline_offset, UnderlineOffset, UnderlineOffset::Auto, copy, true, Paint;
+    TextDecorationSkipInk, "text-decoration-skip-ink", text_decoration_skip_ink, TextDecorationSkipInk, TextDecorationSkipInk::Auto, copy, true, Paint;
     Color, "color", color, Rgba, Rgba::BLACK, copy, true, Paint;
     Opacity, "opacity", opacity, f32, 1.0, copy, false, Paint;
     Transform, "transform", transform, Vec<TransformOp>, Vec::new(), ref, false, Paint;

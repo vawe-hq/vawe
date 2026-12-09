@@ -320,6 +320,7 @@ impl ComputedStyle {
                 UnderlineOffset::Auto => "auto".into(),
                 UnderlineOffset::Px(v) => px(v),
             },
+            Longhand::TextDecorationSkipInk => self.text_decoration_skip_ink.as_css().into(),
             Longhand::WhiteSpace => self.white_space.as_css().into(),
             Longhand::TextAlign => self.text_align.as_css().into(),
             Longhand::TextTransform => self.text_transform.as_css().into(),
