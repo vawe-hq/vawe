@@ -157,12 +157,7 @@ impl<'a> Builder<'a> {
                 l.opacity = o.clamp(0.0, 1.0);
                 any = true;
             }
-<<<<<<< HEAD
-        }
         if let Some(t) = transform_text(s) {
-=======
-        if let Some(t) = text_of(s, Property::Transform).filter(|t| t.trim() != "none") {
->>>>>>> paint-comp
             let m = css::parse_transform(&t, rect.w, rect.h, &cx);
             if !m.is_identity() {
                 let (ox, oy) = text_of(s, Property::TransformOrigin)
