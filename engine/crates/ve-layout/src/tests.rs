@@ -325,3 +325,30 @@ fn an_unknown_family_alone_is_fatal_and_a_system_family_only_warns() {
         assert!(p[0].starts_with("warning: "), "{p:?}");
     }
 }
+
+fn lay_video(html: &str) -> (Document, LayoutTree) {
+    let mut doc = Document::parse(html);
+    for n in doc.descendants(doc.root()) {
+        if doc.tag(n) == Some("video") {
+            doc.set_intrinsic_size(n, (320.0, 180.0));
+        }
+    }
+    let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    let styles = engine.resolve(&doc);
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let tree = TaffyLayout::new().layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
+    (doc, tree)
+}
+
+#[test]
+fn a_video_takes_the_stream_size_and_keeps_its_ratio_when_one_side_is_set() {
+    let (doc, tree) = lay_video("<style>body{margin:0} video{display:block}</style><body><video id=a></video><video id=b style='width:640px'></video><video id=c height=90></video><video id=d width=100 height=100></video>");
+    let size = |id| {
+        let r = rect(&doc, &tree, id);
+        (r.w, r.h)
+    };
+    assert_eq!(size("a"), (320.0, 180.0));
+    assert_eq!(size("b"), (640.0, 360.0));
+    assert_eq!(size("c"), (160.0, 90.0));
+    assert_eq!(size("d"), (100.0, 100.0));
+}

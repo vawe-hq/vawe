@@ -188,6 +188,21 @@ fn is_replaced(doc: &Document, n: NodeId) -> bool {
     doc.tag(n).is_some_and(|t| REPLACED.contains(&t))
 }
 
+/// The size of a replaced box: what the attributes and css give, else the natural size; the other side follows the aspect ratio.
+fn natural_size(cs: &ComputedStyle, w: Option<f32>, h: Option<f32>, natural: Option<(f32, f32)>, missing: (f32, f32)) -> (Size<Option<f32>>, Option<f32>) {
+    let Some((iw, ih)) = natural.filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0) else { return (Size { width: Some(w.unwrap_or(missing.0)), height: Some(h.unwrap_or(missing.1)) }, None) };
+    let ratio = Some(iw / ih);
+    let auto = |p| matches!(cs.get(p), Some(ve_style::Value::Keyword(k)) if k == "auto") || matches!(cs.length(p), Some(ve_style::Length::Auto));
+    let (w, h) = (w.filter(|_| !auto(Property::Width)), h.filter(|_| !auto(Property::Height)));
+    let css_w = cs.length(Property::Width).is_some() && !auto(Property::Width);
+    let css_h = cs.length(Property::Height).is_some() && !auto(Property::Height);
+    if w.is_none() && h.is_none() && !css_w && !css_h {
+        return (Size { width: Some(iw), height: Some(ih) }, None);
+    }
+    let (has_w, has_h) = (w.is_some() || css_w, h.is_some() || css_h);
+    (Size { width: w, height: h }, ratio.filter(|_| has_w != has_h))
+}
+
 fn collapse_ws(s: &str, keep_newlines: bool) -> String {
     let mut out = String::with_capacity(s.len());
     let mut pending_space = false;
@@ -297,25 +312,13 @@ impl<'a> Builder<'a> {
         }
         let tag = self.doc.tag(node).unwrap_or("");
         if tag == "img" {
-            return self.image_size(node, cs, w, h);
+            let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size());
+            return natural_size(cs, w, h, intrinsic, (0.0, 0.0));
+        }
+        if tag == "video" {
+            return natural_size(cs, w, h, self.doc.intrinsic_size(node), (300.0, 150.0));
         }
         (Size { width: Some(w.unwrap_or(300.0)), height: Some(h.unwrap_or(150.0)) }, None)
-    }
-
-    /// The size of an `<img>`: what the attributes and css give, else the file's own size; the other side follows the aspect ratio.
-    fn image_size(&self, node: NodeId, cs: &ComputedStyle, w: Option<f32>, h: Option<f32>) -> (Size<Option<f32>>, Option<f32>) {
-        let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size()).filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0);
-        let Some((iw, ih)) = intrinsic else { return (Size { width: Some(w.unwrap_or(0.0)), height: Some(h.unwrap_or(0.0)) }, None) };
-        let ratio = Some(iw / ih);
-        let auto = |p| matches!(cs.get(p), Some(ve_style::Value::Keyword(k)) if k == "auto") || matches!(cs.length(p), Some(ve_style::Length::Auto));
-        let (w, h) = (w.filter(|_| !auto(Property::Width)), h.filter(|_| !auto(Property::Height)));
-        let css_w = cs.length(Property::Width).is_some() && !auto(Property::Width);
-        let css_h = cs.length(Property::Height).is_some() && !auto(Property::Height);
-        if w.is_none() && h.is_none() && !css_w && !css_h {
-            return (Size { width: Some(iw), height: Some(ih) }, None);
-        }
-        let (has_w, has_h) = (w.is_some() || css_w, h.is_some() || css_h);
-        (Size { width: w, height: h }, ratio.filter(|_| has_w != has_h))
     }
 
     /// The children of `node` in flow order, looking through plain inline elements.

@@ -629,6 +629,24 @@ fn op_ve_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
     crate::imagesize::dimensions(&head).map(|d| d.to_vec()).unwrap_or_default()
 }
 
+/// `[width, height, duration]` of the video file `url`, or `[]` with the reason in the page problems.
+#[op2]
+#[serde]
+fn op_ve_video_info(state: &mut OpState, #[string] url: String) -> Vec<f64> {
+    match ps(state).video_info(&url) {
+        Ok(i) => vec![i.width as f64, i.height as f64, i.duration],
+        Err(e) => {
+            ve_dom::diag::problem(format!("video not readable: {e}"));
+            vec![]
+        }
+    }
+}
+
+#[op2(fast)]
+fn op_ve_video_seek(state: &mut OpState, id: u32, t: f64) {
+    ps(state).video_times.insert(id, t);
+}
+
 #[op2]
 #[string]
 fn op_ve_page_info(state: &mut OpState) -> String {
@@ -764,7 +782,7 @@ deno_core::extension!(
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
-        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
+        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
         op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,
     ],
 );

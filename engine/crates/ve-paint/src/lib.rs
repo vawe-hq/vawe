@@ -3,6 +3,7 @@
 
 mod build;
 mod convert;
+mod resample;
 pub mod image;
 #[cfg(test)]
 mod testing;
