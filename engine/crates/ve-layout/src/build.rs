@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use parley::{FontContext, FontStyle, FontWeight, InlineBox, LayoutContext, LineHeight, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse};
+use parley::{FontContext, FontStyle, FontWeight, FontWidth, InlineBox, LayoutContext, LineHeight, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse};
 use taffy::style_helpers::{TaffyAuto, length};
 use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
 use ve_dom::{Document, NodeId, NodeKind};
@@ -87,6 +87,9 @@ pub(crate) struct TextStyle {
     pub weight: f32,
     pub italic: bool,
     pub letter_spacing: f32,
+    pub word_spacing: f32,
+    /// `font-stretch` in percent of normal width.
+    pub font_stretch: f32,
     pub line_height: LineHeightSpec,
     pub word_break: parley::WordBreak,
     pub overflow_anywhere: bool,
@@ -118,6 +121,8 @@ impl TextStyle {
                 css::FontStyle::Italic | css::FontStyle::Oblique => true,
             },
             letter_spacing: cs.letter_spacing(),
+            word_spacing: cs.word_spacing(),
+            font_stretch: cs.font_stretch(),
             line_height: match cs.line_height() {
                 css::LineHeight::Normal => LineHeightSpec::Normal,
                 css::LineHeight::Number(n) => LineHeightSpec::Number(n),
@@ -143,13 +148,15 @@ impl TextStyle {
         };
         let _ = write!(
             k,
-            "{}:{}:{:x}:{:x}:{}:{:x}:{}.{:x}:{:?}:{}:{}:{}",
+            "{}:{}:{:x}:{:x}:{}:{:x}:{:x}:{:x}:{}.{:x}:{:?}:{}:{}:{}",
             self.family.len(),
             self.family,
             self.size.to_bits(),
             self.weight.to_bits(),
             self.italic as u8,
             self.letter_spacing.to_bits(),
+            self.word_spacing.to_bits(),
+            self.font_stretch.to_bits(),
             lh.0,
             lh.1,
             self.word_break,
@@ -168,14 +175,43 @@ impl TextStyle {
     }
 }
 
+/// `vertical-align` for parley. A percentage is of the element's own line height.
+fn parley_vertical_align(cs: &ComputedStyle) -> VerticalAlign {
+    match cs.vertical_align() {
+        css::VerticalAlign::Baseline => VerticalAlign::BASELINE,
+        css::VerticalAlign::Sub => VerticalAlign::SUB,
+        css::VerticalAlign::Super => VerticalAlign::SUPER,
+        css::VerticalAlign::TextTop => VerticalAlign::TEXT_TOP,
+        css::VerticalAlign::TextBottom => VerticalAlign::TEXT_BOTTOM,
+        css::VerticalAlign::Middle => VerticalAlign::MIDDLE,
+        css::VerticalAlign::Top => VerticalAlign::TOP,
+        css::VerticalAlign::Bottom => VerticalAlign::BOTTOM,
+        css::VerticalAlign::Shift(lp) => {
+            let line_height = match cs.line_height() {
+                css::LineHeight::Number(n) => Some(n * cs.font_size()),
+                css::LineHeight::Px(v) => Some(v),
+                css::LineHeight::Normal => None,
+            };
+            match line_height {
+                Some(h) => VerticalAlign::length(lp.resolve(h)),
+                None if lp.is_px_only() => VerticalAlign::length(lp.px),
+                None => {
+                    ve_dom::diag::unsupported("vertical-align", "<percentage>", "a percentage needs a line-height that is not `normal`");
+                    VerticalAlign::BASELINE
+                }
+            }
+        }
+    }
+}
+
 fn numeric_features(n: css::NumericFeatures) -> String {
     let tags = [(n.tabular, "tnum"), (n.proportional, "pnum"), (n.lining, "lnum"), (n.oldstyle, "onum"), (n.slashed_zero, "zero")];
     tags.iter().filter(|(on, _)| *on).map(|(_, tag)| format!("\"{tag}\" 1")).collect::<Vec<_>>().join(", ")
 }
 
 pub(crate) enum Item {
-    Text { node: NodeId, owners: Vec<NodeId>, raw: String, style: TextStyle, collapse: bool, range: std::ops::Range<usize> },
-    Atomic { built: usize, owners: Vec<NodeId>, width: f32, height: f32, baseline: Option<f32>, margin_left: f32, margin_top: f32 },
+    Text { node: NodeId, owners: Vec<NodeId>, raw: String, style: TextStyle, collapse: bool, range: std::ops::Range<usize>, align: VerticalAlign },
+    Atomic { built: usize, owners: Vec<NodeId>, width: f32, height: f32, baseline: Option<f32>, margin_left: f32, margin_top: f32, align: VerticalAlign },
 }
 
 /// One inline formatting context: its items, the string handed to parley, and the shaped layout once built.
@@ -293,6 +329,13 @@ fn transform_text(s: &str, mode: css::TextTransform) -> String {
 impl<'a> Builder<'a> {
     fn style_of(&self, n: NodeId) -> Option<&'a ComputedStyle> {
         self.styles.get(n)
+    }
+
+    /// The `vertical-align` of a text run: the nearest inline ancestor that shifts it.
+    fn inline_vertical_align(&self, owners: &[NodeId]) -> VerticalAlign {
+        owners.iter().rev().filter_map(|o| self.style_of(*o)).map(parley_vertical_align)
+            .find(|a| *a != VerticalAlign::BASELINE)
+            .unwrap_or(VerticalAlign::BASELINE)
     }
 
     fn push_built(&mut self, b: Built) -> usize {
@@ -470,12 +513,13 @@ impl<'a> Builder<'a> {
                     let raw = transform_text(&self.doc.text_content(node), pcs.text_transform());
                     let collapse_keep_nl = ws == css::WhiteSpace::PreLine;
                     let raw = if preserve { raw } else { collapse_ws(&raw, collapse_keep_nl) };
-                    items.push(Item::Text { node, owners, raw, style: TextStyle::of(pcs), collapse: !preserve, range: 0..0 });
+                    let align = self.inline_vertical_align(&owners);
+                    items.push(Item::Text { node, owners, raw, style: TextStyle::of(pcs), collapse: !preserve, range: 0..0, align });
                 }
                 Flow::Br { node, owners } => {
                     let parent = self.doc.parent(node)?;
                     let pcs = self.style_of(parent).unwrap_or(bcs);
-                    items.push(Item::Text { node, owners, raw: "\n".to_string(), style: TextStyle::of(pcs), collapse: false, range: 0..0 });
+                    items.push(Item::Text { node, owners, raw: "\n".to_string(), style: TextStyle::of(pcs), collapse: false, range: 0..0, align: VerticalAlign::BASELINE });
                 }
                 Flow::Atomic(c, owners) => {
                     let Some(b) = self.build_element(c) else { continue };
@@ -483,6 +527,7 @@ impl<'a> Builder<'a> {
                     self.compute_subtree(t);
                     let lay = *keep(&mut self.errors, self.taffy.layout(t), "atomic inline layout")?;
                     let baseline = self.atomic_baseline(b);
+                    let align = self.style_of(c).map_or(VerticalAlign::BASELINE, parley_vertical_align);
                     items.push(Item::Atomic {
                         built: b,
                         owners,
@@ -491,6 +536,7 @@ impl<'a> Builder<'a> {
                         baseline: baseline.map(|bl| bl + lay.margin.top),
                         margin_left: lay.margin.left,
                         margin_top: lay.margin.top,
+                        align,
                     });
                 }
                 _ => {}
@@ -640,7 +686,7 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
         return;
     }
     let mut text = String::new();
-    let mut atomics: Vec<(usize, f32, f32, Option<f32>, u64)> = Vec::new();
+    let mut atomics: Vec<(usize, f32, f32, Option<f32>, u64, VerticalAlign)> = Vec::new();
     for (idx, it) in ifc.items.iter_mut().enumerate() {
         match it {
             Item::Text { raw, range, .. } => {
@@ -648,8 +694,8 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
                 text.push_str(raw);
                 *range = start..text.len();
             }
-            Item::Atomic { width, height, baseline, .. } => {
-                atomics.push((text.len(), *width, *height, *baseline, idx as u64));
+            Item::Atomic { width, height, baseline, align, .. } => {
+                atomics.push((text.len(), *width, *height, *baseline, idx as u64, *align));
                 text.push('\u{FFFC}');
             }
         }
@@ -676,9 +722,12 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
     builder.push_default(StyleProperty::WhiteSpaceCollapse(WhiteSpaceCollapse::Preserve));
     builder.push_default(StyleProperty::TextWrapMode(if ifc.nowrap { TextWrapMode::NoWrap } else { TextWrapMode::Wrap }));
     for (idx, it) in ifc.items.iter().enumerate() {
-        if let Item::Text { style, range, .. } = it
+        if let Item::Text { style, range, align, .. } = it
             && !range.is_empty()
         {
+            builder.push(StyleProperty::VerticalAlign(*align), range.clone());
+            builder.push(StyleProperty::WordSpacing(style.word_spacing), range.clone());
+            builder.push(StyleProperty::FontWidth(FontWidth::from_percentage(style.font_stretch)), range.clone());
             builder.push(StyleProperty::FontFamily(style.family.as_str().into()), range.clone());
             builder.push(StyleProperty::FontSize(style.size), range.clone());
             builder.push(StyleProperty::FontWeight(FontWeight::new(style.weight)), range.clone());
@@ -697,8 +746,8 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             }
         }
     }
-    for (index, width, height, baseline, id) in atomics {
-        builder.push_inline_box(InlineBox { id, index, width, height, baseline, vertical_align: VerticalAlign::BASELINE });
+    for (index, width, height, baseline, id, vertical_align) in atomics {
+        builder.push_inline_box(InlineBox { id, index, width, height, baseline, vertical_align });
     }
     let layout = builder.build(&text);
     if let Some(k) = key {
@@ -715,10 +764,10 @@ fn shape_key(ifc: &Ifc, text: &str) -> String {
     ifc.block.write_key(&mut k);
     let _ = write!(k, "|{}|{:?}|", ifc.nowrap as u8, ifc.align);
     for it in &ifc.items {
-        if let Item::Text { style, range, .. } = it {
+        if let Item::Text { style, range, align, .. } = it {
             let _ = write!(k, "{}-{}", range.start, range.end);
             style.write_key(&mut k);
-            k.push(';');
+            let _ = write!(k, "{align:?};");
         }
     }
     k.push('|');

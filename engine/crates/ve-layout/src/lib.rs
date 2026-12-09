@@ -101,10 +101,27 @@ pub struct Edges {
     pub left: f32,
 }
 
+/// One line of a text box, as far as a text decoration reads it. Positions are page pixels; the font metrics are those of the
+/// first run on the line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextFragment {
+    pub x: f32,
+    pub w: f32,
+    pub baseline: f32,
+    /// Ascent and descent of the span's primary font.
+    pub ascent: f32,
+    pub descent: f32,
+    pub underline_offset: f32,
+    pub underline_size: f32,
+    pub strikethrough_offset: f32,
+    pub strikethrough_size: f32,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct TextLayout {
     pub runs: Vec<GlyphRun>,
     pub line_rects: Vec<Rect>,
+    pub fragments: Vec<TextFragment>,
 }
 
 #[derive(Clone, Debug)]

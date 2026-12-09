@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="1">
+<style>
+@font-face { font-family: "Archivo"; src: url("Archivo.woff2") format("woff2"); font-weight: 100 900; }
+html, body { margin: 0; width: 100%; height: 100%; background: #f4f1ea; }
+p { margin: 0; position: absolute; left: 100px; font: 400 72px/1.2 "Archivo", sans-serif; color: #222; white-space: nowrap; }
+#a { top: 30px; text-decoration: underline; }
+#b { top: 140px; text-decoration: overline #d6336c; }
+#c { top: 250px; text-decoration: line-through; text-decoration-thickness: 6px; }
+#d { top: 360px; text-decoration: underline; text-underline-offset: 14px; text-decoration-color: #2b6cb0; text-decoration-thickness: 5px; }
+#e { top: 470px; text-decoration: underline double #e8590c; }
+#f { top: 580px; text-decoration: underline overline line-through; }
+#g { top: 690px; text-decoration: underline; } #g b { color: #d6336c; font-weight: 800; } #g i { display: inline-block; text-decoration: none; }
+#h { top: 800px; text-decoration: underline; font-size: 40px; text-decoration-thickness: from-font; text-underline-offset: 0.2em; }
+#i { top: 880px; font-size: 56px; } #i .d { text-decoration: underline dotted; } #i .s { text-decoration: underline dashed #2b6cb0; } #i .w { text-decoration: underline wavy #d6336c; } #i .n { text-decoration: underline; text-decoration-skip-ink: none; }
+</style></head><body>
+<p id="a">Hamburg wave type</p><p id="b">Overline wave</p><p id="c">Strike through wave</p><p id="d">Offset 14px blue</p><p id="e">Double line</p>
+<p id="f">All three lines</p><p id="g">Nested <b>bold part</b> and <i>atomic</i> end</p><p id="h">From font thickness and em offset</p>
+<p id="i"><span class="d">gypsy dotted</span> <span class="s">jug dashed</span> <span class="w">gyp wavy</span> <span class="n">gyp none</span></p>
+</body></html>

@@ -3,6 +3,8 @@
 
 mod build;
 mod convert;
+mod dash;
+mod decoration;
 mod resample;
 pub mod transform3d;
 pub mod image;

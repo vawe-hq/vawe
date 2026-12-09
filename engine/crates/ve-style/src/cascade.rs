@@ -82,7 +82,7 @@ pub(crate) fn rank(origin: Origin, important: bool) -> u8 {
     }
 }
 
-pub(crate) const PRESENTATION: [&str; 5] = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"];
+pub(crate) const PRESENTATION: [&str; 7] = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset"];
 
 pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, cands: &[Candidate]) -> Arc<BTreeMap<String, String>> {
     let own: Vec<&RawDecl> = cands.iter().map(|c| c.decl).filter(|d| d.name.starts_with("--")).collect();

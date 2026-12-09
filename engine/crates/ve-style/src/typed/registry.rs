@@ -179,6 +179,15 @@ registry! {
     WordBreak, "word-break", word_break, WordBreak, WordBreak::Normal, copy, true, Text;
     OverflowWrap, "overflow-wrap", overflow_wrap, OverflowWrap, OverflowWrap::Normal, copy, true, Text;
     FontVariantNumeric, "font-variant-numeric", font_variant_numeric, NumericFeatures, NumericFeatures::default(), copy, true, Text;
+    WordSpacing, "word-spacing", word_spacing, f32, 0.0, copy, true, Text;
+    FontStretch, "font-stretch", font_stretch, f32, 100.0, copy, true, Text;
+    VerticalAlign, "vertical-align", vertical_align, VerticalAlign, VerticalAlign::Baseline, copy, false, Text;
+    TextDecorationLine, "text-decoration-line", text_decoration_line, TextDecorationLine, TextDecorationLine::default(), copy, false, Paint;
+    TextDecorationStyle, "text-decoration-style", text_decoration_style, TextDecorationStyle, TextDecorationStyle::Solid, copy, false, Paint;
+    TextDecorationColor, "text-decoration-color", text_decoration_color, ColorValue, ColorValue::Current, copy, false, Paint;
+    TextDecorationThickness, "text-decoration-thickness", text_decoration_thickness, DecorationThickness, DecorationThickness::Auto, copy, false, Paint;
+    TextUnderlineOffset, "text-underline-offset", text_underline_offset, UnderlineOffset, UnderlineOffset::Auto, copy, true, Paint;
+    TextDecorationSkipInk, "text-decoration-skip-ink", text_decoration_skip_ink, TextDecorationSkipInk, TextDecorationSkipInk::Auto, copy, true, Paint;
     Color, "color", color, Rgba, Rgba::BLACK, copy, true, Paint;
     Opacity, "opacity", opacity, f32, 1.0, copy, false, Paint;
     Transform, "transform", transform, Vec<TransformOp>, Vec::new(), ref, false, Paint;
@@ -209,6 +218,8 @@ registry! {
     StrokeWidth, "stroke-width", stroke_width, f32, 1.0, copy, true, Paint;
     StrokeLinecap, "stroke-linecap", stroke_linecap, StrokeLinecap, StrokeLinecap::Butt, copy, true, Paint;
     StrokeLinejoin, "stroke-linejoin", stroke_linejoin, StrokeLinejoin, StrokeLinejoin::Miter, copy, true, Paint;
+    StrokeDasharray, "stroke-dasharray", stroke_dasharray, Vec<f32>, Vec::new(), ref, true, Paint;
+    StrokeDashoffset, "stroke-dashoffset", stroke_dashoffset, f32, 0.0, copy, true, Paint;
     ObjectFit, "object-fit", object_fit, ObjectFit, ObjectFit::Fill, copy, false, Images;
     AnimationName, "animation-name", animation_name, Vec<String>, Vec::new(), ref, false, Anim;
     AnimationDuration, "animation-duration", animation_duration, Vec<f32>, vec![0.0], ref, false, Anim;

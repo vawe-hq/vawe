@@ -1,6 +1,7 @@
 //! LayoutTree + StyleMap to DisplayList: paint order (stacking contexts, z-index), decorations and effect layers.
 
 use crate::convert::{self, record};
+use crate::decoration::{self, Decoration, Layer};
 use crate::image as geo;
 use crate::transform3d::Mat4;
 use crate::{Affine, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, Projection, RasterImage};
@@ -88,6 +89,27 @@ impl<'a> Builder<'a> {
             cur = self.layout.get(b).parent;
         }
         None
+    }
+
+    /// The decorations that reach a text box: those of every ancestor up to the first box that stops propagation (an atomic
+    /// inline or an out-of-flow box takes its own and passes none down), outermost first.
+    fn decorations(&self, text: BoxId) -> Vec<Decoration> {
+        let mut out = Vec::new();
+        let mut cur = self.layout.get(text).parent;
+        while let Some(b) = cur {
+            if let Some(s) = self.style(b) {
+                if !s.text_decoration_line().is_none() {
+                    out.push(Decoration { line: s.text_decoration_line(), style: s.text_decoration_style(), color: s.resolve_color(s.text_decoration_color()), thickness: s.text_decoration_thickness(), offset: s.text_underline_offset(), skip_ink: s.text_decoration_skip_ink() });
+                }
+                let atomic = matches!(s.display(), typed::Display::InlineBlock | typed::Display::InlineFlex | typed::Display::InlineGrid | typed::Display::InlineTable);
+                if atomic || matches!(s.position(), Position::Absolute | Position::Fixed) {
+                    break;
+                }
+            }
+            cur = self.layout.get(b).parent;
+        }
+        out.reverse();
+        out
     }
 
     fn text_color(&self, id: BoxId) -> Rgba {
@@ -449,11 +471,15 @@ impl<'a> Builder<'a> {
             BoxKind::Text => {
                 if let Some(t) = &b.text {
                     let color = self.text_color(id);
+                    let decorations = self.decorations(id);
+                    let font_size = self.owner_style(id).map_or(16.0, ComputedStyle::font_size);
+                    decoration::paint(&mut self.items, self.layout, t, font_size, &decorations, Layer::UnderGlyphs);
                     if color.a > 0 {
                         for run in &t.runs {
                             self.items.push(DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color) });
                         }
                     }
+                    decoration::paint(&mut self.items, self.layout, t, font_size, &decorations, Layer::OverGlyphs);
                 }
                 return;
             }
@@ -753,12 +779,15 @@ fn write_svg(doc: &Document, styles: &StyleMap, node: NodeId, root: bool, rect: 
         NodeKind::Text(t) => escape(t, out),
         NodeKind::Element(el) => {
             let overrides: Vec<(&str, String)> = styles.get(node).map_or_else(Vec::new, |s| {
+                let [dasharray, dashoffset] = crate::dash::attrs(doc, node, s);
                 vec![
                     ("fill", paint_attr(s, s.fill())),
                     ("stroke", paint_attr(s, s.stroke())),
                     ("stroke-width", s.stroke_width().to_string()),
                     ("stroke-linecap", s.stroke_linecap().as_css().to_string()),
                     ("stroke-linejoin", s.stroke_linejoin().as_css().to_string()),
+                    (dasharray.0, dasharray.1),
+                    (dashoffset.0, dashoffset.1),
                 ]
             });
             out.push('<');

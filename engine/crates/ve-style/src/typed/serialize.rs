@@ -159,6 +159,11 @@ fn transform_matrix(ops: &[TransformOp]) -> String {
     format!("matrix({})", acc.iter().map(|v| num(*v)).collect::<Vec<_>>().join(", "))
 }
 
+fn decoration_line(l: TextDecorationLine) -> String {
+    let words: Vec<&str> = [(l.underline, "underline"), (l.overline, "overline"), (l.line_through, "line-through")].iter().filter(|(on, _)| *on).map(|(_, w)| *w).collect();
+    if words.is_empty() { "none".into() } else { words.join(" ") }
+}
+
 fn numeric_features(f: NumericFeatures) -> String {
     let names = [(f.lining, "lining-nums"), (f.oldstyle, "oldstyle-nums"), (f.proportional, "proportional-nums"), (f.tabular, "tabular-nums"), (f.slashed_zero, "slashed-zero")];
     let on: Vec<&str> = names.iter().filter(|(set, _)| *set).map(|(_, n)| *n).collect();
@@ -290,6 +295,32 @@ impl ComputedStyle {
                 LineHeight::Number(n) => px(n * self.font_size),
                 LineHeight::Px(v) => px(v),
             },
+            Longhand::WordSpacing => if self.word_spacing == 0.0 { "normal".into() } else { px(self.word_spacing) },
+            Longhand::FontStretch => format!("{}%", num(self.font_stretch)),
+            Longhand::VerticalAlign => match self.vertical_align {
+                VerticalAlign::Baseline => "baseline".into(),
+                VerticalAlign::Sub => "sub".into(),
+                VerticalAlign::Super => "super".into(),
+                VerticalAlign::TextTop => "text-top".into(),
+                VerticalAlign::TextBottom => "text-bottom".into(),
+                VerticalAlign::Middle => "middle".into(),
+                VerticalAlign::Top => "top".into(),
+                VerticalAlign::Bottom => "bottom".into(),
+                VerticalAlign::Shift(v) => lp(v),
+            },
+            Longhand::TextDecorationLine => decoration_line(self.text_decoration_line),
+            Longhand::TextDecorationStyle => self.text_decoration_style.as_css().into(),
+            Longhand::TextDecorationColor => rgba_text(self.resolve_color(self.text_decoration_color)),
+            Longhand::TextDecorationThickness => match self.text_decoration_thickness {
+                DecorationThickness::Auto => "auto".into(),
+                DecorationThickness::FromFont => "from-font".into(),
+                DecorationThickness::Px(v) => px(v),
+            },
+            Longhand::TextUnderlineOffset => match self.text_underline_offset {
+                UnderlineOffset::Auto => "auto".into(),
+                UnderlineOffset::Px(v) => px(v),
+            },
+            Longhand::TextDecorationSkipInk => self.text_decoration_skip_ink.as_css().into(),
             Longhand::WhiteSpace => self.white_space.as_css().into(),
             Longhand::TextAlign => self.text_align.as_css().into(),
             Longhand::TextTransform => self.text_transform.as_css().into(),
@@ -347,6 +378,8 @@ impl ComputedStyle {
             Longhand::StrokeWidth => px(self.stroke_width),
             Longhand::StrokeLinecap => self.stroke_linecap.as_css().into(),
             Longhand::StrokeLinejoin => self.stroke_linejoin.as_css().into(),
+            Longhand::StrokeDasharray => if self.stroke_dasharray.is_empty() { "none".into() } else { list(&self.stroke_dasharray, |v| px(*v)) },
+            Longhand::StrokeDashoffset => px(self.stroke_dashoffset),
             Longhand::ObjectFit => self.object_fit.as_css().into(),
             Longhand::AnimationName => if self.animation_name.is_empty() { "none".into() } else { self.animation_name.join(", ") },
             Longhand::AnimationDuration => list(&self.animation_duration, |v| seconds(*v)),

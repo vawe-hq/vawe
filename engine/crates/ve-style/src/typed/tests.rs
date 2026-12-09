@@ -192,3 +192,31 @@ fn other_values_of_undrawn_properties_are_refused() {
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }
 }
+
+#[test]
+fn text_and_dash_properties_are_typed() {
+    let css = "#a{font-size:20px;word-spacing:0.5em;font-stretch:condensed;vertical-align:-3px;text-decoration:underline overline wavy #ff0000;text-decoration-thickness:10%;text-underline-offset:0.1em;stroke-dasharray:4 2px,1em;stroke-dashoffset:0.3}\
+               #b{vertical-align:sub;font-stretch:112.5%;text-decoration:none}";
+    let (doc, map) = resolve(&format!("<style>{css}</style><body><div id=a><span id=c></span></div><div id=b>"));
+    let a = of(&doc, &map, "a");
+    assert!(a.unsupported().is_empty(), "{:?}", a.unsupported());
+    assert_eq!((a.word_spacing(), a.font_stretch(), a.vertical_align()), (10.0, 75.0, VerticalAlign::Shift(LengthPercentage::px(-3.0))));
+    assert_eq!(a.text_decoration_line(), TextDecorationLine { underline: true, overline: true, line_through: false });
+    assert_eq!((a.text_decoration_style(), a.resolve_color(a.text_decoration_color())), (TextDecorationStyle::Wavy, Rgba::new(255, 0, 0, 255)));
+    assert_eq!((a.text_decoration_thickness(), a.text_underline_offset()), (DecorationThickness::Px(2.0), UnderlineOffset::Px(2.0)));
+    assert_eq!((a.stroke_dasharray(), a.stroke_dashoffset()), (&vec![4.0, 2.0, 20.0], 0.3));
+    let c = of(&doc, &map, "c");
+    assert_eq!((c.word_spacing(), c.font_stretch(), c.vertical_align(), c.text_underline_offset()), (10.0, 75.0, VerticalAlign::Baseline, UnderlineOffset::Px(2.0)));
+    assert!(c.text_decoration_line().is_none());
+    let b = of(&doc, &map, "b");
+    assert_eq!((b.vertical_align(), b.font_stretch(), b.text_decoration_line()), (VerticalAlign::Sub, 112.5, TextDecorationLine::default()));
+    assert_eq!((a.computed_text("word-spacing").unwrap(), a.computed_text("font-stretch").unwrap(), a.computed_text("text-decoration-line").unwrap()), ("10px".to_string(), "75%".to_string(), "underline overline".to_string()));
+}
+
+#[test]
+fn unsupported_text_decoration_and_dash_values_are_refused() {
+    for decl in ["text-decoration:blink", "stroke-dasharray:10%", "stroke-dashoffset:5%", "text-underline-offset:bogus", "text-underline-position:under"] {
+        let (doc, map) = resolve(&format!("<style>#a{{{decl}}}</style><body><div id=a>"));
+        assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
+    }
+}
