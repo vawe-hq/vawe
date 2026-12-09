@@ -1,7 +1,8 @@
 //! LayoutTree + StyleMap to DisplayList: paint order (stacking contexts, z-index), decorations and effect layers.
 
 use crate::css::{self, LenCtx, ShadowSpec};
-use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, LayerParams};
+use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, LayerParams, RasterImage};
+use std::collections::HashMap;
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
@@ -16,6 +17,13 @@ pub fn build_display_list_with_doc(doc: &Document, layout: &LayoutTree, styles: 
     Builder::new(Some(doc), layout, styles, width, height).run()
 }
 
+/// As `build_display_list_with_doc`, with the pixels of the `<canvas>` elements that a script drew on.
+pub fn build_display_list_with_images(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, images: &HashMap<NodeId, Arc<RasterImage>>) -> DisplayList {
+    let mut b = Builder::new(Some(doc), layout, styles, width, height);
+    b.images = Some(images);
+    b.run()
+}
+
 struct Builder<'a> {
     doc: Option<&'a Document>,
     layout: &'a LayoutTree,
@@ -24,6 +32,7 @@ struct Builder<'a> {
     height: u32,
     items: Vec<DisplayItem>,
     canvas_source: Option<BoxId>,
+    images: Option<&'a HashMap<NodeId, Arc<RasterImage>>>,
 }
 
 enum Flow {
@@ -44,7 +53,7 @@ fn text_of(s: &ComputedStyle, p: Property) -> Option<String> {
 
 impl<'a> Builder<'a> {
     fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32) -> Self {
-        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None }
+        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None }
     }
 
     fn style(&self, id: BoxId) -> Option<&'a ComputedStyle> {
@@ -364,6 +373,15 @@ impl<'a> Builder<'a> {
             && let Some((width, color)) = self.parse_border(id, &t, current, &cx) {
                 self.items.push(DisplayItem::StrokeRect { rect, radii, width, brush: Brush::Solid(color) });
             }
+        let node = self.layout.get(id).node;
+        if let Some(image) = self.images.and_then(|m| m.get(&node)) {
+            let lb = self.layout.get(id);
+            let (bd, pd) = (lb.border, lb.padding);
+            let content = Rect { x: rect.x + bd.left + pd.left, y: rect.y + bd.top + pd.top, w: rect.w - bd.left - bd.right - pd.left - pd.right, h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom };
+            if content.w > 0.0 && content.h > 0.0 {
+                self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
+            }
+        }
     }
 
     fn push_shadow(&mut self, rect: Rect, radii: CornerRadii, sh: &ShadowSpec) {

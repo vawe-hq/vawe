@@ -3,6 +3,7 @@
 use crate::host::{FontFaceDecl, PageHost};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 use std::path::PathBuf;
 use ve_anim::{AnimatedValue, AnimationTimeline, SampleContext, specs_from_longhands};
 use ve_dom::{Document, NodeId};
@@ -34,6 +35,9 @@ pub struct PageState {
     pub errors: Vec<String>,
     pub loaded_fonts: Vec<FontFaceDecl>,
     pub eval_result: Option<String>,
+    /// The 2d canvases a script drew on, by the node id of their `<canvas>`.
+    pub canvases: BTreeMap<u32, ve_canvas::Canvas>,
+    pub images: HashMap<String, Option<Arc<ve_canvas::Bitmap>>>,
     css_synced: Option<u64>,
     css_nodes: BTreeSet<NodeId>,
     sample_cache: Option<SampleCache>,
@@ -65,6 +69,8 @@ impl PageState {
             errors: Vec::new(),
             loaded_fonts: Vec::new(),
             eval_result: None,
+            canvases: BTreeMap::new(),
+            images: HashMap::new(),
             css_synced: None,
             css_nodes: BTreeSet::new(),
             sample_cache: None,

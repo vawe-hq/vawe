@@ -1,0 +1,50 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="1">
+<style>*{margin:0}html,body{background:#14161c}canvas{display:block;width:100vw;height:100vh}</style>
+</head><body><canvas id="c" width="960" height="540"></canvas>
+<script>
+const g = document.getElementById('c').getContext('2d');
+window.seek = (t) => {
+  g.clearRect(0, 0, 960, 540);
+  const bg = g.createLinearGradient(0, 0, 960, 540);
+  bg.addColorStop(0, '#1b2a49'); bg.addColorStop(1, '#6a2dff');
+  g.fillStyle = bg; g.fillRect(0, 0, 960, 540);
+  // radial + arc
+  const rg = g.createRadialGradient(200, 150, 10, 200, 150, 110);
+  rg.addColorStop(0, '#fff3b0'); rg.addColorStop(1, 'rgba(255,120,0,0.2)');
+  g.fillStyle = rg; g.beginPath(); g.arc(200, 150, 110, 0, Math.PI * 2); g.fill();
+  // stroke with dash, caps, joins
+  g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.setLineDash([20, 12]); g.lineDashOffset = -t * 100;
+  g.beginPath(); g.moveTo(380, 60); g.lineTo(500, 200); g.quadraticCurveTo(560, 40, 640, 180); g.bezierCurveTo(700, 260, 760, 60, 880, 150); g.stroke();
+  g.setLineDash([]);
+  // rounded rect with shadow
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 24; g.shadowOffsetX = 8; g.shadowOffsetY = 12;
+  g.fillStyle = '#ffd400'; g.beginPath(); g.roundRect(80 + t * 60, 300, 260, 140, 28); g.fill();
+  g.restore();
+  // transforms
+  g.save(); g.translate(560, 380); g.rotate(0.4 + t); g.scale(1.2, 0.8);
+  g.fillStyle = '#ff2b8c'; g.fillRect(-60, -40, 120, 80); g.strokeStyle = '#000'; g.lineWidth = 4; g.strokeRect(-60, -40, 120, 80); g.restore();
+  // arcTo, evenodd
+  g.fillStyle = '#2ee6a6'; g.beginPath(); g.rect(740, 300, 160, 160); g.rect(770, 330, 100, 100); g.fill('evenodd');
+  g.strokeStyle = '#ff4a1f'; g.lineWidth = 6; g.beginPath(); g.moveTo(40, 480); g.arcTo(200, 480, 200, 380, 50); g.lineTo(200, 380); g.stroke();
+  // conic
+  const cg = g.createConicGradient(0, 480, 150); cg.addColorStop(0, '#f00'); cg.addColorStop(0.5, '#0f0'); cg.addColorStop(1, '#00f');
+  g.fillStyle = cg; g.fillRect(430, 100, 100, 100);
+  // composite + alpha
+  g.globalAlpha = 0.6; g.globalCompositeOperation = 'screen'; g.fillStyle = '#4488ff'; g.fillRect(300, 380, 120, 90);
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  // clip
+  g.save(); g.beginPath(); g.arc(600, 480, 40, 0, Math.PI * 2); g.clip(); g.fillStyle = '#fff'; g.fillRect(560, 440, 80, 80); g.fillStyle = '#c00'; g.fillRect(560, 440, 80, 30); g.restore();
+  // text
+  g.fillStyle = '#fff'; g.font = '700 56px sans-serif'; g.textBaseline = 'alphabetic'; g.fillText('Canvas 2D', 40, 80);
+  g.font = '24px serif'; g.textAlign = 'right'; g.fillText('right aligned', 930, 520); g.textAlign = 'left';
+  g.strokeStyle = '#000'; g.lineWidth = 2; g.font = 'italic 40px sans-serif'; g.strokeText('outline', 40, 260);
+  // filter blur
+  g.filter = 'blur(4px)'; g.fillStyle = '#fff'; g.fillRect(860, 40, 40, 40); g.filter = 'none';
+  // drawImage of another canvas
+  if (!window.__src) { const s = document.createElement('canvas'); s.width = 40; s.height = 40; const x = s.getContext('2d'); x.fillStyle = '#e0f'; x.fillRect(0, 0, 40, 40); x.fillStyle = '#fff'; x.fillRect(10, 10, 20, 20); window.__src = s; }
+  g.imageSmoothingEnabled = false; g.drawImage(window.__src, 20, 20, 80, 80); g.imageSmoothingEnabled = true; g.drawImage(window.__src, 4, 4, 20, 20, 110, 20, 60, 60);
+};
+</script></body></html>
