@@ -2,6 +2,7 @@
 //! Every mutation bumps `Document::version()` so downstream caches (style, layout) know to rebuild.
 
 pub mod api;
+pub mod diag;
 
 use html5ever::tendril::TendrilSink;
 use html5ever::{ParseOpts, QualName, ns, parse_document, parse_fragment};

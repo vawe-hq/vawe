@@ -188,11 +188,14 @@ impl GpuCompositor {
     fn draw(&mut self, list: &DisplayList) -> Result<(), CompError> {
         self.ensure_targets(list.width, list.height);
         let plan = self.builder.build(list);
+        if plan.missing_fonts > 0 {
+            return Err(CompError::Render(format!("{} text runs use a font that was never loaded", plan.missing_fonts)));
+        }
         for pass in &plan.passes {
             self.run_pass(pass)?;
         }
         let base = Color::from_rgba8(list.background.r, list.background.g, list.background.b, list.background.a);
-        let t = self.targets.as_ref().expect("targets exist");
+        let t = self.targets.as_ref().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
         self.renderer
             .render_to_texture(
                 &self.device,
@@ -270,7 +273,7 @@ impl GpuCompositor {
         let layout = self.pipes.filter_layout.clone();
         let uniform = &self.filter_uniform;
         let device = &self.device;
-        let pt = self.passes.get_mut(&key).expect("pass textures exist");
+        let pt = self.passes.get_mut(&key).ok_or_else(|| CompError::Render("filter pass textures were not created".into()))?;
         let mut groups_needed = Vec::new();
         for s in &stages {
             groups_needed.push(match s {
@@ -321,7 +324,7 @@ impl GpuCompositor {
     }
 
     fn resolve_and_read(&mut self, from_accum: bool, out: &mut Frame) -> Result<(), CompError> {
-        let t = self.targets.as_ref().expect("targets exist");
+        let t = self.targets.as_ref().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
         let (w, h) = (t.width, t.height);
         self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[w, h, f(1.0), 0]));
         let mut enc = self.device.create_command_encoder(&Default::default());
@@ -368,7 +371,7 @@ impl GpuCompositor {
     /// Renders one subframe and adds it to the running sum with `weight` (1/N for N subframes).
     pub fn add_subframe(&mut self, list: &DisplayList, weight: f32) -> Result<(), CompError> {
         self.draw(list)?;
-        let t = self.targets.as_mut().expect("targets exist");
+        let t = self.targets.as_mut().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
         let first = (t.accum_count == 0) as u32;
         self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[t.width, t.height, f(weight), first]));
         let mut enc = self.device.create_command_encoder(&Default::default());

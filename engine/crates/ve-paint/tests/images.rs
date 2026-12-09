@@ -3,7 +3,7 @@
 use std::path::Path;
 use ve_dom::Document;
 use ve_layout::{LayoutEngine, TaffyLayout, Viewport, load_font_registry};
-use ve_paint::{Brush, Clip, DisplayItem, DisplayList, ImageCache, build_display_list_with_images};
+use ve_paint::{Brush, Clip, DisplayItem, DisplayList, ImageCache, build_display_list_with_files};
 use ve_style::{StyleEngine, collect_style_sources};
 
 const PNG_1X1: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -18,7 +18,7 @@ fn list(html: &str) -> DisplayList {
     let mut layout = TaffyLayout::new();
     layout.set_images(images.clone());
     let tree = layout.layout(&doc, &styles, &fonts, Viewport { width: 400.0, height: 300.0, scale: 1.0 }).unwrap();
-    build_display_list_with_images(&doc, &tree, &styles, 400, 300, images)
+    build_display_list_with_files(&doc, &tree, &styles, 400, 300, &Default::default(), images)
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn img_takes_its_file_size_and_follows_the_ratio() {
 #[test]
 fn raster_img_cover_overflows_and_clips() {
     let l = list(&format!("<style>body{{margin:0}}img{{display:block;width:100px;height:50px;object-fit:cover}}</style><img src=\"{PNG_1X1}\">"));
-    let Some(DisplayItem::Image { clip, dest, repeat_x, .. }) = l.items.iter().find(|i| matches!(i, DisplayItem::Image { .. })) else { panic!("no image item: {:?}", l.items) };
+    let Some(DisplayItem::Picture { clip, dest, repeat_x, .. }) = l.items.iter().find(|i| matches!(i, DisplayItem::Picture { .. })) else { panic!("no image item: {:?}", l.items) };
     assert_eq!((clip.w, clip.h), (100.0, 50.0));
     assert_eq!((dest.w, dest.h, dest.y), (100.0, 100.0, -25.0));
     assert!(!repeat_x);
@@ -68,7 +68,7 @@ fn raster_img_cover_overflows_and_clips() {
 #[test]
 fn background_size_position_and_repeat() {
     let l = list(&format!("<style>body{{margin:0}}#a{{width:100px;height:60px;background:url({PNG_1X1}) right bottom / 20px 10px repeat-x}}</style><div id=a></div>"));
-    let Some(DisplayItem::Image { dest, repeat_x, repeat_y, .. }) = l.items.iter().find(|i| matches!(i, DisplayItem::Image { .. })) else { panic!("no image item: {:?}", l.items) };
+    let Some(DisplayItem::Picture { dest, repeat_x, repeat_y, .. }) = l.items.iter().find(|i| matches!(i, DisplayItem::Picture { .. })) else { panic!("no image item: {:?}", l.items) };
     assert_eq!((dest.x, dest.y, dest.w, dest.h), (80.0, 50.0, 20.0, 10.0));
     assert!(*repeat_x && !*repeat_y);
 }
@@ -76,7 +76,7 @@ fn background_size_position_and_repeat() {
 #[test]
 fn gradient_over_url_keeps_both_layers() {
     let l = list(&format!("<style>body{{margin:0}}#a{{width:100px;height:60px;background-image:linear-gradient(red,blue),url({PNG_1X1});background-size:auto,cover}}</style><div id=a></div>"));
-    let image_at = l.items.iter().position(|i| matches!(i, DisplayItem::Image { .. })).expect("image");
+    let image_at = l.items.iter().position(|i| matches!(i, DisplayItem::Picture { .. })).expect("image");
     let grad_at = l.items.iter().position(|i| matches!(i, DisplayItem::FillRect { brush: Brush::Linear { .. }, .. })).expect("gradient");
     assert!(image_at < grad_at, "the first layer paints last");
 }

@@ -2,7 +2,8 @@
 
 use crate::css::{self, LenCtx, ShadowSpec};
 use crate::image::{self as geo, Position};
-use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams};
+use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, RasterImage};
+use std::collections::HashMap;
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
@@ -10,16 +11,26 @@ use ve_style::{ComputedStyle, Property, Rgba, StyleMap};
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 pub fn build_display_list(layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32) -> DisplayList {
-    Builder::new(None, layout, styles, width, height, ImageCache::without_files()).run()
+    Builder::new(None, layout, styles, width, height).run()
 }
 
 pub fn build_display_list_with_doc(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32) -> DisplayList {
-    Builder::new(Some(doc), layout, styles, width, height, ImageCache::without_files()).run()
+    Builder::new(Some(doc), layout, styles, width, height).run()
 }
 
-/// Like `build_display_list_with_doc`, with the images of the page (`<img>`, `background-image: url()`, svg `<image>`).
-pub fn build_display_list_with_images(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, images: Arc<ImageCache>) -> DisplayList {
-    Builder::new(Some(doc), layout, styles, width, height, images).run()
+/// As `build_display_list_with_doc`, with the pixels of the `<canvas>` elements that a script drew on.
+pub fn build_display_list_with_images(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, images: &HashMap<NodeId, Arc<RasterImage>>) -> DisplayList {
+    let mut b = Builder::new(Some(doc), layout, styles, width, height);
+    b.images = Some(images);
+    b.run()
+}
+
+/// As `build_display_list_with_images`, and the files of the page too (`<img>`, `background-image: url()`, svg `<image>`).
+pub fn build_display_list_with_files(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, canvases: &HashMap<NodeId, Arc<RasterImage>>, files: Arc<ImageCache>) -> DisplayList {
+    let mut b = Builder::new(Some(doc), layout, styles, width, height);
+    b.images = Some(canvases);
+    b.files = files;
+    b.run()
 }
 
 struct Builder<'a> {
@@ -30,7 +41,8 @@ struct Builder<'a> {
     height: u32,
     items: Vec<DisplayItem>,
     canvas_source: Option<BoxId>,
-    images: Arc<ImageCache>,
+    files: Arc<ImageCache>,
+    images: Option<&'a HashMap<NodeId, Arc<RasterImage>>>,
 }
 
 enum Flow {
@@ -50,8 +62,8 @@ fn text_of(s: &ComputedStyle, p: Property) -> Option<String> {
 }
 
 impl<'a> Builder<'a> {
-    fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32, images: Arc<ImageCache>) -> Self {
-        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images }
+    fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32) -> Self {
+        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files() }
     }
 
     fn style(&self, id: BoxId) -> Option<&'a ComputedStyle> {
@@ -107,8 +119,8 @@ impl<'a> Builder<'a> {
 
     fn run(mut self) -> DisplayList {
         let mut background = Rgba::TRANSPARENT;
-        if self.images.root().is_some() {
-            self.items.push(DisplayItem::Resources(self.images.clone()));
+        if self.files.root().is_some() {
+            self.items.push(DisplayItem::Resources(self.files.clone()));
         }
         if let Some(root) = self.layout.root {
             let body = self
@@ -368,6 +380,15 @@ impl<'a> Builder<'a> {
         if b.kind == BoxKind::Replaced && self.doc.is_some_and(|d| d.tag(b.node) == Some("img")) {
             self.paint_img(id, s, rect, radii);
         }
+        let node = self.layout.get(id).node;
+        if let Some(image) = self.images.and_then(|m| m.get(&node)) {
+            let lb = self.layout.get(id);
+            let (bd, pd) = (lb.border, lb.padding);
+            let content = Rect { x: rect.x + bd.left + pd.left, y: rect.y + bd.top + pd.top, w: rect.w - bd.left - bd.right - pd.left - pd.right, h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom };
+            if content.w > 0.0 && content.h > 0.0 {
+                self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
+            }
+        }
     }
 
     fn list_of(s: &ComputedStyle, p: Property) -> Vec<String> {
@@ -430,7 +451,7 @@ impl<'a> Builder<'a> {
 
     #[allow(clippy::too_many_arguments)]
     fn paint_url_layer(&mut self, id: BoxId, rect: Rect, radii: CornerRadii, area: Rect, url: &str, spec: geo::SizeSpec, pos: Position, repeat: geo::Repeat) {
-        let Some(img) = self.images.load(url) else { return };
+        let Some(img) = self.files.load(url) else { return };
         let mut tile = geo::tile_size(spec, Some(img.size()), (area.w, area.h));
         if repeat.round {
             tile = round_tile(tile, &area, repeat);
@@ -441,8 +462,8 @@ impl<'a> Builder<'a> {
         let (ox, oy) = geo::tile_origin(area, tile, pos);
         match &img {
             Image::Raster(r) => {
-                let image = self.images.fit(r, (tile.0 * 1.5).ceil() as u32, (tile.1 * 1.5).ceil() as u32);
-                self.items.push(DisplayItem::Image { clip: rect, radii, image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: repeat.x, repeat_y: repeat.y });
+                let image = self.files.fit(r, (tile.0 * 1.5).ceil() as u32, (tile.1 * 1.5).ceil() as u32);
+                self.items.push(DisplayItem::Picture { clip: rect, radii, image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: repeat.x, repeat_y: repeat.y });
             }
             Image::Svg(svg) => {
                 let xs = geo::axis_starts(ox, tile.0, rect.x, rect.x + rect.w, repeat.x);
@@ -468,7 +489,7 @@ impl<'a> Builder<'a> {
         let b = self.layout.get(id);
         let (e, p) = (b.border, b.padding);
         let content = Rect { x: rect.x + e.left + p.left, y: rect.y + e.top + p.top, w: (rect.w - e.left - e.right - p.left - p.right).max(0.0), h: (rect.h - e.top - e.bottom - p.top - p.bottom).max(0.0) };
-        let Some(img) = self.doc.and_then(|d| d.get_attribute(b.node, "src")).and_then(|src| self.images.load(src)) else { return };
+        let Some(img) = self.doc.and_then(|d| d.get_attribute(b.node, "src")).and_then(|src| self.files.load(src)) else { return };
         let (iw, ih) = img.size();
         if content.w <= 0.0 || content.h <= 0.0 || iw <= 0.0 || ih <= 0.0 {
             return;
@@ -485,8 +506,8 @@ impl<'a> Builder<'a> {
         };
         match &img {
             Image::Raster(r) => {
-                let image = self.images.fit(r, (dest.w * 1.5).ceil() as u32, (dest.h * 1.5).ceil() as u32);
-                self.items.push(DisplayItem::Image { clip: content, radii: clip_radii, image, dest, repeat_x: false, repeat_y: false });
+                let image = self.files.fit(r, (dest.w * 1.5).ceil() as u32, (dest.h * 1.5).ceil() as u32);
+                self.items.push(DisplayItem::Picture { clip: content, radii: clip_radii, image, dest, repeat_x: false, repeat_y: false });
             }
             Image::Svg(svg) => {
                 let markup = ve_image::svg_at_size(svg, dest.w, dest.h);

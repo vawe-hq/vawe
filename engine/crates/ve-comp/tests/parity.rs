@@ -38,8 +38,10 @@ fn gpu_and_cpu_agree() {
     let mut c = CpuCompositor::new();
     let font = font_bytes();
     if let Some(f) = &font {
-        g.builder_mut().fonts.insert(7, f.clone(), 0);
-        c.insert_font(7, f.clone(), 0);
+        for id in [1, 7] {
+            g.builder_mut().fonts.insert(id, f.clone(), 0);
+            c.insert_font(id, f.clone(), 0);
+        }
     }
     let mut cases: Vec<(String, DisplayList)> = parity_cases().into_iter().map(|(n, i)| (n.to_string(), list(i))).collect();
     if let Some(f) = &font {

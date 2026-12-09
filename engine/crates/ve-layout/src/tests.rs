@@ -216,3 +216,69 @@ fn img_size_comes_from_the_file_then_attributes_and_css() {
     assert_eq!(size("c"), (30.0, 15.0));
     assert_eq!(size("d"), (0.0, 0.0));
 }
+
+#[test]
+fn skipped_font_sources_are_reported_with_the_reason() {
+    let dir = std::env::temp_dir().join(format!("ve-fonts-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("bad.woff2"), b"wOF2 not really a font").unwrap();
+    let src = |url: &str| ve_style::FontSource { url: url.into(), format: None };
+    let face = |family: &str, urls: &[&str]| ve_style::FontFaceRule { family: family.into(), sources: urls.iter().map(|u| src(u)).collect(), weight_min: 400, weight_max: 400, italic: false };
+    let faces = [face("A", &["data:font/woff2;base64,AAAA", "https://x.test/a.woff2", "gone.ttf"]), face("B", &["bad.woff2"]), face("C", &[])];
+    let (reg, missing) = load_font_registry(&faces, &dir);
+    assert!(reg.faces().is_empty());
+    assert_eq!(missing.len(), 3);
+    assert!(missing[0].starts_with("A: ") && missing[0].contains("data: urls") && missing[0].contains("remote urls") && missing[0].contains("gone.ttf"), "{}", missing[0]);
+    assert!(missing[1].contains("woff2 decode failed"), "{}", missing[1]);
+    assert!(missing[2].contains("no src"), "{}", missing[2]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn calc_page(style: &str) -> (Document, LayoutTree) {
+    lay(&format!("<style>html,body{{margin:0}}#p{{width:400px;height:300px;position:relative}}{style}</style><div id=p><div id=c></div></div>"))
+}
+
+#[test]
+fn calc_with_percent_and_px_resolves_against_the_parent() {
+    let (doc, tree) = calc_page("#c{width:calc(100% - 40px);height:calc(50% + 10px)}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.w, r.h), (360.0, 160.0));
+}
+
+#[test]
+fn calc_in_padding_margin_inset_gap_and_max_width() {
+    let (doc, tree) = calc_page("#c{margin-left:calc(10% + 5px);width:calc(50% - 5px);height:20px}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.x, r.w), (45.0, 195.0));
+    let (doc, tree) = calc_page("#c{position:absolute;left:calc(50% + 10px);top:calc(100% - 30px);width:10px;height:10px}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.x, r.y), (210.0, 270.0));
+    let (doc, tree) = calc_page("#p{padding:calc(10% + 2px)}#c{height:10px}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.x, r.y, r.w), (102.0, 102.0, 400.0));
+    let (doc, tree) = calc_page("#c{max-width:calc(100% - 100px);height:10px;width:900px}");
+    assert_eq!(rect(&doc, &tree, "c").w, 300.0);
+}
+
+#[test]
+fn calc_with_percent_on_an_inline_block_is_recorded_not_guessed() {
+    let _ = ve_dom::diag::take_problems();
+    let _ = calc_page("#c{display:inline-block;width:calc(100% - 10px);height:5px}");
+    let problems = ve_dom::diag::take_problems();
+    assert!(problems.iter().any(|p| p.contains("inline-block")), "{problems:?}");
+}
+
+#[test]
+fn calc_nested_in_two_levels_settles() {
+    let (doc, tree) = lay("<style>html,body{margin:0}#a{width:calc(100% - 100px)}#b{width:calc(100% - 50px);height:5px}</style><div id=a><div id=b></div></div>");
+    assert_eq!(rect(&doc, &tree, "b").w, 1000.0 - 100.0 - 50.0);
+}
+
+#[test]
+fn bad_grid_and_align_values_are_recorded() {
+    let _ = ve_dom::diag::take_problems();
+    let _ = lay("<style>#g{display:grid;grid-template-columns:repeat(banana);align-items:wobble}</style><div id=g><i></i></div>");
+    let problems = ve_dom::diag::take_problems();
+    assert!(problems.iter().any(|p| p.contains("grid-template-columns") && p.contains("banana")), "{problems:?}");
+    assert!(problems.iter().any(|p| p.contains("align-items") && p.contains("wobble")), "{problems:?}");
+}
