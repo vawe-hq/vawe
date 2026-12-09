@@ -179,7 +179,7 @@ fn fixture_pages_lay_out_without_error() {
         }
         let html = std::fs::read_to_string(&path).unwrap();
         let (doc, tree) = lay_with(&html, &dir, vp);
-        let root = tree.root.map(|r| tree.get(r).rect).unwrap_or_default();
+        let root = tree.root.map(|r| tree.get(r).rect).expect("a root box");
         assert_eq!(root.w, 1920.0, "{}", path.display());
         let body = doc.body().and_then(|b| tree.bounding_rect(b));
         assert!(body.is_some(), "{}", path.display());

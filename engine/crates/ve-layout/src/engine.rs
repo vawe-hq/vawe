@@ -145,7 +145,7 @@ impl Walk<'_, '_> {
                         continue;
                     }
                     let Some(tl) = out.text.get(&idx) else { continue };
-                    let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or_default();
+                    let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO);
                     contributions.push((owners, rect));
                     self.tree.push(LayoutBox { node, kind: BoxKind::Text, rect, parent: parent_box, children: vec![], text: Some(tl.clone()), border: Edges::default(), padding: Edges::default() });
                 }

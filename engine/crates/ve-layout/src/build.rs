@@ -310,7 +310,7 @@ impl<'a> Builder<'a> {
         let attr = |name: &str| self.doc.get_attribute(node, name).and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok());
         let (mut w, mut h) = (attr("width"), attr("height"));
         if self.doc.tag(node) == Some("svg") && (w.is_none() || h.is_none()) {
-            let vb: Vec<f32> = self.doc.get_attribute(node, "viewBox").map(|v| v.split([' ', ',']).filter_map(|p| p.parse().ok()).collect()).unwrap_or_default();
+            let vb: Vec<f32> = self.doc.get_attribute(node, "viewBox").map_or_else(Vec::new, |v| v.split([' ', ',']).filter_map(|p| p.parse().ok()).collect());
             if let [_, _, vw, vh] = vb[..]
                 && vw > 0.0
                 && vh > 0.0

@@ -32,6 +32,10 @@ pub struct Rect {
     pub h: f32,
 }
 
+impl Rect {
+    pub const ZERO: Rect = Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewport {
     pub width: f32,
