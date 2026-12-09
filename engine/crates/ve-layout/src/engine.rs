@@ -4,11 +4,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use parley::PositionedLayoutItem;
-use taffy::{AvailableSpace, Size, TaffyTree};
+use taffy::TaffyTree;
 use ve_dom::{Document, NodeId};
 use ve_style::StyleMap;
 
-use crate::build::{Builder, Ctx, Env, Item, ensure_layout, measure};
+use crate::build::{Builder, Ctx, Env, Item, ensure_layout};
 use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextLayout, Viewport};
 
 /// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
@@ -35,17 +35,23 @@ impl LayoutEngine for TaffyLayout {
         let Some(root) = doc.document_element() else { return Ok(tree) };
         let mut taffy: TaffyTree<Ctx> = TaffyTree::new();
         taffy.disable_rounding();
-        let mut b = Builder { doc, styles, taffy, built: Vec::new(), env: &mut self.env };
-        let Some(top) = b.build_root(root, viewport.width, viewport.height) else { return Ok(tree) };
+        let mut b = Builder { doc, styles, taffy, built: Vec::new(), env: &mut self.env, errors: Vec::new() };
+        let top = b.build_root(root, viewport.width, viewport.height);
+        if !b.errors.is_empty() {
+            return Err(LayoutError::Failed(b.errors.join("; ")));
+        }
+        let Some(top) = top else { return Ok(tree) };
         let t = b.built[top].t;
-        {
-            let env = &mut *b.env;
-            b.taffy
-                .compute_layout_with_measure(t, Size { width: AvailableSpace::Definite(viewport.width), height: AvailableSpace::Definite(viewport.height) }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style))
-                .map_err(|e| LayoutError::Failed(format!("{e:?}")))?;
+        b.compute_root(t, viewport.width, viewport.height);
+        b.resolve_calc(top, viewport.width, viewport.height);
+        if !b.errors.is_empty() {
+            return Err(LayoutError::Failed(b.errors.join("; ")));
         }
         let mut walk = Walk { b: &mut b, tree: &mut tree };
         walk.built(top, (0.0, 0.0), None, false);
+        if !b.errors.is_empty() {
+            return Err(LayoutError::Failed(b.errors.join("; ")));
+        }
         for (id, bytes) in &b.env.font_bytes {
             if tree.font_data.is_empty() || !tree.font_data.contains_key(id) {
                 tree.font_data.insert(*id, bytes.clone());
@@ -84,7 +90,7 @@ impl Walk<'_, '_> {
             let bt = &self.b.built[bi];
             (bt.t, bt.dom, bt.kind, bt.ifc)
         };
-        let lay = *self.b.taffy.layout(t).ok()?;
+        let lay = *crate::build::keep(&mut self.b.errors, self.b.taffy.layout(t), "box layout")?;
         let (x, y) = if abs { origin } else { (origin.0 + lay.location.x, origin.1 + lay.location.y) };
         if is_ifc {
             self.ifc(bi, (x, y), lay.size.width, parent);

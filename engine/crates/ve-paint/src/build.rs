@@ -1,7 +1,7 @@
 //! LayoutTree + StyleMap to DisplayList: paint order (stacking contexts, z-index), decorations and effect layers.
 
 use crate::css::{self, LenCtx, ShadowSpec};
-use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, LayerParams};
+use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, LayerParams, RasterImage};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -18,6 +18,13 @@ pub fn build_display_list_with_doc(doc: &Document, layout: &LayoutTree, styles: 
     Builder::new(Some(doc), layout, styles, width, height).run()
 }
 
+/// As `build_display_list_with_doc`, with the pixels of the `<canvas>` elements that a script drew on.
+pub fn build_display_list_with_images(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, images: &HashMap<NodeId, Arc<RasterImage>>) -> DisplayList {
+    let mut b = Builder::new(Some(doc), layout, styles, width, height);
+    b.images = Some(images);
+    b.run()
+}
+
 struct Builder<'a> {
     doc: Option<&'a Document>,
     layout: &'a LayoutTree,
@@ -29,6 +36,7 @@ struct Builder<'a> {
     font_sizes: RefCell<HashMap<BoxId, f32>>,
     layers: RefCell<HashMap<BoxId, Option<LayerParams>>>,
     blends: RefCell<HashMap<BoxId, bool>>,
+    images: Option<&'a HashMap<NodeId, Arc<RasterImage>>>,
 }
 
 enum Flow {
@@ -49,7 +57,7 @@ fn text_of(s: &ComputedStyle, p: Property) -> Option<String> {
 
 impl<'a> Builder<'a> {
     fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32) -> Self {
-        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, font_sizes: Default::default(), layers: Default::default(), blends: Default::default() }
+        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, font_sizes: Default::default(), layers: Default::default(), blends: Default::default() }
     }
 
     fn style(&self, id: BoxId) -> Option<&'a ComputedStyle> {
@@ -376,6 +384,15 @@ impl<'a> Builder<'a> {
             && let Some((width, color)) = self.parse_border(id, &t, current, &cx) {
                 self.items.push(DisplayItem::StrokeRect { rect, radii, width, brush: Brush::Solid(color) });
             }
+        let node = self.layout.get(id).node;
+        if let Some(image) = self.images.and_then(|m| m.get(&node)) {
+            let lb = self.layout.get(id);
+            let (bd, pd) = (lb.border, lb.padding);
+            let content = Rect { x: rect.x + bd.left + pd.left, y: rect.y + bd.top + pd.top, w: rect.w - bd.left - bd.right - pd.left - pd.right, h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom };
+            if content.w > 0.0 && content.h > 0.0 {
+                self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
+            }
+        }
     }
 
     fn push_shadow(&mut self, rect: Rect, radii: CornerRadii, sh: &ShadowSpec) {
@@ -546,7 +563,7 @@ mod tests {
     }
 
     fn add(tree: &mut LayoutTree, node: NodeId, rect: Rect, parent: Option<BoxId>) -> BoxId {
-        tree.push(LayoutBox { node, kind: BoxKind::Block, rect, parent, children: vec![], text: None::<TextLayout> })
+        tree.push(LayoutBox { node, kind: BoxKind::Block, rect, parent, children: vec![], text: None::<TextLayout>, border: Default::default(), padding: Default::default() })
     }
 
     fn set(styles: &mut StyleMap, node: NodeId, p: Property, raw: &str) {
@@ -603,7 +620,7 @@ mod tests {
         let s = doc.get_element_by_id("s").unwrap();
         let c = doc.get_element_by_id("c").unwrap();
         let mut tree = LayoutTree::default();
-        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 10.0, y: 20.0, w: 80.0, h: 40.0 }, parent: None, children: vec![], text: None });
+        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 10.0, y: 20.0, w: 80.0, h: 40.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
         set(&mut styles, c, Property::Fill, "blue");
         let list = build_display_list_with_doc(&doc, &tree, &styles, 200, 100);
         let DisplayItem::Svg { markup, rect, .. } = &list.items[0] else { panic!("no svg item") };

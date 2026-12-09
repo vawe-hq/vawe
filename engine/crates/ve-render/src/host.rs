@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use ve_anim::{AnimatedValue, KeyframeInput};
 use ve_dom::{Document, NodeId};
 use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
-use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, TaffyLayout, Viewport, to_sfnt};
-use ve_paint::{DisplayList, build_display_list_with_doc, css::value_text};
+use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
+use ve_paint::{DisplayList, RasterImage, build_display_list_with_images, css::value_text};
 use ve_style::{StyleEngine, StyleMap};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -42,6 +42,7 @@ pub struct Shared {
     style: StyleEngine,
     fonts: FontRegistry,
     layout: TaffyLayout,
+    lines: LineShaper,
     viewport: (u32, u32),
     styles: Option<(u64, Rc<StyleMap>)>,
     trees: Vec<(String, Rc<LayoutTree>)>,
@@ -52,7 +53,7 @@ pub type SharedRef = Rc<RefCell<Shared>>;
 
 impl Shared {
     pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32)) -> SharedRef {
-        Rc::new(RefCell::new(Shared { style, fonts, layout: TaffyLayout::new(), viewport, styles: None, trees: Vec::new(), timings: Timings::default() }))
+        Rc::new(RefCell::new(Shared { style, fonts, layout: TaffyLayout::new(), lines: LineShaper::new(), viewport, styles: None, trees: Vec::new(), timings: Timings::default() }))
     }
 
     fn base_styles(&mut self, doc: &Document) -> Rc<StyleMap> {
@@ -75,7 +76,8 @@ impl Shared {
         }
         let t = Instant::now();
         let viewport = Viewport { width: self.viewport.0 as f32, height: self.viewport.1 as f32, scale: 1.0 };
-        let tree = Rc::new(self.layout.layout(doc, styles, &self.fonts, viewport).ok()?);
+        let laid = self.layout.layout(doc, styles, &self.fonts, viewport);
+        let tree = Rc::new(laid.map_err(|e| ve_dom::diag::problem(e.to_string())).ok()?);
         self.timings.layout += t.elapsed();
         if self.trees.len() == LAYOUT_SLOTS {
             self.trees.remove(0);
@@ -99,7 +101,7 @@ impl Shared {
     }
 
     /// The display list of the document with `samples` laid over its computed styles, and the layout it came from.
-    pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue]) -> Option<(DisplayList, Rc<LayoutTree>)> {
+    pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let base = self.base_styles(doc);
         let mut animated;
         let mut styles: &StyleMap = &base;
@@ -122,7 +124,7 @@ impl Shared {
         }
         let tree = self.layout_for(doc, styles, &signature)?;
         let t = Instant::now();
-        let list = build_display_list_with_doc(doc, &tree, styles, self.viewport.0, self.viewport.1);
+        let list = build_display_list_with_images(doc, &tree, styles, self.viewport.0, self.viewport.1, images);
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }
@@ -195,6 +197,24 @@ impl PageHost for EngineHost {
         let _ = &self.base_dir;
         self.shared.borrow_mut().fonts.register(FontFace { family: face.family.clone(), weight_min: lo, weight_max: hi.unwrap_or(lo), italic, data: Arc::new(data) });
         Ok(())
+    }
+
+    fn shape_text(&mut self, text: &str, font: &ve_canvas::FontSpec) -> Option<ve_canvas::ShapedText> {
+        let mut shared = self.shared.borrow_mut();
+        let Shared { lines, fonts, .. } = &mut *shared;
+        let line = lines.shape(fonts, text, &font.family, font.size, font.weight, font.italic, font.letter_spacing)?;
+        let runs = line
+            .runs
+            .into_iter()
+            .map(|(run, bytes)| ve_canvas::ShapedRun {
+                font: bytes,
+                index: run.font.index,
+                size: run.font_size,
+                coords: run.normalized_coords,
+                glyphs: run.glyphs.iter().map(|g| (g.id, g.x, g.y)).collect(),
+            })
+            .collect();
+        Some(ve_canvas::ShapedText { runs, width: line.width, ascent: line.ascent, descent: line.descent })
     }
 
     fn css_animation_nodes(&mut self, doc: &Document) -> Vec<NodeId> {

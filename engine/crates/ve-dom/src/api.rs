@@ -29,8 +29,8 @@ pub const SUPPORTED_DOM_APIS: &[&str] = &[
     "createTextNode",
 ];
 
-/// Where `getContext` is called the engine returns null; the page must take its fallback path.
-pub const NULL_FALLBACK_APIS: &[&str] = &["getContext"];
+/// APIs the engine answers with null so that the page takes its fallback path (`getContext('2d')` is real now; webgl is in the unsupported list).
+pub const NULL_FALLBACK_APIS: &[&str] = &[];
 
 /// (regex, label): APIs found in real pages that the engine does not provide yet.
 pub const UNSUPPORTED_DOM_APIS: &[(&str, &str)] = &[

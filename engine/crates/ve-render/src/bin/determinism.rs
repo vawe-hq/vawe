@@ -39,6 +39,10 @@ fn render_set(page: &Path, times: &[f64], workers: usize) -> Result<Vec<u64>, St
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().collect();
+    if args.len() < 2 {
+        eprintln!("usage: determinism <page.html> [step_ms] [runs] [workers]");
+        std::process::exit(2);
+    }
     let page = Path::new(&args[1]);
     let step: f64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(250.0);
     let runs: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(3);

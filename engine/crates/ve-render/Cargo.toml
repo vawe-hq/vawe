@@ -20,6 +20,7 @@ path = "src/bin/still.rs"
 ve-dom.workspace = true
 ve-js.workspace = true
 ve-anim.workspace = true
+ve-canvas.workspace = true
 ve-style.workspace = true
 ve-layout = { workspace = true, features = ["engine"] }
 ve-paint.workspace = true

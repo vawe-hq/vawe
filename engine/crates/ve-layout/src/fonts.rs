@@ -7,29 +7,51 @@ use crate::{FontFace, FontRegistry};
 
 /// Raw font bytes as `sfnt`: a WOFF or WOFF2 file is decoded, anything else passes through.
 pub fn to_sfnt(bytes: Vec<u8>) -> Option<Vec<u8>> {
-    match bytes.get(..4)? {
-        b"wOF2" => wuff::decompress_woff2(&bytes).ok(),
-        b"wOFF" => wuff::decompress_woff1(&bytes).ok(),
-        _ => Some(bytes),
+    decode_sfnt(bytes).ok()
+}
+
+fn decode_sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    let head = bytes.get(..4).ok_or_else(|| "the file is empty or too short to be a font".to_string())?;
+    match head {
+        b"wOF2" => wuff::decompress_woff2(&bytes).map_err(|e| format!("woff2 decode failed: {e:?}")),
+        b"wOFF" => wuff::decompress_woff1(&bytes).map_err(|e| format!("woff decode failed: {e:?}")),
+        _ => Ok(bytes),
     }
 }
 
+fn read_source(url: &str, base_dir: &Path) -> Result<Vec<u8>, String> {
+    if url.starts_with("data:") {
+        return Err("data: urls are not read".into());
+    }
+    if url.contains("://") {
+        return Err("remote urls are not fetched".into());
+    }
+    let path = base_dir.join(url.split(['?', '#']).next().unwrap_or(url));
+    let bytes = std::fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    decode_sfnt(bytes)
+}
+
 /// Reads every `@font-face` source that exists on disk (relative to `base_dir`, first usable source wins).
-/// A face whose files are all missing or unreadable is skipped, and its family name goes in the returned list.
+/// A face with no usable source is skipped; the returned list holds its family and the reason each source was skipped.
 pub fn load_font_registry(faces: &[FontFaceRule], base_dir: &Path) -> (FontRegistry, Vec<String>) {
     let mut reg = FontRegistry::default();
     let mut missing = Vec::new();
     for face in faces {
-        let loaded = face.sources.iter().find_map(|src| {
-            if src.url.starts_with("data:") || src.url.contains("://") {
-                return None;
+        let mut reasons = Vec::new();
+        let mut loaded = None;
+        for src in &face.sources {
+            match read_source(&src.url, base_dir) {
+                Ok(data) => {
+                    loaded = Some(data);
+                    break;
+                }
+                Err(why) => reasons.push(format!("{}: {why}", src.url)),
             }
-            let path = base_dir.join(src.url.split(['?', '#']).next().unwrap_or(&src.url));
-            to_sfnt(std::fs::read(path).ok()?)
-        });
+        }
         match loaded {
             Some(data) => reg.register(FontFace { family: face.family.clone(), weight_min: face.weight_min, weight_max: face.weight_max, italic: face.italic, data: Arc::new(data) }),
-            None => missing.push(face.family.clone()),
+            None if reasons.is_empty() => missing.push(format!("{}: the @font-face has no src", face.family)),
+            None => missing.push(format!("{}: {}", face.family, reasons.join("; "))),
         }
     }
     (reg, missing)
