@@ -7,7 +7,11 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::time::Instant;
 
-use ve_comp::{CompError, CpuCompositor, GpuCompositor};
+use ve_comp::CompError;
+#[cfg(feature = "cpu")]
+use ve_comp::CpuCompositor;
+#[cfg(feature = "gpu")]
+use ve_comp::GpuCompositor;
 use ve_dom::Document;
 use ve_encode::{Frame, PixelFormat};
 use ve_js::{JsError, JsPage, PageOptions};
@@ -41,31 +45,41 @@ pub trait FrameSource {
 }
 
 enum Backend {
+    #[cfg(feature = "gpu")]
     Gpu(Box<GpuCompositor>),
+    #[cfg(feature = "cpu")]
     Cpu(Box<CpuCompositor>),
 }
 
 impl Backend {
-    /// The CPU path is the default: the GPU blur pass gives different pixels from run to run (`determinism` shows it), so `VE_BACKEND=gpu` opts in.
+    /// The GPU when it exists and `VE_BACKEND` is not `cpu`; the CPU path otherwise.
     fn new() -> Backend {
-        if std::env::var("VE_BACKEND").is_ok_and(|v| v == "gpu")
+        #[cfg(feature = "gpu")]
+        if std::env::var("VE_BACKEND").map_or(true, |v| v != "cpu")
             && let Ok(g) = GpuCompositor::new()
         {
             return Backend::Gpu(Box::new(g));
         }
-        Backend::Cpu(Box::new(CpuCompositor::new()))
+        #[cfg(feature = "cpu")]
+        return Backend::Cpu(Box::new(CpuCompositor::new()));
+        #[cfg(not(feature = "cpu"))]
+        panic!("no usable backend: the GPU is missing and the cpu feature is off")
     }
 
     fn insert_font(&mut self, id: u64, data: std::sync::Arc<Vec<u8>>) {
         match self {
+            #[cfg(feature = "gpu")]
             Backend::Gpu(g) => g.builder_mut().fonts.insert(id, data, 0),
+            #[cfg(feature = "cpu")]
             Backend::Cpu(c) => c.insert_font(id, data, 0),
         }
     }
 
     fn render_into(&mut self, list: &DisplayList, out: &mut Frame) -> Result<(), CompError> {
         match self {
+            #[cfg(feature = "gpu")]
             Backend::Gpu(g) => g.render_into(list, out),
+            #[cfg(feature = "cpu")]
             Backend::Cpu(c) => c.render_into(list, out),
         }
     }

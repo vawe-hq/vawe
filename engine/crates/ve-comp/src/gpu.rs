@@ -35,6 +35,9 @@ fn block_on<F: Future>(fut: F) -> F::Output {
     }
 }
 
+/// Area coverage sums the segments of a tile in the order that a GPU atomic hands them out, so the last bit of a pixel changes
+/// from run to run. The MSAA mask only combines segments with bit operations, which do not depend on that order.
+const AA: AaConfig = AaConfig::Msaa16;
 const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const UNIFORM_STRIDE: u64 = 256;
 const MAX_STAGES: u64 = 256;
@@ -142,7 +145,7 @@ impl GpuCompositor {
         .map_err(|e| CompError::NoAdapter(e.to_string()))?;
         let renderer = Renderer::new(
             &device,
-            RendererOptions { antialiasing_support: AaSupport::area_only(), ..Default::default() },
+            RendererOptions { antialiasing_support: AaSupport { area: false, msaa8: false, msaa16: true }, ..Default::default() },
         )
         .map_err(|e| CompError::Render(e.to_string()))?;
         let pipes = Pipes::new(&device);
@@ -199,7 +202,7 @@ impl GpuCompositor {
                 &self.queue,
                 &plan.scene,
                 &t.view,
-                &RenderParams { base_color: base, width: list.width, height: list.height, antialiasing_method: AaConfig::Area },
+                &RenderParams { base_color: base, width: list.width, height: list.height, antialiasing_method: AA },
             )
             .map_err(|e| CompError::Render(e.to_string()))
     }
@@ -231,7 +234,7 @@ impl GpuCompositor {
                     &self.queue,
                     &pass.scene,
                     &pt.views[0],
-                    &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AaConfig::Area },
+                    &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AA },
                 )
                 .map_err(|e| CompError::Render(e.to_string()))?;
         }
