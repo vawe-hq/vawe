@@ -305,7 +305,7 @@ fn generic_text_is_the_same_bytes_on_every_machine() {
     let (doc, tree) = lay("<p id=a style='font-family:sans-serif'>Hello</p>");
     let run = &tree.get(tree.box_of(doc.children(doc.get_element_by_id("a").unwrap())[0]).unwrap()).text.as_ref().unwrap().runs[0];
     let bytes = tree.font_bytes(run.font).unwrap();
-    let pinned = crate::fonts::to_sfnt(crate::fonts::BUNDLED[0].1.to_vec()).unwrap();
+    let pinned = crate::fonts::BUNDLED[0].sfnt();
     assert_eq!(**bytes, pinned);
 }
 
@@ -381,4 +381,87 @@ fn a_video_takes_the_stream_size_and_keeps_its_ratio_when_one_side_is_set() {
     assert_eq!(size("b"), (640.0, 360.0));
     assert_eq!(size("c"), (160.0, 90.0));
     assert_eq!(size("d"), (100.0, 100.0));
+}
+
+fn runs_of(doc: &Document, tree: &LayoutTree, id: &str) -> Vec<crate::GlyphRun> {
+    let n = doc.get_element_by_id(id).unwrap();
+    doc.children(n).iter().filter_map(|c| tree.box_of(*c)).filter_map(|b| tree.get(b).text.clone()).flat_map(|t| t.runs).collect()
+}
+
+#[test]
+fn generic_families_get_the_line_boxes_chrome_gives_helvetica_times_and_menlo_on_macos() {
+    // Line height and first baseline measured in Chrome frames: sans-serif 90px, monospace 50px, serif 64px.
+    let (doc, tree) = lay("<style>body{margin:0} p{margin:0;position:absolute;top:0;left:0}</style><p id=s style='font:90px sans-serif'>H<br>H</p><p id=m style='font:50px monospace'>H<br>H</p><p id=t style='font:64px serif'>H<br>H</p>");
+    for (id, line, baseline) in [("s", 104.0, 83.0), ("m", 58.0, 46.0), ("t", 74.0, 58.0)] {
+        assert_eq!(rect(&doc, &tree, id).h, 2.0 * line, "#{id}");
+        assert_eq!(runs_of(&doc, &tree, id)[0].glyphs[0].y, baseline, "#{id}");
+    }
+}
+
+#[test]
+fn line_metrics_are_written_into_hhea_and_os2() {
+    let sfnt = crate::fonts::with_line_metrics(crate::fonts::to_sfnt(crate::fonts::BUNDLED[0].data.to_vec()).unwrap(), 0.5, 0.25).unwrap();
+    let font = skrifa::FontRef::new(&sfnt).unwrap();
+    let m = skrifa::MetadataProvider::metrics(&font, skrifa::instance::Size::unscaled(), skrifa::instance::LocationRef::default());
+    assert_eq!((m.ascent, m.descent, m.leading), (1024.0, -512.0, 0.0));
+    assert!(crate::fonts::with_line_metrics(vec![0; 12], 0.5, 0.25).is_none());
+}
+
+#[test]
+fn glyphs_sit_on_whole_device_pixels_vertically_and_quarter_pixels_horizontally() {
+    let html = "<style>body{margin:0} p{margin:0;position:absolute;top:10.3px;left:10.1px;font:20px sans-serif}</style><p id=a>Hi there</p>";
+    for scale in [1.0, 0.25] {
+        let (doc, tree) = lay_with(html, Path::new("."), Viewport { scale, ..VIEWPORT });
+        for g in runs_of(&doc, &tree, "a").iter().flat_map(|r| r.glyphs.clone()) {
+            assert_eq!((g.y * scale).fract(), 0.0, "{g:?} at {scale}");
+            assert_eq!((g.x * scale * 4.0).fract(), 0.0, "{g:?} at {scale}");
+        }
+    }
+}
+
+#[test]
+fn a_face_without_italic_or_bold_is_slanted_and_emboldened_as_skia_does() {
+    let (doc, tree) = lay("<p id=a style='font:italic 20px sans-serif'>Hi</p><p id=b style='font:20px sans-serif'>Hi</p>");
+    let skew = runs_of(&doc, &tree, "a")[0].skew;
+    assert!((skew - 14f32.to_radians().tan()).abs() < 1e-6, "{skew}");
+    assert_eq!(runs_of(&doc, &tree, "b")[0].skew, 0.0);
+    assert_eq!(crate::outline::synthesis(None, true, 36.0), (0.0, 36.0 / 32.0 / 2.0));
+    assert_eq!(crate::outline::synthesis(None, true, 9.0).1, 9.0 / 24.0 / 2.0);
+    assert_eq!(crate::outline::synthesis(None, false, 9.0).1, 0.0);
+}
+
+fn path_bounds(path: &[crate::outline::PathEl]) -> [f32; 4] {
+    use crate::outline::PathEl as E;
+    let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for el in path {
+        let pts: Vec<[f32; 2]> = match *el {
+            E::MoveTo(p) | E::LineTo(p) => vec![p],
+            E::QuadTo(a, p) => vec![a, p],
+            E::CurveTo(a, c, p) => vec![a, c, p],
+            E::Close => vec![],
+        };
+        for p in pts {
+            b = [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])];
+        }
+    }
+    b
+}
+
+#[test]
+fn smoothing_widens_a_stem_on_both_sides_and_raises_only_its_top() {
+    use crate::outline::{GlyphStyle, glyph_path};
+    let sfnt = crate::fonts::BUNDLED[0].sfnt();
+    let font = skrifa::FontRef::new(&sfnt).unwrap();
+    let l = skrifa::MetadataProvider::charmap(&font).map('l').unwrap().to_u32();
+    let plain = path_bounds(&glyph_path(&sfnt, 0, l, GlyphStyle { size: 100.0, ..Default::default() }).unwrap());
+    let d = crate::outline::smoothing_dilation(100.0);
+    assert_eq!(d, 0.3);
+    let smooth = path_bounds(&glyph_path(&sfnt, 0, l, GlyphStyle { size: 100.0, dilate: d, lift: d, ..Default::default() }).unwrap());
+    let moved = [smooth[0] - plain[0], smooth[1] - plain[1], smooth[2] - plain[2], smooth[3] - plain[3]];
+    for (got, want) in moved.into_iter().zip([-d, -2.0 * d, d, 0.0]) {
+        assert!((got - want).abs() < 1e-3, "{moved:?}");
+    }
+    let skewed = path_bounds(&glyph_path(&sfnt, 0, l, GlyphStyle { size: 100.0, skew: 0.25, ..Default::default() }).unwrap());
+    assert!((skewed[2] - plain[2] - 0.25 * -plain[1]).abs() < 1e-3, "{skewed:?} {plain:?}");
+    assert_eq!(crate::outline::smoothing_dilation(10.0), 0.057);
 }

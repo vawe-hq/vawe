@@ -43,6 +43,8 @@ pub struct Shared {
     layout: TaffyLayout,
     lines: LineShaper,
     viewport: (u32, u32),
+    /// Frame pixels per page pixel: text baselines snap to this grid, as Chrome's do at its device scale factor.
+    device_scale: f32,
     files: Arc<ImageCache>,
     styles: Option<(u64, Rc<typed::StyleMap>)>,
     trees: Vec<(String, Rc<LayoutTree>)>,
@@ -55,7 +57,12 @@ impl Shared {
     pub fn new(style: typed::StyleEngine, fonts: FontRegistry, viewport: (u32, u32), files: Arc<ImageCache>) -> SharedRef {
         let mut layout = TaffyLayout::new();
         layout.set_images(files.clone());
-        Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, files, styles: None, trees: Vec::new(), timings: Timings::default() }))
+        Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, trees: Vec::new(), timings: Timings::default() }))
+    }
+
+    pub fn set_device_scale(&mut self, scale: f32) {
+        self.device_scale = scale;
+        self.trees.clear();
     }
 
     /// The typed cascade of the document. What layout and text cannot hold, and a transform paint cannot draw, is recorded as unsupported.
@@ -84,7 +91,7 @@ impl Shared {
             return Some(t.clone());
         }
         let t = Instant::now();
-        let viewport = Viewport { width: self.viewport.0 as f32, height: self.viewport.1 as f32, scale: 1.0 };
+        let viewport = Viewport { width: self.viewport.0 as f32, height: self.viewport.1 as f32, scale: self.device_scale };
         let laid = self.layout.layout(doc, styles, &self.fonts, viewport);
         let tree = Rc::new(laid.map_err(|e| ve_dom::diag::problem(e.to_string())).ok()?);
         self.timings.layout += t.elapsed();

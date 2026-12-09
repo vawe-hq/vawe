@@ -1,226 +1,649 @@
 [
  {
-  "name": "background-size--bgimg-01-20px-20px",
-  "prop": "background-size",
+  "name": "background-position--bgimg-01-0-0",
+  "prop": "background-position",
   "kind": "bgimg",
-  "value": "20px 20px",
-  "ssim": 0.66831,
-  "status": "fail",
-  "note": ""
+  "value": "0 0",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
-  "name": "background-repeat--bgimg-05-round",
+  "name": "background-position--bgimg-02-center",
+  "prop": "background-position",
+  "kind": "bgimg",
+  "value": "center",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "background-position--bgimg-03-100-100",
+  "prop": "background-position",
+  "kind": "bgimg",
+  "value": "100% 100%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "background-position--bgimg-04-10px-20px",
+  "prop": "background-position",
+  "kind": "bgimg",
+  "value": "10px 20px",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "background-position--bgimg-05-calc-100-10px-50",
+  "prop": "background-position",
+  "kind": "bgimg",
+  "value": "calc(100% - 10px) 50%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "background-repeat--bgimg-01-no-repeat",
   "prop": "background-repeat",
   "kind": "bgimg",
-  "value": "round",
-  "ssim": 0.72333,
-  "status": "fail",
-  "note": ""
+  "value": "no-repeat",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "background-repeat--bgimg-02-repeat-x",
+  "prop": "background-repeat",
+  "kind": "bgimg",
+  "value": "repeat-x",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "background-repeat--bgimg-03-repeat-y",
+  "prop": "background-repeat",
+  "kind": "bgimg",
+  "value": "repeat-y",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
   "name": "background-repeat--bgimg-04-space",
   "prop": "background-repeat",
   "kind": "bgimg",
   "value": "space",
-  "ssim": 0.76495,
-  "status": "fail",
-  "note": ""
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
-  "name": "font--text-05-400-1-2em-archivo",
-  "prop": "font",
-  "kind": "text",
-  "value": "400 1.2em 'Archivo'",
-  "ssim": 0.82195,
-  "status": "fail",
-  "note": ""
+  "name": "background-repeat--bgimg-05-round",
+  "prop": "background-repeat",
+  "kind": "bgimg",
+  "value": "round",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
-  "name": "font-size--text-05-2rem",
-  "prop": "font-size",
-  "kind": "text",
-  "value": "2rem",
-  "ssim": 0.8332,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "background-size--bgimg-06-100-50",
+  "name": "background-size--bgimg-01-20px-20px",
   "prop": "background-size",
   "kind": "bgimg",
-  "value": "100% 50%",
-  "ssim": 0.84529,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font--text-03-500-24px-34px-archivo",
-  "prop": "font",
-  "kind": "text",
-  "value": "500 24px/34px 'Archivo'",
-  "ssim": 0.84616,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "grid-area--griditem-04-1-1-3-2",
-  "prop": "grid-area",
-  "kind": "griditem",
-  "value": "1 / 1 / 3 / 2",
-  "ssim": 0.84817,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-weight--text-04-800",
-  "prop": "font-weight",
-  "kind": "text",
-  "value": "800",
-  "ssim": 0.84952,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-weight--text-07-host-font-weight-800",
-  "prop": "font-weight",
-  "kind": "text",
-  "value": "(host) font-weight:800",
-  "ssim": 0.84952,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-weight--text-05-900",
-  "prop": "font-weight",
-  "kind": "text",
-  "value": "900",
-  "ssim": 0.84977,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "overflow--overflow-05-overflow-hidden-border-radius-30px",
-  "prop": "overflow",
-  "kind": "overflow",
-  "value": "overflow:hidden;border-radius:30px",
-  "ssim": 0.85348,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "overflow--overflow-01-hidden",
-  "prop": "overflow",
-  "kind": "overflow",
-  "value": "hidden",
-  "ssim": 0.86079,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "overflow--overflow-03-clip",
-  "prop": "overflow",
-  "kind": "overflow",
-  "value": "clip",
-  "ssim": 0.86079,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "overflow--overflow-04-auto",
-  "prop": "overflow",
-  "kind": "overflow",
-  "value": "auto",
-  "ssim": 0.86079,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "background-size--bgimg-03-50",
-  "prop": "background-size",
-  "kind": "bgimg",
-  "value": "50%",
-  "ssim": 0.8628,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "background-size--bgimg-05-contain",
-  "prop": "background-size",
-  "kind": "bgimg",
-  "value": "contain",
-  "ssim": 0.8628,
-  "status": "fail",
-  "note": ""
+  "value": "20px 20px",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
   "name": "background-size--bgimg-02-256px-256px",
   "prop": "background-size",
   "kind": "bgimg",
   "value": "256px 256px",
-  "ssim": 0.86582,
-  "status": "fail",
-  "note": ""
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
-  "name": "word-spacing--text-02-10px",
-  "prop": "word-spacing",
-  "kind": "text",
-  "value": "10px",
-  "ssim": 0.8672,
-  "status": "fail",
-  "note": ""
+  "name": "background-size--bgimg-03-50",
+  "prop": "background-size",
+  "kind": "bgimg",
+  "value": "50%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
-  "name": "margin-left--box-01-calc-var-vw-0-08",
-  "prop": "margin-left",
+  "name": "background-size--bgimg-04-cover",
+  "prop": "background-size",
+  "kind": "bgimg",
+  "value": "cover",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "background-size--bgimg-05-contain",
+  "prop": "background-size",
+  "kind": "bgimg",
+  "value": "contain",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "background-size--bgimg-06-100-50",
+  "prop": "background-size",
+  "kind": "bgimg",
+  "value": "100% 50%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "filter--box-05-brightness-1-4",
+  "prop": "filter",
   "kind": "box",
-  "value": "calc(var(--vw) * 0.08)",
-  "ssim": 0.86726,
-  "status": "fail",
-  "note": ""
+  "value": "brightness(1.4)",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
-  "name": "mask-repeat--maskbox-02-repeat",
-  "prop": "mask-repeat",
-  "kind": "maskbox",
-  "value": "repeat",
-  "ssim": 0.86827,
-  "status": "fail",
-  "note": ""
+  "name": "filter--box-06-grayscale-1",
+  "prop": "filter",
+  "kind": "box",
+  "value": "grayscale(1)",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
-  "name": "mask-repeat--maskbox-03-repeat-x",
-  "prop": "mask-repeat",
+  "name": "font-feature-settings--text-01-tnum-1",
+  "prop": "font-feature-settings",
+  "kind": "text",
+  "value": "'tnum' 1",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "font-feature-settings--text-02-liga-0",
+  "prop": "font-feature-settings",
+  "kind": "text",
+  "value": "'liga' 0",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "font-feature-settings--text-03-smcp-1",
+  "prop": "font-feature-settings",
+  "kind": "text",
+  "value": "'smcp' 1",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "font-feature-settings--text-04-normal",
+  "prop": "font-feature-settings",
+  "kind": "text",
+  "value": "normal",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "font-optical-sizing--text-01-auto",
+  "prop": "font-optical-sizing",
+  "kind": "text",
+  "value": "auto",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "font-optical-sizing--text-02-none",
+  "prop": "font-optical-sizing",
+  "kind": "text",
+  "value": "none",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "font-stretch--text-01-75",
+  "prop": "font-stretch",
+  "kind": "text",
+  "value": "75%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "font-stretch--text-02-125",
+  "prop": "font-stretch",
+  "kind": "text",
+  "value": "125%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "font-stretch--text-03-condensed",
+  "prop": "font-stretch",
+  "kind": "text",
+  "value": "condensed",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "list-style--list-01-none",
+  "prop": "list-style",
+  "kind": "list",
+  "value": "none",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "list-style--list-02-disc",
+  "prop": "list-style",
+  "kind": "list",
+  "value": "disc",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "list-style--list-03-square",
+  "prop": "list-style",
+  "kind": "list",
+  "value": "square",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "list-style--list-04-decimal",
+  "prop": "list-style",
+  "kind": "list",
+  "value": "decimal",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-image--maskbox-01-linear-gradient-to-top-000-50-transp",
+  "prop": "mask-image",
   "kind": "maskbox",
-  "value": "repeat-x",
-  "ssim": 0.86827,
-  "status": "fail",
-  "note": ""
+  "value": "linear-gradient(to top, #000 50%, transparent 72%)",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-image--maskbox-02-linear-gradient-90deg-000-45-transpa",
+  "prop": "mask-image",
+  "kind": "maskbox",
+  "value": "linear-gradient(90deg, #000 45%, transparent 55%)",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
   "name": "mask-image--maskbox-03-radial-gradient-circle-000-40-transp",
   "prop": "mask-image",
   "kind": "maskbox",
   "value": "radial-gradient(circle, #000 40%, transparent 41%)",
-  "ssim": 0.87261,
-  "status": "fail",
-  "note": ""
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
-  "name": "word-spacing--text-05-host-word-spacing-12px",
-  "prop": "word-spacing",
-  "kind": "text",
-  "value": "(host) word-spacing:12px",
-  "ssim": 0.87274,
-  "status": "fail",
-  "note": ""
+  "name": "mask-image--maskbox-04-none",
+  "prop": "mask-image",
+  "kind": "maskbox",
+  "value": "none",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-position--maskbox-01-0-0",
+  "prop": "mask-position",
+  "kind": "maskbox",
+  "value": "0 0%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-position--maskbox-02-100-0",
+  "prop": "mask-position",
+  "kind": "maskbox",
+  "value": "100% 0",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-position--maskbox-03-50-0",
+  "prop": "mask-position",
+  "kind": "maskbox",
+  "value": "50% 0",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-position--maskbox-04-20px-0",
+  "prop": "mask-position",
+  "kind": "maskbox",
+  "value": "20px 0",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
  },
  {
   "name": "mask-repeat--maskbox-01-no-repeat",
   "prop": "mask-repeat",
   "kind": "maskbox",
   "value": "no-repeat",
-  "ssim": 0.87288,
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-repeat--maskbox-02-repeat",
+  "prop": "mask-repeat",
+  "kind": "maskbox",
+  "value": "repeat",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-repeat--maskbox-03-repeat-x",
+  "prop": "mask-repeat",
+  "kind": "maskbox",
+  "value": "repeat-x",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-size--maskbox-01-100-300",
+  "prop": "mask-size",
+  "kind": "maskbox",
+  "value": "100% 300%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-size--maskbox-02-250-100",
+  "prop": "mask-size",
+  "kind": "maskbox",
+  "value": "250% 100%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-size--maskbox-03-50-100",
+  "prop": "mask-size",
+  "kind": "maskbox",
+  "value": "50% 100%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "mask-size--maskbox-04-cover",
+  "prop": "mask-size",
+  "kind": "maskbox",
+  "value": "cover",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "stroke-dasharray--svg-01-1",
+  "prop": "stroke-dasharray",
+  "kind": "svg",
+  "value": "1",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "stroke-dasharray--svg-02-0-5-0-25",
+  "prop": "stroke-dasharray",
+  "kind": "svg",
+  "value": "0.5 0.25",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "stroke-dasharray--svg-03-0-1",
+  "prop": "stroke-dasharray",
+  "kind": "svg",
+  "value": "0.1",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "stroke-dasharray--svg-04-none",
+  "prop": "stroke-dasharray",
+  "kind": "svg",
+  "value": "none",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "stroke-dashoffset--svg-01-0",
+  "prop": "stroke-dashoffset",
+  "kind": "svg",
+  "value": "0",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "stroke-dashoffset--svg-02-0-25",
+  "prop": "stroke-dashoffset",
+  "kind": "svg",
+  "value": "0.25",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "stroke-dashoffset--svg-03-1",
+  "prop": "stroke-dashoffset",
+  "kind": "svg",
+  "value": "1",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "stroke-dashoffset--svg-04-0-3",
+  "prop": "stroke-dashoffset",
+  "kind": "svg",
+  "value": "-0.3",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "text-decoration--text-01-underline",
+  "prop": "text-decoration",
+  "kind": "text",
+  "value": "underline",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "text-decoration--text-02-line-through",
+  "prop": "text-decoration",
+  "kind": "text",
+  "value": "line-through",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "text-decoration--text-03-underline-d6336c",
+  "prop": "text-decoration",
+  "kind": "text",
+  "value": "underline #d6336c",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "transform-box--svgorigin-01-view-box",
+  "prop": "transform-box",
+  "kind": "svgorigin",
+  "value": "view-box",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "transform-box--svgorigin-02-fill-box",
+  "prop": "transform-box",
+  "kind": "svgorigin",
+  "value": "fill-box",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "transform-box--svgorigin-03-transform-box-fill-box-transform-ori",
+  "prop": "transform-box",
+  "kind": "svgorigin",
+  "value": "transform-box:fill-box;transform-origin:50% 50%",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "transform-box--svgorigin-04-transform-box-fill-box-transform-ori",
+  "prop": "transform-box",
+  "kind": "svgorigin",
+  "value": "transform-box:fill-box;transform-origin:left",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "vertical-align--inline-01-calc-var-u-0-9",
+  "prop": "vertical-align",
+  "kind": "inline",
+  "value": "calc(var(--u) * -0.9)",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "vertical-align--inline-02-0-17em",
+  "prop": "vertical-align",
+  "kind": "inline",
+  "value": "-0.17em",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "vertical-align--inline-03-top",
+  "prop": "vertical-align",
+  "kind": "inline",
+  "value": "top",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "vertical-align--inline-05-middle",
+  "prop": "vertical-align",
+  "kind": "inline",
+  "value": "middle",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "vertical-align--inline-06-10px",
+  "prop": "vertical-align",
+  "kind": "inline",
+  "value": "10px",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "word-spacing--text-01-0-14em",
+  "prop": "word-spacing",
+  "kind": "text",
+  "value": "0.14em",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "word-spacing--text-02-10px",
+  "prop": "word-spacing",
+  "kind": "text",
+  "value": "10px",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "word-spacing--text-03-3px",
+  "prop": "word-spacing",
+  "kind": "text",
+  "value": "-3px",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "word-spacing--text-04-normal",
+  "prop": "word-spacing",
+  "kind": "text",
+  "value": "normal",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "word-spacing--text-05-host-word-spacing-12px",
+  "prop": "word-spacing",
+  "kind": "text",
+  "value": "(host) word-spacing:12px",
+  "ssim": 0,
+  "status": "error",
+  "note": "engine exit 3: error: the page cannot be drawn faithfully:"
+ },
+ {
+  "name": "margin-left--box-01-calc-var-vw-0-08",
+  "prop": "margin-left",
+  "kind": "box",
+  "value": "calc(var(--vw) * 0.08)",
+  "ssim": 0.86727,
   "status": "fail",
   "note": ""
  },
@@ -229,223 +652,16 @@
   "prop": "transform",
   "kind": "svgorigin",
   "value": "translate(20px, 10px)",
-  "ssim": 0.87539,
+  "ssim": 0.87537,
   "status": "fail",
   "note": ""
  },
  {
-  "name": "font-size--text-02-1-5em",
-  "prop": "font-size",
-  "kind": "text",
-  "value": "1.5em",
-  "ssim": 0.87577,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-size--text-04-150",
-  "prop": "font-size",
-  "kind": "text",
-  "value": "150%",
-  "ssim": 0.87577,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-size--text-06-calc-50-1em",
-  "prop": "font-size",
-  "kind": "text",
-  "value": "calc(50% + 1em)",
-  "ssim": 0.87577,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "grid-area--griditem-02-2-2",
-  "prop": "grid-area",
-  "kind": "griditem",
-  "value": "2 / 2",
-  "ssim": 0.8758,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-position--maskbox-04-20px-0",
-  "prop": "mask-position",
-  "kind": "maskbox",
-  "value": "20px 0",
-  "ssim": 0.87667,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-position--maskbox-03-50-0",
-  "prop": "mask-position",
-  "kind": "maskbox",
-  "value": "50% 0",
-  "ssim": 0.87667,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-position--maskbox-02-100-0",
-  "prop": "mask-position",
-  "kind": "maskbox",
-  "value": "100% 0",
-  "ssim": 0.87667,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font--text-04-italic-800-18px-archivo",
-  "prop": "font",
-  "kind": "text",
-  "value": "italic 800 18px 'Archivo'",
-  "ssim": 0.87934,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "word-spacing--text-01-0-14em",
-  "prop": "word-spacing",
-  "kind": "text",
-  "value": "0.14em",
-  "ssim": 0.87991,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "word-spacing--text-03-3px",
-  "prop": "word-spacing",
-  "kind": "text",
-  "value": "-3px",
-  "ssim": 0.881,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-decoration--text-01-underline",
-  "prop": "text-decoration",
-  "kind": "text",
-  "value": "underline",
-  "ssim": 0.88399,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-transform--text-01-uppercase",
-  "prop": "text-transform",
-  "kind": "text",
-  "value": "uppercase",
-  "ssim": 0.88535,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-transform--text-05-host-text-transform-uppercase",
-  "prop": "text-transform",
-  "kind": "text",
-  "value": "(host) text-transform:uppercase",
-  "ssim": 0.88535,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "transform-box--svgorigin-04-transform-box-fill-box-transform-ori",
-  "prop": "transform-box",
-  "kind": "svgorigin",
-  "value": "transform-box:fill-box;transform-origin:left",
-  "ssim": 0.88623,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "transform-box--svgorigin-02-fill-box",
-  "prop": "transform-box",
-  "kind": "svgorigin",
-  "value": "fill-box",
-  "ssim": 0.88658,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-family--text-02-missing-font-archivo",
+  "name": "font-family--text-04-serif",
   "prop": "font-family",
   "kind": "text",
-  "value": "'Missing Font', 'Archivo'",
-  "ssim": 0.88673,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-family--text-05-archivo",
-  "prop": "font-family",
-  "kind": "text",
-  "value": "'Archivo'",
-  "ssim": 0.88673,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "transform-box--svgorigin-03-transform-box-fill-box-transform-ori",
-  "prop": "transform-box",
-  "kind": "svgorigin",
-  "value": "transform-box:fill-box;transform-origin:50% 50%",
-  "ssim": 0.88759,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-position--maskbox-01-0-0",
-  "prop": "mask-position",
-  "kind": "maskbox",
-  "value": "0 0%",
-  "ssim": 0.88881,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-size--maskbox-03-50-100",
-  "prop": "mask-size",
-  "kind": "maskbox",
-  "value": "50% 100%",
-  "ssim": 0.88881,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-weight--text-01-100",
-  "prop": "font-weight",
-  "kind": "text",
-  "value": "100",
-  "ssim": 0.88901,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "letter-spacing--text-06-calc-var-u-0-5",
-  "prop": "letter-spacing",
-  "kind": "text",
-  "value": "calc(var(--u) * -0.5)",
-  "ssim": 0.88981,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "background-size--bgimg-04-cover",
-  "prop": "background-size",
-  "kind": "bgimg",
-  "value": "cover",
-  "ssim": 0.8904,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-size--text-07-host-font-size-28px",
-  "prop": "font-size",
-  "kind": "text",
-  "value": "(host) font-size:28px",
-  "ssim": 0.89279,
+  "value": "serif",
+  "ssim": 0.88382,
   "status": "fail",
   "note": ""
  },
@@ -454,7 +670,7 @@
   "prop": "transform",
   "kind": "svgorigin",
   "value": "scale(0.6)",
-  "ssim": 0.89287,
+  "ssim": 0.89286,
   "status": "fail",
   "note": ""
  },
@@ -463,15 +679,6 @@
   "prop": "font-size",
   "kind": "text",
   "value": "calc(var(--vh) * 10)",
-  "ssim": 0.89297,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "transform-box--svgorigin-01-view-box",
-  "prop": "transform-box",
-  "kind": "svgorigin",
-  "value": "view-box",
   "ssim": 0.893,
   "status": "fail",
   "note": ""
@@ -486,92 +693,11 @@
   "note": ""
  },
  {
-  "name": "text-decoration--text-03-underline-d6336c",
-  "prop": "text-decoration",
-  "kind": "text",
-  "value": "underline #d6336c",
-  "ssim": 0.89515,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-style--text-02-italic",
-  "prop": "font-style",
-  "kind": "text",
-  "value": "italic",
-  "ssim": 0.89761,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-style--text-03-oblique",
-  "prop": "font-style",
-  "kind": "text",
-  "value": "oblique",
-  "ssim": 0.89761,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-style--text-04-host-font-style-italic",
-  "prop": "font-style",
-  "kind": "text",
-  "value": "(host) font-style:italic",
-  "ssim": 0.89761,
-  "status": "fail",
-  "note": ""
- },
- {
   "name": "width--box-02-calc-var-vw-30",
   "prop": "width",
   "kind": "box",
   "value": "calc(var(--vw) * 30)",
   "ssim": 0.89854,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "white-space--text-04-pre-wrap",
-  "prop": "white-space",
-  "kind": "text",
-  "value": "pre-wrap",
-  "ssim": 0.90331,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-align--text-02-right",
-  "prop": "text-align",
-  "kind": "text",
-  "value": "right",
-  "ssim": 0.90404,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-transform--text-03-capitalize",
-  "prop": "text-transform",
-  "kind": "text",
-  "value": "capitalize",
-  "ssim": 0.90415,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "letter-spacing--text-04-3px",
-  "prop": "letter-spacing",
-  "kind": "text",
-  "value": "3px",
-  "ssim": 0.90428,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-decoration--text-02-line-through",
-  "prop": "text-decoration",
-  "kind": "text",
-  "value": "line-through",
-  "ssim": 0.90558,
   "status": "fail",
   "note": ""
  },
@@ -594,425 +720,11 @@
   "note": ""
  },
  {
-  "name": "letter-spacing--text-02-0-06em",
-  "prop": "letter-spacing",
-  "kind": "text",
-  "value": "-0.06em",
-  "ssim": 0.90771,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-align--text-01-center",
-  "prop": "text-align",
-  "kind": "text",
-  "value": "center",
-  "ssim": 0.90836,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-align--text-05-host-text-align-center",
-  "prop": "text-align",
-  "kind": "text",
-  "value": "(host) text-align:center",
-  "ssim": 0.90836,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-image--maskbox-01-linear-gradient-to-top-000-50-transp",
-  "prop": "mask-image",
-  "kind": "maskbox",
+  "name": "background-image--box-02-linear-gradient-to-top-000-50-transp",
+  "prop": "background-image",
+  "kind": "box",
   "value": "linear-gradient(to top, #000 50%, transparent 72%)",
-  "ssim": 0.91117,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "background-repeat--bgimg-02-repeat-x",
-  "prop": "background-repeat",
-  "kind": "bgimg",
-  "value": "repeat-x",
-  "ssim": 0.91138,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "letter-spacing--text-03-0-1em",
-  "prop": "letter-spacing",
-  "kind": "text",
-  "value": "0.1em",
-  "ssim": 0.91138,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "grid-area--griditem-05-2-1-span-1-span-2",
-  "prop": "grid-area",
-  "kind": "griditem",
-  "value": "2 / 1 / span 1 / span 2",
-  "ssim": 0.91194,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "line-height--text-04-30px",
-  "prop": "line-height",
-  "kind": "text",
-  "value": "30px",
-  "ssim": 0.91236,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "line-height--text-05-150",
-  "prop": "line-height",
-  "kind": "text",
-  "value": "150%",
-  "ssim": 0.91236,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "line-height--text-07-host-line-height-1-8",
-  "prop": "line-height",
-  "kind": "text",
-  "value": "(host) line-height:1.8",
-  "ssim": 0.91236,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-family--text-01-archivo-sans-serif",
-  "prop": "font-family",
-  "kind": "text",
-  "value": "'Archivo', sans-serif",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-feature-settings--text-01-tnum-1",
-  "prop": "font-feature-settings",
-  "kind": "text",
-  "value": "'tnum' 1",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-feature-settings--text-02-liga-0",
-  "prop": "font-feature-settings",
-  "kind": "text",
-  "value": "'liga' 0",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-feature-settings--text-03-smcp-1",
-  "prop": "font-feature-settings",
-  "kind": "text",
-  "value": "'smcp' 1",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-feature-settings--text-04-normal",
-  "prop": "font-feature-settings",
-  "kind": "text",
-  "value": "normal",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-optical-sizing--text-01-auto",
-  "prop": "font-optical-sizing",
-  "kind": "text",
-  "value": "auto",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-optical-sizing--text-02-none",
-  "prop": "font-optical-sizing",
-  "kind": "text",
-  "value": "none",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-stretch--text-01-75",
-  "prop": "font-stretch",
-  "kind": "text",
-  "value": "75%",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-stretch--text-02-125",
-  "prop": "font-stretch",
-  "kind": "text",
-  "value": "125%",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-stretch--text-03-condensed",
-  "prop": "font-stretch",
-  "kind": "text",
-  "value": "condensed",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-style--text-01-normal",
-  "prop": "font-style",
-  "kind": "text",
-  "value": "normal",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-variant-numeric--text-01-tabular-nums",
-  "prop": "font-variant-numeric",
-  "kind": "text",
-  "value": "tabular-nums",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-variant-numeric--text-02-normal",
-  "prop": "font-variant-numeric",
-  "kind": "text",
-  "value": "normal",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-variant-numeric--text-03-oldstyle-nums",
-  "prop": "font-variant-numeric",
-  "kind": "text",
-  "value": "oldstyle-nums",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-variant-numeric--text-04-host-font-variant-numeric-tabular-nu",
-  "prop": "font-variant-numeric",
-  "kind": "text",
-  "value": "(host) font-variant-numeric:tabular-nums",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-weight--text-02-400",
-  "prop": "font-weight",
-  "kind": "text",
-  "value": "400",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "letter-spacing--text-05-normal",
-  "prop": "letter-spacing",
-  "kind": "text",
-  "value": "normal",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-align--text-03-left",
-  "prop": "text-align",
-  "kind": "text",
-  "value": "left",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-transform--text-04-none",
-  "prop": "text-transform",
-  "kind": "text",
-  "value": "none",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "white-space--text-03-normal",
-  "prop": "white-space",
-  "kind": "text",
-  "value": "normal",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "word-spacing--text-04-normal",
-  "prop": "word-spacing",
-  "kind": "text",
-  "value": "normal",
-  "ssim": 0.91289,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "letter-spacing--text-07-host-letter-spacing-0-08em",
-  "prop": "letter-spacing",
-  "kind": "text",
-  "value": "(host) letter-spacing:0.08em",
-  "ssim": 0.91299,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "line-height--text-01-1-1",
-  "prop": "line-height",
-  "kind": "text",
-  "value": "1.1",
-  "ssim": 0.91319,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-transform--text-02-lowercase",
-  "prop": "text-transform",
-  "kind": "text",
-  "value": "lowercase",
-  "ssim": 0.91426,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "color--text-05-hsl-150-60-30",
-  "prop": "color",
-  "kind": "text",
-  "value": "hsl(150 60% 30%)",
-  "ssim": 0.9146,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "line-height--text-03-1",
-  "prop": "line-height",
-  "kind": "text",
-  "value": "1",
-  "ssim": 0.91471,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "white-space--text-02-pre",
-  "prop": "white-space",
-  "kind": "text",
-  "value": "pre",
-  "ssim": 0.91525,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-weight--text-03-700",
-  "prop": "font-weight",
-  "kind": "text",
-  "value": "700",
-  "ssim": 0.9159,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-weight--text-06-bold",
-  "prop": "font-weight",
-  "kind": "text",
-  "value": "bold",
-  "ssim": 0.9159,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-image--maskbox-02-linear-gradient-90deg-000-45-transpa",
-  "prop": "mask-image",
-  "kind": "maskbox",
-  "value": "linear-gradient(90deg, #000 45%, transparent 55%)",
-  "ssim": 0.91618,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-size--maskbox-01-100-300",
-  "prop": "mask-size",
-  "kind": "maskbox",
-  "value": "100% 300%",
-  "ssim": 0.91618,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "mask-size--maskbox-04-cover",
-  "prop": "mask-size",
-  "kind": "maskbox",
-  "value": "cover",
-  "ssim": 0.91618,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "letter-spacing--text-01-0-02em",
-  "prop": "letter-spacing",
-  "kind": "text",
-  "value": "-0.02em",
-  "ssim": 0.91629,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "color--text-04-rgba-0-0-0-0-5",
-  "prop": "color",
-  "kind": "text",
-  "value": "rgba(0, 0, 0, 0.5)",
-  "ssim": 0.9163,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "color--text-02-rgb-43-108-176",
-  "prop": "color",
-  "kind": "text",
-  "value": "rgb(43 108 176)",
-  "ssim": 0.91742,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "color--text-06-host-color-2b6cb0",
-  "prop": "color",
-  "kind": "text",
-  "value": "(host) color:#2b6cb0",
-  "ssim": 0.91742,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font--text-01-700-20px-1-archivo-sans-serif",
-  "prop": "font",
-  "kind": "text",
-  "value": "700 20px/1 'Archivo', sans-serif",
-  "ssim": 0.91819,
+  "ssim": 0.91705,
   "status": "fail",
   "note": ""
  },
@@ -1021,52 +733,7 @@
   "prop": "padding-top",
   "kind": "box",
   "value": "calc(var(--vh) * 0.06)",
-  "ssim": 0.9184,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "grid-area--griditem-01-1-1",
-  "prop": "grid-area",
-  "kind": "griditem",
-  "value": "1 / 1",
-  "ssim": 0.92049,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "white-space--text-01-nowrap",
-  "prop": "white-space",
-  "kind": "text",
-  "value": "nowrap",
-  "ssim": 0.92346,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "white-space--text-05-host-white-space-nowrap",
-  "prop": "white-space",
-  "kind": "text",
-  "value": "(host) white-space:nowrap",
-  "ssim": 0.92346,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-family--text-03-monospace",
-  "prop": "font-family",
-  "kind": "text",
-  "value": "monospace",
-  "ssim": 0.92419,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-family--text-06-host-font-family-monospace",
-  "prop": "font-family",
-  "kind": "text",
-  "value": "(host) font-family:monospace",
-  "ssim": 0.92419,
+  "ssim": 0.91831,
   "status": "fail",
   "note": ""
  },
@@ -1075,7 +742,7 @@
   "prop": "left",
   "kind": "abs",
   "value": "calc(var(--vw) * 0.08)",
-  "ssim": 0.92679,
+  "ssim": 0.9268,
   "status": "fail",
   "note": ""
  },
@@ -1084,7 +751,7 @@
   "prop": "opacity",
   "kind": "svg",
   "value": "0",
-  "ssim": 0.92734,
+  "ssim": 0.92733,
   "status": "fail",
   "note": ""
  },
@@ -1093,7 +760,7 @@
   "prop": "transform",
   "kind": "svgorigin",
   "value": "rotate(-90deg)",
-  "ssim": 0.92734,
+  "ssim": 0.92733,
   "status": "fail",
   "note": ""
  },
@@ -1102,34 +769,7 @@
   "prop": "transform",
   "kind": "svgorigin",
   "value": "scaleX(0)",
-  "ssim": 0.92734,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "text-align--text-04-justify",
-  "prop": "text-align",
-  "kind": "text",
-  "value": "justify",
-  "ssim": 0.93204,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border--padbox-03-6px-dashed-2b6cb0",
-  "prop": "border",
-  "kind": "padbox",
-  "value": "6px dashed #2b6cb0",
-  "ssim": 0.93206,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "inset--abs-06-calc-50-30px-auto-auto-calc-50-40px",
-  "prop": "inset",
-  "kind": "abs",
-  "value": "calc(50% - 30px) auto auto calc(50% - 40px)",
-  "ssim": 0.93605,
+  "ssim": 0.92733,
   "status": "fail",
   "note": ""
  },
@@ -1138,16 +778,7 @@
   "prop": "column-gap",
   "kind": "flex",
   "value": "calc(var(--vh) * 4)",
-  "ssim": 0.93627,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-color--padbox-01-2b6cb0",
-  "prop": "border-color",
-  "kind": "padbox",
-  "value": "#2b6cb0",
-  "ssim": 0.93682,
+  "ssim": 0.93631,
   "status": "fail",
   "note": ""
  },
@@ -1161,123 +792,6 @@
   "note": ""
  },
  {
-  "name": "max-height--box-03-calc-100-100px",
-  "prop": "max-height",
-  "kind": "box",
-  "value": "calc(100% - 100px)",
-  "ssim": 0.93737,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "color--text-01-d6336c",
-  "prop": "color",
-  "kind": "text",
-  "value": "#d6336c",
-  "ssim": 0.93821,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "color--text-03-var-c",
-  "prop": "color",
-  "kind": "text",
-  "value": "var(--c)",
-  "ssim": 0.93821,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "flex-basis--flexitem-03-calc-100-140px",
-  "prop": "flex-basis",
-  "kind": "flexitem",
-  "value": "calc(100% - 140px)",
-  "ssim": 0.93856,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "line-height--text-06-calc-var-u-14",
-  "prop": "line-height",
-  "kind": "text",
-  "value": "calc(var(--u) * 14)",
-  "ssim": 0.93961,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-bottom--padbox-02-8px-solid-2b6cb0",
-  "prop": "border-bottom",
-  "kind": "padbox",
-  "value": "8px solid #2b6cb0",
-  "ssim": 0.94146,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "line-height--text-02-0-85",
-  "prop": "line-height",
-  "kind": "text",
-  "value": "0.85",
-  "ssim": 0.94173,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "vertical-align--inline-06-10px",
-  "prop": "vertical-align",
-  "kind": "inline",
-  "value": "10px",
-  "ssim": 0.94221,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-top--padbox-02-8px-solid-2b6cb0",
-  "prop": "border-top",
-  "kind": "padbox",
-  "value": "8px solid #2b6cb0",
-  "ssim": 0.94332,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "height--box-03-calc-100-40px",
-  "prop": "height",
-  "kind": "box",
-  "value": "calc(100% - 40px)",
-  "ssim": 0.94462,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-right--padbox-03-8px-solid-2b6cb0",
-  "prop": "border-right",
-  "kind": "padbox",
-  "value": "8px solid #2b6cb0",
-  "ssim": 0.94625,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "bottom--abs-02-calc-100-100px",
-  "prop": "bottom",
-  "kind": "abs",
-  "value": "calc(100% - 100px)",
-  "ssim": 0.9465,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-top-width--padbox-02-12px",
-  "prop": "border-top-width",
-  "kind": "padbox",
-  "value": "12px",
-  "ssim": 0.94669,
-  "status": "fail",
-  "note": ""
- },
- {
   "name": "position--abs-04-fixed",
   "prop": "position",
   "kind": "abs",
@@ -1287,218 +801,11 @@
   "note": ""
  },
  {
-  "name": "top--abs-02-calc-100-40px",
-  "prop": "top",
-  "kind": "abs",
-  "value": "calc(100% - 40px)",
-  "ssim": 0.94749,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-color--padbox-05-2b6cb0-d6336c-2f9e44-f59f00",
-  "prop": "border-color",
-  "kind": "padbox",
-  "value": "#2b6cb0 #d6336c #2f9e44 #f59f00",
-  "ssim": 0.94772,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-top-width--padbox-03-1em",
-  "prop": "border-top-width",
-  "kind": "padbox",
-  "value": "1em",
-  "ssim": 0.9478,
-  "status": "fail",
-  "note": ""
- },
- {
   "name": "gap--grid-03-calc-var-vw-3",
   "prop": "gap",
   "kind": "grid",
   "value": "calc(var(--vw) * 3)",
-  "ssim": 0.95055,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-top-width--padbox-04-calc-var-u-2",
-  "prop": "border-top-width",
-  "kind": "padbox",
-  "value": "calc(var(--u) * 2)",
-  "ssim": 0.95166,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "background-image--box-04-check",
-  "prop": "background-image",
-  "kind": "box",
-  "value": "$CHECK",
-  "ssim": 0.95174,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "box-sizing--padbox-02-content-box",
-  "prop": "box-sizing",
-  "kind": "padbox",
-  "value": "content-box",
-  "ssim": 0.95191,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "right--abs-02-calc-100-140px",
-  "prop": "right",
-  "kind": "abs",
-  "value": "calc(100% - 140px)",
-  "ssim": 0.95214,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "background-repeat--bgimg-03-repeat-y",
-  "prop": "background-repeat",
-  "kind": "bgimg",
-  "value": "repeat-y",
-  "ssim": 0.95439,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-right--padbox-01-calc-var-u-0-12-solid-444",
-  "prop": "border-right",
-  "kind": "padbox",
-  "value": "calc(var(--u) * 0.12) solid #444",
-  "ssim": 0.95449,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-top--padbox-01-calc-var-u-0-12-solid-444",
-  "prop": "border-top",
-  "kind": "padbox",
-  "value": "calc(var(--u) * 0.12) solid #444",
-  "ssim": 0.95476,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-bottom--padbox-03-calc-var-u-0-12-solid-444",
-  "prop": "border-bottom",
-  "kind": "padbox",
-  "value": "calc(var(--u) * 0.12) solid #444",
-  "ssim": 0.95489,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "vertical-align--inline-05-middle",
-  "prop": "vertical-align",
-  "kind": "inline",
-  "value": "middle",
-  "ssim": 0.95515,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "stroke-dasharray--svg-03-0-1",
-  "prop": "stroke-dasharray",
-  "kind": "svg",
-  "value": "0.1",
-  "ssim": 0.95571,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-radius--box-01-50",
-  "prop": "border-radius",
-  "kind": "box",
-  "value": "50%",
-  "ssim": 0.95755,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-right--padbox-02-1px-solid-444",
-  "prop": "border-right",
-  "kind": "padbox",
-  "value": "1px solid #444",
-  "ssim": 0.95765,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-color--padbox-04-rgba-0-0-0-0-3",
-  "prop": "border-color",
-  "kind": "padbox",
-  "value": "rgba(0,0,0,0.3)",
-  "ssim": 0.95853,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "vertical-align--inline-02-0-17em",
-  "prop": "vertical-align",
-  "kind": "inline",
-  "value": "-0.17em",
-  "ssim": 0.95894,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "vertical-align--inline-03-top",
-  "prop": "vertical-align",
-  "kind": "inline",
-  "value": "top",
-  "ssim": 0.95894,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font--text-02-400-calc-var-u-6-archivo-sans-serif",
-  "prop": "font",
-  "kind": "text",
-  "value": "400 calc(var(--u) * 6) 'Archivo', sans-serif",
-  "ssim": 0.95954,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-radius--box-07-host-border-radius-40px-inherit",
-  "prop": "border-radius",
-  "kind": "box",
-  "value": "(host) border-radius:40px inherit",
-  "ssim": 0.95954,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-color--padbox-02-2b6cb0-d6336c",
-  "prop": "border-color",
-  "kind": "padbox",
-  "value": "#2b6cb0 #d6336c",
-  "ssim": 0.95958,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-family--text-04-serif",
-  "prop": "font-family",
-  "kind": "text",
-  "value": "serif",
-  "ssim": 0.95971,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "list-style--list-04-decimal",
-  "prop": "list-style",
-  "kind": "list",
-  "value": "decimal",
-  "ssim": 0.95989,
+  "ssim": 0.95058,
   "status": "fail",
   "note": ""
  },
@@ -1507,61 +814,7 @@
   "prop": "row-gap",
   "kind": "flex",
   "value": "calc(var(--vh) * 4)",
-  "ssim": 0.96023,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "height--box-04-calc-50-1em",
-  "prop": "height",
-  "kind": "box",
-  "value": "calc(50% + 1em)",
   "ssim": 0.96027,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "stroke-dashoffset--svg-04-0-3",
-  "prop": "stroke-dashoffset",
-  "kind": "svg",
-  "value": "-0.3",
-  "ssim": 0.96057,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "stroke-dashoffset--svg-01-0",
-  "prop": "stroke-dashoffset",
-  "kind": "svg",
-  "value": "0",
-  "ssim": 0.96179,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "stroke-dashoffset--svg-03-1",
-  "prop": "stroke-dashoffset",
-  "kind": "svg",
-  "value": "1",
-  "ssim": 0.96179,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-right--padbox-04-none",
-  "prop": "border-right",
-  "kind": "padbox",
-  "value": "none",
-  "ssim": 0.96189,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "gap--flex-06-calc-50-30px",
-  "prop": "gap",
-  "kind": "flex",
-  "value": "calc(50% - 30px)",
-  "ssim": 0.96249,
   "status": "fail",
   "note": ""
  },
@@ -1570,7 +823,7 @@
   "prop": "bottom",
   "kind": "abs",
   "value": "calc(var(--vh) * 8)",
-  "ssim": 0.9627,
+  "ssim": 0.96273,
   "status": "fail",
   "note": ""
  },
@@ -1584,164 +837,11 @@
   "note": ""
  },
  {
-  "name": "stroke-dashoffset--svg-02-0-25",
-  "prop": "stroke-dashoffset",
-  "kind": "svg",
-  "value": "0.25",
-  "ssim": 0.96366,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "font-size--text-01-12px",
-  "prop": "font-size",
-  "kind": "text",
-  "value": "12px",
-  "ssim": 0.96368,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "box-sizing--padbox-01-border-box",
-  "prop": "box-sizing",
-  "kind": "padbox",
-  "value": "border-box",
-  "ssim": 0.96426,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border--padbox-02-2px-solid-b8c2c4",
-  "prop": "border",
-  "kind": "padbox",
-  "value": "2px solid #b8c2c4",
-  "ssim": 0.96444,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border--padbox-07-3px-dotted-222",
-  "prop": "border",
-  "kind": "padbox",
-  "value": "3px dotted #222",
-  "ssim": 0.96511,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-bottom--padbox-01-1px-solid-rgba-20-25-27-0-07",
-  "prop": "border-bottom",
-  "kind": "padbox",
-  "value": "1px solid rgba(20, 25, 27, 0.07)",
-  "ssim": 0.9659,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-top--padbox-03-none",
-  "prop": "border-top",
-  "kind": "padbox",
-  "value": "none",
-  "ssim": 0.96623,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-top-width--padbox-01-0",
-  "prop": "border-top-width",
-  "kind": "padbox",
-  "value": "0",
-  "ssim": 0.96623,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border-bottom--padbox-04-none",
-  "prop": "border-bottom",
-  "kind": "padbox",
-  "value": "none",
-  "ssim": 0.96723,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "left--abs-02-calc-100-40px",
-  "prop": "left",
-  "kind": "abs",
-  "value": "calc(100% - 40px)",
-  "ssim": 0.96818,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "filter--box-06-grayscale-1",
-  "prop": "filter",
+  "name": "border-radius--box-01-50",
+  "prop": "border-radius",
   "kind": "box",
-  "value": "grayscale(1)",
-  "ssim": 0.969,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "vertical-align--inline-01-calc-var-u-0-9",
-  "prop": "vertical-align",
-  "kind": "inline",
-  "value": "calc(var(--u) * -0.9)",
-  "ssim": 0.9696,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "list-style--list-03-square",
-  "prop": "list-style",
-  "kind": "list",
-  "value": "square",
-  "ssim": 0.96976,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "list-style--list-02-disc",
-  "prop": "list-style",
-  "kind": "list",
-  "value": "disc",
-  "ssim": 0.97004,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "top--abs-04-calc-50-1em",
-  "prop": "top",
-  "kind": "abs",
-  "value": "calc(50% + 1em)",
-  "ssim": 0.97062,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "bottom--abs-04-calc-50-1em",
-  "prop": "bottom",
-  "kind": "abs",
-  "value": "calc(50% + 1em)",
-  "ssim": 0.97074,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "border--padbox-01-calc-var-u-0-35-solid-444",
-  "prop": "border",
-  "kind": "padbox",
-  "value": "calc(var(--u) * 0.35) solid #444",
-  "ssim": 0.97202,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "width--box-03-calc-100-40px",
-  "prop": "width",
-  "kind": "box",
-  "value": "calc(100% - 40px)",
-  "ssim": 0.97314,
+  "value": "50%",
+  "ssim": 0.97215,
   "status": "fail",
   "note": ""
  },
@@ -1755,11 +855,11 @@
   "note": ""
  },
  {
-  "name": "overflow--overflow-02-visible",
-  "prop": "overflow",
-  "kind": "overflow",
-  "value": "visible",
-  "ssim": 0.9742,
+  "name": "border--padbox-03-6px-dashed-2b6cb0",
+  "prop": "border",
+  "kind": "padbox",
+  "value": "6px dashed #2b6cb0",
+  "ssim": 0.97511,
   "status": "fail",
   "note": ""
  },
@@ -1809,29 +909,11 @@
   "note": ""
  },
  {
-  "name": "list-style--list-01-none",
-  "prop": "list-style",
-  "kind": "list",
-  "value": "none",
-  "ssim": 0.97757,
-  "status": "fail",
-  "note": ""
- },
- {
   "name": "content--pseudo-02-ag",
   "prop": "content",
   "kind": "pseudo",
   "value": "'Ag'",
-  "ssim": 0.97787,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "filter--box-05-brightness-1-4",
-  "prop": "filter",
-  "kind": "box",
-  "value": "brightness(1.4)",
-  "ssim": 0.97846,
+  "ssim": 0.97752,
   "status": "fail",
   "note": ""
  },
@@ -1840,26 +922,8 @@
   "prop": "content",
   "kind": "pseudo",
   "value": "attr(data-x)",
-  "ssim": 0.9797,
+  "ssim": 0.97976,
   "status": "fail",
-  "note": ""
- },
- {
-  "name": "stroke-dasharray--svg-02-0-5-0-25",
-  "prop": "stroke-dasharray",
-  "kind": "svg",
-  "value": "0.5 0.25",
-  "ssim": 0.97995,
-  "status": "fail",
-  "note": ""
- },
- {
-  "name": "background-position--bgimg-01-0-0",
-  "prop": "background-position",
-  "kind": "bgimg",
-  "value": "0 0",
-  "ssim": 0.98002,
-  "status": "pass",
   "note": ""
  },
  {
@@ -1867,35 +931,8 @@
   "prop": "opacity",
   "kind": "svg",
   "value": "0.5",
-  "ssim": 0.98009,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "left--abs-04-calc-50-1em",
-  "prop": "left",
-  "kind": "abs",
-  "value": "calc(50% + 1em)",
-  "ssim": 0.98065,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "background-position--bgimg-03-100-100",
-  "prop": "background-position",
-  "kind": "bgimg",
-  "value": "100% 100%",
-  "ssim": 0.98067,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "right--abs-04-calc-50-1em",
-  "prop": "right",
-  "kind": "abs",
-  "value": "calc(50% + 1em)",
-  "ssim": 0.98079,
-  "status": "pass",
+  "ssim": 0.97997,
+  "status": "fail",
   "note": ""
  },
  {
@@ -1908,38 +945,11 @@
   "note": ""
  },
  {
-  "name": "background-position--bgimg-02-center",
-  "prop": "background-position",
-  "kind": "bgimg",
-  "value": "center",
-  "ssim": 0.98155,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "background-position--bgimg-05-calc-100-10px-50",
-  "prop": "background-position",
-  "kind": "bgimg",
-  "value": "calc(100% - 10px) 50%",
-  "ssim": 0.98155,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "background-position--bgimg-04-10px-20px",
-  "prop": "background-position",
-  "kind": "bgimg",
-  "value": "10px 20px",
-  "ssim": 0.98155,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "max-width--box-03-calc-100-180px",
-  "prop": "max-width",
-  "kind": "box",
-  "value": "calc(100% - 180px)",
-  "ssim": 0.98219,
+  "name": "border--padbox-01-calc-var-u-0-35-solid-444",
+  "prop": "border",
+  "kind": "padbox",
+  "value": "calc(var(--u) * 0.35) solid #444",
+  "ssim": 0.98334,
   "status": "pass",
   "note": ""
  },
@@ -1953,6 +963,15 @@
   "note": ""
  },
  {
+  "name": "border--padbox-07-3px-dotted-222",
+  "prop": "border",
+  "kind": "padbox",
+  "value": "3px dotted #222",
+  "ssim": 0.98381,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "content--pseudo-01-v",
   "prop": "content",
   "kind": "pseudo",
@@ -1962,20 +981,11 @@
   "note": ""
  },
  {
-  "name": "background-repeat--bgimg-01-no-repeat",
-  "prop": "background-repeat",
-  "kind": "bgimg",
-  "value": "no-repeat",
-  "ssim": 0.98597,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "width--box-04-calc-50-1em",
-  "prop": "width",
-  "kind": "box",
-  "value": "calc(50% + 1em)",
-  "ssim": 0.9869,
+  "name": "border-top--padbox-01-calc-var-u-0-12-solid-444",
+  "prop": "border-top",
+  "kind": "padbox",
+  "value": "calc(var(--u) * 0.12) solid #444",
+  "ssim": 0.98477,
   "status": "pass",
   "note": ""
  },
@@ -1989,11 +999,11 @@
   "note": ""
  },
  {
-  "name": "border-radius--box-04-30px-0-30px-0",
-  "prop": "border-radius",
-  "kind": "box",
-  "value": "30px 0 30px 0",
-  "ssim": 0.98907,
+  "name": "border-top-width--padbox-04-calc-var-u-2",
+  "prop": "border-top-width",
+  "kind": "padbox",
+  "value": "calc(var(--u) * 2)",
+  "ssim": 0.98763,
   "status": "pass",
   "note": ""
  },
@@ -2002,15 +1012,15 @@
   "prop": "box-shadow",
   "kind": "box",
   "value": "0 0 0 calc(var(--u) * 2) #2b6cb0, 0 0 20px #d6336c",
-  "ssim": 0.98974,
+  "ssim": 0.9898,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "border-top-left-radius--box-02-50",
-  "prop": "border-top-left-radius",
-  "kind": "box",
-  "value": "50%",
+  "name": "border-bottom--padbox-03-calc-var-u-0-12-solid-444",
+  "prop": "border-bottom",
+  "kind": "padbox",
+  "value": "calc(var(--u) * 0.12) solid #444",
   "ssim": 0.98997,
   "status": "pass",
   "note": ""
@@ -2020,16 +1030,7 @@
   "prop": "border-radius",
   "kind": "box",
   "value": "10px / 30px",
-  "ssim": 0.99009,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "border-top-left-radius--box-01-40px",
-  "prop": "border-top-left-radius",
-  "kind": "box",
-  "value": "40px",
-  "ssim": 0.99186,
+  "ssim": 0.99277,
   "status": "pass",
   "note": ""
  },
@@ -2038,16 +1039,16 @@
   "prop": "filter",
   "kind": "box",
   "value": "drop-shadow(0 6px 6px rgba(0,0,0,0.4))",
-  "ssim": 0.99295,
+  "ssim": 0.99284,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "vertical-align--inline-04-baseline",
-  "prop": "vertical-align",
-  "kind": "inline",
-  "value": "baseline",
-  "ssim": 0.99321,
+  "name": "border-top-left-radius--box-02-50",
+  "prop": "border-top-left-radius",
+  "kind": "box",
+  "value": "50%",
+  "ssim": 0.99315,
   "status": "pass",
   "note": ""
  },
@@ -2056,16 +1057,43 @@
   "prop": "filter",
   "kind": "box",
   "value": "drop-shadow(0 6px 6px rgba(0,0,0,0.4)) blur(1px)",
-  "ssim": 0.99407,
+  "ssim": 0.99357,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "min-width--boxsmall-03-calc-100-40px",
-  "prop": "min-width",
-  "kind": "boxsmall",
-  "value": "calc(100% + 40px)",
-  "ssim": 0.99423,
+  "name": "overflow--overflow-05-overflow-hidden-border-radius-30px",
+  "prop": "overflow",
+  "kind": "overflow",
+  "value": "overflow:hidden;border-radius:30px",
+  "ssim": 0.99385,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "overflow--overflow-01-hidden",
+  "prop": "overflow",
+  "kind": "overflow",
+  "value": "hidden",
+  "ssim": 0.99393,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "overflow--overflow-03-clip",
+  "prop": "overflow",
+  "kind": "overflow",
+  "value": "clip",
+  "ssim": 0.99393,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "overflow--overflow-04-auto",
+  "prop": "overflow",
+  "kind": "overflow",
+  "value": "auto",
+  "ssim": 0.99393,
   "status": "pass",
   "note": ""
  },
@@ -2088,11 +1116,11 @@
   "note": ""
  },
  {
-  "name": "border-radius--box-02-12px",
-  "prop": "border-radius",
-  "kind": "box",
-  "value": "12px",
-  "ssim": 0.99455,
+  "name": "border-right--padbox-01-calc-var-u-0-12-solid-444",
+  "prop": "border-right",
+  "kind": "padbox",
+  "value": "calc(var(--u) * 0.12) solid #444",
+  "ssim": 0.99449,
   "status": "pass",
   "note": ""
  },
@@ -2101,133 +1129,7 @@
   "prop": "margin",
   "kind": "box",
   "value": "calc(var(--u) * 3.2) 0 0 0",
-  "ssim": 0.99522,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "align-content--grid-04-space-evenly",
-  "prop": "align-content",
-  "kind": "grid",
-  "value": "space-evenly",
-  "ssim": 0.99563,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "inset--abs-04-calc-var-u-0-35",
-  "prop": "inset",
-  "kind": "abs",
-  "value": "calc(var(--u) * -0.35)",
-  "ssim": 0.99577,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "border-top-left-radius--box-03-calc-var-u-14",
-  "prop": "border-top-left-radius",
-  "kind": "box",
-  "value": "calc(var(--u) * 14)",
-  "ssim": 0.99582,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "padding--box-03-calc-var-u-3",
-  "prop": "padding",
-  "kind": "box",
-  "value": "calc(var(--u) * 3)",
-  "ssim": 0.99617,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "mix-blend-mode--blend-01-overlay",
-  "prop": "mix-blend-mode",
-  "kind": "blend",
-  "value": "overlay",
-  "ssim": 0.99628,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "border--padbox-04-1px-solid-rgba-20-25-27-0-08",
-  "prop": "border",
-  "kind": "padbox",
-  "value": "1px solid rgba(20, 25, 27, 0.08)",
-  "ssim": 0.99674,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "padding-bottom--box-02-0-08em",
-  "prop": "padding-bottom",
-  "kind": "box",
-  "value": "0.08em",
-  "ssim": 0.99697,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "mix-blend-mode--blend-04-difference",
-  "prop": "mix-blend-mode",
-  "kind": "blend",
-  "value": "difference",
-  "ssim": 0.99717,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "box-shadow--box-02-0-10px-20px-rgba-0-0-0-0-35",
-  "prop": "box-shadow",
-  "kind": "box",
-  "value": "0 10px 20px rgba(0,0,0,0.35)",
-  "ssim": 0.99725,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "isolation--isolation-02-auto",
-  "prop": "isolation",
-  "kind": "isolation",
-  "value": "auto",
-  "ssim": 0.99739,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "bottom--abs-01-13",
-  "prop": "bottom",
-  "kind": "abs",
-  "value": "13%",
-  "ssim": 0.99742,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "mix-blend-mode--blend-03-screen",
-  "prop": "mix-blend-mode",
-  "kind": "blend",
-  "value": "screen",
-  "ssim": 0.9975,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "grid-template-columns--grid-06-auto-auto-auto",
-  "prop": "grid-template-columns",
-  "kind": "grid",
-  "value": "auto auto auto",
-  "ssim": 0.99753,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "mix-blend-mode--blend-02-multiply",
-  "prop": "mix-blend-mode",
-  "kind": "blend",
-  "value": "multiply",
-  "ssim": 0.99754,
+  "ssim": 0.99503,
   "status": "pass",
   "note": ""
  },
@@ -2236,7 +1138,106 @@
   "prop": "border-top-left-radius",
   "kind": "box",
   "value": "30px 10px",
-  "ssim": 0.99758,
+  "ssim": 0.99554,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "inset--abs-04-calc-var-u-0-35",
+  "prop": "inset",
+  "kind": "abs",
+  "value": "calc(var(--u) * -0.35)",
+  "ssim": 0.99571,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-size--text-01-12px",
+  "prop": "font-size",
+  "kind": "text",
+  "value": "12px",
+  "ssim": 0.99577,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "align-content--grid-04-space-evenly",
+  "prop": "align-content",
+  "kind": "grid",
+  "value": "space-evenly",
+  "ssim": 0.99591,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-top-left-radius--box-01-40px",
+  "prop": "border-top-left-radius",
+  "kind": "box",
+  "value": "40px",
+  "ssim": 0.99624,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "padding--box-03-calc-var-u-3",
+  "prop": "padding",
+  "kind": "box",
+  "value": "calc(var(--u) * 3)",
+  "ssim": 0.99639,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "mix-blend-mode--blend-01-overlay",
+  "prop": "mix-blend-mode",
+  "kind": "blend",
+  "value": "overlay",
+  "ssim": 0.99673,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-family--text-03-monospace",
+  "prop": "font-family",
+  "kind": "text",
+  "value": "monospace",
+  "ssim": 0.99702,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-family--text-06-host-font-family-monospace",
+  "prop": "font-family",
+  "kind": "text",
+  "value": "(host) font-family:monospace",
+  "ssim": 0.99702,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "box-shadow--box-02-0-10px-20px-rgba-0-0-0-0-35",
+  "prop": "box-shadow",
+  "kind": "box",
+  "value": "0 10px 20px rgba(0,0,0,0.35)",
+  "ssim": 0.99703,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "padding-bottom--box-02-0-08em",
+  "prop": "padding-bottom",
+  "kind": "box",
+  "value": "0.08em",
+  "ssim": 0.99715,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "mix-blend-mode--blend-04-difference",
+  "prop": "mix-blend-mode",
+  "kind": "blend",
+  "value": "difference",
+  "ssim": 0.9974,
   "status": "pass",
   "note": ""
  },
@@ -2245,7 +1246,25 @@
   "prop": "box-shadow",
   "kind": "box",
   "value": "var(--shadow)",
-  "ssim": 0.99767,
+  "ssim": 0.99742,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "bottom--abs-01-13",
+  "prop": "bottom",
+  "kind": "abs",
+  "value": "13%",
+  "ssim": 0.99753,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "grid-template-columns--grid-06-auto-auto-auto",
+  "prop": "grid-template-columns",
+  "kind": "grid",
+  "value": "auto auto auto",
+  "ssim": 0.99769,
   "status": "pass",
   "note": ""
  },
@@ -2268,11 +1287,47 @@
   "note": ""
  },
  {
+  "name": "isolation--isolation-02-auto",
+  "prop": "isolation",
+  "kind": "isolation",
+  "value": "auto",
+  "ssim": 0.99771,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "gap--flex-06-calc-50-30px",
+  "prop": "gap",
+  "kind": "flex",
+  "value": "calc(50% - 30px)",
+  "ssim": 0.9979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "mix-blend-mode--blend-03-screen",
+  "prop": "mix-blend-mode",
+  "kind": "blend",
+  "value": "screen",
+  "ssim": 0.99791,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "mix-blend-mode--blend-02-multiply",
+  "prop": "mix-blend-mode",
+  "kind": "blend",
+  "value": "multiply",
+  "ssim": 0.99792,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "isolation--isolation-01-isolate",
   "prop": "isolation",
   "kind": "isolation",
   "value": "isolate",
-  "ssim": 0.99792,
+  "ssim": 0.99808,
   "status": "pass",
   "note": ""
  },
@@ -2281,16 +1336,7 @@
   "prop": "padding-bottom",
   "kind": "box",
   "value": "calc(var(--u) * 1.2)",
-  "ssim": 0.99812,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "gap--flex-04-0-22em",
-  "prop": "gap",
-  "kind": "flex",
-  "value": "0.22em",
-  "ssim": 0.99831,
+  "ssim": 0.99821,
   "status": "pass",
   "note": ""
  },
@@ -2299,7 +1345,34 @@
   "prop": "margin-left",
   "kind": "box",
   "value": "0.07em",
-  "ssim": 0.99832,
+  "ssim": 0.99826,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-color--padbox-05-2b6cb0-d6336c-2f9e44-f59f00",
+  "prop": "border-color",
+  "kind": "padbox",
+  "value": "#2b6cb0 #d6336c #2f9e44 #f59f00",
+  "ssim": 0.99837,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-color--padbox-02-2b6cb0-d6336c",
+  "prop": "border-color",
+  "kind": "padbox",
+  "value": "#2b6cb0 #d6336c",
+  "ssim": 0.9984,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "gap--flex-04-0-22em",
+  "prop": "gap",
+  "kind": "flex",
+  "value": "0.22em",
+  "ssim": 0.99842,
   "status": "pass",
   "note": ""
  },
@@ -2308,7 +1381,7 @@
   "prop": "margin-bottom",
   "kind": "box",
   "value": "calc(var(--u) * 1)",
-  "ssim": 0.99835,
+  "ssim": 0.99844,
   "status": "pass",
   "note": ""
  },
@@ -2317,7 +1390,7 @@
   "prop": "mix-blend-mode",
   "kind": "blend",
   "value": "normal",
-  "ssim": 0.99841,
+  "ssim": 0.99853,
   "status": "pass",
   "note": ""
  },
@@ -2326,7 +1399,7 @@
   "prop": "justify-content",
   "kind": "flex",
   "value": "space-around",
-  "ssim": 0.99844,
+  "ssim": 0.99854,
   "status": "pass",
   "note": ""
  },
@@ -2335,7 +1408,70 @@
   "prop": "inset",
   "kind": "abs",
   "value": "-6% -10%",
-  "ssim": 0.99857,
+  "ssim": 0.99865,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font--text-03-500-24px-34px-archivo",
+  "prop": "font",
+  "kind": "text",
+  "value": "500 24px/34px 'Archivo'",
+  "ssim": 0.99871,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "letter-spacing--text-07-host-letter-spacing-0-08em",
+  "prop": "letter-spacing",
+  "kind": "text",
+  "value": "(host) letter-spacing:0.08em",
+  "ssim": 0.99871,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-size--text-05-2rem",
+  "prop": "font-size",
+  "kind": "text",
+  "value": "2rem",
+  "ssim": 0.99871,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-size--text-07-host-font-size-28px",
+  "prop": "font-size",
+  "kind": "text",
+  "value": "(host) font-size:28px",
+  "ssim": 0.99876,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-size--text-02-1-5em",
+  "prop": "font-size",
+  "kind": "text",
+  "value": "1.5em",
+  "ssim": 0.99892,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-size--text-04-150",
+  "prop": "font-size",
+  "kind": "text",
+  "value": "150%",
+  "ssim": 0.99892,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-size--text-06-calc-50-1em",
+  "prop": "font-size",
+  "kind": "text",
+  "value": "calc(50% + 1em)",
+  "ssim": 0.99892,
   "status": "pass",
   "note": ""
  },
@@ -2344,15 +1480,42 @@
   "prop": "grid-template-columns",
   "kind": "grid",
   "value": "calc(var(--u) * 34) 1fr",
-  "ssim": 0.99894,
+  "ssim": 0.99901,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "filter--box-01-blur-4px",
-  "prop": "filter",
+  "name": "box-shadow--box-04-inset-0-8px-16px-rgba-0-0-0-0-3",
+  "prop": "box-shadow",
   "kind": "box",
-  "value": "blur(4px)",
+  "value": "inset 0 8px 16px rgba(0,0,0,0.3)",
+  "ssim": 0.99902,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font--text-05-400-1-2em-archivo",
+  "prop": "font",
+  "kind": "text",
+  "value": "400 1.2em 'Archivo'",
+  "ssim": 0.99904,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "letter-spacing--text-06-calc-var-u-0-5",
+  "prop": "letter-spacing",
+  "kind": "text",
+  "value": "calc(var(--u) * -0.5)",
+  "ssim": 0.99906,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "letter-spacing--text-01-0-02em",
+  "prop": "letter-spacing",
+  "kind": "text",
+  "value": "-0.02em",
   "ssim": 0.99907,
   "status": "pass",
   "note": ""
@@ -2362,16 +1525,25 @@
   "prop": "left",
   "kind": "abs",
   "value": "38%",
-  "ssim": 0.99908,
+  "ssim": 0.99915,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "box-shadow--box-04-inset-0-8px-16px-rgba-0-0-0-0-3",
-  "prop": "box-shadow",
+  "name": "filter--box-01-blur-4px",
+  "prop": "filter",
   "kind": "box",
-  "value": "inset 0 8px 16px rgba(0,0,0,0.3)",
-  "ssim": 0.99909,
+  "value": "blur(4px)",
+  "ssim": 0.99915,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-bottom--padbox-02-8px-solid-2b6cb0",
+  "prop": "border-bottom",
+  "kind": "padbox",
+  "value": "8px solid #2b6cb0",
+  "ssim": 0.99917,
   "status": "pass",
   "note": ""
  },
@@ -2380,16 +1552,124 @@
   "prop": "background-image",
   "kind": "box",
   "value": "linear-gradient(0deg, rgba(0,0,0,0.5), transparent), linear-gradient(90deg, #f59f00, #d6336c)",
-  "ssim": 0.99921,
+  "ssim": 0.9992,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "border-radius--box-03-calc-var-u-2-2",
-  "prop": "border-radius",
-  "kind": "box",
-  "value": "calc(var(--u) * 2.2)",
-  "ssim": 0.99937,
+  "name": "font-weight--text-04-800",
+  "prop": "font-weight",
+  "kind": "text",
+  "value": "800",
+  "ssim": 0.99924,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-weight--text-07-host-font-weight-800",
+  "prop": "font-weight",
+  "kind": "text",
+  "value": "(host) font-weight:800",
+  "ssim": 0.99924,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-top--padbox-02-8px-solid-2b6cb0",
+  "prop": "border-top",
+  "kind": "padbox",
+  "value": "8px solid #2b6cb0",
+  "ssim": 0.99927,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "white-space--text-01-nowrap",
+  "prop": "white-space",
+  "kind": "text",
+  "value": "nowrap",
+  "ssim": 0.99928,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "white-space--text-05-host-white-space-nowrap",
+  "prop": "white-space",
+  "kind": "text",
+  "value": "(host) white-space:nowrap",
+  "ssim": 0.99928,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "text-transform--text-02-lowercase",
+  "prop": "text-transform",
+  "kind": "text",
+  "value": "lowercase",
+  "ssim": 0.99933,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "letter-spacing--text-02-0-06em",
+  "prop": "letter-spacing",
+  "kind": "text",
+  "value": "-0.06em",
+  "ssim": 0.99935,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "vertical-align--inline-04-baseline",
+  "prop": "vertical-align",
+  "kind": "inline",
+  "value": "baseline",
+  "ssim": 0.99936,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "text-align--text-02-right",
+  "prop": "text-align",
+  "kind": "text",
+  "value": "right",
+  "ssim": 0.99939,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "text-align--text-01-center",
+  "prop": "text-align",
+  "kind": "text",
+  "value": "center",
+  "ssim": 0.9994,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "text-align--text-05-host-text-align-center",
+  "prop": "text-align",
+  "kind": "text",
+  "value": "(host) text-align:center",
+  "ssim": 0.9994,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-right--padbox-03-8px-solid-2b6cb0",
+  "prop": "border-right",
+  "kind": "padbox",
+  "value": "8px solid #2b6cb0",
+  "ssim": 0.99941,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "text-align--text-04-justify",
+  "prop": "text-align",
+  "kind": "text",
+  "value": "justify",
+  "ssim": 0.99943,
   "status": "pass",
   "note": ""
  },
@@ -2403,11 +1683,65 @@
   "note": ""
  },
  {
-  "name": "background--box-02-linear-gradient-135deg-f59f00-1971c2",
-  "prop": "background",
+  "name": "font-weight--text-01-100",
+  "prop": "font-weight",
+  "kind": "text",
+  "value": "100",
+  "ssim": 0.99947,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-style--text-02-italic",
+  "prop": "font-style",
+  "kind": "text",
+  "value": "italic",
+  "ssim": 0.99947,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-style--text-03-oblique",
+  "prop": "font-style",
+  "kind": "text",
+  "value": "oblique",
+  "ssim": 0.99947,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-style--text-04-host-font-style-italic",
+  "prop": "font-style",
+  "kind": "text",
+  "value": "(host) font-style:italic",
+  "ssim": 0.99947,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "text-transform--text-03-capitalize",
+  "prop": "text-transform",
+  "kind": "text",
+  "value": "capitalize",
+  "ssim": 0.99948,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "filter--box-03-blur-calc-var-u-2",
+  "prop": "filter",
   "kind": "box",
-  "value": "linear-gradient(135deg, #f59f00, #1971c2)",
-  "ssim": 0.99945,
+  "value": "blur(calc(var(--u) * 2))",
+  "ssim": 0.99948,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "letter-spacing--text-04-3px",
+  "prop": "letter-spacing",
+  "kind": "text",
+  "value": "3px",
+  "ssim": 0.99948,
   "status": "pass",
   "note": ""
  },
@@ -2421,20 +1755,47 @@
   "note": ""
  },
  {
-  "name": "filter--box-03-blur-calc-var-u-2",
-  "prop": "filter",
-  "kind": "box",
-  "value": "blur(calc(var(--u) * 2))",
-  "ssim": 0.99949,
+  "name": "text-transform--text-01-uppercase",
+  "prop": "text-transform",
+  "kind": "text",
+  "value": "uppercase",
+  "ssim": 0.9995,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "left--abs-03-12",
-  "prop": "left",
-  "kind": "abs",
-  "value": "-12%",
+  "name": "text-transform--text-05-host-text-transform-uppercase",
+  "prop": "text-transform",
+  "kind": "text",
+  "value": "(host) text-transform:uppercase",
   "ssim": 0.9995,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "background--box-02-linear-gradient-135deg-f59f00-1971c2",
+  "prop": "background",
+  "kind": "box",
+  "value": "linear-gradient(135deg, #f59f00, #1971c2)",
+  "ssim": 0.99951,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "letter-spacing--text-03-0-1em",
+  "prop": "letter-spacing",
+  "kind": "text",
+  "value": "0.1em",
+  "ssim": 0.99951,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "white-space--text-04-pre-wrap",
+  "prop": "white-space",
+  "kind": "text",
+  "value": "pre-wrap",
+  "ssim": 0.99953,
   "status": "pass",
   "note": ""
  },
@@ -2443,25 +1804,250 @@
   "prop": "background-image",
   "kind": "box",
   "value": "radial-gradient(circle at 30% 40%, #fff, #2b6cb0)",
-  "ssim": 0.99952,
+  "ssim": 0.99954,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "margin-right--inlinebox-01-calc-var-u-1",
-  "prop": "margin-right",
-  "kind": "inlinebox",
-  "value": "calc(var(--u) * -1)",
+  "name": "left--abs-03-12",
+  "prop": "left",
+  "kind": "abs",
+  "value": "-12%",
+  "ssim": 0.99954,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "line-height--text-04-30px",
+  "prop": "line-height",
+  "kind": "text",
+  "value": "30px",
+  "ssim": 0.99955,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "line-height--text-05-150",
+  "prop": "line-height",
+  "kind": "text",
+  "value": "150%",
+  "ssim": 0.99955,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "line-height--text-07-host-line-height-1-8",
+  "prop": "line-height",
+  "kind": "text",
+  "value": "(host) line-height:1.8",
+  "ssim": 0.99955,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "line-height--text-06-calc-var-u-14",
+  "prop": "line-height",
+  "kind": "text",
+  "value": "calc(var(--u) * 14)",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-family--text-01-archivo-sans-serif",
+  "prop": "font-family",
+  "kind": "text",
+  "value": "'Archivo', sans-serif",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-family--text-02-missing-font-archivo",
+  "prop": "font-family",
+  "kind": "text",
+  "value": "'Missing Font', 'Archivo'",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-family--text-05-archivo",
+  "prop": "font-family",
+  "kind": "text",
+  "value": "'Archivo'",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-style--text-01-normal",
+  "prop": "font-style",
+  "kind": "text",
+  "value": "normal",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-variant-numeric--text-02-normal",
+  "prop": "font-variant-numeric",
+  "kind": "text",
+  "value": "normal",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-variant-numeric--text-03-oldstyle-nums",
+  "prop": "font-variant-numeric",
+  "kind": "text",
+  "value": "oldstyle-nums",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-weight--text-02-400",
+  "prop": "font-weight",
+  "kind": "text",
+  "value": "400",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "letter-spacing--text-05-normal",
+  "prop": "letter-spacing",
+  "kind": "text",
+  "value": "normal",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "text-align--text-03-left",
+  "prop": "text-align",
+  "kind": "text",
+  "value": "left",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "text-transform--text-04-none",
+  "prop": "text-transform",
+  "kind": "text",
+  "value": "none",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "white-space--text-03-normal",
+  "prop": "white-space",
+  "kind": "text",
+  "value": "normal",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "line-height--text-01-1-1",
+  "prop": "line-height",
+  "kind": "text",
+  "value": "1.1",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-variant-numeric--text-01-tabular-nums",
+  "prop": "font-variant-numeric",
+  "kind": "text",
+  "value": "tabular-nums",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-variant-numeric--text-04-host-font-variant-numeric-tabular-nu",
+  "prop": "font-variant-numeric",
+  "kind": "text",
+  "value": "(host) font-variant-numeric:tabular-nums",
+  "ssim": 0.99956,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "line-height--text-03-1",
+  "prop": "line-height",
+  "kind": "text",
+  "value": "1",
+  "ssim": 0.99957,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "color--text-05-hsl-150-60-30",
+  "prop": "color",
+  "kind": "text",
+  "value": "hsl(150 60% 30%)",
+  "ssim": 0.99959,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "line-height--text-02-0-85",
+  "prop": "line-height",
+  "kind": "text",
+  "value": "0.85",
   "ssim": 0.99961,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "transform-origin--origin-02-50-50",
-  "prop": "transform-origin",
-  "kind": "origin",
-  "value": "50% 50%",
-  "ssim": 0.99977,
+  "name": "color--text-04-rgba-0-0-0-0-5",
+  "prop": "color",
+  "kind": "text",
+  "value": "rgba(0, 0, 0, 0.5)",
+  "ssim": 0.99961,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-weight--text-05-900",
+  "prop": "font-weight",
+  "kind": "text",
+  "value": "900",
+  "ssim": 0.99962,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "color--text-02-rgb-43-108-176",
+  "prop": "color",
+  "kind": "text",
+  "value": "rgb(43 108 176)",
+  "ssim": 0.99962,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "color--text-06-host-color-2b6cb0",
+  "prop": "color",
+  "kind": "text",
+  "value": "(host) color:#2b6cb0",
+  "ssim": 0.99962,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-radius--box-07-host-border-radius-40px-inherit",
+  "prop": "border-radius",
+  "kind": "box",
+  "value": "(host) border-radius:40px inherit",
+  "ssim": 0.99964,
   "status": "pass",
   "note": ""
  },
@@ -2470,52 +2056,70 @@
   "prop": "stroke-linecap",
   "kind": "svg",
   "value": "square",
-  "ssim": 0.99978,
+  "ssim": 0.99964,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "background--box-03-radial-gradient-120-90-at-50-0-fffff",
-  "prop": "background",
-  "kind": "box",
-  "value": "radial-gradient(120% 90% at 50% 0%, #ffffff 0%, #d6336c 60%)",
-  "ssim": 0.99982,
+  "name": "margin-right--inlinebox-01-calc-var-u-1",
+  "prop": "margin-right",
+  "kind": "inlinebox",
+  "value": "calc(var(--u) * -1)",
+  "ssim": 0.99964,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "clip-path--box-02-circle-30px-at-50-50",
-  "prop": "clip-path",
-  "kind": "box",
-  "value": "circle(30px at 50% 50%)",
-  "ssim": 0.99983,
+  "name": "font--text-04-italic-800-18px-archivo",
+  "prop": "font",
+  "kind": "text",
+  "value": "italic 800 18px 'Archivo'",
+  "ssim": 0.99966,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "transform-origin--origin-05-50-70",
+  "name": "color--text-01-d6336c",
+  "prop": "color",
+  "kind": "text",
+  "value": "#d6336c",
+  "ssim": 0.99967,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "color--text-03-var-c",
+  "prop": "color",
+  "kind": "text",
+  "value": "var(--c)",
+  "ssim": 0.99967,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "transform-origin--origin-02-50-50",
   "prop": "transform-origin",
   "kind": "origin",
-  "value": "50% 70%",
-  "ssim": 0.99987,
+  "value": "50% 50%",
+  "ssim": 0.99968,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "box-shadow--box-01-0-0-0-1px-rgba-18-35-43-0-08-0-3px-3",
-  "prop": "box-shadow",
-  "kind": "box",
-  "value": "0 0 0 1px rgba(18,35,43,0.08), 0 3px 3px -1.5px rgba(0,0,0,0.2)",
-  "ssim": 0.99987,
+  "name": "border-color--padbox-01-2b6cb0",
+  "prop": "border-color",
+  "kind": "padbox",
+  "value": "#2b6cb0",
+  "ssim": 0.99969,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "rotate--box-03-var-r-20deg",
-  "prop": "rotate",
-  "kind": "box",
-  "value": "var(--r, 20deg)",
-  "ssim": 0.99987,
+  "name": "font--text-02-400-calc-var-u-6-archivo-sans-serif",
+  "prop": "font",
+  "kind": "text",
+  "value": "400 calc(var(--u) * 6) 'Archivo', sans-serif",
+  "ssim": 0.9997,
   "status": "pass",
   "note": ""
  },
@@ -2524,7 +2128,7 @@
   "prop": "stroke-linecap",
   "kind": "svg",
   "value": "round",
-  "ssim": 0.99988,
+  "ssim": 0.99971,
   "status": "pass",
   "note": ""
  },
@@ -2533,16 +2137,61 @@
   "prop": "stroke-linecap",
   "kind": "svg",
   "value": "(host) stroke-linecap:round",
-  "ssim": 0.99988,
+  "ssim": 0.99971,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "stroke-width--svg-02-3-2",
-  "prop": "stroke-width",
-  "kind": "svg",
-  "value": "3.2",
-  "ssim": 0.99988,
+  "name": "white-space--text-02-pre",
+  "prop": "white-space",
+  "kind": "text",
+  "value": "pre",
+  "ssim": 0.99972,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "background--box-03-radial-gradient-120-90-at-50-0-fffff",
+  "prop": "background",
+  "kind": "box",
+  "value": "radial-gradient(120% 90% at 50% 0%, #ffffff 0%, #d6336c 60%)",
+  "ssim": 0.99972,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-weight--text-03-700",
+  "prop": "font-weight",
+  "kind": "text",
+  "value": "700",
+  "ssim": 0.99972,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font-weight--text-06-bold",
+  "prop": "font-weight",
+  "kind": "text",
+  "value": "bold",
+  "ssim": 0.99972,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "font--text-01-700-20px-1-archivo-sans-serif",
+  "prop": "font",
+  "kind": "text",
+  "value": "700 20px/1 'Archivo', sans-serif",
+  "ssim": 0.99973,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "box-shadow--box-01-0-0-0-1px-rgba-18-35-43-0-08-0-3px-3",
+  "prop": "box-shadow",
+  "kind": "box",
+  "value": "0 0 0 1px rgba(18,35,43,0.08), 0 3px 3px -1.5px rgba(0,0,0,0.2)",
+  "ssim": 0.99975,
   "status": "pass",
   "note": ""
  },
@@ -2551,16 +2200,16 @@
   "prop": "stroke",
   "kind": "svg",
   "value": "(host) stroke:#2f9e44",
-  "ssim": 0.99989,
+  "ssim": 0.99975,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "transform--box-02-rotate-15deg",
-  "prop": "transform",
-  "kind": "box",
-  "value": "rotate(15deg)",
-  "ssim": 0.99989,
+  "name": "transform-origin--origin-05-50-70",
+  "prop": "transform-origin",
+  "kind": "origin",
+  "value": "50% 70%",
+  "ssim": 0.99976,
   "status": "pass",
   "note": ""
  },
@@ -2569,7 +2218,7 @@
   "prop": "stroke",
   "kind": "svg",
   "value": "#2b6cb0",
-  "ssim": 0.9999,
+  "ssim": 0.99977,
   "status": "pass",
   "note": ""
  },
@@ -2578,115 +2227,7 @@
   "prop": "stroke",
   "kind": "svg",
   "value": "currentColor",
-  "ssim": 0.9999,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke-width--svg-01-2-2",
-  "prop": "stroke-width",
-  "kind": "svg",
-  "value": "2.2",
-  "ssim": 0.9999,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "clip-path--box-06-inset-0-round-12px",
-  "prop": "clip-path",
-  "kind": "box",
-  "value": "inset(0 round 12px)",
-  "ssim": 0.9999,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "fill--svg-01-none",
-  "prop": "fill",
-  "kind": "svg",
-  "value": "none",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "opacity--svg-03-1",
-  "prop": "opacity",
-  "kind": "svg",
-  "value": "1",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke--svg-04-var-c",
-  "prop": "stroke",
-  "kind": "svg",
-  "value": "var(--c)",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke-dasharray--svg-01-1",
-  "prop": "stroke-dasharray",
-  "kind": "svg",
-  "value": "1",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke-dasharray--svg-04-none",
-  "prop": "stroke-dasharray",
-  "kind": "svg",
-  "value": "none",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke-linecap--svg-02-butt",
-  "prop": "stroke-linecap",
-  "kind": "svg",
-  "value": "butt",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke-linejoin--svg-02-miter",
-  "prop": "stroke-linejoin",
-  "kind": "svg",
-  "value": "miter",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "fill--svg-02-2b6cb0",
-  "prop": "fill",
-  "kind": "svg",
-  "value": "#2b6cb0",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "fill--svg-04-currentcolor",
-  "prop": "fill",
-  "kind": "svg",
-  "value": "currentColor",
-  "ssim": 0.99991,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "fill--svg-05-host-fill-f59f00",
-  "prop": "fill",
-  "kind": "svg",
-  "value": "(host) fill:#f59f00",
-  "ssim": 0.99991,
+  "ssim": 0.99977,
   "status": "pass",
   "note": ""
  },
@@ -2695,25 +2236,142 @@
   "prop": "stroke-width",
   "kind": "svg",
   "value": "(host) stroke-width:22px",
-  "ssim": 0.99991,
+  "ssim": 0.99977,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "fill--svg-03-var-c",
+  "name": "clip-path--box-02-circle-30px-at-50-50",
+  "prop": "clip-path",
+  "kind": "box",
+  "value": "circle(30px at 50% 50%)",
+  "ssim": 0.99978,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "rotate--box-03-var-r-20deg",
+  "prop": "rotate",
+  "kind": "box",
+  "value": "var(--r, 20deg)",
+  "ssim": 0.99978,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "fill--svg-01-none",
   "prop": "fill",
   "kind": "svg",
-  "value": "var(--c)",
-  "ssim": 0.99992,
+  "value": "none",
+  "ssim": 0.99979,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "padding--box-04-0-calc-var-u-3-4-0-calc-var-u-4-4",
-  "prop": "padding",
+  "name": "opacity--svg-03-1",
+  "prop": "opacity",
+  "kind": "svg",
+  "value": "1",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke--svg-04-var-c",
+  "prop": "stroke",
+  "kind": "svg",
+  "value": "var(--c)",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-linecap--svg-02-butt",
+  "prop": "stroke-linecap",
+  "kind": "svg",
+  "value": "butt",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-linejoin--svg-02-miter",
+  "prop": "stroke-linejoin",
+  "kind": "svg",
+  "value": "miter",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-radius--box-02-12px",
+  "prop": "border-radius",
   "kind": "box",
-  "value": "0 calc(var(--u) * 3.4) 0 calc(var(--u) * 4.4)",
-  "ssim": 0.99992,
+  "value": "12px",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "clip-path--box-06-inset-0-round-12px",
+  "prop": "clip-path",
+  "kind": "box",
+  "value": "inset(0 round 12px)",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "transform--box-02-rotate-15deg",
+  "prop": "transform",
+  "kind": "box",
+  "value": "rotate(15deg)",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "fill--svg-02-2b6cb0",
+  "prop": "fill",
+  "kind": "svg",
+  "value": "#2b6cb0",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "fill--svg-04-currentcolor",
+  "prop": "fill",
+  "kind": "svg",
+  "value": "currentColor",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-width--svg-02-3-2",
+  "prop": "stroke-width",
+  "kind": "svg",
+  "value": "3.2",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "fill--svg-05-host-fill-f59f00",
+  "prop": "fill",
+  "kind": "svg",
+  "value": "(host) fill:#f59f00",
+  "ssim": 0.99979,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-width--svg-03-24",
+  "prop": "stroke-width",
+  "kind": "svg",
+  "value": "24",
+  "ssim": 0.99982,
   "status": "pass",
   "note": ""
  },
@@ -2722,7 +2380,7 @@
   "prop": "rotate",
   "kind": "box",
   "value": "30deg",
-  "ssim": 0.99994,
+  "ssim": 0.99983,
   "status": "pass",
   "note": ""
  },
@@ -2731,7 +2389,214 @@
   "prop": "stroke-width",
   "kind": "svg",
   "value": "0.5em",
-  "ssim": 0.99994,
+  "ssim": 0.99984,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-linejoin--svg-03-bevel",
+  "prop": "stroke-linejoin",
+  "kind": "svg",
+  "value": "bevel",
+  "ssim": 0.99984,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-linejoin--svg-04-host-stroke-linejoin-bevel",
+  "prop": "stroke-linejoin",
+  "kind": "svg",
+  "value": "(host) stroke-linejoin:bevel",
+  "ssim": 0.99984,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "fill--svg-03-var-c",
+  "prop": "fill",
+  "kind": "svg",
+  "value": "var(--c)",
+  "ssim": 0.99984,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-linejoin--svg-01-round",
+  "prop": "stroke-linejoin",
+  "kind": "svg",
+  "value": "round",
+  "ssim": 0.99984,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "transform-origin--origin-03-left",
+  "prop": "transform-origin",
+  "kind": "origin",
+  "value": "left",
+  "ssim": 0.99984,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "transform-origin--origin-04-left-center",
+  "prop": "transform-origin",
+  "kind": "origin",
+  "value": "left center",
+  "ssim": 0.99984,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-width--svg-01-2-2",
+  "prop": "stroke-width",
+  "kind": "svg",
+  "value": "2.2",
+  "ssim": 0.99985,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke-width--svg-04-2px",
+  "prop": "stroke-width",
+  "kind": "svg",
+  "value": "2px",
+  "ssim": 0.99985,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "padding--box-04-0-calc-var-u-3-4-0-calc-var-u-4-4",
+  "prop": "padding",
+  "kind": "box",
+  "value": "0 calc(var(--u) * 3.4) 0 calc(var(--u) * 4.4)",
+  "ssim": 0.99986,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "transform-origin--origin-01-50px-50px",
+  "prop": "transform-origin",
+  "kind": "origin",
+  "value": "50px 50px",
+  "ssim": 0.99986,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "transform-origin--origin-06-100-0",
+  "prop": "transform-origin",
+  "kind": "origin",
+  "value": "100% 0",
+  "ssim": 0.99986,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "box-sizing--padbox-01-border-box",
+  "prop": "box-sizing",
+  "kind": "padbox",
+  "value": "border-box",
+  "ssim": 0.99987,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "box-sizing--padbox-02-content-box",
+  "prop": "box-sizing",
+  "kind": "padbox",
+  "value": "content-box",
+  "ssim": 0.99987,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "rotate--box-04-0-1turn",
+  "prop": "rotate",
+  "kind": "box",
+  "value": "0.1turn",
+  "ssim": 0.99988,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-radius--box-04-30px-0-30px-0",
+  "prop": "border-radius",
+  "kind": "box",
+  "value": "30px 0 30px 0",
+  "ssim": 0.99988,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border--padbox-02-2px-solid-b8c2c4",
+  "prop": "border",
+  "kind": "padbox",
+  "value": "2px solid #b8c2c4",
+  "ssim": 0.99989,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "stroke--svg-03-ffffff",
+  "prop": "stroke",
+  "kind": "svg",
+  "value": "#ffffff",
+  "ssim": 0.9999,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-color--padbox-04-rgba-0-0-0-0-3",
+  "prop": "border-color",
+  "kind": "padbox",
+  "value": "rgba(0,0,0,0.3)",
+  "ssim": 0.9999,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-radius--box-03-calc-var-u-2-2",
+  "prop": "border-radius",
+  "kind": "box",
+  "value": "calc(var(--u) * 2.2)",
+  "ssim": 0.99991,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-bottom--padbox-01-1px-solid-rgba-20-25-27-0-07",
+  "prop": "border-bottom",
+  "kind": "padbox",
+  "value": "1px solid rgba(20, 25, 27, 0.07)",
+  "ssim": 0.99992,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "clip-path--box-03-inset-0-1em-0-5em-66-0-5em",
+  "prop": "clip-path",
+  "kind": "box",
+  "value": "inset(-0.1em -0.5em 66% -0.5em)",
+  "ssim": 0.99992,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "transform--box-06-translate-50-50-rotate-10deg",
+  "prop": "transform",
+  "kind": "box",
+  "value": "translate(-50%, -50%) rotate(10deg)",
+  "ssim": 0.99993,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "transform--box-07-matrix-1-0-2-0-2-1-10-5",
+  "prop": "transform",
+  "kind": "box",
+  "value": "matrix(1, 0.2, -0.2, 1, 10, 5)",
+  "ssim": 0.99993,
   "status": "pass",
   "note": ""
  },
@@ -2745,127 +2610,37 @@
   "note": ""
  },
  {
-  "name": "rotate--box-04-0-1turn",
-  "prop": "rotate",
-  "kind": "box",
-  "value": "0.1turn",
-  "ssim": 0.99995,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke-width--svg-04-2px",
-  "prop": "stroke-width",
-  "kind": "svg",
-  "value": "2px",
-  "ssim": 0.99995,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "clip-path--box-03-inset-0-1em-0-5em-66-0-5em",
+  "name": "clip-path--box-05-polygon-50-0-100-100-0-100",
   "prop": "clip-path",
   "kind": "box",
-  "value": "inset(-0.1em -0.5em 66% -0.5em)",
-  "ssim": 0.99995,
+  "value": "polygon(50% 0, 100% 100%, 0 100%)",
+  "ssim": 0.99994,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "stroke-width--svg-03-24",
-  "prop": "stroke-width",
-  "kind": "svg",
-  "value": "24",
-  "ssim": 0.99995,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "transform-origin--origin-03-left",
-  "prop": "transform-origin",
-  "kind": "origin",
-  "value": "left",
-  "ssim": 0.99995,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "transform-origin--origin-04-left-center",
-  "prop": "transform-origin",
-  "kind": "origin",
-  "value": "left center",
-  "ssim": 0.99995,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke--svg-03-ffffff",
-  "prop": "stroke",
-  "kind": "svg",
-  "value": "#ffffff",
+  "name": "border-top-left-radius--box-03-calc-var-u-14",
+  "prop": "border-top-left-radius",
+  "kind": "box",
+  "value": "calc(var(--u) * 14)",
   "ssim": 0.99996,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "transform--box-06-translate-50-50-rotate-10deg",
+  "name": "transform--box-05-skewx-12deg",
   "prop": "transform",
   "kind": "box",
-  "value": "translate(-50%, -50%) rotate(10deg)",
-  "ssim": 0.99996,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "transform-origin--origin-06-100-0",
-  "prop": "transform-origin",
-  "kind": "origin",
-  "value": "100% 0",
-  "ssim": 0.99996,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke-linejoin--svg-01-round",
-  "prop": "stroke-linejoin",
-  "kind": "svg",
-  "value": "round",
-  "ssim": 0.99996,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "transform-origin--origin-01-50px-50px",
-  "prop": "transform-origin",
-  "kind": "origin",
-  "value": "50px 50px",
-  "ssim": 0.99996,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "stroke-linejoin--svg-03-bevel",
-  "prop": "stroke-linejoin",
-  "kind": "svg",
-  "value": "bevel",
+  "value": "skewX(-12deg)",
   "ssim": 0.99997,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "stroke-linejoin--svg-04-host-stroke-linejoin-bevel",
-  "prop": "stroke-linejoin",
-  "kind": "svg",
-  "value": "(host) stroke-linejoin:bevel",
-  "ssim": 0.99997,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "background-image--box-02-linear-gradient-to-top-000-50-transp",
-  "prop": "background-image",
-  "kind": "box",
-  "value": "linear-gradient(to top, #000 50%, transparent 72%)",
+  "name": "overflow--overflow-02-visible",
+  "prop": "overflow",
+  "kind": "overflow",
+  "value": "visible",
   "ssim": 0.99997,
   "status": "pass",
   "note": ""
@@ -2880,56 +2655,20 @@
   "note": ""
  },
  {
-  "name": "background--box-06-rgba-214-51-108-0-5",
-  "prop": "background",
-  "kind": "box",
-  "value": "rgba(214, 51, 108, 0.5)",
-  "ssim": 0.99998,
+  "name": "border--padbox-04-1px-solid-rgba-20-25-27-0-08",
+  "prop": "border",
+  "kind": "padbox",
+  "value": "1px solid rgba(20, 25, 27, 0.08)",
+  "ssim": 0.99999,
   "status": "pass",
   "note": ""
  },
  {
-  "name": "background-color--box-02-rgb-43-108-176-50",
-  "prop": "background-color",
-  "kind": "box",
-  "value": "rgb(43 108 176 / 50%)",
-  "ssim": 0.99998,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "opacity--box-03-0-8",
+  "name": "opacity--box-02-0-5",
   "prop": "opacity",
   "kind": "box",
-  "value": "0.8",
-  "ssim": 0.99998,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "clip-path--box-05-polygon-50-0-100-100-0-100",
-  "prop": "clip-path",
-  "kind": "box",
-  "value": "polygon(50% 0, 100% 100%, 0 100%)",
-  "ssim": 0.99999,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "transform--box-07-matrix-1-0-2-0-2-1-10-5",
-  "prop": "transform",
-  "kind": "box",
-  "value": "matrix(1, 0.2, -0.2, 1, 10, 5)",
-  "ssim": 0.99999,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "transform--box-05-skewx-12deg",
-  "prop": "transform",
-  "kind": "box",
-  "value": "skewX(-12deg)",
-  "ssim": 0.99999,
+  "value": "0.5",
+  "ssim": 1,
   "status": "pass",
   "note": ""
  },
@@ -3150,10 +2889,28 @@
   "note": ""
  },
  {
+  "name": "background--box-06-rgba-214-51-108-0-5",
+  "prop": "background",
+  "kind": "box",
+  "value": "rgba(214, 51, 108, 0.5)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "background-color--box-01-2b6cb0",
   "prop": "background-color",
   "kind": "box",
   "value": "#2b6cb0",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "background-color--box-02-rgb-43-108-176-50",
+  "prop": "background-color",
+  "kind": "box",
+  "value": "rgb(43 108 176 / 50%)",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -3186,6 +2943,15 @@
   "note": ""
  },
  {
+  "name": "background-image--box-04-check",
+  "prop": "background-image",
+  "kind": "box",
+  "value": "$CHECK",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "border--padbox-05-none",
   "prop": "border",
   "kind": "padbox",
@@ -3199,6 +2965,15 @@
   "prop": "border",
   "kind": "padbox",
   "value": "4px double #d6336c",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-bottom--padbox-04-none",
+  "prop": "border-bottom",
+  "kind": "padbox",
+  "value": "none",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -3222,10 +2997,82 @@
   "note": ""
  },
  {
+  "name": "border-right--padbox-02-1px-solid-444",
+  "prop": "border-right",
+  "kind": "padbox",
+  "value": "1px solid #444",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-right--padbox-04-none",
+  "prop": "border-right",
+  "kind": "padbox",
+  "value": "none",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-top--padbox-03-none",
+  "prop": "border-top",
+  "kind": "padbox",
+  "value": "none",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-top-width--padbox-01-0",
+  "prop": "border-top-width",
+  "kind": "padbox",
+  "value": "0",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-top-width--padbox-02-12px",
+  "prop": "border-top-width",
+  "kind": "padbox",
+  "value": "12px",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "border-top-width--padbox-03-1em",
+  "prop": "border-top-width",
+  "kind": "padbox",
+  "value": "1em",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "bottom--abs-02-calc-100-100px",
+  "prop": "bottom",
+  "kind": "abs",
+  "value": "calc(100% - 100px)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "bottom--abs-03-40",
   "prop": "bottom",
   "kind": "abs",
   "value": "-40%",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "bottom--abs-04-calc-50-1em",
+  "prop": "bottom",
+  "kind": "abs",
+  "value": "calc(50% + 1em)",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -3438,6 +3285,15 @@
   "note": ""
  },
  {
+  "name": "flex-basis--flexitem-03-calc-100-140px",
+  "prop": "flex-basis",
+  "kind": "flexitem",
+  "value": "calc(100% - 140px)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "flex-basis--flexitem-04-auto",
   "prop": "flex-basis",
   "kind": "flexitem",
@@ -3600,10 +3456,46 @@
   "note": ""
  },
  {
+  "name": "grid-area--griditem-01-1-1",
+  "prop": "grid-area",
+  "kind": "griditem",
+  "value": "1 / 1",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "grid-area--griditem-02-2-2",
+  "prop": "grid-area",
+  "kind": "griditem",
+  "value": "2 / 2",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "grid-area--griditem-03-1-2-2-3",
   "prop": "grid-area",
   "kind": "griditem",
   "value": "1 / 2 / 2 / 3",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "grid-area--griditem-04-1-1-3-2",
+  "prop": "grid-area",
+  "kind": "griditem",
+  "value": "1 / 1 / 3 / 2",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "grid-area--griditem-05-2-1-span-1-span-2",
+  "prop": "grid-area",
+  "kind": "griditem",
+  "value": "2 / 1 / span 1 / span 2",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -3654,6 +3546,24 @@
   "note": ""
  },
  {
+  "name": "height--box-03-calc-100-40px",
+  "prop": "height",
+  "kind": "box",
+  "value": "calc(100% - 40px)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "height--box-04-calc-50-1em",
+  "prop": "height",
+  "kind": "box",
+  "value": "calc(50% + 1em)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "height--box-05-6em",
   "prop": "height",
   "kind": "box",
@@ -3694,6 +3604,15 @@
   "prop": "inset",
   "kind": "abs",
   "value": "5% 10% 15% 20%",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "inset--abs-06-calc-50-30px-auto-auto-calc-50-40px",
+  "prop": "inset",
+  "kind": "abs",
+  "value": "calc(50% - 30px) auto auto calc(50% - 40px)",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -3793,6 +3712,24 @@
   "prop": "justify-items",
   "kind": "grid",
   "value": "stretch",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "left--abs-02-calc-100-40px",
+  "prop": "left",
+  "kind": "abs",
+  "value": "calc(100% - 40px)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "left--abs-04-calc-50-1em",
+  "prop": "left",
+  "kind": "abs",
+  "value": "calc(50% + 1em)",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -4005,24 +3942,6 @@
   "note": ""
  },
  {
-  "name": "mask-image--maskbox-04-none",
-  "prop": "mask-image",
-  "kind": "maskbox",
-  "value": "none",
-  "ssim": 1,
-  "status": "pass",
-  "note": ""
- },
- {
-  "name": "mask-size--maskbox-02-250-100",
-  "prop": "mask-size",
-  "kind": "maskbox",
-  "value": "250% 100%",
-  "ssim": 1,
-  "status": "pass",
-  "note": ""
- },
- {
   "name": "max-height--box-01-40px",
   "prop": "max-height",
   "kind": "box",
@@ -4036,6 +3955,15 @@
   "prop": "max-height",
   "kind": "box",
   "value": "20%",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "max-height--box-03-calc-100-100px",
+  "prop": "max-height",
+  "kind": "box",
+  "value": "calc(100% - 100px)",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -4072,6 +4000,15 @@
   "prop": "max-width",
   "kind": "box",
   "value": "50%",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "max-width--box-03-calc-100-180px",
+  "prop": "max-width",
+  "kind": "box",
+  "value": "calc(100% - 180px)",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -4158,6 +4095,15 @@
   "note": ""
  },
  {
+  "name": "min-width--boxsmall-03-calc-100-40px",
+  "prop": "min-width",
+  "kind": "boxsmall",
+  "value": "calc(100% + 40px)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "min-width--boxsmall-04-50",
   "prop": "min-width",
   "kind": "boxsmall",
@@ -4167,10 +4113,10 @@
   "note": ""
  },
  {
-  "name": "opacity--box-02-0-5",
+  "name": "opacity--box-03-0-8",
   "prop": "opacity",
   "kind": "box",
-  "value": "0.5",
+  "value": "0.8",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -4455,10 +4401,28 @@
   "note": ""
  },
  {
+  "name": "right--abs-02-calc-100-140px",
+  "prop": "right",
+  "kind": "abs",
+  "value": "calc(100% - 140px)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "right--abs-03-10",
   "prop": "right",
   "kind": "abs",
   "value": "-10%",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "right--abs-04-calc-50-1em",
+  "prop": "right",
+  "kind": "abs",
+  "value": "calc(50% + 1em)",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -4545,10 +4509,28 @@
   "note": ""
  },
  {
+  "name": "top--abs-02-calc-100-40px",
+  "prop": "top",
+  "kind": "abs",
+  "value": "calc(100% - 40px)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
   "name": "top--abs-03-30",
   "prop": "top",
   "kind": "abs",
   "value": "-30%",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "top--abs-04-calc-50-1em",
+  "prop": "top",
+  "kind": "abs",
+  "value": "calc(50% + 1em)",
   "ssim": 1,
   "status": "pass",
   "note": ""
@@ -4657,6 +4639,24 @@
   "prop": "width",
   "kind": "box",
   "value": "100%",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "width--box-03-calc-100-40px",
+  "prop": "width",
+  "kind": "box",
+  "value": "calc(100% - 40px)",
+  "ssim": 1,
+  "status": "pass",
+  "note": ""
+ },
+ {
+  "name": "width--box-04-calc-50-1em",
+  "prop": "width",
+  "kind": "box",
+  "value": "calc(50% + 1em)",
   "ssim": 1,
   "status": "pass",
   "note": ""

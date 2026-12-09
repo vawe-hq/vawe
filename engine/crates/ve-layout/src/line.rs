@@ -63,6 +63,8 @@ impl LineShaper {
                     let glyphs = gr.positioned_glyphs().map(|g| PositionedGlyph { id: g.id, x: g.x, y: g.y - base }).collect();
                     let mut r = GlyphRun::new(crate::FontRef { blob_id, index: font.index }, run.font_size(), glyphs);
                     r.normalized_coords = run.normalized_coords().iter().map(|c| c.to_bits()).collect();
+                    let synth = run.synthesis();
+                    (r.skew, r.embolden) = crate::outline::synthesis(synth.skew(), synth.embolden(), run.font_size());
                     out.runs.push((r, bytes));
                 }
             }

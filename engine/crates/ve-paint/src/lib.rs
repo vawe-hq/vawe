@@ -14,7 +14,7 @@ pub mod scene;
 use std::sync::Arc;
 use ve_dom::NodeId;
 pub use ve_image::{Image, ImageCache, SvgImage};
-pub use ve_layout::{GlyphRun, Rect};
+pub use ve_layout::{GlyphRun, Rect, outline};
 use ve_style::Rgba;
 
 pub use build::{build_display_list, build_display_list_with_doc, build_display_list_with_files, build_display_list_with_images};

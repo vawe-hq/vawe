@@ -142,6 +142,7 @@ impl PageRenderer {
         style.set_viewport(design.size.0 as f32, design.size.1 as f32);
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base);
         let shared = Shared::new(style, fonts, design.size, ve_paint::ImageCache::new(&base));
+        shared.borrow_mut().set_device_scale(design.scale(size) as f32);
         let host = EngineHost::new(base, design.size, shared.clone());
         let options = PageOptions { width: design.size.0, height: design.size.1, aspect: design.aspect.clone(), host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;
