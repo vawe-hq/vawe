@@ -9,6 +9,7 @@ pub mod meta;
 pub mod metrics;
 pub mod pipeline;
 pub mod render;
+pub mod tools;
 
 use std::path::PathBuf;
 
@@ -66,6 +67,9 @@ enum Command {
         /// Use the built-in moving rect instead of the page
         #[arg(long, hide = true)]
         fake: bool,
+        /// After the render, print mean ms per stage over 10 sampled frames
+        #[arg(long)]
+        timings: bool,
     },
     /// Render one frame to a png
     Still {
@@ -91,6 +95,42 @@ enum Command {
         #[arg(long, default_value_t = 0.98)]
         min_ssim: f64,
     },
+    /// Check, render, determinism and Chrome comparison of pages in one table; exit 3 if any page fails
+    Verify {
+        /// Pages, or folders (a folder with page.html gives that page, else every .html under it)
+        paths: Vec<PathBuf>,
+        /// Verify the pages listed in verify/golden.txt (paths relative to the vawe repo)
+        #[arg(long)]
+        golden: bool,
+        /// A golden list to use instead of the built-in verify/golden.txt
+        #[arg(long, requires = "golden")]
+        golden_file: Option<PathBuf>,
+        /// Seconds to render, comma separated; default 0, 25%, 50%, 75% and the last frame
+        #[arg(long)]
+        at: Option<String>,
+        #[arg(long, default_value = "480x270")]
+        size: String,
+        #[arg(long, default_value_t = 0.98)]
+        min_ssim: f64,
+        /// Folder for the side-by-side pngs and index.html of failing frames
+        #[arg(long, default_value = "out/verify")]
+        out: PathBuf,
+        /// Skip the Chrome comparison (check and determinism only)
+        #[arg(long)]
+        no_chrome: bool,
+        /// Print mean ms per stage for each page
+        #[arg(long)]
+        timings: bool,
+        /// The vawe checkout whose bin/vawe makes Chrome frames; default $VAWE_REPO
+        #[arg(long)]
+        vawe_repo: Option<PathBuf>,
+        /// Where Chrome frames are cached by page hash; default $VE_REFS_CACHE or ~/.cache/vawe-engine/chrome-refs
+        #[arg(long)]
+        refs_cache: Option<PathBuf>,
+        /// Chrome frames made at the same time
+        #[arg(long, default_value_t = 2)]
+        chrome_jobs: usize,
+    },
     /// Print ms per frame
     Bench {
         page: PathBuf,
@@ -103,7 +143,7 @@ enum Command {
 
 fn dispatch(cli: Cli) -> Result<(), CliError> {
     match cli.command {
-        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, blur, workers, videotoolbox, fake } => {
+        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, blur, workers, videotoolbox, fake, timings } => {
             if fps.is_nan() || fps <= 0.0 {
                 return Err(CliError::new(ExitCode::Usage, "--fps must be above 0", "use for example --fps 60"));
             }
@@ -118,11 +158,27 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             };
             let quality = if final_quality { Quality::Final } else { Quality::Draft };
             let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake };
-            render::run_render(&page, &opts, &out)
+            render::run_render(&page, &opts, &out)?;
+            if timings {
+                tools::timings::print_render_sample(&page, &opts)?;
+            }
+            Ok(())
         }
         Command::Still { page, t, out, size } => render::run_still(&page, t, render::parse_size(&size)?, &out),
         Command::Check { page } => check::run_check(&page),
         Command::Conformance { dir, strict, chrome_ref, min_ssim } => conformance::run_conformance(&dir, strict, chrome_ref.as_deref(), min_ssim),
+        Command::Verify { paths, golden, golden_file, at, size, min_ssim, out, no_chrome, timings, vawe_repo, refs_cache, chrome_jobs } => {
+            let repo = vawe_repo.or_else(|| std::env::var_os("VAWE_REPO").map(PathBuf::from));
+            let (pages, root) = if golden {
+                let repo = repo.clone().ok_or_else(|| CliError::new(ExitCode::Usage, "--golden needs the vawe repo", "pass --vawe-repo <checkout> or set VAWE_REPO"))?;
+                (tools::verify::golden_pages(golden_file.as_deref(), &repo)?, Some(repo))
+            } else {
+                (tools::verify::discover(&paths)?, None)
+            };
+            let opts = tools::verify::VerifyOpts { size: render::parse_size(&size)?, at: at.map(|a| tools::verify::parse_times(&a)).transpose()?, min_ssim, out, chrome: !no_chrome, timings };
+            let refs = tools::refs::ChromeRefs { cache: refs_cache.unwrap_or_else(tools::refs::default_cache), vawe_repo: repo, jobs: chrome_jobs };
+            tools::verify::run_verify(&pages, root.as_deref(), &opts, &refs)
+        }
         Command::Bench { page, frames, size } => render::run_bench(&page, frames, render::parse_size(&size)?),
     }
 }

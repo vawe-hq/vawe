@@ -11,7 +11,7 @@ use ve_dom::NodeId;
 pub use ve_layout::{GlyphRun, Rect};
 use ve_style::Rgba;
 
-pub use build::{build_display_list, build_display_list_with_doc};
+pub use build::{build_display_list, build_display_list_with_doc, build_display_list_with_images};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine(pub [f64; 6]);
@@ -99,8 +99,25 @@ pub enum DisplayItem {
     Text { node: NodeId, run: GlyphRun, brush: Brush },
     /// An inline `<svg>`: drawn through usvg and vello_svg.
     Svg { node: NodeId, rect: Rect, markup: Arc<str> },
+    /// Pixels a script drew on a `<canvas>`, stretched over its content box.
+    Image { node: NodeId, rect: Rect, image: Arc<RasterImage> },
     PushLayer(LayerParams),
     PopLayer,
+}
+
+/// Premultiplied RGBA8 pixels. `serial` names the content: two images with the same serial are the same pixels.
+#[derive(Clone, Debug)]
+pub struct RasterImage {
+    pub width: u32,
+    pub height: u32,
+    pub serial: u64,
+    pub rgba: Vec<u8>,
+}
+
+impl PartialEq for RasterImage {
+    fn eq(&self, other: &Self) -> bool {
+        self.width == other.width && self.height == other.height && self.serial == other.serial
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
