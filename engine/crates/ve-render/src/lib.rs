@@ -125,10 +125,13 @@ impl PageRenderer {
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let doc = Document::parse(html);
-        let mut style = StyleEngine::new(collect_style_sources(&doc, &base));
+        let sources = collect_style_sources(&doc, &base);
+        let mut layout_style = ve_style::typed::StyleEngine::new(sources.clone());
+        layout_style.set_viewport(size.0 as f32, size.1 as f32);
+        let mut style = StyleEngine::new(sources);
         style.set_viewport(size.0 as f32, size.1 as f32);
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base);
-        let shared = Shared::new(style, fonts, size);
+        let shared = Shared::new(style, layout_style, fonts, size);
         let host = EngineHost::new(base, size, shared.clone());
         let options = PageOptions { width: size.0, height: size.1, host: Some(Box::new(host)), ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;

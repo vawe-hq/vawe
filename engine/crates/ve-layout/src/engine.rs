@@ -6,7 +6,7 @@ use std::sync::Arc;
 use parley::PositionedLayoutItem;
 use taffy::TaffyTree;
 use ve_dom::{Document, NodeId};
-use ve_style::StyleMap;
+use ve_style::typed::StyleMap;
 
 use crate::build::{Builder, Ctx, Env, Item, ensure_layout};
 use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextLayout, Viewport};

@@ -22,7 +22,7 @@ pub use fonts::{load_font_registry, to_sfnt};
 use std::collections::HashMap;
 use std::sync::Arc;
 use ve_dom::{Document, NodeId};
-use ve_style::StyleMap;
+use ve_style::typed::StyleMap;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {

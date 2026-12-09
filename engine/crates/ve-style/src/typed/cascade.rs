@@ -129,7 +129,7 @@ impl StyleEngine {
         let mut warnings = Vec::new();
         for css in &sources.sheets {
             let sheet = parse_sheet(css);
-            warnings.extend(sheet.warnings.iter().map(|w| Unsupported { element: "<stylesheet>".into(), property: String::new(), value: String::new(), reason: w.clone() }));
+            warnings.extend(sheet.warnings.iter().map(|w| Unsupported { element: "<stylesheet>".into(), property: String::new(), value: String::new(), reason: w.clone(), warning: false }));
             rules.extend(sheet.rules.into_iter().map(|rule| RankedRule { origin: Origin::Author, rule }));
             font_faces.extend(sheet.font_faces);
         }
@@ -147,7 +147,7 @@ impl StyleEngine {
             for d in rr.rule.decls.iter().filter(|d| !d.name.starts_with("--") && !d.value.contains("var(")) {
                 let mut scratch = ComputedStyle::default();
                 if let Err(reason) = self.apply_text(&mut scratch, &d.name, &d.value, &cx) {
-                    let u = Unsupported { element: rr.rule.selectors.text.clone(), property: d.name.clone(), value: d.value.clone(), reason };
+                    let u = Unsupported { element: rr.rule.selectors.text.clone(), property: d.name.clone(), value: d.value.clone(), reason, warning: false };
                     if !out.contains(&u) {
                         out.push(u);
                     }
@@ -341,7 +341,7 @@ fn apply_wide(style: &mut ComputedStyle, kind: Wide, l: Longhand, parent: Option
 }
 
 fn record(style: &mut ComputedStyle, label: &str, decl: &RawDecl, reason: String) {
-    let u = Unsupported { element: label.to_string(), property: decl.name.clone(), value: decl.value.clone(), reason };
+    let u = Unsupported { element: label.to_string(), property: decl.name.clone(), value: decl.value.clone(), reason, warning: false };
     if !style.unsupported.contains(&u) {
         ve_dom::diag::record(u.clone());
         style.unsupported.push(u);
