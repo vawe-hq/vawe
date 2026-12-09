@@ -413,8 +413,8 @@ mod tests {
         std::fs::create_dir_all(&loose).unwrap();
         std::fs::write(loose.join("a.html"), "x").unwrap();
         std::fs::write(loose.join("b.html"), "x").unwrap();
-        assert_eq!(discover(&[dir.clone()]).unwrap(), vec![dir.join("page.html")]);
-        assert_eq!(discover(&[loose.clone()]).unwrap().len(), 2);
+        assert_eq!(discover(std::slice::from_ref(&dir)).unwrap(), vec![dir.join("page.html")]);
+        assert_eq!(discover(std::slice::from_ref(&loose)).unwrap().len(), 2);
         assert!(discover(&[dir.join("nope")]).is_err());
         std::fs::remove_dir_all(&root).unwrap();
     }
