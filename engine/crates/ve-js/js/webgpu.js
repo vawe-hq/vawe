@@ -33,8 +33,14 @@
 
   const proto = g.HTMLCanvasElement.prototype;
   const plain = proto.getContext;
+  const noWebGL = (kind) => {
+    g.reportError(new Error(`getContext('${kind}'): WebGL is not available in the engine, render this page with Chrome`));
+    return null;
+  };
   proto.getContext = function getContext(kind, options) {
-    return kind === 'webgpu' ? gpuContext(this, this._id) : plain.call(this, kind, options);
+    if (kind === 'webgpu') return gpuContext(this, this._id);
+    if (/^(experimental-)?webgl2?$/.test(kind)) return noWebGL(kind);
+    return plain.call(this, kind, options);
   };
   for (const dim of ['width', 'height']) {
     const d = Object.getOwnPropertyDescriptor(proto, dim);
