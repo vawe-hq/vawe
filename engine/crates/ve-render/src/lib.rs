@@ -247,6 +247,9 @@ fn connected(doc: &Document, mut node: ve_dom::NodeId) -> bool {
     true
 }
 
+/// Set in the serial of a WebGPU frame so it never equals the version of a 2d canvas.
+const GPU_SERIAL: u64 = 1 << 39;
+
 /// The pixels of every canvas in the page a script drew on, copied again only when the canvas changed since the last frame.
 fn canvas_images(s: &ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<RasterImage>)>) -> HashMap<ve_dom::NodeId, Arc<RasterImage>> {
     let mut out = HashMap::new();
@@ -261,6 +264,17 @@ fn canvas_images(s: &ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<Raster
             cache.insert(*id, (canvas.version, Arc::new(image)));
         }
         out.insert(ve_dom::NodeId(*id), cache[id].1.clone());
+    }
+    for (node, frame) in &s.canvas_frames {
+        if !connected(&s.document, *node) {
+            continue;
+        }
+        let fresh = cache.get(&node.0).is_some_and(|(v, _)| *v == frame.version | GPU_SERIAL);
+        if !fresh {
+            let image = RasterImage { width: frame.width, height: frame.height, serial: ((node.0 as u64) << 40) | frame.version | GPU_SERIAL, rgba: frame.rgba.to_vec() };
+            cache.insert(node.0, (frame.version | GPU_SERIAL, Arc::new(image)));
+        }
+        out.insert(*node, cache[&node.0].1.clone());
     }
     out
 }

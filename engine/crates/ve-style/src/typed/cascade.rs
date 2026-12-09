@@ -1,0 +1,419 @@
+//! The typed cascade: declarations are parsed by lightningcss into typed longhands, applied in cascade order onto a
+//! `ComputedStyle`, and every declaration that does not map is recorded as `Unsupported`.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use lightningcss::properties::{Property as P, PropertyId};
+use static_self::IntoOwned;
+use ve_dom::{Document, NodeId};
+
+use super::convert::{Cx, Decl, apply, extra};
+use super::registry::{ComputedStyle, Longhand};
+use super::types::BorderStyle;
+use super::unsupported::Unsupported;
+use crate::cascade::{Candidate, Origin, PRESENTATION, RankedRule, UA_CSS, rank, resolve_custom};
+use crate::compute::is_css_wide;
+use crate::sheet::{FontFaceRule, parse_opts, parse_sheet};
+use crate::text::{RawDecl, parse_declarations};
+use crate::{LengthCtx, Rgba, StyleSources, substitute_vars};
+
+#[derive(Clone, Copy, Debug)]
+enum Wide {
+    Inherit,
+    Initial,
+    Unset,
+}
+
+#[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
+enum Action {
+    Set(Decl),
+    Wide(Wide, Longhand),
+}
+
+#[derive(Clone, Debug)]
+struct Item {
+    longhand: Option<Longhand>,
+    action: Action,
+}
+
+type Parsed = Result<Arc<Vec<Item>>, String>;
+
+fn longhand_of(p: &P<'_>) -> Option<Longhand> {
+    Longhand::from_name(p.property_id().name())
+}
+
+fn expand(p: P<'_>, out: &mut Vec<P<'static>>) {
+    match p.property_id().longhands() {
+        None => out.push(p.into_owned()),
+        Some(ids) => {
+            for id in ids {
+                if let Some(l) = p.longhand(&id) {
+                    expand(l, out);
+                }
+            }
+        }
+    }
+}
+
+fn longhand_names(id: &PropertyId<'_>, out: &mut Vec<String>) {
+    match id.longhands() {
+        None => out.push(id.name().to_string()),
+        Some(ids) => ids.iter().for_each(|i| longhand_names(i, out)),
+    }
+}
+
+fn parse_decl(name: &str, value: &str) -> Parsed {
+    if let Some(d) = extra(name, value) {
+        let decl = d?;
+        return Ok(Arc::new(vec![Item { longhand: Longhand::from_name(name), action: Action::Set(decl) }]));
+    }
+    if is_css_wide(value) {
+        let kind = match value.trim().to_ascii_lowercase().as_str() {
+            "inherit" => Wide::Inherit,
+            "initial" => Wide::Initial,
+            _ => Wide::Unset,
+        };
+        let mut names = Vec::new();
+        longhand_names(&PropertyId::from(name), &mut names);
+        let mut items = Vec::new();
+        for n in names {
+            match Longhand::from_name(&n) {
+                Some(l) => items.push(Item { longhand: Some(l), action: Action::Wide(kind, l) }),
+                None => return Err(format!("{n} is not supported")),
+            }
+        }
+        return Ok(Arc::new(items));
+    }
+    let prop = P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))?;
+    match prop {
+        P::Unparsed(_) => Err("the value cannot be parsed".to_string()),
+        P::Custom(_) => Err("the property is not supported".to_string()),
+        other => {
+            let mut props = Vec::new();
+            expand(other, &mut props);
+            Ok(Arc::new(props.into_iter().map(|p| Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }).collect()))
+        }
+    }
+}
+
+const CACHE_LIMIT: usize = 20_000;
+
+/// Cascade: UA rules, then the page's sheets, then `style=""`, onto typed styles.
+#[derive(Clone)]
+pub struct StyleEngine {
+    rules: Arc<Vec<RankedRule>>,
+    font_faces: Arc<Vec<FontFaceRule>>,
+    unsupported: Arc<Vec<Unsupported>>,
+    cache: Arc<Mutex<HashMap<(String, String), Parsed>>>,
+    viewport: (f32, f32),
+}
+
+impl Default for StyleEngine {
+    fn default() -> Self {
+        StyleEngine::new(StyleSources::default())
+    }
+}
+
+impl std::fmt::Debug for StyleEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("typed::StyleEngine").field("rules", &self.rules.len()).field("viewport", &self.viewport).finish()
+    }
+}
+
+impl StyleEngine {
+    pub fn new(sources: StyleSources) -> Self {
+        let mut rules: Vec<RankedRule> = parse_sheet(UA_CSS).rules.into_iter().map(|rule| RankedRule { origin: Origin::UserAgent, rule }).collect();
+        let mut font_faces = Vec::new();
+        let mut warnings = Vec::new();
+        for css in &sources.sheets {
+            let sheet = parse_sheet(css);
+            warnings.extend(sheet.warnings.iter().map(|w| Unsupported { element: "<stylesheet>".into(), property: String::new(), value: String::new(), reason: w.clone() }));
+            rules.extend(sheet.rules.into_iter().map(|rule| RankedRule { origin: Origin::Author, rule }));
+            font_faces.extend(sheet.font_faces);
+        }
+        let engine = StyleEngine { rules: Arc::new(rules), font_faces: Arc::new(font_faces), unsupported: Arc::new(Vec::new()), cache: Arc::default(), viewport: (1920.0, 1080.0) };
+        let mut found = warnings;
+        found.extend(engine.scan_rules());
+        StyleEngine { unsupported: Arc::new(found), ..engine }
+    }
+
+    /// Dry-runs every author declaration that has no `var()` against a default style.
+    fn scan_rules(&self) -> Vec<Unsupported> {
+        let mut out: Vec<Unsupported> = Vec::new();
+        let cx = self.cx_for(&ComputedStyle::default(), None, 16.0);
+        for rr in self.rules.iter().filter(|r| r.origin == Origin::Author) {
+            for d in rr.rule.decls.iter().filter(|d| !d.name.starts_with("--") && !d.value.contains("var(")) {
+                let mut scratch = ComputedStyle::default();
+                if let Err(reason) = self.apply_text(&mut scratch, &d.name, &d.value, &cx) {
+                    let u = Unsupported { element: rr.rule.selectors.text.clone(), property: d.name.clone(), value: d.value.clone(), reason };
+                    if !out.contains(&u) {
+                        out.push(u);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The viewport that `vw`, `vh`, `vmin` and `vmax` resolve against. Default 1920x1080.
+    pub fn set_viewport(&mut self, width: f32, height: f32) {
+        self.viewport = (width, height);
+    }
+
+    /// Every `@font-face` rule of the page sheets, in source order.
+    pub fn font_faces(&self) -> &[FontFaceRule] {
+        &self.font_faces
+    }
+
+    /// Stylesheet-level findings: parse warnings and declarations (without `var()`) that do not map. Element-level
+    /// findings (declarations with `var()`, `style=""`) are on each `ComputedStyle`.
+    pub fn unsupported(&self) -> &[Unsupported] {
+        &self.unsupported
+    }
+
+    fn parsed(&self, name: &str, value: &str) -> Parsed {
+        let key = (name.to_string(), value.to_string());
+        if let Some(hit) = self.cache.lock().ok().and_then(|c| c.get(&key).cloned()) {
+            return hit;
+        }
+        let parsed = parse_decl(name, value);
+        if let Ok(mut c) = self.cache.lock() {
+            if c.len() > CACHE_LIMIT {
+                c.clear();
+            }
+            c.insert(key, parsed.clone());
+        }
+        parsed
+    }
+
+    fn cx_for(&self, style: &ComputedStyle, parent: Option<&ComputedStyle>, root_fs: f32) -> Cx {
+        Cx {
+            len: LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 },
+            parent_color: parent.map_or(Rgba::BLACK, |p| p.color),
+            parent_weight: parent.map_or(400.0, |p| p.font_weight),
+        }
+    }
+
+    fn apply_text(&self, style: &mut ComputedStyle, name: &str, value: &str, cx: &Cx) -> Result<(), String> {
+        for item in self.parsed(&name.to_ascii_lowercase(), value)?.iter() {
+            if let Action::Set(d) = &item.action {
+                apply(style, d, cx)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Lays one declared value over a computed style, as an animated value: no cascade, no `inherit`.
+    pub fn override_property(&self, style: &mut ComputedStyle, name: &str, text: &str) -> Result<(), String> {
+        let cx = Cx { len: style.ctx, parent_color: style.color, parent_weight: style.font_weight };
+        self.apply_text(style, name, text, &cx)
+    }
+
+    /// Lays one typed lightningcss property (a shorthand is expanded) over a computed style.
+    pub fn apply_property(&self, style: &mut ComputedStyle, prop: &P<'static>) -> Result<(), String> {
+        let cx = Cx { len: style.ctx, parent_color: style.color, parent_weight: style.font_weight };
+        let mut longhands = Vec::new();
+        expand(prop.clone(), &mut longhands);
+        for l in longhands {
+            apply(style, &Decl::Css(l), &cx)?;
+        }
+        Ok(())
+    }
+
+    /// The cascade for the whole document.
+    pub fn resolve(&self, doc: &Document) -> StyleMap {
+        let mut map = StyleMap::with_len(doc.len());
+        if let Some(root) = doc.document_element() {
+            self.resolve_into(doc, &mut map, root, 16.0);
+        }
+        map
+    }
+
+    /// Re-resolves `node` and everything under it after a style or attribute change there.
+    pub fn resolve_subtree(&self, doc: &Document, map: &mut StyleMap, node: NodeId) {
+        map.grow_to(doc.len());
+        let root_fs = doc.document_element().and_then(|r| map.get(r)).map_or(16.0, ComputedStyle::font_size);
+        self.resolve_into(doc, map, node, root_fs);
+    }
+
+    fn resolve_into(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32) {
+        let mut root_fs = root_fs;
+        let mut stack = vec![start];
+        while let Some(n) = stack.pop() {
+            if doc.element(n).is_none() {
+                continue;
+            }
+            let parent_style = doc.parent(n).filter(|p| doc.element(*p).is_some()).and_then(|p| map.get(p)).cloned();
+            let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs);
+            if doc.document_element() == Some(n) {
+                root_fs = style.font_size;
+            }
+            if let Some(slot) = map.get_mut(n) {
+                *slot = style;
+            }
+            stack.extend(doc.children(n).iter().rev());
+        }
+    }
+
+    fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32) -> ComputedStyle {
+        let inline: Vec<RawDecl> = doc.get_attribute(node, "style").map(parse_declarations).unwrap_or_default();
+        let presentation: Vec<RawDecl> = PRESENTATION
+            .iter()
+            .filter_map(|n| doc.get_attribute(node, n).map(|v| RawDecl { name: (*n).to_string(), value: v.trim().to_string(), important: false }))
+            .collect();
+
+        let mut cands: Vec<Candidate> = Vec::new();
+        for (i, d) in presentation.iter().enumerate() {
+            cands.push(Candidate { key: (0, 0, 0, i as u32), decl: d });
+        }
+        for (ri, rr) in self.rules.iter().enumerate() {
+            let Some(spec) = rr.rule.selectors.match_specificity(doc, node, None) else { continue };
+            for (di, d) in rr.rule.decls.iter().enumerate() {
+                cands.push(Candidate { key: (rank(rr.origin, d.important), spec, ri as u32, di as u32), decl: d });
+            }
+        }
+        for (i, d) in inline.iter().enumerate() {
+            cands.push(Candidate { key: (rank(Origin::Author, d.important), u32::MAX, u32::MAX, i as u32), decl: d });
+        }
+        cands.sort_by_key(|c| c.key);
+
+        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands);
+        let mut style = ComputedStyle::default();
+        if let Some(p) = parent {
+            style.inherit_from(p);
+        }
+        style.custom = custom.clone();
+
+        let label = element_label(doc, node);
+        let mut work: Vec<(&RawDecl, Item)> = Vec::new();
+        for c in &cands {
+            if c.decl.name.starts_with("--") {
+                continue;
+            }
+            let Some(text) = substitute_vars(&c.decl.value, &custom) else { continue };
+            match self.parsed(&c.decl.name, &text) {
+                Ok(items) => work.extend(items.iter().map(|i| (c.decl, i.clone()))),
+                Err(reason) => record(&mut style, &label, c.decl, reason),
+            }
+        }
+
+        let default = ComputedStyle::default();
+        let first = |i: &Item| matches!(i.longhand, Some(Longhand::FontSize | Longhand::Color));
+        let parent_fs = parent.map_or(16.0, |p| p.font_size);
+        for pass_one in [true, false] {
+            let font_size = if pass_one { parent_fs } else { style.font_size };
+            let cx = Cx {
+                len: LengthCtx { font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 },
+                parent_color: parent.map_or(Rgba::BLACK, |p| p.color),
+                parent_weight: parent.map_or(400.0, |p| p.font_weight),
+            };
+            for (decl, item) in work.iter().filter(|(_, i)| first(i) == pass_one) {
+                let result = match &item.action {
+                    Action::Set(d) => apply(&mut style, d, &cx),
+                    Action::Wide(kind, l) => {
+                        apply_wide(&mut style, *kind, *l, parent, &default);
+                        Ok(())
+                    }
+                };
+                if let Err(reason) = result {
+                    record(&mut style, &label, decl, reason);
+                }
+            }
+        }
+        style.ctx = LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 };
+        zero_hidden_borders(&mut style);
+        style
+    }
+}
+
+fn apply_wide(style: &mut ComputedStyle, kind: Wide, l: Longhand, parent: Option<&ComputedStyle>, default: &ComputedStyle) {
+    let from_parent = match kind {
+        Wide::Inherit => true,
+        Wide::Initial => false,
+        Wide::Unset => l.inherited(),
+    };
+    match (from_parent, parent) {
+        (true, Some(p)) => style.copy_longhand(p, l),
+        (true, None) | (false, _) => style.copy_longhand(default, l),
+    }
+}
+
+fn record(style: &mut ComputedStyle, label: &str, decl: &RawDecl, reason: String) {
+    let u = Unsupported { element: label.to_string(), property: decl.name.clone(), value: decl.value.clone(), reason };
+    if !style.unsupported.contains(&u) {
+        ve_dom::diag::record(u.clone());
+        style.unsupported.push(u);
+    }
+}
+
+fn zero_hidden_borders(style: &mut ComputedStyle) {
+    let hidden = |s: BorderStyle| matches!(s, BorderStyle::None | BorderStyle::Hidden);
+    if hidden(style.border_top_style) {
+        style.border_top_width = 0.0;
+    }
+    if hidden(style.border_right_style) {
+        style.border_right_width = 0.0;
+    }
+    if hidden(style.border_bottom_style) {
+        style.border_bottom_width = 0.0;
+    }
+    if hidden(style.border_left_style) {
+        style.border_left_width = 0.0;
+    }
+}
+
+fn element_label(doc: &Document, node: NodeId) -> String {
+    let mut s = doc.tag(node).unwrap_or("?").to_string();
+    if let Some(id) = doc.get_attribute(node, "id").filter(|i| !i.is_empty()) {
+        s.push('#');
+        s.push_str(id);
+    }
+    if let Some(cls) = doc.get_attribute(node, "class") {
+        for c in cls.split_whitespace() {
+            s.push('.');
+            s.push_str(c);
+        }
+    }
+    s
+}
+
+/// One `ComputedStyle` per `NodeId` (text and comment nodes get a default one).
+#[derive(Clone, Debug, Default)]
+pub struct StyleMap {
+    styles: Vec<ComputedStyle>,
+}
+
+impl StyleMap {
+    pub fn grow_to(&mut self, n: usize) {
+        if self.styles.len() < n {
+            self.styles.resize(n, ComputedStyle::default());
+        }
+    }
+
+    pub fn with_len(n: usize) -> Self {
+        StyleMap { styles: vec![ComputedStyle::default(); n] }
+    }
+
+    pub fn get(&self, id: NodeId) -> Option<&ComputedStyle> {
+        self.styles.get(id.index())
+    }
+
+    pub fn get_mut(&mut self, id: NodeId) -> Option<&mut ComputedStyle> {
+        self.styles.get_mut(id.index())
+    }
+
+    /// Every element-level finding of the document, each (property, value, reason) once.
+    pub fn unsupported(&self) -> Vec<Unsupported> {
+        let mut out: Vec<Unsupported> = Vec::new();
+        for s in &self.styles {
+            for u in s.unsupported() {
+                if !out.iter().any(|o| o.property == u.property && o.value == u.value && o.reason == u.reason) {
+                    out.push(u.clone());
+                }
+            }
+        }
+        out
+    }
+}

@@ -32,15 +32,21 @@ fn is_script_type(kind: &str) -> bool {
     kind.is_empty() || kind == "module" || kind.contains("javascript")
 }
 
-/// Relative module specifiers of static `import ... from`, `import "x"` and `export ... from`.
+/// Relative and `/absolute` module specifiers of static `import ... from`, `import "x"` and `export ... from`.
 fn static_imports(source: &str) -> Vec<String> {
     let re = Regex::new(r#"(?m)(?:^|[;}\s])(?:import|export)\s*(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]"#).expect("import pattern");
-    re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../")) && !spec.contains("://")).collect()
+    re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../") || (spec.starts_with('/') && !spec.starts_with("//"))) && !spec.contains("://")).collect()
+}
+
+/// The folder `/absolute` urls resolve against: the nearest parent that holds `core/engine/page-clock.js`.
+fn repo_root(dir: &Path) -> Option<std::path::PathBuf> {
+    dir.ancestors().find(|d| d.join("core/engine/page-clock.js").is_file()).map(Path::to_path_buf)
 }
 
 fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
     let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-    if seen.contains(&key) {
+    // Vendored libraries are not the page's own code: three's WebGPU build also names the WebGL context.
+    if seen.contains(&key) || key.components().any(|c| c.as_os_str() == "vendor") {
         return;
     }
     seen.push(key);
@@ -63,6 +69,7 @@ fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>
 
 /// The text of every classic script and module the page runs, and the reasons a script could not be read.
 fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
+    let root = repo_root(&page.base_dir).unwrap_or_else(|| page.base_dir.clone());
     let doc = &page.doc;
     let root = page.contract_root();
     let (mut out, mut problems, mut seen) = (Vec::new(), Vec::new(), Vec::new());

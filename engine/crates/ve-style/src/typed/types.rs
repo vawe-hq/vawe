@@ -1,0 +1,189 @@
+//! Value types of the typed computed style. Every type is an enum or a struct: no strings, no either/or lengths.
+
+use crate::Rgba;
+
+/// `px + percent% of the basis`. `calc(50% - 4px)` keeps both parts. `percent` is in percent points (50 means 50%).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LengthPercentage {
+    pub px: f32,
+    pub percent: f32,
+}
+
+impl LengthPercentage {
+    pub const ZERO: LengthPercentage = LengthPercentage { px: 0.0, percent: 0.0 };
+
+    pub const fn px(px: f32) -> Self {
+        LengthPercentage { px, percent: 0.0 }
+    }
+
+    pub const fn percent(percent: f32) -> Self {
+        LengthPercentage { px: 0.0, percent }
+    }
+
+    /// The one place a length-percentage meets its containing-block size.
+    pub fn resolve(self, basis: f32) -> f32 {
+        self.px + self.percent / 100.0 * basis
+    }
+
+    pub fn is_px_only(self) -> bool {
+        self.percent == 0.0
+    }
+
+    pub(crate) fn add(self, o: Self, sign: f32) -> Self {
+        LengthPercentage { px: self.px + sign * o.px, percent: self.percent + sign * o.percent }
+    }
+
+    pub(crate) fn scale(self, k: f32) -> Self {
+        LengthPercentage { px: self.px * k, percent: self.percent * k }
+    }
+}
+
+/// `<length-percentage> | auto` (margins, insets, flex-basis).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LengthPercentageAuto {
+    Auto,
+    Lp(LengthPercentage),
+}
+
+impl LengthPercentageAuto {
+    pub const ZERO: LengthPercentageAuto = LengthPercentageAuto::Lp(LengthPercentage::ZERO);
+}
+
+/// `width`, `height`, `min-*`, `max-*`. `None` occurs only for `max-*`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Size {
+    Auto,
+    None,
+    Lp(LengthPercentage),
+    MinContent,
+    MaxContent,
+    FitContent,
+}
+
+/// The two radii of one corner.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CornerRadius {
+    pub x: LengthPercentage,
+    pub y: LengthPercentage,
+}
+
+/// A colour that may still be `currentcolor`. Resolve with `ComputedStyle::resolve_color`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ColorValue {
+    Current,
+    Rgba(Rgba),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LineHeight {
+    Normal,
+    /// A multiple of the element's font size.
+    Number(f32),
+    Px(f32),
+}
+
+/// `fill` and `stroke`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Paint {
+    None,
+    Color(ColorValue),
+    Url(String),
+}
+
+/// One function of a `transform` list, lengths resolved against the font size and viewport, angles in radians.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TransformOp {
+    Translate { x: LengthPercentage, y: LengthPercentage },
+    Scale { x: f32, y: f32 },
+    Rotate(f32),
+    Skew { x: f32, y: f32 },
+    Matrix { a: f32, b: f32, c: f32, d: f32, e: f32, f: f32 },
+}
+
+/// `transform-origin` (x and y; the z offset is not supported).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Origin {
+    pub x: LengthPercentage,
+    pub y: LengthPercentage,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shadow {
+    pub dx: f32,
+    pub dy: f32,
+    pub blur: f32,
+    pub spread: f32,
+    pub color: ColorValue,
+    pub inset: bool,
+}
+
+/// One function of a `filter` list. Only the functions the paint stage draws are representable.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FilterOp {
+    Blur(f32),
+    DropShadow { dx: f32, dy: f32, blur: f32, color: ColorValue },
+}
+
+/// `font-variant-numeric` features.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NumericFeatures {
+    pub tabular: bool,
+    pub proportional: bool,
+    pub lining: bool,
+    pub oldstyle: bool,
+    pub slashed_zero: bool,
+}
+
+macro_rules! keywords {
+    ($($(#[$m:meta])* $name:ident { $($var:ident = $kw:literal),+ $(,)? })*) => {$(
+        $(#[$m])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum $name { $($var),+ }
+
+        impl $name {
+            pub const ALL: &'static [$name] = &[$($name::$var),+];
+
+            pub fn as_css(self) -> &'static str {
+                match self { $($name::$var => $kw),+ }
+            }
+
+            pub fn from_css(text: &str) -> Option<$name> {
+                match text { $($kw => Some($name::$var),)+ _ => None }
+            }
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                $name::ALL[0]
+            }
+        }
+    )*};
+}
+
+keywords! {
+    Display { Inline = "inline", None = "none", Contents = "contents", Block = "block", Flex = "flex", Grid = "grid", InlineBlock = "inline-block", InlineFlex = "inline-flex", InlineGrid = "inline-grid", ListItem = "list-item", FlowRoot = "flow-root", Table = "table", InlineTable = "inline-table", TableRow = "table-row", TableCell = "table-cell" }
+    Position { Static = "static", Relative = "relative", Absolute = "absolute", Fixed = "fixed", Sticky = "sticky" }
+    BoxSizing { ContentBox = "content-box", BorderBox = "border-box" }
+    Overflow { Visible = "visible", Hidden = "hidden", Clip = "clip", Scroll = "scroll", Auto = "auto" }
+    BorderStyle { None = "none", Hidden = "hidden", Dotted = "dotted", Dashed = "dashed", Solid = "solid", Double = "double", Groove = "groove", Ridge = "ridge", Inset = "inset", Outset = "outset" }
+    FlexDirection { Row = "row", RowReverse = "row-reverse", Column = "column", ColumnReverse = "column-reverse" }
+    FlexWrap { NoWrap = "nowrap", Wrap = "wrap", WrapReverse = "wrap-reverse" }
+    /// `align-*` and `justify-*` keywords. `Auto` is valid for the `*-self` properties only.
+    Align { Normal = "normal", Auto = "auto", Start = "start", End = "end", FlexStart = "flex-start", FlexEnd = "flex-end", Center = "center", Stretch = "stretch", Baseline = "baseline", SpaceBetween = "space-between", SpaceAround = "space-around", SpaceEvenly = "space-evenly", SelfStart = "self-start", SelfEnd = "self-end", Left = "left", Right = "right" }
+    GridAutoFlow { Row = "row", Column = "column", RowDense = "row dense", ColumnDense = "column dense" }
+    FontStyle { Normal = "normal", Italic = "italic", Oblique = "oblique" }
+    WhiteSpace { Normal = "normal", NoWrap = "nowrap", Pre = "pre", PreWrap = "pre-wrap", PreLine = "pre-line", BreakSpaces = "break-spaces" }
+    TextAlign { Start = "start", End = "end", Left = "left", Right = "right", Center = "center", Justify = "justify", MatchParent = "match-parent" }
+    TextTransform { None = "none", Uppercase = "uppercase", Lowercase = "lowercase", Capitalize = "capitalize" }
+    WordBreak { Normal = "normal", KeepAll = "keep-all", BreakAll = "break-all", BreakWord = "break-word" }
+    OverflowWrap { Normal = "normal", Anywhere = "anywhere", BreakWord = "break-word" }
+    Visibility { Visible = "visible", Hidden = "hidden", Collapse = "collapse" }
+    BlendMode { Normal = "normal", Multiply = "multiply", Screen = "screen", Overlay = "overlay", Darken = "darken", Lighten = "lighten", ColorDodge = "color-dodge", ColorBurn = "color-burn", HardLight = "hard-light", SoftLight = "soft-light", Difference = "difference", Exclusion = "exclusion", Hue = "hue", Saturation = "saturation", Color = "color", Luminosity = "luminosity" }
+    Isolation { Auto = "auto", Isolate = "isolate" }
+    StrokeLinecap { Butt = "butt", Round = "round", Square = "square" }
+    StrokeLinejoin { Miter = "miter", Round = "round", Bevel = "bevel", MiterClip = "miter-clip", Arcs = "arcs" }
+    ObjectFit { Fill = "fill", Contain = "contain", Cover = "cover", None = "none", ScaleDown = "scale-down" }
+    AnimationDirection { Normal = "normal", Reverse = "reverse", Alternate = "alternate", AlternateReverse = "alternate-reverse" }
+    AnimationFillMode { None = "none", Forwards = "forwards", Backwards = "backwards", Both = "both" }
+    AnimationPlayState { Running = "running", Paused = "paused" }
+}

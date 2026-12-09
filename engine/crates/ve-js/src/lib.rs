@@ -11,10 +11,12 @@ mod loader;
 mod ops;
 mod selector;
 mod state;
+#[cfg(feature = "webgpu")]
+mod webgpu;
 
 pub use host::{BasicHost, FontFaceDecl, PageHost, Rect};
 pub use selector::{SelectorList, query_all};
-pub use state::{PageEnv, PageState};
+pub use state::{CanvasFrame, PageEnv, PageState};
 
 use deno_core::{JsRuntime, ModuleSpecifier, PollEventLoopOptions, RuntimeOptions};
 use deno_core::v8;
@@ -109,7 +111,7 @@ struct PageFacts {
     duration: Option<f64>,
 }
 
-const BOOTSTRAP: [(&str, &str); 4] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js"))];
+const BOOTSTRAP: [(&str, &str); 5] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js")), ("ve:webgpu", include_str!("../js/webgpu.js"))];
 const CONTRACT_SCRIPTS: [&str; 2] = ["page-clock.js", "page-seek.js"];
 
 fn script_error(name: &str, e: impl std::fmt::Display) -> JsError {
@@ -135,12 +137,17 @@ impl JsPage {
     }
 
     fn with_document(document: Document, host: Box<dyn PageHost>, env: PageEnv, facts: PageFacts, limits: Limits) -> Result<JsPage, JsError> {
-        let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone()));
+        let maps: Vec<String> = document.descendants(document.root()).into_iter().filter(|&n| document.tag(n) == Some("script") && document.get_attribute(n, "type").is_some_and(|t| t.trim().eq_ignore_ascii_case("importmap"))).map(|n| document.text_content(n)).collect();
+        let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone(), ModuleSpecifier::parse(&env.page_url).ok(), loader::import_map(&maps)));
         let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().map_err(|e| script_error("tokio", e))?;
         let runtime = {
             let _entered = rt.enter();
             let create_params = v8::CreateParams::default().heap_limits(0, limits.heap_bytes);
-            JsRuntime::new(RuntimeOptions { extensions: vec![ops::ve_page::init()], module_loader: Some(loader), create_params: Some(create_params), ..Default::default() })
+            let mut extensions = Vec::new();
+            #[cfg(feature = "webgpu")]
+            extensions.extend(webgpu::extensions());
+            extensions.push(ops::ve_page::init());
+            JsRuntime::new(RuntimeOptions { extensions, module_loader: Some(loader), create_params: Some(create_params), ..Default::default() })
         };
         let mut runtime = runtime;
         let handle = runtime.v8_isolate().thread_safe_handle();
