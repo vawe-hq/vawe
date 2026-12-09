@@ -37,10 +37,11 @@ struct State {
     kind: Kind,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Op {
     Blur { sigma: f32 },
     DropShadow { dx: i32, dy: i32, sigma: f32, color: [f32; 4] },
+    Svg { filter: Arc<usvg::filter::Filter>, to_canvas: [f64; 6] },
 }
 
 pub struct CpuCompositor {
@@ -165,8 +166,17 @@ fn blend(b: BlendMode) -> PBlend {
         BlendMode::SoftLight => Mix::SoftLight,
         BlendMode::Difference => Mix::Difference,
         BlendMode::Exclusion => Mix::Exclusion,
+        BlendMode::SourceIn | BlendMode::SourceOut | BlendMode::Xor | BlendMode::DestinationIn => Mix::Normal,
     };
-    PBlend::new(mix, if b == BlendMode::PlusLighter { Compose::PlusLighter } else { Compose::SrcOver })
+    let compose = match b {
+        BlendMode::PlusLighter => Compose::PlusLighter,
+        BlendMode::SourceIn => Compose::SrcIn,
+        BlendMode::SourceOut => Compose::SrcOut,
+        BlendMode::Xor => Compose::Xor,
+        BlendMode::DestinationIn => Compose::DestIn,
+        BlendMode::Normal | BlendMode::Multiply | BlendMode::Screen | BlendMode::Overlay | BlendMode::Darken | BlendMode::Lighten | BlendMode::ColorDodge | BlendMode::ColorBurn | BlendMode::HardLight | BlendMode::SoftLight | BlendMode::Difference | BlendMode::Exclusion => Compose::SrcOver,
+    };
+    PBlend::new(mix, compose)
 }
 
 fn set_brush(ctx: &mut RenderContext, brush: &Brush) {
@@ -187,6 +197,13 @@ fn set_brush(ctx: &mut RenderContext, brush: &Brush) {
                 .with_stops(stops(s).as_slice());
             ctx.set_paint(g);
             ctx.set_paint_transform(KAffine::translate((cx, cy)) * KAffine::scale_non_uniform(1.0, *ratio as f64) * KAffine::translate((-cx, -cy)));
+        }
+        Brush::Conic { center, from, stops: s } => {
+            let start = *from - std::f32::consts::FRAC_PI_2;
+            let g = Gradient::new_sweep((center.0 as f64, center.1 as f64), start, start + std::f32::consts::TAU)
+                .with_interpolation_alpha_space(InterpolationAlphaSpace::Premultiplied)
+                .with_stops(stops(s).as_slice());
+            ctx.set_paint(g);
         }
     }
 }
@@ -587,8 +604,24 @@ impl CpuCompositor {
         let scale = (a * d - b * c).abs().sqrt();
         let mut ops = Vec::new();
         let (mut reach, mut shift) = (0u32, (0u32, 0u32));
+        let (cw, ch) = (s.pixmap.width() as usize, s.pixmap.height() as usize);
+        let mut svg_region: Option<(usize, usize, usize, usize)> = None;
         for f in &p.filters {
             match f {
+                Filter::Svg(svg) => {
+                    let to_canvas = (tf * KAffine::new(svg.to_layer)).as_coeffs();
+                    let r = svg.filter.rect();
+                    let [ta, tb, tc, td, te, tf_] = to_canvas;
+                    if tb.abs() > 1e-6 || tc.abs() > 1e-6 || ta <= 0.0 || td <= 0.0 {
+                        self.problems.push("an svg filter on an element that is rotated, skewed or mirrored is not supported".into());
+                        continue;
+                    }
+                    let clampf = |v: f64, max: usize| (v.max(0.0) as usize).min(max);
+                    let (x0, y0) = (clampf((r.x() as f64 * ta + te).floor(), cw), clampf((r.y() as f64 * td + tf_).floor(), ch));
+                    let (x1, y1) = (clampf(((r.x() + r.width()) as f64 * ta + te).ceil(), cw), clampf(((r.y() + r.height()) as f64 * td + tf_).ceil(), ch));
+                    svg_region = Some(svg_region.map_or((x0, y0, x1, y1), |a| (a.0.min(x0), a.1.min(y0), a.2.max(x1), a.3.max(y1))));
+                    ops.push(Op::Svg { filter: svg.filter.clone(), to_canvas });
+                }
                 Filter::Blur(r) => {
                     let sigma = (*r as f64 * scale) as f32;
                     reach += blur::reach(sigma);
@@ -604,14 +637,19 @@ impl CpuCompositor {
                 }
             }
         }
-        if let Some((x0, y0, x1, y1)) = alpha_bounds(&s.pixmap) {
+        let content = match (alpha_bounds(&s.pixmap), svg_region) {
+            (Some(a), Some(r)) => Some((a.0.min(r.0), a.1.min(r.1), a.2.max(r.2), a.3.max(r.3))),
+            (a, r) => a.or(r),
+        };
+        if let Some((x0, y0, x1, y1)) = content {
             let (px, py) = ((reach + shift.0) as usize, (reach + shift.1) as usize);
-            let (cw, ch) = (s.pixmap.width() as usize, s.pixmap.height() as usize);
             let (rx0, ry0) = (x0.saturating_sub(px), y0.saturating_sub(py));
             let (rw, rh) = ((x1 + px).min(cw) - rx0, (y1 + py).min(ch) - ry0);
             self.load_region(&s.pixmap, (rx0, ry0), (rw, rh));
             for op in &ops {
-                self.apply(*op, rw, rh);
+                if let Err(e) = self.apply(op, (rx0, ry0), rw, rh) {
+                    self.problems.push(e);
+                }
             }
             let image = self.store_region(rw, rh);
             self.paint_image(image, (rx0, ry0), tf, p);
@@ -629,10 +667,19 @@ impl CpuCompositor {
         }
     }
 
-    fn apply(&mut self, op: Op, w: usize, h: usize) {
+    fn apply(&mut self, op: &Op, (ox, oy): (usize, usize), w: usize, h: usize) -> Result<(), String> {
         match op {
-            Op::Blur { sigma } => blur::gaussian(&mut self.buf, &mut self.scratch, w, h, sigma),
+            Op::Blur { sigma } => blur::gaussian(&mut self.buf, &mut self.scratch, w, h, *sigma),
+            Op::Svg { filter, to_canvas } => {
+                let mut px: Vec<u8> = self.buf.iter().map(|v| (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8).collect();
+                let [a, b, c, d, e, f] = *to_canvas;
+                crate::fx::apply(filter, [a, b, c, d, e - ox as f64, f - oy as f64], &mut px, w, h)?;
+                for (v, p) in self.buf.iter_mut().zip(&px) {
+                    *v = *p as f32 / 255.0;
+                }
+            }
             Op::DropShadow { dx, dy, sigma, color: col } => {
+                let (dx, dy, col, sigma) = (*dx, *dy, *col, *sigma);
                 self.shadow.clone_from(&self.buf);
                 blur::gaussian(&mut self.shadow, &mut self.scratch, w, h, sigma);
                 for y in 0..h as i32 {
@@ -650,6 +697,7 @@ impl CpuCompositor {
                 }
             }
         }
+        Ok(())
     }
 
     fn store_region(&self, w: usize, h: usize) -> Pixmap {

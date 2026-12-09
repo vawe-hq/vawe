@@ -6,7 +6,8 @@ use crate::transform3d::Mat4;
 use crate::{BlendMode, Brush, Clip, Corner, CornerRadii, Filter, GradientStop};
 use lightningcss::properties::border_radius::BorderRadius;
 use lightningcss::properties::masking::{ClipPath, GeometryBox};
-use lightningcss::values::gradient::{Circle, Ellipse, EndingShape, Gradient, GradientItem, LineDirection, LinearGradient, RadialGradient, ShapeExtent};
+use lightningcss::values::gradient::{Circle, ConicGradient, Ellipse, EndingShape, Gradient, GradientItem, LineDirection, LinearGradient, RadialGradient, ShapeExtent};
+use lightningcss::values::percentage::DimensionPercentage;
 use lightningcss::values::position::{HorizontalPositionKeyword, VerticalPositionKeyword};
 use lightningcss::values::shape::{BasicShape, FillRule, ShapeRadius};
 use lightningcss::values::size::Size2D;
@@ -53,14 +54,20 @@ pub(crate) fn matrix(s: &ComputedStyle, rect: Rect) -> Mat4 {
     m
 }
 
-pub(crate) fn filters(s: &ComputedStyle) -> Vec<Filter> {
-    s.filter()
-        .iter()
-        .map(|f| match *f {
-            FilterOp::Blur(r) => Filter::Blur(r.max(0.0)),
-            FilterOp::DropShadow { dx, dy, blur, color } => Filter::DropShadow { dx, dy, blur, color: s.resolve_color(color) },
-        })
-        .collect()
+/// The functions of `filter`; `svg` resolves a `url(#id)` to its filter, or says why it cannot.
+pub(crate) fn filters(s: &ComputedStyle, svg: &dyn Fn(&str) -> Result<Filter, String>) -> Vec<Filter> {
+    let mut out = Vec::new();
+    for f in s.filter() {
+        match *f {
+            FilterOp::Blur(r) => out.push(Filter::Blur(r.max(0.0))),
+            FilterOp::DropShadow { dx, dy, blur, color } => out.push(Filter::DropShadow { dx, dy, blur, color: s.resolve_color(color) }),
+            FilterOp::Url(ref id) => match svg(id) {
+                Ok(f) => out.push(f),
+                Err(reason) => record("filter", &format!("url(#{id})"), &reason),
+            },
+        }
+    }
+    out
 }
 
 pub(crate) fn blend(b: StyleBlend) -> BlendMode {
@@ -160,7 +167,60 @@ fn stop_offsets(items: &[GradientItem<lightningcss::values::length::LengthPercen
         .collect())
 }
 
-fn linear(g: &LinearGradient, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<Brush> {
+/// Most stops a repeating gradient may expand to; a finer period is refused.
+const MAX_REPEAT_STOPS: usize = 4096;
+
+fn color_at(stops: &[GradientStop], t: f32) -> Rgba {
+    let Some(first) = stops.first() else { return Rgba::TRANSPARENT };
+    if t <= first.offset {
+        return first.color;
+    }
+    for w in stops.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        if t <= b.offset {
+            let k = if b.offset > a.offset { (t - a.offset) / (b.offset - a.offset) } else { 1.0 };
+            let (pa, pb) = (a.color.a as f32 / 255.0, b.color.a as f32 / 255.0);
+            let alpha = pa + (pb - pa) * k;
+            let ch = |x: u8, y: u8| {
+                let (px, py) = (x as f32 * pa, y as f32 * pb);
+                let v = px + (py - px) * k;
+                if alpha > 0.0 { (v / alpha).round().clamp(0.0, 255.0) as u8 } else { 0 }
+            };
+            return Rgba::new(ch(a.color.r, b.color.r), ch(a.color.g, b.color.g), ch(a.color.b, b.color.b), (alpha * 255.0).round() as u8);
+        }
+    }
+    stops.last().map_or(Rgba::TRANSPARENT, |s| s.color)
+}
+
+/// The stops of a repeating gradient laid over `[from, to]` of its line, as offsets of that span (0 to 1).
+fn repeated(stops: &[GradientStop], from: f32, to: f32) -> Res<Vec<GradientStop>> {
+    let (first, last) = match (stops.first(), stops.last()) {
+        (Some(f), Some(l)) => (f.offset, l.offset),
+        _ => return Err("a gradient needs colour stops".into()),
+    };
+    let period = last - first;
+    if period <= 1e-6 {
+        let c = stops.last().map_or(Rgba::TRANSPARENT, |s| s.color);
+        return Ok(vec![GradientStop { offset: 0.0, color: c }, GradientStop { offset: 1.0, color: c }]);
+    }
+    let (k0, k1) = (((from - first) / period).floor() as i64, ((to - first) / period).ceil() as i64);
+    if ((k1 - k0 + 1) as usize).saturating_mul(stops.len()) > MAX_REPEAT_STOPS {
+        return Err("a repeating gradient with this fine a period is not supported".into());
+    }
+    let mut all = Vec::new();
+    for k in k0..=k1 {
+        for s in stops {
+            all.push(GradientStop { offset: s.offset + k as f32 * period, color: s.color });
+        }
+    }
+    let span = (to - from).max(1e-6);
+    let mut out = vec![GradientStop { offset: 0.0, color: color_at(&all, from) }];
+    out.extend(all.iter().filter(|s| s.offset > from && s.offset < to).map(|s| GradientStop { offset: (s.offset - from) / span, color: s.color }));
+    out.push(GradientStop { offset: 1.0, color: color_at(&all, to) });
+    Ok(out)
+}
+
+fn linear(g: &LinearGradient, repeating: bool, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<Brush> {
     let (w, h) = (rect.w, rect.h);
     let (dx, dy) = match &g.direction {
         LineDirection::Angle(a) => {
@@ -180,12 +240,15 @@ fn linear(g: &LinearGradient, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<
     let n = (dx * dx + dy * dy).sqrt().max(1e-6);
     let dir = (dx / n, dy / n);
     let len = (w * dir.0).abs() + (h * dir.1).abs();
-    let stops = stop_offsets(&g.items, len, current, ctx)?;
+    let mut stops = stop_offsets(&g.items, len, current, ctx)?;
+    if repeating {
+        stops = repeated(&stops, 0.0, 1.0)?;
+    }
     let (cx, cy) = (rect.x + w / 2.0, rect.y + h / 2.0);
     Ok(Brush::Linear { start: (cx - dir.0 * len / 2.0, cy - dir.1 * len / 2.0), end: (cx + dir.0 * len / 2.0, cy + dir.1 * len / 2.0), stops })
 }
 
-fn radial(g: &RadialGradient, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<Brush> {
+fn radial(g: &RadialGradient, repeating: bool, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<Brush> {
     let (w, h) = (rect.w, rect.h);
     let at = typed::resolve_position(&g.position, ctx)?;
     let (ox, oy) = (at.x.resolve(w), at.y.resolve(h));
@@ -222,18 +285,67 @@ fn radial(g: &RadialGradient, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<
         EndingShape::Ellipse(Ellipse::Extent(e)) => extent(*e, false),
     };
     let (rx, ry) = (rx.max(0.01), ry.max(0.01));
-    let stops = stop_offsets(&g.items, rx, current, ctx)?;
-    Ok(Brush::Radial { center: (rect.x + ox, rect.y + oy), radius: rx, ratio: ry / rx, stops })
+    let mut stops = stop_offsets(&g.items, rx, current, ctx)?;
+    let mut radius = rx;
+    if repeating {
+        let reach = |x: f32, y: f32| ((x / rx).powi(2) + (y / ry).powi(2)).sqrt();
+        let far = reach(dl.max(dr), dt.max(db));
+        stops = repeated(&stops, 0.0, far.max(1e-3))?;
+        radius = rx * far.max(1e-3);
+    }
+    Ok(Brush::Radial { center: (rect.x + ox, rect.y + oy), radius, ratio: ry / rx, stops })
+}
+
+fn conic(g: &ConicGradient, repeating: bool, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<Brush> {
+    let at = typed::resolve_position(&g.position, ctx)?;
+    let mut raw: Vec<(Rgba, Option<f32>)> = Vec::new();
+    for item in &g.items {
+        let GradientItem::ColorStop(stop) = item else { return Err("a gradient colour hint is not supported".into()) };
+        let color = typed::resolve_css_color(&stop.color, current)?;
+        let at = match &stop.position {
+            None => None,
+            Some(DimensionPercentage::Dimension(a)) => Some(a.to_radians() / std::f32::consts::TAU),
+            Some(DimensionPercentage::Percentage(p)) => Some(p.0),
+            Some(DimensionPercentage::Calc(_)) => return Err("calc() in a conic gradient stop is not supported".into()),
+        };
+        raw.push((color, at));
+    }
+    let Some(last) = raw.len().checked_sub(1) else { return Err("a gradient needs colour stops".into()) };
+    raw[0].1.get_or_insert(0.0);
+    raw[last].1.get_or_insert(1.0);
+    let mut prev = 0usize;
+    for i in 1..=last {
+        if let Some(b) = raw[i].1 {
+            let a = raw[prev].1.unwrap_or(0.0);
+            for (k, stop) in raw.iter_mut().enumerate().take(i).skip(prev + 1) {
+                stop.1 = Some(a + (b - a) * (k - prev) as f32 / (i - prev) as f32);
+            }
+            prev = i;
+        }
+    }
+    let mut max = 0.0f32;
+    let mut stops: Vec<GradientStop> = raw
+        .into_iter()
+        .map(|(color, p)| {
+            max = max.max(p.unwrap_or(0.0));
+            GradientStop { offset: max, color }
+        })
+        .collect();
+    if repeating {
+        stops = repeated(&stops, 0.0, 1.0)?;
+    }
+    Ok(Brush::Conic { center: (rect.x + at.x.resolve(rect.w), rect.y + at.y.resolve(rect.h)), from: g.angle.to_radians(), stops })
 }
 
 /// A gradient image resolved for a box in page pixels.
 pub(crate) fn gradient(g: &Gradient, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<Brush> {
     match g {
-        Gradient::Linear(l) => linear(l, rect, current, ctx),
-        Gradient::Radial(r) => radial(r, rect, current, ctx),
-        Gradient::RepeatingLinear(_) => Err("repeating-linear-gradient() is not supported".into()),
-        Gradient::RepeatingRadial(_) => Err("repeating-radial-gradient() is not supported".into()),
-        Gradient::Conic(_) | Gradient::RepeatingConic(_) => Err("conic-gradient() is not supported".into()),
+        Gradient::Linear(l) => linear(l, false, rect, current, ctx),
+        Gradient::Radial(r) => radial(r, false, rect, current, ctx),
+        Gradient::RepeatingLinear(l) => linear(l, true, rect, current, ctx),
+        Gradient::RepeatingRadial(r) => radial(r, true, rect, current, ctx),
+        Gradient::Conic(c) => conic(c, false, rect, current, ctx),
+        Gradient::RepeatingConic(c) => conic(c, true, rect, current, ctx),
         Gradient::WebKitGradient(_) => Err("-webkit-gradient() is not supported".into()),
     }
 }
@@ -356,7 +468,7 @@ mod tests {
     #[test]
     fn filters_resolve_current_colour() {
         let (doc, styles) = first("<div id=a style='color: red; filter: blur(8px) drop-shadow(2px 3px 4px)'></div>");
-        let f = filters(styles.get(doc.get_element_by_id("a").unwrap()).unwrap());
+        let f = filters(styles.get(doc.get_element_by_id("a").unwrap()).unwrap(), &|_| Err("no svg".into()));
         assert_eq!(f, vec![Filter::Blur(8.0), Filter::DropShadow { dx: 2.0, dy: 3.0, blur: 4.0, color: Rgba::new(255, 0, 0, 255) }]);
     }
 }

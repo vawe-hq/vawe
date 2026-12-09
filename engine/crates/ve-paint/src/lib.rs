@@ -6,6 +6,7 @@ mod convert;
 mod dash;
 mod decoration;
 mod resample;
+pub mod svgfilter;
 pub mod transform3d;
 pub mod image;
 #[cfg(test)]
@@ -125,6 +126,8 @@ pub enum Brush {
     Linear { start: (f32, f32), end: (f32, f32), stops: Vec<GradientStop> },
     /// `ratio` is the vertical radius over `radius`, so an ellipse is one radius and a ratio.
     Radial { center: (f32, f32), radius: f32, ratio: f32, stops: Vec<GradientStop> },
+    /// `conic-gradient`: `from` is the start angle in radians clockwise from twelve o'clock; the stops span one turn (0 to 1).
+    Conic { center: (f32, f32), from: f32, stops: Vec<GradientStop> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,12 +145,20 @@ pub enum BlendMode {
     Difference,
     Exclusion,
     PlusLighter,
+    /// Porter-Duff operators of the `mask-composite` stack: the layer is the source, what is under it the destination.
+    SourceIn,
+    SourceOut,
+    Xor,
+    /// The group multiplies what is under it by its own alpha: the mask itself.
+    DestinationIn,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Filter {
     Blur(f32),
     DropShadow { dx: f32, dy: f32, blur: f32, color: Rgba },
+    /// `filter: url(#id)` or an svg `filter` attribute, resolved to its primitives.
+    Svg(svgfilter::SvgFilter),
 }
 
 #[derive(Clone, Debug, PartialEq)]

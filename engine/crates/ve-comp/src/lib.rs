@@ -2,6 +2,8 @@
 //! the `gpu` feature is for the vello + wgpu one (render, readback, motion-blur accumulation).
 
 pub mod blur;
+pub mod fx;
+pub mod turbulence;
 pub mod warp;
 #[cfg(feature = "gpu")]
 pub mod gpu;

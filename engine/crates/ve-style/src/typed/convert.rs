@@ -226,7 +226,11 @@ fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
             Filter::Opacity(_) => return Err("filter opacity() is not supported".into()),
             Filter::Saturate(_) => return Err("filter saturate() is not supported".into()),
             Filter::Sepia(_) => return Err("filter sepia() is not supported".into()),
-            Filter::Url(_) => return Err("filter url() is not supported".into()),
+            Filter::Url(u) => {
+                let url = u.url.to_string();
+                let Some(id) = url.strip_prefix('#') else { return Err("filter url() of a file is not supported (use `url(#id)` of an svg filter)".into()) };
+                FilterOp::Url(id.to_string())
+            }
         });
     }
     Ok(out)
@@ -686,6 +690,14 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::Visibility(v) => s.visibility = key(v, Visibility::from_css, "visibility")?,
         P::BackgroundColor(v) => s.background_color = color(v)?,
         P::BackgroundImage(v) => s.background_image = v.iter().cloned().collect(),
+        P::MaskImage(v, _) => s.mask_image = v.iter().cloned().collect(),
+        P::MaskPosition(v, _) => s.mask_position = v.iter().map(|p| resolve_position(p, c)).collect::<Res<_>>()?,
+        P::MaskSize(v, _) => s.mask_size = v.iter().map(|b| background_size(b, c)).collect::<Res<_>>()?,
+        P::MaskRepeat(v, _) => s.mask_repeat = v.iter().map(background_repeat).collect::<Res<_>>()?,
+        P::MaskMode(v) => s.mask_mode = v.iter().map(|m| key(m, MaskMode::from_css, "mask-mode")).collect::<Res<_>>()?,
+        P::MaskComposite(v) => s.mask_composite = v.iter().map(|m| key(m, MaskComposite::from_css, "mask-composite")).collect::<Res<_>>()?,
+        P::MaskClip(v, _) => s.mask_clip = v.iter().map(|m| key(m, MaskBox::from_css, "mask-clip")).collect::<Res<_>>()?,
+        P::MaskOrigin(v, _) => s.mask_origin = v.iter().map(|m| key(m, MaskBox::from_css, "mask-origin")).collect::<Res<_>>()?,
         P::Fill(v) => s.fill = paint(v)?,
         P::Stroke(v) => s.stroke = paint(v)?,
         P::StrokeWidth(v) => {

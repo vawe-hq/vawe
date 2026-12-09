@@ -89,6 +89,7 @@ fn filters(ops: &[FilterOp], cx: Rgba) -> String {
         .iter()
         .map(|f| match *f {
             FilterOp::Blur(r) => format!("blur({})", px(r)),
+            FilterOp::Url(ref id) => format!("url(\"#{id}\")"),
             FilterOp::DropShadow { dx, dy, blur, color } => {
                 let c = match color {
                     ColorValue::Current => cx,
@@ -372,6 +373,18 @@ impl ComputedStyle {
                 BackgroundSize::Explicit(a, b) => format!("{} {}", size_side(*a), size_side(*b)),
             }),
             Longhand::BackgroundRepeat => list(&self.background_repeat, |r| if r.x == r.y { repeat_axis(r.x).to_string() } else { format!("{} {}", repeat_axis(r.x), repeat_axis(r.y)) }),
+            Longhand::MaskImage => if self.mask_image.is_empty() { "none".into() } else { list(&self.mask_image, css) },
+            Longhand::MaskPosition => list(&self.mask_position, |o| format!("{} {}", lp(o.x), lp(o.y))),
+            Longhand::MaskSize => list(&self.mask_size, |s| match s {
+                BackgroundSize::Cover => "cover".into(),
+                BackgroundSize::Contain => "contain".into(),
+                BackgroundSize::Explicit(a, b) => format!("{} {}", size_side(*a), size_side(*b)),
+            }),
+            Longhand::MaskRepeat => list(&self.mask_repeat, |r| if r.x == r.y { repeat_axis(r.x).to_string() } else { format!("{} {}", repeat_axis(r.x), repeat_axis(r.y)) }),
+            Longhand::MaskMode => list(&self.mask_mode, |v| v.as_css().into()),
+            Longhand::MaskComposite => list(&self.mask_composite, |v| v.as_css().into()),
+            Longhand::MaskClip => list(&self.mask_clip, |v| v.as_css().into()),
+            Longhand::MaskOrigin => list(&self.mask_origin, |v| v.as_css().into()),
             Longhand::ObjectPosition => format!("{} {}", lp(self.object_position.x), lp(self.object_position.y)),
             Longhand::Fill => paint(&self.fill, cx),
             Longhand::Stroke => paint(&self.stroke, cx),

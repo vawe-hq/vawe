@@ -63,7 +63,29 @@ fn longhand_names(id: &PropertyId<'_>, out: &mut Vec<String>) {
     }
 }
 
+/// lightningcss has no parser for `-webkit-mask-composite`: its four values are `mask-composite` values under other names.
+fn unprefix_mask_composite(name: &str, value: &str) -> Option<(&'static str, String)> {
+    if !name.eq_ignore_ascii_case("-webkit-mask-composite") {
+        return None;
+    }
+    let words: Vec<&str> = value.split(',').map(str::trim).collect();
+    let mapped: Option<Vec<&str>> = words
+        .iter()
+        .map(|w| match w.to_ascii_lowercase().as_str() {
+            "source-over" => Some("add"),
+            "source-out" => Some("subtract"),
+            "source-in" => Some("intersect"),
+            "xor" => Some("exclude"),
+            _ => None,
+        })
+        .collect();
+    Some(("mask-composite", mapped.map_or_else(|| value.to_string(), |m| m.join(", "))))
+}
+
 fn parse_decl(name: &str, value: &str) -> Parsed {
+    if let Some((name, value)) = unprefix_mask_composite(name, value) {
+        return parse_decl(name, &value);
+    }
     if let Some(p) = no_shadow(name, value) {
         return Ok(Arc::new(vec![Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }]));
     }
