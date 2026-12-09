@@ -20,5 +20,6 @@ ve-paint.workspace = true
 ve-comp.workspace = true
 ve-js.workspace = true
 ve-encode.workspace = true
+ve-render.workspace = true
 clap.workspace = true
 regex.workspace = true

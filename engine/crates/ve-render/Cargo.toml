@@ -13,10 +13,12 @@ path = "src/bin/still.rs"
 
 [dependencies]
 ve-dom.workspace = true
+ve-js.workspace = true
+ve-anim.workspace = true
 ve-style.workspace = true
 ve-layout = { workspace = true, features = ["engine"] }
 ve-paint = { workspace = true, features = ["vello"] }
-ve-comp = { workspace = true, features = ["gpu"] }
+ve-comp = { workspace = true, features = ["gpu", "cpu"] }
 ve-encode.workspace = true
 thiserror.workspace = true
 png.workspace = true

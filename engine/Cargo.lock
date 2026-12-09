@@ -3322,6 +3322,7 @@ dependencies = [
  "ve-js",
  "ve-layout",
  "ve-paint",
+ "ve-render",
  "ve-style",
 ]
 
@@ -3407,9 +3408,11 @@ version = "0.0.1"
 dependencies = [
  "png",
  "thiserror",
+ "ve-anim",
  "ve-comp",
  "ve-dom",
  "ve-encode",
+ "ve-js",
  "ve-layout",
  "ve-paint",
  "ve-style",

@@ -60,3 +60,13 @@ impl From<ve_layout::LayoutError> for CliError {
         CliError::new(ExitCode::Error, e.to_string(), "report it with the page")
     }
 }
+
+impl From<ve_render::RenderError> for CliError {
+    fn from(e: ve_render::RenderError) -> Self {
+        match e {
+            ve_render::RenderError::Js(_) => CliError::new(ExitCode::Contract, e.to_string(), "fix the page script, or run vawe-engine check on the page"),
+            ve_render::RenderError::Io(_) => CliError::new(ExitCode::Io, e.to_string(), "check the path"),
+            _ => CliError::new(ExitCode::Engine, e.to_string(), "run again; if it repeats, report it with the page"),
+        }
+    }
+}

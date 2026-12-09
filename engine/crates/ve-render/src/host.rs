@@ -1,0 +1,169 @@
+//! The page host the JS side calls: computed styles and boxes from the real style and layout engines.
+
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use ve_anim::{AnimatedValue, KeyframeInput};
+use ve_dom::{Document, NodeId};
+use ve_js::{BasicHost, FontFaceDecl, PageHost, Rect};
+use ve_layout::{FontFace, FontRegistry, LayoutEngine, LayoutTree, TaffyLayout, Viewport, to_sfnt};
+use ve_paint::{DisplayList, build_display_list_with_doc, css::value_text};
+use ve_style::{StyleEngine, StyleMap};
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Timings {
+    pub js: Duration,
+    pub style: Duration,
+    pub layout: Duration,
+    pub paint: Duration,
+    pub gpu: Duration,
+}
+
+/// Properties whose animated value moves no box: a frame that animates only these reuses the layout of the document.
+fn paint_only(name: &str) -> bool {
+    matches!(
+        name,
+        "opacity" | "transform" | "translate" | "rotate" | "scale" | "transform-origin" | "filter" | "color" | "background-color" | "background" | "background-image" | "box-shadow" | "clip-path" | "mix-blend-mode" | "border-radius" | "visibility" | "fill" | "stroke" | "stroke-width" | "isolation"
+    )
+}
+
+/// State of one page that the host and the renderer both read. One per worker thread.
+pub struct Shared {
+    style: StyleEngine,
+    fonts: FontRegistry,
+    layout: TaffyLayout,
+    viewport: (u32, u32),
+    styles: Option<(u64, Rc<StyleMap>)>,
+    tree: Option<(String, Rc<LayoutTree>)>,
+    pub timings: Timings,
+}
+
+pub type SharedRef = Rc<RefCell<Shared>>;
+
+impl Shared {
+    pub fn new(style: StyleEngine, fonts: FontRegistry, viewport: (u32, u32)) -> SharedRef {
+        Rc::new(RefCell::new(Shared { style, fonts, layout: TaffyLayout::new(), viewport, styles: None, tree: None, timings: Timings::default() }))
+    }
+
+    fn base_styles(&mut self, doc: &Document) -> Rc<StyleMap> {
+        if let Some((v, s)) = &self.styles
+            && *v == doc.version()
+        {
+            return s.clone();
+        }
+        let t = Instant::now();
+        let s = Rc::new(self.style.resolve(doc));
+        self.timings.style += t.elapsed();
+        self.styles = Some((doc.version(), s.clone()));
+        s
+    }
+
+    fn layout_for(&mut self, doc: &Document, styles: &StyleMap, signature: &str) -> Option<Rc<LayoutTree>> {
+        let key = format!("{}|{}|{}", doc.version(), self.fonts.faces().len(), signature);
+        if let Some((k, t)) = &self.tree
+            && *k == key
+        {
+            return Some(t.clone());
+        }
+        let t = Instant::now();
+        let viewport = Viewport { width: self.viewport.0 as f32, height: self.viewport.1 as f32, scale: 1.0 };
+        let tree = Rc::new(self.layout.layout(doc, styles, &self.fonts, viewport).ok()?);
+        self.timings.layout += t.elapsed();
+        self.tree = Some((key, tree.clone()));
+        Some(tree)
+    }
+
+    /// The display list of the document with `samples` laid over its computed styles, and the layout it came from.
+    pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue]) -> Option<(DisplayList, Rc<LayoutTree>)> {
+        let base = self.base_styles(doc);
+        let mut animated;
+        let mut styles: &StyleMap = &base;
+        let mut signature = String::new();
+        if !samples.is_empty() {
+            animated = (*base).clone();
+            for s in samples {
+                let text = s.value.css();
+                if let Some(cs) = animated.get_mut(s.node) {
+                    self.style.override_property(cs, &s.property, &text);
+                }
+                if !paint_only(&s.property) {
+                    signature.push_str(&format!("{:?}:{}:{};", s.node, s.property, text));
+                }
+            }
+            styles = &animated;
+        }
+        let tree = self.layout_for(doc, styles, &signature)?;
+        let t = Instant::now();
+        let list = build_display_list_with_doc(doc, &tree, styles, self.viewport.0, self.viewport.1);
+        self.timings.paint += t.elapsed();
+        Some((list, tree))
+    }
+}
+
+pub struct EngineHost {
+    basic: BasicHost,
+    shared: SharedRef,
+    base_dir: PathBuf,
+}
+
+impl EngineHost {
+    pub fn new(base_dir: PathBuf, viewport: (u32, u32), shared: SharedRef) -> EngineHost {
+        EngineHost { basic: BasicHost::new(&base_dir, (viewport.0 as f64, viewport.1 as f64)), shared, base_dir }
+    }
+}
+
+impl PageHost for EngineHost {
+    fn query_selector_all(&mut self, doc: &Document, scope: NodeId, selector: &str) -> Result<Vec<NodeId>, String> {
+        self.basic.query_selector_all(doc, scope, selector)
+    }
+
+    fn matches(&mut self, doc: &Document, node: NodeId, selector: &str) -> Result<bool, String> {
+        self.basic.matches(doc, node, selector)
+    }
+
+    fn computed_style(&mut self, doc: &Document, node: NodeId) -> Rc<BTreeMap<String, String>> {
+        let mut map = (*self.basic.computed_style(doc, node)).clone();
+        let styles = self.shared.borrow_mut().base_styles(doc);
+        if let Some(cs) = styles.get(node) {
+            for (p, v) in cs.iter() {
+                map.insert(p.name().to_string(), value_text(v));
+            }
+        }
+        Rc::new(map)
+    }
+
+    fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)> {
+        self.basic.keyframes(doc)
+    }
+
+    fn font_faces(&mut self, doc: &Document) -> Vec<FontFaceDecl> {
+        self.basic.font_faces(doc)
+    }
+
+    fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
+        let mut shared = self.shared.borrow_mut();
+        let styles = shared.base_styles(doc);
+        let r = shared.layout_for(doc, &styles, "").and_then(|t| t.bounding_rect(node)).unwrap_or_default();
+        Rect { x: r.x as f64, y: r.y as f64, width: r.w as f64, height: r.h as f64 }
+    }
+
+    fn load_font(&mut self, face: &FontFaceDecl) -> Result<(), String> {
+        self.basic.load_font(face)?;
+        let bytes = std::fs::read(&face.path).map_err(|e| format!("{}: {e}", face.path))?;
+        let data = to_sfnt(bytes).ok_or_else(|| format!("{}: not a font", face.path))?;
+        let mut weights = face.weight.split_whitespace().filter_map(|w| w.parse::<u16>().ok());
+        let (lo, hi) = (weights.next().unwrap_or(400), weights.next());
+        let italic = face.style.starts_with("italic") || face.style.starts_with("oblique");
+        let _ = &self.base_dir;
+        self.shared.borrow_mut().fonts.register(FontFace { family: face.family.clone(), weight_min: lo, weight_max: hi.unwrap_or(lo), italic, data: Arc::new(data) });
+        Ok(())
+    }
+
+    fn css_animation_nodes(&mut self, doc: &Document) -> Vec<NodeId> {
+        self.basic.css_animation_nodes(doc)
+    }
+}

@@ -53,7 +53,7 @@ fn compare_page(page: &Path, refs: &[(f64, PathBuf)]) -> Result<Vec<(f64, f64, f
     let mut rows = Vec::new();
     for (t, png) in refs {
         let reference = ve_encode::read_png(png)?;
-        let ours = FrameRenderer::new(&source, (reference.width, reference.height)).frame_at(t * 1000.0)?;
+        let ours = FrameRenderer::new(&source, (reference.width, reference.height))?.frame_at(t * 1000.0)?;
         let (s, p) = (ssim(&ours, &reference), psnr(&ours, &reference));
         rows.push((*t, s.unwrap_or(0.0), p.unwrap_or(0.0)));
     }

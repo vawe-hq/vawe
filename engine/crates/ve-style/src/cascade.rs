@@ -218,6 +218,18 @@ impl StyleEngine {
         map
     }
 
+    /// Lays one declared value over a computed style, as the cascade would: an animated value, which has no cascade of its own.
+    pub fn override_property(&self, style: &mut ComputedStyle, name: &str, text: &str) {
+        let PropertyClass::Supported(prop) = classify_property(name) else { return };
+        let len = LengthCtx { font_size: style.font_size(), root_font_size: 16.0, vw: self.viewport.0, vh: self.viewport.1 };
+        let cx = Cx { len, color: style.color(Property::Color).unwrap_or(Rgba::BLACK), parent: None };
+        for (p, v) in expand(prop, text) {
+            if let Some(value) = compute(p, &v, &cx) {
+                style.set(p, value);
+            }
+        }
+    }
+
     /// Re-resolves `node` and everything under it after a style or attribute change there. `map` must come from `resolve`
     /// of the same document; nodes created since then are grown into it.
     pub fn resolve_subtree(&self, doc: &Document, map: &mut StyleMap, node: NodeId) {

@@ -19,6 +19,7 @@ ve-paint = { path = "crates/ve-paint" }
 ve-comp = { path = "crates/ve-comp" }
 ve-js = { path = "crates/ve-js" }
 ve-encode = { path = "crates/ve-encode" }
+ve-render = { path = "crates/ve-render" }
 
 deno_core = "=0.414.0"
 deno_error = "=0.7.1"

@@ -1,13 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use ve_anim::AnimationTimeline;
-use ve_comp::{Compositor, CpuSolidCompositor};
 use ve_dom::Document;
 use ve_encode::{EncodeConfig, FfmpegSink, Frame, PixelFormat, Quality};
-use ve_layout::{FontRegistry, LayoutEngine, ViewportOnlyLayout, Viewport};
-use ve_paint::build_display_list;
-use ve_style::{StyleEngine, StyleSources, collect_style_sources};
+use ve_render::{FrameSource, PageRenderer};
+use ve_style::{StyleSources, collect_style_sources};
 
 use crate::exit::{CliError, ExitCode};
 use crate::fake::FakeRenderer;
@@ -18,6 +15,7 @@ use crate::pipeline::{RenderPlan, auto_workers, render_frames};
 pub struct PageSource {
     pub path: PathBuf,
     pub base_dir: PathBuf,
+    pub html: String,
     pub doc: Document,
     pub styles: StyleSources,
 }
@@ -34,7 +32,7 @@ impl PageSource {
     pub fn from_html(html: &str, base_dir: &Path) -> PageSource {
         let doc = Document::parse(html);
         let styles = collect_style_sources(&doc, base_dir);
-        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), doc, styles }
+        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles }
     }
 
     /// `<meta name="duration">` in seconds.
@@ -62,42 +60,29 @@ impl Renderer for FrameRenderer {
     fn frame_at(&mut self, t_ms: f64) -> Result<Frame, CliError> {
         FrameRenderer::frame_at(self, t_ms)
     }
+
+    fn travel_px(&mut self, t_ms: f64, next_ms: f64) -> Result<f64, CliError> {
+        Ok(self.inner.travel_px(t_ms, next_ms)?)
+    }
 }
 
-/// One worker's pipeline. A frame is a pure function of `t_ms`: nothing carries over between calls.
+/// One worker's pipeline: ve-render's `PageRenderer`, which owns the V8 isolate, so build it on the thread that renders.
 pub struct FrameRenderer {
-    doc: Document,
-    engine: StyleEngine,
-    timeline: AnimationTimeline,
-    fonts: FontRegistry,
-    layout: Box<dyn LayoutEngine>,
-    comp: Box<dyn Compositor>,
-    size: (u32, u32),
+    inner: PageRenderer,
 }
 
 impl FrameRenderer {
-    pub fn new(page: &PageSource, size: (u32, u32)) -> FrameRenderer {
-        FrameRenderer {
-            doc: page.doc.clone(),
-            engine: StyleEngine::new(page.styles.clone()),
-            timeline: AnimationTimeline::new(),
-            fonts: FontRegistry::default(),
-            layout: Box::new(ViewportOnlyLayout),
-            comp: Box::new(CpuSolidCompositor),
-            size,
-        }
+    pub fn new(page: &PageSource, size: (u32, u32)) -> Result<FrameRenderer, CliError> {
+        let path = if page.path.as_os_str().is_empty() { page.base_dir.join("page.html") } else { page.path.clone() };
+        Ok(FrameRenderer { inner: PageRenderer::from_html(&page.html, &path, size)? })
     }
 
     pub fn frame_at(&mut self, t_ms: f64) -> Result<Frame, CliError> {
-        self.timeline.seek(t_ms);
-        let styles = self.engine.resolve(&self.doc);
-        let viewport = Viewport { width: self.size.0 as f32, height: self.size.1 as f32, scale: 1.0 };
-        let tree = self.layout.layout(&self.doc, &styles, &self.fonts, viewport)?;
-        let list = build_display_list(&tree, &styles, self.size.0, self.size.1);
-        let mut frame = self.comp.render(&list)?;
-        debug_assert_eq!(frame.format, PixelFormat::Rgba8);
-        frame.format = PixelFormat::Rgba8;
-        Ok(frame)
+        Ok(self.inner.frame_at(t_ms)?)
+    }
+
+    pub fn timings(&self) -> ve_render::Timings {
+        self.inner.timings
     }
 }
 
@@ -174,7 +159,7 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
         if fake {
             return Ok(Box::new(FakeRenderer::new(size)));
         }
-        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?, size)))
+        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?, size)?))
     };
     let n = render_frames(&plan, &factory, &mut sink)?;
     let secs = start.elapsed().as_secs_f64();
@@ -204,7 +189,7 @@ fn render_meta(page: &Path, plan: &RenderPlan, opts: &RenderOpts, out: &Path, fr
 
 pub fn run_still(path: &Path, t_secs: f64, size: (u32, u32), out: &Path) -> Result<(), CliError> {
     let page = PageSource::load(path)?;
-    let frame = FrameRenderer::new(&page, size).frame_at(t_secs * 1000.0)?;
+    let frame = FrameRenderer::new(&page, size)?.frame_at(t_secs * 1000.0)?;
     ve_encode::write_png(&frame, out)?;
     println!("still at {t_secs} s: {}", out.display());
     Ok(())
@@ -212,13 +197,22 @@ pub fn run_still(path: &Path, t_secs: f64, size: (u32, u32), out: &Path) -> Resu
 
 pub fn run_bench(path: &Path, frames: u64, size: (u32, u32)) -> Result<(), CliError> {
     let page = PageSource::load(path)?;
-    let mut renderer = FrameRenderer::new(&page, size);
+    let mut renderer = FrameRenderer::new(&page, size)?;
+    let mut sum = ve_render::Timings::default();
     let start = Instant::now();
     for i in 0..frames {
         renderer.frame_at(i as f64 * 1000.0 / 60.0)?;
+        let t = renderer.timings();
+        sum.js += t.js;
+        sum.style += t.style;
+        sum.layout += t.layout;
+        sum.paint += t.paint;
+        sum.gpu += t.gpu;
     }
+    let per = |d: std::time::Duration| d.as_secs_f64() * 1000.0 / frames.max(1) as f64;
     let ms = start.elapsed().as_secs_f64() * 1000.0 / frames.max(1) as f64;
     println!("bench: {frames} frames at {}x{}: {ms:.3} ms per frame", size.0, size.1);
+    println!("split ms per frame: js seek {:.3}, style {:.3}, layout {:.3}, paint {:.3}, gpu+readback {:.3}", per(sum.js), per(sum.style), per(sum.layout), per(sum.paint), per(sum.gpu));
     Ok(())
 }
 
@@ -237,7 +231,7 @@ mod tests {
     fn renders_meta_duration_in_body_colour() {
         let page = PageSource::from_html(PAGE, Path::new("."));
         let plan = plan_for(&page, &opts(1)).unwrap();
-        let factory = || -> Result<Box<dyn Renderer>, CliError> { Ok(Box::new(FrameRenderer::new(&PageSource::from_html(PAGE, Path::new(".")), (4, 2)))) };
+        let factory = || -> Result<Box<dyn Renderer>, CliError> { Ok(Box::new(FrameRenderer::new(&PageSource::from_html(PAGE, Path::new(".")), (4, 2))?)) };
         let mut sink = MemorySink::default();
         assert_eq!(render_frames(&plan, &factory, &mut sink).unwrap(), 5);
         assert_eq!(&sink.frames[0].data[..4], &[0x33, 0x66, 0x99, 255]);
