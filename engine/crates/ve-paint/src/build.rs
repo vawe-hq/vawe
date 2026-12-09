@@ -263,7 +263,7 @@ impl<'a> Builder<'a> {
             }
         }
         for (_, c) in std::mem::take(&mut g.pos) {
-            if escaping && self.style(c).is_some_and(|s| text_of(s, Property::Position).is_some_and(|p| p == "absolute" || p == "fixed")) {
+            if escaping && self.style(c).is_some_and(|s| matches!(s.position(), Position::Absolute | Position::Fixed)) {
                 escaped.push(c);
             } else {
                 self.paint_tree(c);
@@ -280,7 +280,7 @@ impl<'a> Builder<'a> {
     /// An absolutely positioned child of a box that is not its own containing block is not clipped by that box's overflow.
     fn is_containing_block(&self, id: BoxId) -> bool {
         self.style(id).is_some_and(|s| {
-            !self.position_is_static(s) || text_of(s, Property::Transform).is_some_and(|t| t.trim() != "none") || text_of(s, Property::Filter).is_some_and(|t| t.trim() != "none")
+            s.position() != Position::Static || !s.transform().is_empty() || !s.filter().is_empty()
         })
     }
 
@@ -720,17 +720,13 @@ mod tests {
 
     #[test]
     fn overflow_clip_spares_an_absolute_child_whose_containing_block_is_outside() {
-        let (doc, mut styles) = doc_and_styles("<html><body><div id=w><div id=a></div></div></body></html>");
+        let (doc, styles) = resolved("<html><head><style>#w{overflow:hidden}#a{position:absolute;background:#ff0000}</style></head><body><div id=w><div id=a></div></div></body></html>");
         let w = doc.get_element_by_id("w").unwrap();
         let a = doc.get_element_by_id("a").unwrap();
         let mut tree = LayoutTree::default();
         let r = add(&mut tree, doc.document_element().unwrap(), Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, None);
         let wb = add(&mut tree, w, Rect { x: 0.0, y: 0.0, w: 100.0, h: 0.0 }, Some(r));
         add(&mut tree, a, Rect { x: 10.0, y: 10.0, w: 20.0, h: 20.0 }, Some(wb));
-        styles.get_mut(w).unwrap().set(Property::OverflowX, ve_style::Value::Keyword("hidden".into()));
-        styles.get_mut(w).unwrap().set(Property::OverflowY, ve_style::Value::Keyword("hidden".into()));
-        set(&mut styles, a, Property::Position, "absolute");
-        set(&mut styles, a, Property::BackgroundColor, "#ff0000");
         let list = build_display_list(&tree, &styles, 100, 100);
         let fill = list.items.iter().position(|i| matches!(i, DisplayItem::FillRect { rect, .. } if rect.x == 10.0)).unwrap();
         let pop = list.items.iter().position(|i| matches!(i, DisplayItem::PopLayer)).unwrap();
@@ -739,14 +735,12 @@ mod tests {
 
     #[test]
     fn root_overflow_hidden_clips_nothing() {
-        let (doc, mut styles) = doc_and_styles("<html><body><div id=a></div></body></html>");
+        let (doc, styles) = resolved("<html><head><style>html{overflow-x:hidden}#a{background:#ff0000}</style></head><body><div id=a></div></body></html>");
         let a = doc.get_element_by_id("a").unwrap();
         let root = doc.document_element().unwrap();
         let mut tree = LayoutTree::default();
         let r = add(&mut tree, root, Rect { x: 0.0, y: 0.0, w: 100.0, h: 0.0 }, None);
         add(&mut tree, a, Rect { x: 10.0, y: 10.0, w: 20.0, h: 20.0 }, Some(r));
-        styles.get_mut(root).unwrap().set(Property::OverflowX, ve_style::Value::Keyword("hidden".into()));
-        set(&mut styles, a, Property::BackgroundColor, "#ff0000");
         let list = build_display_list(&tree, &styles, 100, 100);
         assert!(!list.items.iter().any(|i| matches!(i, DisplayItem::PushLayer(_))));
     }
