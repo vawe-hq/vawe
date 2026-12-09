@@ -1,6 +1,11 @@
 //! CSS side of animations: `@keyframes` bodies, the `animation` shorthand and `animation-*` longhands.
 
+use lightningcss::stylesheet::PrinterOptions;
+use lightningcss::traits::ToCss;
+use ve_style::typed::{AnimationDirection, AnimationFillMode, AnimationPlayState, ComputedStyle};
+
 use crate::easing::Easing;
+#[cfg(test)]
 use crate::effect::KeyframeInput;
 use crate::timing::{Direction, FillMode, Timing};
 
@@ -35,7 +40,8 @@ pub(crate) fn split_top(text: &str, sep: char) -> Vec<String> {
 }
 
 /// Splits a declaration block (`a: b; c: d !important`) into `(name, value, important)`.
-pub fn parse_declarations(text: &str) -> Vec<(String, String, bool)> {
+#[cfg(test)]
+pub(crate) fn parse_declarations(text: &str) -> Vec<(String, String, bool)> {
     let mut out = Vec::new();
     let mut depth = 0i32;
     let mut quote: Option<char> = None;
@@ -86,7 +92,8 @@ pub fn parse_declarations(text: &str) -> Vec<(String, String, bool)> {
 }
 
 /// Parses the body of one `@keyframes` rule (the text between its outer braces).
-pub fn parse_keyframes_body(body: &str) -> Vec<KeyframeInput> {
+#[cfg(test)]
+pub(crate) fn parse_keyframes_body(body: &str) -> Vec<KeyframeInput> {
     let mut out: Vec<KeyframeInput> = Vec::new();
     let mut rest = body;
     while let Some(open) = rest.find('{') {
@@ -119,6 +126,60 @@ pub fn parse_keyframes_body(body: &str) -> Vec<KeyframeInput> {
     out
 }
 
+/// The animation list of a computed style: entry `i` takes the `i`-th value of every `animation-*` list, each list cycling.
+pub fn specs_from_style(style: &ComputedStyle) -> Vec<CssAnimationSpec> {
+    fn at<T: Copy>(list: &[T], i: usize, default: T) -> T {
+        if list.is_empty() { default } else { list[i % list.len()] }
+    }
+    let mut out = Vec::new();
+    for (i, name) in style.animation_name().iter().enumerate() {
+        let easing_fn = &style.animation_timing_function()[i % style.animation_timing_function().len().max(1)];
+        let easing_text = match easing_fn.to_css_string(PrinterOptions::default()) {
+            Ok(text) => text,
+            Err(e) => {
+                ve_dom::diag::unsupported("animation-timing-function", "", &e.to_string());
+                continue;
+            }
+        };
+        let Some(easing) = Easing::parse(&easing_text) else {
+            ve_dom::diag::unsupported("animation-timing-function", &easing_text, "not a known easing");
+            continue;
+        };
+        let direction = match at(style.animation_direction(), i, AnimationDirection::Normal) {
+            AnimationDirection::Normal => Direction::Normal,
+            AnimationDirection::Reverse => Direction::Reverse,
+            AnimationDirection::Alternate => Direction::Alternate,
+            AnimationDirection::AlternateReverse => Direction::AlternateReverse,
+        };
+        let fill = match at(style.animation_fill_mode(), i, AnimationFillMode::None) {
+            AnimationFillMode::None => FillMode::None,
+            AnimationFillMode::Forwards => FillMode::Forwards,
+            AnimationFillMode::Backwards => FillMode::Backwards,
+            AnimationFillMode::Both => FillMode::Both,
+        };
+        let paused = match at(style.animation_play_state(), i, AnimationPlayState::Running) {
+            AnimationPlayState::Running => false,
+            AnimationPlayState::Paused => true,
+        };
+        out.push(CssAnimationSpec {
+            name: name.clone(),
+            timing: Timing {
+                delay_ms: f64::from(at(style.animation_delay(), i, 0.0)),
+                duration_ms: f64::from(at(style.animation_duration(), i, 0.0).max(0.0)),
+                duration_auto: false,
+                iterations: f64::from(at(style.animation_iteration_count(), i, 1.0)),
+                direction,
+                fill,
+                easing: Easing::Linear,
+                ..Timing::default()
+            },
+            easing,
+            paused,
+        });
+    }
+    out
+}
+
 /// One entry of the `animation-*` property lists.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CssAnimationSpec {
@@ -129,6 +190,7 @@ pub struct CssAnimationSpec {
     pub paused: bool,
 }
 
+#[cfg(test)]
 fn parse_time_ms(tok: &str) -> Option<f64> {
     let t = tok.trim().to_ascii_lowercase();
     if let Some(n) = t.strip_suffix("ms") {
@@ -137,11 +199,13 @@ fn parse_time_ms(tok: &str) -> Option<f64> {
     t.strip_suffix('s')?.parse::<f64>().ok().map(|s| s * 1000.0)
 }
 
+#[cfg(test)]
 /// `infinite` or a finite non-negative number; Rust's `f64` parser would also take `nan`, `inf` and `infinity`, which CSS reads as names.
 fn is_iteration_count(low: &str) -> bool {
     low == "infinite" || (low.starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == '+') && low.parse::<f64>().is_ok_and(|n| n.is_finite() && n >= 0.0))
 }
 
+#[cfg(test)]
 fn time_value(property: &str, raw: &str) -> Option<f64> {
     let ms = parse_time_ms(raw);
     if ms.is_none() {
@@ -150,6 +214,7 @@ fn time_value(property: &str, raw: &str) -> Option<f64> {
     ms
 }
 
+#[cfg(test)]
 const LONGHANDS: [&str; 8] = [
     "animation-name",
     "animation-duration",
@@ -162,7 +227,8 @@ const LONGHANDS: [&str; 8] = [
 ];
 
 /// Expands `animation: ...` into longhand declarations (each value a comma list, one entry per animation).
-pub fn expand_animation_shorthand(value: &str) -> Vec<(String, String)> {
+#[cfg(test)]
+pub(crate) fn expand_animation_shorthand(value: &str) -> Vec<(String, String)> {
     let mut lists: [Vec<String>; 8] = Default::default();
     let defaults = ["none", "0s", "ease", "0s", "1", "normal", "none", "running"];
     for part in split_top(value, ',') {
@@ -195,13 +261,15 @@ pub fn expand_animation_shorthand(value: &str) -> Vec<(String, String)> {
     LONGHANDS.iter().zip(lists).map(|(n, l)| (n.to_string(), l.join(", "))).collect()
 }
 
+#[cfg(test)]
 fn cycle<'a>(list: &'a [String], i: usize, default: &'a str) -> &'a str {
     if list.is_empty() { default } else { &list[i % list.len()] }
 }
 
 /// Builds the animation list from longhand values (`None` for a property the element does not set). An entry with a value
 /// that does not parse is recorded as unsupported and left out.
-pub fn specs_from_longhands(get: &dyn Fn(&str) -> Option<String>) -> Vec<CssAnimationSpec> {
+#[cfg(test)]
+pub(crate) fn specs_from_longhands(get: &dyn Fn(&str) -> Option<String>) -> Vec<CssAnimationSpec> {
     let list = |name: &str| -> Vec<String> { get(name).map_or_else(Vec::new, |v| split_top(&v, ',')) };
     let names = list("animation-name");
     let (durations, easings, delays, counts, directions, fills, states) = (
@@ -226,6 +294,7 @@ pub fn specs_from_longhands(get: &dyn Fn(&str) -> Option<String>) -> Vec<CssAnim
     out
 }
 
+#[cfg(test)]
 fn spec_at(name: &str, i: usize, lists: [&Vec<String>; 7]) -> Option<CssAnimationSpec> {
     let [durations, easings, delays, counts, directions, fills, states] = lists;
     let duration = time_value("animation-duration", cycle(durations, i, "0s").trim()).map(|d| d.max(0.0));

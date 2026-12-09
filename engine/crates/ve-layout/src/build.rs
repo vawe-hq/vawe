@@ -345,7 +345,7 @@ impl<'a> Builder<'a> {
         self.flatten_into(node, inner, &mut Vec::new(), &mut out);
         if inner != Inner::Block {
             out.sort_by_key(|f| match f {
-                Flow::Block(c) | Flow::Oof(c) | Flow::Atomic(c, _) => self.style_of(*c).map_or(0, ComputedStyle::order),
+                Flow::Block(c) | Flow::Oof(c) | Flow::Atomic(c, _) => self.style_of(*c).map_or(0, |s| s.order()),
                 Flow::Text { .. } | Flow::Br { .. } => 0,
             });
         }

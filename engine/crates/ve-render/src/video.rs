@@ -150,7 +150,7 @@ impl Source {
             let seek = times[index] - (times[index] - times[index - 1]) / 2.0;
             cmd.arg("-ss").arg(format!("{seek:.6}"));
         }
-        let limited = info.jpeg_range_format.as_ref().map(|f| format!("format={f},")).unwrap_or_default();
+        let limited = info.jpeg_range_format.as_ref().map_or_else(String::new, |f| format!("format={f},"));
         let filter = format!("{limited}scale={}:{}:in_color_matrix={}:in_range=limited:out_range=full:flags=bilinear,format=rgba", info.width, info.height, info.matrix.ffmpeg_name());
         cmd.arg("-i").arg(path).args(["-map", "0:v:0", "-an", "-sn", "-dn", "-vf", &filter, "-fps_mode", "passthrough", "-f", "rawvideo", "pipe:1"]);
         let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("ffmpeg did not start: {e}"))?;

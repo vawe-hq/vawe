@@ -4,7 +4,7 @@
 
 use crate::transform3d::{Homography, LayerRaster, Warp, plan_layer, warp};
 use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
-use kurbo::{BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
+use kurbo::{BezPath, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -145,12 +145,58 @@ fn rect_of(r: ve_layout::Rect) -> Rect {
     Rect::new(r.x as f64, r.y as f64, (r.x + r.w) as f64, (r.y + r.h) as f64)
 }
 
-fn rrect(r: Rect, c: CornerRadii) -> RoundedRect {
-    RoundedRect::from_rect(r, RoundedRectRadii::new(c.top_left as f64, c.top_right as f64, c.bottom_right as f64, c.bottom_left as f64))
+/// A rounded rectangle: kurbo's own for circular corners, a path for elliptical ones.
+enum RRect {
+    Round(RoundedRect),
+    Path(BezPath),
 }
 
-fn is_square(c: CornerRadii) -> bool {
-    c.top_left <= 0.0 && c.top_right <= 0.0 && c.bottom_right <= 0.0 && c.bottom_left <= 0.0
+impl Shape for RRect {
+    type PathElementsIter<'iter> = std::vec::IntoIter<PathEl>;
+
+    fn path_elements(&self, tolerance: f64) -> Self::PathElementsIter<'_> {
+        match self {
+            RRect::Round(r) => r.path_elements(tolerance).collect::<Vec<_>>().into_iter(),
+            RRect::Path(p) => p.elements().to_vec().into_iter(),
+        }
+    }
+
+    fn area(&self) -> f64 {
+        match self {
+            RRect::Round(r) => r.area(),
+            RRect::Path(p) => p.area(),
+        }
+    }
+
+    fn perimeter(&self, accuracy: f64) -> f64 {
+        match self {
+            RRect::Round(r) => r.perimeter(accuracy),
+            RRect::Path(p) => p.perimeter(accuracy),
+        }
+    }
+
+    fn winding(&self, pt: Point) -> i32 {
+        match self {
+            RRect::Round(r) => r.winding(pt),
+            RRect::Path(p) => p.winding(pt),
+        }
+    }
+
+    fn bounding_box(&self) -> Rect {
+        match self {
+            RRect::Round(r) => r.bounding_box(),
+            RRect::Path(p) => p.bounding_box(),
+        }
+    }
+}
+
+fn rrect(r: Rect, c: CornerRadii) -> RRect {
+    if c.is_circular() {
+        let radius = |c: crate::Corner| c.x.min(c.y) as f64;
+        return RRect::Round(RoundedRect::from_rect(r, RoundedRectRadii::new(radius(c.top_left), radius(c.top_right), radius(c.bottom_right), radius(c.bottom_left))));
+    }
+    let svg = c.svg_path(crate::Rect { x: r.x0 as f32, y: r.y0 as f32, w: r.width() as f32, h: r.height() as f32 });
+    RRect::Path(BezPath::from_svg(&svg).expect("CornerRadii::svg_path writes a well formed path"))
 }
 
 fn blend(b: BlendMode) -> PBlend {
@@ -206,7 +252,7 @@ fn push_clip_with<S: Shape>(scene: &mut Scene, fill: Fill, tf: kurbo::Affine, sh
 
 fn push_clip(scene: &mut Scene, tf: kurbo::Affine, clip: &Clip, canvas: Rect, params: Option<(PBlend, f32)>) {
     match clip {
-        Clip::Rect { rect, radii } if is_square(*radii) => push_clip_with(scene, Fill::NonZero, tf, &rect_of(*rect), params),
+        Clip::Rect { rect, radii } if radii.is_square() => push_clip_with(scene, Fill::NonZero, tf, &rect_of(*rect), params),
         Clip::Rect { rect, radii } => push_clip_with(scene, Fill::NonZero, tf, &rrect(rect_of(*rect), *radii), params),
         Clip::Path(d) => match BezPath::from_svg(d) {
             Ok(p) => push_clip_with(scene, Fill::NonZero, tf, &p, params),
@@ -310,14 +356,14 @@ impl State<'_> {
                 self.note(r);
                 let bt = kurbo::Affine::translate((r.x0, r.y0)) * kurbo::Affine::scale_non_uniform(r.width() / image.width as f64, r.height() / image.height as f64);
                 let src = [0.0, 0.0, image.width as f64, image.height as f64];
-                self.draw_warped(WarpSource::Canvas(image.clone()), (image.width, image.height), bt, src, (false, false), &[RoundedRect::from_rect(r, 0.0)]);
+                self.draw_warped(WarpSource::Canvas(image.clone()), (image.width, image.height), bt, src, (false, false), &[RRect::Round(RoundedRect::from_rect(r, 0.0))]);
             }
             DisplayItem::FillRect { rect, radii, brush } => {
                 let r = rect_of(*rect);
                 self.note(r);
                 let (br, bt) = gradient_brush(brush, 1.0);
                 let tf = self.tf();
-                if is_square(*radii) {
+                if radii.is_square() {
                     self.scene().fill(Fill::NonZero, tf, &br, bt, &r);
                 } else {
                     self.scene().fill(Fill::NonZero, tf, &br, bt, &rrect(r, *radii));
@@ -328,12 +374,11 @@ impl State<'_> {
                 self.note(r);
                 let half = (*width / 2.0) as f64;
                 let inner = r.inflate(-half, -half);
-                let shrink = |v: f32| (v as f64 - half).max(0.0) as f32;
-                let rr = CornerRadii { top_left: shrink(radii.top_left), top_right: shrink(radii.top_right), bottom_right: shrink(radii.bottom_right), bottom_left: shrink(radii.bottom_left) };
+                let rr = radii.shrunk(half as f32);
                 let (br, bt) = gradient_brush(brush, 1.0);
                 let tf = self.tf();
                 let stroke = Stroke::new(*width as f64);
-                if is_square(rr) {
+                if rr.is_square() {
                     self.scene().stroke(&stroke, tf, &br, bt, &inner);
                 } else {
                     self.scene().stroke(&stroke, tf, &br, bt, &rrect(inner, rr));
@@ -489,7 +534,7 @@ impl State<'_> {
     }
 
     /// Draws `source` (`bt` maps its pixels to the current space) over `src`, its pixels to cover, inside the `clips`.
-    fn draw_warped(&mut self, source: WarpSource, size: (u32, u32), bt: kurbo::Affine, src: [f64; 4], repeat: (bool, bool), clips: &[RoundedRect]) {
+    fn draw_warped(&mut self, source: WarpSource, size: (u32, u32), bt: kurbo::Affine, src: [f64; 4], repeat: (bool, bool), clips: &[RRect]) {
         let tf = self.tf();
         let t = self.target();
         let map = Homography::from_affine((tf * bt).as_coeffs());
@@ -524,7 +569,7 @@ impl State<'_> {
         let sigma = (blur / 2.0).max(0.0) as f64;
         let col = color(c, 1.0);
         let tf = self.tf();
-        let max_r = radii.top_left.max(radii.top_right).max(radii.bottom_right).max(radii.bottom_left) as f64;
+        let max_r = radii.max_radius() as f64;
         if inset {
             self.note(boxr);
             let sp = spread as f64;
@@ -608,8 +653,8 @@ impl State<'_> {
         }
         let area = Rect::new(x0, y0, x1, y1);
         let src = [(x0 - d.x0) / sx, (y0 - d.y0) / sy, (x1 - d.x0) / sx, (y1 - d.y0) / sy];
-        let mut clips = vec![RoundedRect::from_rect(area, 0.0)];
-        if !is_square(radii) {
+        let mut clips = vec![RRect::Round(RoundedRect::from_rect(area, 0.0))];
+        if !radii.is_square() {
             clips.push(rrect(c, radii));
         }
         self.draw_warped(WarpSource::Picture(image.clone()), (image.width, image.height), bt, src, (repeat_x, repeat_y), &clips);

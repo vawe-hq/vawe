@@ -13,8 +13,7 @@ use super::registry::{ComputedStyle, Longhand};
 use super::types::BorderStyle;
 use super::unsupported::Unsupported;
 use crate::cascade::{Candidate, Origin, PRESENTATION, RankedRule, UA_CSS, rank, resolve_custom};
-use crate::compute::is_css_wide;
-use crate::sheet::{FontFaceRule, parse_opts, parse_sheet};
+use crate::sheet::{FontFaceRule, KeyframesRule, parse_opts, parse_sheet};
 use crate::text::{RawDecl, parse_declarations};
 use crate::{LengthCtx, Rgba, StyleSources, substitute_vars};
 
@@ -129,6 +128,10 @@ pub fn parse_declaration(name: &str, value: &str) -> Result<Vec<P<'static>>, Str
     }
 }
 
+fn is_css_wide(v: &str) -> bool {
+    matches!(v.trim().to_ascii_lowercase().as_str(), "inherit" | "initial" | "unset" | "revert" | "revert-layer")
+}
+
 const CACHE_LIMIT: usize = 20_000;
 
 /// Cascade: UA rules, then the page's sheets, then `style=""`, onto typed styles.
@@ -136,6 +139,7 @@ const CACHE_LIMIT: usize = 20_000;
 pub struct StyleEngine {
     rules: Arc<Vec<RankedRule>>,
     font_faces: Arc<Vec<FontFaceRule>>,
+    keyframes: Arc<Vec<KeyframesRule>>,
     unsupported: Arc<Vec<Unsupported>>,
     cache: Arc<Mutex<HashMap<(String, String), Parsed>>>,
     viewport: (f32, f32),
@@ -157,14 +161,16 @@ impl StyleEngine {
     pub fn new(sources: StyleSources) -> Self {
         let mut rules: Vec<RankedRule> = parse_sheet(UA_CSS).rules.into_iter().map(|rule| RankedRule { origin: Origin::UserAgent, rule }).collect();
         let mut font_faces = Vec::new();
+        let mut keyframes = Vec::new();
         let mut warnings = Vec::new();
         for css in &sources.sheets {
             let sheet = parse_sheet(css);
             warnings.extend(sheet.warnings.iter().map(|w| Unsupported { element: "<stylesheet>".into(), property: String::new(), value: String::new(), reason: w.clone(), warning: false }));
             rules.extend(sheet.rules.into_iter().map(|rule| RankedRule { origin: Origin::Author, rule }));
             font_faces.extend(sheet.font_faces);
+            keyframes.extend(sheet.keyframes);
         }
-        let engine = StyleEngine { rules: Arc::new(rules), font_faces: Arc::new(font_faces), unsupported: Arc::new(Vec::new()), cache: Arc::default(), viewport: (1920.0, 1080.0) };
+        let engine = StyleEngine { rules: Arc::new(rules), font_faces: Arc::new(font_faces), keyframes: Arc::new(keyframes), unsupported: Arc::new(Vec::new()), cache: Arc::default(), viewport: (1920.0, 1080.0) };
         let mut found = warnings;
         found.extend(engine.scan_rules());
         StyleEngine { unsupported: Arc::new(found), ..engine }
@@ -196,6 +202,11 @@ impl StyleEngine {
     /// Every `@font-face` rule of the page sheets, in source order.
     pub fn font_faces(&self) -> &[FontFaceRule] {
         &self.font_faces
+    }
+
+    /// Every `@keyframes` rule of the page sheets, in source order.
+    pub fn keyframes(&self) -> &[KeyframesRule] {
+        &self.keyframes
     }
 
     /// Stylesheet-level findings: parse warnings and declarations (without `var()`) that do not map. Element-level

@@ -41,12 +41,74 @@ impl Affine {
     }
 }
 
+/// The two radii of one corner: horizontal `x`, vertical `y`. A corner with a zero radius is square.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Corner {
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Corner {
+    pub const fn circle(r: f32) -> Corner {
+        Corner { x: r, y: r }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CornerRadii {
-    pub top_left: f32,
-    pub top_right: f32,
-    pub bottom_right: f32,
-    pub bottom_left: f32,
+    pub top_left: Corner,
+    pub top_right: Corner,
+    pub bottom_right: Corner,
+    pub bottom_left: Corner,
+}
+
+impl CornerRadii {
+    pub const fn circular(r: f32) -> CornerRadii {
+        CornerRadii { top_left: Corner::circle(r), top_right: Corner::circle(r), bottom_right: Corner::circle(r), bottom_left: Corner::circle(r) }
+    }
+
+    pub fn corners(&self) -> [Corner; 4] {
+        [self.top_left, self.top_right, self.bottom_right, self.bottom_left]
+    }
+
+    pub fn is_square(&self) -> bool {
+        self.corners().iter().all(|c| c.x <= 0.0 || c.y <= 0.0)
+    }
+
+    /// Every corner is a quarter circle or square.
+    pub fn is_circular(&self) -> bool {
+        self.corners().iter().all(|c| c.x <= 0.0 || c.y <= 0.0 || c.x == c.y)
+    }
+
+    /// The largest radius of any corner, along either axis.
+    pub fn max_radius(&self) -> f32 {
+        self.corners().iter().fold(0.0, |m, c| m.max(c.x).max(c.y))
+    }
+
+    /// Every radius reduced by `by`, not below zero: the radii of an inner edge, `by` inside the outer one.
+    pub fn shrunk(&self, by: f32) -> CornerRadii {
+        let s = |c: Corner| Corner { x: (c.x - by).max(0.0), y: (c.y - by).max(0.0) };
+        CornerRadii { top_left: s(self.top_left), top_right: s(self.top_right), bottom_right: s(self.bottom_right), bottom_left: s(self.bottom_left) }
+    }
+
+    /// The outline of `rect` with these corners as an SVG path: a square corner is a line, any other an elliptical arc.
+    pub fn svg_path(&self, rect: Rect) -> String {
+        let (x0, y0, x1, y1) = (rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
+        let r = |c: Corner| if c.x > 0.0 && c.y > 0.0 { (c.x, c.y) } else { (0.0, 0.0) };
+        let (tl, tr, br, bl) = (r(self.top_left), r(self.top_right), r(self.bottom_right), r(self.bottom_left));
+        let corner = |c: (f32, f32), x: f32, y: f32| if c.0 > 0.0 { format!(" A {} {} 0 0 1 {} {}", c.0, c.1, x, y) } else { format!(" L {x} {y}") };
+        let mut d = format!("M {} {}", x0 + tl.0, y0);
+        d.push_str(&format!(" L {} {}", x1 - tr.0, y0));
+        d.push_str(&corner(tr, x1, y0 + tr.1));
+        d.push_str(&format!(" L {} {}", x1, y1 - br.1));
+        d.push_str(&corner(br, x1 - br.0, y1));
+        d.push_str(&format!(" L {} {}", x0 + bl.0, y1));
+        d.push_str(&corner(bl, x0, y1 - bl.1));
+        d.push_str(&format!(" L {} {}", x0, y0 + tl.1));
+        d.push_str(&corner(tl, x0 + tl.0, y0));
+        d.push_str(" Z");
+        d
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

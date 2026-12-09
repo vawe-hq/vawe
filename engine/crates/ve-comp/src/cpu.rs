@@ -16,7 +16,7 @@ use ve_encode::{Frame, PixelFormat};
 use ve_paint::transform3d::{LayerRaster, plan_layer};
 use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use ve_style::Rgba;
-use vello_cpu::kurbo::{Affine as KAffine, BezPath, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
+use vello_cpu::kurbo::{Affine as KAffine, BezPath, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
 
@@ -97,8 +97,58 @@ fn rect(r: ve_paint::Rect) -> Rect {
     Rect::new(r.x as f64, r.y as f64, (r.x + r.w) as f64, (r.y + r.h) as f64)
 }
 
-fn rrect(r: Rect, c: CornerRadii) -> RoundedRect {
-    RoundedRect::from_rect(r, RoundedRectRadii::new(c.top_left as f64, c.top_right as f64, c.bottom_right as f64, c.bottom_left as f64))
+/// A rounded rectangle: kurbo's own for circular corners, a path for elliptical ones.
+enum RRect {
+    Round(RoundedRect),
+    Path(BezPath),
+}
+
+impl Shape for RRect {
+    type PathElementsIter<'iter> = std::vec::IntoIter<PathEl>;
+
+    fn path_elements(&self, tolerance: f64) -> Self::PathElementsIter<'_> {
+        match self {
+            RRect::Round(r) => r.path_elements(tolerance).collect::<Vec<_>>().into_iter(),
+            RRect::Path(p) => p.elements().to_vec().into_iter(),
+        }
+    }
+
+    fn area(&self) -> f64 {
+        match self {
+            RRect::Round(r) => r.area(),
+            RRect::Path(p) => p.area(),
+        }
+    }
+
+    fn perimeter(&self, accuracy: f64) -> f64 {
+        match self {
+            RRect::Round(r) => r.perimeter(accuracy),
+            RRect::Path(p) => p.perimeter(accuracy),
+        }
+    }
+
+    fn winding(&self, pt: Point) -> i32 {
+        match self {
+            RRect::Round(r) => r.winding(pt),
+            RRect::Path(p) => p.winding(pt),
+        }
+    }
+
+    fn bounding_box(&self) -> Rect {
+        match self {
+            RRect::Round(r) => r.bounding_box(),
+            RRect::Path(p) => p.bounding_box(),
+        }
+    }
+}
+
+fn rrect(r: Rect, c: CornerRadii) -> RRect {
+    if c.is_circular() {
+        let radius = |c: ve_paint::Corner| c.x.min(c.y) as f64;
+        return RRect::Round(RoundedRect::from_rect(r, RoundedRectRadii::new(radius(c.top_left), radius(c.top_right), radius(c.bottom_right), radius(c.bottom_left))));
+    }
+    let svg = c.svg_path(ve_paint::Rect { x: r.x0 as f32, y: r.y0 as f32, w: r.width() as f32, h: r.height() as f32 });
+    RRect::Path(BezPath::from_svg(&svg).expect("CornerRadii::svg_path writes a well formed path"))
 }
 
 fn blend(b: BlendMode) -> PBlend {
@@ -415,7 +465,7 @@ impl CpuCompositor {
                 let pm = pixmap_of(&mut self.pictures, image);
                 let bt = KAffine::translate((d.x0, d.y0)) * KAffine::scale_non_uniform(d.width() / image.width as f64, d.height() / image.height as f64);
                 let ctx = &mut self.cur().ctx;
-                let rounded = radii.top_left > 0.0 || radii.top_right > 0.0 || radii.bottom_right > 0.0 || radii.bottom_left > 0.0;
+                let rounded = !radii.is_square();
                 ctx.set_transform(tf);
                 if rounded {
                     ctx.push_clip_layer(&rrect(c, *radii).to_path(0.1));
@@ -457,8 +507,7 @@ impl CpuCompositor {
                 ctx.set_transform(tf);
                 set_brush(ctx, brush);
                 let half = (*width / 2.0) as f64;
-                let shrink = |v: f32| (v as f64 - half).max(0.0) as f32;
-                let rr = CornerRadii { top_left: shrink(radii.top_left), top_right: shrink(radii.top_right), bottom_right: shrink(radii.bottom_right), bottom_left: shrink(radii.bottom_left) };
+                let rr = radii.shrunk(half as f32);
                 ctx.set_stroke(Stroke::new(*width as f64));
                 ctx.stroke_path(&rrect(rect(*r).inflate(-half, -half), rr).to_path(0.1));
             }
@@ -664,7 +713,7 @@ fn straight_mean(s: [u32; 4], n: u32) -> [u8; 4] {
 fn shadow(ctx: &mut RenderContext, boxr: Rect, radii: CornerRadii, (dx, dy): (f32, f32), blur: f32, spread: f32, c: Rgba, inset: bool) {
     let sigma = (blur / 2.0).max(0.0) as f64;
     let sp = spread as f64;
-    let max_r = radii.top_left.max(radii.top_right).max(radii.bottom_right).max(radii.bottom_left) as f64;
+    let max_r = radii.max_radius() as f64;
     let offset = vello_cpu::kurbo::Vec2::new(dx as f64, dy as f64);
     ctx.reset_paint_transform();
     ctx.set_paint(color(c));

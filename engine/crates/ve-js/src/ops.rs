@@ -6,7 +6,8 @@ use deno_core::serde_json::{Value, json};
 use deno_core::{OpState, op2};
 use deno_error::JsErrorBox;
 use std::path::PathBuf;
-use ve_anim::{AnimationId, AnimationSource, Direction, Easing, Effect, FillMode, KeyframeInput, Timing, parse_declarations};
+use ve_anim::{AnimationId, AnimationSource, Direction, Easing, Effect, FillMode, KeyframeInput, Timing};
+use ve_style::inline;
 use ve_dom::{Document, Namespace, NodeId, NodeKind};
 
 fn ps(state: &mut OpState) -> &mut PageState {
@@ -165,7 +166,7 @@ fn op_ve_attr_remove(state: &mut OpState, id: u32, #[string] name: String) {
 #[op2]
 #[serde]
 fn op_ve_attr_list(state: &mut OpState, id: u32) -> Vec<(String, String)> {
-    ps(state).document.element(node(id)).map(|e| e.attrs.iter().map(|a| (a.name.clone(), a.value.clone())).collect()).unwrap_or_default()
+    ps(state).document.element(node(id)).map_or_else(Vec::new, |e| e.attrs.iter().map(|a| (a.name.clone(), a.value.clone())).collect())
 }
 
 const VOID: &[&str] = &["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"];
@@ -273,52 +274,28 @@ fn op_ve_by_id(state: &mut OpState, #[string] id: String) -> i32 {
 
 // ---- inline style ---------------------------------------------------------------------------------------------------
 
-fn style_decls(d: &Document, id: NodeId) -> Vec<(String, String, bool)> {
-    d.get_attribute(id, "style").map(parse_declarations).unwrap_or_default()
-}
-
-fn write_style(d: &mut Document, id: NodeId, decls: &[(String, String, bool)]) {
-    let text = decls.iter().map(|(n, v, i)| if *i { format!("{n}: {v} !important;") } else { format!("{n}: {v};") }).collect::<Vec<_>>().join(" ");
-    if text.is_empty() && d.get_attribute(id, "style").is_none() {
-        return;
-    }
-    d.set_attribute(id, "style", &text);
-}
-
-fn style_key(name: &str) -> String {
-    if name.starts_with("--") { name.to_string() } else { name.to_ascii_lowercase() }
-}
-
 #[op2]
 #[string]
 fn op_ve_style_get(state: &mut OpState, id: u32, #[string] name: String) -> String {
-    let key = style_key(&name);
-    style_decls(&ps(state).document, node(id)).into_iter().rev().find(|d| d.0 == key).map(|d| d.1).unwrap_or_default()
+    inline::get_property(&ps(state).document, node(id), &name)
 }
 
 #[op2]
 #[string]
 fn op_ve_style_priority(state: &mut OpState, id: u32, #[string] name: String) -> String {
-    let key = style_key(&name);
-    style_decls(&ps(state).document, node(id)).into_iter().rev().find(|d| d.0 == key).map(|d| if d.2 { "important" } else { "" }.to_string()).unwrap_or_default()
+    if inline::get_priority(&ps(state).document, node(id), &name) { "important".into() } else { String::new() }
 }
 
 #[op2(fast)]
 fn op_ve_style_set(state: &mut OpState, id: u32, #[string] name: String, #[string] value: String, important: bool) {
-    let d = &mut ps(state).document;
-    let key = style_key(&name);
-    let mut decls = style_decls(d, node(id));
-    decls.retain(|x| x.0 != key);
-    if !value.trim().is_empty() {
-        decls.push((key, value.trim().to_string(), important));
-    }
-    write_style(d, node(id), &decls);
+    let value = if important && !value.trim().is_empty() { format!("{} !important", value.trim()) } else { value };
+    inline::set_property(&mut ps(state).document, node(id), &name, &value);
 }
 
 #[op2]
 #[serde]
 fn op_ve_style_names(state: &mut OpState, id: u32) -> Vec<String> {
-    style_decls(&ps(state).document, node(id)).into_iter().map(|d| d.0).collect()
+    inline::property_names(&ps(state).document, node(id))
 }
 
 // ---- computed style, layout -----------------------------------------------------------------------------------------
@@ -326,28 +303,25 @@ fn op_ve_style_names(state: &mut OpState, id: u32) -> Vec<String> {
 #[op2]
 #[string]
 fn op_ve_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> String {
-    let key = style_key(&name);
+    let key = if name.starts_with("--") { name } else { name.to_ascii_lowercase() };
     let animated = ps(state).animated_values(node(id));
     if let Some(v) = animated.get(&key) {
         return v.clone();
     }
     let PageState { document, host, .. } = ps(state);
-    let computed = host.computed_style(document, node(id));
-    if let Some(v) = computed.get(&key) {
-        return v.clone();
-    }
-    if matches!(key.as_str(), "width" | "height") && document.element(node(id)).is_some() {
+    let computed = host.computed_property(document, node(id), &key);
+    if matches!(key.as_str(), "width" | "height") && document.element(node(id)).is_some() && !computed.as_deref().is_some_and(|v| v.ends_with("px")) {
         let r = host.bounding_rect(document, node(id));
         return format!("{}px", if key == "width" { r.width } else { r.height });
     }
-    String::new()
+    computed.unwrap_or_else(String::new)
 }
 
 #[op2]
 #[serde]
 fn op_ve_computed_names(state: &mut OpState, id: u32) -> Vec<String> {
     let PageState { document, host, .. } = ps(state);
-    host.computed_style(document, node(id)).keys().cloned().collect()
+    host.computed_names(document, node(id))
 }
 
 #[op2]
@@ -411,7 +385,7 @@ fn parse_timing(v: &Value) -> Result<Timing, JsErrorBox> {
 
 fn parse_keyframes(v: &Value) -> Vec<KeyframeInput> {
     v.as_array()
-        .map(|a| {
+        .map_or_else(Vec::new, |a| {
             a.iter()
                 .map(|k| KeyframeInput {
                     offset: k.get("offset").filter(|x| !x.is_null()).map(|x| num(x, f64::NAN)),
@@ -421,11 +395,10 @@ fn parse_keyframes(v: &Value) -> Vec<KeyframeInput> {
                         .get("props")
                         .and_then(Value::as_array)
                         .map(|p| p.iter().filter_map(|kv| Some((kv.get(0)?.as_str()?.to_string(), kv.get(1)?.as_str()?.to_string()))).collect())
-                        .unwrap_or_default(),
+                        .unwrap_or_else(Vec::new),
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn parse_json(s: &str) -> Result<Value, JsErrorBox> {
@@ -626,7 +599,7 @@ fn op_ve_image_size(state: &mut OpState, #[string] url: String) -> Vec<u32> {
     let mut head = vec![0u8; 65536];
     let n = std::io::Read::read(&mut file, &mut head).unwrap_or(0);
     head.truncate(n);
-    crate::imagesize::dimensions(&head).map(|d| d.to_vec()).unwrap_or_default()
+    crate::imagesize::dimensions(&head).map_or_else(Vec::new, |d| d.to_vec())
 }
 
 /// `[width, height, duration]` of the video file `url`, or `[]` with the reason in the page problems.
@@ -674,10 +647,17 @@ fn op_ve_eval_result(state: &mut OpState, #[string] text: String) {
     ps(state).eval_result = Some(text);
 }
 
-#[op2]
-async fn op_ve_yield() {
-    tokio::task::yield_now().await;
+// The op2 macro expands an async op to unwrap_or_default, which the clippy ban forbids.
+#[allow(clippy::disallowed_methods)]
+mod async_ops {
+    use deno_core::op2;
+
+    #[op2]
+    pub async fn op_ve_yield() {
+        tokio::task::yield_now().await;
+    }
 }
+use async_ops::op_ve_yield;
 
 
 // ---- canvas 2d ------------------------------------------------------------------------------------------------------

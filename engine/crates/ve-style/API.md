@@ -4,9 +4,8 @@ One cascade output, typed. lightningcss parses every declaration into a typed lo
 a `ComputedStyle` with one typed field per registry row. A consumer cannot name a shorthand, cannot read a string, and cannot
 get a lossy length. A declaration that does not map is recorded as `Unsupported`, never dropped.
 
-`ve_style::typed` lives next to the old string API (`ve_style::{StyleEngine, ComputedStyle, Property, Value}`) until the
-consumers have moved. Then the old API is deleted and `typed::*` is re-exported at the crate root. Every item below is
-`ve_style::typed::...`. Frozen: add rows or getters freely, do not rename or retype existing ones without telling the others.
+`ve_style::typed` is the only style API: the old string API is gone. Every item below is `ve_style::typed::...`. Frozen: add
+rows or getters freely, do not rename or retype existing ones without telling the others.
 
 ## Entry points
 
@@ -16,6 +15,7 @@ engine.set_viewport(w, h);
 let map: typed::StyleMap = engine.resolve(&doc);                                // StyleMap::{get, get_mut, grow_to, with_len}
 engine.resolve_subtree(&doc, &mut map, node);                                   // after a style or attribute change
 engine.font_faces();                                                            // @font-face rules
+engine.keyframes();                                                             // @keyframes rules (name, offsets, declaration text)
 engine.unsupported() -> &[Unsupported]                                          // stylesheet-level findings (see Unsupported)
 map.unsupported() -> Vec<Unsupported>                                           // element-level findings, each once
 ```
@@ -50,6 +50,10 @@ Anim (CSS animations): `animation_name() &[String]`, `animation_duration()/anima
 `animation_direction()`, `animation_fill_mode()`, `animation_play_state()`.
 
 Helpers: `resolve_color(ColorValue) -> Rgba` (currentcolor), `length_ctx() -> LengthCtx`, `custom(name)`, `unsupported()`.
+
+Text for scripts: `computed_text(name)` is what `getComputedStyle` prints in Chrome (px lengths, `rgb()`, a 2D `transform` as a matrix,
+minimal shorthands, custom properties); `longhand_text(Longhand)` is the same except a transform keeps its function list (the value
+an animation starts from); `computed_names()` lists the names. Nothing in the engine parses these strings back except the animation layer.
 Initial values are the registry's, so every getter is total: an unset property reads as its initial value.
 
 ## Lengths
@@ -115,13 +119,12 @@ engine.override_property(&mut style, "opacity", "0.5")?;    // text form, same t
 
 ## Guards
 
-- `clippy.toml` per consumer crate bans the old string API (`ComputedStyle::{get, raw, keyword, length, number, iter}`,
-  `property::Property`, `Value`) and `unwrap_or_default` on `Option`/`Result`. Fix a hit by returning `Unsupported`, not by
+- `clippy.toml` per consumer crate bans `unwrap_or_default` on `Option` and `Result`. Fix a hit by returning `Unsupported`, not by
   allowing the lint.
 - `#![deny(clippy::wildcard_enum_match_arm)]` on every module that converts a style enum to a Taffy, Parley or Vello type, so a
   new variant breaks the build there. `typed/convert.rs` has the same deny; its single allow is the fallback over
   lightningcss's property enum.
-- `tests/consumers.rs` (ignored until the migration is done): every registry longhand has a reader (`.getter()`) in the crate
-  its row names (`Longhand::consumer()`). Remove `ignore` in your migration commit.
+- `tests/consumers.rs`: every registry longhand has a reader (`.getter()`) in the crate its row names (`Longhand::consumer()`).
+  A consumer can read nothing but registry getters, because no other style API exists.
 - Consumer tests build styles through the real cascade from CSS text (`StyleEngine::new(sources).resolve(&doc)`), never by
   setting fields.
