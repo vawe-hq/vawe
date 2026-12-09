@@ -84,3 +84,16 @@ fn a_3d_transform_renders_flat_and_in_a_preserve_3d_context() {
     assert!(r.problems().is_empty(), "{:?}", r.problems());
     assert_eq!(pixel(&frame.data, 480, 158, 135), [0xff, 0, 0], "one plane in a preserve-3d context draws as in a flat one");
 }
+
+#[test]
+fn a_first_frame_at_t_matches_the_frame_at_t_after_earlier_frames() {
+    let html = r#"<!DOCTYPE html><html><head><style>*{margin:0}body{background:#fff}#a{position:absolute;left:100px;top:100px;width:200px;height:200px;background:#f00;animation:m 2s linear both}
+@keyframes m{from{transform:translateX(0)}to{transform:translateX(400px)}}</style></head><body><div id="a"></div></body></html>"#;
+    let mut still = PageRenderer::from_html(html, Path::new("still.html"), (480, 270)).unwrap();
+    let alone = still.frame_at(1000.0).unwrap();
+    let mut run = PageRenderer::from_html(html, Path::new("run.html"), (480, 270)).unwrap();
+    run.frame_at(0.0).unwrap();
+    let after = run.frame_at(1000.0).unwrap();
+    assert!(alone.data == after.data, "a still at 1 s draws the animation at 1 s, not at its start");
+    assert_ne!(pixel(&alone.data, 480, 60, 100), [0xff, 0, 0], "the box has moved off its start");
+}
