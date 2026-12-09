@@ -1,0 +1,19 @@
+[package]
+name = "ve-paint"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+vello = ["dep:vello", "dep:vello_svg", "dep:usvg", "dep:kurbo", "dep:peniko"]
+
+[dependencies]
+ve-dom.workspace = true
+ve-style.workspace = true
+ve-layout.workspace = true
+vello = { workspace = true, optional = true }
+vello_svg = { workspace = true, optional = true }
+usvg = { workspace = true, optional = true }
+kurbo = { workspace = true, optional = true }
+peniko = { workspace = true, optional = true }

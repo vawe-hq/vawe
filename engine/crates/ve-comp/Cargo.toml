@@ -1,0 +1,17 @@
+[package]
+name = "ve-comp"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+gpu = ["ve-paint/vello", "dep:wgpu", "dep:vello"]
+
+[dependencies]
+ve-paint.workspace = true
+ve-style.workspace = true
+ve-encode.workspace = true
+thiserror.workspace = true
+wgpu = { workspace = true, optional = true }
+vello = { workspace = true, optional = true }

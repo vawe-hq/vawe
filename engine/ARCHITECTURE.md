@@ -1,0 +1,137 @@
+# vawe-engine architecture
+
+vawe-engine renders a vawe `page.html` (HTML, CSS, SVG, JS with Web Animations) to mp4 with no browser. A frame is a pure function of the seek time `t`. The engine runs the same page-contract scripts that the Chrome pipeline runs (`core/engine/page-clock.js`, `page-seek.js`, `page-api.js`, `page-layer.js` of the vawe repo) without change. Reference for the Chrome side: `harness/media/render-page.mjs` (`openPage`, `seekAll`, `SHUTTER`, `subframesForTravel`, `ffmpegEncode`) and `harness/lib/exit-codes.mjs`.
+
+## Data flow per frame
+
+```
+t_ms
+ |  ve-js     page clock set(t) -> window.seek(t) -> page scripts mutate the DOM (.style, .animate, setAttribute ...)
+ v
+Document (ve-dom)  ---version bump--->  ve-style: cascade -> StyleMap (ComputedStyle per NodeId)
+ |                                          |
+ |  ve-anim: timeline.seek(t), sample() ----+--> animated values override computed values
+ v
+ve-layout: Taffy boxes + Parley text -> LayoutTree (rect per box, glyph runs)
+ v
+ve-paint: LayoutTree + StyleMap -> DisplayList (fills, strokes, shadows, text, svg, layers)
+ v
+ve-comp: DisplayList -> Vello Scene -> GPU render -> readback -> Frame
+ |        (motion blur: render k subframes at t + j/k * shutter, accumulate)
+ v
+ve-encode: Frame -> FrameSink (ffmpeg rawvideo pipe -> mp4)
+```
+
+Today (M0) the chain is real but thin: `Document::parse`, `StyleEngine::resolve` (body/html background only), `ViewportOnlyLayout`, `build_display_list` (background only), `CpuSolidCompositor`, `FfmpegSink`. Each later stage replaces the body of one crate, not the interfaces.
+
+## Crates and their interfaces
+
+Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-js` -> `ve-anim`, `ve-dom`; `ve-comp` -> `ve-paint`, `ve-encode`; `ve-paint` -> `ve-layout`; `ve-layout` -> `ve-style`; `ve-anim` -> `ve-style`; `ve-style` -> `ve-dom`. No crate depends on a sibling it is not listed with. Never add an edge without editing this file.
+
+| crate | owns | public interface |
+|---|---|---|
+| ve-dom | html5ever parse into an arena | `NodeId(u32)`, `Document` (`parse`, `node`, `children`, `parent`, `get_attribute`, `set_attribute`, `get_element_by_id`, `create_element`, `append_child`, `remove_child`, `text_content`, `set_text_content`, `set_inner_html`, `meta_content`, `descendants`, `version()`), `api::{SUPPORTED_DOM_APIS, UNSUPPORTED_DOM_APIS}` |
+| ve-style | lightningcss parse, selectors match, cascade | `Property` (enum of the MVP subset), `classify_property` (`Supported`, `Custom`, `Unsupported`), `Value`, `ComputedStyle` (`get`, `custom`, `unsupported`), `StyleMap`, `StyleEngine::resolve(&Document) -> StyleMap`, `SelectorList`, `query_selector_all`, `scan_property_names` |
+| ve-anim | WAAPI and CSS keyframes timing | `AnimationTimeline` (`seek(ms)`, `add`, `register_css_keyframes`, `start_css_animation`, `animations_of(node)`, `sample() -> Vec<AnimatedValue>`), `Timing::progress_at`, `Easing`, `Keyframe`, `interpolate` |
+| ve-layout | Taffy and Parley | `LayoutEngine::layout(doc, styles, fonts, viewport) -> LayoutTree`, `LayoutTree::bounding_rect(NodeId)`, `Rect`, `GlyphRun`, `FontRegistry` |
+| ve-paint | display list, svg | `DisplayList`, `DisplayItem`, `Brush`, `LayerParams`, `build_display_list`; feature `vello`: `scene::build_scene -> vello::Scene` |
+| ve-comp | GPU compositor, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`; feature `gpu` |
+| ve-js | deno_core isolate and ops | `JsPage::{new, run_script, seek, with_state}`, `PageState { document, timeline }`, `js/bootstrap.js` |
+| ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
+| ve-cli | binary `vawe-engine` | `render`, `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
+
+Rules that keep four agents apart:
+
+1. A crate changes its own files only. A change to a public type above needs a line in this file first.
+2. Shared data types live where they are produced: node ids in ve-dom, colours and values in ve-style, rects in ve-layout, pixels in ve-encode.
+3. Unfinished code returns an error value (`StyleError::NotImplemented`), never `todo!()` or a panic, so `check` and `conformance` keep running.
+4. Heavy dependencies sit behind features (`ve-layout/engine`, `ve-paint/vello`, `ve-comp/gpu`) so `cargo check` of the other crates stays fast. Turn the feature on in the crate that needs it.
+
+## Threading model
+
+- Each worker thread owns one V8 isolate (`JsPage`), one `Document`, one `StyleEngine`, one `AnimationTimeline`, one layout engine and one compositor. Nothing is shared between workers except the read-only `PageSource` (parsed html, css text, font bytes).
+- `JsRuntime` is not `Send`: create it on the worker thread, never move it.
+- A render of N frames at fps F splits into W contiguous slices. Worker k renders frames `[kN/W, (k+1)N/W)` in order, with its own page load and its own seeks. Frame order at the sink is restored by index (an ordered channel into the single `FrameSink`).
+- Because a frame is a pure function of `t`, a slice may start at any frame: the worker loads the page, seeks to its first `t`, and renders. Page scripts that accumulate state between seeks break this rule and are a contract failure (the Chrome pipeline has the same rule).
+- The GPU device is one per process; workers submit scenes to it through `Compositor`. M0 is single worker (`FrameRenderer`), the slice runner is the cli agent's job.
+
+## Determinism rules
+
+- Time is the seek, never the clock. `page-clock.js` runs first in every isolate: `Date`, `performance.now`, `requestAnimationFrame`, `setTimeout` and `setInterval` follow the film time; callbacks flush once per `set(t)`.
+- `Math.random` is mulberry32, reseeded from `t` on every `set(t)` (`seed = round(ms * 1000) * 2654435761 | 0`). The engine does not provide a second random source.
+- No host clock, no thread id, no hash-map iteration order in output (use `BTreeMap` or sorted vectors), no float reduction order that depends on the thread count.
+- Two renders of the same page with the same flags give byte-identical frames. A test for this belongs in the cli agent's slice.
+- Motion blur samples are `t + j/k * shutter * frame_interval` with `shutter = angle/360` (0.5 for 180 degrees), as in `SHUTTER` of `render-page.mjs`; the same subframe rules (`subframesForTravel`) move to ve-comp later.
+
+## MVP subset
+
+DOM APIs (`ve_dom::api::SUPPORTED_DOM_APIS`): `.animate`, `.style`, `querySelector`, `querySelectorAll`, `document.fonts` and `fonts.ready`, `getBoundingClientRect`, `createElement`, `textContent`, `setAttribute`, `getElementById`, `appendChild`, `getContext` (returns null for now, so the page takes its fallback), `innerHTML`, `classList`, `children`, `parentElement`, `documentElement`, `getAnimations`. Companions the list implies: `getAttribute`, `hasAttribute`, `removeAttribute`, `removeChild`, `createTextNode`.
+
+CSS (`ve_style::Property`): background (colour, linear and radial gradient), position, inset, top, left, right, bottom, width, height, min-height, margin, padding, box-sizing, display (block, flex, grid, inline, none), gap, align-items, justify-*, place-*, flex, font-family, font-size, font-weight, font-style, letter-spacing, line-height, white-space, color, opacity, transform, transform-origin, border, border-radius, overflow, z-index, isolation, clip-path, box-shadow, mix-blend-mode, filter (blur, drop-shadow), stroke, fill, stroke-width, stroke-linecap, stroke-linejoin, custom properties with `var()`.
+
+Known gaps seen in the vawe fixtures: the individual transform properties `translate`, `rotate`, `scale` (the starter page in AGENTS.md uses `translate`), `text-align`, the `font` shorthand, `pointer-events`, `align-content`, `font-variant-numeric` (30 of the 48 fixture pages and the kinetic-type bench film hit these), `min-width`, `max-width`, `max-height`, `inset-*`, `object-fit`, `backdrop-filter`, `mask-*`. `vawe-engine check` lists them. Adding one is one line in `property.rs` plus its cascade, layout or paint support.
+
+## Pinned versions
+
+Checked on crates.io and docs.rs on 2026-12-09. Pins are exact in the root `Cargo.toml`.
+
+| crate | version | why this one |
+|---|---|---|
+| deno_core | 0.414.0 | latest; pulls v8 0.6 (prebuilt static lib download on first build) |
+| html5ever, markup5ever_rcdom | 0.40.1 | rcdom is a test-grade DOM; ve-dom copies it into its own arena at parse |
+| selectors | 0.43.0 | Servo selector matching; the `Element` impl is the style agent's job |
+| cssparser | 0.38.0 | used by selectors |
+| lightningcss | 1.0.0-alpha.72 | typed property parse, no default features |
+| taffy | 0.16.1 | block, flex, grid |
+| parley, fontique | 0.14.0 | text layout and font fallback; both need peniko 0.6 |
+| skrifa | 0.50.0 | the exact version vello 0.12.1 asks for |
+| vello | 0.12.1 | requires wgpu ^30, peniko ^0.6.1, skrifa ^0.50 |
+| wgpu | 30.0.2 | NOT 31: vello 0.12.1 asks for ^30.0.0 |
+| vello_svg | 0.12.0 | requires vello ^0.12, usvg ^0.48, kurbo ^0.13.1, peniko ^0.6.1 |
+| usvg | 0.48.0 | NOT 0.51: vello_svg 0.12.0 asks for ^0.48 |
+| vello_cpu | 0.5.0 | fallback renderer; not wired yet |
+| kurbo, peniko | 0.13.1, 0.6.1 | shared by vello, vello_svg, parley |
+| clap 4.6.10, regex 1.13.2, png 0.18.1, thiserror 2.0.21 | | tooling |
+
+`cargo check -p ve-comp --features gpu -p ve-layout --features engine` passes with these pins (vello, vello_svg, usvg, wgpu, taffy, parley compile together).
+
+Docs used:
+- Dependency requirements read from the crates.io sparse index (`https://index.crates.io/ve/ll/vello`, `.../vello_svg`, `.../de/no/deno_core`).
+- https://docs.rs/vello/0.12.1/vello/ (Scene, Renderer, RenderParams)
+- https://docs.rs/vello_svg/0.12.0/vello_svg/
+- https://docs.rs/wgpu/30.0.2/wgpu/
+- https://docs.rs/parley/0.14.0/parley/ and https://docs.rs/fontique/0.14.0/fontique/
+- https://docs.rs/taffy/0.16.1/taffy/
+- https://docs.rs/lightningcss/1.0.0-alpha.72/lightningcss/
+- https://docs.rs/html5ever/0.40.1/html5ever/ and https://docs.rs/markup5ever_rcdom/0.40.1/
+- https://docs.rs/deno_core/0.414.0/deno_core/ (`extension!`, `op2`, `JsRuntime`)
+- Wiring model: https://github.com/DioxusLabs/blitz (html5ever DOM, style, Taffy, Parley, Vello).
+
+## Exit codes
+
+Same numbers as `harness/lib/exit-codes.mjs`; every failure prints `error:` lines and one `fix:` line.
+
+| code | name | cause |
+|---|---|---|
+| 0 | ok | |
+| 1 | error | other error |
+| 2 | usage | bad flag or argument (clap also exits 2) |
+| 3 | contract | the page breaks the contract or uses an unsupported feature (`check` finds one) |
+| 4 | engine | GPU, ffmpeg or V8 lost (the "browser" slot of the Chrome pipeline) |
+| 5 | io | file or IO |
+| 6 | refused | refused by a gate (approval or critique missing; unused here) |
+
+## Commands
+
+- `vawe-engine render <page> --fps 60 --duration 1 --out out.mp4 --size 1920x1080`: duration defaults to `<meta name="duration">` (`auto` is not supported yet).
+- `vawe-engine still <page> --t 0.5 --out out.png`
+- `vawe-engine check <page>`: static scan of the css (style tags, linked sheets that exist, `style=` attributes) and the scripts (inline and local `src`); exit 3 if anything is unsupported.
+- `vawe-engine conformance <dir> [--strict]`: lists pages and their check result. Next step: render each page, load the Chrome frame for the same `t`, compare with `Frame::mean_abs_diff`, print a table.
+- `vawe-engine bench <page> --frames 60`: ms per frame.
+
+## Milestones and owners
+
+- M1 style and layout (ve-style, ve-layout): selectors, cascade, var(), box model, flex and grid through Taffy, text through Parley, `getBoundingClientRect`.
+- M2 paint and compositor (ve-paint, ve-comp): display list to Vello scene, gradients, shadows, layers, blend, filters, inline svg, GPU readback, motion-blur accumulation, `Compositor` on the GPU.
+- M3 JS and animation (ve-js, ve-anim): DOM ops over the arena, page-contract scripts unchanged, `.animate`, `getAnimations`, CSS keyframes, fonts, `getContext` null.
+- M4 cli, encode, conformance (ve-cli, ve-encode): slice workers, ordered sink, determinism test, Chrome frame comparison, bench.

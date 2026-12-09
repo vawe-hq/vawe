@@ -1,0 +1,316 @@
+//! Arena DOM. Nodes are plain data addressed by `NodeId`; no reference counting, no interior mutability.
+//! Every mutation bumps `Document::version()` so downstream caches (style, layout) know to rebuild.
+
+pub mod api;
+
+use html5ever::tendril::TendrilSink;
+use html5ever::{ParseOpts, QualName, ns, parse_document, parse_fragment};
+use markup5ever_rcdom::{Handle, NodeData, RcDom};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct NodeId(pub u32);
+
+impl NodeId {
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Namespace {
+    Html,
+    Svg,
+    MathMl,
+    Other,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Attribute {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Element {
+    pub tag: String,
+    pub namespace: Namespace,
+    pub attrs: Vec<Attribute>,
+}
+
+#[derive(Clone, Debug)]
+pub enum NodeKind {
+    Document,
+    Element(Element),
+    Text(String),
+    Comment(String),
+}
+
+#[derive(Clone, Debug)]
+pub struct Node {
+    pub kind: NodeKind,
+    pub parent: Option<NodeId>,
+    pub children: Vec<NodeId>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Document {
+    nodes: Vec<Node>,
+    version: u64,
+}
+
+impl Default for Document {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+impl Document {
+    pub fn empty() -> Self {
+        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![] }], version: 0 }
+    }
+
+    pub fn parse(html: &str) -> Document {
+        let dom = parse_document(RcDom::default(), ParseOpts::default()).one(html);
+        let mut doc = Document::empty();
+        for child in dom.document.children.borrow().iter() {
+            doc.import(child, NodeId(0));
+        }
+        doc.version = 0;
+        doc
+    }
+
+    pub fn root(&self) -> NodeId {
+        NodeId(0)
+    }
+
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    pub fn len(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.nodes.is_empty()
+    }
+
+    pub fn node(&self, id: NodeId) -> &Node {
+        &self.nodes[id.index()]
+    }
+
+    pub fn parent(&self, id: NodeId) -> Option<NodeId> {
+        self.node(id).parent
+    }
+
+    pub fn children(&self, id: NodeId) -> &[NodeId] {
+        &self.node(id).children
+    }
+
+    pub fn element(&self, id: NodeId) -> Option<&Element> {
+        match &self.node(id).kind {
+            NodeKind::Element(e) => Some(e),
+            _ => None,
+        }
+    }
+
+    pub fn tag(&self, id: NodeId) -> Option<&str> {
+        self.element(id).map(|e| e.tag.as_str())
+    }
+
+    pub fn document_element(&self) -> Option<NodeId> {
+        self.children(self.root()).iter().copied().find(|&c| self.element(c).is_some())
+    }
+
+    pub fn head(&self) -> Option<NodeId> {
+        self.child_by_tag(self.document_element()?, "head")
+    }
+
+    pub fn body(&self) -> Option<NodeId> {
+        self.child_by_tag(self.document_element()?, "body")
+    }
+
+    fn child_by_tag(&self, parent: NodeId, tag: &str) -> Option<NodeId> {
+        self.children(parent).iter().copied().find(|&c| self.tag(c) == Some(tag))
+    }
+
+    /// Pre-order list of `id` and everything under it.
+    pub fn descendants(&self, id: NodeId) -> Vec<NodeId> {
+        let mut out = Vec::new();
+        let mut stack = vec![id];
+        while let Some(n) = stack.pop() {
+            out.push(n);
+            stack.extend(self.children(n).iter().rev());
+        }
+        out
+    }
+
+    pub fn get_attribute(&self, id: NodeId, name: &str) -> Option<&str> {
+        self.element(id)?.attrs.iter().find(|a| a.name == name).map(|a| a.value.as_str())
+    }
+
+    pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) {
+        let NodeKind::Element(e) = &mut self.nodes[id.index()].kind else { return };
+        match e.attrs.iter_mut().find(|a| a.name == name) {
+            Some(a) => a.value = value.to_string(),
+            None => e.attrs.push(Attribute { name: name.to_string(), value: value.to_string() }),
+        }
+        self.version += 1;
+    }
+
+    pub fn remove_attribute(&mut self, id: NodeId, name: &str) {
+        if let NodeKind::Element(e) = &mut self.nodes[id.index()].kind {
+            e.attrs.retain(|a| a.name != name);
+            self.version += 1;
+        }
+    }
+
+    pub fn get_element_by_id(&self, wanted: &str) -> Option<NodeId> {
+        self.descendants(self.root()).into_iter().find(|&n| self.get_attribute(n, "id") == Some(wanted))
+    }
+
+    /// The `content` of the first `<meta name="...">`.
+    pub fn meta_content(&self, name: &str) -> Option<&str> {
+        self.descendants(self.root())
+            .into_iter()
+            .filter(|&n| self.tag(n) == Some("meta") && self.get_attribute(n, "name") == Some(name))
+            .find_map(|n| self.get_attribute(n, "content"))
+    }
+
+    pub fn create_element(&mut self, tag: &str) -> NodeId {
+        let namespace = if tag == "svg" { Namespace::Svg } else { Namespace::Html };
+        self.push_node(NodeKind::Element(Element { tag: tag.to_ascii_lowercase(), namespace, attrs: vec![] }))
+    }
+
+    pub fn create_text(&mut self, text: &str) -> NodeId {
+        self.push_node(NodeKind::Text(text.to_string()))
+    }
+
+    /// Moves `child` to the end of `parent`'s children.
+    pub fn append_child(&mut self, parent: NodeId, child: NodeId) {
+        self.detach(child);
+        self.nodes[child.index()].parent = Some(parent);
+        self.nodes[parent.index()].children.push(child);
+        self.version += 1;
+    }
+
+    pub fn remove_child(&mut self, child: NodeId) {
+        self.detach(child);
+        self.version += 1;
+    }
+
+    /// Concatenated text of all text nodes under `id`.
+    pub fn text_content(&self, id: NodeId) -> String {
+        self.descendants(id)
+            .into_iter()
+            .filter_map(|n| match &self.node(n).kind {
+                NodeKind::Text(t) => Some(t.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub fn set_text_content(&mut self, id: NodeId, text: &str) {
+        for c in self.children(id).to_vec() {
+            self.detach(c);
+        }
+        if !text.is_empty() {
+            let t = self.create_text(text);
+            self.append_child(id, t);
+        }
+        self.version += 1;
+    }
+
+    /// Replaces the children of `id` with the parsed fragment (parsed with `id`'s tag as the context element).
+    pub fn set_inner_html(&mut self, id: NodeId, html: &str) {
+        let Some(tag) = self.tag(id).map(str::to_string) else { return };
+        let context = QualName::new(None, ns!(html), html5ever::LocalName::from(tag.as_str()));
+        let dom = parse_fragment(RcDom::default(), ParseOpts::default(), context, vec![], false).one(html);
+        for c in self.children(id).to_vec() {
+            self.detach(c);
+        }
+        let top = dom.document.children.borrow().first().cloned();
+        if let Some(top) = top {
+            for child in top.children.borrow().iter() {
+                self.import(child, id);
+            }
+        }
+        self.version += 1;
+    }
+
+    pub fn inner_text_of_scripts(&self) -> Vec<(NodeId, String)> {
+        self.descendants(self.root())
+            .into_iter()
+            .filter(|&n| self.tag(n) == Some("script"))
+            .map(|n| (n, self.text_content(n)))
+            .collect()
+    }
+
+    fn push_node(&mut self, kind: NodeKind) -> NodeId {
+        self.nodes.push(Node { kind, parent: None, children: vec![] });
+        NodeId((self.nodes.len() - 1) as u32)
+    }
+
+    fn detach(&mut self, child: NodeId) {
+        if let Some(p) = self.nodes[child.index()].parent.take() {
+            self.nodes[p.index()].children.retain(|&c| c != child);
+        }
+    }
+
+    fn import(&mut self, handle: &Handle, parent: NodeId) {
+        let kind = match &handle.data {
+            NodeData::Element { name, attrs, .. } => {
+                let namespace = if name.ns == ns!(svg) {
+                    Namespace::Svg
+                } else if name.ns == ns!(mathml) {
+                    Namespace::MathMl
+                } else if name.ns == ns!(html) {
+                    Namespace::Html
+                } else {
+                    Namespace::Other
+                };
+                let attrs = attrs
+                    .borrow()
+                    .iter()
+                    .map(|a| Attribute { name: a.name.local.to_string(), value: a.value.to_string() })
+                    .collect();
+                NodeKind::Element(Element { tag: name.local.to_string(), namespace, attrs })
+            }
+            NodeData::Text { contents } => NodeKind::Text(contents.borrow().to_string()),
+            NodeData::Comment { contents } => NodeKind::Comment(contents.to_string()),
+            _ => return,
+        };
+        let id = self.push_node(kind);
+        self.nodes[id.index()].parent = Some(parent);
+        self.nodes[parent.index()].children.push(id);
+        for child in handle.children.borrow().iter() {
+            self.import(child, id);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_meta_and_body() {
+        let d = Document::parse("<!doctype html><meta name=duration content=3><body id=b><p>hi <b>there</b></p>");
+        assert_eq!(d.meta_content("duration"), Some("3"));
+        let b = d.get_element_by_id("b").unwrap();
+        assert_eq!(d.body(), Some(b));
+        assert_eq!(d.text_content(b), "hi there");
+    }
+
+    #[test]
+    fn mutation_bumps_version() {
+        let mut d = Document::parse("<body></body>");
+        let v = d.version();
+        let b = d.body().unwrap();
+        let e = d.create_element("div");
+        d.append_child(b, e);
+        d.set_inner_html(e, "<i>x</i>y");
+        assert!(d.version() > v);
+        assert_eq!(d.text_content(e), "xy");
+    }
+}

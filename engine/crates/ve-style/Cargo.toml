@@ -1,0 +1,12 @@
+[package]
+name = "ve-style"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+ve-dom.workspace = true
+lightningcss.workspace = true
+selectors.workspace = true
+cssparser.workspace = true
+thiserror.workspace = true

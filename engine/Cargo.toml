@@ -1,0 +1,50 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+# Every external version is pinned exactly. vello 0.12.1 requires wgpu ^30 (not 31) and peniko/kurbo/skrifa as below;
+# vello_svg 0.12.0 requires usvg ^0.48 (not 0.51). Change a pin only with ARCHITECTURE.md.
+[workspace.dependencies]
+ve-dom = { path = "crates/ve-dom" }
+ve-style = { path = "crates/ve-style" }
+ve-anim = { path = "crates/ve-anim" }
+ve-layout = { path = "crates/ve-layout" }
+ve-paint = { path = "crates/ve-paint" }
+ve-comp = { path = "crates/ve-comp" }
+ve-js = { path = "crates/ve-js" }
+ve-encode = { path = "crates/ve-encode" }
+
+deno_core = "=0.414.0"
+html5ever = "=0.40.1"
+markup5ever_rcdom = "=0.40.1"
+selectors = "=0.43.0"
+cssparser = "=0.38.0"
+lightningcss = { version = "=1.0.0-alpha.72", default-features = false }
+taffy = "=0.16.1"
+parley = "=0.14.0"
+fontique = "=0.14.0"
+skrifa = "=0.50.0"
+vello = "=0.12.1"
+vello_cpu = "=0.5.0"
+vello_svg = "=0.12.0"
+usvg = "=0.48.0"
+kurbo = "=0.13.1"
+peniko = "=0.6.1"
+wgpu = "=30.0.2"
+clap = { version = "=4.6.10", features = ["derive"] }
+regex = "=1.13.2"
+png = "=0.18.1"
+thiserror = "=2.0.21"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+codegen-units = 16

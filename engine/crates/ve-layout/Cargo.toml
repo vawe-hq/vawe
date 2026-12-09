@@ -1,0 +1,19 @@
+[package]
+name = "ve-layout"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[features]
+# taffy and parley compile only when asked: M0 does not use them.
+default = []
+engine = ["dep:taffy", "dep:parley", "dep:fontique", "dep:skrifa"]
+
+[dependencies]
+ve-dom.workspace = true
+ve-style.workspace = true
+thiserror.workspace = true
+taffy = { workspace = true, optional = true }
+parley = { workspace = true, optional = true }
+fontique = { workspace = true, optional = true }
+skrifa = { workspace = true, optional = true }
