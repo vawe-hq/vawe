@@ -6,7 +6,7 @@ use deno_core::serde_json::{Value, json};
 use deno_core::{OpState, op2};
 use deno_error::JsErrorBox;
 use std::path::PathBuf;
-use ve_anim::{AnimationId, AnimationSource, Direction, Easing, Effect, FillMode, KeyframeInput, Timing};
+use ve_anim::{AnimationId, AnimationSource, Direction, Easing, Effect, FillMode, KeyframeInput, PlayState, Timing};
 use ve_style::inline;
 use ve_dom::{Document, Namespace, NodeId, NodeKind};
 
@@ -441,6 +441,22 @@ fn op_ve_anim_info(state: &mut OpState, id: u32) -> String {
 })().to_string()
 }
 
+/// The play state as an index into `idle running paused finished`, or -1 when there is no such animation.
+#[op2(fast)]
+fn op_ve_anim_state(state: &mut OpState, id: u32) -> i32 {
+    let tl = &ps(state).timeline;
+    let a = AnimationId(id);
+    if tl.get(a).is_none() {
+        return -1;
+    }
+    match tl.play_state(a) {
+        PlayState::Idle => 0,
+        PlayState::Running => 1,
+        PlayState::Paused => 2,
+        PlayState::Finished => 3,
+    }
+}
+
 #[op2(fast)]
 fn op_ve_anim_do(state: &mut OpState, id: u32, #[string] cmd: String, arg: f64, has_arg: bool) -> Result<(), JsErrorBox> {
     let tl = &mut ps(state).timeline;
@@ -760,7 +776,7 @@ deno_core::extension!(
     ops = [
         op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
-        op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_do,
+        op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
         op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
         op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,
