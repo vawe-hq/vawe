@@ -2,14 +2,15 @@
 
 use crate::convert::{self, record};
 use crate::image as geo;
-use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, RasterImage};
+use crate::transform3d::Mat4;
+use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, Projection, RasterImage};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
 use ve_style::Rgba;
-use ve_style::typed::{self, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, Position, RepeatAxis, StyleMap, Visibility, css};
+use ve_style::typed::{self, BackfaceVisibility, TransformOp, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, Position, RepeatAxis, StyleMap, Visibility, css};
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 pub fn build_display_list(layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32) -> DisplayList {
@@ -157,12 +158,16 @@ impl<'a> Builder<'a> {
             l.opacity = s.opacity();
             any = true;
         }
-        let m = convert::affine(s, rect);
-        if !m.is_identity() {
-            let o = s.transform_origin();
-            let (px, py) = ((rect.x + o.x.resolve(rect.w)) as f64, (rect.y + o.y.resolve(rect.h)) as f64);
-            l.transform = Affine::translate(px, py).then_after(m).then_after(Affine::translate(-px, -py));
-            any = true;
+        let plane = self.plane(id, s).flatten();
+        match plane.as_affine() {
+            Some(a) => {
+                l.transform = Affine(a);
+                any |= !l.transform.is_identity();
+            }
+            None => {
+                l.projection = Some(Projection { matrix: plane.0, bounds: self.ink_bounds(id) });
+                any = true;
+            }
         }
         l.filters = convert::filters(s);
         any |= !l.filters.is_empty();
@@ -185,6 +190,36 @@ impl<'a> Builder<'a> {
             l.clip = Some(Clip::Rect { rect: self.ink_bounds(id), radii: CornerRadii::default() });
         }
         any.then_some(l)
+    }
+
+    /// The 3D map of the element's plane to its parent's: the parent's `perspective`, then `transform` about its origin.
+    fn plane(&self, id: BoxId, s: &ComputedStyle) -> Mat4 {
+        let rect = self.rect_of(id);
+        let o = s.transform_origin();
+        let (px, py) = ((rect.x + o.x.resolve(rect.w)) as f64, (rect.y + o.y.resolve(rect.h)) as f64);
+        let own = Mat4::translate(px, py, 0.0).mul(&convert::matrix(s, rect)).mul(&Mat4::translate(-px, -py, 0.0));
+        let Some(parent) = self.layout.get(id).parent else { return own };
+        let Some(d) = self.style(parent).and_then(|ps| ps.perspective().map(|d| (d, ps.perspective_origin()))) else { return own };
+        let (d, po) = d;
+        let pr = self.rect_of(parent);
+        let (ox, oy) = ((pr.x + po.x.resolve(pr.w)) as f64, (pr.y + po.y.resolve(pr.h)) as f64);
+        Mat4::translate(ox, oy, 0.0).mul(&Mat4::perspective(d as f64)).mul(&Mat4::translate(-ox, -oy, 0.0)).mul(&own)
+    }
+
+    /// `backface-visibility: hidden` on an element whose back faces the viewer: Chrome draws nothing of it.
+    fn culled(&self, id: BoxId, s: &ComputedStyle) -> bool {
+        s.backface_visibility() == BackfaceVisibility::Hidden && self.plane(id, s).is_back_facing()
+    }
+
+    /// Chrome sorts the planes of a `preserve-3d` context by depth; this engine draws each element flat in its parent.
+    fn refuse_preserve_3d(&self, id: BoxId, s: &ComputedStyle) {
+        if s.transform_style() != TransformStyle::Preserve3d {
+            return;
+        }
+        let deep = self.layout.get(id).children.iter().any(|c| self.style(*c).is_some_and(|cs| cs.transform().iter().any(is_3d)));
+        if deep {
+            record("transform-style", "preserve-3d", "a preserve-3d context with 3D transformed children is not drawn");
+        }
     }
 
     /// The boxes of the subtree plus room for glyph ink, so a group layer need not span the canvas.
@@ -218,17 +253,24 @@ impl<'a> Builder<'a> {
     /// Paints one element and everything inside it as a unit.
     fn paint_tree(&mut self, id: BoxId) {
         let style = self.style(id);
+        if let Some(s) = style {
+            if self.culled(id, s) {
+                return;
+            }
+            self.refuse_preserve_3d(id, s);
+        }
         let mut layer = style.and_then(|s| self.layer_params(id, s));
         if let (Some(s), None) = (style, &layer)
             && self.forms_context(s, &layer) && self.subtree_blends(id) {
                 layer = Some(LayerParams { isolate: true, ..LayerParams::default() });
             }
-        if let Some(l) = &layer {
+        let layers = layer.map_or_else(Vec::new, split_projection);
+        for l in &layers {
             self.items.push(DisplayItem::PushLayer(l.clone()));
         }
         self.decor(id);
         self.paint_children(id);
-        if layer.is_some() {
+        for _ in &layers {
             self.items.push(DisplayItem::PopLayer);
         }
     }
@@ -682,6 +724,26 @@ fn snap(r: Rect) -> Rect {
     Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
 
+/// A projected layer keeps its compositing (opacity, blend, isolation); its clip and filters move to an inner layer, so they apply
+/// in the element's own plane before the projection, as in Chrome.
+fn split_projection(l: LayerParams) -> Vec<LayerParams> {
+    if l.projection.is_none() || (l.clip.is_none() && l.filters.is_empty()) {
+        return vec![l];
+    }
+    let inner = LayerParams { clip: l.clip.clone(), filters: l.filters.clone(), ..LayerParams::default() };
+    vec![LayerParams { clip: None, filters: vec![], ..l }, inner]
+}
+
+fn is_3d(op: &TransformOp) -> bool {
+    match *op {
+        TransformOp::Translate3d { z, .. } => z != 0.0,
+        TransformOp::Scale3d { z, .. } => z != 1.0,
+        TransformOp::Rotate3d { x, y, .. } => x != 0.0 || y != 0.0,
+        TransformOp::Perspective(_) | TransformOp::Matrix3d(_) => true,
+        TransformOp::Translate { .. } | TransformOp::Scale { .. } | TransformOp::Rotate(_) | TransformOp::Skew { .. } | TransformOp::Matrix { .. } => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -754,6 +816,58 @@ mod tests {
         let list = build_display_list(&tree, &styles, 400, 400);
         let DisplayItem::PushLayer(l) = &list.items[0] else { panic!("no layer") };
         assert_eq!(l.transform.0, [2.0, 0.0, 0.0, 2.0, -150.0, -150.0]);
+    }
+
+    fn layers_of(html: &str) -> Vec<LayerParams> {
+        let (doc, styles) = resolved(html);
+        let (p, a) = (doc.get_element_by_id("p").unwrap(), doc.get_element_by_id("a").unwrap());
+        let mut tree = LayoutTree::default();
+        let pb = add(&mut tree, p, Rect { x: 0.0, y: 0.0, w: 400.0, h: 200.0 }, None);
+        add(&mut tree, a, Rect { x: 100.0, y: 50.0, w: 200.0, h: 100.0 }, Some(pb));
+        let list = build_display_list(&tree, &styles, 400, 200);
+        list.items.iter().filter_map(|i| if let DisplayItem::PushLayer(l) = i { Some(l.clone()) } else { None }).collect()
+    }
+
+    #[test]
+    fn a_rotate_y_under_the_parent_perspective_is_a_projection_about_the_perspective_origin() {
+        let ls = layers_of("<style>#p{perspective:400px;perspective-origin:0 0}#a{transform:rotateY(30deg);background:red}</style><div id=p><div id=a></div></div>");
+        let p = ls[0].projection.expect("projected");
+        let m = p.matrix;
+        let at = |x: f64, y: f64| ((m[0] * x + m[1] * y + m[2]) / (m[6] * x + m[7] * y + m[8]), (m[3] * x + m[4] * y + m[5]) / (m[6] * x + m[7] * y + m[8]));
+        let (cx, cy) = at(200.0, 100.0);
+        assert!((cx - 200.0).abs() < 1e-9 && (cy - 100.0).abs() < 1e-9, "the origin stays: {cx} {cy}");
+        let (rx, _) = at(300.0, 100.0);
+        let z = 100.0 * 30f64.to_radians().sin();
+        let want = 400.0 * (200.0 + 100.0 * 30f64.to_radians().cos()) / (400.0 + z);
+        assert!((rx - want).abs() < 1e-4, "{rx} {want}");
+        assert_eq!(ls[0].transform, Affine::IDENTITY);
+    }
+
+    #[test]
+    fn a_projected_layer_keeps_its_clip_and_filter_inside_its_plane() {
+        let ls = layers_of("<style>#a{transform:perspective(300px) rotateX(20deg);filter:blur(2px);opacity:.5}</style><div id=p><div id=a></div></div>");
+        assert_eq!(ls.len(), 2);
+        assert!(ls[0].projection.is_some() && ls[0].filters.is_empty() && ls[0].opacity == 0.5);
+        assert!(ls[1].projection.is_none() && !ls[1].filters.is_empty() && ls[1].opacity == 1.0);
+    }
+
+    #[test]
+    fn a_hidden_back_face_draws_nothing_and_a_flat_3d_transform_stays_affine() {
+        let ls = layers_of("<style>#a{transform:rotateY(180deg);backface-visibility:hidden;background:red}</style><div id=p><div id=a></div></div>");
+        assert!(ls.is_empty());
+        let ls = layers_of("<style>#a{transform:rotateX(60deg) translateZ(50px)}</style><div id=p><div id=a></div></div>");
+        assert!(ls[0].projection.is_none());
+        assert!((ls[0].transform.0[3] - 0.5).abs() < 1e-6, "{:?}", ls[0].transform);
+    }
+
+    #[test]
+    fn preserve_3d_with_3d_children_is_recorded() {
+        let _ = ve_dom::diag::take();
+        layers_of("<style>#p{transform-style:preserve-3d}#a{transform:rotateY(20deg)}</style><div id=p><div id=a></div></div>");
+        assert!(ve_dom::diag::take_problems().iter().any(|p| p.contains("preserve-3d")));
+        layers_of("<style>#p{transform-style:preserve-3d}#a{transform:rotate(20deg)}</style><div id=p><div id=a></div></div>");
+        let left = ve_dom::diag::take_problems();
+        assert!(left.is_empty(), "{left:?}");
     }
 
     #[test]

@@ -126,5 +126,29 @@ pub fn parity_cases() -> Vec<(&'static str, Vec<DisplayItem>)> {
         ("inset box shadow", vec![DisplayItem::FillRect { rect: rect(48.0, 48.0, 160.0, 160.0), radii: round(24.0), brush: Brush::Solid(Rgba::new(240, 240, 240, 255)) }, DisplayItem::BoxShadow { rect: rect(48.0, 48.0, 160.0, 160.0), radii: round(24.0), dx: 4.0, dy: 8.0, blur: 24.0, spread: 2.0, color: Rgba::new(0, 0, 0, 200), inset: true }]),
         ("nested filter in opacity", vec![layer(LayerParams { opacity: 0.5, ..Default::default() }), layer(LayerParams { filters: vec![Filter::Blur(5.0)], clip: Some(Clip::Rect { rect: rect(0.0, 0.0, 150.0, 256.0), radii: CornerRadii::default() }), ..Default::default() }), fillr(rect(60.0, 60.0, 128.0, 128.0), RED), DisplayItem::PopLayer, DisplayItem::PopLayer]),
         ("inline svg", vec![DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(40.0, 40.0, 120.0, 120.0), markup: SVG.into() }]),
+        ("perspective card", card(40.0, 1.0, Affine::IDENTITY)),
+        ("perspective card behind the eye", card(75.0, 0.6, Affine([0.9, 0.2, -0.2, 0.9, 20.0, -10.0]))),
+        ("rotated canvas pixels", vec![layer(LayerParams { transform: Affine([0.8, 0.5, -0.5, 0.8, 110.0, -20.0]), ..Default::default() }), DisplayItem::Image { node: ve_dom::NodeId(0), rect: rect(30.0, 40.0, 150.0, 100.0), image: checker() }, DisplayItem::PopLayer]),
+    ]
+}
+
+/// A 16x8 premultiplied checker of red and half-transparent blue.
+pub fn checker() -> Arc<RasterImage> {
+    let rgba = (0..16 * 8).flat_map(|i| if (i % 16 / 2 + i / 16 / 2) % 2 == 0 { [255, 0, 0, 255] } else { [0, 0, 128, 128] }).collect();
+    Arc::new(RasterImage { width: 16, height: 8, serial: 77, rgba })
+}
+
+/// A rounded card turned `deg` about y under `perspective(160px)` about the canvas centre, inside a 2D `parent` transform.
+pub fn card(deg: f64, opacity: f32, parent: Affine) -> Vec<DisplayItem> {
+    use ve_paint::transform3d::Mat4;
+    let m = Mat4::translate(128.0, 128.0, 0.0).mul(&Mat4::perspective(160.0)).mul(&Mat4::rotate3d(0.0, 1.0, 0.0, deg.to_radians())).mul(&Mat4::translate(-128.0, -128.0, 0.0));
+    let bounds = rect(40.0, 60.0, 176.0, 136.0);
+    vec![
+        layer(LayerParams { transform: parent, ..Default::default() }),
+        layer(LayerParams { opacity, projection: Some(Projection { matrix: m.flatten().0, bounds }), ..Default::default() }),
+        DisplayItem::FillRect { rect: rect(48.0, 68.0, 160.0, 120.0), radii: round(18.0), brush: Brush::Solid(Rgba::new(20, 60, 220, 255)) },
+        fillr(rect(70.0, 90.0, 60.0, 30.0), RED),
+        DisplayItem::PopLayer,
+        DisplayItem::PopLayer,
     ]
 }

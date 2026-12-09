@@ -4,6 +4,7 @@
 mod build;
 mod convert;
 mod resample;
+pub mod transform3d;
 pub mod image;
 #[cfg(test)]
 mod testing;
@@ -103,11 +104,23 @@ pub struct LayerParams {
     pub filters: Vec<Filter>,
     /// Force a real compositing group (`isolation: isolate`, or a context that holds a blended child).
     pub isolate: bool,
+    /// A 3D transform that is not affine. The compositor draws the layer's content into its own texture, then maps the texture
+    /// onto the parent plane through `matrix`; `transform` is identity and `clip` and `filters` are empty then.
+    pub projection: Option<Projection>,
+}
+
+/// A layer drawn flat and mapped with perspective, as Chrome draws an element with a 3D transform and no `preserve-3d`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Projection {
+    /// Page pixels to parent pixels, row-major 3x3 over `(x, y, 1)`. Points with a `w` at or below zero are behind the viewer.
+    pub matrix: [f64; 9],
+    /// The part of the layer that is drawn, in page pixels before `matrix`.
+    pub bounds: Rect,
 }
 
 impl Default for LayerParams {
     fn default() -> Self {
-        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false }
+        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false, projection: None }
     }
 }
 

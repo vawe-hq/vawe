@@ -122,28 +122,21 @@ fn has_content(page: &PageSource) -> bool {
         })
 }
 
-/// The 3D transform functions named in `text`, lowercase, in first-seen order.
-fn transform_3d_functions(text: &str) -> Vec<String> {
-    let re = Regex::new(r"(?i)\b(rotatex|rotatey|rotate3d|translatez|translate3d|scalez|scale3d|matrix3d|perspective)\s*\(").expect("3d pattern");
-    let mut out = Vec::new();
-    for c in re.captures_iter(text) {
-        push_unique(&mut out, c[1].to_ascii_lowercase());
-    }
-    out
-}
+/// The 3D properties paint reads from the typed cascade; the older property list does not name them.
+const TYPED_ONLY: [&str; 4] = ["perspective", "perspective-origin", "transform-style", "backface-visibility"];
 
 pub fn check_source(page: &PageSource) -> CheckReport {
     let mut report = CheckReport::default();
     let mut names: Vec<String> = page.styles.sheets.iter().flat_map(|css| scan_property_names(css)).collect();
-    let mut texts: Vec<&str> = page.styles.sheets.iter().map(String::as_str).collect();
     for n in page.doc.descendants(page.doc.root()) {
         if let Some(style) = page.doc.get_attribute(n, "style") {
             names.extend(scan_inline_style_names(style));
-            texts.push(style);
         }
     }
     for name in names {
-        if let PropertyClass::Unsupported(u) = classify_property(&name) {
+        if let PropertyClass::Unsupported(u) = classify_property(&name)
+            && !TYPED_ONLY.contains(&u.as_str())
+        {
             push_unique(&mut report.unsupported_css, u);
         }
     }
@@ -151,10 +144,6 @@ pub fn check_source(page: &PageSource) -> CheckReport {
     report.page_problems = problems;
     report.page_problems.extend(page.core_problem());
     let scripts = sources.join("\n");
-    texts.push(&scripts);
-    for f in texts.iter().flat_map(|t| transform_3d_functions(t)) {
-        push_unique(&mut report.unsupported_css, format!("transform: {f}() (3D transforms are not rendered)"));
-    }
     if scripts.trim().is_empty() && !has_content(page) {
         report.page_problems.push("the page has nothing to draw: no content element, text or script".into());
     }
@@ -230,11 +219,9 @@ mod tests {
     }
 
     #[test]
-    fn a_3d_transform_in_css_or_script_fails_the_check() {
-        let r = check_source(&page("<style>a{transform:rotateY(10deg)}</style><b style='transform: translateZ(4px)'></b><script>el.animate([{transform:'perspective(900px) matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1)'}])</script>"));
-        let want: Vec<String> = ["rotatey", "translatez", "perspective", "matrix3d"].iter().map(|f| format!("transform: {f}() (3D transforms are not rendered)")).collect();
-        assert_eq!(r.unsupported_css, want);
-        assert!(check_source(&page("<style>a{transform:rotate(10deg) translate(1px,2px)}</style>")).is_clean());
+    fn a_3d_transform_and_its_properties_pass_the_check() {
+        let r = check_source(&page("<style>a{transform:rotateY(10deg);perspective:800px;perspective-origin:0 0;transform-style:flat;backface-visibility:hidden}</style><script>el.animate([{transform:'perspective(900px) rotateX(4deg)'}])</script>"));
+        assert!(r.is_clean(), "{r:?}");
     }
 
     #[test]

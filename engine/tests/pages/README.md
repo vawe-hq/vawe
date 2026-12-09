@@ -10,4 +10,6 @@ Add it to `verify/golden.txt` when that file lands on main.
 
 `VAWE_REPO=<vawe-repo> vawe-engine verify <root>/pages/video/page.html --size 640x360 --root <root>`
 
-Last SSIM: 0.988 at 640x360 (0.979 at 1280x720). A `rotate()` on a video is not deterministic across worker counts yet, so the page has none.
+Last SSIM: 0.979 at 640x360, with the rotated rounded video. Pictures are filtered bilinear by the engine's own fixed-point resampler, so the bytes are the same for 1 and 3 workers. Most of the gap to Chrome is at the bar edges, where Chrome places the chroma samples differently.
+
+`3d/` holds the 3D transform pages: `flip.html` (rotateY in perspective), `tilt.html` (rotateX about a moved perspective-origin), `translatez.html`, `backface.html` (two faces with backface-visibility hidden) and `together-card.html` (the card animation of the together-chat recreation, text replaced by bars so that font differences do not hide the 3D result). Last SSIM at 960x540: flip 0.995, tilt 0.989, translatez 0.9995, backface 0.994, together-card 0.996.

@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #101820; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; perspective: 1000px; }
+.tile { position: absolute; top: 400px; width: 280px; height: 280px; border-radius: 28px; }
+#a { left: 200px; background: #3d8bff; transform: translateZ(-600px); }
+#b { left: 820px; background: #ff4d6d; animation: push 2s ease-in-out both; }
+#c { left: 1440px; background: #2ee59d; transform: translate3d(0, 0, 300px); }
+@keyframes push { from { transform: translateZ(-400px); } to { transform: translateZ(450px); } }
+</style></head><body>
+<div id="stage"><div class="tile" id="a"></div><div class="tile" id="b"></div><div class="tile" id="c"></div></div>
+</body></html>

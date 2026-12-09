@@ -38,6 +38,7 @@ pub(crate) struct Cx {
 pub(crate) enum Decl {
     Css(P<'static>),
     Isolation(Isolation),
+    TransformStyle(TransformStyle),
     ObjectFit(ObjectFit),
     ObjectPosition(lightningcss::values::position::Position),
     Numeric(NumericFeatures),
@@ -122,7 +123,7 @@ fn number_or_percent(v: &NumberOrPercentage) -> f32 {
 }
 
 fn zero_z(z: &lightningcss::values::length::Length, c: LengthCtx) -> Res<()> {
-    if resolve_length(z, c)? == 0.0 { Ok(()) } else { Err("3D transforms are not supported".into()) }
+    if resolve_length(z, c)? == 0.0 { Ok(()) } else { Err("a z translate in the translate property is not supported".into()) }
 }
 
 fn angle(a: &Angle) -> f32 {
@@ -137,32 +138,25 @@ fn transform_ops(list: &[Transform], c: LengthCtx) -> Res<Vec<TransformOp>> {
             Transform::Translate(x, y) => TransformOp::Translate { x: resolve_lp(x, c)?, y: resolve_lp(y, c)? },
             Transform::TranslateX(x) => TransformOp::Translate { x: resolve_lp(x, c)?, y: zero },
             Transform::TranslateY(y) => TransformOp::Translate { x: zero, y: resolve_lp(y, c)? },
-            Transform::TranslateZ(z) => {
-                zero_z(z, c)?;
-                continue;
-            }
-            Transform::Translate3d(x, y, z) => {
-                zero_z(z, c)?;
-                TransformOp::Translate { x: resolve_lp(x, c)?, y: resolve_lp(y, c)? }
-            }
+            Transform::TranslateZ(z) => TransformOp::Translate3d { x: zero, y: zero, z: resolve_length(z, c)? },
+            Transform::Translate3d(x, y, z) => TransformOp::Translate3d { x: resolve_lp(x, c)?, y: resolve_lp(y, c)?, z: resolve_length(z, c)? },
             Transform::Scale(x, y) => TransformOp::Scale { x: number_or_percent(x), y: number_or_percent(y) },
             Transform::ScaleX(x) => TransformOp::Scale { x: number_or_percent(x), y: 1.0 },
             Transform::ScaleY(y) => TransformOp::Scale { x: 1.0, y: number_or_percent(y) },
-            Transform::ScaleZ(_) => continue,
-            Transform::Scale3d(x, y, z) => {
-                if number_or_percent(z) != 1.0 {
-                    return Err("3D transforms are not supported".into());
-                }
-                TransformOp::Scale { x: number_or_percent(x), y: number_or_percent(y) }
-            }
+            Transform::ScaleZ(z) => TransformOp::Scale3d { x: 1.0, y: 1.0, z: number_or_percent(z) },
+            Transform::Scale3d(x, y, z) => TransformOp::Scale3d { x: number_or_percent(x), y: number_or_percent(y), z: number_or_percent(z) },
             Transform::Rotate(a) | Transform::RotateZ(a) => TransformOp::Rotate(angle(a)),
-            Transform::RotateX(_) | Transform::RotateY(_) | Transform::Rotate3d(..) => return Err("3D transforms are not supported".into()),
+            Transform::RotateX(a) => TransformOp::Rotate3d { x: 1.0, y: 0.0, z: 0.0, angle: angle(a) },
+            Transform::RotateY(a) => TransformOp::Rotate3d { x: 0.0, y: 1.0, z: 0.0, angle: angle(a) },
+            Transform::Rotate3d(x, y, z, a) => TransformOp::Rotate3d { x: *x, y: *y, z: *z, angle: angle(a) },
             Transform::Skew(x, y) => TransformOp::Skew { x: angle(x), y: angle(y) },
             Transform::SkewX(x) => TransformOp::Skew { x: angle(x), y: 0.0 },
             Transform::SkewY(y) => TransformOp::Skew { x: 0.0, y: angle(y) },
-            Transform::Perspective(_) => return Err("perspective() is not supported".into()),
+            Transform::Perspective(d) => TransformOp::Perspective(resolve_length(d, c)?),
             Transform::Matrix(m) => TransformOp::Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e, f: m.f },
-            Transform::Matrix3d(_) => return Err("matrix3d() is not supported".into()),
+            Transform::Matrix3d(m) => TransformOp::Matrix3d([
+                m.m11, m.m12, m.m13, m.m14, m.m21, m.m22, m.m23, m.m24, m.m31, m.m32, m.m33, m.m34, m.m41, m.m42, m.m43, m.m44,
+            ]),
         });
     }
     Ok(out)
@@ -352,6 +346,8 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
     let keyword = |from: fn(&str) -> Option<Decl>| from(&v).ok_or_else(|| format!("{name} `{v}` is not supported"));
     Some(match name {
         "isolation" => keyword(|t| Isolation::from_css(t).map(Decl::Isolation)),
+        // lightningcss spells the keyword `preserve3d`.
+        "transform-style" => keyword(|t| TransformStyle::from_css(t).map(Decl::TransformStyle)),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
@@ -365,6 +361,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         Decl::Css(p) => apply_css(style, p, cx),
         Decl::Isolation(v) => {
             style.isolation = *v;
+            Ok(())
+        }
+        Decl::TransformStyle(v) => {
+            style.transform_style = *v;
             Ok(())
         }
         Decl::ObjectFit(v) => {
@@ -524,6 +524,14 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
                 }
             }
         }
+        P::Perspective(v, _) => {
+            s.perspective = match v {
+                lightningcss::properties::transform::Perspective::None => None,
+                lightningcss::properties::transform::Perspective::Length(l) => Some(resolve_length(l, c)?),
+            }
+        }
+        P::PerspectiveOrigin(v, _) => s.perspective_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)? },
+        P::BackfaceVisibility(v, _) => s.backface_visibility = key(v, BackfaceVisibility::from_css, "backface-visibility")?,
         P::TransformOrigin(v, _) => s.transform_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)? },
         P::Filter(v, _) => s.filter = filters(v, c)?,
         P::BoxShadow(v, _) => {
