@@ -194,7 +194,7 @@ mod tests {
             "<style>div{zoom:2;color:red}</style><div style='mask-image:none'></div><script>new ResizeObserver(()=>{}); c.getContext('2d')</script>",
         ));
         assert_eq!(r.unsupported_css, vec!["zoom", "mask-image"]);
-        assert_eq!(r.unsupported_dom, vec!["ResizeObserver", "getContext"]);
+        assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
     }
 
     #[test]
@@ -243,9 +243,12 @@ mod tests {
     }
 
     #[test]
-    fn get_context_fails_until_canvas_lands() {
-        let r = check_source(&page("<canvas id=c></canvas><script>c.getContext('2d')</script>"));
-        assert!(!r.is_clean());
-        assert_eq!(r.unsupported_dom, vec!["getContext"]);
+    fn every_null_fallback_api_and_webgl_fail_the_check() {
+        let r = check_source(&page("<script>c.getContext('webgl')</script>"));
+        assert_eq!(r.unsupported_dom, vec!["getContext(webgl)"]);
+        for api in NULL_FALLBACK_APIS {
+            let r = check_source(&page(&format!("<div>x</div><script>x.{api}(1)</script>")));
+            assert!(r.unsupported_dom.contains(&api.to_string()), "{api}");
+        }
     }
 }

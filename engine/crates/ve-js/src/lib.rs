@@ -61,7 +61,7 @@ struct PageFacts {
     duration: Option<f64>,
 }
 
-const BOOTSTRAP: [(&str, &str); 3] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js"))];
+const BOOTSTRAP: [(&str, &str); 4] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js"))];
 const CONTRACT_SCRIPTS: [&str; 2] = ["page-clock.js", "page-seek.js"];
 
 fn script_error(name: &str, e: impl std::fmt::Display) -> JsError {
@@ -293,7 +293,7 @@ impl JsPage {
     /// Moves the timeline to `t_ms`, then runs the page's `window.__pageSeek(t)` to the end, as `seekAll` does.
     pub fn seek(&mut self, t_ms: f64) -> Result<(), JsError> {
         self.with_state(|s| s.timeline.seek(t_ms));
-        self.run_async("seek", format!("(async () => {{ if (typeof window.__pageSeek === 'function') await window.__pageSeek({}); __ve.poll(); }})()", t_ms / 1000.0))
+        self.run_async("seek", format!("(async () => {{ if (typeof window.__pageSeek === 'function') await window.__pageSeek({}); __ve.poll(); if (__ve.flushCanvases) __ve.flushCanvases(); }})()", t_ms / 1000.0))
     }
 
     /// The animated value of every property of every animation at the current time.

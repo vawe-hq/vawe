@@ -47,6 +47,7 @@ pub struct CpuCompositor {
     resources: Resources,
     fonts: HashMap<u64, FontData>,
     svgs: HashMap<Arc<str>, Result<usvg::Tree, String>>,
+    rasters: HashMap<u64, Arc<Pixmap>>,
     /// What this frame could not draw as written; `render_into` fails on any.
     problems: Vec<String>,
     surfaces: Vec<Surface>,
@@ -163,6 +164,7 @@ impl CpuCompositor {
             resources: Resources::new(),
             fonts: HashMap::new(),
             svgs: HashMap::new(),
+            rasters: HashMap::new(),
             problems: Vec::new(),
             surfaces: Vec::new(),
             spare: Vec::new(),
@@ -338,6 +340,27 @@ impl CpuCompositor {
                 if sink.image_paint {
                     self.problems.push("an inline svg paints with an image (pattern or <image>), which is not drawn yet".into());
                 }
+            }
+            DisplayItem::Image { rect: r, image, .. } => {
+                if image.width == 0 || image.height == 0 || image.width > u16::MAX as u32 || image.height > u16::MAX as u32 {
+                    return;
+                }
+                if self.rasters.len() > 16 {
+                    self.rasters.clear();
+                }
+                let pm = self.rasters.entry(image.serial).or_insert_with(|| {
+                    let mut pm = Pixmap::new(image.width as u16, image.height as u16);
+                    pm.data_as_u8_slice_mut().copy_from_slice(&image.rgba);
+                    Arc::new(pm)
+                });
+                let pm = pm.clone();
+                let (sx, sy) = (r.w as f64 / image.width as f64, r.h as f64 / image.height as f64);
+                let quality = if (sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6 { ImageQuality::Low } else { ImageQuality::Medium };
+                let ctx = &mut self.cur().ctx;
+                ctx.reset_paint_transform();
+                ctx.set_transform(tf * KAffine::translate((r.x as f64, r.y as f64)) * KAffine::scale_non_uniform(sx, sy));
+                ctx.set_paint(Image { image: ImageSource::Pixmap(pm), sampler: ImageSampler { quality, ..Default::default() } });
+                ctx.fill_rect(&Rect::new(0.0, 0.0, image.width as f64, image.height as f64));
             }
             DisplayItem::FillRect { rect: r, radii, brush } => {
                 let ctx = &mut self.cur().ctx;

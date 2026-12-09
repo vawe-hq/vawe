@@ -67,6 +67,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::process::exit(2);
     }
     let (a, b) = (read(&args[1])?, read(&args[2])?);
+    if a.w < 8 || a.h < 8 {
+        return Err(format!("images are {}x{}, SSIM needs at least 8x8", a.w, a.h).into());
+    }
     if (a.w, a.h) != (b.w, b.h) {
         return Err(format!("sizes differ: {}x{} vs {}x{}", a.w, a.h, b.w, b.h).into());
     }
