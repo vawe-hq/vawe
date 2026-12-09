@@ -28,12 +28,13 @@ pub(crate) fn css_text(v: &impl ToCss) -> String {
 /// `translate`, `rotate`, `scale` and `transform` as one matrix about the box origin, in the order CSS applies them.
 pub(crate) fn matrix(s: &ComputedStyle, rect: Rect) -> Mat4 {
     let mut m = Mat4::IDENTITY;
-    if let Some((x, y)) = s.translate() {
-        m = m.mul(&Mat4::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64, 0.0));
+    if let Some((x, y, z)) = s.translate() {
+        m = m.mul(&Mat4::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64, z as f64));
     }
-    m = m.mul(&Mat4::rotate3d(0.0, 0.0, 1.0, s.rotate() as f64));
-    let (sx, sy) = s.scale();
-    m = m.mul(&Mat4::scale(sx as f64, sy as f64, 1.0));
+    let r = s.rotate();
+    m = m.mul(&Mat4::rotate3d(r.x as f64, r.y as f64, r.z as f64, r.angle as f64));
+    let (sx, sy, sz) = s.scale();
+    m = m.mul(&Mat4::scale(sx as f64, sy as f64, sz as f64));
     for op in s.transform() {
         let t = match *op {
             TransformOp::Translate { x, y } => Mat4::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64, 0.0),

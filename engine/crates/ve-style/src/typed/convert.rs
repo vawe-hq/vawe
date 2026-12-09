@@ -43,6 +43,7 @@ pub(crate) enum Decl {
     TransformStyle(TransformStyle),
     ObjectFit(ObjectFit),
     ObjectPosition(lightningcss::values::position::Position),
+    TransformOrigin3d(lightningcss::values::position::Position, lightningcss::values::length::Length),
     Numeric(NumericFeatures),
     UnderlineOffset(Option<CssLp>),
     Inert,
@@ -123,10 +124,6 @@ fn number_or_percent(v: &NumberOrPercentage) -> f32 {
         NumberOrPercentage::Number(n) => *n,
         NumberOrPercentage::Percentage(p) => p.0,
     }
-}
-
-fn zero_z(z: &lightningcss::values::length::Length, c: LengthCtx) -> Res<()> {
-    if resolve_length(z, c)? == 0.0 { Ok(()) } else { Err("a z translate in the translate property is not supported".into()) }
 }
 
 fn angle(a: &Angle) -> f32 {
@@ -343,6 +340,37 @@ fn numeric_features(t: &str) -> Res<NumericFeatures> {
     Ok(f)
 }
 
+/// The words of a value split on spaces outside parentheses.
+fn top_level_words(v: &str) -> Vec<&str> {
+    let (mut out, mut depth, mut start) = (Vec::new(), 0i32, None);
+    for (i, ch) in v.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            _ => {}
+        }
+        if ch.is_whitespace() && depth == 0 {
+            if let Some(s) = start.take() {
+                out.push(&v[s..i]);
+            }
+        } else if start.is_none() {
+            start = Some(i);
+        }
+    }
+    if let Some(s) = start {
+        out.push(&v[s..]);
+    }
+    out
+}
+
+fn origin_with_z(parts: &[&str]) -> Res<Decl> {
+    let xy = format!("{} {}", parts[0], parts[1]);
+    let bad = |e: String| format!("transform-origin `{}` is not supported ({e})", parts.join(" "));
+    let pos = lightningcss::values::position::Position::parse_string(&xy).map_err(|e| bad(e.kind.to_string()))?;
+    let z = lightningcss::values::length::Length::parse_string(parts[2]).map_err(|e| bad(e.kind.to_string()))?;
+    Ok(Decl::TransformOrigin3d(pos, z))
+}
+
 /// Parses the keyword properties lightningcss has no type for. `None`: `name` is not one of them.
 pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
     let v = value.trim().to_ascii_lowercase();
@@ -351,6 +379,14 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "isolation" => keyword(|t| Isolation::from_css(t).map(Decl::Isolation)),
         // lightningcss spells the keyword `preserve3d`.
         "transform-style" => keyword(|t| TransformStyle::from_css(t).map(Decl::TransformStyle)),
+        // lightningcss rejects the z offset of `transform-origin`, so three components are read here.
+        "transform-origin" => {
+            let parts = top_level_words(&v);
+            if parts.len() != 3 {
+                return None;
+            }
+            origin_with_z(&parts)
+        }
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
@@ -373,6 +409,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::TransformStyle(v) => {
             style.transform_style = *v;
+            Ok(())
+        }
+        Decl::TransformOrigin3d(xy, z) => {
+            style.transform_origin = Origin { x: origin_component(&xy.x, cx.len)?, y: origin_component(&xy.y, cx.len)?, z: resolve_length(z, cx.len)? };
             Ok(())
         }
         Decl::ObjectFit(v) => {
@@ -596,32 +636,19 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::Translate(v) => {
             s.translate = match v {
                 Translate::None => None,
-                Translate::XYZ { x, y, z } => {
-                    zero_z(z, c)?;
-                    Some((resolve_lp(x, c)?, resolve_lp(y, c)?))
-                }
+                Translate::XYZ { x, y, z } => Some((resolve_lp(x, c)?, resolve_lp(y, c)?, resolve_length(z, c)?)),
             }
         }
         P::Rotate(v) => {
             s.rotate = match v {
-                Rotate::None => 0.0,
-                Rotate::XYZ { x, y, z, angle: a } => {
-                    if *x != 0.0 || *y != 0.0 || *z != 1.0 {
-                        return Err("rotate around an axis other than z is not supported".into());
-                    }
-                    angle(a)
-                }
+                Rotate::None => AxisAngle { x: 0.0, y: 0.0, z: 1.0, angle: 0.0 },
+                Rotate::XYZ { x, y, z, angle: a } => AxisAngle { x: *x, y: *y, z: *z, angle: angle(a) },
             }
         }
         P::Scale(v) => {
             s.scale = match v {
-                Scale::None => (1.0, 1.0),
-                Scale::XYZ { x, y, z } => {
-                    if number_or_percent(z) != 1.0 {
-                        return Err("3D scale is not supported".into());
-                    }
-                    (number_or_percent(x), number_or_percent(y))
-                }
+                Scale::None => (1.0, 1.0, 1.0),
+                Scale::XYZ { x, y, z } => (number_or_percent(x), number_or_percent(y), number_or_percent(z)),
             }
         }
         P::Perspective(v, _) => {
@@ -630,9 +657,9 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
                 lightningcss::properties::transform::Perspective::Length(l) => Some(resolve_length(l, c)?),
             }
         }
-        P::PerspectiveOrigin(v, _) => s.perspective_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)? },
+        P::PerspectiveOrigin(v, _) => s.perspective_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)?, z: 0.0 },
         P::BackfaceVisibility(v, _) => s.backface_visibility = key(v, BackfaceVisibility::from_css, "backface-visibility")?,
-        P::TransformOrigin(v, _) => s.transform_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)? },
+        P::TransformOrigin(v, _) => s.transform_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)?, z: 0.0 },
         P::Filter(v, _) => s.filter = filters(v, c)?,
         P::BoxShadow(v, _) => {
             let mut out = Vec::new();

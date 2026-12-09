@@ -98,8 +98,8 @@ fn transform_properties_are_typed() {
     let s = of(&doc, &map, "a");
     assert_eq!(s.transform()[0], TransformOp::Translate { x: LengthPercentage::percent(-50.0), y: LengthPercentage::px(10.0) });
     assert_eq!(s.transform()[2], TransformOp::Scale { x: 2.0, y: 2.0 });
-    assert_eq!(s.translate(), Some((LengthPercentage::px(5.0), LengthPercentage::px(6.0))));
-    assert!((s.rotate() - 10f32.to_radians()).abs() < 1e-6);
+    assert_eq!(s.translate(), Some((LengthPercentage::px(5.0), LengthPercentage::px(6.0), 0.0)));
+    assert!((s.rotate().angle - 10f32.to_radians()).abs() < 1e-6);
 }
 
 #[test]
@@ -110,20 +110,27 @@ fn three_d_transforms_and_their_properties_are_typed() {
     assert_eq!(s.transform()[0], TransformOp::Perspective(500.0));
     assert_eq!(s.transform()[1], TransformOp::Rotate3d { x: 0.0, y: 1.0, z: 0.0, angle: 30f32.to_radians() });
     assert_eq!(s.transform()[2], TransformOp::Translate3d { x: LengthPercentage::ZERO, y: LengthPercentage::ZERO, z: 20.0 });
+    let (doc, map) = resolve("<style>#b{translate:1px 2px 3em;rotate:x 30deg;scale:1 2 3;transform-origin:left 10% 2em;font-size:10px}</style><body><div id=b>");
+    let b = of(&doc, &map, "b");
+    assert!(b.unsupported().is_empty(), "{:?}", b.unsupported());
+    assert_eq!(b.translate(), Some((LengthPercentage::px(1.0), LengthPercentage::px(2.0), 30.0)));
+    assert_eq!(b.rotate(), AxisAngle { x: 1.0, y: 0.0, z: 0.0, angle: 30f32.to_radians() });
+    assert_eq!(b.scale(), (1.0, 2.0, 3.0));
+    assert_eq!(b.transform_origin(), Origin { x: LengthPercentage::ZERO, y: LengthPercentage::percent(10.0), z: 20.0 });
     assert_eq!(s.transform()[3], TransformOp::Scale3d { x: 1.0, y: 2.0, z: 3.0 });
     assert!(matches!(s.transform()[4], TransformOp::Matrix3d(m) if m[12..15] == [4.0, 5.0, 6.0]));
     assert_eq!(s.perspective(), Some(800.0));
-    assert_eq!(s.perspective_origin(), Origin { x: LengthPercentage::ZERO, y: LengthPercentage::percent(25.0) });
+    assert_eq!(s.perspective_origin(), Origin { x: LengthPercentage::ZERO, y: LengthPercentage::percent(25.0), z: 0.0 });
     assert_eq!((s.transform_style(), s.backface_visibility()), (TransformStyle::Preserve3d, BackfaceVisibility::Hidden));
 }
 
 #[test]
 fn unsupported_declarations_are_recorded_with_the_element() {
-    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:brightness(2);rotate:1 0 0 3deg;mask-size:20px;display:flex}</style><body><div id=a class=k>");
+    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:brightness(2);mask-size:20px;display:flex}</style><body><div id=a class=k>");
     let s = of(&doc, &map, "a");
     assert_eq!(s.display(), Display::Flex);
     let props: Vec<&str> = s.unsupported().iter().map(|u| u.property.as_str()).collect();
-    assert_eq!(props, vec!["zoom", "width", "filter", "rotate", "mask-size"]);
+    assert_eq!(props, vec!["zoom", "width", "filter", "mask-size"]);
     assert!(s.unsupported().iter().all(|u| u.element == "div#a.k" && !u.reason.is_empty()));
     let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     let sheet: Vec<&str> = engine.unsupported().iter().map(|u| u.property.as_str()).collect();

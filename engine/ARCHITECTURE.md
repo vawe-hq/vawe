@@ -144,7 +144,7 @@ Docs used:
 
 Measured against Chrome on macOS, the reference for the Chrome frames.
 
-- Generic families: Chrome draws `sans-serif`, `serif` and `monospace` in Helvetica, Times and Menlo. The pinned stand-ins (`crates/ve-layout/fonts`) are Liberation Sans (Helvetica's advance widths), Fraunces and DejaVu Sans Mono (Menlo's widths and shapes). `fonts.rs` writes each macOS font's hhea ascent and descent into its stand-in, with Blink's extra 15% of ascent + descent on the ascent of Helvetica and Times. Chrome rounds ascent, descent and that 15% separately, so about one size in five is 1 px off.
+- Generic families: Chrome draws `sans-serif`, `serif` and `monospace` in Helvetica, Times and Menlo. The pinned stand-ins (`crates/ve-layout/fonts`) are Liberation Sans (Helvetica's advance widths), STIX General (Times' advance widths) and DejaVu Sans Mono (Menlo's widths and shapes). `fonts.rs` writes each macOS font's hhea ascent and descent into its stand-in, with Blink's extra 15% of ascent + descent on the ascent of Helvetica and Times. Chrome rounds ascent, descent and that 15% separately, so about one size in five is 1 px off.
 - Web fonts: line heights and baselines of Archivo, Big Shoulders, Bricolage Grotesque, Instrument Serif and Geist Mono (hhea equal to OS/2 typo in each) match Chrome at 12 to 90 px, except where the ascent ends in exactly .5.
 - Position: `TaffyLayout` puts each glyph baseline on a whole device pixel and each glyph origin on a quarter device pixel, as Skia does for unrotated text; `Viewport::scale` is the device pixels per page pixel (`PageRenderer` passes the frame scale).
 - Raster: both compositors fill glyph paths from `outline::GlyphCache`. Core Text font smoothing widens each glyph by `smoothing_dilation(ppem)` device pixels on each side and raises its top edges by twice that, bottoms staying put; the paths carry the same offset (FreeType's emboldening).
@@ -157,7 +157,9 @@ Measured against Chrome on macOS, the reference for the Chrome frames.
 - `backface-visibility: hidden` drops an element whose back faces the viewer (Chrome's `IsBackFaceVisible`: the sign of the flattened determinant times the 4x4 determinant).
 - Both compositors draw a projected layer into its own texture at the largest magnification of the map over the layer (`plan_layer`, capped at 8x and 4096 px), with a transparent one-texel edge, then resample it onto the target per pixel through the inverse map. A pixel whose source `w` is at or below zero is empty, as Chrome clips quads at `w <= 0`.
 - The resampler (`ve_comp::warp::resample`, and `shaders/warp.wgsl` on the GPU) uses 8-bit fixed-point bilinear weights and an integer blend. The GPU path also draws pictures (`<img>`, backgrounds, `<canvas>`, `<video>`) through it, so their filtering does not depend on where vello's image atlas puts them: the bytes are the same for 1 and 3 workers.
-- Not drawn, recorded as unsupported: a `preserve-3d` element with 3D-transformed children (Chrome sorts and splits those planes) and the z part of the `translate`, `rotate` and `scale` properties. lightningcss rejects a `transform-origin` z offset, so it is unsupported too.
+- A `preserve-3d` element (when no grouping property, such as `opacity` below 1, `filter` or an overflow clip, makes it flat) starts a 3D context. Each child with a transform is a plane under the accumulated 4x4 map, and its own `preserve-3d` adds its children to the same context. Planes that draw something are ordered like Chrome's BSP tree: the first plane in DOM order splits the rest into behind and in front.
+- The `translate`, `rotate` and `scale` properties take their z parts, and `transform-origin` takes a z offset (lightningcss rejects it, so ve-style reads the three words itself).
+- Not drawn exactly, recorded as unsupported: two planes of a 3D context that cross. Chrome splits them; this engine draws each whole, in BSP order.
 
 ## Faithful or fail
 
