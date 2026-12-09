@@ -80,7 +80,7 @@ fn font_shorthand_expands() {
 fn inherit_initial_and_unset() {
     let (doc, map) = resolve("<style>body{color:#112233;font-size:20px}#a{color:inherit;width:inherit}#b{color:initial}</style><body><div id=wrap style='width:50px'><div id=a></div></div><div id=b>");
     assert_eq!(of(&doc, &map, "a").color(), Rgba::new(17, 34, 51, 255));
-    assert_eq!(of(&doc, &map, "a").width(), Size::Auto);
+    assert_eq!(of(&doc, &map, "a").width(), Size::Lp(LengthPercentage::px(50.0)));
     assert_eq!(of(&doc, &map, "b").color(), Rgba::BLACK);
 }
 
@@ -108,11 +108,12 @@ fn unsupported_declarations_are_recorded_with_the_element() {
     let s = of(&doc, &map, "a");
     assert_eq!(s.display(), Display::Flex);
     let props: Vec<&str> = s.unsupported().iter().map(|u| u.property.as_str()).collect();
-    assert_eq!(props, vec!["filter", "transform", "vertical-align"]);
+    assert_eq!(props, vec!["zoom", "width", "filter", "transform", "vertical-align"]);
     assert!(s.unsupported().iter().all(|u| u.element == "div#a.k" && !u.reason.is_empty()));
     let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     let sheet: Vec<&str> = engine.unsupported().iter().map(|u| u.property.as_str()).collect();
     assert!(sheet.contains(&"zoom") && sheet.contains(&"width"), "{sheet:?}");
+    assert!(engine.unsupported().iter().all(|u| u.element == "#a" || u.element == "<stylesheet>"), "{:?}", engine.unsupported());
 }
 
 #[test]

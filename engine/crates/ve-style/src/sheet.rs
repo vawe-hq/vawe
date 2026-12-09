@@ -106,8 +106,10 @@ pub fn parse_sheet(css: &str) -> ParsedSheet {
     let mut out = ParsedSheet::default();
     match StyleSheet::parse(css, parse_opts()) {
         Ok(sheet) => {
-            out.warnings = sheet.warnings.iter().map(|w| w.to_string()).collect();
             collect(&sheet.rules.0, &mut out);
+            if let Err(e) = StyleSheet::parse(css, ParserOptions { error_recovery: false, ..Default::default() }) {
+                out.warnings.push(e.to_string());
+            }
         }
         Err(e) => out.warnings.push(e.to_string()),
     }

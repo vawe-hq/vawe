@@ -34,6 +34,7 @@ pub(crate) struct Cx {
 
 /// A parsed declaration: lightningcss's typed longhand, or one of the few keywords lightningcss has no type for.
 #[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum Decl {
     Css(P<'static>),
     Isolation(Isolation),

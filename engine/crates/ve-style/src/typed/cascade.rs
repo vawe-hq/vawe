@@ -26,6 +26,7 @@ enum Wide {
 }
 
 #[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
 enum Action {
     Set(Decl),
     Wide(Wide, Longhand),
@@ -278,7 +279,7 @@ impl StyleEngine {
         }
         cands.sort_by_key(|c| c.key);
 
-        let custom = resolve_custom(parent, &cands);
+        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands);
         let mut style = ComputedStyle::default();
         if let Some(p) = parent {
             style.inherit_from(p);
@@ -342,6 +343,7 @@ fn apply_wide(style: &mut ComputedStyle, kind: Wide, l: Longhand, parent: Option
 fn record(style: &mut ComputedStyle, label: &str, decl: &RawDecl, reason: String) {
     let u = Unsupported { element: label.to_string(), property: decl.name.clone(), value: decl.value.clone(), reason };
     if !style.unsupported.contains(&u) {
+        ve_dom::diag::record(u.clone());
         style.unsupported.push(u);
     }
 }

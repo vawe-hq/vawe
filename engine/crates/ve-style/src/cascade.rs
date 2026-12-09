@@ -280,7 +280,7 @@ impl StyleEngine {
         cands.sort_by_key(|c| c.key);
 
         let mut style = ComputedStyle::default();
-        let custom = resolve_custom(parent, &cands);
+        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands);
         let len_base = LengthCtx { font_size: 16.0, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 };
 
         let mut decided: BTreeMap<Property, String> = BTreeMap::new();
@@ -365,12 +365,12 @@ fn zero_hidden_borders(style: &mut ComputedStyle) {
     }
 }
 
-pub(crate) fn resolve_custom(parent: Option<&ComputedStyle>, cands: &[Candidate]) -> Arc<BTreeMap<String, String>> {
+pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, cands: &[Candidate]) -> Arc<BTreeMap<String, String>> {
     let own: Vec<&RawDecl> = cands.iter().map(|c| c.decl).filter(|d| d.name.starts_with("--")).collect();
     if own.is_empty() {
-        return parent.map(ComputedStyle::custom_map).unwrap_or_default();
+        return parent.cloned().unwrap_or_default();
     }
-    let mut merged: BTreeMap<String, String> = parent.map(|p| (*p.custom_map()).clone()).unwrap_or_default();
+    let mut merged: BTreeMap<String, String> = parent.map(|p| (**p).clone()).unwrap_or_default();
     let mut names: Vec<String> = Vec::new();
     for d in own {
         merged.insert(d.name.clone(), d.value.trim().to_string());
