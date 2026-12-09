@@ -50,11 +50,11 @@ struct Ctx<'a> {
 
 impl SampleContext for Ctx<'_> {
     fn custom_property(&self, node: NodeId, name: &str) -> Option<String> {
-        self.host.borrow_mut().computed_style(self.doc, node).get(name).cloned()
+        self.host.borrow_mut().computed_property(self.doc, node, name)
     }
 
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String> {
-        self.host.borrow_mut().computed_style(self.doc, node).get(prop).cloned()
+        self.host.borrow_mut().computed_property(self.doc, node, prop)
     }
 }
 

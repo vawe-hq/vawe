@@ -26,7 +26,7 @@ jobs:
       - name: Build
         env:
           RUSTFLAGS: ${{ matrix.rustflags }}
-        run: cargo build --release --locked -p ve-cli --target ${{ matrix.rust }}
+        run: cargo build --release --locked -p ve-cli --target ${{ matrix.rust }} ${{ startsWith(matrix.target, 'linux') && '--no-default-features --features cpu' || '' }}
       - name: Package
         run: |
           mkdir -p dist
