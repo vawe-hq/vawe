@@ -5,11 +5,13 @@
 use lightningcss::printer::PrinterOptions;
 use lightningcss::properties::Property as P;
 use lightningcss::properties::effects::{Filter, FilterList};
-use lightningcss::properties::font::{FontFamily, FontSize, FontWeight, LineHeight as CssLineHeight};
+use lightningcss::properties::font::{FontFamily, FontSize, FontStretch, FontStretchKeyword, FontWeight, LineHeight as CssLineHeight, VerticalAlign as CssVerticalAlign, VerticalAlignKeyword};
 use lightningcss::properties::masking::ClipPath as CssClipPath;
 use lightningcss::properties::position::ZIndex;
 use lightningcss::properties::size::{MaxSize, Size as CssSize};
-use lightningcss::properties::svg::SVGPaint;
+use lightningcss::properties::svg::{SVGPaint, StrokeDasharray};
+use lightningcss::properties::text::TextDecorationLine as CssDecorationLine;
+use lightningcss::values::length::LengthPercentage as CssLp;
 use lightningcss::properties::transform::{Rotate, Scale, Transform, Translate};
 use lightningcss::values::angle::Angle;
 use lightningcss::values::color::CssColor;
@@ -42,6 +44,7 @@ pub(crate) enum Decl {
     ObjectFit(ObjectFit),
     ObjectPosition(lightningcss::values::position::Position),
     Numeric(NumericFeatures),
+    UnderlineOffset(Option<CssLp>),
     Inert,
 }
 
@@ -351,8 +354,12 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
+        "text-underline-offset" => match v.as_str() {
+            "auto" => Ok(Decl::UnderlineOffset(None)),
+            _ => CssLp::parse_string(&v).map(|lp| Decl::UnderlineOffset(Some(lp))).map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
+        },
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
-        "font-optical-sizing" | "font-feature-settings" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
+        "font-optical-sizing" | "font-feature-settings" | "text-underline-position" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
         _ => return None,
     })
 }
@@ -380,7 +387,77 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
             style.font_variant_numeric = *v;
             Ok(())
         }
+        Decl::UnderlineOffset(v) => {
+            s_offset(style, v, cx)?;
+            Ok(())
+        }
         Decl::Inert => Ok(()),
+    }
+}
+
+fn s_offset(style: &mut ComputedStyle, v: &Option<CssLp>, cx: &Cx) -> Res<()> {
+    style.text_underline_offset = match v {
+        None => UnderlineOffset::Auto,
+        Some(lp) => UnderlineOffset::Px(px_of_em(resolve_lp(lp, cx.len)?, cx.len.font_size)),
+    };
+    Ok(())
+}
+
+/// A length whose percentage is of the font size.
+fn px_of_em(lp: LengthPercentage, font_size: f32) -> f32 {
+    lp.px + lp.percent / 100.0 * font_size
+}
+
+/// A `font-stretch` value as a percentage of normal width.
+pub fn font_stretch_percent(v: &FontStretch) -> f32 {
+    match v {
+        FontStretch::Percentage(p) => p.0 * 100.0,
+        FontStretch::Keyword(k) => match k {
+            FontStretchKeyword::UltraCondensed => 50.0,
+            FontStretchKeyword::ExtraCondensed => 62.5,
+            FontStretchKeyword::Condensed => 75.0,
+            FontStretchKeyword::SemiCondensed => 87.5,
+            FontStretchKeyword::Normal => 100.0,
+            FontStretchKeyword::SemiExpanded => 112.5,
+            FontStretchKeyword::Expanded => 125.0,
+            FontStretchKeyword::ExtraExpanded => 150.0,
+            FontStretchKeyword::UltraExpanded => 200.0,
+        },
+    }
+}
+
+fn vertical_align(v: &CssVerticalAlign, c: LengthCtx) -> Res<VerticalAlign> {
+    Ok(match v {
+        CssVerticalAlign::Length(lp) => VerticalAlign::Shift(resolve_lp(lp, c)?),
+        CssVerticalAlign::Keyword(k) => match k {
+            VerticalAlignKeyword::Baseline => VerticalAlign::Baseline,
+            VerticalAlignKeyword::Sub => VerticalAlign::Sub,
+            VerticalAlignKeyword::Super => VerticalAlign::Super,
+            VerticalAlignKeyword::TextTop => VerticalAlign::TextTop,
+            VerticalAlignKeyword::TextBottom => VerticalAlign::TextBottom,
+            VerticalAlignKeyword::Middle => VerticalAlign::Middle,
+            VerticalAlignKeyword::Top => VerticalAlign::Top,
+            VerticalAlignKeyword::Bottom => VerticalAlign::Bottom,
+        },
+    })
+}
+
+fn decoration_line(v: &CssDecorationLine) -> Res<TextDecorationLine> {
+    if v.intersects(CssDecorationLine::Blink | CssDecorationLine::SpellingError | CssDecorationLine::GrammarError) {
+        return Err("blink, spelling-error and grammar-error are not supported".into());
+    }
+    Ok(TextDecorationLine { underline: v.contains(CssDecorationLine::Underline), overline: v.contains(CssDecorationLine::Overline), line_through: v.contains(CssDecorationLine::LineThrough) })
+}
+
+fn dash_length(lp: &CssLp, c: LengthCtx, what: &str) -> Res<f32> {
+    let lp = resolve_lp(lp, c)?;
+    if lp.is_px_only() { Ok(lp.px) } else { Err(format!("a percentage {what} is not supported")) }
+}
+
+fn dasharray(v: &StrokeDasharray, c: LengthCtx) -> Res<Vec<f32>> {
+    match v {
+        StrokeDasharray::None => Ok(Vec::new()),
+        StrokeDasharray::Values(items) => items.iter().map(|lp| dash_length(lp, c, "stroke-dasharray")).collect(),
     }
 }
 
@@ -464,6 +541,28 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
             let word = t.split_whitespace().next().unwrap_or_default();
             s.font_style = FontStyle::from_css(word).ok_or_else(|| format!("font-style `{t}` is not supported"))?;
         }
+        P::WordSpacing(v) => {
+            use lightningcss::properties::text::Spacing;
+            s.word_spacing = match v {
+                Spacing::Normal => 0.0,
+                Spacing::Length(l) => resolve_length(l, c)?,
+            }
+        }
+        P::FontStretch(v) => s.font_stretch = font_stretch_percent(v),
+        P::VerticalAlign(v) => s.vertical_align = vertical_align(v, c)?,
+        P::TextDecorationLine(v, _) => s.text_decoration_line = decoration_line(v)?,
+        P::TextDecorationStyle(v, _) => s.text_decoration_style = key(v, TextDecorationStyle::from_css, "text-decoration-style")?,
+        P::TextDecorationColor(v, _) => s.text_decoration_color = color(v)?,
+        P::TextDecorationThickness(v) => {
+            use lightningcss::properties::text::TextDecorationThickness as T;
+            s.text_decoration_thickness = match v {
+                T::Auto => DecorationThickness::Auto,
+                T::FromFont => DecorationThickness::FromFont,
+                T::LengthPercentage(lp) => DecorationThickness::Px(px_of_em(resolve_lp(lp, c)?, c.font_size)),
+            }
+        }
+        P::StrokeDasharray(v) => s.stroke_dasharray = dasharray(v, c)?,
+        P::StrokeDashoffset(v) => s.stroke_dashoffset = dash_length(v, c, "stroke-dashoffset")?,
         P::LetterSpacing(v) => {
             use lightningcss::properties::text::Spacing;
             s.letter_spacing = match v {

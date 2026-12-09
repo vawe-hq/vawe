@@ -9,7 +9,7 @@ use ve_dom::{Document, NodeId};
 use ve_style::typed::StyleMap;
 
 use crate::build::{Builder, Ctx, Env, Item, ensure_layout};
-use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextLayout, Viewport};
+use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextFragment, TextLayout, Viewport};
 
 /// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
 pub struct TaffyLayout {
@@ -200,6 +200,22 @@ impl Walk<'_, '_> {
                         (r.skew, r.embolden) = crate::outline::synthesis(synth.skew(), synth.embolden(), run.font_size());
                         let tl = out.text.entry(idx).or_default();
                         tl.runs.push(r);
+                        let (fm, sm) = (run.font_metrics(), gr.span_metrics());
+                        let piece = TextFragment {
+                            x: origin.0 + gr.offset(),
+                            w: gr.advance(),
+                            baseline: snap(origin.1 + gr.baseline(), scale),
+                            ascent: sm.ascent,
+                            descent: sm.descent,
+                            underline_offset: fm.underline_offset,
+                            underline_size: fm.underline_size,
+                            strikethrough_offset: fm.strikethrough_offset,
+                            strikethrough_size: fm.strikethrough_size,
+                        };
+                        match tl.fragments.last_mut() {
+                            Some(last) if (last.baseline - piece.baseline).abs() < 0.01 => last.w = piece.x + piece.w - last.x,
+                            _ => tl.fragments.push(piece),
+                        }
                         let frag = Rect { x: origin.0 + gr.offset(), y: top, w: gr.advance(), h: bottom - top };
                         match tl.line_rects.last_mut() {
                             Some(last) if (last.y - frag.y).abs() < 0.01 => *last = union(*last, frag),

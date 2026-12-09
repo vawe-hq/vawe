@@ -179,6 +179,52 @@ pub struct NumericFeatures {
     pub slashed_zero: bool,
 }
 
+/// `text-decoration-line`: which lines are drawn (`blink`, `spelling-error` and `grammar-error` are Unsupported).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextDecorationLine {
+    pub underline: bool,
+    pub overline: bool,
+    pub line_through: bool,
+}
+
+impl TextDecorationLine {
+    pub fn is_none(self) -> bool {
+        self == TextDecorationLine::default()
+    }
+}
+
+/// `text-decoration-thickness`; a percentage is of the font size and is resolved to px.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum DecorationThickness {
+    #[default]
+    Auto,
+    FromFont,
+    Px(f32),
+}
+
+/// `text-underline-offset`; a percentage is of the font size and is resolved to px.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum UnderlineOffset {
+    #[default]
+    Auto,
+    Px(f32),
+}
+
+/// `vertical-align`. A length or percentage raises the box; a percentage is of the element's own `line-height`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum VerticalAlign {
+    #[default]
+    Baseline,
+    Sub,
+    Super,
+    TextTop,
+    TextBottom,
+    Middle,
+    Top,
+    Bottom,
+    Shift(LengthPercentage),
+}
+
 macro_rules! keywords {
     ($($(#[$m:meta])* $name:ident { $($var:ident = $kw:literal),+ $(,)? })*) => {$(
         $(#[$m])*
@@ -227,6 +273,7 @@ keywords! {
     Isolation { Auto = "auto", Isolate = "isolate" }
     TransformStyle { Flat = "flat", Preserve3d = "preserve-3d" }
     BackfaceVisibility { Visible = "visible", Hidden = "hidden" }
+    TextDecorationStyle { Solid = "solid", Double = "double", Dotted = "dotted", Dashed = "dashed", Wavy = "wavy" }
     StrokeLinecap { Butt = "butt", Round = "round", Square = "square" }
     StrokeLinejoin { Miter = "miter", Round = "round", Bevel = "bevel", MiterClip = "miter-clip", Arcs = "arcs" }
     ObjectFit { Fill = "fill", Contain = "contain", Cover = "cover", None = "none", ScaleDown = "scale-down" }

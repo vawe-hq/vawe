@@ -229,10 +229,10 @@ fs.writeFileSync(manifestPath, `${JSON.stringify(Object.fromEntries(Object.entri
 // The engine loads fonts from the page folder only, so each page is rendered from a copy whose font sits beside it.
 const stageDir = path.join(outDir, 'stage');
 fs.mkdirSync(stageDir, { recursive: true });
-fs.cpSync(path.join(cssDir, 'assets'), path.join(stageDir, 'assets'), { recursive: true });
+fs.cpSync(path.join(pagesDir, 'Archivo.woff2'), path.join(stageDir, 'Archivo.woff2'));
 function staged(name) {
   const out = path.join(stageDir, `${name}.html`);
-  fs.writeFileSync(out, fs.readFileSync(path.join(pagesDir, `${name}.html`), 'utf8').replaceAll('../assets/', 'assets/'));
+  fs.writeFileSync(out, fs.readFileSync(path.join(pagesDir, `${name}.html`), 'utf8'));
   return out;
 }
 

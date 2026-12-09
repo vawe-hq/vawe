@@ -6,7 +6,7 @@ publish.workspace = true
 
 [features]
 default = []
-vello = ["dep:vello", "dep:vello_svg", "dep:usvg", "dep:kurbo", "dep:peniko", "ve-image/svg-sink"]
+vello = ["dep:vello", "dep:vello_svg", "dep:usvg", "dep:peniko", "ve-image/svg-sink"]
 
 [dependencies]
 ve-dom.workspace = true
@@ -17,5 +17,5 @@ lightningcss.workspace = true
 vello = { workspace = true, optional = true }
 vello_svg = { workspace = true, optional = true, features = ["vello"] }
 usvg = { workspace = true, optional = true }
-kurbo = { workspace = true, optional = true }
+kurbo = { workspace = true }
 peniko = { workspace = true, optional = true }

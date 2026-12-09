@@ -4,11 +4,13 @@
 
 use lightningcss::properties::Property as P;
 use lightningcss::properties::border::BorderSideWidth;
-use lightningcss::properties::font::{AbsoluteFontWeight, FontSize, FontWeight, LineHeight};
+use lightningcss::properties::font::{AbsoluteFontWeight, FontSize, FontStretch, FontWeight, LineHeight, VerticalAlign};
+use lightningcss::values::percentage::Percentage;
+use ve_style::typed::font_stretch_percent;
 use lightningcss::properties::masking::ClipPath;
 use lightningcss::properties::position::ZIndex;
-use lightningcss::properties::svg::SVGPaint;
-use lightningcss::properties::text::Spacing;
+use lightningcss::properties::svg::{SVGPaint, StrokeDasharray};
+use lightningcss::properties::text::{Spacing, TextDecorationThickness};
 use lightningcss::properties::size::{MaxSize, Size};
 use lightningcss::properties::align::GapValue;
 use lightningcss::stylesheet::PrinterOptions;
@@ -207,7 +209,9 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
     prefixed!(a, b; BorderTopLeftRadius | BorderTopRightRadius | BorderBottomRightRadius | BorderBottomLeftRadius => |x, y| lightningcss::values::size::Size2D(lerp_lp(&x.0, &y.0, t)?, lerp_lp(&x.1, &y.1, t)?));
     same!(a, b; Color | BackgroundColor | BorderTopColor | BorderRightColor | BorderBottomColor | BorderLeftColor => |x, y| lerp_color(x, y, t, cur)?);
     same!(a, b; Fill | Stroke => |x, y| paint(x, y, t, cur)?);
-    same!(a, b; StrokeWidth => |x, y| lerp_lp(x, y, t)?);
+    same!(a, b; StrokeWidth | StrokeDashoffset => |x, y| lerp_lp(x, y, t)?);
+    same!(a, b; StrokeDasharray => |x, y| dasharray(x, y, t)?);
+    prefixed!(a, b; TextDecorationColor => |x, y| lerp_color(x, y, t, cur)?);
     same!(a, b; Translate => |x, y| lerp_translate(x, y, t)?);
     same!(a, b; Rotate => |x, y| lerp_rotate(x, y, t)?);
     same!(a, b; Scale => |x, y| lerp_scale(x, y, t)?);
@@ -226,8 +230,30 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
         (P::LineHeight(LineHeight::Number(x)), P::LineHeight(LineHeight::Number(y))) => Some(P::LineHeight(LineHeight::Number(lerp(*x, *y, t)))),
         (P::LineHeight(LineHeight::Length(x)), P::LineHeight(LineHeight::Length(y))) => Some(P::LineHeight(LineHeight::Length(lerp_lp(x, y, t)?))),
         (P::LetterSpacing(x), P::LetterSpacing(y)) => Some(P::LetterSpacing(Spacing::Length(lerp_len(&spacing(x), &spacing(y), t)?))),
+        (P::WordSpacing(x), P::WordSpacing(y)) => Some(P::WordSpacing(Spacing::Length(lerp_len(&spacing(x), &spacing(y), t)?))),
+        (P::VerticalAlign(VerticalAlign::Length(x)), P::VerticalAlign(VerticalAlign::Length(y))) => Some(P::VerticalAlign(VerticalAlign::Length(lerp_lp(x, y, t)?))),
+        (P::FontStretch(x), P::FontStretch(y)) => Some(P::FontStretch(FontStretch::Percentage(Percentage(lerp(font_stretch_percent(x) / 100.0, font_stretch_percent(y) / 100.0, t))))),
+        (P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(x)), P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(y))) => Some(P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(lerp_lp(x, y, t)?))),
         _ => None,
     }
+}
+
+/// Lists blend item by item once both are repeated to their common length; `none` is discrete.
+fn dasharray(a: &StrokeDasharray, b: &StrokeDasharray, t: f64) -> Option<StrokeDasharray> {
+    let (StrokeDasharray::Values(x), StrokeDasharray::Values(y)) = (a, b) else { return None };
+    let len = lcm(x.len(), y.len());
+    let items = (0..len).map(|i| lerp_lp(&x[i % x.len()], &y[i % y.len()], t)).collect::<Option<Vec<_>>>()?;
+    Some(StrokeDasharray::Values(items))
+}
+
+fn lcm(a: usize, b: usize) -> usize {
+    let gcd = |mut a: usize, mut b: usize| {
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    };
+    a / gcd(a, b) * b
 }
 
 fn clip(a: &ClipPath<'static>, b: &ClipPath<'static>, t: f64) -> Option<ClipPath<'static>> {
@@ -408,6 +434,19 @@ mod tests {
         for want in ["--progress", "backdrop-filter", "wide", "inherit"] {
             assert!(problems.contains(want), "{want} missing in {problems}");
         }
+    }
+
+    #[test]
+    fn dashes_and_text_spacing_blend() {
+        assert_eq!(at("stroke-dashoffset", "1", "0", 0.25), "0.75px");
+        assert_eq!(at("stroke-dashoffset", "300px", "0px", 0.5), "150px");
+        assert_eq!(at("stroke-dasharray", "10 20", "20 40", 0.5), "15 30");
+        assert_eq!(at("stroke-dasharray", "10", "20 40", 0.5), "15 25");
+        assert_eq!(at("stroke-dasharray", "none", "20 40", 0.25), "none");
+        assert_eq!(at("word-spacing", "0px", "10px", 0.5), "5px");
+        assert_eq!(at("font-stretch", "75%", "125%", 0.5), "100%");
+        assert_eq!(at("vertical-align", "0px", "10px", 0.5), "5px");
+        assert_eq!(at("text-decoration-color", "#000", "#fff", 0.5), "gray");
     }
 
     #[test]

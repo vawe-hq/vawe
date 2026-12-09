@@ -3,15 +3,10 @@
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use lightningcss::properties::Property as P;
-use lightningcss::properties::font::{FontStretch, FontStretchKeyword};
 use lightningcss::properties::list::ListStyleType;
 use lightningcss::properties::masking::{GeometryBox, MaskClip, MaskComposite, MaskType};
-use lightningcss::properties::svg::StrokeDasharray;
-use lightningcss::properties::text::Spacing;
 use lightningcss::properties::transform::TransformBox;
-use lightningcss::traits::Zero;
 use lightningcss::values::image::Image;
-use lightningcss::values::percentage::Percentage;
 use lightningcss::values::shape::FillRule;
 
 type Res<T> = Result<T, String>;
@@ -49,17 +44,12 @@ pub(crate) fn check(p: &P<'static>) -> Option<Res<()>> {
         P::ListStyleType(v) => only("list-style-type", matches!(v, ListStyleType::None), "with a marker (the engine draws none)"),
         P::ListStyleImage(v) => only("list-style-image", matches!(v, Image::None), "other than none"),
         P::ListStylePosition(_) => Ok(()),
+        // `auto` skips glyph ink on underlines in Chrome; the engine draws the line unbroken.
+        P::TextDecorationSkipInk(..) => Ok(()),
         P::FillRule(v) => only("fill-rule", *v == FillRule::Nonzero, "other than nonzero"),
         P::FillOpacity(v) => only("fill-opacity", v.0 == 1.0, "other than 1"),
         P::StrokeOpacity(v) => only("stroke-opacity", v.0 == 1.0, "other than 1"),
         P::StrokeMiterlimit(v) => only("stroke-miterlimit", *v == 4.0, "other than 4"),
-        P::FontStretch(v) => only("font-stretch", *v == FontStretch::Keyword(FontStretchKeyword::Normal) || *v == FontStretch::Percentage(Percentage(1.0)), "other than normal"),
-        P::WordSpacing(v) => only("word-spacing", *v == Spacing::Normal, "other than normal"),
-        P::VerticalAlign(v) => only("vertical-align", *v == lightningcss::properties::font::VerticalAlign::Keyword(lightningcss::properties::font::VerticalAlignKeyword::Baseline), "other than baseline"),
-        P::StrokeDasharray(v) => only("stroke-dasharray", *v == StrokeDasharray::None, "other than none"),
-        P::StrokeDashoffset(v) => only("stroke-dashoffset", v.is_zero(), "other than 0"),
-        P::TextDecorationLine(v, _) => only("text-decoration-line", v.is_empty(), "other than none"),
-        P::TextDecorationStyle(..) | P::TextDecorationColor(..) | P::TextDecorationSkipInk(..) | P::TextDecorationThickness(_) => Ok(()),
         _ => return None,
     })
 }
@@ -69,13 +59,11 @@ pub(crate) const NAMES: &[&str] = &[
     "mask-image", "mask-mode", "mask-repeat", "mask-position", "mask-clip", "mask-origin", "mask-size", "mask-composite", "mask-type",
     "-webkit-mask-image", "-webkit-mask-repeat", "-webkit-mask-position", "-webkit-mask-clip", "-webkit-mask-origin", "-webkit-mask-size",
     "transform-box", "list-style-type", "list-style-image", "list-style-position", "fill-rule", "fill-opacity", "stroke-opacity",
-    "stroke-miterlimit", "font-stretch", "word-spacing", "vertical-align", "stroke-dasharray", "stroke-dashoffset",
-    "text-decoration-line", "text-decoration-style", "text-decoration-color", "text-decoration-skip-ink", "text-decoration-thickness",
-    "font-optical-sizing", "font-feature-settings",
+    "stroke-miterlimit", "font-optical-sizing", "font-feature-settings", "text-underline-position", "text-decoration-skip-ink",
 ];
 
-/// `font-optical-sizing` and `font-feature-settings`: lightningcss has no type for them. Only the initial keyword passes.
+/// `font-optical-sizing`, `font-feature-settings` and `text-underline-position`: lightningcss has no type for them. Only the initial keyword passes.
 pub(crate) fn untyped(name: &str, value: &str) -> Res<()> {
-    let initial = if name == "font-optical-sizing" { "auto" } else { "normal" };
+    let initial = if name == "font-feature-settings" { "normal" } else { "auto" };
     only(name, value == initial, &format!("other than {initial}"))
 }
