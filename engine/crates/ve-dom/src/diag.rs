@@ -11,10 +11,15 @@ pub struct Unsupported {
     pub property: String,
     pub value: String,
     pub reason: String,
+    /// A warning does not stop the render; it only tells the caller the frames may differ on another machine.
+    pub warning: bool,
 }
 
 impl fmt::Display for Unsupported {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.warning {
+            f.write_str("warning: ")?;
+        }
         if !self.element.is_empty() {
             write!(f, "{}: ", self.element)?;
         }
@@ -45,12 +50,17 @@ pub fn record(item: Unsupported) {
 
 /// Records an unsupported css `property: value`.
 pub fn unsupported(property: &str, value: &str, reason: &str) {
-    record(Unsupported { element: String::new(), property: property.into(), value: value.into(), reason: reason.into() });
+    record(Unsupported { element: String::new(), property: property.into(), value: value.into(), reason: reason.into(), warning: false });
+}
+
+/// Records a css `property: value` that renders, but not the same on every machine.
+pub fn warn(property: &str, value: &str, reason: &str) {
+    record(Unsupported { element: String::new(), property: property.into(), value: value.into(), reason: reason.into(), warning: true });
 }
 
 /// Records a failure that has no property, e.g. a layout error.
 pub fn problem(message: impl Into<String>) {
-    record(Unsupported { element: String::new(), property: String::new(), value: String::new(), reason: message.into() });
+    record(Unsupported { element: String::new(), property: String::new(), value: String::new(), reason: message.into(), warning: false });
 }
 
 /// Returns and clears everything recorded on this thread.
