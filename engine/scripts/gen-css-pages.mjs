@@ -68,7 +68,7 @@ function page(entry, kind, d) {
   if (!k) throw new Error(`unknown kind ${kind} for ${entry.prop}`);
   const target = k.target || '#t';
   const style = [
-    '@font-face{font-family:"Archivo";src:url("../assets/Archivo.woff2") format("woff2");font-weight:100 900}',
+    '@font-face{font-family:"Archivo";src:url("Archivo.woff2") format("woff2");font-weight:100 900}',
     ':root{--vw:3.2px;--vh:1.8px;--u:1.8px;--c:#d6336c;--shadow:0 8px 16px rgba(0,0,0,0.3)}',
     'html,body{margin:0;width:320px;height:180px;background:#f4f1ea}',
     'section{position:absolute;left:0;top:0;width:320px;height:180px}',
