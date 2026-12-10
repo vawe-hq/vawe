@@ -60,7 +60,7 @@ pub fn bench_scene(shift: f32, with_filter: bool, font: Option<&[u8]>) -> Displa
             items.push(DisplayItem::BoxShadow { rect: r, radii, dx: 0.0, dy: 8.0, blur: 24.0, spread: 0.0, color: Rgba::new(0, 0, 0, 90), inset: false });
         }
         let brush = if i % 5 == 0 {
-            Brush::Linear { start: (r.x, r.y), end: (r.x + r.w, r.y + r.h), stops: vec![GradientStop { offset: 0.0, color: c }, GradientStop { offset: 1.0, color: Rgba::new(255, 255, 255, 255) }] }
+            Brush::Linear { start: (r.x, r.y), end: (r.x + r.w, r.y + r.h), stops: vec![GradientStop { offset: 0.0, color: c }, GradientStop { offset: 1.0, color: Rgba::new(255, 255, 255, 255) }], repeat: false }
         } else {
             Brush::Solid(c)
         };
@@ -104,8 +104,8 @@ pub fn parity_cases() -> Vec<(&'static str, Vec<DisplayItem>)> {
     let blur_of = |sigma: f32| vec![layer(LayerParams { filters: vec![Filter::Blur(sigma)], ..Default::default() }), fillr(rect(78.0, 78.0, 100.0, 100.0), RED), DisplayItem::PopLayer];
     vec![
         ("rounded fill", vec![DisplayItem::FillRect { rect: rect(40.0, 40.0, 176.0, 176.0), radii: round(40.0), brush: Brush::Solid(RED) }]),
-        ("linear gradient", vec![DisplayItem::FillRect { rect: rect(20.0, 20.0, 216.0, 216.0), radii: round(24.0), brush: Brush::Linear { start: (20.0, 20.0), end: (236.0, 236.0), stops: stops(RED, blue) } }]),
-        ("radial gradient", vec![DisplayItem::FillRect { rect: rect(20.0, 20.0, 216.0, 216.0), radii: CornerRadii::default(), brush: Brush::Radial { center: (128.0, 128.0), radius: 100.0, ratio: 0.6, stops: stops(Rgba::new(255, 255, 0, 255), blue) } }]),
+        ("linear gradient", vec![DisplayItem::FillRect { rect: rect(20.0, 20.0, 216.0, 216.0), radii: round(24.0), brush: Brush::Linear { start: (20.0, 20.0), end: (236.0, 236.0), stops: stops(RED, blue), repeat: false } }]),
+        ("radial gradient", vec![DisplayItem::FillRect { rect: rect(20.0, 20.0, 216.0, 216.0), radii: CornerRadii::default(), brush: Brush::Radial { center: (128.0, 128.0), radius: 100.0, ratio: 0.6, stops: stops(Rgba::new(255, 255, 0, 255), blue), repeat: false } }]),
         ("stroke", vec![DisplayItem::StrokeRect { rect: rect(40.0, 40.0, 176.0, 176.0), radii: round(30.0), width: 12.0, brush: Brush::Solid(blue) }]),
         ("opacity", vec![fillr(rect(40.0, 40.0, 100.0, 100.0), blue), layer(LayerParams { opacity: 0.5, ..Default::default() }), fillr(rect(90.0, 90.0, 120.0, 120.0), RED), fillr(rect(60.0, 120.0, 100.0, 100.0), ink), DisplayItem::PopLayer]),
         ("transform", vec![layer(LayerParams { transform: Affine([0.8, 0.46, -0.46, 0.8, 90.0, 10.0]), ..Default::default() }), DisplayItem::FillRect { rect: rect(20.0, 20.0, 120.0, 90.0), radii: round(12.0), brush: Brush::Solid(RED) }, DisplayItem::PopLayer]),

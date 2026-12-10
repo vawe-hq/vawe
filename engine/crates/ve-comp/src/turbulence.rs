@@ -67,13 +67,13 @@ impl Noise {
 
     fn noise2(&self, channel: usize, vec: [f64; 2], stitch: Option<&Stitch>) -> f64 {
         let t = vec[0] + PERLIN_N as f64;
-        let mut bx0 = (t as i64) & BM;
-        let mut bx1 = (bx0 + 1) & BM;
+        let mut bx0 = t as i64;
+        let mut bx1 = bx0 + 1;
         let rx0 = t - (t as i64) as f64;
         let rx1 = rx0 - 1.0;
         let t = vec[1] + PERLIN_N as f64;
-        let mut by0 = (t as i64) & BM;
-        let mut by1 = (by0 + 1) & BM;
+        let mut by0 = t as i64;
+        let mut by1 = by0 + 1;
         let ry0 = t - (t as i64) as f64;
         let ry1 = ry0 - 1.0;
         if let Some(s) = stitch {

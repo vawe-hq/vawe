@@ -123,9 +123,9 @@ pub struct GradientStop {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Brush {
     Solid(Rgba),
-    Linear { start: (f32, f32), end: (f32, f32), stops: Vec<GradientStop> },
+    Linear { start: (f32, f32), end: (f32, f32), stops: Vec<GradientStop>, repeat: bool },
     /// `ratio` is the vertical radius over `radius`, so an ellipse is one radius and a ratio.
-    Radial { center: (f32, f32), radius: f32, ratio: f32, stops: Vec<GradientStop> },
+    Radial { center: (f32, f32), radius: f32, ratio: f32, stops: Vec<GradientStop>, repeat: bool },
     /// `conic-gradient`: `from` is the start angle in radians clockwise from twelve o'clock; the stops span one turn (0 to 1).
     Conic { center: (f32, f32), from: f32, stops: Vec<GradientStop> },
 }

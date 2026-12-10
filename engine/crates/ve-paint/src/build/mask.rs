@@ -50,8 +50,8 @@ fn luminance_stops(stops: &[GradientStop]) -> Vec<GradientStop> {
 fn luminance_brush(b: Brush) -> Brush {
     match b {
         Brush::Solid(c) => Brush::Solid(luminance_stops(&[GradientStop { offset: 0.0, color: c }])[0].color),
-        Brush::Linear { start, end, stops } => Brush::Linear { start, end, stops: luminance_stops(&stops) },
-        Brush::Radial { center, radius, ratio, stops } => Brush::Radial { center, radius, ratio, stops: luminance_stops(&stops) },
+        Brush::Linear { start, end, stops, repeat } => Brush::Linear { start, end, stops: luminance_stops(&stops), repeat },
+        Brush::Radial { center, radius, ratio, stops, repeat } => Brush::Radial { center, radius, ratio, stops: luminance_stops(&stops), repeat },
         Brush::Conic { center, from, stops } => Brush::Conic { center, from, stops: luminance_stops(&stops) },
     }
 }

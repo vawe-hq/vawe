@@ -111,7 +111,13 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
         let decl = d?;
         return Ok(Arc::new(vec![Item { longhand: Longhand::from_name(name), action: Action::Set(decl) }]));
     }
-    let prop = P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))?;
+    let mut prop = P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))?.into_owned();
+    if matches!(prop, P::Unparsed(_))
+        && let Some(fixed) = fix_conic_zero(value)
+        && let Ok(p) = P::parse_string(PropertyId::from(name), &fixed, parse_opts())
+    {
+        prop = p.into_owned();
+    }
     match prop {
         P::Unparsed(_) => Err("the value cannot be parsed".to_string()),
         P::Custom(_) => Err("the property is not supported".to_string()),
@@ -121,6 +127,92 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
             Ok(Arc::new(props.into_iter().map(|p| Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }).collect()))
         }
     }
+}
+
+/// lightningcss rejects unitless `0` as an angle stop inside `conic-gradient(...)`; rewrite top-level `0` stop tokens to `0deg`.
+fn fix_conic_zero(value: &str) -> Option<String> {
+    if !value.to_ascii_lowercase().contains("conic-gradient(") {
+        return None;
+    }
+    let bytes = value.as_bytes();
+    let mut out = String::with_capacity(value.len() + 16);
+    let mut i = 0;
+    let mut changed = false;
+    while i < bytes.len() {
+        let rest = &value[i..];
+        let lower = rest.to_ascii_lowercase();
+        let prefix = if lower.starts_with("repeating-conic-gradient(") {
+            Some("repeating-conic-gradient(".len())
+        } else if lower.starts_with("conic-gradient(") {
+            Some("conic-gradient(".len())
+        } else {
+            None
+        };
+        if let Some(plen) = prefix {
+            out.push_str(&value[i..i + plen]);
+            i += plen;
+            let start = i;
+            let mut depth = 1usize;
+            while i < bytes.len() && depth > 0 {
+                match bytes[i] {
+                    b'(' => depth += 1,
+                    b')' => depth -= 1,
+                    _ => {}
+                }
+                i += 1;
+            }
+            let body = if depth == 0 { &value[start..i - 1] } else { &value[start..i] };
+            let trimmed = body.trim_start();
+            let has_prelude = trimmed.to_ascii_lowercase().starts_with("from ") || trimmed.to_ascii_lowercase().starts_with("at ");
+            let mut in_stops = !has_prelude;
+            let mut d = 0usize;
+            let b = body.as_bytes();
+            let mut j = 0;
+            while j < b.len() {
+                match b[j] {
+                    b'(' => {
+                        d += 1;
+                        out.push('(');
+                        j += 1;
+                    }
+                    b')' => {
+                        d = d.saturating_sub(1);
+                        out.push(')');
+                        j += 1;
+                    }
+                    b',' if d == 0 => {
+                        in_stops = true;
+                        out.push(',');
+                        j += 1;
+                    }
+                    b'0' if d == 0 && in_stops => {
+                        let prev_ok = j == 0 || b[j - 1].is_ascii_whitespace() || b[j - 1] == b',';
+                        let next_ok = j + 1 == b.len() || b[j + 1].is_ascii_whitespace() || b[j + 1] == b',';
+                        if prev_ok && next_ok {
+                            out.push_str("0deg");
+                            changed = true;
+                        } else {
+                            out.push('0');
+                        }
+                        j += 1;
+                    }
+                    _ => {
+                        let ch = body[j..].chars().next().unwrap();
+                        out.push(ch);
+                        j += ch.len_utf8();
+                    }
+                }
+            }
+            if depth == 0 {
+                out.push(')');
+            }
+        } else {
+            let ch = rest.chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    changed.then_some(out)
 }
 
 /// lightningcss rejects `box-shadow: none`, so it is the empty shadow list here.
@@ -140,7 +232,14 @@ pub fn parse_declaration(name: &str, value: &str) -> Result<Vec<P<'static>>, Str
     if is_css_wide(value) {
         return Err(format!("`{}` is not a value", value.trim()));
     }
-    match P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))? {
+    let mut prop = P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))?.into_owned();
+    if matches!(prop, P::Unparsed(_))
+        && let Some(fixed) = fix_conic_zero(value)
+        && let Ok(p) = P::parse_string(PropertyId::from(name), &fixed, parse_opts())
+    {
+        prop = p.into_owned();
+    }
+    match prop {
         P::Unparsed(_) => Err("the value cannot be parsed".to_string()),
         P::Custom(_) => Err("the property is not supported".to_string()),
         other => {

@@ -181,29 +181,46 @@ fn blend(b: BlendMode) -> PBlend {
 
 fn set_brush(ctx: &mut RenderContext, brush: &Brush) {
     ctx.reset_paint_transform();
-    let stops = |s: &[ve_paint::GradientStop]| -> Vec<(f32, Color)> { s.iter().map(|g| (g.offset, color(g.color))).collect() };
+    let stops = |s: &[ve_paint::GradientStop]| -> Vec<(f32, Color)> {
+        let mut out: Vec<(f32, Color)> = s.iter().map(|g| (g.offset, color(g.color))).collect();
+        if let Some(&(off, col)) = out.first()
+            && off > 0.0
+        {
+            out.insert(0, (0.0, col));
+        }
+        if let Some(&(off, col)) = out.last()
+            && off < 1.0
+        {
+            out.push((1.0, col));
+        }
+        out
+    };
     match brush {
         Brush::Solid(c) => ctx.set_paint(color(*c)),
-        Brush::Linear { start, end, stops: s } => {
+        Brush::Linear { start, end, stops: s, repeat } => {
             let g = Gradient::new_linear((start.0 as f64, start.1 as f64), (end.0 as f64, end.1 as f64))
                 .with_interpolation_alpha_space(InterpolationAlphaSpace::Premultiplied)
+                .with_extend(if *repeat { Extend::Repeat } else { Extend::Pad })
                 .with_stops(stops(s).as_slice());
             ctx.set_paint(g);
         }
-        Brush::Radial { center, radius, ratio, stops: s } => {
+        Brush::Radial { center, radius, ratio, stops: s, repeat } => {
             let (cx, cy) = (center.0 as f64, center.1 as f64);
             let g = Gradient::new_radial((cx, cy), *radius)
                 .with_interpolation_alpha_space(InterpolationAlphaSpace::Premultiplied)
+                .with_extend(if *repeat { Extend::Repeat } else { Extend::Pad })
                 .with_stops(stops(s).as_slice());
             ctx.set_paint(g);
             ctx.set_paint_transform(KAffine::translate((cx, cy)) * KAffine::scale_non_uniform(1.0, *ratio as f64) * KAffine::translate((-cx, -cy)));
         }
         Brush::Conic { center, from, stops: s } => {
-            let start = *from - std::f32::consts::FRAC_PI_2;
-            let g = Gradient::new_sweep((center.0 as f64, center.1 as f64), start, start + std::f32::consts::TAU)
+            let (cx, cy) = (center.0 as f64, center.1 as f64);
+            let g = Gradient::new_sweep((cx, cy), 0.0, std::f32::consts::TAU)
                 .with_interpolation_alpha_space(InterpolationAlphaSpace::Premultiplied)
                 .with_stops(stops(s).as_slice());
+            let angle = (*from - std::f32::consts::FRAC_PI_2) as f64;
             ctx.set_paint(g);
+            ctx.set_paint_transform(KAffine::translate((cx, cy)) * KAffine::rotate(angle) * KAffine::translate((-cx, -cy)));
         }
     }
 }

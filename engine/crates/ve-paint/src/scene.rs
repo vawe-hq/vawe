@@ -238,29 +238,46 @@ fn blend(b: BlendMode) -> PBlend {
 }
 
 fn gradient_brush(b: &Brush, alpha: f32) -> (peniko::Brush, Option<kurbo::Affine>) {
-    let stops = |s: &[crate::GradientStop]| -> Vec<(f32, Color)> { s.iter().map(|g| (g.offset, color(g.color, alpha))).collect() };
+    let stops = |s: &[crate::GradientStop]| -> Vec<(f32, Color)> {
+        let mut out: Vec<(f32, Color)> = s.iter().map(|g| (g.offset, color(g.color, alpha))).collect();
+        if let Some(&(off, col)) = out.first()
+            && off > 0.0
+        {
+            out.insert(0, (0.0, col));
+        }
+        if let Some(&(off, col)) = out.last()
+            && off < 1.0
+        {
+            out.push((1.0, col));
+        }
+        out
+    };
     match b {
         Brush::Solid(c) => (peniko::Brush::Solid(color(*c, alpha)), None),
-        Brush::Linear { start, end, stops: s } => {
+        Brush::Linear { start, end, stops: s, repeat } => {
             let g = Gradient::new_linear((start.0 as f64, start.1 as f64), (end.0 as f64, end.1 as f64))
                 .with_interpolation_alpha_space(peniko::InterpolationAlphaSpace::Premultiplied)
+                .with_extend(if *repeat { peniko::Extend::Repeat } else { peniko::Extend::Pad })
                 .with_stops(stops(s).as_slice());
             (peniko::Brush::Gradient(g), None)
         }
-        Brush::Radial { center, radius, ratio, stops: s } => {
+        Brush::Radial { center, radius, ratio, stops: s, repeat } => {
             let (cx, cy) = (center.0 as f64, center.1 as f64);
             let g = Gradient::new_radial((cx, cy), *radius)
                 .with_interpolation_alpha_space(peniko::InterpolationAlphaSpace::Premultiplied)
+                .with_extend(if *repeat { peniko::Extend::Repeat } else { peniko::Extend::Pad })
                 .with_stops(stops(s).as_slice());
             let tf = kurbo::Affine::translate((cx, cy)) * kurbo::Affine::scale_non_uniform(1.0, *ratio as f64) * kurbo::Affine::translate((-cx, -cy));
             (peniko::Brush::Gradient(g), Some(tf))
         }
         Brush::Conic { center, from, stops: s } => {
-            let start = *from - std::f32::consts::FRAC_PI_2;
-            let g = Gradient::new_sweep((center.0 as f64, center.1 as f64), start, start + std::f32::consts::TAU)
+            let (cx, cy) = (center.0 as f64, center.1 as f64);
+            let g = Gradient::new_sweep((cx, cy), 0.0, std::f32::consts::TAU)
                 .with_interpolation_alpha_space(peniko::InterpolationAlphaSpace::Premultiplied)
                 .with_stops(stops(s).as_slice());
-            (peniko::Brush::Gradient(g), None)
+            let angle = (*from - std::f32::consts::FRAC_PI_2) as f64;
+            let tf = kurbo::Affine::translate((cx, cy)) * kurbo::Affine::rotate(angle) * kurbo::Affine::translate((-cx, -cy));
+            (peniko::Brush::Gradient(g), Some(tf))
         }
     }
 }

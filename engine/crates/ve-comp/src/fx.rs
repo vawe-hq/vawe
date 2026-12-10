@@ -9,9 +9,6 @@ use std::sync::OnceLock;
 use usvg::BlendMode;
 use usvg::filter::{ColorChannel, ColorInterpolation, ColorMatrixKind, CompositeOperator, Filter, Input, Kind, Primitive, TransferFunction, TurbulenceKind};
 
-/// Where the noise of feTurbulence is sampled inside a device pixel, in pixels. Chrome samples at the pixel corner.
-const NOISE_OFFSET: f64 = 0.0;
-
 struct Img {
     w: usize,
     h: usize,
@@ -511,9 +508,9 @@ impl Run<'_> {
             if y < y0 || y >= y1 {
                 return;
             }
-            let uy = (y as f64 + NOISE_OFFSET - c.oy) / c.sy;
+            let uy = (y as f64 + 0.5 - c.oy) / c.sy + 0.5;
             for x in x0..x1 {
-                let ux = (x as f64 + NOISE_OFFSET - c.ox) / c.sx;
+                let ux = (x as f64 + 0.5 - c.ox) / c.sx + 0.5;
                 let [r, g, b, a] = params.pixel(&noise, [ux, uy]);
                 let ap = a as u32;
                 let pm = |v: u8| ((v as u32 * ap + 127) / 255) as u8;

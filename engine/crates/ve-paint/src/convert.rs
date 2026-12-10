@@ -241,11 +241,25 @@ fn linear(g: &LinearGradient, repeating: bool, rect: Rect, current: Rgba, ctx: L
     let dir = (dx / n, dy / n);
     let len = (w * dir.0).abs() + (h * dir.1).abs();
     let mut stops = stop_offsets(&g.items, len, current, ctx)?;
-    if repeating {
-        stops = repeated(&stops, 0.0, 1.0)?;
-    }
     let (cx, cy) = (rect.x + w / 2.0, rect.y + h / 2.0);
-    Ok(Brush::Linear { start: (cx - dir.0 * len / 2.0, cy - dir.1 * len / 2.0), end: (cx + dir.0 * len / 2.0, cy + dir.1 * len / 2.0), stops })
+    let mut start = (cx - dir.0 * len / 2.0, cy - dir.1 * len / 2.0);
+    let mut end = (cx + dir.0 * len / 2.0, cy + dir.1 * len / 2.0);
+    let mut repeat = false;
+    if repeating {
+        let (first, last) = (stops.first().map_or(0.0, |s| s.offset), stops.last().map_or(1.0, |s| s.offset));
+        let period = last - first;
+        if period > 1e-6 {
+            start = (start.0 + dir.0 * len * first, start.1 + dir.1 * len * first);
+            end = (cx - dir.0 * len / 2.0 + dir.0 * len * last, cy - dir.1 * len / 2.0 + dir.1 * len * last);
+            for s in &mut stops {
+                s.offset = (s.offset - first) / period;
+            }
+            repeat = true;
+        } else {
+            stops = repeated(&stops, 0.0, 1.0)?;
+        }
+    }
+    Ok(Brush::Linear { start, end, stops, repeat })
 }
 
 fn radial(g: &RadialGradient, repeating: bool, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<Brush> {
@@ -287,13 +301,24 @@ fn radial(g: &RadialGradient, repeating: bool, rect: Rect, current: Rgba, ctx: L
     let (rx, ry) = (rx.max(0.01), ry.max(0.01));
     let mut stops = stop_offsets(&g.items, rx, current, ctx)?;
     let mut radius = rx;
+    let mut repeat = false;
     if repeating {
-        let reach = |x: f32, y: f32| ((x / rx).powi(2) + (y / ry).powi(2)).sqrt();
-        let far = reach(dl.max(dr), dt.max(db));
-        stops = repeated(&stops, 0.0, far.max(1e-3))?;
-        radius = rx * far.max(1e-3);
+        let (first, last) = (stops.first().map_or(0.0, |s| s.offset), stops.last().map_or(1.0, |s| s.offset));
+        let period = last - first;
+        if first.abs() < 1e-6 && period > 1e-6 {
+            radius = rx * last;
+            for s in &mut stops {
+                s.offset /= last;
+            }
+            repeat = true;
+        } else {
+            let reach = |x: f32, y: f32| ((x / rx).powi(2) + (y / ry).powi(2)).sqrt();
+            let far = reach(dl.max(dr), dt.max(db));
+            stops = repeated(&stops, 0.0, far.max(1e-3))?;
+            radius = rx * far.max(1e-3);
+        }
     }
-    Ok(Brush::Radial { center: (rect.x + ox, rect.y + oy), radius, ratio: ry / rx, stops })
+    Ok(Brush::Radial { center: (rect.x + ox, rect.y + oy), radius, ratio: ry / rx, stops, repeat })
 }
 
 fn conic(g: &ConicGradient, repeating: bool, rect: Rect, current: Rgba, ctx: LengthCtx) -> Res<Brush> {
@@ -448,7 +473,7 @@ mod tests {
         };
         let Brush::Linear { stops, .. } = g("a") else { panic!() };
         assert_eq!(stops.iter().map(|s| s.offset).collect::<Vec<_>>(), vec![0.0, 0.5, 1.0]);
-        let Brush::Linear { stops, start, end } = g("b") else { panic!() };
+        let Brush::Linear { stops, start, end, .. } = g("b") else { panic!() };
         assert_eq!(stops.iter().map(|s| s.offset).collect::<Vec<_>>(), vec![0.1, 0.5]);
         assert_eq!((start, end), ((0.0, 50.0), (100.0, 50.0)));
     }

@@ -92,8 +92,106 @@ fn find(g: &usvg::Group) -> Option<&usvg::Group> {
     })
 }
 
+/// usvg 0.48 clamps `feColorMatrix type="saturate"` to `[0, 1]`, while CSS/SVG Filter Effects allows values above 1.
+/// Rewrite `saturate` values above 1 into their equivalent `type="matrix"` before usvg parses the markup.
+fn expand_saturate_above_one(markup: &str) -> std::borrow::Cow<'_, str> {
+    if !markup.contains("saturate") {
+        return std::borrow::Cow::Borrowed(markup);
+    }
+    let mut out = String::with_capacity(markup.len() + 64);
+    let mut rest = markup;
+    let mut changed = false;
+    while let Some(pos) = rest.find("<feColorMatrix") {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos..];
+        let Some(end) = after.find('>') else {
+            out.push_str(after);
+            rest = "";
+            break;
+        };
+        let tag = &after[..=end];
+        if let Some(rewritten) = rewrite_saturate_tag(tag) {
+            out.push_str(&rewritten);
+            changed = true;
+        } else {
+            out.push_str(tag);
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    if changed { std::borrow::Cow::Owned(out) } else { std::borrow::Cow::Borrowed(markup) }
+}
+
+fn attr_span<'a>(tag: &'a str, name: &str) -> Option<(usize, usize, &'a str)> {
+    let mut i = 0;
+    let bytes = tag.as_bytes();
+    while i < bytes.len() {
+        let rest = &tag[i..];
+        if let Some(pos) = rest.find(name) {
+            let start = i + pos;
+            let before_ok = start > 0 && bytes[start - 1].is_ascii_whitespace();
+            let after = start + name.len();
+            if before_ok && after < bytes.len() && bytes[after] == b'=' {
+                let q = after + 1;
+                if q < bytes.len() && (bytes[q] == b'"' || bytes[q] == b'\'') {
+                    let quote = bytes[q] as char;
+                    if let Some(close) = tag[q + 1..].find(quote) {
+                        let val_start = q + 1;
+                        let val_end = val_start + close;
+                        return Some((val_start, val_end, &tag[val_start..val_end]));
+                    }
+                }
+            }
+            i = start + 1;
+        } else {
+            break;
+        }
+    }
+    None
+}
+
+fn rewrite_saturate_tag(tag: &str) -> Option<String> {
+    let (ts, te, tv) = attr_span(tag, "type")?;
+    if tv.trim() != "saturate" {
+        return None;
+    }
+    let (vs, ve, vv) = attr_span(tag, "values")?;
+    let s: f32 = vv.trim().parse().ok()?;
+    if s <= 1.0 {
+        return None;
+    }
+    let m = format!(
+        "{} {} {} 0 0 {} {} {} 0 0 {} {} {} 0 0 0 0 0 1 0",
+        0.213 + 0.787 * s,
+        0.715 - 0.715 * s,
+        0.072 - 0.072 * s,
+        0.213 - 0.213 * s,
+        0.715 + 0.285 * s,
+        0.072 - 0.072 * s,
+        0.213 - 0.213 * s,
+        0.715 - 0.715 * s,
+        0.072 + 0.928 * s,
+    );
+    let mut out = String::with_capacity(tag.len() + m.len());
+    if ts < vs {
+        out.push_str(&tag[..ts]);
+        out.push_str("matrix");
+        out.push_str(&tag[te..vs]);
+        out.push_str(&m);
+        out.push_str(&tag[ve..]);
+    } else {
+        out.push_str(&tag[..vs]);
+        out.push_str(&m);
+        out.push_str(&tag[ve..ts]);
+        out.push_str("matrix");
+        out.push_str(&tag[te..]);
+    }
+    Some(out)
+}
+
 fn parse_uncached(markup: &str) -> Parsed {
-    let tree = usvg::Tree::from_str(markup, &usvg::Options::default()).map_err(|e| format!("the filter markup does not parse: {e}"))?;
+    let markup = expand_saturate_above_one(markup);
+    let tree = usvg::Tree::from_str(&markup, &usvg::Options::default()).map_err(|e| format!("the filter markup does not parse: {e}"))?;
     let g = find(tree.root()).ok_or_else(|| "the filter reference matches no filter element".to_string())?;
     let f = g.filters().first().ok_or_else(|| "no filter".to_string())?.clone();
     check(&f)?;
