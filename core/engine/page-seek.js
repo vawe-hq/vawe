@@ -59,6 +59,11 @@ export async function seekTo(t, win = window, layout = false) {
 // because the virtual clock owns setTimeout. Injected via toString(), so it references nothing outside its body.
 export async function awaitFonts(timeoutMs = 10000) {
   const fonts = document.fonts;
+  if (fonts.status === 'loaded') {
+    let allLoaded = true;
+    for (const f of fonts) { if (f.status === 'loading') { allLoaded = false; break; } }
+    if (allLoaded) return;
+  }
   const setReal = window.__pageClock ? window.__pageClock.real.setTimeout : setTimeout.bind(window);
   const clearReal = window.__pageClock ? window.__pageClock.real.clearTimeout : clearTimeout.bind(window);
   const deadline = Date.now() + timeoutMs;

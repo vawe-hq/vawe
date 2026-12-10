@@ -6,6 +6,7 @@ import { readLiveState } from '../harness/lib/live-preview.mjs';
 import { critiqueFiles, verdictLine } from '../harness/lib/critic-prompt.mjs';
 import { filmKeyOf } from '../harness/lib/runlog.mjs';
 import { pidAlive } from '../harness/lib/pid-alive.mjs';
+import { readJson } from '../harness/lib/read-json.mjs';
 
 export const LIFECYCLE_STAGES = [
   'brief', 'study', 'moves', 'design', 'skills', 'states', 'ideas', 'board', 'plan', 'draft', 'motion', 'critique', 'approve', 'ship', 'judge',
@@ -79,10 +80,8 @@ export function parseWorldIds(html) {
 
 function readWorldSpans(outDir, film) {
   for (const name of [`${film}-draft.meta.json`, `${film}.meta.json`]) {
-    try {
-      const meta = JSON.parse(fs.readFileSync(path.join(outDir, name), 'utf8'));
-      if (Array.isArray(meta.worlds) && meta.worlds.length) return meta.worlds;
-    } catch { /* fallback to HTML */ }
+    const meta = readJson(path.join(outDir, name));
+    if (Array.isArray(meta?.worlds) && meta.worlds.length) return meta.worlds;
   }
   return [];
 }

@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { drawtext, ffmpegOrDie, drawtextFont } from '../lib/scratch.mjs';
+import { hasAudioStream } from '../lib/ffprobe.mjs';
 import { measureSpan } from './content.mjs';
 import { clusterCuts, detectCuts, detectSeams, detectPans, detectCrossfades, frameSeries, mergeJoints, motionDeltaSeries } from './shot-detect.mjs';
 
@@ -118,8 +119,7 @@ const fps = aFps > 0 ? aFps : rFps;
 if (!width || !height || !(duration > 0)) {
   die(`${VIDEO} has no readable video stream (ffprobe found width=${fields.width ?? '?'} height=${fields.height ?? '?'} duration=${fields.duration ?? '?'}). Is it a video?`);
 }
-const hasAudio = !!String(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0',
-  '-show_entries', 'stream=codec_name', '-of', 'default=nw=1:nk=1', VIDEO], { encoding: 'utf8' }).stdout).trim();
+const hasAudio = hasAudioStream(VIDEO);
 
 const nbFrames = Number(fields.nb_frames) || 0;
 const byDuration = nbFrames > 2 ? duration * ((nbFrames - 2) / nbFrames) : Infinity;

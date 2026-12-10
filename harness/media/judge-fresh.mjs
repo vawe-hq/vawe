@@ -39,6 +39,8 @@ import { lastCaps } from './acceptance-run.mjs';
 import { RULES } from '../lib/draft-check.mjs';
 import { judgeLines, parseDecls, readDecls } from '../lib/design-decls.mjs';
 import { freshRubric, FRESH_AXES } from '../../quality/gates/rubric.mjs';
+import { hasAudioStream } from '../lib/ffprobe.mjs';
+import { readJson } from '../lib/read-json.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 const KEY_FRAMES = 6;
@@ -53,8 +55,6 @@ const ff = (args, opts = {}) => spawnSync('ffmpeg', ['-hide_banner', '-nostdin',
 
 const orDie = (fn) => (...args) => { try { return fn(...args); } catch (e) { return die(e.message); } };
 const durationOf = orDie(readDuration);
-
-const hasAudio = (file) => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.trim() !== '';
 
 function filmName(input) {
   const base = path.basename(input).replace(/\.[^.]+$/, '');
@@ -161,7 +161,7 @@ async function prepare(input, stage, brief) {
   const keys = keyFrames(video, dur, dir, parseBriefTables(brief ? fs.readFileSync(brief, 'utf8') : null));
   const briefText = brief ? fs.readFileSync(brief, 'utf8') : null;
   const silent = stage === 'final' && declaredSilent(briefText);
-  const sound = stage === 'final' && !silent && hasAudio(video) ? loudness(video) : null;
+  const sound = stage === 'final' && !silent && hasAudioStream(video) ? loudness(video) : null;
   const anchor = anchorOf(input, brief);
   const anchorShots = anchor.kind === 'reference' ? anchorFrames(anchor.ref, keys, dir) : [];
   const sizeOf = (label, file, tile) => ({ label, ...probeSize(file), ...(tile ? { tile } : {}) });
@@ -267,10 +267,6 @@ if (stage === 'stills' && briefArg) {
   const text = fs.readFileSync(briefArg, 'utf8');
   const lines = adviceBlock([...rangeProblems(parseDirections(text).slots), ...attractorProblems(text)], '(advice only: the judge ran)');
   if (lines.length) console.log(lines.join('\n'));
-}
-
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
 }
 
 const t0 = Date.now();

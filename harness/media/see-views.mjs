@@ -11,6 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readPageMeta } from './render-page.mjs';
 import { sampleFrames, tileGrid, blendDiff, meanColorOf, ssimOf } from '../lib/tile.mjs';
+import { hasAudioStream } from '../lib/ffprobe.mjs';
 
 export function probe(video) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
@@ -23,7 +24,6 @@ export function probe(video) {
 
 // A page is rendered as a half-size 30 fps draft with its audio mixed (the audio checks read it), and
 // the draft is reused while it is newer than the page.
-const hasAudioStream = (video) => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', video], { encoding: 'utf8' }).stdout.trim() !== '';
 
 export async function videoFor(input, { audio = true } = {}) {
   if (!input.endsWith('.html')) return input;

@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { mediaDuration } from './ffprobe.mjs';
 
 const SILENCE_DB = -50;
 const EDGE_S = 0.02;
@@ -32,9 +33,8 @@ export function summarise(durationS, peakDb, spans) {
 }
 
 export function measureEffect(file) {
-  const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  const durationS = parseFloat(probe.stdout);
-  if (!(durationS > 0)) throw new Error(`cannot read the sound file ${file}`);
+  const durationS = mediaDuration(file);
+  if (durationS === null) throw new Error(`cannot read the sound file ${file}`);
   const r = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-i', file, '-af', `volumedetect,silencedetect=n=${SILENCE_DB}dB:d=0.01`, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 24 });
   const peak = /max_volume: (-?[\d.]+) dB/.exec(r.stderr);
   if (!peak) throw new Error(`cannot measure the peak of ${file}`);

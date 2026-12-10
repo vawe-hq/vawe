@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { ffmpegOrDie } from '../lib/scratch.mjs';
+import { mediaDuration } from '../lib/ffprobe.mjs';
 
 const argv = process.argv.slice(2);
 const flag = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -21,11 +22,8 @@ if (!lines.length) { console.error('✗ script has no speakable lines'); process
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-tts-'));
 const dur = (f) => {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nk=1:nw=1', f], { encoding: 'utf8' });
-  if (r.error) { console.error(`✗ could not run ffprobe (${r.error.message})`); process.exit(1); }
-  if (r.status !== 0) { console.error(`✗ ffprobe exited ${r.status} on ${f}\n${(r.stderr || '').trim()}`); process.exit(1); }
-  const d = parseFloat((r.stdout || '').trim());
-  if (!Number.isFinite(d) || d <= 0) { console.error(`✗ ffprobe read no duration from ${f} (got ${JSON.stringify((r.stdout || '').trim())})`); process.exit(1); }
+  const d = mediaDuration(f);
+  if (d === null) { console.error(`✗ ffprobe read no duration from ${f}`); process.exit(1); }
   return d;
 };
 

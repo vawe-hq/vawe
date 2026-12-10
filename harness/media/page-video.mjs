@@ -3,15 +3,13 @@
 // clamped by the seek, so it only warns.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { REPO_ROOT } from '../lib/render-harness.mjs';
+import { mediaDuration } from '../lib/ffprobe.mjs';
 
 const fileOf = (src, pagePath) => (src.startsWith('/') ? path.join(REPO_ROOT, src) : path.resolve(path.dirname(pagePath), src));
 
 export function fileSeconds(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  const d = parseFloat(r.stdout);
-  return d > 0 ? d : NaN;
+  return mediaDuration(file, NaN);
 }
 
 // clips: [{ label, src, file, exists, duration, trim, trimEnd, rate }]; trimEnd is null when the page leaves it out.

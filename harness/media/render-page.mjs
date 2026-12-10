@@ -272,7 +272,10 @@ export async function settle(page) {
     });
     if (window.__pageReady) await window.__pageReady();
     await window.__pageFonts();
-    await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
+    await Promise.all([...document.images].map((img) => {
+      if (img.__vaweDecoded && img.complete && img.naturalWidth > 0) return null;
+      return img.decode().then(() => { img.__vaweDecoded = true; }, () => {});
+    }));
     await paint();
     await paint();
   });

@@ -10,16 +10,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { specToFiles } from '../media/spec-to-page.mjs';
 import { isMain } from '../lib/is-main.mjs';
+import { mediaDuration } from '../lib/ffprobe.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const die = (msg) => { console.error(`✗ ${msg}`); process.exit(2); };
 const PREFERRED_FONTS = ['Geist', 'PlusJakartaSans', 'Manrope', 'HankenGrotesk', 'ModernEra-Bold', 'Anybody', 'Archivo', 'BricolageGrotesque', 'Inter'];
 
 function ffprobeDuration(video) {
-  const p = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration',
-    '-of', 'default=noprint_wrappers=1:nokey=1', video], { encoding: 'utf8' });
-  const dur = Number(String(p.stdout).trim());
-  return dur > 0 ? dur : 10;
+  return mediaDuration(video, 10);
 }
 
 function fontCandidates() {

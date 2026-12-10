@@ -7,6 +7,7 @@ import { ENGINE } from './workspace.mjs';
 import { writeFileAtomic } from './atomic-write.mjs';
 import { openFile } from './open-file.mjs';
 import { pidAlive } from './pid-alive.mjs';
+import { readJson } from './read-json.mjs';
 
 export const DEFAULT_STUDIO_PORT = 8799;
 
@@ -14,11 +15,9 @@ export const studioStatePath = (root) => path.join(root, '.vawe', 'studio.json')
 
 /** Reads `.vawe/studio.json` and verifies whether the recorded Studio process is alive. */
 export function studioStatus(root = process.cwd()) {
-  try {
-    const info = JSON.parse(fs.readFileSync(studioStatePath(root), 'utf8'));
-    if (!pidAlive(info.pid)) return { running: false };
-    return { running: true, ...info };
-  } catch { return { running: false }; }
+  const info = readJson(studioStatePath(root));
+  if (!info || !pidAlive(info.pid)) return { running: false };
+  return { running: true, ...info };
 }
 
 /** Records the running Studio server metadata to `.vawe/studio.json`. */
@@ -30,10 +29,8 @@ export function writeStudioState(root, info) {
 
 /** Removes `.vawe/studio.json` when it still belongs to `pid`. */
 export function clearStudioState(root, pid = process.pid) {
-  try {
-    const cur = JSON.parse(fs.readFileSync(studioStatePath(root), 'utf8'));
-    if (cur.pid === pid) fs.rmSync(studioStatePath(root), { force: true });
-  } catch { /* already gone */ }
+  const cur = readJson(studioStatePath(root));
+  if (cur?.pid === pid) fs.rmSync(studioStatePath(root), { force: true });
 }
 
 async function waitForHealth(port, timeoutMs = 2500) {

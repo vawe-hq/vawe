@@ -21,13 +21,10 @@ import { pageLook, writeLook, firstFamily } from '../lib/page-look.mjs';
 import { pageAuthoring } from '../lib/motion-stamp.mjs';
 import { unwaivedContrast } from '../lib/text-contrast.mjs';
 import { readDecls } from '../lib/design-decls.mjs';
+import { readJson } from '../lib/read-json.mjs';
 
 const outFile = (name, kind) => path.resolve('out', `${name}.${kind}.json`);
 const nameOf = (mp4) => path.basename(mp4, '.mp4').replace(/-draft$/, '');
-
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
-}
 
 /** What the video alone tells: smoothness, still windows, tail tiles and the hard jumps' times, from one read of the video. */
 export function videoMeasures({ feats, tiles, motion: diffs }, authoring, shots, tailMoving = false, worlds = null, cameraOnly = [], typing = []) {

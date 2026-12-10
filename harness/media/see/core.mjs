@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { ffmpegOrDie, scratch } from '../../lib/scratch.mjs';
 import { motionDeltaSeries } from '../shot-detect.mjs';
 import { filmKey } from '../../lib/critique-summary.mjs';
+import { mediaDims } from '../../lib/ffprobe.mjs';
 
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -83,10 +84,7 @@ export function refSpanLine(refDur, pageDur, fps) {
 // tsv box columns are in THIS frame's pixels, so a box fraction (of frame height/width) needs this, not
 // the source. Falls back to the 640x360 nominal size when no frame exists (nothing to OCR).
 export function pngDims(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
-    '-of', 'default=noprint_wrappers=1', file], { encoding: 'utf8' });
-  const m = Object.fromEntries(String(r.stdout).trim().split('\n').filter(Boolean).map((l) => l.split('=')));
-  return { width: Number(m.width) || 640, height: Number(m.height) || 360 };
+  return mediaDims(file) ?? { width: 640, height: 360 };
 }
 // Same shape as study.mjs's own stackImages (lifted, not imported: study.mjs is a top-level CLI
 // script, not a module of exports). A partial row/column is PADDED to the full tile grid rather than

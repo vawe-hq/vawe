@@ -6,7 +6,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { frameTile } from '../lib/tile.mjs';
 import { paramsFilm } from '../lib/page-params.mjs';
 import { outFile } from '../lib/out-target.mjs';
@@ -22,6 +21,7 @@ import { parseAt } from './compare-frames.mjs';
 import { filmNameOf } from './see/strip-math.mjs';
 import { resolveDuration } from './page-duration.mjs';
 import { isMain } from '../lib/is-main.mjs';
+import { mediaDims } from '../lib/ffprobe.mjs';
 
 const die = (m) => { console.error(`error: ${m}`); process.exit(2); };
 const EVEN_TILES = 12;
@@ -34,10 +34,9 @@ export const tileLabel = (t, world) => `${t}s${world ? ` ${world}` : ''}`;
 export const evenSeconds = (dur, n = EVEN_TILES) => Array.from({ length: n }, (_, i) => +((i + 0.5) * dur / n).toFixed(2));
 
 function videoSize(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  const [w, h] = r.stdout.trim().split(',').map(Number);
-  if (!(w > 0 && h > 0)) die(`cannot read the size of ${file}`);
-  return { w, h };
+  const dims = mediaDims(file);
+  if (!dims) die(`cannot read the size of ${file}`);
+  return { w: dims.width, h: dims.height };
 }
 
 /** The middle of each world that shows, or `evenSeconds` for a page with none. */

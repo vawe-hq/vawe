@@ -35,6 +35,7 @@ import { decodeMono } from '../lib/audio-onsets.mjs';
 import { measureFile } from '../lib/loudness.mjs';
 import { CUES, DEFAULT_GAIN_DB, renderCue, renderCueStereo, normalize, normalizeStereo, encodeWav, wavDuration } from '../../core/audio/kit.mjs';
 import { isMain } from '../lib/is-main.mjs';
+import { mediaDuration, hasAudioStream } from '../lib/ffprobe.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RATE = 48000;
@@ -57,15 +58,9 @@ function run(cmd, args) {
 }
 
 function probeSeconds(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  const d = parseFloat(r.stdout);
-  if (!(d > 0)) throw new Error(`page-audio: cannot read the duration of ${file}`);
+  const d = mediaDuration(file);
+  if (d === null) throw new Error(`page-audio: cannot read the duration of ${file}`);
   return d;
-}
-
-function hasAudioStream(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  return r.stdout.trim().length > 0;
 }
 
 // atempo runs 0.5 to 100 per filter; 0.25 to 4 is two stages at most and stays clean.

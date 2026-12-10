@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeFileAtomic } from './atomic-write.mjs';
+import { readJson } from './read-json.mjs';
 
 const DEFAULT_INTERVAL_MS = 200;
 
@@ -22,9 +23,7 @@ export function writeLiveState(film, root, state) {
 
 /** Reads the current live render state for `film`, or null when absent or unreadable. */
 export function readLiveState(film, root = process.cwd()) {
-  try {
-    return JSON.parse(fs.readFileSync(liveStatePath(film, root), 'utf8'));
-  } catch { return null; }
+  return readJson(liveStatePath(film, root));
 }
 
 /** Creates a throttled live preview tracker for one render pass. */

@@ -2,6 +2,7 @@
 // Deterministic film statistics: world turns, static windows, motion events. Pure core, ffmpeg at the edge.
 import { spawnSync } from 'node:child_process';
 import { isMain } from '../lib/is-main.mjs';
+import { mediaDims } from '../lib/ffprobe.mjs';
 
 export const SAMPLE_FPS = 10;
 export const SAMPLE_W = 160;
@@ -203,10 +204,9 @@ export function format(s) {
 }
 
 export function probeSize(video) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', video], { encoding: 'utf8' });
-  const [w, h] = r.stdout.trim().split(',').map(Number);
-  if (!w || !h) throw new Error(`scene-stats: cannot read size of ${video}: ${r.stderr.trim()}`);
-  return { w, h };
+  const dims = mediaDims(video);
+  if (!dims) throw new Error(`scene-stats: cannot read size of ${video}`);
+  return { w: dims.width, h: dims.height };
 }
 
 export function readFeatures(video) {

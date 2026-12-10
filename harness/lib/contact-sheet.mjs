@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { sheetFps, TILE_W } from './sheet-tiles.mjs';
 import { settledMoments } from './key-frames.mjs';
 import { drawtextFont } from './scratch.mjs';
+import { mediaDuration } from './ffprobe.mjs';
 
 export const SHEET_COLS = 10;
 // The sheet labels keep the macOS system Arial they always had; anywhere else, drawtextFont (a Windows font, or fontconfig's choice).
@@ -15,9 +16,8 @@ const LABEL_FONT = MAC_FONT ? `fontfile=${MAC_FONT}:` : drawtextFont;
 
 /** The duration of a video in seconds; throws when ffprobe cannot read it. */
 export function durationOf(file) {
-  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  const d = parseFloat(r.stdout);
-  if (!(d > 0)) throw new Error(`cannot read the duration of ${file}`);
+  const d = mediaDuration(file);
+  if (d === null) throw new Error(`cannot read the duration of ${file}`);
   return d;
 }
 

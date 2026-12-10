@@ -2,11 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ffmpegOrDie, drawtext, drawtextFont } from '../../lib/scratch.mjs';
-import { bucketMean, computeEnergy, describeRatio, die, edgeMean, findHolds, HOLD_FLOOR, HOLD_MIN, longestHold, probeVideo, refSpanLine, ROOT, stackImages, tileInGrids, timeRange, writeJsonAtomic } from './core.mjs';
+import { bucketMean, computeEnergy, describeRatio, die, edgeMean, findHolds, HOLD_FLOOR, HOLD_MIN, longestHold, probeVideo, refSpanLine, ROOT, timeRange, writeJsonAtomic } from './core.mjs';
 import { renderGrids } from './ocr.mjs';
 import { runWordEventCompare } from './words.mjs';
 import { compareFrames } from '../compare-frames.mjs';
 import { approveProblem, fullDraftPath } from '../../lib/approval.mjs';
+import { hasAudioStream } from '../../lib/ffprobe.mjs';
 
 
 // ── --shot <from>-<to>: a dense strip of ONE window, plus its motion curve ──────────────────────────
@@ -76,16 +77,36 @@ export function buildCompareGrids(ref, draft, outDir, window, dims, { stepS = nu
   const span = window.to - window.from;
   const step = stepS ?? (span <= 2 ? 1 / Math.min(draft.fps || 30, 15) : 0.25);
   const times = timeRange(window.from, window.to, step);
-  const pairFiles = times.map((t, i) => {
-    const refCell = compareCell(ref, t, outDir, `ref_${i}`, tileW, tileH);
-    const draftCell = compareCell(draft, t, outDir, `draft_${i}`, tileW, tileH);
-    const pairOut = path.join(outDir, `.pair_${i}.png`);
-    stackImages([refCell, draftCell], pairOut, 'v', tileW, tileH * 2);
-    fs.rmSync(refCell, { force: true }); fs.rmSync(draftCell, { force: true });
-    return pairOut;
-  });
-  const gridPaths = tileInGrids(pairFiles, outDir, 'side', tileW, tileH * 2, CELLS_PER_GRID);
-  for (const f of pairFiles) fs.rmSync(f, { force: true });
+  const gridPaths = [];
+  for (let g = 0; g * CELLS_PER_GRID < times.length; g++) {
+    const chunk = times.slice(g * CELLS_PER_GRID, (g + 1) * CELLS_PER_GRID);
+    const cols = Math.min(3, chunk.length);
+    const rowsN = Math.ceil(chunk.length / cols);
+    const gridOut = path.join(outDir, `side-${String(g + 1).padStart(2, '0')}.png`);
+    const inputs = [];
+    const filters = [];
+    for (let i = 0; i < chunk.length; i++) {
+      const t = chunk[i];
+      const refAt = Math.max(0, Math.min(t, ref.dur - 0.03));
+      const draftAt = Math.max(0, Math.min(t, draft.dur - 0.03));
+      inputs.push('-ss', refAt.toFixed(3), '-i', ref.path, '-ss', draftAt.toFixed(3), '-i', draft.path);
+      const refLabel = drawtext(`${ref.label} ${t.toFixed(2)}s`);
+      const draftLabel = drawtext(`${draft.label} ${t.toFixed(2)}s`);
+      filters.push(
+        `[${2 * i}:v]trim=end_frame=1,setpts=PTS-STARTPTS,scale=${tileW}:${tileH},setsar=1,drawtext=${drawtextFont}text='${refLabel}':x=6:y=6:fontsize=14:fontcolor=white:box=1:boxcolor=black@0.65[r${i}]`,
+        `[${2 * i + 1}:v]trim=end_frame=1,setpts=PTS-STARTPTS,scale=${tileW}:${tileH},setsar=1,drawtext=${drawtextFont}text='${draftLabel}':x=6:y=6:fontsize=14:fontcolor=white:box=1:boxcolor=black@0.65[d${i}]`,
+        `[r${i}][d${i}]vstack=inputs=2[p${i}]`,
+      );
+    }
+    if (chunk.length === 1) {
+      filters.push('[p0]null[out]');
+    } else {
+      const pairs = chunk.map((_, i) => `[p${i}]`).join('');
+      filters.push(`${pairs}concat=n=${chunk.length}:v=1:a=0,tile=${cols}x${rowsN}:color=black[out]`);
+    }
+    ffmpegOrDie(['-v', 'error', '-y', ...inputs, '-filter_complex', filters.join(';'), '-map', '[out]', '-frames:v', '1', gridOut], gridOut, 'compare grid');
+    gridPaths.push(gridOut);
+  }
   return gridPaths;
 }
 
@@ -321,8 +342,6 @@ export async function referenceSpec(refPath, outDirRoot, fps) {
   const { refSpec } = await import('../ref-spec.mjs');
   return refSpec({ video: path.resolve(refPath), outDir: dir, fps, ocr });
 }
-
-const hasAudioStream = (video) => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', video], { encoding: 'utf8' }).stdout.trim() !== '';
 
 // The page's full draft (fullDraftPath: the default aspect and the current params) when approval.mjs finds it newer than the page and every file it names,
 // as long as the page, at the page's fps and aspect, and with sound when the page has audio tags. The critique renders it first, so a second render adds minutes and no information.

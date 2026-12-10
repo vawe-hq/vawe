@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { mediaDuration } from '../lib/ffprobe.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DEST = path.join(repoRoot, 'assets/music');
@@ -47,7 +48,8 @@ async function fetchTrack({ genre, rank = 0, id = null, name }) {
   fs.writeFileSync(mp3, buf);
 
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', mp3, '-ac', '1', '-ar', '44100', wav]);
-  const dur = +execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav]).toString().trim();
+  const dur = mediaDuration(wav);
+  if (dur === null) throw new Error(`cannot read duration of ${wav}`);
 
   const credits = fs.existsSync(CREDITS) ? JSON.parse(fs.readFileSync(CREDITS, 'utf8')) : {};
   credits[name] = { id: trackId, genre: genre || 'direct', source: `https://assets.mixkit.co/music/${trackId}/${trackId}.mp3`,

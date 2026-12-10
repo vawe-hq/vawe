@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ensurePageFonts } from '../lib/ensure-fonts.mjs';
 import { resolveDuration } from '../media/page-duration.mjs';
 import { pruneRuns, trackedPages, trackedFiles } from '../lib/e2e-runs.mjs';
+import { mediaDuration } from '../lib/ffprobe.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RUNS_DIR = path.join(repoRoot, 'quality', 'runs', 'e2e');
@@ -59,13 +60,6 @@ function run(cmd, args) {
   });
 }
 
-function probeDuration(mp4) {
-  try {
-    const s = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nk=1:nw=1', mp4], { encoding: 'utf8' });
-    return parseFloat(s.trim());
-  } catch { return NaN; }
-}
-
 async function renderCheck(page) {
   const name = page.replace(/[\\/]/g, '__').replace(/\.html$/, '');
   const mp4 = path.join(runDir, 'renders', `${name}.mp4`);
@@ -75,7 +69,7 @@ async function renderCheck(page) {
   else if (!fs.existsSync(mp4) || fs.statSync(mp4).size === 0) problems.push('no mp4 or an empty mp4');
   else {
     const want = await resolveDuration(path.join(repoRoot, page));
-    const got = probeDuration(mp4);
+    const got = mediaDuration(mp4, NaN);
     if (!(got > 0)) problems.push('mp4 has no readable duration');
     else if (Number.isFinite(want) && want > 0 && Math.abs(got - want) > DURATION_SLACK_S) problems.push(`duration ${got.toFixed(2)}s, page says ${want}s`);
   }

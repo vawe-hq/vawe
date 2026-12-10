@@ -21,7 +21,10 @@ const CODE_FILES = ['harness/media/ref-spec.mjs', 'harness/lib/move-fit.mjs', 'h
 function codeHash() {
   const files = [...CODE_DIRS.flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.mjs')).sort().map((f) => path.join(d, f))), ...CODE_FILES];
   const h = crypto.createHash('sha1');
-  for (const f of files) h.update(f).update(fs.readFileSync(path.join(ROOT, f)));
+  for (const f of files) {
+    const st = fs.statSync(path.join(ROOT, f));
+    h.update(`${f}:${st.size}:${st.mtimeMs};`);
+  }
   return h.digest('hex');
 }
 

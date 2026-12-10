@@ -5,9 +5,9 @@
 // wants, so the next judge starts from numbers, and a target the judges move back and forth over three
 // rounds prints a stop line. mergeLedger is pure; commitLedger reads, merges and writes the file under a lock, so judge runs that overlap keep each other's items.
 
-import fs from 'node:fs';
 import { withFileLock } from './file-lock.mjs';
 import { writeFileAtomic } from './atomic-write.mjs';
+import { readJson } from './read-json.mjs';
 
 export const MARKS = ['fixed', 'partly', 'still', 'stale'];
 const CLOSED = ['fixed', 'stale'];
@@ -99,10 +99,6 @@ export function mergeLedger(prev, raw, fixes, notes = []) {
   }
   counts.new = fresh.length;
   return { items: [...carried, ...fresh], fixes: shown, counts, reversals: fresh.filter((i) => i.reverses) };
-}
-
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
 }
 
 /**
