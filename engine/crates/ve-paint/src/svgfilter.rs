@@ -206,3 +206,56 @@ pub fn resolve(markup: &str, origin: (f32, f32)) -> Result<(SvgFilter, f32), Str
     let to_layer = [m[0], m[1], m[2], m[3], m[4] + origin.0 as f64, m[5] + origin.1 as f64];
     Ok((SvgFilter { filter, to_layer, key }, opacity))
 }
+
+/// An svg picture (`<img>` or a background) whose markup filters one element, as vello_svg draws no filters: the markup with the
+/// `filter` attribute taken off, to be drawn under the filter. `None` when nothing in the picture is filtered.
+pub fn picture(markup: &str) -> Result<Option<String>, String> {
+    if !markup.contains("filter") {
+        return Ok(None);
+    }
+    let tree = usvg::Tree::from_str(markup, &usvg::Options::default()).map_err(|e| format!("the svg picture does not parse: {e}"))?;
+    match count_filtered(tree.root()) {
+        0 => return Ok(None),
+        1 => {}
+        _ => return Err("an svg picture with more than one filtered element is not supported".into()),
+    }
+    let plain = strip_filter_attributes(markup);
+    let left = usvg::Tree::from_str(&plain, &usvg::Options::default()).map(|t| count_filtered(t.root())).unwrap_or(1);
+    if left > 0 {
+        return Err("a filter set by a style in an svg picture is not supported: use the filter attribute".into());
+    }
+    Ok(Some(plain))
+}
+
+fn count_filtered(g: &usvg::Group) -> usize {
+    usize::from(!g.filters().is_empty())
+        + g.children().iter().map(|n| if let usvg::Node::Group(inner) = n { count_filtered(inner) } else { 0 }).sum::<usize>()
+}
+
+fn strip_filter_attributes(markup: &str) -> String {
+    let mut out = String::with_capacity(markup.len());
+    let mut rest = markup;
+    while let Some((start, end, _)) = attr_span(rest, "filter") {
+        let name_at = rest[..start].rfind("filter").unwrap_or(start);
+        out.push_str(&rest[..name_at]);
+        rest = &rest[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const GRAIN: &str = "<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n'><feTurbulence baseFrequency='0.9'/></filter><rect width='256' height='256' filter='url(#n)'/></svg>";
+
+    #[test]
+    fn a_filtered_svg_picture_gives_its_markup_without_the_filter_or_a_reason() {
+        let plain = picture(GRAIN).unwrap().unwrap();
+        assert!(!plain.contains("url(#n)") && plain.contains("<filter id='n'>"), "{plain}");
+        assert_eq!(picture("<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4'><rect width='4' height='4'/></svg>").unwrap(), None);
+        assert!(picture(&GRAIN.replace("</svg>", "<circle r='4' filter='url(#n)'/></svg>")).unwrap_err().contains("more than one"));
+        assert!(picture(&GRAIN.replace("filter='url(#n)'", "style='filter:url(#n)'")).unwrap_err().contains("style"));
+    }
+}
