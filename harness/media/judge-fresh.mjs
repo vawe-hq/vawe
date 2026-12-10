@@ -38,6 +38,7 @@ import { probeSize } from './scene-stats.mjs';
 import { lastCaps } from './acceptance-run.mjs';
 import { RULES } from '../lib/draft-check.mjs';
 import { judgeLines, parseDecls, readDecls } from '../lib/design-decls.mjs';
+import { techniqueLines } from '../lib/technique.mjs';
 import { freshRubric, FRESH_AXES } from '../../quality/gates/rubric.mjs';
 import { hasAudioStream } from '../lib/ffprobe.mjs';
 import { readJson } from '../lib/read-json.mjs';
@@ -201,7 +202,9 @@ function designOf(brief) {
 
 function buildPrompt(ev, brief, ledger = '') {
   const decls = brief ? readDecls(brief) : parseDecls('');
-  const declared = judgeLines(decls);
+  const briefText = brief ? fs.readFileSync(brief, 'utf8') : '';
+  const page = brief && path.join(path.dirname(path.resolve(brief)), 'page.html');
+  const declared = [...judgeLines(decls), ...techniqueLines(briefText, page && fs.existsSync(page) ? fs.readFileSync(page, 'utf8') : null)];
   const optional = [
     brief && `The brief (Read it): ${path.resolve(brief)}`,
     designOf(brief) && `The film's DESIGN.md (the owner's decisions for this film; Read it and judge the film against it): ${designOf(brief)}`,

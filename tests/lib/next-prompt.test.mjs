@@ -6,7 +6,7 @@ import path from 'node:path';
 import { recommendedPrompt, formatPromptLine } from '../../harness/lib/next-prompt.mjs';
 import { nextStep, afterToolSay } from '../../harness/live/stage-say.mjs';
 
-const STAGES = ['brief', 'study', 'moves', 'design', 'skills', 'states', 'cut', 'ideas', 'board', 'plan', 'draft', 'motion', 'critique', 'approve', 'ship', 'judge', 'clip', 'test'];
+const STAGES = ['brief', 'study', 'moves', 'technique', 'design', 'skills', 'states', 'cut', 'ideas', 'board', 'plan', 'draft', 'motion', 'critique', 'approve', 'ship', 'judge', 'clip', 'test'];
 
 test('recommendedPrompt returns a label and plain prompt for every stage', () => {
   for (const stage of STAGES) {

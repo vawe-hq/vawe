@@ -14,6 +14,10 @@ const PROMPTS = {
     label: 'Study reference cuts',
     forUser: `Inspect the cuts on 2 reference films and log 3 motion moves and grammar patterns into ${n}'s brief.md.`,
   }),
+  technique: (n) => ({
+    label: 'Decide the rendering technique',
+    forUser: `Decide the rendering technique for ${n} yourself, without asking me: read taste/craft/technique.md, compare at least 2 candidates per look against what the look needs, pick one, and record why in the Technique table of brief.md.`,
+  }),
   design: (n) => ({
     label: 'Build design system and kit',
     forUser: `Write DESIGN.md and the reusable kit/ parts for ${n} based on our reference study.`,

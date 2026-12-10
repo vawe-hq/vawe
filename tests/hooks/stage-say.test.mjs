@@ -49,6 +49,12 @@ test('an empty Taken from table says so before any design file; four named frame
   assert.equal(takenFromCount(fs.readFileSync(brief, 'utf8')), 0);
   const rows = [1, 2, 3, 4].map((n) => `| ~/.vawe/refs/frames/a/s${n}.png | ground |`).join('\n');
   fs.writeFileSync(brief, `## Taken from\n\n| frame | take |\n|---|---|\n${rows}\n\n## Look\n`);
+  const technique = nextStep(page, root);
+  assert.equal(technique.stage, 'technique');
+  assert.match(technique.why, /^technique not decided: brief\.md has no "## Technique" section/);
+  assert.match(technique.prompt.forUser, /for f yourself, without asking me/);
+  const decided = '## Technique\n\n| look | needs | candidates | chosen | why | others miss |\n|---|---|---|---|---|---|\n| s1 | crisp type | CSS/SVG; Canvas 2D | CSS/SVG | crisp type: vector glyphs at any size | Canvas 2D: soft type at half size |\n\n';
+  fs.writeFileSync(brief, `## Taken from\n\n| frame | take |\n|---|---|\n${rows}\n\n${decided}## Look\n`);
   assert.match(nextStep(page, root).next, /DESIGN\.md/);
   const design = path.join(root, 'films', 'f', 'DESIGN.md');
   fs.writeFileSync(design, '# d');
@@ -104,7 +110,7 @@ test('three named moves are needed before the design files; a placeholder row do
   const three = '| push | abc | 2.4 |\n| whip | abc | 5 |\n| match cut | def | 8 |';
   assert.equal(movesTakenCount(brief(three)), 3);
   fs.writeFileSync(path.join(root, 'films', 'f', 'brief.md'), brief(three));
-  assert.match(nextStep(page, root).next, /DESIGN\.md/);
+  assert.equal(nextStep(page, root).stage, 'technique');
   assert.equal(movesTakenCount('## Taken from\n\nold\n'), null);
 });
 

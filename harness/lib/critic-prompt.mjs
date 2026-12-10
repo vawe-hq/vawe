@@ -52,8 +52,8 @@ export function writeCritique(outDir, film, text) {
   }
 }
 
-/** The whole prompt: the skill's critic prompt, then the inputs and how to answer. `inputs` is { page, mp4, ref, brief, previous, images } (a missing one is "none"). */
-export function criticPrompt(template, { page, mp4, ref, brief, previous, images }) {
+/** The whole prompt: the skill's critic prompt, then the inputs and how to answer. `inputs` is { page, mp4, ref, brief, previous, images, technique } (a missing one is "none"; `technique` is the brief's Technique lines, harness/lib/technique.mjs). */
+export function criticPrompt(template, { page, mp4, ref, brief, previous, images, technique = [] }) {
   const none = (v) => v || 'none';
   return `${template}
 
@@ -65,6 +65,6 @@ Inputs. Open them with the Read tool; you have no other tool.
 - Previous critique: ${none(previous)}${previous ? ' (check each finding was fixed, not moved)' : ''}
 - Views of this draft (Read every one at full size):
 ${images.length ? images.map((p) => `  ${p}`).join('\n') : '  none were written'}
-
+${technique.length ? `\n${technique.join('\n')}\n` : ''}
 Reply with the whole critique as Markdown, one finding per line with a second, a frame and a file with line. The last line is exactly the REJECT or PASS line.`;
 }

@@ -12,6 +12,7 @@ const IDEAS = '## Ideas\n\n| at | meaning | i1 | i2 | i3 | i4 | chosen | why |\n
 const BOARD_EMPTY = '## Board\n\n| beat | in s | hold s | cut out s (length) |\n|---|---|---|---|\n| [s1] | [0] | [1] | [0.6] |\n';
 const BOARD_FILLED = '## Board\n\n| beat | in s | hold s | cut out s (length) |\n|---|---|---|---|\n| s1 | 0 | 1.6 | 0.6 |\n| s2 | 1.6 | 1.6 | 0.6 |\n\n| cut | move |\n|---|---|\n| s1 to s2 | whip left |\n\n| at s | voice | gain dB | for |\n|---|---|---|---|\n| 0.2 | tick | -20 | s1 |\n';
 const NO_ENV = {};
+const TECHNIQUE = '## Technique\n\n| world or look | the look needs | candidates | chosen | why | what the others miss |\n|---|---|---|---|---|---|\n| s1 | additive light, grain | Canvas 2D; GPU shaders with HDR post | GPU shaders with HDR post | additive light: summed in float, tonemapped; grain: hash of pixel and frame | Canvas 2D: clips at 1, glows never burn white |\n\n';
 
 function film({ brief = null, html = '<p>x</p>' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-guard-'));
@@ -86,7 +87,7 @@ test('write_page refuses when Taken from or DESIGN.md is incomplete, and allows 
   assert.equal(noRefs.allow, false);
   assert.match(noRefs.reason, /reference study incomplete/);
 
-  const fourRefs = '## Taken from\n\n| frame | take |\n|---|---|\n| a.png | x |\n| b.png | x |\n| c.png | x |\n| d.png | x |\n\n## Look\n';
+  const fourRefs = `## Taken from\n\n| frame | take |\n|---|---|\n| a.png | x |\n| b.png | x |\n| c.png | x |\n| d.png | x |\n\n${TECHNIQUE}## Look\n`;
   fs.writeFileSync(path.join(f.dir, 'brief.md'), fourRefs);
   const noDesign = gate(f, 'vawe_write_page');
   assert.equal(noDesign.allow, false);
@@ -102,6 +103,43 @@ test('write_page refuses when Taken from or DESIGN.md is incomplete, and allows 
 
   fs.writeFileSync(path.join(f.dir, 'brief.md'), `${fourRefs}\n## Design system\n\nWaived: bespoke canvas\n`);
   assert.equal(gate(f, 'vawe_write_page').allow, true);
+});
+
+test('write_page refuses until the Technique is decided, names the technique step, and allows once filled or waived', () => {
+  const refs = '## Taken from\n\n| frame | take |\n|---|---|\n| a.png | x |\n| b.png | x |\n| c.png | x |\n| d.png | x |\n\n';
+  const f = film({ brief: `${refs}## Look\n` });
+  fs.writeFileSync(path.join(f.dir, 'DESIGN.md'), '# design\n');
+  const missing = gate(f, 'vawe_write_page');
+  assert.equal(missing.allow, false);
+  assert.equal(missing.reason, 'technique not decided: brief.md has no "## Technique" section. Fill "## Technique" in brief.md (guide: taste/craft/technique.md), or add "Waived: <reason>" under ## Technique');
+  assert.equal(missing.stage, 'technique');
+  assert.match(missing.next, /^Read taste\/craft\/technique\.md, then fill "Technique" in films\/f\/brief\.md/);
+
+  const one = TECHNIQUE.replace('Canvas 2D; GPU shaders with HDR post', 'GPU shaders with HDR post');
+  fs.writeFileSync(path.join(f.dir, 'brief.md'), `${refs}${one}## Look\n`);
+  assert.match(gate(f, 'vawe_edit_page').reason, /names 1 candidate technique/);
+
+  const noReason = TECHNIQUE.replace('; grain: hash of pixel and frame', '');
+  fs.writeFileSync(path.join(f.dir, 'brief.md'), `${refs}${noReason}## Look\n`);
+  assert.match(gate(f, 'vawe_write_page').reason, /no reason for the need "grain"/);
+
+  fs.writeFileSync(path.join(f.dir, 'brief.md'), `${refs}${TECHNIQUE}## Look\n`);
+  assert.equal(gate(f, 'vawe_write_page').allow, true);
+
+  fs.writeFileSync(path.join(f.dir, 'brief.md'), `${refs}## Technique\n\nWaived: one flat CSS card, no light\n\n## Look\n`);
+  assert.equal(gate(f, 'vawe_write_page').allow, true);
+  assert.equal(stageGate(f.dir, 'vawe_write_page', { root: f.root, env: { VAWE_UNATTENDED: '1' } }).allow, true);
+});
+
+test('a film with a draft is past the technique stage: its page edits are not refused for it', () => {
+  const refs = '## Taken from\n\n| frame | take |\n|---|---|\n| a.png | x |\n| b.png | x |\n| c.png | x |\n| d.png | x |\n\n## Look\n';
+  const f = film({ brief: refs });
+  fs.writeFileSync(path.join(f.dir, 'DESIGN.md'), '# design\n');
+  assert.equal(gate(f, 'vawe_edit_page').allow, false);
+  const draft = path.join(f.root, 'out', 'f-draft.mp4');
+  fs.writeFileSync(draft, '');
+  fs.utimesSync(draft, new Date(Date.now() - 1000), new Date(Date.now() - 1000));
+  assert.equal(gate(f, 'vawe_edit_page').allow, true);
 });
 
 test('the plan awaiting the person OK does not stop a draft', () => {

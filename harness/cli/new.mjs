@@ -2,7 +2,7 @@
 // (three key frames side by side) and films/<name>/brief.md. brief.md takes the template's question
 // bank with every default filled in and marked unanswered, then the measured-brief sections in the order of
 // prompts/ANATOMY.md (harness/lib/measured-brief.mjs), a Taken from table (the references' frames, filled before
-// any design file), the Design system and States budget sections, a Directions section (three slots from three families,
+// any design file), a Technique table (how each look is rendered, decided before the design), the Design system and States budget sections, a Directions section (three slots from three families,
 // a picked line) after Task, and the template's own tagged sections: a section named like a skeleton section
 // puts its text above that one's fields (so a table ends its section), the others follow as headings.
 import fs from 'node:fs';
@@ -349,6 +349,14 @@ Then study how the references MOVE, since stills do not show it: run \`bin/vawe 
 |---|---|---|
 | [move name] | [ref id] | [s] |`;
 
+const techniqueText = () => `## Technique
+
+Phase 2, last part: after the Taken from study, before DESIGN.md and the states. Decide how each look is rendered before you build it: this is your own check, not a question for the person, and it needs no OK. Read taste/craft/technique.md: it maps each property a look needs to the techniques that can make it, and their limits. One row per world or look. Name what the look needs (additive light, tonemapped white cores, bloom, grain, lit 3D, crisp vector type, footage, UI), 2 or more candidates from the menu (CSS/SVG, Canvas 2D, GPU shaders with an HDR post chain, three.js 3D, video or image layers, a mix), separated by ";". The why cell gives one "need: reason" per need. \`bin/vawe\` refuses the page until this is filled or "Waived: <reason>" sits under this heading.
+
+| world or look | the look needs | candidates (2 or more) | chosen | why it fits each need | what the others miss |
+|---|---|---|---|---|---|
+| [s1] | [additive light, grain] | [Canvas 2D; GPU shaders with HDR post] | [GPU shaders with HDR post] | [additive light: ...; grain: ...] | [Canvas 2D: no tonemap, so overlapping glows never burn white] |`;
+
 const FONT_LOCK = path.join(import.meta.dirname, '../media/fonts.lock.json');
 
 /** The free faces and the palette seed for a film: the same seed each time for a name. */
@@ -468,7 +476,7 @@ Phase 7, after the first draft. Done when \`bin/vawe dev\` shows overshoot-share
 |---|---|---|---|---|---|---|---|---|---|---|
 | [s1 to s2] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [ok] | [the strip showed] | [the change, or the reason it stays] |`;
 
-const SKELETON = [['task', 'Task'], ['constraints'], ['card'], ['words'], ['taken'], ['cut'], ['directions'], ['signature'], ['look', 'Look'], ['system'], ['states'], ['ideas'], ['board'], ['motion'], ['swap', 'Keep and swap'], ['spec', 'Spec'], ['acceptance', 'Acceptance'], ['gates', 'Gates'], ['pitfalls', 'Pitfalls'], ['deliver', 'Deliver']];
+const SKELETON = [['task', 'Task'], ['constraints'], ['card'], ['words'], ['taken'], ['cut'], ['directions'], ['signature'], ['look', 'Look'], ['technique'], ['system'], ['states'], ['ideas'], ['board'], ['motion'], ['swap', 'Keep and swap'], ['spec', 'Spec'], ['acceptance', 'Acceptance'], ['gates', 'Gates'], ['pitfalls', 'Pitfalls'], ['deliver', 'Deliver']];
 
 const heading = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
 
@@ -478,7 +486,7 @@ function briefText(name, templateRel, questions, sections, answers, measured, re
     ? lines.join('\n')
     : '- the template has no question bank: write the promise, the moments and the platform';
   const own = Object.fromEntries(sections.map((s) => [s.name, s.body.replaceAll('<name>', name)]));
-  const fixed = { taken: takenFromText(), constraints: constraintsText(answers.request, said), card: pitchCardText(card), words: wordsText(said), ...(edit && { cut: cutListText(name, edit) }), directions: directionsText(name), signature: signatureSection(undefined, variety), system: systemText(name, designStarter(name)), states: statesText(), ideas: ideasText(), board: boardText(card), motion: motionText() };
+  const fixed = { taken: takenFromText(), ...(!edit && { technique: techniqueText() }), constraints: constraintsText(answers.request, said), card: pitchCardText(card), words: wordsText(said), ...(edit && { cut: cutListText(name, edit) }), directions: directionsText(name), signature: signatureSection(undefined, variety), system: systemText(name, designStarter(name)), states: statesText(), ideas: ideasText(), board: boardText(card), motion: motionText() };
   const skeleton = SKELETON.filter(([key]) => fixed[key] || measured.sections[key]).map(([key, title]) => (
     fixed[key] ?? `## ${title}\n\n${own[key] ? `${own[key]}\n\n` : ''}${measured.sections[key]}`));
   const rest = sections.filter((s) => !SKELETON.some(([key]) => key === s.name))

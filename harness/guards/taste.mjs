@@ -6,7 +6,7 @@ import { TASTE_STEPS } from '../lib/taste-steps.mjs';
 const HOOK_STEPS = { states: 'frames', board: 'storyboard', motion: 'motion' };
 
 const STAGE_STEPS = {
-  brief: 'explore', study: 'explore', moves: 'explore', design: 'explore',
+  brief: 'explore', study: 'explore', moves: 'explore', technique: 'explore', design: 'explore',
   skills: 'frames', states: 'frames', cut: 'storyboard',
   ideas: 'storyboard', board: 'storyboard', plan: 'storyboard',
   draft: 'motion', clip: 'motion', motion: 'motion', critique: 'check', judge: 'check', approve: 'check', ship: 'check',

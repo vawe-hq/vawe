@@ -4,6 +4,7 @@ import { motionFilled } from '../lib/board.mjs';
 import { emptyPlanParts, isEditFilm, adviceFor } from '../lib/plan-parts.mjs';
 import { NOTE_LINES } from '../lib/draft-check.mjs';
 import { takenFromCount, missingRungs } from './stage-say.mjs';
+import { techniqueProblem, TECHNIQUE_GUIDE } from '../lib/technique.mjs';
 import { vawe, shellNext } from '../lib/next-step.mjs';
 
 const frameText = (rel, ...flags) => shellNext(vawe('frame', rel, ...flags));
@@ -52,6 +53,12 @@ function emptySections(brief, early) {
   return [...emptyPlanParts(brief), ...(!early && motionFilled(brief) === false ? [{ title: 'Motion pass', skill: 'motion' }] : [])];
 }
 
+/** The open technique decision before the first draft, as an item; [] when decided, waived or not asked for. */
+function techniqueItems(brief, early, taken) {
+  const problem = early && taken !== null ? techniqueProblem(brief) : null;
+  return problem ? [{ what: `technique not decided: ${problem}`, fix: TECHNIQUE_GUIDE }] : [];
+}
+
 /** What is empty or stale for a page, most costly first: [{ what, fix }]. `early` is true until a draft exists. */
 export function openItems({ rel, brief, design, early, frames, storyboardRan, looked = null }) {
   if (brief === null) return [{ what: 'brief.md is missing' }];
@@ -62,6 +69,7 @@ export function openItems({ rel, brief, design, early, frames, storyboardRan, lo
   if (early && designed && !storyboardRan) items.push({ what: 'no storyboard run', fix: frameText(rel, '--board') });
   const taken = designed ? takenFromCount(brief) : null;
   if (early && taken !== null && taken < 4) items.push({ what: `the reference study names ${taken} of 4 frames` });
+  items.push(...techniqueItems(brief, early, taken));
   const rungs = early && taken !== null ? missingRungs(design ?? '') : [];
   if (rungs.length) items.push({ what: `DESIGN.md has no line for ${rungs.join(', ')}` });
   if (early && designed && frames !== 'ok') items.push({ what: frames === 'stale' ? 'the frames are older than the page' : 'no frames run', fix: frameText(rel, '--world', 'all') });

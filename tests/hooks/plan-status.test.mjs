@@ -12,7 +12,8 @@ const IDEAS = '## Ideas\n\n| at | meaning | i1 | i2 | i3 | i4 | chosen | why |\n
 const IDEAS_EMPTY = '## Ideas\n\n| at | meaning | i1 | i2 | i3 | i4 | chosen | why |\n|---|---|---|---|---|---|---|---|\n| [s1] | [m] | [a] | [b] | [c] | [d] | [n] | [because] |\n\n';
 const BOARD = '## Board\n\n| beat | in s |\n|---|---|\n| s1 | 0 |\n\n';
 const BOARD_EMPTY = '## Board\n\n| beat | in s |\n|---|---|\n| [s1] | [0] |\n\n';
-const TAKEN = `## Taken from\n\n| frame | gives |\n|---|---|\n${[1, 2, 3, 4].map((i) => `| refs/a/${i}.png | x |`).join('\n')}\n\n`;
+const TECHNIQUE = '## Technique\n\n| look | needs | candidates | chosen | why | others miss |\n|---|---|---|---|---|---|\n| s1 | crisp type | CSS/SVG; Canvas 2D | CSS/SVG | crisp type: vector glyphs | Canvas 2D: soft type |\n\n';
+const TAKEN = `## Taken from\n\n| frame | gives |\n|---|---|\n${[1, 2, 3, 4].map((i) => `| refs/a/${i}.png | x |`).join('\n')}\n\n${TECHNIQUE}`;
 const TAKEN_EMPTY = '## Taken from\n\n| frame | gives |\n|---|---|\n| [path.png] | [x] |\n\n';
 const RUNGS = ['builder', 'type', 'colour', 'depth', 'frame'].map((r) => `Skill ${r}: some-skill: decided it`).join('\n');
 
@@ -80,7 +81,7 @@ test('the block is capped: many open items and findings stay inside 8 lines and 
     findings: Array.from({ length: 30 }, (_, i) => `finding ${i}`), digest: DIGEST, next: 'bin/vawe frame films/f/page.html --world all',
   });
   assert.ok(lines.length <= STATUS_MAX_LINES);
-  assert.match(lines.join('\n'), /- \+3 more: /);
+  assert.match(lines.join('\n'), /- \+4 more: .*technique not decided/);
   assert.match(lines.join('\n'), /\(\+29 more: bin\/vawe frame films\/f\/page\.html --board\)/);
   assert.match(lines.at(-1), /^next: /);
 });
@@ -137,4 +138,12 @@ test('a draft with unread strips adds one "read M of N strips" item; with no rea
   const nohook = planStatusLines({ ...base, looked: { ...looked, hook: false } });
   assert.ok(nohook.some((l) => l.includes('log-read hook is not registered')), nohook.join('\n'));
   assert.deepEqual(planStatusLines({ ...base, looked: { ...looked, unread: [] } }), []);
+});
+
+test('before a draft, dev warns that the technique is not decided and names the guide', () => {
+  const brief = '## Taken from\n\n| frame | take |\n|---|---|\n| a.png | x |\n| b.png | x |\n| c.png | x |\n| d.png | x |\n\n## Look\n';
+  const lines = planStatusLines({ name: 'f', rel: 'films/f/page.html', brief, design: null, early: true, frames: 'ok', storyboardRan: true, next: 'n' });
+  assert.ok(lines.some((l) => l.includes('technique not decided: brief.md has no "## Technique" section: taste/craft/technique.md')), lines.join('\n'));
+  const late = planStatusLines({ name: 'f', rel: 'films/f/page.html', brief, design: null, early: false, frames: 'ok', storyboardRan: true, next: 'n' });
+  assert.ok(!late.some((l) => l.includes('technique')));
 });

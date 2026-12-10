@@ -14,6 +14,7 @@ export const LOOP_STAGES = [
   { name: 'brief' },
   { name: 'study', trace: 'study' },
   { name: 'moves' },
+  { name: 'technique' },
   { name: 'design', trace: 'design' },
   { name: 'skills' },
   { name: 'page', trace: 'page' },

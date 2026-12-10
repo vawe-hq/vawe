@@ -15,6 +15,7 @@ import { fullDraftPath } from '../lib/approval.mjs';
 import { writeDraftSheet, draftSheetPath } from './draft-sheet.mjs';
 import { scratch, scratchBase } from '../lib/scratch.mjs';
 import { noteVerb } from '../lib/verb-log.mjs';
+import { techniqueLines } from '../lib/technique.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const die = (m, code = 1) => { console.error(`vawe critique --fresh: ${m}`); process.exit(code); };
@@ -39,6 +40,7 @@ const inputs = {
   previous: files.previous,
   images: freshImages(scratch('see', film), Number(arg('--since') || 0)),
 };
+inputs.technique = inputs.brief ? techniqueLines(fs.readFileSync(inputs.brief, 'utf8'), fs.readFileSync(inputs.page, 'utf8')) : [];
 const draftMp4 = inputs.mp4;
 const stripDir = path.resolve('out', 'strip', film, 'cuts');
 if (draftMp4 && !pngsSince(stripDir, draftMp4).length) {

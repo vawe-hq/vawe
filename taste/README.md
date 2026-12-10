@@ -147,5 +147,6 @@ One rule per file in `taste/rules/<id>.md`. Ids never change. Everything else he
 - [sound.md](craft/sound.md)
 - [story.md](craft/story.md)
 - [surfaces.md](craft/surfaces.md)
+- [technique.md](craft/technique.md)
 - [transitions.md](craft/transitions.md)
 - [typography.md](craft/typography.md)

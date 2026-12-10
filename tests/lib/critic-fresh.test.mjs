@@ -30,6 +30,13 @@ test('the prompt names every input, and "none" for a missing one', () => {
   assert.match(p, /\n {2}\/s\/a\.png/);
 });
 
+test('the prompt carries the brief Technique lines when given, and none without', () => {
+  const inputs = { page: '/f/page.html', mp4: null, ref: null, brief: '/f/brief.md', previous: null, images: ['/s/a.png'] };
+  const p = criticPrompt('T', { ...inputs, technique: ['Technique decided in the brief.', '- s1: picked GPU shaders for grain'] });
+  assert.match(p, /\n\nTechnique decided in the brief\.\n- s1: picked GPU shaders for grain\n/);
+  assert.doesNotMatch(criticPrompt('T', inputs), /Technique/);
+});
+
 test('the verdict is the last line, REJECT or PASS', () => {
   assert.equal(verdictLine('1. x\n\nREJECT: 1 findings, the top five first.\n'), 'REJECT: 1 findings, the top five first.');
   assert.equal(verdictLine('`PASS: none`'), 'PASS: none');

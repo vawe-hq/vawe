@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { techniqueProblem } from '../../harness/lib/technique.mjs';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
@@ -237,6 +238,8 @@ test('the brief carries a Taken from table, the design system step and the state
   const found = headings(text);
   assert.ok(found.indexOf('Taken from') > found.indexOf('Task') && found.indexOf('Taken from') < found.indexOf('Directions'));
   assert.ok(found.indexOf('Design system and kit') > found.indexOf('Look') && found.indexOf('States') > found.indexOf('Design system and kit'));
+  assert.ok(found.indexOf('Technique') > found.indexOf('Look') && found.indexOf('Technique') < found.indexOf('Design system and kit'));
+  assert.match(techniqueProblem(text), /no filled row/);
   assert.match(text, /name 4 to 6 frames/);
   assert.match(text, /one line and one hero/);
   assert.match(text, /soft-skill[\s\S]*better-typography[\s\S]*colorize[\s\S]*beautiful-shadows[\s\S]*5\. frame/);

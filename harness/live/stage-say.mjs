@@ -22,6 +22,7 @@ import { nextSeen, resetShown, sinceReset, NEXT_UNCHANGED } from '../lib/next-on
 import { recommendedPrompt, formatPromptLine } from '../lib/next-prompt.mjs';
 import { sectionWaived } from '../lib/waivers.mjs';
 import { stepOf } from '../guards/taste.mjs';
+import { techniqueProblem, TECHNIQUE_GUIDE } from '../lib/technique.mjs';
 import { isMain } from '../lib/is-main.mjs';
 
 export { boardFilled };
@@ -95,6 +96,7 @@ const UI_SKILLS_LIST = cmd('list', [], { bin: 'command npx -y ui-skills' });
 export const STEP = {
   study: (name) => say`${vawe('refs', 'list')}, ${vawe('refs', 'frames', '<id>')}, Read the frames at full size, then fill "Taken from" in ${doc(name, 'brief.md', 'edit')}: ${TAKEN_FROM_MIN} to 6 frames, exact path and what you take; ask: what does this ref do that a simple film does not?`,
   moves: () => say`${vawe('frame', '<ref-id>', '--cuts')} on 2 reference films, Read every strip, then name ${MOVES_MIN} moves in "Taken from" (ref id, cut second) and which of the ten patterns in taste/craft/film-structure.md (The motion grammar) each ref uses; ask: what does the cut do to the eye?`,
+  technique: (name) => say`Read ${TECHNIQUE_GUIDE}, then fill "Technique" in ${doc(name, 'brief.md', 'edit')}: one row per world or look: what the look needs, 2 or more candidate techniques, the pick, one "need: reason" per need, what the others miss; ask: which need of the reference frames would the first technique you thought of fail to make?`,
   design: (name) => say`write ${doc(name, 'DESIGN.md', 'write')} and ${doc(name, 'kit/', 'write')} (example: films/examples/colour-sting/kit/; type: taste/craft/typography.md, colour: taste/craft/color.md); ask: which type scale and colour roles still read at this screen size?`,
   skills: (name, rungs) => say`add to ${doc(name, 'DESIGN.md', 'edit')} one line per rung (${rungs.join(', ')}): "Skill <rung>: <slug>: what it decided", or "Skipped <rung>: <reason>"; list the skills with ${UI_SKILLS_LIST}`,
   states: (name, rel) => say`build one static state per world in ${buildPage(rel)} from the kit, no motion yet (layout: taste/craft/layout.md), then ${vawe('frame', rel, '--world', 'all')}; ask: where is the eye in each frame, and what does it see first?`,
@@ -156,6 +158,8 @@ function earlyStep({ name, rel, page, dir, t, brief, taken, moves, edit }) {
   if (!studyWaived && moves !== null && moves < MOVES_MIN) {
     return at(name, 'moves', STEP.moves(), `${moves} moves named; motion is studied before the board`);
   }
+  const technique = taken !== null ? techniqueProblem(brief) : null;
+  if (technique) return at(name, 'technique', STEP.technique(name), `technique not decided: ${technique}; the rendering technique is chosen after the study, before DESIGN.md and the states`);
   if (taken !== null && !studyWaived && !sectionWaived(brief, 'Design system')) {
     const step = designStep({ name, rel, dir, t });
     if (step) return step;

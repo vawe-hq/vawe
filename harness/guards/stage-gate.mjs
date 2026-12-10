@@ -11,6 +11,7 @@ import { isEditFilm } from '../lib/plan-parts.mjs';
 import { loopState } from '../lib/loop-state.mjs';
 import { shipProblem } from '../lib/approval.mjs';
 import { critiqueProblem } from '../lib/critique-gate.mjs';
+import { techniqueProblem } from '../lib/technique.mjs';
 
 const FROM_CRITIQUE = new Set(['critique', 'approve', 'ship', 'judge']);
 const ALWAYS = new Set(['vawe_status', 'vawe_read_rules', 'vawe_doctor', 'vawe_studio', 'vawe_write_doc', 'vawe_edit_doc', 'vawe_wait', 'vawe_refs', 'vawe_ui_skills']);
@@ -40,13 +41,17 @@ const verdict = (ok, reason, next, stage = null) => (ok ? allow(next) : refuse(r
 
 const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
 
-function checkPagePrereqs({ dir, name, brief, env, step }) {
+function checkPagePrereqs({ dir, name, page, hasPage, root, brief, env, step }) {
   if (env.VAWE_UNATTENDED === '1' || !brief || isEditFilm(brief)) return allow(step);
   const taken = takenFromCount(brief);
   if (taken === null) return allow(step);
   const studyWaived = sectionWaived(brief, 'Taken from');
   if (!studyWaived && taken < TAKEN_FROM_MIN) {
     return refuse(`reference study incomplete: Taken from has ${taken} of ${TAKEN_FROM_MIN} named frames (or add "Waived: <reason>" under ## Taken from)`, STEP.study(name), 'study');
+  }
+  const technique = hasPage && loopState(page, root).draft ? null : techniqueProblem(brief);
+  if (technique) {
+    return refuse(`technique not decided: ${technique}. Fill "## Technique" in brief.md (guide: taste/craft/technique.md), or add "Waived: <reason>" under ## Technique`, STEP.technique(name), 'technique');
   }
   const designExists = fs.existsSync(path.join(dir, 'DESIGN.md'));
   if (!designExists && !studyWaived && !sectionWaived(brief, 'Design system')) {

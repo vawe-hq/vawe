@@ -13,6 +13,10 @@ A film is one HTML page; the renderer seeks it, screenshots every frame and mixe
 The contract is in `AGENTS.md`, its details under "Contract details" below. Start with `bin/vawe new <name>`;
 this skill holds the code a first draft gets wrong. Taste pitfalls: `taste/build/DIGEST.md`. The order of the stages and the doc for each is the loop table in `AGENTS.md`; each verb's `next:` line names the next one.
 
+## Technique (end of stage 2)
+
+Before DESIGN.md, decide how each look is rendered: fill `## Technique` in the brief from `taste/craft/technique.md` (what the look needs, 2 or more candidates, the pick, one `need: reason` per need). `bin/vawe` refuses the page until it is filled or waived, and the judge checks the film against the pick.
+
 ## Design system and kit (stage 3)
 
 Write `films/<name>/DESIGN.md` and `films/<name>/kit/`: ground layers, and each moving part (word, mark, bar, card, icon,

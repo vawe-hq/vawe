@@ -9,7 +9,7 @@ import { pidAlive } from '../harness/lib/pid-alive.mjs';
 import { readJson } from '../harness/lib/read-json.mjs';
 
 export const LIFECYCLE_STAGES = [
-  'brief', 'study', 'moves', 'design', 'skills', 'states', 'ideas', 'board', 'plan', 'draft', 'motion', 'critique', 'approve', 'ship', 'judge',
+  'brief', 'study', 'moves', 'technique', 'design', 'skills', 'states', 'ideas', 'board', 'plan', 'draft', 'motion', 'critique', 'approve', 'ship', 'judge',
 ];
 
 const FINDING_RE = /^\s*(?:\d+\.|[-*])\s*\[(\d+(?:\.\d+)?)\s*s(?:[^\]]*frame\s+(\d+))?[^\]]*\]\s*(.+)$/i;
