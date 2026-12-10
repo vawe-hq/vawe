@@ -72,7 +72,14 @@ impl Env {
             self.font_bytes.insert(blob.id(), face.data.clone());
             self.families.insert(face.family.to_ascii_lowercase());
             let weight = (face.weight_min == face.weight_max).then(|| parley::fontique::FontWeight::new(face.weight_min as f32));
-            let info = parley::fontique::FontInfoOverride { family_name: Some(face.family.as_str()), weight, style: face.italic.then_some(parley::fontique::FontStyle::Italic), ..Default::default() };
+            let range = (parley::fontique::FontWeight::new(face.weight_min as f32), parley::fontique::FontWeight::new(face.weight_max as f32));
+            let info = parley::fontique::FontInfoOverride {
+                family_name: Some(face.family.as_str()),
+                weight,
+                style: face.italic.then_some(parley::fontique::FontStyle::Italic),
+                weight_range: Some(range),
+                ..Default::default()
+            };
             self.font_cx.collection.register_fonts(blob, Some(info));
         }
         self.registered = fonts.faces().len();

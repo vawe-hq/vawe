@@ -309,6 +309,27 @@ fn generic_text_is_the_same_bytes_on_every_machine() {
     assert_eq!(**bytes, pinned);
 }
 
+fn anybody_run(face_weight: &str, weight: u16) -> crate::GlyphRun {
+    let base = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/pages/text"));
+    let html = format!("<style>@font-face{{font-family:A;src:url(Anybody.woff2);font-weight:{face_weight}}}p{{font:{weight} 40px A}}</style><p id=a>Wave</p>");
+    let (doc, tree) = lay_with(&html, base, VIEWPORT);
+    runs_of(&doc, &tree, "a").remove(0)
+}
+
+#[test]
+fn a_variable_face_takes_the_weight_clamped_to_its_range_and_is_emboldened_below_600_as_in_blink() {
+    let regular = anybody_run("400", 400);
+    let asked_bold = anybody_run("400", 700);
+    assert_eq!(asked_bold.normalized_coords, regular.normalized_coords);
+    assert!(asked_bold.embolden > 0.0 && regular.embolden == 0.0);
+    let ranged = anybody_run("100 900", 700);
+    assert_ne!(ranged.normalized_coords, regular.normalized_coords);
+    assert_eq!(ranged.embolden, 0.0);
+    let (light, light_asked_600) = (anybody_run("100 500", 500), anybody_run("100 500", 600));
+    assert_eq!(light_asked_600.normalized_coords, light.normalized_coords);
+    assert!(light_asked_600.embolden > 0.0);
+}
+
 #[test]
 fn an_unknown_family_alone_is_fatal_and_a_system_family_only_warns() {
     let p = font_problems("<p style='font-family:\"No Such Face 9\"'>Hello</p>");
