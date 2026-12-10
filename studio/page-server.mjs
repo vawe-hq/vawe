@@ -303,10 +303,67 @@ function streamFile(res, filePath, opts) {
   stream.pipe(res);
 }
 
+let previewJob = null;
+
+function previewPathFor(film) {
+  return safeOutFile(`out/${film}-preview.mp4`) || safeOutFile(`out/${film}-draft.mp4`);
+}
+
+function previewIsFresh(realFile) {
+  if (!realFile) return false;
+  try {
+    return fs.statSync(realFile).mtimeMs >= fs.statSync(pageFile).mtimeMs - 500;
+  } catch { return false; }
+}
+
+function previewStatus() {
+  syncWatchedPage();
+  const film = filmKeyOf(pageFile);
+  const realFile = previewPathFor(film);
+  const fresh = previewIsFresh(realFile);
+  const rendering = Boolean(previewJob && previewJob.film === film && previewJob.code === null);
+  const mtime = realFile ? Math.round(fs.statSync(realFile).mtimeMs) : 0;
+  return {
+    film,
+    ready: Boolean(realFile && (fresh || !rendering)),
+    fresh,
+    rendering,
+    rev: mtime,
+    error: previewJob?.film === film ? previewJob.error : null,
+  };
+}
+
+function startPreviewRender(aspect) {
+  syncWatchedPage();
+  const film = filmKeyOf(pageFile);
+  const existing = previewPathFor(film);
+  if (previewIsFresh(existing)) return previewStatus();
+  if (previewJob && previewJob.film === film && previewJob.code === null) return previewStatus();
+  try { previewJob?.child?.kill?.('SIGTERM'); } catch { /* already gone */ }
+  const outRel = `out/${film}-preview.mp4`;
+  const args = [path.join(REPO_ROOT, 'bin/vawe'), 'dev', relOf(pageFile), '--engine', 'auto', '--no-judge', '--small', '--out', outRel];
+  if (aspect && /^\d+:\d+$/.test(aspect)) args.push('--aspect', aspect);
+  const child = spawn(process.execPath, args, {
+    cwd: WORK_ROOT,
+    env: { ...process.env, VAWE_WORK: WORK_ROOT, VAWE_ENGINE: REPO_ROOT },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const entry = { film, child, code: null, error: null, out: '' };
+  previewJob = entry;
+  const keep = (chunk) => { entry.out = (entry.out + chunk.toString()).slice(-2000); };
+  child.stdout.on('data', keep);
+  child.stderr.on('data', keep);
+  child.on('exit', (code) => {
+    entry.code = code ?? 1;
+    if (entry.code !== 0) entry.error = entry.out.trim().split('\n').slice(-2).join(' ') || `exit ${entry.code}`;
+  });
+  return previewStatus();
+}
+
 function servePreviewMp4(req, res) {
   syncWatchedPage();
-  const realFile = safeOutFile(`out/${filmKeyOf(pageFile)}-draft.mp4`);
-  if (!realFile) return send(res, 404, 'text/plain', 'draft mp4 not found');
+  const realFile = previewPathFor(filmKeyOf(pageFile));
+  if (!realFile) return send(res, 404, 'text/plain', 'preview mp4 not found');
   const total = fs.statSync(realFile).size;
   const base = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
   if (req.method === 'HEAD') {
@@ -628,6 +685,11 @@ function handleApi(req, res, url, q) {
   if (url === '/api/monitor') { syncWatchedPage(); sendJson(res, 200, buildMonitorState({ pageFile, root: WORK_ROOT })); return true; }
   if (url === '/api/live-frame') { serveLiveFrame(res); return true; }
   if (url === '/api/preview-mp4') { servePreviewMp4(req, res); return true; }
+  if (url === '/api/preview-status') { sendJson(res, 200, previewStatus()); return true; }
+  if (url === '/api/preview-render' && req.method === 'POST') {
+    readBody(req, (body) => sendJson(res, 200, { ok: true, ...startPreviewRender(body?.aspect) }));
+    return true;
+  }
   if (url === '/api/download') { serveDownload(res, q.get('file')); return true; }
   if (url === '/api/events') { handleSse(req, res); return true; }
   if (url === '/api/page') { pageModel().then((m) => sendJson(res, 200, m), (e) => sendJson(res, 500, { error: String(e.message) })); return true; }
@@ -674,6 +736,7 @@ writeStudioState(WORK_ROOT, { pid: process.pid, port: PORT, url, page: relOf(pag
 const shutdown = (exit) => {
   clearStudioState(WORK_ROOT, process.pid);
   try { job?.child?.kill?.(); } catch { /* already gone */ }
+  try { previewJob?.child?.kill?.(); } catch { /* already gone */ }
   try { chat.stop?.(); } catch { /* already gone */ }
   if (exit) process.exit(0);
 };

@@ -1045,51 +1045,92 @@ function syncPreviewModeUi() {
   }
 }
 
-function activateVideoPreview() {
+let previewPollTimer = 0;
+
+function preloadPreviewVideo(rev) {
+  const video = $('stage-video');
+  if (!video || !rev || S.previewRev === rev) return;
+  S.previewRev = rev;
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.src = `/api/preview-mp4?r=${rev}`;
+  video.load();
+}
+
+function showVideoSurface(on) {
   const video = $('stage-video');
   const sc = $('sc');
+  if (!video) return;
+  video.hidden = !on;
+  if (sc) sc.hidden = on;
+}
+
+async function ensurePreviewMp4(trigger = true) {
+  clearTimeout(previewPollTimer);
+  try {
+    const st = await api('/api/preview-status');
+    S.previewReady = Boolean(st.ready);
+    S.previewRendering = Boolean(st.rendering);
+    if (st.ready && st.rev) {
+      preloadPreviewVideo(st.rev);
+      if (S.playWhenReady && S.playing) {
+        S.playWhenReady = false;
+        S.previewMode = 'video';
+        showVideoSurface(true);
+        syncPreviewModeUi();
+        startVideoPlayLoop();
+        say('playing rendered preview');
+      }
+    }
+    if (!st.fresh && !st.rendering && trigger) {
+      await api('/api/preview-render', { aspect: S.aspect });
+      S.previewRendering = true;
+    }
+    if (!st.fresh || S.previewRendering) {
+      previewPollTimer = setTimeout(() => ensurePreviewMp4(false), 700);
+    }
+  } catch { /* server may be restarting */ }
+}
+
+function activateVideoPreview() {
+  const video = $('stage-video');
   if (!video) { say('stage video element unavailable', true); return; }
   S.previewMode = 'video';
   S.pendingVideoSwitch = false;
-  video.playsInline = true;
-  video.hidden = false;
-  if (sc) sc.hidden = true;
+  showVideoSurface(true);
+  if (!video.src || !S.previewRev) preloadPreviewVideo(Date.now());
   const targetT = S.t;
-  video.onloadedmetadata = () => {
+  const land = () => {
     try { video.currentTime = clamp(targetT, 0, video.duration || S.duration); } catch { /* ignore */ }
-    if (S.playing) video.play().catch(() => {});
+    if (S.playing) startVideoPlayLoop();
   };
-  video.src = `/api/preview-mp4?r=${Date.now()}`;
-  video.load();
+  if (video.readyState >= 1) land();
+  else video.onloadedmetadata = land;
   syncPreviewModeUi();
-  if (S.playing) startVideoPlayLoop();
   say('Rust MP4 preview active');
 }
 
 async function setPreviewMode(mode) {
   const next = /^(video|mp4|rust)$/i.test(mode || '') ? 'video' : 'live';
   const video = $('stage-video');
-  const sc = $('sc');
   if (next === 'live') {
+    S.forceLive = true;
     S.previewMode = 'live';
     S.pendingVideoSwitch = false;
-    if (video) { video.pause(); video.hidden = true; }
-    if (sc) sc.hidden = false;
+    if (video) video.pause();
+    showVideoSurface(false);
     syncPreviewModeUi();
     if (S.playing) startLivePlayLoop();
     else await seek(S.t);
     return;
   }
+  S.forceLive = false;
   if (!video) return;
-  try {
-    const probe = await fetch('/api/preview-mp4', { method: 'HEAD' });
-    if (probe.ok) { activateVideoPreview(); return; }
-  } catch { /* trigger draft render below */ }
+  const st = await api('/api/preview-status').catch(() => ({ ready: false }));
+  if (st.ready && st.rev) { preloadPreviewVideo(st.rev); activateVideoPreview(); return; }
   S.pendingVideoSwitch = true;
-  say('Rendering Rust draft MP4...');
-  const res = await api('/api/job', { action: 'draft', kind: 'draft', engine: 'auto', aspect: S.aspect });
-  if (!res.ok) { S.pendingVideoSwitch = false; say(res.error || 'draft render failed', true); return; }
-  pollJob();
+  say('Rendering preview MP4...');
+  await ensurePreviewMp4(true);
 }
 
 let playTimer = 0;
@@ -1153,13 +1194,37 @@ function play() {
       : '<path d="M6.5 4v12l10-6z"/>';
   }
   if (!S.playing) {
+    S.playWhenReady = false;
     stopPlayLoops();
-    if (S.previewMode === 'video') $('stage-video')?.pause();
-    else seek(S.t);
+    const video = $('stage-video');
+    if (video && !video.hidden) {
+      video.pause();
+      S.t = clamp(video.currentTime, 0, S.duration);
+      S.previewMode = 'live';
+      showVideoSurface(false);
+      syncPreviewModeUi();
+    }
+    seek(S.t);
     return;
   }
-  if (S.previewMode === 'video') startVideoPlayLoop();
-  else startLivePlayLoop();
+  if (!S.forceLive && S.previewReady) {
+    S.previewMode = 'video';
+    showVideoSurface(true);
+    syncPreviewModeUi();
+    const video = $('stage-video');
+    if (video && video.readyState >= 1) {
+      try { video.currentTime = S.t >= S.duration - 0.04 ? 0 : S.t; } catch { /* ignore */ }
+    }
+    startVideoPlayLoop();
+    return;
+  }
+  if (!S.forceLive) {
+    S.playWhenReady = true;
+    say('Rendering preview MP4 for smooth playback...');
+    ensurePreviewMp4(true);
+    return;
+  }
+  startLivePlayLoop();
 }
 
 function refreshRulerRect() {
@@ -1273,6 +1338,9 @@ async function reloadActivePage() {
   const fresh = await api('/api/page');
   if (fresh.error) { say(fresh.error, true); return false; }
   S.t = 0;
+  S.previewReady = false;
+  S.previewRev = 0;
+  S.playWhenReady = false;
   lastPhX = -1;
   lastPillTxt = '';
   lastReadTxt = '';
@@ -1285,6 +1353,7 @@ async function reloadActivePage() {
   await mountFrame();
   await monitor?.refresh();
   await loadAssets();
+  ensurePreviewMp4(true);
   return true;
 }
 
@@ -1548,6 +1617,7 @@ async function boot() {
   loadAssets();
   loadAiProviders();
   await mountFrame();
+  ensurePreviewMp4(true);
 }
 
 boot();
