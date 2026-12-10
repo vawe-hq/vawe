@@ -56,6 +56,11 @@ function resolveInitialPage() {
 }
 
 let pageFile = resolveInitialPage();
+const newestKey = () => {
+  const latest = WATCH ? newestFilmPage(WORK_ROOT) : null;
+  return latest ? `${latest}:${fs.statSync(latest).mtimeMs}` : '';
+};
+let watchedNewest = newestKey();
 if (!pageFile) { console.error('usage: vawe dev films/<name>/page.html --studio [--port 8799]'); process.exit(2); }
 const relOf = (file) => path.relative(WORK_ROOT, file).split(path.sep).join('/');
 if (relOf(pageFile).startsWith('..')) { console.error('the page must sit inside the repo'); process.exit(2); }
@@ -107,7 +112,10 @@ function syncWatchedPage(force = false) {
   if (!force && now - lastWatchCheck < 2000) return;
   lastWatchCheck = now;
   const latest = newestFilmPage(WORK_ROOT);
-  if (latest) switchToPage(latest);
+  const key = newestKey();
+  if (!latest || key === watchedNewest) return;
+  watchedNewest = key;
+  switchToPage(latest);
 }
 
 const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
@@ -312,15 +320,10 @@ function streamFile(res, filePath, opts) {
 
 let previewJob = null;
 
-const PREVIEW_STAGES = [
-  { name: 'small', file: (film) => `out/${film}-preview.mp4`, flag: '--small' },
-  { name: 'sharp', file: (film) => `out/${film}-preview-hq.mp4`, flag: '--sharp' },
-];
+const previewFile = (film) => `out/${film}-preview.mp4`;
 
 function previewPathFor(film) {
-  const [small, sharp] = PREVIEW_STAGES.map((st) => safeOutFile(st.file(film)));
-  if (previewIsFresh(sharp)) return sharp;
-  return small || sharp || safeOutFile(`out/${film}-draft.mp4`);
+  return safeOutFile(previewFile(film)) || safeOutFile(`out/${film}-draft.mp4`);
 }
 
 function previewIsFresh(realFile) {
@@ -334,7 +337,6 @@ function previewStatus() {
   syncWatchedPage();
   const film = filmKeyOf(pageFile);
   const realFile = previewPathFor(film);
-  const sharpFile = safeOutFile(PREVIEW_STAGES[1].file(film));
   const fresh = previewIsFresh(realFile);
   const job = previewJob?.film === film ? previewJob : null;
   const rendering = Boolean(job && job.code === null);
@@ -343,18 +345,10 @@ function previewStatus() {
     film,
     ready: Boolean(realFile && (fresh || !rendering)),
     fresh,
-    sharp: previewIsFresh(sharpFile),
-    stage: rendering ? job.stage : null,
     rendering,
     rev: mtime,
     error: job?.error ?? null,
   };
-}
-
-function previewArgs(film, stage, aspect) {
-  const args = [path.join(REPO_ROOT, 'bin/vawe'), 'dev', relOf(pageFile), '--engine', 'native', '--no-judge', stage.flag, '--out', stage.file(film)];
-  if (aspect && /^\d+:\d+$/.test(aspect)) args.push('--aspect', aspect);
-  return args;
 }
 
 function refusalOf(out) {
@@ -363,37 +357,28 @@ function refusalOf(out) {
   return (hit.length ? hit : lines.slice(-2)).join(' ');
 }
 
-function runPreviewStage(entry, index, aspect) {
-  const stage = PREVIEW_STAGES[index];
-  entry.stage = stage.name;
-  const child = spawn(process.execPath, previewArgs(entry.film, stage, aspect), {
+function startPreviewRender(aspect) {
+  syncWatchedPage();
+  const film = filmKeyOf(pageFile);
+  if (previewIsFresh(previewPathFor(film))) return previewStatus();
+  if (previewJob && previewJob.film === film && previewJob.code === null) return previewStatus();
+  try { previewJob?.child?.kill?.('SIGTERM'); } catch { /* already gone */ }
+  const args = [path.join(REPO_ROOT, 'bin/vawe'), 'dev', relOf(pageFile), '--engine', 'native', '--no-judge', '--small', '--out', previewFile(film)];
+  if (aspect && /^\d+:\d+$/.test(aspect)) args.push('--aspect', aspect);
+  const child = spawn(process.execPath, args, {
     cwd: WORK_ROOT,
     env: { ...process.env, VAWE_WORK: WORK_ROOT, VAWE_ENGINE: REPO_ROOT },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  entry.child = child;
-  entry.out = '';
+  const entry = { film, child, code: null, error: null, out: '' };
+  previewJob = entry;
   const keep = (chunk) => { entry.out = (entry.out + chunk.toString()).slice(-2000); };
   child.stdout.on('data', keep);
   child.stderr.on('data', keep);
-  child.on('exit', (code, signal) => {
-    if (entry.cancelled) return;
-    if (code === 0 && index + 1 < PREVIEW_STAGES.length) { runPreviewStage(entry, index + 1, aspect); return; }
-    entry.code = code ?? (signal ? 1 : 0);
+  child.on('exit', (code) => {
+    entry.code = code ?? 1;
     if (entry.code !== 0) entry.error = refusalOf(entry.out) || `exit ${entry.code}`;
   });
-}
-
-function startPreviewRender(aspect) {
-  syncWatchedPage();
-  const film = filmKeyOf(pageFile);
-  if (previewIsFresh(safeOutFile(PREVIEW_STAGES[1].file(film)))) return previewStatus();
-  if (previewJob && previewJob.film === film && previewJob.code === null) return previewStatus();
-  if (previewJob) previewJob.cancelled = true;
-  try { previewJob?.child?.kill?.('SIGTERM'); } catch { /* already gone */ }
-  const entry = { film, child: null, stage: null, cancelled: false, code: null, error: null, out: '' };
-  previewJob = entry;
-  runPreviewStage(entry, previewIsFresh(safeOutFile(PREVIEW_STAGES[0].file(film))) ? 1 : 0, aspect);
   return previewStatus();
 }
 

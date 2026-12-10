@@ -117,7 +117,7 @@ export function defaultOut(kind, name, v, aspect = v.aspect) {
 /** The vawe-engine argument list for one render of a dev or ship call, at `aspect` (a ratio, or undefined for the page's own). Pure. */
 export function nativeArgs(kind, v, page, name, aspect = v.aspect) {
   const ratio = aspect === 'all' ? undefined : aspect;
-  const size = ratio ? ['--aspect', ratio] : kind === 'ship' || v.sharp ? [] : ['--size', '960x540'];
+  const size = ratio ? ['--aspect', ratio] : kind === 'ship' ? [] : ['--size', '960x540'];
   const mode = kind === 'ship' ? ['--final', '--fps', '60', '--blur', '16'] : ['--draft', '--fps', '30'];
   const range = [...(v.from === undefined ? [] : ['--from', String(v.from)]), ...(v.to === undefined ? [] : ['--to', String(v.to)])];
   const options = [...(v.param ?? []).flatMap((p) => ['--param', p]), ...(v.master === 'prores' ? ['--prores'] : [])];
@@ -156,6 +156,6 @@ export const wantsSound = (kind, v, page) => !(kind === 'dev' && v.silent) && v.
  */
 export function renderStep({ engine, chrome, kind, v, page, name }) {
   if (engine === 'chrome') return chrome;
-  const plan = { mode: engine, blockers: [], page, sound: wantsSound(kind, v, page), small: Boolean(v.small), sharp: Boolean(v.sharp), lockLength: Boolean(v['lock-length']), runs: nativeRuns(kind, v, page, name), chrome: { script: chrome.script, args: chrome.args } };
+  const plan = { mode: engine, blockers: [], page, sound: wantsSound(kind, v, page), small: Boolean(v.small), lockLength: Boolean(v['lock-length']), runs: nativeRuns(kind, v, page, name), chrome: { script: chrome.script, args: chrome.args } };
   return { label: chrome.label, script: 'harness/media/engine-render.mjs', args: [JSON.stringify(plan)] };
 }

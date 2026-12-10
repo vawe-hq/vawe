@@ -249,8 +249,3 @@ test('renderNative writes .live.json telemetry on success and error', () => {
   assert.match(errLive.reason, /exited 4/);
   fs.rmSync(work, { recursive: true, force: true });
 });
-
-test('dev --sharp renders native at the full size, and keeps the draft size without it', () => {
-  assert.ok(!nativeArgs('dev', { sharp: true }, 'p.html', 'x').includes('--size'));
-  assert.deepEqual(nativeArgs('dev', {}, 'p.html', 'x').slice(5, 7), ['--size', '960x540']);
-});

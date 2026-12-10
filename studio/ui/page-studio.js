@@ -1079,45 +1079,11 @@ let previewPollTimer = 0;
 function preloadPreviewVideo(rev) {
   const video = $('stage-video');
   if (!video || !rev || S.previewRev === rev) return;
-  const first = !S.previewRev || !video.src;
   S.previewRev = rev;
-  if (first) {
-    video.playsInline = true;
-    video.preload = 'auto';
-    video.src = `/api/preview-mp4?r=${rev}`;
-    video.load();
-    return;
-  }
-  swapPreviewVideo(video, rev);
-}
-
-// The new file loads in a hidden twin and replaces the old one at the same time and play state, so the picture never goes blank.
-function swapPreviewVideo(old, rev) {
-  const next = old.cloneNode(false);
-  next.removeAttribute('id');
-  next.hidden = true;
-  next.playsInline = true;
-  next.preload = 'auto';
-  next.muted = old.muted;
-  const land = () => {
-    if (S.previewRev !== rev) { next.remove(); return; }
-    const at = clamp(old.currentTime, 0, next.duration || S.duration);
-    const resume = S.playing && S.previewMode === 'video';
-    next.onseeked = () => {
-      next.onseeked = null;
-      next.id = 'stage-video';
-      next.hidden = old.hidden;
-      old.id = '';
-      old.pause();
-      old.remove();
-      if (resume) startVideoPlayLoop();
-    };
-    next.currentTime = at;
-  };
-  next.onloadedmetadata = land;
-  old.after(next);
-  next.src = `/api/preview-mp4?r=${rev}`;
-  next.load();
+  video.playsInline = true;
+  video.preload = 'auto';
+  video.src = `/api/preview-mp4?r=${rev}`;
+  video.load();
 }
 
 function showVideoSurface(on) {
@@ -1132,12 +1098,13 @@ async function ensurePreviewMp4(trigger = true) {
   clearTimeout(previewPollTimer);
   try {
     const st = await api('/api/preview-status');
-    S.previewReady = Boolean(st.ready);
+    S.previewReady = Boolean(st.fresh && st.rev);
     S.previewRendering = Boolean(st.rendering);
     if (st.ready && st.rev) {
       preloadPreviewVideo(st.rev);
-      if (S.playWhenReady && S.playing) {
+      if (st.fresh && S.playWhenReady && S.playing) {
         S.playWhenReady = false;
+        stopPlayLoops();
         S.previewMode = 'video';
         showVideoSurface(true);
         syncPreviewModeUi();
@@ -1145,12 +1112,17 @@ async function ensurePreviewMp4(trigger = true) {
         say('playing rendered preview');
       }
     }
-    if (st.error) say(`Preview render failed: ${st.error}`, true);
+    if (st.error) {
+      S.playWhenReady = false;
+      say(`Preview render failed: ${st.error}`, true);
+    }
+    let started = false;
     if (!st.fresh && !st.rendering && trigger) {
       await api('/api/preview-render', { aspect: S.aspect });
       S.previewRendering = true;
+      started = true;
     }
-    if ((!st.fresh || st.rendering) && !st.error) {
+    if ((st.rendering || started) && !st.error) {
       previewPollTimer = setTimeout(() => ensurePreviewMp4(false), 700);
     }
   } catch { /* server may be restarting */ }
@@ -1194,7 +1166,7 @@ async function setPreviewMode(mode) {
   if (st.ready && st.rev) {
     preloadPreviewVideo(st.rev);
     activateVideoPreview();
-    if (!st.fresh || !st.sharp) ensurePreviewMp4(true);
+    if (!st.fresh) ensurePreviewMp4(true);
     return;
   }
   S.pendingVideoSwitch = true;
@@ -1289,9 +1261,8 @@ function play() {
   }
   if (!S.forceLive) {
     S.playWhenReady = true;
-    say('Rendering preview MP4 for smooth playback...');
+    say('Rendering preview MP4, playing live meanwhile...');
     ensurePreviewMp4(true);
-    return;
   }
   startLivePlayLoop();
 }
@@ -1422,7 +1393,7 @@ async function reloadActivePage() {
   await mountFrame();
   await monitor?.refresh();
   await loadAssets();
-  ensurePreviewMp4(true);
+  ensurePreviewMp4(false);
   return true;
 }
 
@@ -1686,7 +1657,7 @@ async function boot() {
   loadAssets();
   loadAiProviders();
   await mountFrame();
-  ensurePreviewMp4(true);
+  ensurePreviewMp4(false);
 }
 
 boot();

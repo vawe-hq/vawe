@@ -45,12 +45,11 @@ export function withData(page, run) {
   try { return run(copy); } finally { fs.rmSync(copy, { force: true }); }
 }
 
-// dev --sharp is the same re-encode at CRF 18, full size.
 // dev --small is x264 preset fast at CRF 24, which the engine CLI has no flag for: its draft is encoded again.
-export async function shrink(out, sharp = false) {
+export async function shrink(out) {
   const { x264Args } = await import('./render-page.mjs');
   const small = `${out}.small-${process.pid}${path.extname(out) || '.mp4'}`;
-  const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, ...x264Args(false, !sharp, sharp), small], { stdio: 'inherit' });
+  const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', out, ...x264Args(false, true), small], { stdio: 'inherit' });
   if (r.status !== 0) { fs.rmSync(small, { force: true }); throw new Error('ffmpeg could not encode the small copy'); }
   fs.renameSync(small, out);
 }
@@ -58,7 +57,6 @@ export async function shrink(out, sharp = false) {
 async function finish(plan, out) {
   try {
     if (plan.small) await shrink(out);
-    else if (plan.sharp) await shrink(out, true);
     if (plan.sound) await addSound(plan.page, out);
     return null;
   } catch (e) { return e.message; }
