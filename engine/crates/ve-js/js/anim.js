@@ -186,6 +186,11 @@
   const needsPoll = (a) => Boolean(a._fin || typeof a.onfinish === 'function' || typeof a.oncancel === 'function' || a._l.finish?.length || a._l.cancel?.length);
   __ve.poll = () => { for (const a of [...live]) if (needsPoll(a)) a._poll(); };
   __ve.animations = (ids) => ids.map(animForId);
+  hide('__veSeek', async (t) => {
+    if (typeof window.__pageSeek === 'function') await window.__pageSeek(t);
+    __ve.poll();
+    if (__ve.flushCanvases) __ve.flushCanvases();
+  });
 
   const E = classes.Element.prototype;
   Object.defineProperty(E, 'animate', {

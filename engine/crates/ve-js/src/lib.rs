@@ -397,7 +397,7 @@ impl JsPage {
             s.sync_css_animations();
             s.timeline.seek(t_ms)
         });
-        self.run_async("seek", format!("(async () => {{ if (typeof window.__pageSeek === 'function') await window.__pageSeek({}); __ve.poll(); if (__ve.flushCanvases) __ve.flushCanvases(); }})()", t_ms / 1000.0), self.limits.seek_timeout)
+        self.run_async("seek", format!("globalThis.__veSeek({})", t_ms / 1000.0), self.limits.seek_timeout)
     }
 
     /// The animated value of every property of every animation at the current time.
