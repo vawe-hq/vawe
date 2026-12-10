@@ -54,6 +54,15 @@ thiserror = "=2.0.21"
 
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Full debug info for a debugger session: cargo build --profile debugging
+[profile.debugging]
+inherits = "dev"
+debug = true
 
 [profile.release]
 lto = "thin"
