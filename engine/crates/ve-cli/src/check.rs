@@ -229,6 +229,12 @@ mod tests {
     }
 
     #[test]
+    fn dom_apis_the_engine_runs_pass_the_check() {
+        let r = check_source(&page("<script>const i = new Image(); await fetch('a.txt'); a.cloneNode(true); document.createElementNS(ns, 'svg'); a.insertBefore(b, c); document.getElementsByClassName('x'); document.getElementsByTagName('p')</script>"));
+        assert!(r.unsupported_dom.is_empty(), "{:?}", r.unsupported_dom);
+    }
+
+    #[test]
     fn an_unreadable_script_src_fails_the_check() {
         let dir = temp_dir("src");
         let r = check_source(&page_in(&dir, "<div>x</div><script src='missing.js'></script>"));
