@@ -99,9 +99,11 @@
   }
 
   const fireEvent = (anim, type) => {
-    const ev = Object.assign(new classes.Event(type), { currentTime: anim.currentTime, timelineTime: timeline.currentTime, target: anim });
     const handler = anim['on' + type];
-    for (const f of [handler, ...(anim._l[type] || [])]) if (typeof f === 'function') { try { f.call(anim, ev); } catch (e) { reportError(e); } }
+    const listeners = anim._l[type];
+    if (typeof handler !== 'function' && (!listeners || !listeners.length)) return;
+    const ev = Object.assign(new classes.Event(type), { currentTime: anim.currentTime, timelineTime: timeline.currentTime, target: anim });
+    for (const f of [handler, ...(listeners || [])]) if (typeof f === 'function') { try { f.call(anim, ev); } catch (e) { reportError(e); } }
   };
   const defer = () => { const d = {}; d.promise = new Promise((res, rej) => { d.resolve = res; d.reject = rej; }); d.promise.catch(() => {}); return d; };
 
@@ -181,8 +183,14 @@
     return a;
   };
 
-  __ve.poll = () => { for (const a of [...live]) a._poll(); };
+  const needsPoll = (a) => Boolean(a._fin || typeof a.onfinish === 'function' || typeof a.oncancel === 'function' || a._l.finish?.length || a._l.cancel?.length);
+  __ve.poll = () => { for (const a of [...live]) if (needsPoll(a)) a._poll(); };
   __ve.animations = (ids) => ids.map(animForId);
+  hide('__veSeek', async (t) => {
+    if (typeof window.__pageSeek === 'function') await window.__pageSeek(t);
+    __ve.poll();
+    if (__ve.flushCanvases) __ve.flushCanvases();
+  });
 
   const E = classes.Element.prototype;
   Object.defineProperty(E, 'animate', {

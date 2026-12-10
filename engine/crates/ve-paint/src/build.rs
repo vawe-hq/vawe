@@ -778,9 +778,12 @@ fn write_svg(doc: &Document, styles: &StyleMap, node: NodeId, root: bool, rect: 
     match &doc.node(node).kind {
         NodeKind::Text(t) => escape(t, out),
         NodeKind::Element(el) => {
+            if !root && styles.get(node).is_some_and(|s| s.display() == typed::Display::None) {
+                return;
+            }
             let overrides: Vec<(&str, String)> = styles.get(node).map_or_else(Vec::new, |s| {
                 let [dasharray, dashoffset] = crate::dash::attrs(doc, node, s);
-                vec![
+                let mut list = vec![
                     ("fill", paint_attr(s, s.fill())),
                     ("stroke", paint_attr(s, s.stroke())),
                     ("stroke-width", s.stroke_width().to_string()),
@@ -788,7 +791,23 @@ fn write_svg(doc: &Document, styles: &StyleMap, node: NodeId, root: bool, rect: 
                     ("stroke-linejoin", s.stroke_linejoin().as_css().to_string()),
                     (dasharray.0, dasharray.1),
                     (dashoffset.0, dashoffset.1),
-                ]
+                ];
+                if !root {
+                    if s.visibility() != Visibility::Visible {
+                        list.push(("visibility", "hidden".into()));
+                    }
+                    if s.opacity() < 1.0 {
+                        list.push(("opacity", s.opacity().clamp(0.0, 1.0).to_string()));
+                    }
+                    let has_xform = s.translate().is_some() || s.rotate().angle != 0.0 || s.scale() != (1.0, 1.0, 1.0) || !s.transform().is_empty();
+                    if has_xform {
+                        match convert::matrix(s, rect).flatten().as_affine() {
+                            Some([a, b, c, d, e, f]) => list.push(("transform", format!("matrix({a} {b} {c} {d} {e} {f})"))),
+                            None => ve_dom::diag::unsupported("transform", "3d", "projective 3D transform on an inline SVG child is not supported"),
+                        }
+                    }
+                }
+                list
             });
             out.push('<');
             out.push_str(&el.tag);
@@ -1028,6 +1047,20 @@ mod tests {
         assert_eq!(rect.w, 80.0);
         assert!(markup.contains("width=\"80\" height=\"40\""), "{markup}");
         assert!(markup.contains("fill=\"#0000ff\"") && !markup.contains("fill=\"red\""), "{markup}");
+    }
+
+    #[test]
+    fn svg_children_serialise_css_transform_opacity_and_display_none() {
+        let html = "<html><head><style>#g{translate:10px 20px;opacity:0.5}#h{display:none}</style></head><body><svg id=s viewBox='0 0 100 100'><g id=g><rect width=10 height=10/></g><g id=h><rect width=10 height=10/></g></svg></body></html>";
+        let (doc, styles) = resolved(html);
+        let s = doc.get_element_by_id("s").unwrap();
+        let mut tree = LayoutTree::default();
+        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
+        let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
+        let DisplayItem::Svg { markup, .. } = &list.items[0] else { panic!("no svg item") };
+        assert!(markup.contains("transform=\"matrix(1 0 0 1 10 20)\""), "{markup}");
+        assert!(markup.contains("opacity=\"0.5\""), "{markup}");
+        assert!(!markup.contains("id=\"h\""), "{markup}");
     }
 
     #[test]

@@ -27,7 +27,7 @@ pub struct Timings {
 fn paint_only(name: &str) -> bool {
     matches!(
         name,
-        "opacity" | "transform" | "translate" | "rotate" | "scale" | "transform-origin" | "filter" | "color" | "background-color" | "background" | "background-image" | "box-shadow" | "clip-path" | "mix-blend-mode" | "border-radius" | "visibility" | "fill" | "stroke" | "stroke-width" | "isolation"
+        "opacity" | "transform" | "translate" | "rotate" | "scale" | "transform-origin" | "filter" | "color" | "background-color" | "background" | "background-image" | "box-shadow" | "clip-path" | "mix-blend-mode" | "border-radius" | "visibility" | "fill" | "stroke" | "stroke-width" | "stroke-dasharray" | "stroke-dashoffset" | "isolation"
     )
 }
 
