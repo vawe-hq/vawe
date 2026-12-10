@@ -225,6 +225,7 @@ export const VERBS = [
       { name: 'silent', type: 'bool', help: 'picture-only draft: leave the audio tags out of the mix (faster)' },
       { name: 'whole', type: 'bool', help: 'accepted and ignored: dev always renders the whole film, whatever the plan holds' },
       { name: 'small', type: 'bool', help: 'encode the draft about 5x smaller for a file to post, such as an og:video share loop (x264 preset fast, CRF 24; about 0.2 s more encode for 5 s)' },
+      { name: 'sharp', type: 'bool', help: 'native engine only: a draft at the full 1920x1080 size, encoded at CRF 18 (for the Studio preview)' },
       engineFlag('auto'),
       PARAM,
       DATA,

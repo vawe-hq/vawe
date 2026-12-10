@@ -187,11 +187,18 @@ const engineInfo = () => {
   return { ...info, defaultEngine: info.available ? 'auto' : 'chrome' };
 };
 
-const doctorInfo = () => ({
-  ...checkInstall({ root: WORK_ROOT, engine: REPO_ROOT }),
-  checks: freshChecks(REPO_ROOT, Date.now()),
-  engine: cachedEngineAvailable(),
-});
+let doctorCache = null;
+const doctorInfo = () => {
+  const now = Date.now();
+  if (doctorCache && now - doctorCache.at < ENGINE_TTL_MS) return doctorCache.value;
+  const value = {
+    ...checkInstall({ root: WORK_ROOT, engine: REPO_ROOT }),
+    checks: freshChecks(REPO_ROOT, now),
+    engine: cachedEngineAvailable(),
+  };
+  doctorCache = { at: now, value };
+  return value;
+};
 
 const resolveEngine = (requested) => (requested && ENGINES.includes(requested) ? requested : cachedEngineAvailable().available ? 'auto' : 'chrome');
 
@@ -305,8 +312,15 @@ function streamFile(res, filePath, opts) {
 
 let previewJob = null;
 
+const PREVIEW_STAGES = [
+  { name: 'small', file: (film) => `out/${film}-preview.mp4`, flag: '--small' },
+  { name: 'sharp', file: (film) => `out/${film}-preview-hq.mp4`, flag: '--sharp' },
+];
+
 function previewPathFor(film) {
-  return safeOutFile(`out/${film}-preview.mp4`) || safeOutFile(`out/${film}-draft.mp4`);
+  const [small, sharp] = PREVIEW_STAGES.map((st) => safeOutFile(st.file(film)));
+  if (previewIsFresh(sharp)) return sharp;
+  return small || sharp || safeOutFile(`out/${film}-draft.mp4`);
 }
 
 function previewIsFresh(realFile) {
@@ -320,43 +334,66 @@ function previewStatus() {
   syncWatchedPage();
   const film = filmKeyOf(pageFile);
   const realFile = previewPathFor(film);
+  const sharpFile = safeOutFile(PREVIEW_STAGES[1].file(film));
   const fresh = previewIsFresh(realFile);
-  const rendering = Boolean(previewJob && previewJob.film === film && previewJob.code === null);
+  const job = previewJob?.film === film ? previewJob : null;
+  const rendering = Boolean(job && job.code === null);
   const mtime = realFile ? Math.round(fs.statSync(realFile).mtimeMs) : 0;
   return {
     film,
     ready: Boolean(realFile && (fresh || !rendering)),
     fresh,
+    sharp: previewIsFresh(sharpFile),
+    stage: rendering ? job.stage : null,
     rendering,
     rev: mtime,
-    error: previewJob?.film === film ? previewJob.error : null,
+    error: job?.error ?? null,
   };
+}
+
+function previewArgs(film, stage, aspect) {
+  const args = [path.join(REPO_ROOT, 'bin/vawe'), 'dev', relOf(pageFile), '--engine', 'native', '--no-judge', stage.flag, '--out', stage.file(film)];
+  if (aspect && /^\d+:\d+$/.test(aspect)) args.push('--aspect', aspect);
+  return args;
+}
+
+function refusalOf(out) {
+  const lines = out.trim().split('\n');
+  const hit = lines.filter((l) => /^(error|fix):/.test(l)).slice(0, 2);
+  return (hit.length ? hit : lines.slice(-2)).join(' ');
+}
+
+function runPreviewStage(entry, index, aspect) {
+  const stage = PREVIEW_STAGES[index];
+  entry.stage = stage.name;
+  const child = spawn(process.execPath, previewArgs(entry.film, stage, aspect), {
+    cwd: WORK_ROOT,
+    env: { ...process.env, VAWE_WORK: WORK_ROOT, VAWE_ENGINE: REPO_ROOT },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  entry.child = child;
+  entry.out = '';
+  const keep = (chunk) => { entry.out = (entry.out + chunk.toString()).slice(-2000); };
+  child.stdout.on('data', keep);
+  child.stderr.on('data', keep);
+  child.on('exit', (code, signal) => {
+    if (entry.cancelled) return;
+    if (code === 0 && index + 1 < PREVIEW_STAGES.length) { runPreviewStage(entry, index + 1, aspect); return; }
+    entry.code = code ?? (signal ? 1 : 0);
+    if (entry.code !== 0) entry.error = refusalOf(entry.out) || `exit ${entry.code}`;
+  });
 }
 
 function startPreviewRender(aspect) {
   syncWatchedPage();
   const film = filmKeyOf(pageFile);
-  const existing = previewPathFor(film);
-  if (previewIsFresh(existing)) return previewStatus();
+  if (previewIsFresh(safeOutFile(PREVIEW_STAGES[1].file(film)))) return previewStatus();
   if (previewJob && previewJob.film === film && previewJob.code === null) return previewStatus();
+  if (previewJob) previewJob.cancelled = true;
   try { previewJob?.child?.kill?.('SIGTERM'); } catch { /* already gone */ }
-  const outRel = `out/${film}-preview.mp4`;
-  const args = [path.join(REPO_ROOT, 'bin/vawe'), 'dev', relOf(pageFile), '--engine', 'auto', '--no-judge', '--small', '--out', outRel];
-  if (aspect && /^\d+:\d+$/.test(aspect)) args.push('--aspect', aspect);
-  const child = spawn(process.execPath, args, {
-    cwd: WORK_ROOT,
-    env: { ...process.env, VAWE_WORK: WORK_ROOT, VAWE_ENGINE: REPO_ROOT },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  const entry = { film, child, code: null, error: null, out: '' };
+  const entry = { film, child: null, stage: null, cancelled: false, code: null, error: null, out: '' };
   previewJob = entry;
-  const keep = (chunk) => { entry.out = (entry.out + chunk.toString()).slice(-2000); };
-  child.stdout.on('data', keep);
-  child.stderr.on('data', keep);
-  child.on('exit', (code) => {
-    entry.code = code ?? 1;
-    if (entry.code !== 0) entry.error = entry.out.trim().split('\n').slice(-2).join(' ') || `exit ${entry.code}`;
-  });
+  runPreviewStage(entry, previewIsFresh(safeOutFile(PREVIEW_STAGES[0].file(film))) ? 1 : 0, aspect);
   return previewStatus();
 }
 
@@ -437,7 +474,8 @@ function scanAssetDir(dir, filmDir, out, seen, depth = 0) {
     try {
       const size = fs.statSync(full).size;
       const relPath = path.relative(filmDir, full).split(path.sep).join('/');
-      out.push({ name: entry.name, kind, relPath, size });
+      const url = `/${encodeURI(path.relative(WORK_ROOT, full).split(path.sep).join('/'))}`;
+      out.push({ name: entry.name, kind, relPath, url, size });
     } catch { /* unreadable file */ }
   }
 }

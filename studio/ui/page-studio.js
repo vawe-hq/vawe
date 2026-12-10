@@ -9,6 +9,7 @@ import { easeMenu, reducedMotion } from './page-ease-menu.js';
 import { cssToHex, fmt, quoteLike, setVar, setText } from './page-edit.js';
 import { createOverlays } from './page-overlays.js';
 import { createMonitor } from './page-monitor.js';
+import { packLane, isCompact, COMPACT_MIN_PX } from './lane-pack.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -184,6 +185,12 @@ async function seek(t) {
 }
 
 const px = (t) => t * S.pps;
+const LANE_MAX_ROWS = 3;
+const LANE_PAD = 5;
+const LANE_GAP = 4;
+const LANE_PITCH = 30 + LANE_GAP;
+const LANE_MIN_H = 40;
+const LANE_MORE_H = 16;
 
 function updateAiContext() {
   const s = selected();
@@ -296,20 +303,27 @@ function rowSpanOf(row) {
   return [Math.min(...ts), Math.max(Math.min(...ts) + 0.4, Math.max(...ts))];
 }
 
+function clipBox(start, end) {
+  const natural = px(end - start);
+  const compact = isCompact(natural);
+  return { compact, width: compact ? Math.max(COMPACT_MIN_PX, natural) : natural };
+}
+
 function clipEl(row) {
   const [start, end] = rowSpanOf(row);
   const sel = S.sel?.row === row.id;
-  const width = Math.max(36, (end - start) * S.pps);
-  const el = h('div', {
-    class: `tl-clip${sel ? ' sel' : ''}`,
+  const { compact, width } = clipBox(start, end);
+  return h('div', {
+    class: `tl-clip${compact ? ' tl-clip-compact' : ''}${sel ? ' sel' : ''}`,
     style: `left:${px(start)}px;width:${width}px`,
     title: `${row.label} (${row.source})`,
     'data-row-id': row.id,
   },
-  h('span', { class: 'tl-clip-name' }, row.label),
-  clipCurveSvg(row),
-  ...row.keys.map((k, i) => keyHandleEl(row, k, i, start)));
-  return el;
+  ...(compact ? [] : [
+    h('span', { class: 'tl-clip-name' }, row.label),
+    clipCurveSvg(row),
+    ...row.keys.map((k, i) => keyHandleEl(row, k, i, start)),
+  ]));
 }
 
 function worldSpansOf() {
@@ -322,30 +336,28 @@ function worldClipEl(w, idx) {
   const start = Number(w.start) || 0;
   const end = Number(w.end) || Math.min(S.duration, start + 1);
   const label = w.label || w.id || `world-${idx + 1}`;
-  const width = Math.max(24, px(end - start));
+  const { compact, width } = clipBox(start, end);
   return h('div', {
-    class: 'tl-clip tl-world-clip',
+    class: `tl-clip tl-world-clip${compact ? ' tl-clip-compact' : ''}`,
     style: `left:${px(start)}px;width:${width}px`,
     title: `${label} (${start.toFixed(2)}s - ${end.toFixed(2)}s)`,
     'data-seek-start': start,
   },
-  h('span', { class: 'tl-clip-name' }, label),
-  clipCurveSvg({}));
+  ...(compact ? [] : [h('span', { class: 'tl-clip-name' }, label), clipCurveSvg({})]));
 }
 
 function copyClipEl(c, idx) {
   const start = Number(c.start ?? c.at) || 0;
   const end = Number(c.end) || Math.min(S.duration, start + 1);
   const label = c.label || c.text || `copy-${idx + 1}`;
-  const width = Math.max(24, px(end - start));
+  const { compact, width } = clipBox(start, end);
   return h('div', {
-    class: 'tl-clip',
+    class: `tl-clip${compact ? ' tl-clip-compact' : ''}`,
     style: `left:${px(start)}px;width:${width}px`,
     title: `${label} (${start.toFixed(2)}s - ${end.toFixed(2)}s)`,
     'data-seek-start': start,
   },
-  h('span', { class: 'tl-clip-name' }, label),
-  clipCurveSvg({}));
+  ...(compact ? [] : [h('span', { class: 'tl-clip-name' }, label), clipCurveSvg({})]));
 }
 
 function soundCueEl(cue, attrs) {
@@ -402,6 +414,23 @@ function handleSoundLaneClick(e) {
   else if (cue.dataset.seekAt != null) seek(Number(cue.dataset.seekAt));
 }
 
+function packedLane(lane, els) {
+  const { rows, placed } = packLane(els.map((el) => ({ left: parseFloat(el.style.left), width: parseFloat(el.style.width) })), LANE_MAX_ROWS);
+  const hidden = els.filter((_, i) => placed[i] < 0);
+  const shown = els.filter((_, i) => placed[i] >= 0);
+  els.forEach((el, i) => { if (placed[i] >= 0) el.style.top = `${LANE_PAD + placed[i] * LANE_PITCH}px`; });
+  const strip = hidden.length ? LANE_MORE_H : 0;
+  lane.style.height = `${Math.max(LANE_MIN_H, LANE_PAD * 2 + rows * LANE_PITCH - LANE_GAP + strip)}px`;
+  if (!hidden.length) return shown;
+  const more = h('button', {
+    type: 'button',
+    class: 'tl-more',
+    style: `left:${Math.min(...hidden.map((el) => parseFloat(el.style.left)))}px;top:${LANE_PAD + rows * LANE_PITCH - LANE_GAP + 2}px`,
+    title: hidden.map((el) => el.title).join('\n'),
+  }, `+${hidden.length}`);
+  return [...shown, more];
+}
+
 function renderTimeline() {
   const width = Math.max(360, px(S.duration) + 48);
   const ruler = $('ruler');
@@ -418,8 +447,8 @@ function renderTimeline() {
   }));
 
   const { visualEls, textEls, soundEls } = buildTimelineLanes();
-  vLane.replaceChildren(...visualEls);
-  tLane.replaceChildren(...textEls);
+  vLane.replaceChildren(...packedLane(vLane, visualEls));
+  tLane.replaceChildren(...packedLane(tLane, textEls));
   sLane.replaceChildren(...soundEls);
   monitor?.renderTimelineExtras(ruler, sLane, px, S.duration, width);
   if ($('tl-dur')) $('tl-dur').textContent = `${S.duration.toFixed(2)}s`;
@@ -1050,11 +1079,45 @@ let previewPollTimer = 0;
 function preloadPreviewVideo(rev) {
   const video = $('stage-video');
   if (!video || !rev || S.previewRev === rev) return;
+  const first = !S.previewRev || !video.src;
   S.previewRev = rev;
-  video.playsInline = true;
-  video.preload = 'auto';
-  video.src = `/api/preview-mp4?r=${rev}`;
-  video.load();
+  if (first) {
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.src = `/api/preview-mp4?r=${rev}`;
+    video.load();
+    return;
+  }
+  swapPreviewVideo(video, rev);
+}
+
+// The new file loads in a hidden twin and replaces the old one at the same time and play state, so the picture never goes blank.
+function swapPreviewVideo(old, rev) {
+  const next = old.cloneNode(false);
+  next.removeAttribute('id');
+  next.hidden = true;
+  next.playsInline = true;
+  next.preload = 'auto';
+  next.muted = old.muted;
+  const land = () => {
+    if (S.previewRev !== rev) { next.remove(); return; }
+    const at = clamp(old.currentTime, 0, next.duration || S.duration);
+    const resume = S.playing && S.previewMode === 'video';
+    next.onseeked = () => {
+      next.onseeked = null;
+      next.id = 'stage-video';
+      next.hidden = old.hidden;
+      old.id = '';
+      old.pause();
+      old.remove();
+      if (resume) startVideoPlayLoop();
+    };
+    next.currentTime = at;
+  };
+  next.onloadedmetadata = land;
+  old.after(next);
+  next.src = `/api/preview-mp4?r=${rev}`;
+  next.load();
 }
 
 function showVideoSurface(on) {
@@ -1082,11 +1145,12 @@ async function ensurePreviewMp4(trigger = true) {
         say('playing rendered preview');
       }
     }
+    if (st.error) say(`Preview render failed: ${st.error}`, true);
     if (!st.fresh && !st.rendering && trigger) {
       await api('/api/preview-render', { aspect: S.aspect });
       S.previewRendering = true;
     }
-    if (!st.fresh || S.previewRendering) {
+    if ((!st.fresh || st.rendering) && !st.error) {
       previewPollTimer = setTimeout(() => ensurePreviewMp4(false), 700);
     }
   } catch { /* server may be restarting */ }
@@ -1127,7 +1191,12 @@ async function setPreviewMode(mode) {
   S.forceLive = false;
   if (!video) return;
   const st = await api('/api/preview-status').catch(() => ({ ready: false }));
-  if (st.ready && st.rev) { preloadPreviewVideo(st.rev); activateVideoPreview(); return; }
+  if (st.ready && st.rev) {
+    preloadPreviewVideo(st.rev);
+    activateVideoPreview();
+    if (!st.fresh || !st.sharp) ensurePreviewMp4(true);
+    return;
+  }
   S.pendingVideoSwitch = true;
   say('Rendering preview MP4...');
   await ensurePreviewMp4(true);
