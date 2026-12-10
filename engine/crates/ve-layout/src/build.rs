@@ -53,6 +53,13 @@ impl Env {
             if self.families.contains(&name.to_ascii_lowercase()) || crate::fonts::BUNDLED.iter().any(|b| b.family == name) {
                 return;
             }
+            if crate::fonts::is_system_ui(name) {
+                if self.font_cx.collection.generic_families(parley::GenericFamily::SystemUi).next().is_some() {
+                    ve_dom::diag::warn("font-family", stack, "system-ui is the system UI font of this machine; other machines may draw another font");
+                    return;
+                }
+                continue;
+            }
             if self.font_cx.collection.family_id(name).is_some() {
                 ve_dom::diag::warn("font-family", stack, &format!("{name} is a system font here; other machines may draw another font"));
                 return;

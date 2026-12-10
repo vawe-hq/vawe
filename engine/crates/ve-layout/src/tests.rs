@@ -293,8 +293,8 @@ fn font_problems(html: &str) -> Vec<String> {
 
 #[test]
 fn generic_families_use_the_pinned_fonts_and_raise_no_problem() {
-    assert_eq!(crate::fonts::pin_generics(&["Inter".to_string(), "system-ui".into(), "sans-serif".into(), "monospace".into()]), "\"Inter\", \"VE Sans\", \"VE Sans\", \"VE Mono\"");
-    for stack in ["system-ui", "sans-serif", "serif", "ui-monospace", "-apple-system, BlinkMacSystemFont, sans-serif"] {
+    assert_eq!(crate::fonts::pin_generics(&["Inter".to_string(), "system-ui".into(), "sans-serif".into(), "monospace".into()]), "\"Inter\", system-ui, \"VE Sans\", \"VE Mono\"");
+    for stack in ["sans-serif", "serif", "ui-monospace"] {
         let p = font_problems(&format!("<p style='font-family:{stack}'>Hello</p>"));
         assert!(p.is_empty(), "{stack}: {p:?}");
     }
@@ -307,6 +307,20 @@ fn generic_text_is_the_same_bytes_on_every_machine() {
     let bytes = tree.font_bytes(run.font).unwrap();
     let pinned = crate::fonts::BUNDLED[0].sfnt();
     assert_eq!(**bytes, pinned);
+}
+
+#[test]
+fn system_ui_is_the_system_ui_font_of_the_machine_with_a_warning() {
+    let has_one = parley::FontContext::new().collection.generic_families(parley::GenericFamily::SystemUi).next().is_some();
+    let p = font_problems("<p style='font-family:system-ui'>Hello</p>");
+    assert!(p.len() == 1 && p[0].starts_with("warning: ") == has_one, "{p:?}");
+    let p = font_problems("<p style='font-family:-apple-system, BlinkMacSystemFont, sans-serif'>Hello</p>");
+    assert_eq!(p.len(), usize::from(has_one), "{p:?}");
+    if has_one {
+        let (doc, tree) = lay("<p id=a style='font-family:system-ui'>Hello</p>");
+        let run = &runs_of(&doc, &tree, "a")[0];
+        assert!(crate::fonts::BUNDLED.iter().all(|b| **tree.font_bytes(run.font).unwrap() != b.sfnt()));
+    }
 }
 
 fn anybody_run(face_weight: &str, weight: u16) -> crate::GlyphRun {

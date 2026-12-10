@@ -88,17 +88,24 @@ fn bundled_for(generic: &str) -> Option<&'static str> {
     match generic {
         "serif" | "ui-serif" => Some("VE Serif"),
         "monospace" | "ui-monospace" => Some("VE Mono"),
-        "sans-serif" | "system-ui" | "ui-sans-serif" | "ui-rounded" | "-apple-system" | "blinkmacsystemfont" | "cursive" | "fantasy" | "math" | "emoji" => Some("VE Sans"),
+        "sans-serif" | "ui-sans-serif" | "ui-rounded" | "cursive" | "fantasy" | "math" | "emoji" => Some("VE Sans"),
         _ => None,
     }
 }
 
-/// A `font-family` list for parley: each generic family becomes the pinned font of that generic, each name is quoted.
+/// Names Chrome on macOS draws in the system UI font (San Francisco). No free font has its metrics, so it is the installed one.
+pub(crate) fn is_system_ui(family: &str) -> bool {
+    matches!(family.to_ascii_lowercase().as_str(), "system-ui" | "-apple-system" | "blinkmacsystemfont")
+}
+
+/// A `font-family` list for parley: each generic family becomes the pinned font of that generic (`system-ui` stays the
+/// generic), each name is quoted.
 pub fn pin_generics(families: &[String]) -> String {
     families
         .iter()
         .map(|f| match bundled_for(&f.to_ascii_lowercase()) {
             Some(name) => format!("\"{name}\""),
+            None if is_system_ui(f) => "system-ui".to_string(),
             None => format!("\"{}\"", f.replace('"', "\\\"")),
         })
         .collect::<Vec<_>>()

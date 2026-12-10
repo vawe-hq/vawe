@@ -153,6 +153,7 @@ Measured against Chrome on macOS, the reference for the Chrome frames.
 - Raster: both compositors fill glyph paths from `outline::GlyphCache`. Core Text font smoothing widens each glyph by `smoothing_dilation(ppem)` device pixels on each side and raises its top edges by twice that, bottoms staying put; the paths carry the same offset (FreeType's emboldening).
 - Synthesis: a face with no italic is skewed by tan 14 degrees; a face 200 or more lighter than asked for is emboldened by Skia's fake-bold width.
 - Page faces follow Blink's `@font-face` weight range: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked.
+- `system-ui`, `-apple-system` and `BlinkMacSystemFont` are the installed system UI font (San Francisco on macOS, as in Chrome): no free font has its metrics. The page gets a warning, as for any system font; on a machine with none, the next family of the list is used.
 
 ## 3D transforms
 
