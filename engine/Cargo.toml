@@ -58,3 +58,7 @@ opt-level = 1
 [profile.release]
 lto = "thin"
 codegen-units = 16
+
+# parley_engine 0.14.0 with Blink's macOS ascent rounding for Times and Helvetica: vendor/parley_engine/src/shape/shaped_text.rs, `blink_mac_ascent`.
+[patch.crates-io]
+parley_engine = { path = "vendor/parley_engine" }
