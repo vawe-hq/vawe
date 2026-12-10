@@ -38,11 +38,6 @@ fn static_imports(source: &str) -> Vec<String> {
     re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../") || (spec.starts_with('/') && !spec.starts_with("//"))) && !spec.contains("://")).collect()
 }
 
-/// The folder `/absolute` urls resolve against: the nearest parent that holds `core/engine/page-clock.js`.
-fn repo_root(dir: &Path) -> Option<std::path::PathBuf> {
-    dir.ancestors().find(|d| d.join("core/engine/page-clock.js").is_file()).map(Path::to_path_buf)
-}
-
 fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
     let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     // Vendored libraries are not the page's own code: three's WebGPU build also names the WebGL context.
@@ -200,9 +195,9 @@ mod tests {
     #[test]
     fn flags_unsupported_css_and_dom() {
         let r = check_source(&page(
-            "<style>div{zoom:2;color:red}</style><div style='mask-image:linear-gradient(red,blue)'></div><script>new ResizeObserver(()=>{}); c.getContext('2d')</script>",
+            "<style>div{zoom:2;color:red}</style><div style='mask-type:alpha'></div><script>new ResizeObserver(()=>{}); c.getContext('2d')</script>",
         ));
-        assert_eq!(r.unsupported_css, vec!["zoom", "mask-image"]);
+        assert_eq!(r.unsupported_css, vec!["zoom", "mask-type"]);
         assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
     }
 

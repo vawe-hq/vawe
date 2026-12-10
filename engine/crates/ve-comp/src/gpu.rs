@@ -9,7 +9,7 @@ use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::Thread;
 use ve_encode::{Frame, PixelFormat};
-use ve_paint::scene::{FilterOp, FilterPass, Pass, SceneBuilder, WarpPass, WarpSource};
+use ve_paint::scene::{FilterOp, FilterPass, Pass, SceneBuilder, SvgOp, WarpPass, WarpSource};
 use ve_paint::DisplayList;
 use vello::low_level::vello_encoding::Encoding;
 use vello::peniko::Color;
@@ -48,6 +48,8 @@ enum Stage {
     Box { src: u8, dst: u8, dir: u32, left: u32, right: u32 },
     Combine { src: u8, orig: u8, dst: u8, dx: f32, dy: f32, color: [f32; 4] },
     Unpremul(u8),
+    /// An svg filter: the pixels of texture `src` go to the CPU, the result comes back in `dst`.
+    Svg { src: u8, dst: u8, op: SvgOp },
 }
 
 /// A blur of `sigma` as stages from `cur` into `d`, using `t` as the other scratch texture. Small sigma is one pass of
@@ -66,7 +68,7 @@ fn blur_stages(stages: &mut Vec<Stage>, cur: u8, t: u8, d: u8, sigma: f32) {
 
 struct PassTextures {
     /// Three scratch textures and the final image texture (index 3).
-    _tex: [Texture; 4],
+    tex: [Texture; 4],
     views: [TextureView; 4],
     groups: HashMap<(u8, u8, u8), BindGroup>,
     /// The scene and stage uniforms the image texture holds the result of.
@@ -175,6 +177,46 @@ fn shared_device() -> Result<(Device, Queue, String), CompError> {
         .map_err(CompError::NoAdapter)
 }
 
+/// Runs an svg filter between two textures of a pass: reads `src` back when the filter uses its pixels, runs it on the CPU and
+/// writes the result to `dst`. The pixels are premultiplied RGBA8 on both sides.
+fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u8), op: &SvgOp, (w, h): (u32, u32)) -> Result<(), CompError> {
+    let err = |e: &dyn std::fmt::Display| CompError::Render(e.to_string());
+    let (wz, hz) = (w as usize, h as usize);
+    let mut px = vec![0u8; wz * hz * 4];
+    if crate::fx::reads_source(&op.filter.filter) {
+        let padded = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some("svg filter readback"), size: padded as u64 * h as u64, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let mut enc = device.create_command_encoder(&Default::default());
+        enc.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: &pt.tex[src as usize], mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(h) } },
+            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+        );
+        let submission = queue.submit([enc.finish()]);
+        let (tx, rx) = std::sync::mpsc::channel();
+        buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        device.poll(wgpu::PollType::Wait { submission_index: Some(submission), timeout: None }).map_err(|e| err(&e))?;
+        rx.recv().map_err(|e| err(&e))?.map_err(|e| err(&e))?;
+        {
+            let view = buffer.slice(..).get_mapped_range().map_err(|e| err(&e))?;
+            for y in 0..hz {
+                px[y * wz * 4..(y + 1) * wz * 4].copy_from_slice(&view[y * padded as usize..y * padded as usize + wz * 4]);
+            }
+        }
+        buffer.unmap();
+    }
+    crate::fx::apply(&op.filter.filter, op.to_texture, &mut px, wz, hz).map_err(CompError::Render)?;
+    queue.write_texture(
+        wgpu::TexelCopyTextureInfo { texture: &pt.tex[dst as usize], mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        &px,
+        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * w), rows_per_image: Some(h) },
+        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+    );
+    Ok(())
+}
+
 fn words(w: &[u32]) -> Vec<u8> {
     w.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
@@ -247,6 +289,12 @@ impl GpuCompositor {
     fn draw(&mut self, list: &DisplayList) -> Result<(), CompError> {
         self.ensure_targets(list.width, list.height);
         let plan = self.builder.build(list);
+        if !plan.problems.is_empty() {
+            let mut p = plan.problems.clone();
+            p.sort();
+            p.dedup();
+            return Err(CompError::Render(p.join("; ")));
+        }
         if plan.missing_fonts > 0 {
             return Err(CompError::Render(format!("{} text runs use a font that was never loaded", plan.missing_fonts)));
         }
@@ -274,13 +322,14 @@ impl GpuCompositor {
         let key = pass.image.data.id();
         if !self.passes.contains_key(&key) {
             let mk = |extra| storage_texture(&self.device, pass.width, pass.height, extra);
-            let tex = [mk(TextureUsages::empty()), mk(TextureUsages::empty()), mk(TextureUsages::empty()), mk(TextureUsages::COPY_SRC)];
+            let scratch = TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
+            let tex = [mk(scratch), mk(scratch), mk(scratch), mk(TextureUsages::COPY_SRC)];
             let views = [0, 1, 2, 3].map(|i| tex[i].create_view(&Default::default()));
             self.renderer.override_image(
                 &pass.image,
                 Some(wgpu::TexelCopyTextureInfoBase { texture: tex[3].clone(), mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }),
             );
-            self.passes.insert(key, PassTextures { _tex: tex, views, groups: HashMap::new(), drawn: None });
+            self.passes.insert(key, PassTextures { tex, views, groups: HashMap::new(), drawn: None });
         }
         self.passes.get_mut(&key).expect("just inserted")
     }
@@ -294,6 +343,10 @@ impl GpuCompositor {
         for op in &pass.ops {
             let (t, d) = ((cur + 1) % 3, (cur + 2) % 3);
             match *op {
+                FilterOp::Svg(ref svg) => {
+                    stages.push(Stage::Svg { src: cur, dst: t, op: svg.clone() });
+                    cur = t;
+                }
                 FilterOp::Blur { sigma } => {
                     blur_stages(&mut stages, cur, t, d, sigma);
                     cur = d;
@@ -316,6 +369,7 @@ impl GpuCompositor {
                 Stage::Box { dir, left, right, .. } => words(&[w, h, *dir, 0, 0, f(*left as f32), f(*right as f32), 0, 0, 0, 0, 0]),
                 Stage::Combine { dx, dy, color, .. } => words(&[w, h, 0, 1, 0, f(*dx), f(*dy), 0, f(color[0]), f(color[1]), f(color[2]), f(color[3])]),
                 Stage::Unpremul(_) => words(&[w, h, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
+                Stage::Svg { .. } => Vec::new(),
             })
             .collect();
         let mut params = uniforms.concat();
@@ -324,7 +378,16 @@ impl GpuCompositor {
                 Stage::Blur(a, b, ..) | Stage::Box { src: a, dst: b, .. } => [0, *a, *b, 0],
                 Stage::Combine { src, orig, dst, .. } => [1, *src, *orig, *dst],
                 Stage::Unpremul(a) => [2, *a, 0, 0],
+                Stage::Svg { src, dst, .. } => [3, *src, *dst, 0],
             });
+        }
+        for s in &stages {
+            if let Stage::Svg { op, .. } = s {
+                params.extend(op.filter.key.to_le_bytes());
+                for v in op.to_texture {
+                    params.extend(v.to_bits().to_le_bytes());
+                }
+            }
         }
         let same = self.passes[&key].drawn.as_ref().is_some_and(|(scene, p)| *p == params && crate::reuse::same_scene(scene, pass.scene.encoding(), &self.redrawn));
         if same {
@@ -338,7 +401,9 @@ impl GpuCompositor {
         let mut offsets = Vec::new();
         for (i, u) in uniforms.iter().enumerate() {
             let off = i as u64 * UNIFORM_STRIDE;
-            self.queue.write_buffer(&self.filter_uniform, off, u);
+            if !u.is_empty() {
+                self.queue.write_buffer(&self.filter_uniform, off, u);
+            }
             offsets.push(off as u32);
         }
         let layout = self.pipes.filter_layout.clone();
@@ -351,6 +416,7 @@ impl GpuCompositor {
                 Stage::Blur(src, dst, ..) | Stage::Box { src, dst, .. } => (*src, *src, *dst),
                 Stage::Combine { src, orig, dst, .. } => (*src, *orig, *dst),
                 Stage::Unpremul(src) => (*src, *src, 3),
+                Stage::Svg { src, dst, .. } => (*src, *src, *dst),
             });
         }
         for k in &groups_needed {
@@ -372,14 +438,24 @@ impl GpuCompositor {
             }
         }
         let mut enc = device.create_command_encoder(&Default::default());
-        {
+        let mut i = 0;
+        while i < stages.len() {
+            if let Stage::Svg { src, dst, op } = &stages[i] {
+                self.queue.submit([enc.finish()]);
+                run_svg(device, &self.queue, pt, (*src, *dst), op, (w, h))?;
+                enc = device.create_command_encoder(&Default::default());
+                i += 1;
+                continue;
+            }
             let mut cp = enc.begin_compute_pass(&Default::default());
-            for (i, s) in stages.iter().enumerate() {
+            while i < stages.len() && !matches!(stages[i], Stage::Svg { .. }) {
+                let s = &stages[i];
                 let pipe = match s {
                     Stage::Blur(..) => &self.pipes.blur,
                     Stage::Box { .. } => &self.pipes.box_blur,
                     Stage::Combine { .. } => &self.pipes.combine,
                     Stage::Unpremul(_) => &self.pipes.unpremul,
+                    Stage::Svg { .. } => break,
                 };
                 cp.set_pipeline(pipe);
                 cp.set_bind_group(0, &pt.groups[&groups_needed[i]], &[offsets[i]]);
@@ -387,6 +463,7 @@ impl GpuCompositor {
                     Stage::Box { dir, .. } => cp.dispatch_workgroups(if *dir == 0 { h } else { w }.div_ceil(64), 1, 1),
                     _ => cp.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1),
                 }
+                i += 1;
             }
         }
         self.queue.submit([enc.finish()]);

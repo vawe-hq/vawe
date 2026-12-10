@@ -1,10 +1,12 @@
 //! LayoutTree + StyleMap to DisplayList: paint order (stacking contexts, z-index), decorations and effect layers.
 
+mod mask;
+
 use crate::convert::{self, record};
 use crate::decoration::{self, Decoration, Layer};
 use crate::image as geo;
 use crate::transform3d::Mat4;
-use crate::{Affine, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Image, ImageCache, LayerParams, Projection, RasterImage};
+use crate::{Affine, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Filter, Image, ImageCache, LayerParams, Projection, RasterImage, svgfilter};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -196,7 +198,7 @@ impl<'a> Builder<'a> {
                 any = true;
             }
         }
-        l.filters = convert::filters(s);
+        l.filters = convert::filters(s, &|id| self.css_svg_filter(id, rect));
         any |= !l.filters.is_empty();
         l.blend = convert::blend(s.mix_blend_mode());
         any |= l.blend != BlendMode::Normal;
@@ -246,6 +248,7 @@ impl<'a> Builder<'a> {
         s.transform_style() == TransformStyle::Preserve3d
             && s.opacity() >= 1.0
             && s.filter().is_empty()
+            && s.mask_image().iter().all(|i| matches!(i, css::Image::None))
             && s.clip_path().is_none()
             && s.mix_blend_mode() == typed::BlendMode::Normal
             && s.isolation() != Isolation::Isolate
@@ -360,12 +363,34 @@ impl<'a> Builder<'a> {
             && self.forms_context(s, &layer) && self.subtree_blends(id) {
                 layer = Some(LayerParams { isolate: true, ..LayerParams::default() });
             }
-        let layers = layer.map_or_else(Vec::new, split_projection);
+        let mask = style.and_then(|s| self.mask_plan(id, s));
+        let mut layers = layer.map_or_else(Vec::new, split_projection);
+        let mut inner = None;
+        if mask.is_some() {
+            for l in &mut layers {
+                if !l.filters.is_empty() {
+                    inner = Some(LayerParams { filters: std::mem::take(&mut l.filters), ..LayerParams::default() });
+                }
+            }
+        }
         for l in &layers {
+            self.items.push(DisplayItem::PushLayer(l.clone()));
+        }
+        if let Some(m) = &mask {
+            self.items.push(DisplayItem::PushLayer(LayerParams { isolate: true, clip: Some(Clip::Rect { rect: m.clip, radii: CornerRadii::default() }), ..LayerParams::default() }));
+        }
+        if let Some(l) = &inner {
             self.items.push(DisplayItem::PushLayer(l.clone()));
         }
         self.decor(id);
         self.paint_children(id);
+        if inner.is_some() {
+            self.items.push(DisplayItem::PopLayer);
+        }
+        if let Some(m) = mask {
+            self.items.extend(m.items);
+            self.items.push(DisplayItem::PopLayer);
+        }
         for _ in &layers {
             self.items.push(DisplayItem::PopLayer);
         }
@@ -466,7 +491,7 @@ impl<'a> Builder<'a> {
         }
         let b = self.layout.get(id);
         let rect = b.rect;
-        let mut svg_item = None;
+        let mut svg_item = Vec::new();
         match b.kind {
             BoxKind::Text => {
                 if let Some(t) = &b.text {
@@ -483,15 +508,15 @@ impl<'a> Builder<'a> {
                 }
                 return;
             }
-            BoxKind::Svg => svg_item = self.svg_markup(id).map(|markup| DisplayItem::Svg { node: b.node, rect, markup }),
+            BoxKind::Svg => svg_item = self.svg_items(id, rect),
             _ => {}
         }
         let Some(s) = self.style(id) else {
-            self.items.extend(svg_item);
+            self.items.extend(svg_item.drain(..));
             return;
         };
         if rect.w <= 0.0 || rect.h <= 0.0 {
-            self.items.extend(svg_item);
+            self.items.extend(svg_item.drain(..));
             return;
         }
         let radii = self.radii(id, s);
@@ -508,7 +533,7 @@ impl<'a> Builder<'a> {
         for sh in shadows.iter().filter(|x| x.inset) {
             self.push_shadow(s, rect, radii, sh);
         }
-        self.items.extend(svg_item);
+        self.items.extend(svg_item.drain(..));
         self.push_border(s, rect, radii);
         if b.kind == BoxKind::Replaced && self.doc.is_some_and(|d| d.tag(b.node) == Some("img")) {
             self.paint_img(id, s, rect, radii);
@@ -728,14 +753,90 @@ impl<'a> Builder<'a> {
         }
     }
 
-    fn svg_markup(&self, id: BoxId) -> Option<Arc<str>> {
-        let doc = self.doc?;
+    /// The items of an inline `<svg>`. A direct child with a `filter` attribute is drawn in a layer of its own, so its filter runs
+    /// on that child alone and the svg keeps its paint order.
+    fn svg_items(&self, id: BoxId, rect: Rect) -> Vec<DisplayItem> {
+        let Some(doc) = self.doc else { return vec![] };
         let node = self.layout.get(id).node;
-        let rect = self.rect_of(id);
-        let mut out = String::new();
-        write_svg(doc, self.styles, node, true, rect, &mut out);
-        Some(out.into())
+        let kids: Vec<NodeId> = doc.children(node).to_vec();
+        let filtered: Vec<bool> = kids.iter().map(|c| has_filter_attr(doc, *c)).collect();
+        if doc.get_attribute(node, "filter").is_some_and(|f| f.contains("url(")) {
+            record("filter", "", "a filter attribute on the svg element is not supported: put it on a child or use the css filter property");
+        }
+        if !filtered.contains(&true) {
+            let mut out = String::new();
+            write_svg(doc, self.styles, node, true, rect, &[], &mut out);
+            return vec![DisplayItem::Svg { node, rect, markup: out.into() }];
+        }
+        for k in &kids {
+            if !has_filter_attr(doc, *k) && doc.descendants(*k).into_iter().any(|d| has_filter_attr(doc, d)) {
+                record("filter", "", "an svg filter attribute below a direct child of the svg is not supported");
+            }
+        }
+        let chunk = |picked: &[NodeId], strip: &[&str]| {
+            let mut out = String::new();
+            write_svg_open(doc, self.styles, node, rect, &mut out);
+            for k in &kids {
+                if is_definition(doc, *k) {
+                    write_svg(doc, self.styles, *k, false, rect, &[], &mut out);
+                }
+            }
+            for k in picked {
+                write_svg(doc, self.styles, *k, false, rect, strip, &mut out);
+            }
+            out.push_str("</svg>");
+            out
+        };
+        let mut items = Vec::new();
+        let mut run: Vec<NodeId> = Vec::new();
+        let flush = |run: &mut Vec<NodeId>, items: &mut Vec<DisplayItem>| {
+            if !run.is_empty() {
+                items.push(DisplayItem::Svg { node, rect, markup: chunk(run, &[]).into() });
+                run.clear();
+            }
+        };
+        for (k, f) in kids.iter().zip(&filtered) {
+            if *f {
+                flush(&mut run, &mut items);
+                let (filter, opacity) = match svgfilter::resolve(&chunk(&[*k], &[]), (rect.x, rect.y)) {
+                    Ok(r) => r,
+                    Err(reason) => {
+                        record("filter", &doc.get_attribute(*k, "filter").unwrap_or_default(), &reason);
+                        continue;
+                    }
+                };
+                items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect, radii: CornerRadii::default() }), ..LayerParams::default() }));
+                items.push(DisplayItem::PushLayer(LayerParams { opacity, filters: vec![Filter::Svg(filter)], ..LayerParams::default() }));
+                items.push(DisplayItem::Svg { node, rect, markup: chunk(&[*k], &["filter", "opacity"]).into() });
+                items.push(DisplayItem::PopLayer);
+                items.push(DisplayItem::PopLayer);
+            } else if !is_definition(doc, *k) && matches!(doc.node(*k).kind, NodeKind::Element(_)) {
+                run.push(*k);
+            }
+        }
+        flush(&mut run, &mut items);
+        items
     }
+
+    /// `filter: url(#id)` on an html element: the `<filter>` element is read as if it filtered a rect of the element's border box.
+    fn css_svg_filter(&self, id: &str, rect: Rect) -> Result<Filter, String> {
+        let doc = self.doc.ok_or("the page has no document to find the filter in")?;
+        let node = doc.get_element_by_id(id).filter(|n| doc.tag(*n) == Some("filter")).ok_or_else(|| format!("no <filter id=\"{id}\"> in the page"))?;
+        let mut def = String::new();
+        write_svg(doc, self.styles, node, false, rect, &[], &mut def);
+        let (w, h) = (rect.w.max(1.0), rect.h.max(1.0));
+        let markup = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><defs>{def}</defs><rect width=\"{w}\" height=\"{h}\" filter=\"url(#{id})\"/></svg>");
+        svgfilter::resolve(&markup, (rect.x, rect.y)).map(|(f, _)| Filter::Svg(f))
+    }
+}
+
+fn has_filter_attr(doc: &Document, node: NodeId) -> bool {
+    matches!(doc.node(node).kind, NodeKind::Element(_)) && doc.get_attribute(node, "filter").is_some_and(|f| f.trim_start().starts_with("url("))
+}
+
+/// Elements that paint nothing by themselves but are named by others.
+fn is_definition(doc: &Document, node: NodeId) -> bool {
+    matches!(doc.tag(node).map(str::to_ascii_lowercase).as_deref(), Some("defs" | "filter" | "lineargradient" | "radialgradient" | "pattern" | "mask" | "clippath" | "symbol" | "style" | "title" | "desc" | "marker"))
 }
 
 const MAX_TILES: usize = 2048;
@@ -773,70 +874,96 @@ fn paint_attr(s: &ComputedStyle, p: &Paint) -> String {
     }
 }
 
-/// Serialises an `<svg>` subtree. Computed fill, stroke and stroke-* values replace the presentation attributes.
-fn write_svg(doc: &Document, styles: &StyleMap, node: NodeId, root: bool, rect: Rect, out: &mut String) {
+/// The opening tag of the root `<svg>`, sized to `rect`, with computed paint values.
+fn write_svg_open(doc: &Document, styles: &StyleMap, node: NodeId, rect: Rect, out: &mut String) {
+    if let NodeKind::Element(el) = &doc.node(node).kind {
+        write_open(doc, styles, node, el, true, rect, &[], out);
+        out.push('>');
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Element, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
+    let overrides: Vec<(&str, String)> = styles.get(node).map_or_else(Vec::new, |s| {
+        let [dasharray, dashoffset] = crate::dash::attrs(doc, node, s);
+        let mut list = vec![
+            ("fill", paint_attr(s, s.fill())),
+            ("stroke", paint_attr(s, s.stroke())),
+            ("stroke-width", s.stroke_width().to_string()),
+            ("stroke-linecap", s.stroke_linecap().as_css().to_string()),
+            ("stroke-linejoin", s.stroke_linejoin().as_css().to_string()),
+            (dasharray.0, dasharray.1),
+            (dashoffset.0, dashoffset.1),
+        ];
+        if !root {
+            if s.visibility() != Visibility::Visible {
+                list.push(("visibility", "hidden".into()));
+            }
+            if s.opacity() < 1.0 && !skip.contains(&"opacity") {
+                list.push(("opacity", s.opacity().clamp(0.0, 1.0).to_string()));
+            }
+            let has_xform = s.translate().is_some() || s.rotate().angle != 0.0 || s.scale() != (1.0, 1.0, 1.0) || !s.transform().is_empty();
+            if has_xform {
+                match convert::matrix(s, rect).flatten().as_affine() {
+                    Some([a, b, c, d, e, f]) => list.push(("transform", format!("matrix({a} {b} {c} {d} {e} {f})"))),
+                    None => ve_dom::diag::unsupported("transform", "3d", "projective 3D transform on an inline SVG child is not supported"),
+                }
+            }
+        }
+        list
+    });
+    out.push('<');
+    out.push_str(&el.tag);
+    if root {
+        out.push_str(" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"");
+        out.push_str(&format!(" width=\"{}\" height=\"{}\"", rect.w, rect.h));
+    }
+    for a in &el.attrs {
+        let lname = a.name.to_ascii_lowercase();
+        if root && matches!(lname.as_str(), "width" | "height" | "xmlns") {
+            continue;
+        }
+        if skip.contains(&lname.as_str()) {
+            continue;
+        }
+        if lname == "style" && !skip.is_empty() {
+            let kept: Vec<&str> = a.value.split(';').filter(|d| d.split(':').next().is_some_and(|p| !skip.contains(&p.trim().to_ascii_lowercase().as_str()))).collect();
+            if !kept.is_empty() {
+                out.push_str(" style=\"");
+                escape(&kept.join(";"), out);
+                out.push('"');
+            }
+            continue;
+        }
+        if overrides.iter().any(|(n, _)| *n == lname) {
+            continue;
+        }
+        out.push(' ');
+        out.push_str(&a.name);
+        out.push_str("=\"");
+        escape(&a.value, out);
+        out.push('"');
+    }
+    for (n, v) in &overrides {
+        out.push_str(&format!(" {n}=\""));
+        escape(v, out);
+        out.push('"');
+    }
+}
+
+/// Serialises an `<svg>` subtree. Computed fill, stroke and stroke-* values replace the presentation attributes. `skip` names
+/// attributes and style properties to leave out of `node` itself (not of its children).
+fn write_svg(doc: &Document, styles: &StyleMap, node: NodeId, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
     match &doc.node(node).kind {
         NodeKind::Text(t) => escape(t, out),
         NodeKind::Element(el) => {
             if !root && styles.get(node).is_some_and(|s| s.display() == typed::Display::None) {
                 return;
             }
-            let overrides: Vec<(&str, String)> = styles.get(node).map_or_else(Vec::new, |s| {
-                let [dasharray, dashoffset] = crate::dash::attrs(doc, node, s);
-                let mut list = vec![
-                    ("fill", paint_attr(s, s.fill())),
-                    ("stroke", paint_attr(s, s.stroke())),
-                    ("stroke-width", s.stroke_width().to_string()),
-                    ("stroke-linecap", s.stroke_linecap().as_css().to_string()),
-                    ("stroke-linejoin", s.stroke_linejoin().as_css().to_string()),
-                    (dasharray.0, dasharray.1),
-                    (dashoffset.0, dashoffset.1),
-                ];
-                if !root {
-                    if s.visibility() != Visibility::Visible {
-                        list.push(("visibility", "hidden".into()));
-                    }
-                    if s.opacity() < 1.0 {
-                        list.push(("opacity", s.opacity().clamp(0.0, 1.0).to_string()));
-                    }
-                    let has_xform = s.translate().is_some() || s.rotate().angle != 0.0 || s.scale() != (1.0, 1.0, 1.0) || !s.transform().is_empty();
-                    if has_xform {
-                        match convert::matrix(s, rect).flatten().as_affine() {
-                            Some([a, b, c, d, e, f]) => list.push(("transform", format!("matrix({a} {b} {c} {d} {e} {f})"))),
-                            None => ve_dom::diag::unsupported("transform", "3d", "projective 3D transform on an inline SVG child is not supported"),
-                        }
-                    }
-                }
-                list
-            });
-            out.push('<');
-            out.push_str(&el.tag);
-            if root {
-                out.push_str(" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"");
-                out.push_str(&format!(" width=\"{}\" height=\"{}\"", rect.w, rect.h));
-            }
-            for a in &el.attrs {
-                let lname = a.name.to_ascii_lowercase();
-                if root && matches!(lname.as_str(), "width" | "height" | "xmlns") {
-                    continue;
-                }
-                if overrides.iter().any(|(n, _)| *n == lname) {
-                    continue;
-                }
-                out.push(' ');
-                out.push_str(&a.name);
-                out.push_str("=\"");
-                escape(&a.value, out);
-                out.push('"');
-            }
-            for (n, v) in &overrides {
-                out.push_str(&format!(" {n}=\""));
-                escape(v, out);
-                out.push('"');
-            }
+            write_open(doc, styles, node, el, root, rect, skip, out);
             out.push('>');
             for c in doc.children(node) {
-                write_svg(doc, styles, *c, false, rect, out);
+                write_svg(doc, styles, *c, false, rect, &[], out);
             }
             out.push_str("</");
             out.push_str(&el.tag);

@@ -3,6 +3,7 @@
 //! blend is discrete: the first value up to 50%, the second after.
 
 use lightningcss::properties::Property as P;
+use lightningcss::properties::background::BackgroundSize;
 use lightningcss::properties::border::BorderSideWidth;
 use lightningcss::properties::font::{AbsoluteFontWeight, FontSize, FontStretch, FontWeight, LineHeight, VerticalAlign};
 use lightningcss::values::percentage::Percentage;
@@ -217,6 +218,8 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
     same!(a, b; Scale => |x, y| lerp_scale(x, y, t)?);
     prefixed!(a, b; Transform => |x, y| lightningcss::properties::transform::TransformList(lerp_transform(&x.0, &y.0, t)?));
     prefixed!(a, b; TransformOrigin => |x, y| lerp_origin(x, y, t)?);
+    prefixed!(a, b; MaskPosition => |x, y| mask_positions(x, y, t)?.into_iter().collect());
+    prefixed!(a, b; MaskSize => |x, y| mask_sizes(x, y, t)?.into_iter().collect());
     prefixed!(a, b; Filter => |x, y| lerp_filters(x, y, t, cur)?);
     prefixed!(a, b; BoxShadow => |x, y| lerp_shadows(x, y, t, cur)?.into_iter().collect());
     prefixed!(a, b; ClipPath => |x, y| clip(x, y, t)?);
@@ -236,6 +239,24 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
         (P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(x)), P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(y))) => Some(P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(lerp_lp(x, y, t)?))),
         _ => None,
     }
+}
+
+/// `mask-position` and `mask-size` are lists: they blend layer by layer once both are repeated to their common length.
+fn mask_positions(a: &[lightningcss::values::position::Position], b: &[lightningcss::values::position::Position], t: f64) -> Option<Vec<lightningcss::values::position::Position>> {
+    let len = lcm(a.len(), b.len());
+    (0..len).map(|i| lerp_origin(&a[i % a.len()], &b[i % b.len()], t)).collect()
+}
+
+fn mask_sizes(a: &[BackgroundSize], b: &[BackgroundSize], t: f64) -> Option<Vec<BackgroundSize>> {
+    let len = lcm(a.len(), b.len());
+    (0..len)
+        .map(|i| match (&a[i % a.len()], &b[i % b.len()]) {
+            (BackgroundSize::Explicit { width: w1, height: h1 }, BackgroundSize::Explicit { width: w2, height: h2 }) => {
+                Some(BackgroundSize::Explicit { width: lpa(w1, w2, t)?, height: lpa(h1, h2, t)? })
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// Lists blend item by item once both are repeated to their common length; `none` is discrete.

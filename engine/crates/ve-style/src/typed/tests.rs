@@ -126,11 +126,11 @@ fn three_d_transforms_and_their_properties_are_typed() {
 
 #[test]
 fn unsupported_declarations_are_recorded_with_the_element() {
-    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:brightness(2);mask-size:20px;display:flex}</style><body><div id=a class=k>");
+    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:brightness(2);mask-type:alpha;display:flex}</style><body><div id=a class=k>");
     let s = of(&doc, &map, "a");
     assert_eq!(s.display(), Display::Flex);
     let props: Vec<&str> = s.unsupported().iter().map(|u| u.property.as_str()).collect();
-    assert_eq!(props, vec!["zoom", "width", "filter", "mask-size"]);
+    assert_eq!(props, vec!["zoom", "width", "filter", "mask-type"]);
     assert!(s.unsupported().iter().all(|u| u.element == "div#a.k" && !u.reason.is_empty()));
     let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     let sheet: Vec<&str> = engine.unsupported().iter().map(|u| u.property.as_str()).collect();
@@ -140,9 +140,9 @@ fn unsupported_declarations_are_recorded_with_the_element() {
 
 #[test]
 fn unsupported_inline_style_and_var_declarations_are_recorded() {
-    let (doc, map) = resolve("<style>#a{--w: bogus; width:var(--w)}</style><body><div id=a style='mask-image:linear-gradient(red,blue)'>");
+    let (doc, map) = resolve("<style>#a{--w: bogus; width:var(--w)}</style><body><div id=a style='mask-type:alpha'>");
     let props: Vec<String> = of(&doc, &map, "a").unsupported().iter().map(|u| u.property.clone()).collect();
-    assert_eq!(props, vec!["width".to_string(), "mask-image".to_string()]);
+    assert_eq!(props, vec!["width".to_string(), "mask-type".to_string()]);
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn border_style_alone_is_medium_wide() {
 
 #[test]
 fn initial_values_of_undrawn_properties_are_not_refused() {
-    let css = "mask-image:none;mask:none;-webkit-mask-image:none;mask-size:auto;mask-repeat:repeat;mask-position:0% 0%;mask-composite:add;transform-box:view-box;\
+    let css = "mask-image:none;mask:none;-webkit-mask-image:none;mask-size:auto;mask-repeat:repeat;mask-position:0% 0%;mask-composite:add;mask-type:luminance;transform-box:view-box;\
                list-style:none;fill-rule:nonzero;fill-opacity:1;stroke-opacity:1;stroke-miterlimit:4;font-optical-sizing:auto;font-feature-settings:normal;\
                text-decoration:none;font-stretch:100%;word-spacing:normal;vertical-align:baseline;stroke-dasharray:none;stroke-dashoffset:0";
     let (doc, map) = resolve(&format!("<style>#a{{{css}}}#b{{mask-image:initial;font-feature-settings:unset;mask-size:inherit}}</style><body><div id=a></div><div id=b>"));
@@ -187,7 +187,7 @@ fn initial_values_of_undrawn_properties_are_not_refused() {
 
 #[test]
 fn other_values_of_undrawn_properties_are_refused() {
-    for decl in ["mask-image:linear-gradient(#000,transparent)", "mask-size:20px", "mask:url(a.png) no-repeat", "transform-box:fill-box", "list-style:disc", "font-feature-settings:\"tnum\" 1", "font-optical-sizing:none", "fill-opacity:.5"] {
+    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:disc", "font-feature-settings:\"tnum\" 1", "font-optical-sizing:none", "fill-opacity:.5"] {
         let (doc, map) = resolve(&format!("<style>#a{{{decl}}}</style><body><div id=a>"));
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }

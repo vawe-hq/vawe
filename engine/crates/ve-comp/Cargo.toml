@@ -7,7 +7,7 @@ publish.workspace = true
 [features]
 default = []
 gpu = ["ve-paint/vello", "dep:wgpu", "dep:vello"]
-cpu = ["dep:vello_cpu", "dep:vello_svg", "dep:usvg", "dep:fearless_simd", "ve-image/svg-sink"]
+cpu = ["dep:vello_cpu", "dep:vello_svg", "dep:fearless_simd", "ve-image/svg-sink"]
 
 [dependencies]
 ve-paint.workspace = true
@@ -19,7 +19,7 @@ wgpu = { workspace = true, optional = true }
 vello = { workspace = true, optional = true }
 vello_cpu = { workspace = true, optional = true, features = ["multithreading"] }
 vello_svg = { workspace = true, optional = true }
-usvg = { workspace = true, optional = true }
+usvg.workspace = true
 fearless_simd = { workspace = true, optional = true, features = ["force_support_fallback"] }
 
 [dev-dependencies]

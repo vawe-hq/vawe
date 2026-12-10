@@ -173,10 +173,12 @@ pub struct Shadow {
 }
 
 /// One function of a `filter` list. Only the functions the paint stage draws are representable.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum FilterOp {
     Blur(f32),
     DropShadow { dx: f32, dy: f32, blur: f32, color: ColorValue },
+    /// `url(#id)`: the id of an svg `<filter>` element (the text after the `#`).
+    Url(String),
 }
 
 /// `font-variant-numeric` features.
@@ -291,4 +293,8 @@ keywords! {
     AnimationDirection { Normal = "normal", Reverse = "reverse", Alternate = "alternate", AlternateReverse = "alternate-reverse" }
     AnimationFillMode { None = "none", Forwards = "forwards", Backwards = "backwards", Both = "both" }
     AnimationPlayState { Running = "running", Paused = "paused" }
+    MaskMode { MatchSource = "match-source", Alpha = "alpha", Luminance = "luminance" }
+    MaskComposite { Add = "add", Subtract = "subtract", Intersect = "intersect", Exclude = "exclude" }
+    /// A geometry box of `mask-clip` and `mask-origin`; `NoClip` is `mask-clip` only.
+    MaskBox { BorderBox = "border-box", PaddingBox = "padding-box", ContentBox = "content-box", MarginBox = "margin-box", FillBox = "fill-box", StrokeBox = "stroke-box", ViewBox = "view-box", NoClip = "no-clip" }
 }

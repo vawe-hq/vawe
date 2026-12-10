@@ -1,0 +1,208 @@
+//! An svg `<filter>` resolved for one layer. usvg reads the element (units, subregions, defaults, `color-interpolation-filters`);
+//! this module checks that every primitive is one the compositors run and keeps the result with the map from the filter's user
+//! space to the layer's.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
+use usvg::filter::Kind;
+
+#[derive(Clone)]
+pub struct SvgFilter {
+    pub filter: Arc<usvg::filter::Filter>,
+    /// Filter user space to the layer's coordinates (page pixels), row-major `[a b c d e f]` as `Affine`.
+    pub to_layer: [f64; 6],
+    /// Names the markup and the map: two filters with one key are the same filter.
+    pub key: u64,
+}
+
+impl PartialEq for SvgFilter {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key && self.to_layer == other.to_layer
+    }
+}
+
+impl std::fmt::Debug for SvgFilter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "SvgFilter({}, key {:x})", self.filter.id(), self.key)
+    }
+}
+
+/// The primitives the compositors run. Anything else is refused when the display list is built.
+pub fn check(filter: &usvg::filter::Filter) -> Result<(), String> {
+    for p in filter.primitives() {
+        match p.kind() {
+            Kind::GaussianBlur(b) if b.std_dev_x().get() != b.std_dev_y().get() => return Err("feGaussianBlur with different x and y deviations is not supported".into()),
+            Kind::Blend(b) if matches!(b.mode(), usvg::BlendMode::Hue | usvg::BlendMode::Saturation | usvg::BlendMode::Color | usvg::BlendMode::Luminosity) => return Err("feBlend with a non-separable mode is not supported".into()),
+            _ => {}
+        }
+        let name = match p.kind() {
+            Kind::Blend(_) | Kind::ColorMatrix(_) | Kind::ComponentTransfer(_) | Kind::Composite(_) | Kind::DisplacementMap(_) | Kind::Flood(_) | Kind::GaussianBlur(_) | Kind::Merge(_) | Kind::Offset(_) | Kind::Turbulence(_) => continue,
+            Kind::ConvolveMatrix(_) => "feConvolveMatrix",
+            Kind::DiffuseLighting(_) => "feDiffuseLighting",
+            Kind::DropShadow(_) => "feDropShadow",
+            Kind::Image(_) => "feImage",
+            Kind::Morphology(_) => "feMorphology",
+            Kind::SpecularLighting(_) => "feSpecularLighting",
+            Kind::Tile(_) => "feTile",
+        };
+        return Err(format!("{name} is not supported"));
+    }
+    Ok(())
+}
+
+type Parsed = Result<(Arc<usvg::filter::Filter>, [f64; 6], f32), String>;
+
+thread_local! {
+    static PARSED: RefCell<HashMap<u64, Parsed>> = RefCell::new(HashMap::new());
+}
+
+fn hash_of(markup: &str) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    markup.hash(&mut h);
+    h.finish()
+}
+
+/// What usvg made of the first filtered element of `markup`: the filter, the element's map to the svg's pixels and its opacity.
+pub fn parse(markup: &str) -> (u64, Parsed) {
+    let key = hash_of(markup);
+    let hit = PARSED.with(|c| c.borrow().get(&key).cloned());
+    if let Some(hit) = hit {
+        return (key, hit);
+    }
+    let made = parse_uncached(markup);
+    PARSED.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() > 256 {
+            c.clear();
+        }
+        c.insert(key, made.clone());
+    });
+    (key, made)
+}
+
+fn find(g: &usvg::Group) -> Option<&usvg::Group> {
+    if !g.filters().is_empty() {
+        return Some(g);
+    }
+    g.children().iter().find_map(|n| match n {
+        usvg::Node::Group(inner) => find(inner),
+        _ => None,
+    })
+}
+
+/// usvg 0.48 clamps `feColorMatrix type="saturate"` to `[0, 1]`, while CSS/SVG Filter Effects allows values above 1.
+/// Rewrite `saturate` values above 1 into their equivalent `type="matrix"` before usvg parses the markup.
+fn expand_saturate_above_one(markup: &str) -> std::borrow::Cow<'_, str> {
+    if !markup.contains("saturate") {
+        return std::borrow::Cow::Borrowed(markup);
+    }
+    let mut out = String::with_capacity(markup.len() + 64);
+    let mut rest = markup;
+    let mut changed = false;
+    while let Some(pos) = rest.find("<feColorMatrix") {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos..];
+        let Some(end) = after.find('>') else {
+            out.push_str(after);
+            rest = "";
+            break;
+        };
+        let tag = &after[..=end];
+        if let Some(rewritten) = rewrite_saturate_tag(tag) {
+            out.push_str(&rewritten);
+            changed = true;
+        } else {
+            out.push_str(tag);
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    if changed { std::borrow::Cow::Owned(out) } else { std::borrow::Cow::Borrowed(markup) }
+}
+
+fn attr_span<'a>(tag: &'a str, name: &str) -> Option<(usize, usize, &'a str)> {
+    let mut i = 0;
+    let bytes = tag.as_bytes();
+    while i < bytes.len() {
+        let rest = &tag[i..];
+        if let Some(pos) = rest.find(name) {
+            let start = i + pos;
+            let before_ok = start > 0 && bytes[start - 1].is_ascii_whitespace();
+            let after = start + name.len();
+            if before_ok && after < bytes.len() && bytes[after] == b'=' {
+                let q = after + 1;
+                if q < bytes.len() && (bytes[q] == b'"' || bytes[q] == b'\'') {
+                    let quote = bytes[q] as char;
+                    if let Some(close) = tag[q + 1..].find(quote) {
+                        let val_start = q + 1;
+                        let val_end = val_start + close;
+                        return Some((val_start, val_end, &tag[val_start..val_end]));
+                    }
+                }
+            }
+            i = start + 1;
+        } else {
+            break;
+        }
+    }
+    None
+}
+
+fn rewrite_saturate_tag(tag: &str) -> Option<String> {
+    let (ts, te, tv) = attr_span(tag, "type")?;
+    if tv.trim() != "saturate" {
+        return None;
+    }
+    let (vs, ve, vv) = attr_span(tag, "values")?;
+    let s: f32 = vv.trim().parse().ok()?;
+    if s <= 1.0 {
+        return None;
+    }
+    let m = format!(
+        "{} {} {} 0 0 {} {} {} 0 0 {} {} {} 0 0 0 0 0 1 0",
+        0.213 + 0.787 * s,
+        0.715 - 0.715 * s,
+        0.072 - 0.072 * s,
+        0.213 - 0.213 * s,
+        0.715 + 0.285 * s,
+        0.072 - 0.072 * s,
+        0.213 - 0.213 * s,
+        0.715 - 0.715 * s,
+        0.072 + 0.928 * s,
+    );
+    let mut out = String::with_capacity(tag.len() + m.len());
+    if ts < vs {
+        out.push_str(&tag[..ts]);
+        out.push_str("matrix");
+        out.push_str(&tag[te..vs]);
+        out.push_str(&m);
+        out.push_str(&tag[ve..]);
+    } else {
+        out.push_str(&tag[..vs]);
+        out.push_str(&m);
+        out.push_str(&tag[ve..ts]);
+        out.push_str("matrix");
+        out.push_str(&tag[te..]);
+    }
+    Some(out)
+}
+
+fn parse_uncached(markup: &str) -> Parsed {
+    let markup = expand_saturate_above_one(markup);
+    let tree = usvg::Tree::from_str(&markup, &usvg::Options::default()).map_err(|e| format!("the filter markup does not parse: {e}"))?;
+    let g = find(tree.root()).ok_or_else(|| "the filter reference matches no filter element".to_string())?;
+    let f = g.filters().first().ok_or_else(|| "no filter".to_string())?.clone();
+    check(&f)?;
+    let t = g.abs_transform();
+    Ok((f, [t.sx as f64, t.ky as f64, t.kx as f64, t.sy as f64, t.tx as f64, t.ty as f64], g.opacity().get()))
+}
+
+/// A filter built from `markup` whose map to the layer is `origin` (page pixels) after the svg's own map.
+pub fn resolve(markup: &str, origin: (f32, f32)) -> Result<(SvgFilter, f32), String> {
+    let (key, parsed) = parse(markup);
+    let (filter, m, opacity) = parsed?;
+    let to_layer = [m[0], m[1], m[2], m[3], m[4] + origin.0 as f64, m[5] + origin.1 as f64];
+    Ok((SvgFilter { filter, to_layer, key }, opacity))
+}

@@ -51,7 +51,7 @@ fn gpu_scenes() {
 
     // linear gradient left to right
     let stops = vec![GradientStop { offset: 0.0, color: Rgba::new(0, 0, 0, 255) }, GradientStop { offset: 1.0, color: Rgba::new(255, 255, 255, 255) }];
-    let f = render(&mut g, vec![DisplayItem::FillRect { rect: rect(0.0, 0.0, 256.0, 256.0), radii: CornerRadii::default(), brush: Brush::Linear { start: (0.0, 0.0), end: (256.0, 0.0), stops } }]);
+    let f = render(&mut g, vec![DisplayItem::FillRect { rect: rect(0.0, 0.0, 256.0, 256.0), radii: CornerRadii::default(), brush: Brush::Linear { start: (0.0, 0.0), end: (256.0, 0.0), stops, repeat: false } }]);
     assert!(px(&f, 10, 5)[0] < 30 && px(&f, 245, 5)[0] > 225 && near(px(&f, 128, 5), [128, 128, 128, 255], 6), "gradient: {:?}", px(&f, 128, 5));
 
     // opacity layer

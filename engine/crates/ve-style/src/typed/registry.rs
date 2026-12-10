@@ -212,6 +212,14 @@ registry! {
     BackgroundPositionY, "background-position-y", background_position_y, Vec<LengthPercentage>, vec![LengthPercentage::ZERO], ref, false, Paint;
     BackgroundSize, "background-size", background_size, Vec<BackgroundSize>, vec![BackgroundSize::Explicit(SizeSide::Auto, SizeSide::Auto)], ref, false, Paint;
     BackgroundRepeat, "background-repeat", background_repeat, Vec<BackgroundRepeat>, vec![BackgroundRepeat { x: RepeatAxis::Repeat, y: RepeatAxis::Repeat }], ref, false, Paint;
+    MaskImage, "mask-image", mask_image, Vec<Image<'static>>, Vec::new(), ref, false, Paint;
+    MaskPosition, "mask-position", mask_position, Vec<Offset2>, vec![Offset2 { x: LengthPercentage::ZERO, y: LengthPercentage::ZERO }], ref, false, Paint;
+    MaskSize, "mask-size", mask_size, Vec<BackgroundSize>, vec![BackgroundSize::Explicit(SizeSide::Auto, SizeSide::Auto)], ref, false, Paint;
+    MaskRepeat, "mask-repeat", mask_repeat, Vec<BackgroundRepeat>, vec![BackgroundRepeat { x: RepeatAxis::Repeat, y: RepeatAxis::Repeat }], ref, false, Paint;
+    MaskMode, "mask-mode", mask_mode, Vec<MaskMode>, vec![MaskMode::MatchSource], ref, false, Paint;
+    MaskComposite, "mask-composite", mask_composite, Vec<MaskComposite>, vec![MaskComposite::Add], ref, false, Paint;
+    MaskClip, "mask-clip", mask_clip, Vec<MaskBox>, vec![MaskBox::BorderBox], ref, false, Paint;
+    MaskOrigin, "mask-origin", mask_origin, Vec<MaskBox>, vec![MaskBox::BorderBox], ref, false, Paint;
     ObjectPosition, "object-position", object_position, Offset2, Offset2 { x: LengthPercentage::percent(50.0), y: LengthPercentage::percent(50.0) }, copy, false, Images;
     Fill, "fill", fill, Paint, Paint::Color(ColorValue::Rgba(Rgba::BLACK)), ref, true, Paint;
     Stroke, "stroke", stroke, Paint, Paint::None, ref, true, Paint;

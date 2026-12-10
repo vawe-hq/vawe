@@ -51,10 +51,19 @@ impl AsRef<[u8]> for ArcBytes {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum FilterOp {
     Blur { sigma: f32 },
     DropShadow { dx: f32, dy: f32, sigma: f32, color: [f32; 4] },
+    Svg(SvgOp),
+}
+
+/// An svg filter on a pass: the compositor runs its primitives on the pass's pixels.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SvgOp {
+    pub filter: crate::svgfilter::SvgFilter,
+    /// Filter user space to the pass texture's pixels.
+    pub to_texture: [f64; 6],
 }
 
 /// One layer that needs a GPU filter. `scene` draws the layer at the origin of a `width` x `height` texture.
@@ -101,6 +110,8 @@ pub struct ScenePlan {
     pub passes: Vec<Pass>,
     /// Glyph runs skipped because the font was not in the `FontTable`.
     pub missing_fonts: u32,
+    /// What the plan could not draw as written.
+    pub problems: Vec<String>,
 }
 
 const QUANT: f64 = 64.0;
@@ -213,27 +224,59 @@ fn blend(b: BlendMode) -> PBlend {
         BlendMode::SoftLight => Mix::SoftLight,
         BlendMode::Difference => Mix::Difference,
         BlendMode::Exclusion => Mix::Exclusion,
+        BlendMode::SourceIn | BlendMode::SourceOut | BlendMode::Xor | BlendMode::DestinationIn => Mix::Normal,
     };
-    let compose = if b == BlendMode::PlusLighter { Compose::PlusLighter } else { Compose::SrcOver };
+    let compose = match b {
+        BlendMode::PlusLighter => Compose::PlusLighter,
+        BlendMode::SourceIn => Compose::SrcIn,
+        BlendMode::SourceOut => Compose::SrcOut,
+        BlendMode::Xor => Compose::Xor,
+        BlendMode::DestinationIn => Compose::DestIn,
+        BlendMode::Normal | BlendMode::Multiply | BlendMode::Screen | BlendMode::Overlay | BlendMode::Darken | BlendMode::Lighten | BlendMode::ColorDodge | BlendMode::ColorBurn | BlendMode::HardLight | BlendMode::SoftLight | BlendMode::Difference | BlendMode::Exclusion => Compose::SrcOver,
+    };
     PBlend::new(mix, compose)
 }
 
 fn gradient_brush(b: &Brush, alpha: f32) -> (peniko::Brush, Option<kurbo::Affine>) {
-    let stops = |s: &[crate::GradientStop]| -> Vec<(f32, Color)> { s.iter().map(|g| (g.offset, color(g.color, alpha))).collect() };
+    let stops = |s: &[crate::GradientStop]| -> Vec<(f32, Color)> {
+        let mut out: Vec<(f32, Color)> = s.iter().map(|g| (g.offset, color(g.color, alpha))).collect();
+        if let Some(&(off, col)) = out.first()
+            && off > 0.0
+        {
+            out.insert(0, (0.0, col));
+        }
+        if let Some(&(off, col)) = out.last()
+            && off < 1.0
+        {
+            out.push((1.0, col));
+        }
+        out
+    };
     match b {
         Brush::Solid(c) => (peniko::Brush::Solid(color(*c, alpha)), None),
-        Brush::Linear { start, end, stops: s } => {
+        Brush::Linear { start, end, stops: s, repeat } => {
             let g = Gradient::new_linear((start.0 as f64, start.1 as f64), (end.0 as f64, end.1 as f64))
                 .with_interpolation_alpha_space(peniko::InterpolationAlphaSpace::Premultiplied)
+                .with_extend(if *repeat { peniko::Extend::Repeat } else { peniko::Extend::Pad })
                 .with_stops(stops(s).as_slice());
             (peniko::Brush::Gradient(g), None)
         }
-        Brush::Radial { center, radius, ratio, stops: s } => {
+        Brush::Radial { center, radius, ratio, stops: s, repeat } => {
             let (cx, cy) = (center.0 as f64, center.1 as f64);
             let g = Gradient::new_radial((cx, cy), *radius)
                 .with_interpolation_alpha_space(peniko::InterpolationAlphaSpace::Premultiplied)
+                .with_extend(if *repeat { peniko::Extend::Repeat } else { peniko::Extend::Pad })
                 .with_stops(stops(s).as_slice());
             let tf = kurbo::Affine::translate((cx, cy)) * kurbo::Affine::scale_non_uniform(1.0, *ratio as f64) * kurbo::Affine::translate((-cx, -cy));
+            (peniko::Brush::Gradient(g), Some(tf))
+        }
+        Brush::Conic { center, from, stops: s } => {
+            let (cx, cy) = (center.0 as f64, center.1 as f64);
+            let g = Gradient::new_sweep((cx, cy), 0.0, std::f32::consts::TAU)
+                .with_interpolation_alpha_space(peniko::InterpolationAlphaSpace::Premultiplied)
+                .with_stops(stops(s).as_slice());
+            let angle = (*from - std::f32::consts::FRAC_PI_2) as f64;
+            let tf = kurbo::Affine::translate((cx, cy)) * kurbo::Affine::rotate(angle) * kurbo::Affine::translate((-cx, -cy));
             (peniko::Brush::Gradient(g), Some(tf))
         }
     }
@@ -275,6 +318,7 @@ impl SceneBuilder {
             frames: vec![Frame { tf: kurbo::Affine::IDENTITY, kind: Kind::Neutral, bbox: None }],
             passes: Vec::new(),
             missing_fonts: 0,
+            problems: Vec::new(),
         };
         for item in &list.items {
             st.item(item);
@@ -284,7 +328,7 @@ impl SceneBuilder {
         }
         #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
         let scene = st.scenes.pop().unwrap_or_default();
-        ScenePlan { scene, passes: st.passes, missing_fonts: st.missing_fonts }
+        ScenePlan { scene, passes: st.passes, missing_fonts: st.missing_fonts, problems: st.problems }
     }
 
     fn image_for(&mut self, slot: usize, w: u32, h: u32) -> ImageData {
@@ -322,6 +366,7 @@ struct State<'a> {
     frames: Vec<Frame>,
     passes: Vec<Pass>,
     missing_fonts: u32,
+    problems: Vec<String>,
 }
 
 impl State<'_> {
@@ -457,14 +502,25 @@ impl State<'_> {
     }
 
     fn finish_filter(&mut self, tf: kurbo::Affine, p: LayerParams, sub: Scene, bbox: Option<Rect>) -> Option<Rect> {
-        let content = bbox?;
         let [a, b, c, d, ..] = tf.as_coeffs();
         let scale = (a * d - b * c).abs().sqrt();
         let mut ops = Vec::new();
         let mut reach = 0.0f64;
         let mut shift = (0.0f64, 0.0f64);
+        let mut region: Option<Rect> = None;
         for f in &p.filters {
             match f {
+                Filter::Svg(svg) => {
+                    let to_canvas = tf * kurbo::Affine::new(svg.to_layer);
+                    let r = svg.filter.rect();
+                    let bounds = to_canvas.transform_rect_bbox(Rect::new(r.x() as f64, r.y() as f64, (r.x() + r.width()) as f64, (r.y() + r.height()) as f64));
+                    region = union(region, bounds);
+                    let [ca, cb, cc, cd, ..] = to_canvas.as_coeffs();
+                    if cb.abs() > 1e-6 || cc.abs() > 1e-6 || ca <= 0.0 || cd <= 0.0 {
+                        self.problems.push("an svg filter on an element that is rotated, skewed or mirrored is not supported".into());
+                    }
+                    ops.push(FilterOp::Svg(SvgOp { filter: svg.clone(), to_texture: to_canvas.as_coeffs() }));
+                }
                 Filter::Blur(r) => {
                     let sigma = *r as f64 * scale;
                     reach += 3.0 * sigma;
@@ -484,6 +540,12 @@ impl State<'_> {
                 }
             }
         }
+        let content = match (bbox, region) {
+            (Some(b), Some(r)) => b.union(r),
+            (Some(b), None) => b,
+            (None, Some(r)) => r,
+            (None, None) => return None,
+        };
         let wanted = Rect::new(content.x0 - reach - shift.0, content.y0 - reach - shift.1, content.x1 + reach + shift.0, content.y1 + reach + shift.1);
         let canvas = self.target();
         let clamped = wanted.intersect(canvas);
@@ -495,6 +557,11 @@ impl State<'_> {
         let x1 = ((clamped.x1 / QUANT).ceil() * QUANT).min(canvas.x1);
         let y1 = ((clamped.y1 / QUANT).ceil() * QUANT).min(canvas.y1);
         let (w, h) = ((x1 - x0) as u32, (y1 - y0) as u32);
+        for op in &mut ops {
+            if let FilterOp::Svg(svg) = op {
+                svg.to_texture = (kurbo::Affine::translate((-x0, -y0)) * kurbo::Affine::new(svg.to_texture)).as_coeffs();
+            }
+        }
         let mut local = Scene::new();
         local.append(&sub, Some(kurbo::Affine::translate((-x0, -y0))));
         let slot = self.passes.len();

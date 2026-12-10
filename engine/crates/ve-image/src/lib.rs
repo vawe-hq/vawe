@@ -178,6 +178,25 @@ impl ImageCache {
             .clone()
     }
 
+    /// The mask of an image in `mask-mode: luminance`: black with the alpha `luminance * alpha` (Skia's luma coefficients).
+    pub fn luminance(&self, image: &Arc<RasterImage>) -> Arc<RasterImage> {
+        let Ok(mut scaled) = self.scaled.lock() else { return image.clone() };
+        if scaled.len() > 64 {
+            scaled.clear();
+        }
+        scaled
+            .entry((image.id, 0, 0))
+            .or_insert_with(|| {
+                let mut out = Vec::with_capacity(image.rgba.len());
+                for p in image.rgba.chunks_exact(4) {
+                    let y = 0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32;
+                    out.extend_from_slice(&[0, 0, 0, (y / 255.0 * p[3] as f32).round().clamp(0.0, 255.0) as u8]);
+                }
+                Arc::new(RasterImage { id: next_id(), width: image.width, height: image.height, rgba: Arc::new(out) })
+            })
+            .clone()
+    }
+
     /// Options for parsing an svg: `<image href>` loads from the page folder or a data URL, never elsewhere.
     pub fn svg_options(&self) -> usvg::Options<'static> {
         let root = self.root.clone();
