@@ -77,13 +77,6 @@ function renderTimelineExtras(state, ruler, soundLane, { px, duration, onSeek })
   if (!state || !ruler) return;
   const scale = px(1) - px(0);
   const rulerFrag = document.createDocumentFragment();
-  for (const w of state.worldSpans ?? []) {
-    rulerFrag.append(h('span', {
-      class: 'world-mark',
-      style: `left:${px(w.start)}px;width:${Math.max(12, (w.end - w.start) * scale - 2)}px`,
-      title: `World "${w.id}" (${w.start.toFixed(2)}s - ${w.end.toFixed(2)}s)`,
-    }));
-  }
   for (const f of state.critique?.findings ?? []) {
     if (f.t > duration + 0.5) continue;
     rulerFrag.append(h('button', {

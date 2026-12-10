@@ -182,6 +182,7 @@
           <span class="tl-title">Timeline &amp; Easing</span>
           <span id="tl-dur" class="tabular quiet-tag">6.00s</span>
           <span class="sp"></span>
+          <input id="zslider" type="range" min="0" max="100" step="1" value="50" aria-label="Timeline zoom" title="Zoom">
           <button id="zout" type="button" class="ib ib-sm" aria-label="Zoom out" title="Zoom out">
             <svg viewBox="0 0 20 20"><path d="M5 10h10" /></svg>
           </button>
@@ -191,15 +192,12 @@
         </div>
         <div id="lanes" tabindex="0" role="group" aria-label="Timeline lanes">
           <div id="tl-grid">
-            <div class="lane-corner">Tracks</div>
-            <div id="ruler"></div>
-            <div class="lane-label" style="grid-column:1;grid-row:2">Visual</div>
-            <div id="lane-visual" class="lane-track" style="grid-column:2;grid-row:2"></div>
-            <div class="lane-label" style="grid-column:1;grid-row:3">Text</div>
-            <div id="lane-text" class="lane-track" style="grid-column:2;grid-row:3"></div>
-            <div class="lane-label" style="grid-column:1;grid-row:4">Sound</div>
-            <div id="lane-sound" class="lane-track" style="grid-column:2;grid-row:4"></div>
-            <div id="ph" style="grid-column:2;grid-row:1/-1">
+            <div id="tl-head">
+              <div class="lane-corner">Layers</div>
+              <div id="ruler"></div>
+            </div>
+            <div id="tl-rows"></div>
+            <div id="ph">
               <div id="ph-line"></div>
               <button id="ph-pill" type="button" class="tabular" title="Drag to scrub playhead">0.00s</button>
             </div>

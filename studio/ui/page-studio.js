@@ -2,14 +2,15 @@
 import { seekTo } from '/core/engine/page-seek.js';
 import { SPRINGS, springLinear, springDuration } from '/core/motion/springs.js';
 import { h } from './dom.js';
-import { buildRows } from './page-model.js';
+import { buildRows, worldInputs, scriptInfo } from './page-model.js';
 import { EASE_VARS } from '/core/motion/presets.js';
 import { easeNameOf, easeSource, loopProgress } from './page-eases.js';
 import { easeMenu, reducedMotion } from './page-ease-menu.js';
 import { cssToHex, fmt, quoteLike, setVar, setText } from './page-edit.js';
 import { createOverlays } from './page-overlays.js';
 import { createMonitor } from './page-monitor.js';
-import { packLane, isCompact, COMPACT_MIN_PX } from './lane-pack.js';
+import { buildLayerModel, deriveScenes } from './layer-model.js';
+import { createLayerTimeline, LABEL_W } from './layer-timeline.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -185,12 +186,6 @@ async function seek(t) {
 }
 
 const px = (t) => t * S.pps;
-const LANE_MAX_ROWS = 3;
-const LANE_PAD = 5;
-const LANE_GAP = 4;
-const LANE_PITCH = 30 + LANE_GAP;
-const LANE_MIN_H = 40;
-const LANE_MORE_H = 16;
 
 function updateAiContext() {
   const s = selected();
@@ -231,15 +226,6 @@ function selected() {
   if (!S.sel) return null;
   const row = S.rows.find((r) => r.id === S.sel.row);
   return row ? { row, key: S.sel.key != null ? row.keys[S.sel.key] : null } : null;
-}
-
-function classifyLane(row) {
-  if (row.kind === 'sound') return 'sound';
-  if (row.kind === 'table') return 'text';
-  if (/^(h[1-6]|p|span|strong|em|blockquote|a|label)\b|text|title|headline|copy|sub|caption|quote|word|char|type/i.test(row.label)) {
-    return 'text';
-  }
-  return 'visual';
 }
 
 function parseBezierFromText(raw) {
@@ -303,155 +289,65 @@ function rowSpanOf(row) {
   return [Math.min(...ts), Math.max(Math.min(...ts) + 0.4, Math.max(...ts))];
 }
 
-function clipBox(start, end) {
-  const natural = px(end - start);
-  const compact = isCompact(natural);
-  return { compact, width: compact ? Math.max(COMPACT_MIN_PX, natural) : natural };
-}
-
-function clipEl(row) {
-  const [start, end] = rowSpanOf(row);
-  const sel = S.sel?.row === row.id;
-  const { compact, width } = clipBox(start, end);
-  return h('div', {
-    class: `tl-clip${compact ? ' tl-clip-compact' : ''}${sel ? ' sel' : ''}`,
-    style: `left:${px(start)}px;width:${width}px`,
-    title: `${row.label} (${row.source})`,
-    'data-row-id': row.id,
-  },
-  ...(compact ? [] : [
-    h('span', { class: 'tl-clip-name' }, row.label),
-    clipCurveSvg(row),
-    ...row.keys.map((k, i) => keyHandleEl(row, k, i, start)),
-  ]));
-}
-
 function worldSpansOf() {
   if (S.data?.worldSpans?.length) return S.data.worldSpans;
   const mon = S.monitor || monitor?.getState?.();
   return mon?.worldSpans?.length ? mon.worldSpans : [];
 }
 
-function worldClipEl(w, idx) {
-  const start = Number(w.start) || 0;
-  const end = Number(w.end) || Math.min(S.duration, start + 1);
-  const label = w.label || w.id || `world-${idx + 1}`;
-  const { compact, width } = clipBox(start, end);
-  return h('div', {
-    class: `tl-clip tl-world-clip${compact ? ' tl-clip-compact' : ''}`,
-    style: `left:${px(start)}px;width:${width}px`,
-    title: `${label} (${start.toFixed(2)}s - ${end.toFixed(2)}s)`,
-    'data-seek-start': start,
-  },
-  ...(compact ? [] : [h('span', { class: 'tl-clip-name' }, label), clipCurveSvg({})]));
+function audioCuesOf() {
+  const cues = (S.monitor || monitor?.getState?.())?.audioCues;
+  if (cues?.length) return cues.map((c) => ({ at: c.at, label: c.label, src: c.src, synth: c.synth, gain: c.gain, loop: c.loop }));
+  const sound = S.rows.find((r) => r.kind === 'sound');
+  return (sound?.keys ?? []).map((k) => ({ at: k.t, label: k.label }));
 }
 
-function copyClipEl(c, idx) {
-  const start = Number(c.start ?? c.at) || 0;
-  const end = Number(c.end) || Math.min(S.duration, start + 1);
-  const label = c.label || c.text || `copy-${idx + 1}`;
-  const { compact, width } = clipBox(start, end);
-  return h('div', {
-    class: `tl-clip${compact ? ' tl-clip-compact' : ''}`,
-    style: `left:${px(start)}px;width:${width}px`,
-    title: `${label} (${start.toFixed(2)}s - ${end.toFixed(2)}s)`,
-    'data-seek-start': start,
-  },
-  ...(compact ? [] : [h('span', { class: 'tl-clip-name' }, label), clipCurveSvg({})]));
+function audioUrlOf(src) {
+  const dir = (S.data?.path || '').split('/').slice(0, -1).join('/');
+  return /^(https?:|\/)/.test(src) ? src : `/${dir}/${src}`;
 }
 
-function soundCueEl(cue, attrs) {
-  const t = Number(cue.t ?? cue.at) || 0;
-  const w = Math.max(6, px(cue.dur || 0.08));
-  const wide = w >= 54;
-  return h('button', {
-    type: 'button',
-    class: wide ? 'sound-cue clip-sound-wide' : 'sound-cue clip-sound-tick',
-    style: `left:${px(t)}px;width:${w}px`,
-    title: cue.label,
-    ...attrs,
-  }, wide ? h('span', { class: 'tl-clip-name' }, cue.label) : null);
+function keyElOf(rowId, keyIdx) {
+  const row = S.rows.find((r) => r.id === rowId);
+  return row ? keyHandleEl(row, row.keys[keyIdx], keyIdx, 0) : h('b', { class: 'key locked' });
 }
 
-function buildTimelineLanes() {
-  const spans = worldSpansOf();
-  const nonSpecVisual = S.rows.filter((r) => classifyLane(r) === 'visual' && r.kind !== 'spectacle');
-  const specRows = S.rows.filter((r) => r.kind === 'spectacle');
-  const visualEls = spans.length
-    ? spans.map((w, i) => worldClipEl(w, i))
-    : (nonSpecVisual.length ? nonSpecVisual.map(clipEl) : specRows.map(clipEl));
-
-  const textRows = S.rows.filter((r) => classifyLane(r) === 'text');
-  const textEls = textRows.length
-    ? textRows.map(clipEl)
-    : (Array.isArray(S.data?.copy) ? S.data.copy.map(copyClipEl) : []);
-
-  const soundEls = [];
-  for (const row of S.rows) {
-    if (classifyLane(row) === 'sound') {
-      soundEls.push(...row.keys.map((k, i) => soundCueEl(k, { 'data-row-id': row.id, 'data-key-idx': i })));
-    }
-  }
-  if (!soundEls.length) {
-    const monCues = (S.monitor || monitor?.getState?.())?.audioCues || [];
-    for (const c of monCues) soundEls.push(soundCueEl(c, { 'data-seek-at': c.at }));
-  }
-  return { visualEls, textEls, soundEls };
+function layerModelNow() {
+  const worlds = S.win ? worldInputs(S.win, S.rows) : [];
+  const scenes = deriveScenes({ explicit: worldSpansOf(), worlds, duration: S.duration });
+  const spectacle = S.rows.find((r) => r.kind === 'spectacle');
+  const extra = spectacle ? [{ t: spectacle.keys[0].t, label: 'spectacle', rowId: spectacle.id, keyIdx: 0 }] : [];
+  const script = S.win ? scriptInfo(S.win, worlds, S.duration, extra) : null;
+  return buildLayerModel({ rows: S.rows, scenes, audio: audioCuesOf(), duration: S.duration, script });
 }
 
-function handleLaneClick(e) {
-  if (e.target.closest('.key')) return;
-  const clip = e.target.closest('[data-row-id], [data-seek-start]');
-  if (!clip) return;
-  if (clip.dataset.rowId) selectClip(clip.dataset.rowId, null);
-  else if (clip.dataset.seekStart != null) seek(Number(clip.dataset.seekStart));
-}
+let layerTl = null;
 
-function handleSoundLaneClick(e) {
-  const cue = e.target.closest('.sound-cue');
-  if (!cue) return;
-  if (cue.dataset.rowId) selectClip(cue.dataset.rowId, Number(cue.dataset.keyIdx));
-  else if (cue.dataset.seekAt != null) seek(Number(cue.dataset.seekAt));
-}
-
-function packedLane(lane, els) {
-  const { rows, placed } = packLane(els.map((el) => ({ left: parseFloat(el.style.left), width: parseFloat(el.style.width) })), LANE_MAX_ROWS);
-  const hidden = els.filter((_, i) => placed[i] < 0);
-  const shown = els.filter((_, i) => placed[i] >= 0);
-  els.forEach((el, i) => { if (placed[i] >= 0) el.style.top = `${LANE_PAD + placed[i] * LANE_PITCH}px`; });
-  const strip = hidden.length ? LANE_MORE_H : 0;
-  lane.style.height = `${Math.max(LANE_MIN_H, LANE_PAD * 2 + rows * LANE_PITCH - LANE_GAP + strip)}px`;
-  if (!hidden.length) return shown;
-  const more = h('button', {
-    type: 'button',
-    class: 'tl-more',
-    style: `left:${Math.min(...hidden.map((el) => parseFloat(el.style.left)))}px;top:${LANE_PAD + rows * LANE_PITCH - LANE_GAP + 2}px`,
-    title: hidden.map((el) => el.title).join('\n'),
-  }, `+${hidden.length}`);
-  return [...shown, more];
+function ensureLayerTimeline() {
+  if (layerTl) return layerTl;
+  layerTl = createLayerTimeline({
+    lanes: $('lanes'), grid: $('tl-grid'), ruler: $('ruler'), rows: $('tl-rows'),
+    pps: () => S.pps, fps: () => S.fps, duration: () => S.duration,
+    keyEl: keyElOf,
+    isSelected: (ids) => Boolean(S.sel && ids.includes(S.sel.row)),
+    select: (rowId, key) => selectClip(rowId, key),
+    seek: (t) => seek(t),
+    audioUrl: audioUrlOf,
+    work: () => S.work,
+    onWork: (w) => { S.work = w; },
+  });
+  return layerTl;
 }
 
 function renderTimeline() {
-  const width = Math.max(360, px(S.duration) + 48);
-  const ruler = $('ruler');
-  const vLane = $('lane-visual');
-  const tLane = $('lane-text');
-  const sLane = $('lane-sound');
-  if (!ruler || !vLane || !tLane || !sLane) return;
-
-  for (const el of [ruler, vLane, tLane, sLane]) el.style.width = `${width}px`;
-  const step = [0.25, 0.5, 1, 2, 5, 10, 30].find((s) => s * S.pps >= 64) || 60;
-  ruler.replaceChildren(...Array.from({ length: Math.floor(S.duration / step) + 1 }, (_, i) => {
-    const t = i * step;
-    return h('i', { style: `left:${px(t)}px` }, `${fmt(t, 2)}s`);
-  }));
-
-  const { visualEls, textEls, soundEls } = buildTimelineLanes();
-  vLane.replaceChildren(...packedLane(vLane, visualEls));
-  tLane.replaceChildren(...packedLane(tLane, textEls));
-  sLane.replaceChildren(...soundEls);
-  monitor?.renderTimelineExtras(ruler, sLane, px, S.duration, width);
+  const tl = ensureLayerTimeline();
+  if (!S.work || S.workDuration !== S.duration) { S.work = [0, S.duration]; S.workDuration = S.duration; }
+  tl.setModel(layerModelNow(), S.data?.path);
+  tl.render();
+  monitor?.renderTimelineExtras($('ruler'), null, px, S.duration, 0);
   if ($('tl-dur')) $('tl-dur').textContent = `${S.duration.toFixed(2)}s`;
+  const z = $('zslider');
+  if (z) z.value = String(Math.round((100 * Math.log(S.pps / 20)) / Math.log(120)));
   paintPlayhead();
   overlays?.render();
 }
@@ -1292,7 +1188,7 @@ function scrub(ev) {
 function zoom(k) { S.pps = clamp(S.pps * k, 20, 2400); renderTimeline(); }
 function fitZoom() {
   const w = $('lanes')?.clientWidth || 640;
-  S.pps = Math.max(24, (w - 136) / S.duration);
+  S.pps = Math.max(24, (w - LABEL_W - 40) / S.duration);
 }
 
 async function startJob(kind, slug) {
@@ -1595,17 +1491,13 @@ function wireEvents() {
   $('zout').onclick = () => zoom(1 / 1.4);
   $('undo').onclick = undo;
   $('ai-undo-btn').onclick = undo;
-  const ph = $('ph');
-  if (ph) ph.style.left = '0px';
   const ruler = $('ruler');
   if (typeof ResizeObserver === 'function' && ruler) {
     new ResizeObserver(refreshRulerRect).observe(ruler);
   }
   ruler?.addEventListener('pointerdown', scrub);
   $('ph-pill').addEventListener('pointerdown', scrub);
-  $('lane-visual')?.addEventListener('click', handleLaneClick);
-  $('lane-text')?.addEventListener('click', handleLaneClick);
-  $('lane-sound')?.addEventListener('click', handleSoundLaneClick);
+  $('zslider')?.addEventListener('input', (e) => { S.pps = 20 * 120 ** (Number(e.target.value) / 100); renderTimeline(); });
   $('asset-grid')?.addEventListener('click', handleAssetGridClick);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && S.playing) play();

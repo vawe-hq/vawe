@@ -31,8 +31,8 @@ test('parseAudioCues resolves data-on="world:<id>" against worldSpans', () => {
   `;
   assert.deepEqual(parseWorldIds(html), ['intro', 'hero']);
   assert.deepEqual(parseAudioCues(html, [{ id: 'intro', start: 0, end: 2 }, { id: 'hero', start: 2.1, end: 4 }]), [
-    { at: 0.5, label: 'click.mp3', synth: false, gain: null, loop: false },
-    { at: 2.5, label: 'whoosh', synth: true, gain: -8, loop: false },
+    { at: 0.5, label: 'click.mp3', src: 'assets/sfx/click.mp3', synth: false, gain: null, loop: false },
+    { at: 2.5, label: 'whoosh', src: null, synth: true, gain: -8, loop: false },
   ]);
 });
 

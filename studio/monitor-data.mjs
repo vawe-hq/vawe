@@ -64,6 +64,7 @@ export function parseAudioCues(html, worldSpans = []) {
     cues.push({
       at,
       label: synth || (src ? path.basename(src) : 'audio'),
+      src,
       synth: Boolean(synth),
       gain: gain ? Number(gain) : null,
       loop: /\bloop\b/i.test(tag),
