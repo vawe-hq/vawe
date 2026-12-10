@@ -93,6 +93,11 @@ impl Env {
     }
 }
 
+/// `font-optical-sizing: auto` (the only value ve-style takes): Blink sets a font's `opsz` axis to the font size in px.
+pub(crate) fn optical_size(size: f32) -> parley::FontVariations<'static> {
+    parley::FontVariations::Source(format!("\"opsz\" {size}").into())
+}
+
 /// What parley needs for one text item.
 #[derive(Clone, Debug)]
 pub(crate) struct TextStyle {
@@ -819,6 +824,7 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             builder.push(StyleProperty::FontFamily(style.family.as_str().into()), range.clone());
             builder.push(StyleProperty::FontSize(style.size), range.clone());
             builder.push(StyleProperty::FontWeight(FontWeight::new(style.weight)), range.clone());
+            builder.push(StyleProperty::FontVariations(optical_size(style.size)), range.clone());
             builder.push(StyleProperty::FontStyle(if style.italic { FontStyle::Italic } else { FontStyle::Normal }), range.clone());
             builder.push(StyleProperty::LetterSpacing(style.letter_spacing), range.clone());
             builder.push(StyleProperty::LineHeight(style.line_height()), range.clone());

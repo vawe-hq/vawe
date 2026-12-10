@@ -345,6 +345,19 @@ fn a_variable_face_takes_the_weight_clamped_to_its_range_and_is_emboldened_below
 }
 
 #[test]
+fn the_opsz_axis_follows_the_font_size_as_in_blink() {
+    if parley::FontContext::new().collection.generic_families(parley::GenericFamily::SystemUi).next().is_none() {
+        return;
+    }
+    let coords = |size: u16| {
+        let (doc, tree) = lay(&format!("<p id=a style='font:400 {size}px system-ui'>Wave</p>"));
+        runs_of(&doc, &tree, "a").remove(0).normalized_coords
+    };
+    let (small, large) = (coords(14), coords(60));
+    assert!(small.is_empty() || small != large, "{small:?}");
+}
+
+#[test]
 fn an_unknown_family_alone_is_fatal_and_a_system_family_only_warns() {
     let p = font_problems("<p style='font-family:\"No Such Face 9\"'>Hello</p>");
     assert!(p.iter().any(|m| m.contains("No Such Face 9") && !m.starts_with("warning:")), "{p:?}");
