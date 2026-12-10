@@ -1,64 +1,268 @@
-<!doctype html><html lang=en><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#16151a"><title>vawe studio · {{TITLE}}</title>
-<link rel=icon href="data:,"><link rel=stylesheet href=/studio/ui/studio.css><link rel=stylesheet href=/studio/ui/page-studio.css>
-</head><body>
- <header id=top>
-  <svg class=mark viewBox="0 0 32 32" aria-hidden=true><rect width=32 height=32 rx=8 /><path d="M7 13c2.2 0 2.2 6 4.5 6s2.2-6 4.5-6 2.2 6 4.5 6 2.3-6 4.5-6"/></svg>
-  <b id=pagepath>{{TITLE}}</b>
-  <div class=seg id=aspects role=group aria-label=aspect></div>
-  <span class=sp></span>
-  <button id=undo disabled title="Undo (Cmd/Ctrl-Z)">Undo</button>
-  <button id=critique title="vawe critique">Critique</button>
-  <button id=draft title="vawe dev">Draft</button>
-  <button id=exportbtn title="Export to After Effects, Premiere, ProRes, or MP4">Export</button>
-  <button id=final class=primary title="vawe ship">Final</button>
- </header>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#050506">
+  <title>vawe studio · {{TITLE}}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/studio/ui/page-studio.css">
+</head>
+<body>
+  <div id="shell">
+    <header id="top">
+      <div class="top-left">
+        <svg class="mark" viewBox="0 0 28 28" aria-hidden="true">
+          <rect width="28" height="28" rx="7" />
+          <path d="M6.5 11.5c2 0 2 5 4 5s2-5 4-5 2 5 4 5 2-5 3.5-5" />
+        </svg>
+        <select id="film-select" aria-label="Switch film" title="{{TITLE}}"></select>
+        <button id="new-film-btn" type="button" class="btn-noir" title="Create a new film">+ New</button>
+        <b id="pagepath" hidden>{{TITLE}}</b>
+      </div>
 
- <main id=main>
-  <section id=work>
-   <div id=stage class=overscan>
-    <div id=frame><iframe id=sc title="page preview"></iframe></div>
-    <canvas id=overlay aria-hidden=true></canvas>
-    <div id=live-banner hidden>
-     <img id=live-img alt="live render frame" hidden>
-     <div id=live-meta><span id=live-label>CAPTURING</span><div id=live-bar><i id=live-bar-fill></i></div></div>
-    </div>
-   </div>
-   <div id=bar>
-    <button id=prev class=ib aria-label="previous frame" title="Previous frame (left)"><svg class=solid viewBox="0 0 20 20"><rect x=4 y=4.5 width=2 height=11 rx=.8 /><path d="M15.5 4.8v10.4L7.5 10z"/></svg></button>
-    <button id=play class="ib big" aria-label=play title="Play (space)"><svg class=solid viewBox="0 0 20 20"><path d="M6 3.8v12.4L16 10z"/></svg></button>
-    <button id=next class=ib aria-label="next frame" title="Next frame (right)"><svg class=solid viewBox="0 0 20 20"><rect x=14 y=4.5 width=2 height=11 rx=.8 /><path d="M4.5 4.8v10.4l8-5.2z"/></svg></button>
-    <span id=read></span>
-    <span class=sp></span>
-    <div class=seg id=hud-toggles role=group aria-label=overlays>
-     <button id=tog-camera aria-pressed=true title="Show world overscan and camera recording frame">Camera</button>
-     <button id=tog-boxes aria-pressed=false title="Show active element bounding boxes">Boxes</button>
-     <button id=tog-paths aria-pressed=false title="Show selected element motion path">Paths</button>
-     <button id=tog-safe aria-pressed=false title="Show title/action safe zones">Safe</button>
-    </div>
-    <button id=fps-toggle title="Toggle 30fps / 60fps step rate">30fps</button>
-    <button id=zout class=ib aria-label="zoom out" title="Zoom out"><svg viewBox="0 0 20 20"><path d="M5 10h10"/></svg></button>
-    <button id=zin class=ib aria-label="zoom in" title="Zoom in"><svg viewBox="0 0 20 20"><path d="M10 5v10M5 10h10"/></svg></button>
-   </div>
-   <div id=tl><div id=lanes tabindex=0 role=group aria-label=Timeline><div id=ruler></div><div id=rows></div><div id=ph></div></div></div>
-  </section>
+      <div class="top-center">
+        <button id="cmd-k-btn" type="button" class="cmd-pill" title="Command palette and quick AI (Cmd+K)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="M13.5 13.5L17 17" /></svg>
+          <span>Search or jump</span>
+          <kbd>&#8984;K</kbd>
+        </button>
+      </div>
 
-  <aside id=rail>
-   <nav id=tabs class=seg role=tablist>
-    <button data-tab=stage aria-pressed=true>Stage</button><button data-tab=key aria-pressed=false>Key</button><button data-tab=export aria-pressed=false>Export</button><button data-tab=vars aria-pressed=false>Vars</button><button data-tab=text aria-pressed=false>Text</button><button data-tab=chat aria-pressed=false>Chat</button><button data-tab=job aria-pressed=false>Job</button>
-   </nav>
-   <section id=tab-stage class=tabbody></section>
-   <section id=tab-key class=tabbody hidden></section>
-   <section id=tab-export class=tabbody hidden></section>
-   <section id=tab-vars class=tabbody hidden></section>
-   <section id=tab-text class=tabbody hidden></section>
-   <section id=tab-chat class=tabbody hidden>
-    <div id=chatlog role=log aria-live=polite></div>
-    <textarea id=chatinput rows=2 placeholder="ask for a change to this page, in words"></textarea>
-    <div class=chatactions><button id=chatnew>New chat</button><span class=sp></span><button id=chatstop hidden>Stop</button><button id=chatsend class=primary>Send</button></div>
-   </section>
-   <section id=tab-job class=tabbody hidden><p id=jobcmd class=note>No render started.</p><pre id=joblog></pre></section>
-   <p id=say role=status></p>
-  </aside>
- </main>
-<script type=module src=/studio/ui/page-studio.js></script>
-</body></html>
+      <div class="top-right">
+        <button id="undo" type="button" class="btn-noir" disabled title="Undo last edit (Cmd/Ctrl+Z)">Undo</button>
+        <button id="ai-sub-btn" type="button" class="btn-noir ai-sub-pill" title="BYO AI Subscription Provider">
+          <span id="ai-sub-dot" class="status-dot ok" aria-hidden="true"></span>
+          <span id="ai-sub-label">Claude Code</span>
+        </button>
+        <div class="export-anchor">
+          <button id="export-btn" type="button" class="btn-white" aria-expanded="false" aria-controls="export-popover" title="Export MP4, ProRes, or After Effects">Export</button>
+          <div id="export-popover" class="popover-card" hidden>
+            <div class="popover-head">
+              <span>Export Master</span>
+              <span id="export-job-pill" class="quiet-tag">IDLE</span>
+            </div>
+            <div id="export-popover-body"></div>
+            <pre id="joblog" class="popover-log" hidden></pre>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <aside id="assets-panel" class="noir-card" aria-label="Assets">
+      <div class="card-head">
+        <h2>Assets</h2>
+        <button id="import-asset-btn" type="button" class="btn-noir btn-xs" title="Import image, SVG, or sound">+ Import</button>
+        <input id="asset-file-input" type="file" multiple accept="image/*,.svg,audio/*" hidden>
+      </div>
+      <div id="asset-filters" class="seg-well" role="group" aria-label="Asset filter">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="image" aria-pressed="false">Image</button>
+        <button type="button" data-filter="svg" aria-pressed="false">SVG</button>
+        <button type="button" data-filter="sound" aria-pressed="false">Sound</button>
+      </div>
+      <div id="asset-grid" class="asset-grid" role="list"></div>
+    </aside>
+
+    <section id="stage-panel" class="noir-card" aria-label="Stage">
+      <div id="stage-bar">
+        <div class="stage-bar-left">
+          <button id="overscan-toggle" type="button" role="switch" aria-checked="true" class="switch-pill" title="Toggle camera overscan dashed boundary">
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+            <span>Overscan</span>
+          </button>
+        </div>
+        <div id="aspects" class="seg-well" role="group" aria-label="Aspect ratio"></div>
+        <div class="stage-bar-right">
+          <button id="tog-boxes" type="button" class="btn-noir btn-xs" aria-pressed="false" title="Toggle element bounding boxes">Boxes</button>
+          <button id="tog-safe" type="button" class="btn-noir btn-xs" aria-pressed="false" title="Toggle safe zones">Safe</button>
+        </div>
+      </div>
+
+      <div id="stage" class="overscan">
+        <div id="frame">
+          <iframe id="sc" title="page preview"></iframe>
+          <div id="overscan-guide" aria-hidden="true"></div>
+        </div>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div id="live-banner" hidden>
+          <img id="live-img" alt="live render frame" hidden>
+          <div id="live-meta">
+            <span id="live-label">CAPTURING</span>
+            <div id="live-bar"><i id="live-bar-fill"></i></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="stage-transport">
+        <div class="transport-controls">
+          <button id="prev" type="button" class="ib" aria-label="Previous frame" title="Previous frame (Left)">
+            <svg class="solid" viewBox="0 0 20 20"><rect x="4" y="4.5" width="2" height="11" rx=".8" /><path d="M15.5 4.8v10.4L7.5 10z" /></svg>
+          </button>
+          <button id="play" type="button" class="play-white" aria-label="play" title="Play / Pause (Space)">
+            <svg id="play-icon" class="solid" viewBox="0 0 20 20"><path d="M6.5 4v12l10-6z" /></svg>
+          </button>
+          <button id="next" type="button" class="ib" aria-label="Next frame" title="Next frame (Right)">
+            <svg class="solid" viewBox="0 0 20 20"><rect x="14" y="4.5" width="2" height="11" rx=".8" /><path d="M4.5 4.8v10.4l8-5.2z" /></svg>
+          </button>
+        </div>
+        <div class="lcd-well">
+          <span id="read" class="tabular">0.00s / 6.00s · f000</span>
+          <span class="rust-badge" title="Rust-native renderer">RUST</span>
+        </div>
+        <button id="fps-toggle" type="button" class="btn-noir btn-xs tabular" title="Toggle 30fps / 60fps">30fps</button>
+      </div>
+    </section>
+
+    <aside id="inspector-panel" class="noir-card" aria-label="AI Director and Edit">
+      <div class="rail-top">
+        <nav id="rail-tabs" class="seg-well" role="tablist">
+          <button type="button" data-tab="ai" role="tab" aria-pressed="true">AI Director</button>
+          <button type="button" data-tab="edit" role="tab" aria-pressed="false">Edit</button>
+        </nav>
+      </div>
+
+      <section id="tab-ai" class="tabbody ai-surface">
+        <div class="ai-horizon" aria-hidden="true"></div>
+        <div id="chatlog" role="log" aria-live="polite"></div>
+        <div id="ai-composer" class="ai-composer">
+          <div id="ai-context" class="ai-context tabular">@0.00s · no clip</div>
+          <div id="attached-assets" class="attached-chips" hidden></div>
+          <textarea id="chatinput" rows="2" placeholder="Direct a change to timing, copy, or motion..."></textarea>
+          <div class="chatactions">
+            <button id="chatnew" type="button" class="btn-noir btn-xs">New</button>
+            <button id="ai-undo-btn" type="button" class="btn-noir btn-xs" disabled>Undo</button>
+            <span class="sp"></span>
+            <button id="chatstop" type="button" class="btn-noir btn-xs" hidden>Stop</button>
+            <button id="chatsend" type="button" class="btn-white btn-xs">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-edit" class="tabbody edit-surface" hidden>
+        <div class="edit-section">
+          <div class="edit-section-title">Selected Clip</div>
+          <div id="tab-key" class="edit-stack"></div>
+        </div>
+        <div class="edit-section">
+          <div class="edit-section-title">Theme Variables</div>
+          <div id="tab-vars" class="edit-stack"></div>
+        </div>
+        <div class="edit-section">
+          <div class="edit-section-title">Text Copy</div>
+          <div id="tab-text" class="edit-stack"></div>
+        </div>
+        <div class="edit-section">
+          <div class="edit-section-title">Stage &amp; Critique</div>
+          <div id="tab-stage" class="edit-stack"></div>
+        </div>
+      </section>
+
+      <p id="say" role="status"></p>
+    </aside>
+
+    <section id="tl-panel" class="noir-card" aria-label="Timeline and Easing">
+      <div id="tl-area">
+        <div class="tl-head">
+          <span class="tl-title">Timeline &amp; Easing</span>
+          <span id="tl-dur" class="tabular quiet-tag">6.00s</span>
+          <span class="sp"></span>
+          <button id="zout" type="button" class="ib ib-sm" aria-label="Zoom out" title="Zoom out">
+            <svg viewBox="0 0 20 20"><path d="M5 10h10" /></svg>
+          </button>
+          <button id="zin" type="button" class="ib ib-sm" aria-label="Zoom in" title="Zoom in">
+            <svg viewBox="0 0 20 20"><path d="M10 5v10M5 10h10" /></svg>
+          </button>
+        </div>
+        <div id="lanes" tabindex="0" role="group" aria-label="Timeline lanes">
+          <div id="tl-grid">
+            <div class="lane-corner">Tracks</div>
+            <div id="ruler"></div>
+            <div class="lane-label" style="grid-column:1;grid-row:2">Visual</div>
+            <div id="lane-visual" class="lane-track" style="grid-column:2;grid-row:2"></div>
+            <div class="lane-label" style="grid-column:1;grid-row:3">Text</div>
+            <div id="lane-text" class="lane-track" style="grid-column:2;grid-row:3"></div>
+            <div class="lane-label" style="grid-column:1;grid-row:4">Sound</div>
+            <div id="lane-sound" class="lane-track" style="grid-column:2;grid-row:4"></div>
+            <div id="ph" style="grid-column:2;grid-row:1/-1">
+              <div id="ph-line"></div>
+              <button id="ph-pill" type="button" class="tabular" title="Drag to scrub playhead">0.00s</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="bezier-editor" aria-label="Cubic-bezier curve editor">
+        <div class="bezier-head">
+          <span id="bezier-title">Easing Curve</span>
+          <span id="bezier-readout" class="tabular">0.16, 1.00, 0.30, 1.00</span>
+        </div>
+        <div class="bezier-well">
+          <svg id="bezier-svg" viewBox="0 0 180 112" aria-label="Interactive cubic bezier editor"></svg>
+        </div>
+        <div id="bezier-presets" class="seg-well" role="group" aria-label="Easing presets">
+          <button type="button" data-preset="land" aria-pressed="true">land</button>
+          <button type="button" data-preset="snap" aria-pressed="false">snap</button>
+          <button type="button" data-preset="spring" aria-pressed="false">spring</button>
+          <button type="button" data-preset="smooth" aria-pressed="false">smooth</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="new-film-modal" class="studio-modal" aria-labelledby="nf-title">
+    <div class="modal-head">
+      <h3 id="nf-title">New Film</h3>
+      <button type="button" id="nf-close" class="modal-x" aria-label="Close">x</button>
+    </div>
+    <form id="nf-form" class="modal-form">
+      <label class="fld">
+        <span>Film name (lowercase, dashes)</span>
+        <input id="nf-name" type="text" required pattern="[a-z0-9][a-z0-9-]*" placeholder="my-launch" autocomplete="off">
+      </label>
+      <label class="fld">
+        <span>Request / prompt</span>
+        <textarea id="nf-request" rows="3" placeholder="e.g. a 10s product launch for Acme"></textarea>
+      </label>
+      <label class="fld">
+        <span>Aspect ratio</span>
+        <select id="nf-aspect">
+          <option value="16:9">16:9 (Landscape)</option>
+          <option value="9:16">9:16 (Vertical)</option>
+          <option value="1:1">1:1 (Square)</option>
+          <option value="4:5">4:5 (Portrait)</option>
+          <option value="4:3">4:3 (Classic)</option>
+        </select>
+      </label>
+      <p id="nf-error" class="note bad" hidden></p>
+      <div class="modal-actions">
+        <button type="button" id="nf-cancel" class="btn-noir">Cancel</button>
+        <button type="submit" id="nf-submit" class="btn-white">Create Film</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="ai-modal" class="studio-modal" aria-labelledby="ai-modal-title">
+    <div class="modal-head">
+      <h3 id="ai-modal-title">BYO AI Subscription</h3>
+      <button type="button" id="ai-modal-close" class="modal-x" aria-label="Close">x</button>
+    </div>
+    <p id="ai-modal-status" class="note">Select the local CLI or model runner backing AI Director.</p>
+    <div id="ai-provider-list" class="provider-list"></div>
+    <div class="modal-actions">
+      <button type="button" id="ai-modal-done" class="btn-white">Done</button>
+    </div>
+  </dialog>
+
+  <dialog id="cmd-modal" class="studio-modal cmd-modal" aria-label="Command palette">
+    <div class="cmd-input-row">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="M13.5 13.5L17 17" /></svg>
+      <input id="cmd-input" type="text" placeholder="Type a command, film name, or AI instruction..." autocomplete="off">
+      <button type="button" id="cmd-close" class="modal-x" aria-label="Close">x</button>
+    </div>
+    <div id="cmd-list" class="cmd-list" role="listbox"></div>
+  </dialog>
+
+  <script type="module" src="/studio/ui/page-studio.js"></script>
+</body>
+</html>

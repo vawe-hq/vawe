@@ -87,19 +87,27 @@ export function resultOf({ verb, code, reason = null, text = '', work, nextStep 
 }
 
 const FRAMES_LINE = /^✓ (\S+\.(?:mp4|mov|webm)): (\d+) frame/m;
+const NATIVE_FRAMES_LINE = /^rendered (\d+) frames in [0-9.]+ s[^:]*: (\S+\.(?:mp4|mov|webm))/m;
 const WARNING = /^(?:advice|warning): (.+)$/gm;
 const MAX_WARNINGS = 20;
 
+function printedFramesOf(text) {
+  const m = FRAMES_LINE.exec(text);
+  if (m) return { file: m[1], frames: Number(m[2]) };
+  const n = NATIVE_FRAMES_LINE.exec(text);
+  return n ? { file: n[2], frames: Number(n[1]) } : null;
+}
+
 /** The one line `--json` prints: what a script needs from a dev, ship or wait call. `page` and `out` are as given or printed; `out`, `frames` and `next` are left out when the call printed none. `running` is true for a wait that ended on STILL RUNNING. */
 export function jsonResultOf({ verb, code, reason = null, text = '', work, page = null, out = null, seconds, next: nextLine = null }) {
-  const printed = FRAMES_LINE.exec(text);
-  const file = out ?? printed?.[1] ?? null;
+  const printed = printedFramesOf(text);
+  const file = out ?? printed?.file ?? null;
   const warnings = [...new Set([...text.matchAll(WARNING)].map((m) => m[1].trim()))].slice(0, MAX_WARNINGS);
   const next = nextLine ?? /^next: (.*)$/m.exec(text)?.[1] ?? null;
   return {
     ok: code === 0, verb, ...(page ? { page } : {}), ...(file ? { out: path.isAbsolute(file) ? file : path.join(work, file) } : {}),
     exitCode: code, reason: code === 0 ? null : reason, durationSec: tenths(seconds),
-    ...(printed ? { frames: Number(printed[2]) } : {}), warnings, ...(next ? { next } : {}),
+    ...(printed ? { frames: printed.frames } : {}), warnings, ...(next ? { next } : {}),
     ...(verb === 'wait' && /STILL RUNNING/.test(text) ? { running: true } : {}),
   };
 }

@@ -6,7 +6,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { parseArgs, UsageError } from '../../harness/cli/parse.mjs';
-import { parseEngine, engineBin, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { parseEngine, engineBin, engineAvailable, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { readLiveState } from '../../harness/lib/live-preview.mjs';
 
 const verb = (name) => VERBS.find((x) => x.name === name);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-engine-'));
@@ -34,11 +35,13 @@ test('dev defaults to auto, ship to chrome', () => {
   assert.equal(parseEngine(parseArgs(verb('ship'), [page]).values.engine), 'chrome');
 });
 
-test('the binary is VAWE_ENGINE_BIN, else vawe-engine on PATH', () => {
+test('the binary is VAWE_ENGINE_BIN, else package, sibling/local build, or vawe-engine on PATH', () => {
   assert.equal(engineBin({ VAWE_ENGINE_BIN: '/x/ve' }), '/x/ve');
-  assert.equal(engineBin({}, () => { throw new Error('absent'); }), 'vawe-engine');
+  assert.equal(engineBin({}, () => { throw new Error('absent'); }, () => false), 'vawe-engine');
   assert.equal(engineBin({}, (id) => `/n/${id}`), `/n/@vawe/engine-${process.platform}-${process.arch}/bin/vawe-engine`);
   assert.equal(engineBin({ VAWE_ENGINE_BIN: '/x/ve' }, () => '/never'), '/x/ve');
+  const sibling = engineBin({}, () => { throw new Error('absent'); }, (p) => p.endsWith('vawe-engine/target/release/vawe-engine'));
+  assert.ok(sibling.endsWith('vawe-engine/target/release/vawe-engine'));
 });
 
 test('chrome keeps the Chrome step untouched', () => {
@@ -186,4 +189,45 @@ test('native --lock-length writes the stated length back as the meta says, and s
   const r = runDispatcher(plan, stub('[ "$1" = check ] && exit 0\nexit 0'));
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /the length is already a number, nothing to lock/);
+});
+
+test('engineAvailable reports availability, bin, and source', () => {
+  const okBin = stub('exit 0');
+  assert.deepEqual(engineAvailable({ VAWE_ENGINE_BIN: okBin }), { available: true, bin: okBin, source: 'env' });
+  const badBin = path.join(dir, 'missing-ve');
+  assert.deepEqual(engineAvailable({ VAWE_ENGINE_BIN: badBin }), { available: false, bin: badBin, source: 'env' });
+  const fallback = engineAvailable({ PATH: '' });
+  assert.equal(typeof fallback.available, 'boolean');
+  assert.ok(fallback.bin);
+  assert.ok(fallback.source);
+});
+
+test('renderNative writes .live.json telemetry on success and error', () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-live-native-'));
+  const filmDir = path.join(work, 'films', 'demo');
+  fs.mkdirSync(filmDir, { recursive: true });
+  const filmPage = path.join(filmDir, 'page.html');
+  fs.writeFileSync(filmPage, '<meta name="duration" content="1"><section data-world="a"></section>');
+  const out = path.join(work, 'out', 'demo-draft.mp4');
+  const okPlan = { mode: 'native', blockers: [], page: filmPage, sound: false, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render', filmPage, '--out', out], out }] };
+  const okRes = spawnSync(process.execPath, ['harness/media/engine-render.mjs', JSON.stringify(okPlan)], {
+    encoding: 'utf8',
+    env: { ...process.env, VAWE_WORK: work, VAWE_ENGINE_BIN: stub('[ "$1" = check ] && exit 0\nexit 0') },
+  });
+  assert.equal(okRes.status, 0, okRes.stderr);
+  const doneLive = readLiveState('demo', work);
+  assert.equal(doneLive.state, 'done');
+  assert.equal(doneLive.engine, 'native');
+  assert.equal(doneLive.outPath, out);
+
+  const errRes = spawnSync(process.execPath, ['harness/media/engine-render.mjs', JSON.stringify(okPlan)], {
+    encoding: 'utf8',
+    env: { ...process.env, VAWE_WORK: work, VAWE_ENGINE_BIN: stub('[ "$1" = check ] && exit 0\nexit 4') },
+  });
+  assert.equal(errRes.status, 4);
+  const errLive = readLiveState('demo', work);
+  assert.equal(errLive.state, 'error');
+  assert.equal(errLive.engine, 'native');
+  assert.match(errLive.reason, /exited 4/);
+  fs.rmSync(work, { recursive: true, force: true });
 });

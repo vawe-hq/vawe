@@ -314,3 +314,6 @@ films/*/*/frames.html
 
 # a film's footage proxies and word times are the person's own media: never committed
 films/*/footage/
+
+# native desktop app build output (rebuilt by desktop/macos/build.sh)
+dist/

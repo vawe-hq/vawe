@@ -18,6 +18,10 @@ import { parsePage } from './page-source.mjs';
 import { createEditor } from './save-edits.mjs';
 import { chatRoutes } from './chat.mjs';
 import { buildMonitorState } from './monitor-data.mjs';
+import { PROVIDER_IDS, detectProviders, runProviderPrompt, saveSnapshot, restoreLatestSnapshot } from './ai-providers.mjs';
+import { ENGINES, engineAvailable } from '../harness/cli/engine.mjs';
+import { checkInstall } from '../harness/lib/install-check.mjs';
+import { freshChecks } from '../harness/lib/tool-probe.mjs';
 
 const args = process.argv.slice(2);
 const WATCH = args.includes('--watch');
@@ -73,6 +77,7 @@ const DOWNLOAD_TYPES = {
 
 let editor = createEditor(pageFile);
 let lastWatchCheck = 0;
+let activeProvider = detectProviders().active;
 
 const chat = chatRoutes({
   cwd: WORK_ROOT,
@@ -106,9 +111,9 @@ function syncWatchedPage(force = false) {
 
 const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
 const sendJson = (res, code, body) => send(res, code, 'application/json', JSON.stringify(body));
-const readBody = (req, cb) => {
+const readBody = (req, cb, maxBytes = 1e6) => {
   let raw = '';
-  req.on('data', (c) => { raw += c; if (raw.length > 1e6) req.destroy(); });
+  req.on('data', (c) => { raw += c; if (raw.length > maxBytes) req.destroy(); });
   req.on('end', () => { try { cb(JSON.parse(raw || '{}')); } catch (e) { cb(null, e); } });
 };
 
@@ -135,10 +140,43 @@ async function framedPage(aspect) {
   return html.slice(0, i) + boot + html.slice(i);
 }
 
+function scanFilmsIn(dir, example) {
+  const items = [];
+  try {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!e.isDirectory() || (!example && e.name === 'examples')) continue;
+      const p = path.join(dir, e.name, 'page.html');
+      if (fs.existsSync(p)) items.push({ name: e.name, page: relOf(p), example });
+    }
+  } catch { /* directory missing */ }
+  return items.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function listFilms() {
+  const filmsDir = path.join(WORK_ROOT, 'films');
+  return {
+    current: relOf(pageFile),
+    films: [...scanFilmsIn(filmsDir, false), ...scanFilmsIn(path.join(filmsDir, 'examples'), true)],
+  };
+}
+
+const engineInfo = () => {
+  const info = engineAvailable();
+  return { ...info, defaultEngine: info.available ? 'auto' : 'chrome' };
+};
+
+const doctorInfo = () => ({
+  ...checkInstall({ root: WORK_ROOT, engine: REPO_ROOT }),
+  checks: freshChecks(REPO_ROOT, Date.now()),
+  engine: engineAvailable(),
+});
+
+const resolveEngine = (requested) => (requested && ENGINES.includes(requested) ? requested : engineAvailable().available ? 'auto' : 'chrome');
+
 // ---- actions: the same vawe verbs an agent runs ------------------------------------------------------
 const ACTIONS = {
-  draft: (aspect) => ({ bin: 'bin/vawe', args: ['dev', relOf(pageFile), ...(aspect ? ['--aspect', aspect] : [])] }),
-  final: () => ({ bin: 'bin/vawe', args: ['ship', relOf(pageFile), '--wait'] }),
+  draft: (aspect, engine) => ({ bin: 'bin/vawe', args: ['dev', relOf(pageFile), ...(aspect ? ['--aspect', aspect] : []), '--engine', resolveEngine(engine)] }),
+  final: (_aspect, engine) => ({ bin: 'bin/vawe', args: ['ship', relOf(pageFile), '--engine', resolveEngine(engine), '--wait'] }),
   prores: () => ({ bin: 'bin/vawe', args: ['ship', relOf(pageFile), '--master', 'prores', '--wait'] }),
   critique: () => ({ bin: 'bin/vawe', args: ['critique', relOf(pageFile)] }),
   storyboard: () => ({ bin: 'bin/vawe', args: ['frame', relOf(pageFile), '--board'] }),
@@ -146,9 +184,9 @@ const ACTIONS = {
   aeFull: () => ({ bin: 'bin/vawe-dev', args: ['template', relOf(pageFile)] }),
 };
 let job = null;
-function startJob(kind, aspect) {
+function startJob(kind, aspect, engine) {
   syncWatchedPage();
-  const spec = ACTIONS[kind](aspect);
+  const spec = ACTIONS[kind](aspect, engine);
   const child = spawn(process.execPath, [path.join(REPO_ROOT, spec.bin), ...spec.args], { cwd: WORK_ROOT });
   job = { kind, cmd: `${path.basename(spec.bin)} ${spec.args.join(' ')}`, lines: [], code: null, child };
   const take = (chunk) => { job.lines.push(...String(chunk).split('\n').filter(Boolean)); job.lines = job.lines.slice(-200); };
@@ -235,6 +273,150 @@ function handleSse(req, res) {
   res.on('error', drop);
 }
 
+const ASSET_KINDS = {
+  '.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.webp': 'image', '.gif': 'image',
+  '.svg': 'svg',
+  '.wav': 'audio', '.mp3': 'audio', '.m4a': 'audio', '.ogg': 'audio',
+};
+const EASE_TARGET_RE = /^[a-zA-Z0-9_-]+$/;
+const BEZIER_STR_RE = /^cubic-bezier\([^)<>{};]+\)$/;
+
+function scanAssetDir(dir, filmDir, out, seen, depth = 0) {
+  if (depth > 4 || !fs.existsSync(dir)) return;
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      scanAssetDir(full, filmDir, out, seen, depth + 1);
+      continue;
+    }
+    const kind = ASSET_KINDS[path.extname(entry.name).toLowerCase()];
+    if (!kind || seen.has(full)) continue;
+    seen.add(full);
+    try {
+      const size = fs.statSync(full).size;
+      const relPath = path.relative(filmDir, full).split(path.sep).join('/');
+      out.push({ name: entry.name, kind, relPath, size });
+    } catch { /* unreadable file */ }
+  }
+}
+
+function listAssets() {
+  const filmDir = path.dirname(pageFile);
+  const out = [];
+  const seen = new Set();
+  scanAssetDir(path.join(filmDir, 'assets'), filmDir, out, seen);
+  const siblingAssets = path.join(path.dirname(filmDir), 'assets');
+  if (siblingAssets !== path.join(filmDir, 'assets')) scanAssetDir(siblingAssets, filmDir, out, seen);
+  return { assets: out.sort((a, b) => a.relPath.localeCompare(b.relPath)) };
+}
+
+function parseBezier(raw) {
+  if (Array.isArray(raw) && raw.length === 4) {
+    const nums = raw.map(Number);
+    if (nums.every(Number.isFinite)) return `cubic-bezier(${nums.join(', ')})`;
+    return null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (BEZIER_STR_RE.test(trimmed)) return trimmed;
+  }
+  return null;
+}
+
+function applyEasingToHtml(html, target, bezier) {
+  const varRe = new RegExp(`(--ease-${target}\\s*:\\s*)([^;}\\n]+)`, 'g');
+  if (varRe.test(html)) return html.replace(varRe, `$1${bezier}`);
+  if (/:root\s*\{/.test(html)) return html.replace(/:root\s*\{/, `$& --ease-${target}: ${bezier}; `);
+  if (/<\/style>/i.test(html)) return html.replace(/<\/style>/i, `:root { --ease-${target}: ${bezier}; }\n</style>`);
+  return `${html}\n<style>:root { --ease-${target}: ${bezier}; }</style>\n`;
+}
+
+function buildAiPromptContext(pageRel, body) {
+  const context = [
+    `You are editing one Vawe page film: ${pageRel}. Change only that file.`,
+    'Tunable numbers are literals in the page: CSS @keyframes stops, :root custom properties, element.animate keyframes, and [[frame, value]] tables.',
+    'Keep time deterministic as a pure function of seek time. Do not render. Reply in one or two concise sentences.',
+  ].join(' ');
+  const meta = [];
+  if (body.timestamp !== undefined && body.timestamp !== null && body.timestamp !== '') {
+    meta.push(`@${String(body.timestamp).replace(/^@/, '')}`);
+  }
+  if (body.clip) meta.push(`clip:${String(body.clip)}`);
+  if (Array.isArray(body.assets) && body.assets.length) {
+    const names = body.assets.map((a) => (typeof a === 'string' ? a : a?.relPath || a?.name || '')).filter(Boolean);
+    if (names.length) meta.push(`assets:[${names.join(', ')}]`);
+  }
+  const prefix = meta.length ? `[${meta.join(' ')}] ` : '';
+  return { context, prompt: `${prefix}${String(body.prompt || '').trim()}` };
+}
+
+function handleAiApi(req, res, url) {
+  if (req.method === 'GET' && url === '/api/ai/providers') {
+    const info = detectProviders();
+    const active = PROVIDER_IDS.includes(activeProvider) ? activeProvider : info.active;
+    sendJson(res, 200, { ...info, active });
+    return true;
+  }
+  if (req.method === 'POST' && url === '/api/ai/select') {
+    readBody(req, (body, err) => {
+      if (err || !body) return sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
+      const provider = String(body.provider || '').trim();
+      if (!PROVIDER_IDS.includes(provider)) return sendJson(res, 400, { ok: false, error: 'unknown provider' });
+      activeProvider = provider;
+      return sendJson(res, 200, { ok: true, active: activeProvider });
+    });
+    return true;
+  }
+  if (req.method === 'POST' && url === '/api/ai/prompt') {
+    readBody(req, async (body, err) => {
+      if (err || !body) return sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
+      if (!String(body.prompt || '').trim()) return sendJson(res, 400, { ok: false, error: 'empty prompt' });
+      syncWatchedPage();
+      const snap = saveSnapshot(pageFile);
+      const { context, prompt } = buildAiPromptContext(relOf(pageFile), body);
+      const result = await runProviderPrompt({ provider: activeProvider, prompt, context, cwd: WORK_ROOT });
+      return sendJson(res, result.ok ? 200 : 500, {
+        ok: result.ok,
+        provider: result.provider,
+        reply: result.reply,
+        snapshotId: snap?.id || null,
+        error: result.error || null,
+      });
+    });
+    return true;
+  }
+  return false;
+}
+
+function handleAssetApi(req, res, url) {
+  if (req.method === 'GET' && url === '/api/assets') {
+    syncWatchedPage();
+    sendJson(res, 200, listAssets());
+    return true;
+  }
+  if (req.method === 'POST' && url === '/api/assets/upload') {
+    readBody(req, (body, err) => {
+      if (err || !body) return sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
+      const safeName = path.basename(String(body.name || '')).replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '');
+      if (!safeName) return sendJson(res, 400, { ok: false, error: 'invalid asset name' });
+      if (typeof body.dataBase64 !== 'string') return sendJson(res, 400, { ok: false, error: 'missing dataBase64' });
+      syncWatchedPage();
+      const rawB64 = body.dataBase64.replace(/^data:[^;]+;base64,/, '');
+      const buf = Buffer.from(rawB64, 'base64');
+      const assetsDir = path.join(path.dirname(pageFile), 'assets');
+      fs.mkdirSync(assetsDir, { recursive: true });
+      fs.writeFileSync(path.join(assetsDir, safeName), buf);
+      const kind = ASSET_KINDS[path.extname(safeName).toLowerCase()] || 'other';
+      return sendJson(res, 200, { ok: true, asset: { name: safeName, kind, relPath: `assets/${safeName}`, size: buf.length } });
+    }, 10 * 1024 * 1024);
+    return true;
+  }
+  return false;
+}
+
 function handleEditApi(req, res, url) {
   if (req.method === 'POST' && url === '/api/edit') {
     readBody(req, async (body, err) => {
@@ -244,20 +426,78 @@ function handleEditApi(req, res, url) {
     });
     return true;
   }
+  if (req.method === 'POST' && url === '/api/easing') {
+    readBody(req, (body, err) => {
+      if (err || !body) return sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
+      const target = String(body.target || '').trim();
+      if (!EASE_TARGET_RE.test(target)) return sendJson(res, 400, { ok: false, error: 'invalid easing target' });
+      const bezier = parseBezier(body.bezier);
+      if (!bezier) return sendJson(res, 400, { ok: false, error: 'invalid bezier value' });
+      syncWatchedPage();
+      saveSnapshot(pageFile);
+      const updated = applyEasingToHtml(fs.readFileSync(pageFile, 'utf8'), target, bezier);
+      fs.writeFileSync(pageFile, updated);
+      return sendJson(res, 200, { ok: true, bezier });
+    });
+    return true;
+  }
   if (req.method === 'POST' && url === '/api/undo') {
-    editor.undo().then(pageModel).then((m) => sendJson(res, 200, { ok: true, ...m }), (e) => sendJson(res, 200, { ok: false, error: String(e.message) }));
+    syncWatchedPage();
+    const snap = restoreLatestSnapshot(pageFile);
+    if (snap.ok) {
+      pageModel().then(
+        (m) => sendJson(res, 200, { ok: true, restored: snap.restored, ...m }),
+        () => sendJson(res, 200, { ok: true, restored: snap.restored }),
+      );
+      return true;
+    }
+    if (editor.depth() > 0) {
+      editor.undo().then(pageModel).then(
+        (m) => sendJson(res, 200, { ok: true, restored: 'editor', ...m }),
+        (e) => sendJson(res, 200, { ok: false, restored: null, error: String(e.message) }),
+      );
+      return true;
+    }
+    sendJson(res, 200, { ok: false, restored: null, error: snap.error || 'nothing to undo' });
     return true;
   }
   return false;
 }
 
-function handleApi(req, res, url, q) {
-  if (url === '/api/health') { sendJson(res, 200, { ok: true, pid: process.pid, port: PORT, page: relOf(pageFile), watch: WATCH }); return true; }
-  if (url === '/api/monitor') { syncWatchedPage(); sendJson(res, 200, buildMonitorState({ pageFile, root: WORK_ROOT })); return true; }
-  if (url === '/api/live-frame') { serveLiveFrame(res); return true; }
-  if (url === '/api/download') { serveDownload(res, q.get('file')); return true; }
-  if (url === '/api/events') { handleSse(req, res); return true; }
-  if (url === '/api/page') { pageModel().then((m) => sendJson(res, 200, m), (e) => sendJson(res, 500, { error: String(e.message) })); return true; }
+const FILM_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+
+function runNewFilm(name, request, aspect, res) {
+  const cliArgs = ['new', name, '--request', String(request || name), '--defaults', ...(aspect ? ['--aspect', String(aspect)] : [])];
+  const child = spawn(process.execPath, [path.join(REPO_ROOT, 'bin/vawe'), ...cliArgs], { cwd: WORK_ROOT });
+  let errOut = '';
+  let out = '';
+  child.stdout.on('data', (c) => { out += c; });
+  child.stderr.on('data', (c) => { errOut += c; });
+  child.on('error', (e) => sendJson(res, 500, { ok: false, error: e.message }));
+  child.on('close', (code) => {
+    if (code !== 0) {
+      const msg = (errOut || out).trim().split('\n').filter(Boolean).slice(-3).join(' ');
+      return sendJson(res, 400, { ok: false, error: msg || `vawe new exited ${code}` });
+    }
+    const target = path.join('films', name, 'page.html');
+    if (!switchToPage(target)) return sendJson(res, 500, { ok: false, error: 'created film page not found' });
+    return sendJson(res, 200, { ok: true, page: relOf(pageFile) });
+  });
+}
+
+function handleFilmApi(req, res, url) {
+  if (url === '/api/films') { sendJson(res, 200, listFilms()); return true; }
+  if (req.method === 'POST' && url === '/api/new-film') {
+    readBody(req, (body, err) => {
+      if (err || !body) return sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
+      const name = String(body.name || '').trim();
+      if (!FILM_NAME_RE.test(name)) return sendJson(res, 400, { ok: false, error: 'name must match ^[a-z0-9][a-z0-9-]*$' });
+      const aspect = body.aspect ? String(body.aspect).trim() : '';
+      if (aspect && !/^\d+:\d+$/.test(aspect)) return sendJson(res, 400, { ok: false, error: 'aspect must be W:H' });
+      return runNewFilm(name, body.request, aspect, res);
+    });
+    return true;
+  }
   if (req.method === 'POST' && url === '/api/switch') {
     readBody(req, (body) => {
       const ok = body?.page ? switchToPage(String(body.page)) : false;
@@ -265,21 +505,38 @@ function handleApi(req, res, url, q) {
     });
     return true;
   }
-  if (handleEditApi(req, res, url)) return true;
-  if (url === '/api/job') {
-    if (req.method === 'POST') {
-      readBody(req, (body) => {
-        if (job?.code === null) return sendJson(res, 409, { ok: false, error: 'a job is already running', job: jobView() });
-        if (!ACTIONS[body?.kind]) return sendJson(res, 400, { ok: false, error: 'unknown action' });
-        startJob(body.kind, body.aspect);
-        sendJson(res, 200, { ok: true, job: jobView() });
-      });
-      return true;
-    }
-    sendJson(res, 200, { job: jobView() });
-    return true;
-  }
   return false;
+}
+
+function handleJobApi(req, res, url) {
+  if (url !== '/api/job') return false;
+  if (req.method !== 'POST') { sendJson(res, 200, { job: jobView() }); return true; }
+  readBody(req, (body) => {
+    if (job?.code === null) return sendJson(res, 409, { ok: false, error: 'a job is already running', job: jobView() });
+    if (!ACTIONS[body?.kind]) return sendJson(res, 400, { ok: false, error: 'unknown action' });
+    if (body?.engine !== undefined && body.engine !== '' && !ENGINES.includes(body.engine)) {
+      return sendJson(res, 400, { ok: false, error: 'unknown engine' });
+    }
+    startJob(body.kind, body.aspect, body.engine);
+    return sendJson(res, 200, { ok: true, job: jobView() });
+  });
+  return true;
+}
+
+function handleApi(req, res, url, q) {
+  if (url === '/api/health') { sendJson(res, 200, { ok: true, pid: process.pid, port: PORT, page: relOf(pageFile), watch: WATCH }); return true; }
+  if (url === '/api/engine') { sendJson(res, 200, engineInfo()); return true; }
+  if (url === '/api/doctor') { sendJson(res, 200, doctorInfo()); return true; }
+  if (url === '/api/monitor') { syncWatchedPage(); sendJson(res, 200, buildMonitorState({ pageFile, root: WORK_ROOT })); return true; }
+  if (url === '/api/live-frame') { serveLiveFrame(res); return true; }
+  if (url === '/api/download') { serveDownload(res, q.get('file')); return true; }
+  if (url === '/api/events') { handleSse(req, res); return true; }
+  if (url === '/api/page') { pageModel().then((m) => sendJson(res, 200, m), (e) => sendJson(res, 500, { error: String(e.message) })); return true; }
+  if (handleAiApi(req, res, url)) return true;
+  if (handleAssetApi(req, res, url)) return true;
+  if (handleFilmApi(req, res, url)) return true;
+  if (handleEditApi(req, res, url)) return true;
+  return handleJobApi(req, res, url);
 }
 
 const routes = (req, res) => {

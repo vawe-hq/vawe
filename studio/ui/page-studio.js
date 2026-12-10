@@ -1,13 +1,10 @@
-// studio/ui/page-studio.js: the browser side of `make studio PAGE=`. A preview iframe seeked by the
-// renderer's own seekTo (core/engine/page-seek.js), a timeline read from the page (page-model.js), and
-// edits written back as text patches at the literals' source ranges (page-edit.js, /api/edit). After each
-// edit the iframe reloads and seeks to the same time.
+// studio/ui/page-studio.js: Pitch-Black Molded Noir studio controller.
 import { seekTo } from '/core/engine/page-seek.js';
 import { SPRINGS, springLinear, springDuration } from '/core/motion/springs.js';
 import { h } from './dom.js';
 import { buildRows } from './page-model.js';
 import { EASE_VARS } from '/core/motion/presets.js';
-import { easeNameOf, easeSource, easeHue, loopProgress } from './page-eases.js';
+import { easeNameOf, easeSource, loopProgress } from './page-eases.js';
 import { easeMenu, reducedMotion } from './page-ease-menu.js';
 import { cssToHex, fmt, quoteLike, setVar, setText } from './page-edit.js';
 import { createOverlays } from './page-overlays.js';
@@ -15,31 +12,88 @@ import { createMonitor } from './page-monitor.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const GUTTER = 176;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs = {}) => {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  return el;
+};
 
-const S = { data: null, rows: [], fps: 30, duration: 6, aspect: '16:9', t: 0, pps: 100, sel: null, units: {}, playing: false, win: null, dragging: false, busy: false };
+const BEZIER_PRESETS = {
+  land: [0.16, 1.0, 0.3, 1.0],
+  snap: [0.1, 0.9, 0.2, 1.0],
+  spring: [0.34, 1.35, 0.64, 1.0],
+  smooth: [0.4, 0.0, 0.2, 1.0],
+};
 
-function say(msg, bad = false) { const el = $('say'); el.textContent = msg; el.classList.toggle('bad', bad); }
-const api = async (url, body) => {
-  const r = await fetch(url, body ? { method: 'POST', body: JSON.stringify(body) } : undefined);
-  return r.json();
+const DEFAULT_PROVIDERS = [
+  { id: 'claude-code', name: 'Claude Code', hint: 'Anthropic CLI (claude)', available: true },
+  { id: 'codex-cli', name: 'Codex CLI', hint: 'OpenAI CLI (codex)', available: true },
+  { id: 'gemini-cli', name: 'Gemini CLI', hint: 'Google CLI (gemini)', available: true },
+  { id: 'ollama', name: 'Ollama', hint: 'Local model runner', available: true },
+];
+
+const S = {
+  data: null,
+  films: [],
+  rows: [],
+  fps: 30,
+  duration: 6,
+  aspect: '16:9',
+  overscan: true,
+  t: 0,
+  pps: 100,
+  sel: null,
+  units: {},
+  playing: false,
+  win: null,
+  dragging: false,
+  busy: false,
+  assets: [],
+  assetFilter: 'all',
+  attachedAssets: [],
+  providers: DEFAULT_PROVIDERS,
+  aiProvider: localStorage.getItem('vawe.aiProvider') || 'claude-code',
+  bezier: [...BEZIER_PRESETS.land],
+  bezierPreset: 'land',
 };
 
 let overlays = null;
 let monitor = null;
+let want = null;
+let jobTimer = null;
+const trial = { saved: null, raf: 0 };
 
-// ---- preview ---------------------------------------------------------------------------------------
-function dims() { const [w, h2] = S.data.aspects[S.aspect] || [1920, 1080]; return { w, h: h2 }; }
+function say(msg, bad = false) {
+  const el = $('say');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle('bad', bad);
+}
+
+async function api(url, body) {
+  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  return r.json();
+}
+
+// ---- preview & stage -------------------------------------------------------------------------------
+function dims() {
+  const [w, h2] = S.data?.aspects?.[S.aspect] || [1920, 1080];
+  return { w, h: h2 };
+}
 
 function fit() {
-  const { w, h: hh } = dims();
   const st = $('stage');
-  const overscan = overlays?.flags.camera ? 0.66 : 1;
-  const k = Math.max(0.05, Math.min((st.clientWidth - 24) / w, (st.clientHeight - 24) / hh) * overscan);
   const f = $('frame');
-  f.style.width = `${w}px`; f.style.height = `${hh}px`;
+  if (!st || !f || !S.data) return;
+  const { w, h: hh } = dims();
+  const scaleFactor = S.overscan ? 0.78 : 0.96;
+  const k = Math.max(0.05, Math.min((st.clientWidth - 28) / w, (st.clientHeight - 28) / hh) * scaleFactor);
+  f.style.width = `${w}px`;
+  f.style.height = `${hh}px`;
   f.style.transform = `scale(${k})`;
-  f.style.left = `${(st.clientWidth - w * k) / 2}px`; f.style.top = `${(st.clientHeight - hh * k) / 2}px`;
+  f.style.left = `${(st.clientWidth - w * k) / 2}px`;
+  f.style.top = `${(st.clientHeight - hh * k) / 2}px`;
   overlays?.render();
 }
 
@@ -48,7 +102,7 @@ function mountFrame() {
   return new Promise((resolve) => {
     sc.onload = async () => {
       S.win = sc.contentWindow;
-      try { await S.win.document.fonts.ready; } catch { /* the page still seeks */ }
+      try { await S.win.document.fonts.ready; } catch { /* page still seeks */ }
       await seek(S.t);
       rebuild();
       resolve();
@@ -58,7 +112,6 @@ function mountFrame() {
   });
 }
 
-let want = null;
 async function seek(t) {
   S.t = clamp(t, 0, S.duration);
   paintPlayhead();
@@ -66,97 +119,376 @@ async function seek(t) {
   if (S.busy || !S.win) return;
   S.busy = true;
   try {
-    while (want != null) { const w = want; want = null; await seekTo(w, S.win); }
+    while (want != null) {
+      const w = want;
+      want = null;
+      await seekTo(w, S.win);
+    }
     overlays?.render();
-  } catch (e) { say(`seek failed: ${e.message}`, true); } finally { S.busy = false; }
+  } catch (e) {
+    say(`seek failed: ${e.message}`, true);
+  } finally {
+    S.busy = false;
+  }
 }
 
-const px = (t) => GUTTER + t * S.pps;
+const px = (t) => t * S.pps;
+
+function updateAiContext() {
+  const el = $('ai-context');
+  if (!el) return;
+  const s = selected();
+  const clip = s ? s.row.label : 'no clip';
+  el.textContent = `@${S.t.toFixed(2)}s · ${clip}`;
+}
+
 function paintPlayhead() {
-  $('ph').style.left = `${px(S.t)}px`;
-  $('read').textContent = `f ${Math.round(S.t * S.fps)} / ${Math.round(S.duration * S.fps)}   ${S.t.toFixed(3)}s / ${S.duration}s   ${S.fps}fps`;
+  const x = px(S.t);
+  const ph = $('ph');
+  if (ph) ph.style.left = `${x}px`;
+  const pill = $('ph-pill');
+  if (pill) pill.textContent = `${S.t.toFixed(2)}s`;
+  const read = $('read');
+  if (read) {
+    const f = String(Math.round(S.t * S.fps)).padStart(3, '0');
+    read.textContent = `${S.t.toFixed(2)}s / ${S.duration.toFixed(2)}s · f${f}`;
+  }
+  updateAiContext();
 }
 
-// ---- timeline --------------------------------------------------------------------------------------
-function rebuild() {
-  S.rows = buildRows(S.win, S.data.model, { fps: S.fps, duration: S.duration, units: S.units });
-  renderTimeline();
-  renderInspector();
-  renderVars();
-  renderTexts();
-}
-
+// ---- timeline & clips ------------------------------------------------------------------------------
 function selected() {
   if (!S.sel) return null;
   const row = S.rows.find((r) => r.id === S.sel.row);
   return row ? { row, key: S.sel.key != null ? row.keys[S.sel.key] : null } : null;
 }
 
+function classifyLane(row) {
+  if (row.kind === 'sound') return 'sound';
+  if (row.kind === 'table') return 'text';
+  if (/^(h[1-6]|p|span|strong|em|blockquote|a|label)\b|text|title|headline|copy|sub|caption|quote|word|char|type/i.test(row.label)) {
+    return 'text';
+  }
+  return 'visual';
+}
+
+function parseBezierFromText(raw) {
+  const str = String(raw || '').trim();
+  const m = /cubic-bezier\(\s*([-.\d]+)\s*,\s*([-.\d]+)\s*,\s*([-.\d]+)\s*,\s*([-.\d]+)\s*\)/i.exec(str);
+  if (m) return { bezier: m.slice(1, 5).map(Number), preset: null };
+  const name = easeNameOf(str);
+  if (name === 'snap') return { bezier: [...BEZIER_PRESETS.snap], preset: 'snap' };
+  if (name === 'pop' || name === 'nudge' || name === 'launch') return { bezier: [...BEZIER_PRESETS.spring], preset: 'spring' };
+  if (name === 'settle' || name === 'glide' || name === 'leave') return { bezier: [...BEZIER_PRESETS.smooth], preset: 'smooth' };
+  if (name) return { bezier: [...BEZIER_PRESETS.land], preset: 'land' };
+  return null;
+}
+
+function clipCurveSvg(row) {
+  const parsed = parseBezierFromText(row.timing?.easing?.value);
+  const [x1, y1, x2, y2] = parsed?.bezier || BEZIER_PRESETS.land;
+  const d = `M 2 14 C ${(2 + x1 * 28).toFixed(1)} ${(14 - y1 * 12).toFixed(1)}, ${(2 + x2 * 28).toFixed(1)} ${(14 - y2 * 12).toFixed(1)}, 30 2`;
+  const svg = svgEl('svg', { class: 'clip-curve', viewBox: '0 0 32 16', 'aria-hidden': 'true' });
+  svg.append(svgEl('path', { d }));
+  return svg;
+}
+
+function keyHandleEl(row, key, idx, start) {
+  const sel = S.sel?.row === row.id && S.sel.key === idx;
+  const el = h('b', {
+    class: `key${key.move ? '' : ' locked'}${sel ? ' sel' : ''}`,
+    style: `left:${px(key.t - start)}px`,
+    title: key.label,
+  });
+  el.addEventListener('pointerdown', (ev) => startKeyDrag(ev, el, row, key, idx, start));
+  return el;
+}
+
+function startKeyDrag(ev, el, row, key, idx, start) {
+  ev.stopPropagation();
+  ev.preventDefault();
+  selectClip(row.id, idx, false);
+  if (!key.move) return;
+  el.setPointerCapture(ev.pointerId);
+  S.dragging = true;
+  const x0 = ev.clientX;
+  const t0 = key.t;
+  let t = t0;
+  el.onpointermove = (e) => {
+    t = Math.max(0, t0 + (e.clientX - x0) / S.pps);
+    el.style.left = `${px(t - start)}px`;
+    say(`${row.label}: ${t.toFixed(2)}s (f${Math.round(t * S.fps)})`);
+  };
+  el.onpointerup = () => {
+    el.onpointermove = el.onpointerup = null;
+    S.dragging = false;
+    if (Math.abs(t - t0) * S.pps >= 2) commit(key.move(t));
+  };
+}
+
+function rowSpanOf(row) {
+  if (row.span) return row.span;
+  if (!row.keys.length) return [0, Math.min(1, S.duration)];
+  const ts = row.keys.map((k) => k.t);
+  return [Math.min(...ts), Math.max(Math.min(...ts) + 0.4, Math.max(...ts))];
+}
+
+function clipEl(row) {
+  const [start, end] = rowSpanOf(row);
+  const sel = S.sel?.row === row.id;
+  const width = Math.max(36, (end - start) * S.pps);
+  const el = h('div', {
+    class: `tl-clip${sel ? ' sel' : ''}`,
+    style: `left:${px(start)}px;width:${width}px`,
+    title: `${row.label} (${row.source})`,
+    onclick: () => selectClip(row.id, null),
+  },
+  h('span', { class: 'tl-clip-name' }, row.label),
+  clipCurveSvg(row),
+  ...row.keys.map((k, i) => keyHandleEl(row, k, i, start)));
+  return el;
+}
+
+function soundCueEl(row, key, idx) {
+  return h('button', {
+    type: 'button',
+    class: 'sound-cue',
+    style: `left:${px(key.t)}px`,
+    title: `${key.t.toFixed(2)}s · ${key.label}`,
+    onclick: () => selectClip(row.id, idx),
+  }, key.label);
+}
+
 function renderTimeline() {
-  const width = px(S.duration) + 40;
-  $('ruler').style.width = `${width}px`;
-  const step = [0.1, 0.25, 0.5, 1, 2, 5, 10, 30].find((s) => s * S.pps >= 70) || 60;
-  $('ruler').replaceChildren(...Array.from({ length: Math.floor(S.duration / step) + 1 }, (_, i) => {
+  const width = Math.max(360, px(S.duration) + 48);
+  const ruler = $('ruler');
+  const vLane = $('lane-visual');
+  const tLane = $('lane-text');
+  const sLane = $('lane-sound');
+  if (!ruler || !vLane || !tLane || !sLane) return;
+
+  for (const el of [ruler, vLane, tLane, sLane]) el.style.width = `${width}px`;
+  const step = [0.25, 0.5, 1, 2, 5, 10, 30].find((s) => s * S.pps >= 64) || 60;
+  ruler.replaceChildren(...Array.from({ length: Math.floor(S.duration / step) + 1 }, (_, i) => {
     const t = i * step;
     return h('i', { style: `left:${px(t)}px` }, `${fmt(t, 2)}s`);
   }));
-  $('rows').replaceChildren(...S.rows.map((row) => {
-    const sel = S.sel?.row === row.id;
-    return h('div', { class: 'row', 'data-kind': row.kind, style: `width:${width}px`, title: row.source },
-      h('span', { class: `name${sel ? ' sel' : ''}`, onclick: () => selectKey(row.id, null) }, row.label),
-      row.span ? barEl(row) : null,
-      row.keys.map((k, i) => keyEl(row, k, i)));
-  }));
-  monitor?.renderTimelineExtras($('ruler'), $('rows'), px, S.duration, width);
+
+  const visualEls = [];
+  const textEls = [];
+  const soundEls = [];
+  for (const row of S.rows) {
+    const lane = classifyLane(row);
+    if (lane === 'sound') soundEls.push(...row.keys.map((k, i) => soundCueEl(row, k, i)));
+    else if (lane === 'text') textEls.push(clipEl(row));
+    else visualEls.push(clipEl(row));
+  }
+  vLane.replaceChildren(...visualEls);
+  tLane.replaceChildren(...textEls);
+  sLane.replaceChildren(...soundEls);
+  monitor?.renderTimelineExtras(ruler, sLane, px, S.duration, width);
+  if ($('tl-dur')) $('tl-dur').textContent = `${S.duration.toFixed(2)}s`;
   paintPlayhead();
   overlays?.render();
 }
 
-function barEl(row) {
-  const ease = row.timing?.easing;
-  const hue = ease?.name ? `;--hue:${easeHue(ease.name).toFixed(0)}` : '';
-  const label = ease ? (ease.name || (String(ease.value).startsWith('linear(') ? 'curve' : String(ease.value).replace(/['"]/g, ''))) : '';
-  return h('i', { class: `bar${ease?.name ? ' ease' : ''}`, title: `ease: ${ease?.name || ease?.value}`, style: `left:${px(row.span[0])}px;width:${Math.max(2, (row.span[1] - row.span[0]) * S.pps)}px${hue}` }, label);
-}
-
-function keyEl(row, key, i) {
-  const el = h('b', { class: `key${key.move ? '' : ' locked'}${S.sel?.row === row.id && S.sel.key === i ? ' sel' : ''}`, style: `left:${px(key.t)}px`, title: key.label });
-  el.addEventListener('pointerdown', (ev) => {
-    ev.preventDefault();
-    selectKey(row.id, i, false);
-    if (!key.move) return;
-    el.setPointerCapture(ev.pointerId);
-    S.dragging = true;
-    const x0 = ev.clientX, t0 = key.t;
-    let t = t0;
-    el.onpointermove = (e) => {
-      t = Math.max(0, t0 + (e.clientX - x0) / S.pps);
-      el.style.left = `${px(t)}px`;
-      $('say').textContent = `${row.label}: ${t.toFixed(3)}s (f ${Math.round(t * S.fps)})`;
-    };
-    el.onpointerup = () => {
-      el.onpointermove = el.onpointerup = null;
-      S.dragging = false;
-      if (Math.abs(t - t0) * S.pps < 2) return;
-      commit(key.move(t));
-    };
-  });
-  return el;
-}
-
-function selectKey(rowId, key, redraw = true) {
+function selectClip(rowId, key, redraw = true) {
   S.sel = { row: rowId, key };
   const s = selected();
   if (s?.key) seek(s.key.t);
   if (redraw) renderTimeline();
-  document.querySelectorAll('.key.sel').forEach((k) => k.classList.remove('sel'));
+  syncBezierFromSelection();
   renderInspector();
-  showTab('key');
+  updateAiContext();
 }
 
-// ---- write-back ------------------------------------------------------------------------------------
+function rebuild() {
+  S.rows = buildRows(S.win, S.data.model, { fps: S.fps, duration: S.duration, units: S.units });
+  if (!S.sel && S.rows.length) {
+    const firstClip = S.rows.find((r) => r.kind !== 'sound') || S.rows[0];
+    if (firstClip) S.sel = { row: firstClip.id, key: null };
+  }
+  renderTimeline();
+  syncBezierFromSelection();
+  renderInspector();
+  renderVars();
+  renderTexts();
+}
+
+// ---- interactive cubic-bezier editor ---------------------------------------------------------------
+const BZ_X0 = 24;
+const BZ_W = 132;
+const BZ_Y0 = 94;
+const BZ_H = 76;
+
+const bzToSvg = (nx, ny) => [BZ_X0 + nx * BZ_W, BZ_Y0 - ny * BZ_H];
+const bzFromSvg = (sx, sy) => [
+  +clamp((sx - BZ_X0) / BZ_W, 0, 1).toFixed(2),
+  +clamp((BZ_Y0 - sy) / BZ_H, -0.45, 1.45).toFixed(2),
+];
+
+function syncBezierFromSelection() {
+  const s = selected();
+  const titleEl = $('bezier-title');
+  if (titleEl) titleEl.textContent = s ? s.row.label : 'Easing Curve';
+  const parsed = s?.row?.timing?.easing ? parseBezierFromText(s.row.timing.easing.value) : null;
+  if (parsed) {
+    S.bezier = parsed.bezier;
+    S.bezierPreset = parsed.preset;
+  }
+  renderBezier();
+}
+
+function renderBezier() {
+  const svg = $('bezier-svg');
+  if (!svg) return;
+  const [x1, y1, x2, y2] = S.bezier;
+  const [p0x, p0y] = bzToSvg(0, 0);
+  const [p1x, p1y] = bzToSvg(x1, y1);
+  const [p2x, p2y] = bzToSvg(x2, y2);
+  const [p3x, p3y] = bzToSvg(1, 1);
+  const curveD = `M ${p0x} ${p0y} C ${p1x.toFixed(1)} ${p1y.toFixed(1)}, ${p2x.toFixed(1)} ${p2y.toFixed(1)}, ${p3x} ${p3y}`;
+  const mistD = `${curveD} L ${p3x} ${p0y} Z`;
+
+  const defs = svgEl('defs');
+  const grad = svgEl('linearGradient', { id: 'bz-mist', x1: '0', y1: '0', x2: '0', y2: '1' });
+  grad.append(
+    svgEl('stop', { offset: '0%', 'stop-color': 'rgba(255,255,255,0.18)' }),
+    svgEl('stop', { offset: '100%', 'stop-color': 'rgba(255,255,255,0.01)' }),
+  );
+  defs.append(grad);
+
+  const box = svgEl('rect', { x: BZ_X0, y: BZ_Y0 - BZ_H, width: BZ_W, height: BZ_H, fill: 'none', class: 'bz-grid' });
+  const diag = svgEl('line', { x1: p0x, y1: p0y, x2: p3x, y2: p3y, class: 'bz-diag' });
+  const mist = svgEl('path', { d: mistD, fill: 'url(#bz-mist)', stroke: 'none' });
+  const stem1 = svgEl('line', { x1: p0x, y1: p0y, x2: p1x, y2: p1y, class: 'bz-stem' });
+  const stem2 = svgEl('line', { x1: p3x, y1: p3y, x2: p2x, y2: p2y, class: 'bz-stem' });
+  const curve = svgEl('path', { d: curveD, class: 'bz-curve' });
+  const a0 = svgEl('circle', { cx: p0x, cy: p0y, r: 2.5, class: 'bz-anchor' });
+  const a1 = svgEl('circle', { cx: p3x, cy: p3y, r: 2.5, class: 'bz-anchor' });
+  const h1 = bezierHandleEl(1, p1x, p1y);
+  const h2 = bezierHandleEl(2, p2x, p2y);
+
+  svg.replaceChildren(defs, box, diag, mist, stem1, stem2, curve, a0, a1, h1, h2);
+  if ($('bezier-readout')) $('bezier-readout').textContent = S.bezier.map((n) => n.toFixed(2)).join(', ');
+  document.querySelectorAll('#bezier-presets button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.preset === S.bezierPreset));
+  });
+}
+
+function bezierHandleEl(idx, cx, cy) {
+  const c = svgEl('circle', {
+    cx: cx.toFixed(1),
+    cy: cy.toFixed(1),
+    r: 5.5,
+    class: 'bz-handle',
+    tabindex: '0',
+    role: 'slider',
+    'aria-label': `Bezier handle P${idx}`,
+  });
+  c.addEventListener('pointerdown', (ev) => dragBezierHandle(ev, idx, c));
+  c.addEventListener('keydown', (ev) => keyBezierHandle(ev, idx));
+  return c;
+}
+
+function dragBezierHandle(ev, idx, handle) {
+  ev.preventDefault();
+  const svg = $('bezier-svg');
+  handle.setPointerCapture(ev.pointerId);
+  handle.classList.add('dragging');
+  const move = (e) => {
+    const r = svg.getBoundingClientRect();
+    const sx = ((e.clientX - r.left) / r.width) * 180;
+    const sy = ((e.clientY - r.top) / r.height) * 112;
+    const [nx, ny] = bzFromSvg(sx, sy);
+    if (idx === 1) { S.bezier[0] = nx; S.bezier[1] = ny; }
+    else { S.bezier[2] = nx; S.bezier[3] = ny; }
+    S.bezierPreset = null;
+    previewLiveBezier();
+    renderBezier();
+  };
+  const up = () => {
+    handle.classList.remove('dragging');
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', up);
+    saveBezier();
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', up);
+}
+
+function keyBezierHandle(ev, idx) {
+  const step = ev.shiftKey ? 0.05 : 0.01;
+  const dx = ev.key === 'ArrowRight' ? step : ev.key === 'ArrowLeft' ? -step : 0;
+  const dy = ev.key === 'ArrowUp' ? step : ev.key === 'ArrowDown' ? -step : 0;
+  if (!dx && !dy) return;
+  ev.preventDefault();
+  if (idx === 1) {
+    S.bezier[0] = +clamp(S.bezier[0] + dx, 0, 1).toFixed(2);
+    S.bezier[1] = +clamp(S.bezier[1] + dy, -0.45, 1.45).toFixed(2);
+  } else {
+    S.bezier[2] = +clamp(S.bezier[2] + dx, 0, 1).toFixed(2);
+    S.bezier[3] = +clamp(S.bezier[3] + dy, -0.45, 1.45).toFixed(2);
+  }
+  S.bezierPreset = null;
+  renderBezier();
+  saveBezier();
+}
+
+function previewLiveBezier() {
+  const effect = selected()?.row?.animation?.effect;
+  if (!effect) return;
+  const css = `cubic-bezier(${S.bezier.map((n) => n.toFixed(2)).join(', ')})`;
+  try {
+    effect.updateTiming({ easing: css });
+    if (!S.busy) seek(S.t);
+  } catch { /* ignore invalid temporary curve */ }
+}
+
+async function saveBezier() {
+  const css = `cubic-bezier(${S.bezier.map((n) => n.toFixed(2)).join(', ')})`;
+  const s = selected();
+  const payload = {
+    path: S.data?.path,
+    rowId: s?.row?.id || null,
+    label: s?.row?.label || null,
+    preset: S.bezierPreset,
+    bezier: S.bezier,
+    css,
+  };
+  try {
+    const r = await fetch('/api/easing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (r.ok) {
+      const res = await r.json();
+      if (res.path && res.model) { adopt(res); await mountFrame(); }
+      say(`saved ${css}`);
+      return;
+    }
+  } catch { /* fallback to /api/edit below */ }
+  if (s?.row?.timing?.easing?.set) {
+    await commit(s.row.timing.easing.set(css));
+  } else {
+    say(`previewing ${css}`);
+  }
+}
+
+function initBezierEditor() {
+  document.querySelectorAll('#bezier-presets button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const name = btn.dataset.preset;
+      if (!BEZIER_PRESETS[name]) return;
+      S.bezier = [...BEZIER_PRESETS[name]];
+      S.bezierPreset = name;
+      renderBezier();
+      saveBezier();
+    });
+  });
+  renderBezier();
+}
+
+// ---- write-back & undo -----------------------------------------------------------------------------
 async function commit(edits) {
-  if (!edits?.length) { say('the page computes this number, edit its source', true); return; }
+  if (!edits?.length) { say('computed in source, edit with AI Director', true); return; }
   const res = await api('/api/edit', { edits, path: S.data?.path });
   if (!res.ok) { say(res.error, true); return; }
   adopt(res);
@@ -173,23 +505,29 @@ function adopt(res) {
     S.sel = null;
     S.t = 0;
     S.aspect = res.aspect || S.aspect;
-    document.querySelectorAll('#aspects button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aspect === S.aspect)));
+    syncAspectButtons();
   }
-  $('undo').disabled = !res.undo;
-  $('pagepath').textContent = res.path;
+  const canUndo = !res.undo;
+  if ($('undo')) $('undo').disabled = canUndo;
+  if ($('ai-undo-btn')) $('ai-undo-btn').disabled = canUndo;
+  if ($('pagepath')) $('pagepath').textContent = res.path;
+  if ($('film-select')) {
+    $('film-select').value = res.path;
+    $('film-select').title = res.path;
+  }
   if ($('fps-toggle')) $('fps-toggle').textContent = `${S.fps}fps`;
   overlays?.clearCache();
 }
 
 async function undo() {
   const res = await api('/api/undo', {});
-  if (!res.ok) { say(res.error, true); return; }
+  if (!res.ok) { say(res.error || 'nothing to undo', true); return; }
   adopt(res);
   await mountFrame();
   say('undone');
 }
 
-// ---- side panels -----------------------------------------------------------------------------------
+// ---- edit tab inspector ----------------------------------------------------------------------------
 function numField(label, value, onchange, step = 0.01) {
   const input = h('input', { type: 'number', step, value: fmt(value, 4) });
   input.addEventListener('change', () => onchange(parseFloat(input.value)));
@@ -212,9 +550,6 @@ function colorField(label, text, onchange, wrap = (s) => s) {
   return h('div', { class: 'fld' }, h('span', {}, label), h('div', { class: 'line' }, pick, box));
 }
 
-// Try an ease before keeping it: set it on the live animation and play its window through the studio's own seek. Nothing is written.
-const trial = { saved: null, raf: 0 };
-
 function tryEase(row, name) {
   const effect = row.animation?.effect;
   if (!effect) return;
@@ -222,7 +557,7 @@ function tryEase(row, name) {
   if (S.playing) play();
   effect.updateTiming({ easing: EASE_VARS[name] });
   cancelAnimationFrame(trial.raf);
-  const [lo, hi] = row.span;
+  const [lo, hi] = rowSpanOf(row);
   if (reducedMotion() || hi <= lo) { seek((lo + hi) / 2); return; }
   const t0 = performance.now();
   const tick = (now) => { seek(lo + loopProgress((now - t0) / 1000, hi - lo) * (hi - lo)); trial.raf = requestAnimationFrame(tick); };
@@ -243,11 +578,13 @@ function easingField(timing, row) {
   const springs = Object.entries(SPRINGS).map(([name, { k, d }]) => ({ name, k, d, css: springLinear(k, d) }));
   const spring = springs.find((s) => s.css === cur.replace(/^['"]|['"]$/g, ''));
   const menu = easeMenu({
-    current: cur, durationS: row.span ? row.span[1] - row.span[0] : timing.duration.value,
-    onTry: (name) => tryEase(row, name), onRestore: restoreEase,
+    current: cur,
+    durationS: row.span ? row.span[1] - row.span[0] : timing.duration.value,
+    onTry: (name) => tryEase(row, name),
+    onRestore: restoreEase,
     onPick: (name) => { restoreEase(); commit(timing.easing.setNamed?.(name)); },
   });
-  const sel = h('select', {}, spring ? null : h('option', { value: '', selected: true }, 'a spring instead'),
+  const sel = h('select', {}, spring ? null : h('option', { value: '', selected: true }, 'spring preset...'),
     ...springs.map((s) => h('option', { value: s.name, selected: s === spring }, `spring ${s.name}`)));
   sel.addEventListener('change', () => {
     const s = springs.find((x) => x.name === sel.value);
@@ -256,35 +593,42 @@ function easingField(timing, row) {
   return h('div', { class: 'fld' }, h('span', {}, 'easing'), menu, sel);
 }
 
-function tableEaseField(key) {
-  const menu = easeMenu({ current: key.value.str, durationS: 0.6, onPick: (name) => commit(key.setValue(easeSource(name, 'name', { lit: key.value }))) });
-  return h('div', { class: 'fld' }, h('span', {}, 'ease'), menu);
+function renderKeyValueField(key) {
+  const v = key.value;
+  if (!v) return null;
+  if (v.kind === 'number') return numField('value', v.num, (n) => commit(key.setValue(fmt(n))));
+  if (v.kind === 'color') return colorField('value', v.text, (t) => commit(key.setValue(t)), (t) => quoteLike(v, t));
+  if (v.kind === 'string' && easeNameOf(v.str)) {
+    const menu = easeMenu({ current: v.str, durationS: 0.6, onPick: (name) => commit(key.setValue(easeSource(name, 'name', { lit: v }))) });
+    return h('div', { class: 'fld' }, h('span', {}, 'ease'), menu);
+  }
+  return textField('value', v.text, (t) => commit(key.setValue(t)));
 }
 
 function renderInspector() {
   const body = $('tab-key');
+  if (!body) return;
   const s = selected();
-  if (!s) { body.replaceChildren(h('p', { class: 'note' }, 'Select a row or a key on the timeline. Drag a key to move it. Every edit is a text patch in the page file.')); return; }
+  if (!s) {
+    body.replaceChildren(h('p', { class: 'note' }, 'Click any clip on the timeline to inspect its literals and easing.'));
+    return;
+  }
   const { row, key } = s;
   const parts = [h('div', { class: 'kv' }, h('b', {}, row.label), h('span', {}, row.kind)), h('p', { class: 'note' }, row.source)];
   if (row.kind === 'table') {
-    parts.push(h('button', { onclick: () => { S.units[row.id] = row.unit === 'frames' ? 'seconds' : 'frames'; rebuild(); } }, `keys are ${row.unit}, switch to ${row.unit === 'frames' ? 'seconds' : 'frames'}`));
+    parts.push(h('button', { type: 'button', class: 'btn-noir btn-xs', onclick: () => { S.units[row.id] = row.unit === 'frames' ? 'seconds' : 'frames'; rebuild(); } }, `unit: ${row.unit}`));
   }
   if (row.timing) {
-    parts.push(numField('duration (s)', row.timing.duration.value, (v) => commit(row.timing.duration.set?.(v))),
+    parts.push(
+      numField('duration (s)', row.timing.duration.value, (v) => commit(row.timing.duration.set?.(v))),
       numField('delay (s)', row.timing.delay.value, (v) => commit(row.timing.delay.set?.(v))),
-      easingField(row.timing, row));
-    if (!row.timing.duration.set) parts.push(h('p', { class: 'note' }, 'No literal found for this animation: edit its source.'));
+      easingField(row.timing, row),
+    );
   }
   if (key) {
-    parts.push(h('div', { class: 'kv' }, h('span', {}, 'key'), h('b', {}, `f ${Math.round(key.t * S.fps)} · ${key.t.toFixed(3)}s`)));
-    if (key.value) {
-      const v = key.value;
-      if (v.kind === 'number') parts.push(numField('value', v.num, (n) => commit(key.setValue(fmt(n)))));
-      else if (v.kind === 'color') parts.push(colorField('value', v.text, (t) => commit(key.setValue(t)), (t) => quoteLike(v, t)));
-      else if (v.kind === 'string' && easeNameOf(v.str)) parts.push(tableEaseField(key));
-      else parts.push(textField('value (source text)', v.text, (t) => commit(key.setValue(t))));
-    }
+    parts.push(h('div', { class: 'kv' }, h('span', {}, 'key'), h('b', {}, `f${Math.round(key.t * S.fps)} · ${key.t.toFixed(2)}s`)));
+    const valEl = renderKeyValueField(key);
+    if (valEl) parts.push(valEl);
     for (const d of key.decls || []) {
       parts.push(textField(d.name, d.text, (t) => commit([{ start: d.start, end: d.end, expect: d.text, text: t }])));
     }
@@ -293,30 +637,266 @@ function renderInspector() {
 }
 
 function renderVars() {
+  const box = $('tab-vars');
+  if (!box) return;
   const vars = S.data.model.vars;
-  $('tab-vars').replaceChildren(...(vars.length ? vars.map((v) => (v.color
+  box.replaceChildren(...(vars.length ? vars.map((v) => (v.color
     ? colorField(v.name, v.text, (t) => commit(setVar(v, t)))
-    : textField(v.name, v.text, (t) => commit(setVar(v, t))))) : [h('p', { class: 'note' }, 'No :root custom properties in this page.')]));
+    : textField(v.name, v.text, (t) => commit(setVar(v, t))))) : [h('p', { class: 'note' }, 'No :root CSS custom properties.')]));
 }
 
 function renderTexts() {
+  const box = $('tab-text');
+  if (!box) return;
   const texts = S.data.model.texts;
-  $('tab-text').replaceChildren(...(texts.length ? texts.map((t) => {
+  box.replaceChildren(...(texts.length ? texts.map((t) => {
     const area = h('textarea', { rows: Math.min(4, t.text.split('\n').length + 1) }, t.text);
     area.addEventListener('change', () => commit(setText(t, area.value)));
     return h('label', { class: 'fld' }, h('span', {}, t.owner), area);
-  }) : [h('p', { class: 'note' }, 'No text nodes found.')]));
+  }) : [h('p', { class: 'note' }, 'No editable text nodes.')]));
 }
 
 function showTab(name) {
-  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === name)));
-  document.querySelectorAll('.tabbody').forEach((el) => { el.hidden = el.id !== `tab-${name}`; });
+  const active = name === 'edit' ? 'edit' : 'ai';
+  document.querySelectorAll('#rail-tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === active)));
+  $('tab-ai').hidden = active !== 'ai';
+  $('tab-edit').hidden = active !== 'edit';
 }
 
-// ---- transport -------------------------------------------------------------------------------------
+// ---- assets panel ----------------------------------------------------------------------------------
+function assetKindOf(item) {
+  const name = String(item.name || item.path || '').toLowerCase();
+  const type = String(item.type || item.mime || item.kind || '').toLowerCase();
+  if (type === 'svg' || name.endsWith('.svg')) return 'svg';
+  if (type === 'sound' || type.startsWith('audio') || /\.(mp3|wav|ogg|m4a|aac)$/.test(name)) return 'sound';
+  return 'image';
+}
+
+async function loadAssets() {
+  try {
+    const r = await fetch(`/api/assets?page=${encodeURIComponent(S.data?.path || '')}`);
+    if (r.ok) {
+      const data = await r.json();
+      const list = Array.isArray(data) ? data : (data.assets || []);
+      S.assets = list.map((a, i) => ({
+        id: a.id || a.path || `asset-${i}`,
+        name: a.name || a.path?.split('/').pop() || 'asset',
+        url: a.url || (a.path ? `/${a.path}` : ''),
+        kind: assetKindOf(a),
+      }));
+    }
+  } catch { /* server may not implement /api/assets yet */ }
+  renderAssets();
+}
+
+function renderAssets() {
+  const grid = $('asset-grid');
+  if (!grid) return;
+  const items = S.assets.filter((a) => S.assetFilter === 'all' || a.kind === S.assetFilter);
+  if (!items.length) {
+    grid.replaceChildren(h('div', { class: 'asset-empty' }, 'No assets yet. Import an image, SVG, or sound to attach to AI Director.'));
+    return;
+  }
+  grid.replaceChildren(...items.map((item) => {
+    const attached = S.attachedAssets.some((x) => x.id === item.id);
+    const thumb = item.kind === 'sound'
+      ? h('div', { class: 'asset-thumb' }, 'AUDIO')
+      : (item.url ? h('div', { class: 'asset-thumb' }, h('img', { src: item.url, alt: item.name })) : h('div', { class: 'asset-thumb' }, item.kind.toUpperCase()));
+    return h('button', {
+      type: 'button',
+      role: 'listitem',
+      class: `asset-item${attached ? ' attached' : ''}`,
+      title: `Attach ${item.name} to AI Director`,
+      onclick: () => toggleAttachAsset(item),
+    }, thumb, h('span', { class: 'asset-name' }, item.name), h('span', { class: 'asset-kind' }, item.kind));
+  }));
+}
+
+function toggleAttachAsset(item) {
+  const idx = S.attachedAssets.findIndex((a) => a.id === item.id);
+  if (idx >= 0) S.attachedAssets.splice(idx, 1);
+  else S.attachedAssets.push(item);
+  renderAssets();
+  renderAttachedChips();
+}
+
+function renderAttachedChips() {
+  const box = $('attached-assets');
+  if (!box) return;
+  box.hidden = !S.attachedAssets.length;
+  box.replaceChildren(...S.attachedAssets.map((a) => h('span', { class: 'asset-chip' },
+    h('span', {}, a.name),
+    h('button', { type: 'button', 'aria-label': `Remove ${a.name}`, onclick: () => toggleAttachAsset(a) }, 'x'))));
+}
+
+async function uploadAssets(files) {
+  if (!files?.length) return;
+  for (const file of files) {
+    let uploaded = false;
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      if (S.data?.path) form.append('path', S.data.path);
+      const r = await fetch('/api/assets/upload', { method: 'POST', body: form });
+      if (r.ok) {
+        const res = await r.json();
+        S.assets.unshift({
+          id: res.id || res.path || `${file.name}-${Date.now()}`,
+          name: res.name || file.name,
+          url: res.url || (res.path ? `/${res.path}` : URL.createObjectURL(file)),
+          kind: assetKindOf({ name: file.name, type: file.type }),
+        });
+        uploaded = true;
+      }
+    } catch { /* local fallback below */ }
+    if (!uploaded) {
+      S.assets.unshift({
+        id: `local-${Date.now()}-${file.name}`,
+        name: file.name,
+        url: URL.createObjectURL(file),
+        kind: assetKindOf({ name: file.name, type: file.type }),
+      });
+    }
+  }
+  renderAssets();
+  say(`imported ${files.length} asset${files.length > 1 ? 's' : ''}`);
+}
+
+// ---- AI Director & BYO AI providers ----------------------------------------------------------------
+function renderProviderPill() {
+  const p = S.providers.find((x) => x.id === S.aiProvider) || S.providers[0];
+  if ($('ai-sub-label')) $('ai-sub-label').textContent = p ? p.name : 'BYO AI';
+  if ($('ai-sub-dot')) $('ai-sub-dot').className = `status-dot ${p?.available === false ? 'warn' : 'ok'}`;
+}
+
+function renderAiModal() {
+  const list = $('ai-provider-list');
+  if (!list) return;
+  list.replaceChildren(...S.providers.map((p) => {
+    const active = p.id === S.aiProvider;
+    return h('button', {
+      type: 'button',
+      class: `provider-row${active ? ' active' : ''}`,
+      onclick: () => selectAiProvider(p.id),
+    },
+    h('span', { class: 'provider-info' },
+      h('span', { class: `status-dot ${p.available === false ? 'warn' : 'ok'}` }),
+      h('span', {}, h('b', {}, p.name), h('small', {}, p.hint || p.id))),
+    h('span', { class: 'provider-tag' }, active ? 'ACTIVE' : 'Select'));
+  }));
+}
+
+async function loadAiProviders() {
+  try {
+    const r = await fetch('/api/ai/providers');
+    if (r.ok) {
+      const data = await r.json();
+      const list = Array.isArray(data) ? data : data.providers;
+      if (Array.isArray(list) && list.length) S.providers = list;
+      if (data.active) S.aiProvider = data.active;
+    }
+  } catch { /* use defaults */ }
+  renderProviderPill();
+  renderAiModal();
+}
+
+async function selectAiProvider(id) {
+  S.aiProvider = id;
+  localStorage.setItem('vawe.aiProvider', id);
+  try {
+    await fetch('/api/ai/select', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: id }) });
+  } catch { /* local preference still saved */ }
+  renderProviderPill();
+  renderAiModal();
+  say(`AI provider: ${id}`);
+}
+
+function appendAiReplyCard(replyText) {
+  const log = $('chatlog');
+  const p = h('p', {}, replyText);
+  const undoBtn = h('button', { type: 'button', class: 'btn-noir btn-xs', onclick: undo }, 'Undo');
+  const card = h('div', { class: 'ai-reply-card' }, p, h('div', { class: 'ai-reply-actions' }, undoBtn));
+  log.append(card);
+  log.scrollTop = log.scrollHeight;
+  return p;
+}
+
+async function readSseReply(res, replyEl) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  const log = $('chatlog');
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const block = buf.slice(0, i);
+      buf = buf.slice(i + 2);
+      const ev = /^event: (.*)$/m.exec(block)?.[1];
+      const data = JSON.parse(/^data: (.*)$/m.exec(block)?.[1] || '{}');
+      if (ev === 'text') replyEl.textContent = data.text;
+      if (ev === 'done' && data.error) replyEl.textContent += `\n${data.error}`;
+      log.scrollTop = log.scrollHeight;
+    }
+  }
+}
+
+async function sendChat() {
+  const input = $('chatinput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  const log = $('chatlog');
+  log.append(h('p', { class: 'me' }, text));
+  const replyEl = appendAiReplyCard('Thinking...');
+  const s = selected();
+  const assetNote = S.attachedAssets.length ? `, attached assets: ${S.attachedAssets.map((a) => a.name).join(', ')}` : '';
+  const prompt = `${text}\n\n(studio context: playhead at ${S.t.toFixed(3)}s, frame ${Math.round(S.t * S.fps)}${s ? `, selected row ${s.row.label}` : ''}${assetNote})`;
+
+  $('tab-ai')?.classList.add('is-thinking');
+  $('chatstop').hidden = false;
+  try {
+    let res = await fetch('/api/ai/prompt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: text, fullPrompt: prompt, path: S.data?.path, provider: S.aiProvider, assets: S.attachedAssets, t: S.t, clip: s?.row.label || null }),
+    });
+    if (res.status === 404) {
+      res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
+    }
+    const ctype = res.headers.get('content-type') || '';
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+      replyEl.textContent = errData.error || 'Request failed';
+    } else if (ctype.includes('text/event-stream') && res.body) {
+      replyEl.textContent = '';
+      await readSseReply(res, replyEl);
+    } else {
+      const data = await res.json();
+      replyEl.textContent = data.reply || data.text || data.message || 'Done.';
+    }
+  } catch (e) {
+    replyEl.textContent = e.message;
+  } finally {
+    $('chatstop').hidden = true;
+    $('tab-ai')?.classList.remove('is-thinking');
+    log.scrollTop = log.scrollHeight;
+  }
+}
+
+// ---- transport, scrubbing & export jobs ------------------------------------------------------------
 function play() {
   S.playing = !S.playing;
-  $('play').setAttribute('aria-label', S.playing ? 'pause' : 'play');
+  const btn = $('play');
+  if (btn) btn.setAttribute('aria-label', S.playing ? 'pause' : 'play');
+  const icon = $('play-icon');
+  if (icon) {
+    icon.innerHTML = S.playing
+      ? '<rect x="5.5" y="4" width="3" height="12" rx="0.8"/><rect x="11.5" y="4" width="3" height="12" rx="0.8"/>'
+      : '<path d="M6.5 4v12l10-6z"/>';
+  }
   if (!S.playing) return;
   let last = performance.now();
   const tick = async (now) => {
@@ -330,66 +910,223 @@ function play() {
 }
 
 function scrub(ev) {
-  const move = (e) => { const r = $('lanes').getBoundingClientRect(); seek((e.clientX - r.left + $('lanes').scrollLeft - GUTTER) / S.pps); };
+  ev.preventDefault();
+  const move = (e) => {
+    const r = $('ruler').getBoundingClientRect();
+    seek((e.clientX - r.left) / S.pps);
+  };
   move(ev);
   const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
 }
 
-function zoom(k) { S.pps = clamp(S.pps * k, 12, 2400); renderTimeline(); }
-function fitZoom() { S.pps = Math.max(12, ($('lanes').clientWidth - GUTTER - 40) / S.duration); }
+function zoom(k) { S.pps = clamp(S.pps * k, 20, 2400); renderTimeline(); }
+function fitZoom() {
+  const w = $('lanes')?.clientWidth || 640;
+  S.pps = Math.max(24, (w - 136) / S.duration);
+}
 
-// ---- actions, job, chat ----------------------------------------------------------------------------
-async function startJob(kind) {
-  const res = await api('/api/job', { kind, aspect: S.aspect });
-  showTab('job');
-  if (!res.ok) say(res.error, true);
+async function startJob(kind, slug) {
+  let res = await api('/api/job', { kind, aspect: S.aspect });
+  if (!res.ok && slug) {
+    const alt = await fetch(`/api/export/${slug}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aspect: S.aspect }) }).catch(() => null);
+    if (alt?.ok) res = await alt.json();
+  }
+  if (!res.ok) { say(res.error || 'export failed', true); return; }
+  const pop = $('export-popover');
+  if (pop) pop.hidden = false;
+  $('export-btn')?.setAttribute('aria-expanded', 'true');
   pollJob();
 }
 
-let jobTimer = null;
 async function pollJob() {
   clearTimeout(jobTimer);
   const { job } = await api('/api/job');
   if (!job) return;
-  $('jobcmd').textContent = `${job.cmd}${job.running ? ' (running)' : ` (exit ${job.code})`}`;
-  $('joblog').textContent = job.lines.join('\n');
+  const pill = $('export-job-pill');
+  const log = $('joblog');
+  if (pill) pill.textContent = job.running ? 'RUNNING' : job.code === 0 ? 'DONE' : `ERR ${job.code}`;
+  if (log) {
+    log.hidden = !job.lines.length;
+    log.textContent = job.lines.slice(-16).join('\n');
+    log.scrollTop = log.scrollHeight;
+  }
   if (job.running) jobTimer = setTimeout(pollJob, 1000);
+  else monitor?.refresh();
 }
 
-async function sendChat() {
-  const input = $('chatinput');
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-  const log = $('chatlog');
-  log.append(h('p', { class: 'me' }, text));
-  const reply = h('p', {});
-  log.append(reply);
-  const s = selected();
-  const prompt = `${text}\n\n(studio context: playhead at ${S.t.toFixed(3)}s, frame ${Math.round(S.t * S.fps)}${s ? `, selected row ${s.row.label}` : ''})`;
-  $('chatstop').hidden = false;
-  const res = await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ prompt }) });
-  if (!res.ok || !res.body) { reply.textContent = (await res.json()).error; $('chatstop').hidden = true; return; }
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, i); buf = buf.slice(i + 2);
-      const ev = /^event: (.*)$/m.exec(block)?.[1];
-      const data = JSON.parse(/^data: (.*)$/m.exec(block)?.[1] || '{}');
-      if (ev === 'text') reply.textContent = data.text;
-      if (ev === 'done' && data.error) reply.textContent += `\n${data.error === 'not-found' ? 'the claude CLI is not installed' : data.error}`;
-      log.scrollTop = log.scrollHeight;
-    }
+// ---- films, aspects, modals & command palette ------------------------------------------------------
+function syncAspectButtons() {
+  document.querySelectorAll('#aspects button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.aspect === S.aspect));
+  });
+}
+
+function renderAspects(aspects) {
+  const keys = ['16:9', '9:16', '1:1'];
+  if (S.aspect && !keys.includes(S.aspect) && aspects[S.aspect]) keys.push(S.aspect);
+  $('aspects').replaceChildren(...keys.map((a) => h('button', {
+    type: 'button',
+    'aria-pressed': String(a === S.aspect),
+    'data-aspect': a,
+    onclick: async () => {
+      S.aspect = a;
+      syncAspectButtons();
+      overlays?.clearCache();
+      await mountFrame();
+    },
+  }, a)));
+}
+
+async function loadFilms() {
+  const sel = $('film-select');
+  if (!sel) return;
+  const data = await api('/api/films');
+  if (!data?.films) return;
+  S.films = data.films;
+  const mine = data.films.filter((f) => !f.example);
+  const examples = data.films.filter((f) => f.example);
+  const opt = (f) => h('option', { value: f.page, selected: f.page === data.current }, f.example ? `${f.name} (example)` : f.name);
+  const nodes = [];
+  if (mine.length) nodes.push(h('optgroup', { label: 'Films' }, ...mine.map(opt)));
+  if (examples.length) nodes.push(h('optgroup', { label: 'Examples' }, ...examples.map(opt)));
+  if (data.current && !data.films.some((f) => f.page === data.current)) {
+    nodes.unshift(h('option', { value: data.current, selected: true }, data.current));
   }
-  $('chatstop').hidden = true;
+  sel.replaceChildren(...nodes);
+  sel.value = data.current;
+  sel.title = data.current;
+}
+
+async function reloadActivePage() {
+  const fresh = await api('/api/page');
+  if (fresh.error) { say(fresh.error, true); return false; }
+  adopt(fresh);
+  await mountFrame();
+  await monitor?.refresh();
+  await loadAssets();
+  return true;
+}
+
+async function switchFilm(page) {
+  if (!page || page === S.data?.path) return;
+  const res = await api('/api/switch', { page });
+  if (!res.ok) { say('could not switch film', true); return; }
+  if (await reloadActivePage()) say(`switched to ${page}`);
+}
+
+function wireDialogClose(dialog, closeIds) {
+  for (const id of closeIds) $(id)?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+}
+
+async function submitNewFilm(ev) {
+  ev.preventDefault();
+  const errEl = $('nf-error');
+  const btn = $('nf-submit');
+  errEl.hidden = true;
+  btn.disabled = true;
+  btn.textContent = 'Creating...';
+  try {
+    const res = await api('/api/new-film', { name: $('nf-name').value.trim(), request: $('nf-request').value.trim(), aspect: $('nf-aspect').value });
+    if (!res.ok) { errEl.textContent = res.error || 'Could not create film'; errEl.hidden = false; return; }
+    $('new-film-modal').close();
+    await loadFilms();
+    if (await reloadActivePage()) say(`created ${res.page}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create Film';
+  }
+}
+
+function cmdItems(query) {
+  const q = query.trim().toLowerCase();
+  const base = [
+    { label: S.playing ? 'Pause preview' : 'Play preview', kbd: 'Space', run: () => play() },
+    { label: 'Toggle Camera Overscan', kbd: 'O', run: () => toggleOverscan() },
+    { label: 'Export MP4 Rust 60fps', kbd: 'MP4', run: () => startJob('final', 'mp4') },
+    { label: 'Export ProRes 4444', kbd: 'MOV', run: () => startJob('prores', 'prores') },
+    { label: 'Export After Effects (.jsx)', kbd: 'AE', run: () => startJob('aeLight', 'ae') },
+    { label: 'Switch to Edit panel', kbd: 'Edit', run: () => showTab('edit') },
+    { label: 'Switch to AI Director', kbd: 'AI', run: () => showTab('ai') },
+    { label: 'Configure BYO AI Provider', kbd: 'AI', run: () => $('ai-modal')?.showModal() },
+    { label: 'New Film...', kbd: '+New', run: () => $('new-film-btn')?.click() },
+    ...S.films.map((f) => ({ label: `Open film: ${f.name}`, kbd: 'Film', run: () => switchFilm(f.page) })),
+    ...S.rows.map((r) => ({ label: `Select clip: ${r.label}`, kbd: r.kind, run: () => selectClip(r.id, 0) })),
+  ];
+  const filtered = q ? base.filter((x) => x.label.toLowerCase().includes(q)) : base.slice(0, 8);
+  if (q) {
+    filtered.push({
+      label: `Ask AI Director: "${query.trim()}"`,
+      kbd: 'Enter',
+      run: () => { showTab('ai'); $('chatinput').value = query.trim(); sendChat(); },
+    });
+  }
+  return filtered;
+}
+
+function renderCmdList() {
+  const list = $('cmd-list');
+  const input = $('cmd-input');
+  if (!list || !input) return;
+  const items = cmdItems(input.value);
+  list.replaceChildren(...items.map((item, i) => h('button', {
+    type: 'button',
+    class: `cmd-item${i === 0 ? ' active' : ''}`,
+    onclick: () => { $('cmd-modal').close(); item.run(); },
+  }, h('span', {}, item.label), h('span', { class: 'cmd-kbd' }, item.kbd))));
+}
+
+function setupModalsAndPopovers() {
+  const nf = $('new-film-modal');
+  if (nf) {
+    wireDialogClose(nf, ['nf-close', 'nf-cancel']);
+    $('new-film-btn')?.addEventListener('click', () => {
+      $('nf-error').hidden = true;
+      $('nf-form').reset();
+      $('nf-aspect').value = S.aspect || '16:9';
+      nf.showModal();
+      $('nf-name').focus();
+    });
+    $('nf-form')?.addEventListener('submit', submitNewFilm);
+  }
+  const am = $('ai-modal');
+  if (am) {
+    wireDialogClose(am, ['ai-modal-close', 'ai-modal-done']);
+    $('ai-sub-btn')?.addEventListener('click', () => { renderAiModal(); am.showModal(); });
+  }
+  const cm = $('cmd-modal');
+  if (cm) {
+    wireDialogClose(cm, ['cmd-close']);
+    $('cmd-k-btn')?.addEventListener('click', () => { $('cmd-input').value = ''; renderCmdList(); cm.showModal(); $('cmd-input').focus(); });
+    $('cmd-input')?.addEventListener('input', renderCmdList);
+    $('cmd-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); $('cmd-list')?.querySelector('.cmd-item')?.click(); }
+    });
+  }
+  const expBtn = $('export-btn');
+  const expPop = $('export-popover');
+  if (expBtn && expPop) {
+    expBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      expPop.hidden = !expPop.hidden;
+      expBtn.setAttribute('aria-expanded', String(!expPop.hidden));
+    });
+    document.addEventListener('click', (e) => {
+      if (!expPop.hidden && !expPop.contains(e.target) && e.target !== expBtn) {
+        expPop.hidden = true;
+        expBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+}
+
+function toggleOverscan() {
+  S.overscan = !S.overscan;
+  $('stage')?.classList.toggle('overscan', S.overscan);
+  $('overscan-toggle')?.setAttribute('aria-checked', String(S.overscan));
+  fit();
 }
 
 function initMonitorAndOverlays() {
@@ -398,36 +1135,97 @@ function initMonitorAndOverlays() {
     frame: $('frame'),
     canvas: $('overlay'),
     getState: () => ({
-      win: S.win, t: S.t, fps: S.fps, aspect: S.aspect, dims,
-      rev: S.data?.rev, selectedRow: selected()?.row ?? null,
+      win: S.win,
+      t: S.t,
+      fps: S.fps,
+      aspect: S.aspect,
+      dims,
+      rev: S.data?.rev,
+      selectedRow: selected()?.row ?? null,
       stageName: monitor?.getState()?.stage ?? null,
     }),
   });
-  for (const key of ['camera', 'boxes', 'paths', 'safe']) {
+  overlays.flags.camera = false;
+  for (const key of ['boxes', 'safe']) {
     const btn = $(`tog-${key}`);
     if (btn) btn.onclick = () => { btn.setAttribute('aria-pressed', String(overlays.toggle(key))); fit(); };
   }
-  if ($('fps-toggle')) $('fps-toggle').onclick = () => {
-    S.fps = S.fps === 30 ? 60 : 30;
-    $('fps-toggle').textContent = `${S.fps}fps`;
-    paintPlayhead();
-    overlays.render();
-  };
+  $('overscan-toggle')?.addEventListener('click', toggleOverscan);
+  if ($('fps-toggle')) {
+    $('fps-toggle').onclick = () => {
+      S.fps = S.fps === 30 ? 60 : 30;
+      $('fps-toggle').textContent = `${S.fps}fps`;
+      paintPlayhead();
+      overlays.render();
+    };
+  }
   monitor = createMonitor({
     onSeek: (t) => seek(t),
-    onSendPrompt: (text) => { showTab('chat'); $('chatinput').value = text; sendChat(); },
-    onStartJob: (kind) => startJob(kind),
+    onSendPrompt: (text) => { showTab('ai'); $('chatinput').value = text; sendChat(); },
+    onStartJob: (kind, slug) => startJob(kind, slug),
     onTimelineChange: () => { if (!S.dragging) renderTimeline(); },
     onPageUpdate: async () => {
       const fresh = await api('/api/page');
       if (fresh.rev && (fresh.rev !== S.data.rev || fresh.path !== S.data.path)) {
+        const switched = fresh.path !== S.data.path;
         adopt(fresh);
+        if (switched) loadFilms();
         await mountFrame();
         say('page updated, reloaded');
       }
     },
   });
   monitor.connect();
+}
+
+function wireEvents() {
+  document.querySelectorAll('#rail-tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.querySelectorAll('#asset-filters button').forEach((b) => b.addEventListener('click', () => {
+    S.assetFilter = b.dataset.filter;
+    document.querySelectorAll('#asset-filters button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderAssets();
+  }));
+  $('import-asset-btn')?.addEventListener('click', () => $('asset-file-input')?.click());
+  $('asset-file-input')?.addEventListener('change', (e) => { uploadAssets(e.target.files); e.target.value = ''; });
+  $('film-select')?.addEventListener('change', (e) => switchFilm(e.target.value));
+  $('play').onclick = play;
+  $('prev').onclick = () => seek(S.t - 1 / S.fps);
+  $('next').onclick = () => seek(S.t + 1 / S.fps);
+  $('zin').onclick = () => zoom(1.4);
+  $('zout').onclick = () => zoom(1 / 1.4);
+  $('undo').onclick = undo;
+  $('ai-undo-btn').onclick = undo;
+  $('ruler').addEventListener('pointerdown', scrub);
+  $('ph-pill').addEventListener('pointerdown', scrub);
+  $('lanes').addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }
+  }, { passive: false });
+  $('chatsend').onclick = sendChat;
+  $('chatstop').onclick = () => api('/api/chat/stop', {});
+  $('chatnew').onclick = async () => {
+    $('chatlog').replaceChildren();
+    await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ prompt: '', reset: true }) });
+  };
+  $('chatinput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+  });
+  window.addEventListener('resize', fit);
+  window.addEventListener('keydown', handleGlobalKey);
+}
+
+function handleGlobalKey(e) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    $('cmd-k-btn')?.click();
+    return;
+  }
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === ' ') { e.preventDefault(); play(); }
+  else if (e.key === 'ArrowLeft') seek(S.t - (e.shiftKey ? 1 : 1 / S.fps));
+  else if (e.key === 'ArrowRight') seek(S.t + (e.shiftKey ? 1 : 1 / S.fps));
+  else if (e.key === 'Home') seek(0);
+  else if (e.key === 'End') seek(S.duration);
 }
 
 // ---- boot ------------------------------------------------------------------------------------------
@@ -437,40 +1235,15 @@ async function boot() {
   S.aspect = res.aspect;
   adopt(res);
   fitZoom();
-  $('aspects').replaceChildren(...Object.keys(res.aspects).map((a) => h('button', { 'aria-pressed': String(a === S.aspect), 'data-aspect': a, onclick: async () => {
-    S.aspect = a;
-    document.querySelectorAll('#aspects button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.aspect === a)));
-    overlays?.clearCache();
-    await mountFrame();
-  } }, a)));
-  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-  $('play').onclick = play;
-  $('prev').onclick = () => seek(S.t - 1 / S.fps);
-  $('next').onclick = () => seek(S.t + 1 / S.fps);
-  $('zin').onclick = () => zoom(1.4);
-  $('zout').onclick = () => zoom(1 / 1.4);
-  $('undo').onclick = undo;
-  $('draft').onclick = () => startJob('draft');
-  if ($('exportbtn')) $('exportbtn').onclick = () => showTab('export');
-  $('final').onclick = () => startJob('final');
-  $('critique').onclick = () => startJob('critique');
-  $('ruler').addEventListener('pointerdown', scrub);
-  $('lanes').addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); } }, { passive: false });
-  $('chatsend').onclick = sendChat;
-  $('chatstop').onclick = () => api('/api/chat/stop', {});
-  $('chatnew').onclick = async () => { $('chatlog').replaceChildren(); await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ prompt: '', reset: true }) }); };
-  $('chatinput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+  renderAspects(res.aspects);
+  initBezierEditor();
+  setupModalsAndPopovers();
+  wireEvents();
   initMonitorAndOverlays();
-  window.addEventListener('resize', fit);
-  window.addEventListener('keydown', (e) => {
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
-    if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); undo(); }
-    else if (e.key === ' ') { e.preventDefault(); play(); }
-    else if (e.key === 'ArrowLeft') seek(S.t - (e.shiftKey ? 1 : 1 / S.fps));
-    else if (e.key === 'ArrowRight') seek(S.t + (e.shiftKey ? 1 : 1 / S.fps));
-    else if (e.key === 'Home') seek(0);
-    else if (e.key === 'End') seek(S.duration);
-  });
+  loadFilms();
+  loadAssets();
+  loadAiProviders();
   await mountFrame();
 }
+
 boot();
