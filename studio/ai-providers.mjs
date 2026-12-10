@@ -43,9 +43,19 @@ function findBin(cmd, env = process.env) {
   return null;
 }
 
-export function detectProviders(env = process.env) {
+const DETECT_TTL_MS = 30000;
+let detectCache = null;
+
+export function detectProviders(env) {
+  const useCache = env === undefined || env === process.env;
+  const targetEnv = env ?? process.env;
+  const pathKey = targetEnv?.PATH || targetEnv?.Path || '';
+  const now = Date.now();
+  if (useCache && detectCache && detectCache.pathKey === pathKey && now - detectCache.at < DETECT_TTL_MS) {
+    return detectCache.value;
+  }
   const providers = PROVIDER_SPECS.map((spec) => {
-    const bin = findBin(spec.cmd, env);
+    const bin = findBin(spec.cmd, targetEnv);
     return {
       id: spec.id,
       name: spec.name,
@@ -55,10 +65,12 @@ export function detectProviders(env = process.env) {
     };
   });
   const first = providers.find((p) => p.available);
-  return {
+  const result = {
     active: first ? first.id : 'claude',
     providers,
   };
+  if (useCache) detectCache = { at: now, pathKey, value: result };
+  return result;
 }
 
 function cliSpec(provider, fullPrompt) {

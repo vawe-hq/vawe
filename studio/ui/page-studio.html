@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#050506">
   <title>vawe studio · {{TITLE}}</title>
   <link rel="icon" href="data:,">
+  <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/IBMPlexMono-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/studio/ui/page-studio.css">
 </head>
 <body>
@@ -71,6 +73,10 @@
             <span class="switch-track"><span class="switch-thumb"></span></span>
             <span>Overscan</span>
           </button>
+          <div id="preview-mode" class="seg-well preview-mode" role="group" aria-label="Preview mode">
+            <button type="button" data-mode="live" aria-pressed="true">Live</button>
+            <button type="button" data-mode="mp4" aria-pressed="false">Rust MP4</button>
+          </div>
         </div>
         <div id="aspects" class="seg-well" role="group" aria-label="Aspect ratio"></div>
         <div class="stage-bar-right">
@@ -82,6 +88,7 @@
       <div id="stage" class="overscan">
         <div id="frame">
           <iframe id="sc" title="page preview"></iframe>
+          <video id="stage-video" hidden playsinline></video>
           <div id="overscan-guide" aria-hidden="true"></div>
         </div>
         <canvas id="overlay" aria-hidden="true"></canvas>
@@ -108,6 +115,8 @@
         </div>
         <div class="lcd-well">
           <span id="read" class="tabular">0.00s / 6.00s · f000</span>
+          <span id="world-pill" hidden></span>
+          <span id="stage-badge" hidden></span>
           <span class="rust-badge" title="Rust-native renderer">RUST</span>
         </div>
         <button id="fps-toggle" type="button" class="btn-noir btn-xs tabular" title="Toggle 30fps / 60fps">30fps</button>
@@ -124,9 +133,15 @@
 
       <section id="tab-ai" class="tabbody ai-surface">
         <div class="ai-horizon" aria-hidden="true"></div>
-        <div id="chatlog" role="log" aria-live="polite"></div>
+        <div id="chatlog" role="log" aria-live="polite">
+          <div class="ai-starters" aria-label="Suggested prompts">
+            <button type="button" class="ai-starter" data-prompt="Tighten pacing">Tighten pacing</button>
+            <button type="button" class="ai-starter" data-prompt="Run motion pass">Run motion pass</button>
+            <button type="button" class="ai-starter" data-prompt="Add SFX on hits">Add SFX on hits</button>
+          </div>
+        </div>
         <div id="ai-composer" class="ai-composer">
-          <div id="ai-context" class="ai-context tabular">@0.00s · no clip</div>
+          <div id="ai-context" class="ai-context">@0.00s · no clip</div>
           <div id="attached-assets" class="attached-chips" hidden></div>
           <textarea id="chatinput" rows="2" placeholder="Direct a change to timing, copy, or motion..."></textarea>
           <div class="chatactions">

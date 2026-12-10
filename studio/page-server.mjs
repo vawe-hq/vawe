@@ -97,6 +97,7 @@ function switchToPage(target) {
   pageFile = abs;
   editor = createEditor(pageFile);
   chat.reset();
+  invalidateFilmsCache();
   return true;
 }
 
@@ -152,26 +153,47 @@ function scanFilmsIn(dir, example) {
   return items.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+const FILMS_TTL_MS = 10000;
+let filmsCache = null;
+function invalidateFilmsCache() { filmsCache = null; }
+
 function listFilms() {
+  const now = Date.now();
+  const current = relOf(pageFile);
+  if (filmsCache && filmsCache.current === current && now - filmsCache.at < FILMS_TTL_MS) {
+    return filmsCache.value;
+  }
   const filmsDir = path.join(WORK_ROOT, 'films');
-  return {
-    current: relOf(pageFile),
+  const value = {
+    current,
     films: [...scanFilmsIn(filmsDir, false), ...scanFilmsIn(path.join(filmsDir, 'examples'), true)],
   };
+  filmsCache = { at: now, current, value };
+  return value;
+}
+
+const ENGINE_TTL_MS = 30000;
+let engineCache = null;
+function cachedEngineAvailable() {
+  const now = Date.now();
+  if (engineCache && now - engineCache.at < ENGINE_TTL_MS) return engineCache.value;
+  const value = engineAvailable();
+  engineCache = { at: now, value };
+  return value;
 }
 
 const engineInfo = () => {
-  const info = engineAvailable();
+  const info = cachedEngineAvailable();
   return { ...info, defaultEngine: info.available ? 'auto' : 'chrome' };
 };
 
 const doctorInfo = () => ({
   ...checkInstall({ root: WORK_ROOT, engine: REPO_ROOT }),
   checks: freshChecks(REPO_ROOT, Date.now()),
-  engine: engineAvailable(),
+  engine: cachedEngineAvailable(),
 });
 
-const resolveEngine = (requested) => (requested && ENGINES.includes(requested) ? requested : engineAvailable().available ? 'auto' : 'chrome');
+const resolveEngine = (requested) => (requested && ENGINES.includes(requested) ? requested : cachedEngineAvailable().available ? 'auto' : 'chrome');
 
 // ---- actions: the same vawe verbs an agent runs ------------------------------------------------------
 const ACTIONS = {
@@ -211,6 +233,23 @@ function monitorSigs() {
   };
 }
 let lastSigs = monitorSigs();
+let pendingBroadcast = null;
+let pendingPageChanged = false;
+
+function flushSseBroadcast() {
+  pendingBroadcast = null;
+  if (!sseClients.size) { pendingPageChanged = false; return; }
+  const ev = pendingPageChanged ? 'page' : 'live';
+  pendingPageChanged = false;
+  if (ev === 'page') {
+    invalidateFilmsCache();
+    invalidateAssetsCache(path.dirname(pageFile));
+  }
+  const payload = `event: ${ev}\ndata: ${JSON.stringify({ rev: revOf(), page: relOf(pageFile) })}\n\n`;
+  for (const res of sseClients) {
+    try { res.write(payload); } catch { sseClients.delete(res); }
+  }
+}
 
 setInterval(() => {
   if (!sseClients.size) return;
@@ -219,11 +258,10 @@ setInterval(() => {
   const liveChanged = cur.live !== lastSigs.live;
   if (!pageChanged && !liveChanged) return;
   lastSigs = cur;
-  const ev = pageChanged ? 'page' : 'live';
-  const payload = `event: ${ev}\ndata: ${JSON.stringify({ rev: revOf(), page: relOf(pageFile) })}\n\n`;
-  for (const res of sseClients) {
-    try { res.write(payload); } catch { sseClients.delete(res); }
-  }
+  if (pageChanged) pendingPageChanged = true;
+  clearTimeout(pendingBroadcast);
+  pendingBroadcast = setTimeout(flushSseBroadcast, 80);
+  pendingBroadcast.unref?.();
 }, 300).unref();
 
 function safeOutFile(candidate) {
@@ -251,6 +289,50 @@ function serveLiveFrame(res) {
   );
 }
 
+function streamFile(res, filePath, opts) {
+  const stream = fs.createReadStream(filePath, opts);
+  const cleanup = () => {
+    if (!stream.destroyed) stream.destroy();
+  };
+  res.on('close', cleanup);
+  stream.on('error', () => {
+    cleanup();
+    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
+    if (!res.writableEnded) res.end();
+  });
+  stream.pipe(res);
+}
+
+function servePreviewMp4(req, res) {
+  syncWatchedPage();
+  const realFile = safeOutFile(`out/${filmKeyOf(pageFile)}-draft.mp4`);
+  if (!realFile) return send(res, 404, 'text/plain', 'draft mp4 not found');
+  const total = fs.statSync(realFile).size;
+  const base = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' };
+  if (req.method === 'HEAD') {
+    res.writeHead(200, { ...base, 'Content-Length': total });
+    res.end();
+    return;
+  }
+  const range = req.headers.range;
+  if (!range) {
+    res.writeHead(200, { ...base, 'Content-Length': total });
+    streamFile(res, realFile);
+    return;
+  }
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+  if (!m) { res.writeHead(416, { 'Content-Range': `bytes */${total}` }); res.end(); return; }
+  const start = !m[1] && m[2] ? Math.max(0, total - Number(m[2])) : (m[1] ? Number(m[1]) : 0);
+  const end = Math.min(m[2] && m[1] ? Number(m[2]) : total - 1, total - 1);
+  if (start < 0 || start > end || start >= total) {
+    res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+    res.end();
+    return;
+  }
+  res.writeHead(206, { ...base, 'Content-Range': `bytes ${start}-${end}/${total}`, 'Content-Length': end - start + 1 });
+  streamFile(res, realFile, { start, end });
+}
+
 function serveDownload(res, rel) {
   if (!rel || typeof rel !== 'string') return send(res, 400, 'text/plain', 'missing file parameter');
   const realFile = safeOutFile(rel);
@@ -260,7 +342,7 @@ function serveDownload(res, rel) {
   if (!type) return send(res, 403, 'text/plain', 'file type not downloadable');
   const name = path.basename(realFile).replace(/[^\w.-]/g, '_');
   res.writeHead(200, { 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
-  fs.createReadStream(realFile).pipe(res);
+  streamFile(res, realFile);
 }
 
 function handleSse(req, res) {
@@ -303,14 +385,27 @@ function scanAssetDir(dir, filmDir, out, seen, depth = 0) {
   }
 }
 
+const ASSETS_TTL_MS = 5000;
+const assetsCache = new Map();
+
+function invalidateAssetsCache(filmDir) {
+  if (filmDir) assetsCache.delete(filmDir);
+  else assetsCache.clear();
+}
+
 function listAssets() {
   const filmDir = path.dirname(pageFile);
+  const now = Date.now();
+  const hit = assetsCache.get(filmDir);
+  if (hit && now - hit.at < ASSETS_TTL_MS) return hit.value;
   const out = [];
   const seen = new Set();
   scanAssetDir(path.join(filmDir, 'assets'), filmDir, out, seen);
   const siblingAssets = path.join(path.dirname(filmDir), 'assets');
   if (siblingAssets !== path.join(filmDir, 'assets')) scanAssetDir(siblingAssets, filmDir, out, seen);
-  return { assets: out.sort((a, b) => a.relPath.localeCompare(b.relPath)) };
+  const value = { assets: out.sort((a, b) => a.relPath.localeCompare(b.relPath)) };
+  assetsCache.set(filmDir, { at: now, value });
+  return value;
 }
 
 function parseBezier(raw) {
@@ -409,6 +504,7 @@ function handleAssetApi(req, res, url) {
       const assetsDir = path.join(path.dirname(pageFile), 'assets');
       fs.mkdirSync(assetsDir, { recursive: true });
       fs.writeFileSync(path.join(assetsDir, safeName), buf);
+      invalidateAssetsCache(path.dirname(pageFile));
       const kind = ASSET_KINDS[path.extname(safeName).toLowerCase()] || 'other';
       return sendJson(res, 200, { ok: true, asset: { name: safeName, kind, relPath: `assets/${safeName}`, size: buf.length } });
     }, 10 * 1024 * 1024);
@@ -479,6 +575,7 @@ function runNewFilm(name, request, aspect, res) {
       const msg = (errOut || out).trim().split('\n').filter(Boolean).slice(-3).join(' ');
       return sendJson(res, 400, { ok: false, error: msg || `vawe new exited ${code}` });
     }
+    invalidateFilmsCache();
     const target = path.join('films', name, 'page.html');
     if (!switchToPage(target)) return sendJson(res, 500, { ok: false, error: 'created film page not found' });
     return sendJson(res, 200, { ok: true, page: relOf(pageFile) });
@@ -513,11 +610,12 @@ function handleJobApi(req, res, url) {
   if (req.method !== 'POST') { sendJson(res, 200, { job: jobView() }); return true; }
   readBody(req, (body) => {
     if (job?.code === null) return sendJson(res, 409, { ok: false, error: 'a job is already running', job: jobView() });
-    if (!ACTIONS[body?.kind]) return sendJson(res, 400, { ok: false, error: 'unknown action' });
+    const kind = body?.kind || body?.action;
+    if (!ACTIONS[kind]) return sendJson(res, 400, { ok: false, error: 'unknown action' });
     if (body?.engine !== undefined && body.engine !== '' && !ENGINES.includes(body.engine)) {
       return sendJson(res, 400, { ok: false, error: 'unknown engine' });
     }
-    startJob(body.kind, body.aspect, body.engine);
+    startJob(kind, body.aspect, body.engine);
     return sendJson(res, 200, { ok: true, job: jobView() });
   });
   return true;
@@ -529,6 +627,7 @@ function handleApi(req, res, url, q) {
   if (url === '/api/doctor') { sendJson(res, 200, doctorInfo()); return true; }
   if (url === '/api/monitor') { syncWatchedPage(); sendJson(res, 200, buildMonitorState({ pageFile, root: WORK_ROOT })); return true; }
   if (url === '/api/live-frame') { serveLiveFrame(res); return true; }
+  if (url === '/api/preview-mp4') { servePreviewMp4(req, res); return true; }
   if (url === '/api/download') { serveDownload(res, q.get('file')); return true; }
   if (url === '/api/events') { handleSse(req, res); return true; }
   if (url === '/api/page') { pageModel().then((m) => sendJson(res, 200, m), (e) => sendJson(res, 500, { error: String(e.message) })); return true; }

@@ -76,9 +76,9 @@ function renderExportTab(mon, { onStartJob }) {
 function renderTimelineExtras(state, ruler, soundLane, { px, duration, onSeek }) {
   if (!state || !ruler) return;
   const scale = px(1) - px(0);
-  const spans = state.worldSpans?.length ? state.worldSpans : [];
-  for (const w of spans) {
-    ruler.append(h('span', {
+  const rulerFrag = document.createDocumentFragment();
+  for (const w of state.worldSpans ?? []) {
+    rulerFrag.append(h('span', {
       class: 'world-mark',
       style: `left:${px(w.start)}px;width:${Math.max(12, (w.end - w.start) * scale - 2)}px`,
       title: `World "${w.id}" (${w.start.toFixed(2)}s - ${w.end.toFixed(2)}s)`,
@@ -86,7 +86,7 @@ function renderTimelineExtras(state, ruler, soundLane, { px, duration, onSeek })
   }
   for (const f of state.critique?.findings ?? []) {
     if (f.t > duration + 0.5) continue;
-    ruler.append(h('button', {
+    rulerFrag.append(h('button', {
       type: 'button',
       class: 'crit-pin',
       style: `left:${px(f.t)}px`,
@@ -94,9 +94,11 @@ function renderTimelineExtras(state, ruler, soundLane, { px, duration, onSeek })
       onclick: (e) => { e.stopPropagation(); onSeek?.(f.t); },
     }));
   }
+  ruler.append(rulerFrag);
   if (soundLane && state.audioCues?.length && !soundLane.querySelector('.sound-cue')) {
+    const soundFrag = document.createDocumentFragment();
     for (const c of state.audioCues) {
-      soundLane.append(h('button', {
+      soundFrag.append(h('button', {
         type: 'button',
         class: 'sound-cue',
         style: `left:${px(c.at)}px`,
@@ -104,7 +106,35 @@ function renderTimelineExtras(state, ruler, soundLane, { px, duration, onSeek })
         onclick: () => onSeek?.(c.at),
       }, c.label));
     }
+    soundLane.append(soundFrag);
   }
+}
+
+function critiqueSig(crit) {
+  if (!crit) return '';
+  const f = (crit.findings || []).map((x) => `${x.t}:${x.frame ?? ''}:${x.text}`).join('|');
+  return `${crit.file}|${crit.verdict || ''}|${f}`;
+}
+
+function stageSig(mon) {
+  const prompt = mon.recommendedPrompt ? `${mon.recommendedPrompt.label}|${mon.recommendedPrompt.forUser}` : '';
+  const arts = Object.entries(mon.artifacts || {}).filter(([, u]) => Boolean(u)).map(([k, u]) => `${k}=${u}`).join('|');
+  return [mon.film, mon.stage, mon.why, (mon.stages || []).join(','), prompt, arts, critiqueSig(mon.critique)].join('||');
+}
+
+function exportsSig(mon) {
+  return (mon.exports ?? []).map((f) => `${f.label}|${f.rel}|${f.bytes}|${f.downloadUrl}`).join('||');
+}
+
+function timelineSig(mon) {
+  const spans = (mon.worldSpans || []).map((w) => `${w.id}:${w.start}:${w.end}`).join('|');
+  const cues = (mon.audioCues || []).map((c) => `${c.at}:${c.label}:${c.gain ?? ''}`).join('|');
+  return [spans, critiqueSig(mon.critique), cues].join('||');
+}
+
+function liveSig(live) {
+  if (!live) return '';
+  return `${live.state ?? ''}|${live.engine ?? ''}|${live.pct ?? ''}|${live.frameIndex ?? ''}|${live.totalFrames ?? ''}|${live.fps ?? ''}|${live.latestFrame ?? ''}|${live.updatedAt ?? ''}`;
 }
 
 function liveBannerLabel(live, pct) {
@@ -116,35 +146,98 @@ function liveBannerLabel(live, pct) {
   return `CAPTURING · frame ${(live.frameIndex ?? 0) + 1}/${live.totalFrames ?? '?'} · ${pct}% @ ${live.fps ?? '?'}fps`;
 }
 
-export function createMonitor({ onSeek, onSendPrompt, onPageUpdate, onTimelineChange, onStartJob }) {
-  let state = null;
-  let lastLiveState = null;
-  let lastStaticSig = '';
+const isDocHidden = () => typeof document !== 'undefined' && document.hidden === true;
 
-  function renderBanner(live) {
-    const box = $('live-banner');
-    const img = $('live-img');
-    if (!box) return;
-    const active = live && (live.state === 'capturing' || live.state === 'encoding');
-    box.hidden = !active;
-    if (!active) {
-      if (lastLiveState === 'capturing' || lastLiveState === 'encoding') onPageUpdate?.();
-      lastLiveState = live?.state ?? null;
+function updateBannerFill(live, pct) {
+  const fill = $('live-bar-fill');
+  if (!fill) return;
+  const indet = live.engine === 'native' && live.state === 'capturing' && !live.pct;
+  if (fill.classList.contains('indeterminate') !== indet) fill.classList.toggle('indeterminate', indet);
+  const nextWidth = indet ? '' : `${pct}%`;
+  if (fill.style.width !== nextWidth) fill.style.width = nextWidth;
+}
+
+function updateBannerImage(live, img) {
+  if (!img) return;
+  if (live.state !== 'capturing' || !live.latestFrame) {
+    if (!img.hidden) img.hidden = true;
+    return;
+  }
+  const nextSrc = `/api/live-frame?ts=${live.updatedAt || live.frameIndex || 0}`;
+  if (img.dataset.liveSrc === nextSrc) return;
+  img.dataset.liveSrc = nextSrc;
+  img.onload = () => { img.hidden = false; };
+  img.onerror = () => { img.hidden = true; };
+  img.src = nextSrc;
+}
+
+function applyBannerDom(live, lastLiveState, onPageUpdate) {
+  const box = $('live-banner');
+  if (!box) return live?.state ?? null;
+  const active = Boolean(live && (live.state === 'capturing' || live.state === 'encoding'));
+  if (box.hidden !== !active) box.hidden = !active;
+  if (!active) {
+    if (lastLiveState === 'capturing' || lastLiveState === 'encoding') onPageUpdate?.();
+    return live?.state ?? null;
+  }
+  const pct = live.pct ?? 0;
+  updateBannerFill(live, pct);
+  const label = $('live-label');
+  const nextLabel = liveBannerLabel(live, pct);
+  if (label && label.textContent !== nextLabel) label.textContent = nextLabel;
+  updateBannerImage(live, $('live-img'));
+  return live.state;
+}
+
+function createBannerScheduler(onPageUpdate) {
+  let lastLiveState = null;
+  let lastLiveSig = '';
+  let bannerRaf = 0;
+  let pendingLive = null;
+  return (live) => {
+    const sig = liveSig(live);
+    if (sig === lastLiveSig) return;
+    lastLiveSig = sig;
+    pendingLive = live;
+    if (typeof requestAnimationFrame !== 'function') {
+      lastLiveState = applyBannerDom(pendingLive, lastLiveState, onPageUpdate);
       return;
     }
-    lastLiveState = live.state;
-    const pct = live.pct ?? 0;
-    const fill = $('live-bar-fill');
-    const indet = live.engine === 'native' && live.state === 'capturing' && !live.pct;
-    fill.classList.toggle('indeterminate', indet);
-    fill.style.width = indet ? '' : `${pct}%`;
-    $('live-label').textContent = liveBannerLabel(live, pct);
-    if (live.state === 'capturing' && live.latestFrame && img) {
-      img.onload = () => { img.hidden = false; };
-      img.onerror = () => { img.hidden = true; };
-      img.src = `/api/live-frame?ts=${live.updatedAt || Date.now()}`;
-    } else if (img) {
-      img.hidden = true;
+    if (bannerRaf) return;
+    bannerRaf = requestAnimationFrame(() => {
+      bannerRaf = 0;
+      lastLiveState = applyBannerDom(pendingLive, lastLiveState, onPageUpdate);
+    });
+  };
+}
+
+export function createMonitor({ onSeek, onSendPrompt, onPageUpdate, onTimelineChange, onStartJob }) {
+  let state = null;
+  let lastStageSig = '';
+  let lastExportsSig = '';
+  let lastTimelineSig = '';
+  let es = null;
+  let pollTimer = null;
+  let pendingPageUpdate = false;
+  const scheduleBanner = createBannerScheduler(onPageUpdate);
+
+  function applyMonitorState(next) {
+    state = next;
+    scheduleBanner(state.live);
+    const nextStage = stageSig(state);
+    if (nextStage !== lastStageSig) {
+      lastStageSig = nextStage;
+      renderStageTab(state, { onSeek, onSendPrompt });
+    }
+    const nextExports = exportsSig(state);
+    if (nextExports !== lastExportsSig) {
+      lastExportsSig = nextExports;
+      renderExportTab(state, { onStartJob });
+    }
+    const nextTimeline = timelineSig(state);
+    if (nextTimeline !== lastTimelineSig) {
+      lastTimelineSig = nextTimeline;
+      onTimelineChange?.();
     }
   }
 
@@ -152,30 +245,44 @@ export function createMonitor({ onSeek, onSendPrompt, onPageUpdate, onTimelineCh
     try {
       const r = await fetch('/api/monitor');
       if (!r.ok) return;
-      state = await r.json();
-      renderBanner(state.live);
-      const { live: _live, ...rest } = state;
-      const sig = JSON.stringify(rest);
-      if (sig !== lastStaticSig) {
-        lastStaticSig = sig;
-        renderStageTab(state, { onSeek, onSendPrompt });
-        renderExportTab(state, { onStartJob });
-        onTimelineChange?.();
-      }
+      applyMonitorState(await r.json());
     } catch { /* server restarting */ }
   }
 
-  let es = null;
+  function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(() => {
+      if (!isDocHidden() && (!es || es.readyState !== 1)) refresh();
+    }, 2000);
+  }
+
+  function handleVisibilityChange() {
+    if (isDocHidden()) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      return;
+    }
+    refresh();
+    if (pendingPageUpdate) { pendingPageUpdate = false; onPageUpdate?.(); }
+    startPolling();
+  }
 
   function connect() {
-    refresh();
+    if (!isDocHidden()) refresh();
     if (typeof EventSource !== 'undefined') {
       es = new EventSource('/api/events');
-      es.addEventListener('live', () => refresh());
-      es.addEventListener('page', () => { refresh(); onPageUpdate?.(); });
+      es.addEventListener('live', () => { if (!isDocHidden()) refresh(); });
+      es.addEventListener('page', () => {
+        if (isDocHidden()) { pendingPageUpdate = true; return; }
+        refresh();
+        onPageUpdate?.();
+      });
       es.onerror = () => { /* EventSource reconnects automatically */ };
     }
-    setInterval(() => { if (!es || es.readyState !== 1) refresh(); }, 2000);
+    if (!isDocHidden()) startPolling();
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
   }
 
   return {

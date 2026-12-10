@@ -247,11 +247,49 @@ function overlayGeometry(stage, frame, dims) {
   return { sw, sh, fx, fy, fw: w * scale, fh: h * scale, scale, w, h };
 }
 
+function isOverlayActive(flags, st) {
+  return flags.camera || flags.safe || flags.boxes || Boolean(flags.paths && st.selectedRow);
+}
+
+function clearOverlayCanvas(canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function readOverlayScene(win, flags, selectedRow) {
+  const needScene = flags.camera || flags.boxes || flags.safe;
+  return {
+    world: needScene ? activeWorld(win) : null,
+    targets: needScene ? activeTargets(win) : [],
+    selEl: selectedRow?.animation?.effect?.target ?? null,
+  };
+}
+
+function paintOverlays(ctx, { geo, dpr, flags, world, targets, selEl, pts, st }) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, geo.sw, geo.sh);
+  if (flags.camera) drawCameraLayer(ctx, geo, world, targets, st.aspect);
+  if (flags.safe) drawSafeZones(ctx, geo);
+  if (flags.boxes) drawBoxes(ctx, geo, targets, selEl);
+  if (pts) drawPath(ctx, geo, pts);
+  if (flags.boxes || flags.safe) {
+    drawHud(ctx, { world, t: st.t, fps: st.fps, activeCount: targets.length, stageName: st.stageName });
+  }
+}
+
 export function createOverlays({ stage, frame, canvas, getState }) {
   const flags = { camera: true, boxes: false, paths: false, safe: false };
   const pathCache = new Map();
   let sampling = false;
   let renderToken = 0;
+  let cachedGeo = null;
+  let hadDrawn = false;
+  let lastW = 0, lastH = 0, lastDpr = 0;
+
+  if (typeof ResizeObserver === 'function' && stage) {
+    new ResizeObserver(() => { cachedGeo = null; }).observe(stage);
+  }
 
   async function sampleMotionPath(win, row, rev, aspect) {
     const el = row?.animation?.effect?.target;
@@ -277,51 +315,38 @@ export function createOverlays({ stage, frame, canvas, getState }) {
     }
   }
 
-  let lastW = 0, lastH = 0, lastDpr = 0;
-
   async function render() {
     const token = ++renderToken;
     const st = getState();
+    if (!isOverlayActive(flags, st)) {
+      if (hadDrawn) { hadDrawn = false; clearOverlayCanvas(canvas); }
+      return;
+    }
+    if (!st.win) return;
+    const pts = (flags.paths && st.selectedRow)
+      ? await sampleMotionPath(st.win, st.selectedRow, st.rev, st.aspect)
+      : null;
+    if (token !== renderToken || !st.win) return;
+    // Batch all DOM / layout reads before any canvas writes or draws.
     const dpr = window.devicePixelRatio || 1;
-    const geo = overlayGeometry(stage, frame, st.dims());
+    const geo = cachedGeo || (cachedGeo = overlayGeometry(stage, frame, st.dims()));
+    const { world, targets, selEl } = readOverlayScene(st.win, flags, st.selectedRow);
+
     const cw = Math.max(1, Math.round(geo.sw * dpr));
     const ch = Math.max(1, Math.round(geo.sh * dpr));
     if (cw !== lastW || ch !== lastH || dpr !== lastDpr) {
       canvas.width = cw;
       canvas.height = ch;
-      lastW = cw;
-      lastH = ch;
-      lastDpr = dpr;
+      lastW = cw; lastH = ch; lastDpr = dpr;
     }
-    const ctx = canvas.getContext('2d');
-    const drawAll = (pts) => {
-      if (token !== renderToken || !st.win) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, geo.sw, geo.sh);
-      const world = activeWorld(st.win);
-      const targets = activeTargets(st.win);
-      const selEl = st.selectedRow?.animation?.effect?.target ?? null;
-      if (flags.camera) drawCameraLayer(ctx, geo, world, targets, st.aspect);
-      if (flags.safe) drawSafeZones(ctx, geo);
-      if (flags.boxes) drawBoxes(ctx, geo, targets, selEl);
-      if (pts) drawPath(ctx, geo, pts);
-      drawHud(ctx, { world, t: st.t, fps: st.fps, activeCount: targets.length, stageName: st.stageName });
-    };
-    if (!st.win) return;
-    let pts = null;
-    if (flags.paths && st.selectedRow) {
-      pts = await sampleMotionPath(st.win, st.selectedRow, st.rev, st.aspect);
-    }
-    drawAll(pts);
+    paintOverlays(canvas.getContext('2d'), { geo, dpr, flags, world, targets, selEl, pts, st });
+    hadDrawn = true;
   }
 
   return {
     flags,
-    toggle(key) {
-      flags[key] = !flags[key];
-      stage.classList.toggle('overscan', flags.camera);
-      return flags[key];
-    },
+    toggle(key) { flags[key] = !flags[key]; cachedGeo = null; stage.classList.toggle('overscan', flags.camera); return flags[key]; },
+    invalidateGeo() { cachedGeo = null; },
     clearCache() { pathCache.clear(); },
     render,
   };
