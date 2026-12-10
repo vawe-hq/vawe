@@ -6,7 +6,7 @@ limit: the slowest move at least 3 times the fastest move; not all moves in one 
 range: energy 0.15 to 0.3 s; professional 0.3 to 0.5 s; gravity 0.5 to 0.8 s; cinematic 0.8 to 2 s only when the film has the seconds. Reference films peak at 4 to 13 frame heights per second (p10 to p90 of each film's p90). By role: ambient 0.8 to 1.2 s, thesis line 0.5 to 0.8 s, heavy title 0.5 to 0.7 s, caption 0.25 to 0.4 s, payoff snap 0.25 to 0.35 s. Frame counts at 60 fps (finals) or in seconds
 break-when: a film that has one deliberate tempo (a metric-cut list) or a whip transition the brief names as the pulse; a step much longer than the steps beside it is a cut, not a slide
 instead: use bandSeconds(name) and the presets; give the hero gravity or cinematic and the payoff energy. Too many distinct durations read as drift: hold to a few named bands. Give the fastest moves more seconds (the next band) or less distance; keep a quick move for the one element the beat is about.
-check: one-band, duration-size, speed-ceiling
+check: one-band, duration-size, speed-ceiling, camera-too-fast
 judge: List each move's duration on the sheet: is the longest at least 3 times the shortest? Which elements cross the frame in a blink? Can the eye follow each one?
 prevents: feedback: "more done in 5 seconds, quick continuous motion". doc TASTE.md: uniform-cadence reads as template. measured over 22 reference films (harness/dev/bar-from-refs.mjs): our films peaked at 14 to 30 frame heights per second at p90, the references stay at 12.6 or less. A film that uses one band reads as monotone narration; the library median followed move was about 700 px/s.
 dial: band

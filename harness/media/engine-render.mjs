@@ -5,13 +5,18 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { EXIT } from '../lib/exit-codes.mjs';
-import { decideEngine, engineBin } from '../cli/engine.mjs';
+import { decideEngine, engineBin, engineKnowsMotion } from '../cli/engine.mjs';
 import { readTimeline } from './timeline.mjs';
 import { mixAndMux } from './page-audio.mjs';
 import { lockPageLength, resolveLength } from './page-duration.mjs';
 import { dataScript } from '../lib/page-params.mjs';
 import { writeLiveState } from '../lib/live-preview.mjs';
 import { filmKeyOf } from '../lib/runlog.mjs';
+import { pixelLint } from '../lib/pixel-motion.mjs';
+import { readDecls } from '../lib/design-decls.mjs';
+import { pageAuthoring } from '../lib/motion-stamp.mjs';
+import { unwaived, lintLines } from '../lib/motion-lint.mjs';
+import { adviceBlock } from '../lib/advice.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -57,6 +62,15 @@ async function finish(plan, out) {
   } catch (e) { return e.message; }
 }
 
+/** The pixel-motion advice of the motion file a render just wrote; [] when there is none. Advice must never stop a render. */
+export function pixelAdvice(page, file, since) {
+  try {
+    if (!file || !fs.existsSync(file) || fs.statSync(file).mtimeMs < since) return [];
+    const decls = readDecls(page);
+    return lintLines(unwaived(pixelLint(JSON.parse(fs.readFileSync(file, 'utf8')), { camera: decls.camera, cameraReason: decls.cameraReason }), pageAuthoring(page)));
+  } catch (e) { return [`pixel motion was not read: ${e.message}`]; }
+}
+
 async function renderNative(plan, bin) {
   const film = filmKeyOf(plan.page);
   const workRoot = process.env.VAWE_WORK ? path.resolve(process.env.VAWE_WORK) : ROOT;
@@ -65,8 +79,10 @@ async function renderNative(plan, bin) {
   writeLiveState(film, workRoot, { ...baseLive, pct: 0 });
   try {
     if (plan.lockLength) console.log(lockPageLength(plan.page, await resolveLength(plan.page)));
-    for (const { native, out } of plan.runs) {
-      const run = withData(plan.page, (page) => spawnSync(bin, [...native.map((a) => (a === plan.page ? page : a)), '--root', ROOT], { stdio: 'inherit' }));
+    const knowsMotion = plan.runs.some((r) => r.motion) && engineKnowsMotion(bin);
+    for (const { native, out, motion } of plan.runs) {
+      const motionArgs = knowsMotion && motion ? ['--motion', motion] : [];
+      const run = withData(plan.page, (page) => spawnSync(bin, [...native.map((a) => (a === plan.page ? page : a)), ...motionArgs, '--root', ROOT], { stdio: 'inherit' }));
       if (run.status !== 0) {
         writeLiveState(film, workRoot, { ...baseLive, state: 'error', reason: `vawe-engine exited ${run.status ?? 'error'}`, finishedAt: Date.now() });
         return run.status ?? EXIT.ERROR;
@@ -77,6 +93,8 @@ async function renderNative(plan, bin) {
         console.error(`vawe: the engine wrote the picture, but the ${plan.small ? 'small copy or ' : ''}sound failed: ${failed}`);
         return EXIT.ERROR;
       }
+      const advice = motionArgs.length ? pixelAdvice(plan.page, motion, startedAt) : [];
+      if (advice.length) console.log(adviceBlock(advice).join('\n'));
     }
     writeLiveState(film, workRoot, { ...baseLive, state: 'done', pct: 100, outPath: plan.runs.at(-1)?.out ?? null, finishedAt: Date.now() });
     return 0;

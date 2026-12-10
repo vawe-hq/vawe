@@ -71,6 +71,7 @@ const FORMULA = new Set([
   'quality/gates/canvas-purity.mjs#THREE_TOLERANCE',  // per-channel byte slack for THIS gate's own pixel
                                                       // comparison, accounting for known GPU float-order
                                                       // variance in a `three` canvas; not a bar on the film
+  'harness/lib/pixel-motion.mjs#EPS',                // float slack when comparing frame seconds, not a bar
 ]);
 
 const NUMERIC_VALUE = /^[0-9_.eE+\-*/() ]+$/;

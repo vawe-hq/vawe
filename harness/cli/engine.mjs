@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { UsageError } from './parse.mjs';
 import { ASPECTS } from '../../core/layout/aspects.js';
 import { DataError, dataValue, paramsFilm } from '../lib/page-params.mjs';
+import { motionPath } from '../lib/pixel-motion.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const siblingBins = () => {
@@ -123,11 +124,27 @@ export function nativeArgs(kind, v, page, name, aspect = v.aspect) {
   return ['render', page, ...mode, ...size, ...range, ...options, '--out', v.out || defaultOut(kind, name, v, aspect)];
 }
 
+/** One run: its arguments, its mp4 and, for a whole dev draft, the motion file the engine may write beside it (harness/lib/pixel-motion.mjs). Pure. */
+function nativeRun(kind, v, page, name, aspect) {
+  const native = nativeArgs(kind, v, page, name, aspect);
+  const out = native.at(-1);
+  const whole = v.from === undefined && v.to === undefined;
+  return { native, out, ...(kind === 'dev' && whole ? { motion: motionPath(out) } : {}) };
+}
+
 /** The renders a call makes: one, or one per named aspect for --aspect all. Throws a UsageError for --out with --aspect all. */
 export function nativeRuns(kind, v, page, name) {
-  if (v.aspect !== 'all') { const native = nativeArgs(kind, v, page, name); return [{ native, out: native.at(-1) }]; }
+  if (v.aspect !== 'all') return [nativeRun(kind, v, page, name, v.aspect)];
   if (v.out) throw new UsageError('--aspect all writes one file per aspect: leave out --out');
-  return Object.keys(ASPECTS).map((aspect) => { const native = nativeArgs(kind, v, page, name, aspect); return { native, out: native.at(-1) }; });
+  return Object.keys(ASPECTS).map((aspect) => nativeRun(kind, v, page, name, aspect));
+}
+
+/** Whether the binary's help names the --motion flag; an older engine does not know it and renders without it. */
+export function engineKnowsMotion(bin) {
+  return [['--help'], ['render', '--help']].some((args) => {
+    const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 3000 });
+    return /--motion\b/.test(`${r.stdout ?? ''}${r.stderr ?? ''}`);
+  });
 }
 
 /** Whether the Chrome pipeline would mix sound into this call: not a silent dev, a whole render, a page with <audio> or <video>. */

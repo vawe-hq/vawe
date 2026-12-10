@@ -20,7 +20,8 @@ export const CHECK_IDS = ['judge', 'none', 'world-held', 'static-window', 'sheet
   'exit-length', 'group-landing', 'linear-move', 'default-ease', 'seam-repeat', 'one-band', 'dead-stop', 'sound-peak', 'sound-loudness',
   'attractors', 'range', 'no-emdash', 'type-sizes', 'font-families', 'display-tracking', 'left-edges', 'text-margin', 'accent-flood',
   'entrance-direction', 'ease-count', 'lockstep', 'repeat-run', 'pure-black-white', 'template-chrome', 'coloured-word',
-  'follow-through', 'no-overlap', 'staging', 'anticipation', 'duration-size', 'speed-ceiling', 'spectacle-weak', 'overshoot-share', 'text-breathing', 'text-lingers', 'living-ground', 'ground-hue', 'cut-off-beat', 'constant-camera'];
+  'follow-through', 'no-overlap', 'staging', 'anticipation', 'duration-size', 'speed-ceiling', 'spectacle-weak', 'overshoot-share', 'text-breathing', 'text-lingers', 'living-ground', 'ground-hue', 'cut-off-beat', 'constant-camera',
+  'camera-never-moves', 'no-secondary', 'jerk', 'dead-hold', 'camera-too-fast'];
 
 const REQUIRED = ['id', 'step', 'principle', 'limit', 'range', 'break-when', 'instead', 'check', 'judge', 'prevents', 'status', 'scored', 'numbers'];
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;

@@ -208,7 +208,9 @@
   "rest_min_s": 0.4,
   "rest_max_s": 0.6,
   "jolt_px_per_s": 600,
-  "jolt_zoom_per_s": 0.6
+  "jolt_zoom_per_s": 0.6,
+  "moving_px_per_s": 4,
+  "known_share_min": 0.5
  },
  "named-eases": {
   "linear_move_limit_s": 0.3,
@@ -220,7 +222,8 @@
   "movers_min": 4,
   "top_share_min": 0.3,
   "simultaneous_s": 0.03,
-  "mover_floor": 0.05
+  "mover_floor": 0.05,
+  "alone_max_s": 1
  },
  "overshoot": {
   "pop_overshoot_pct": 15,

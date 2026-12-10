@@ -275,6 +275,18 @@ dead stretch. The world keeps moving to the last frame ([live-hold](../rules/liv
 a hold, is the classic shape: smooth on a storyboard, jerky on screen. `page-check` reports the hard
 version as `dead-stop` ([live-hold](../rules/live-hold.md)).
 
+**Motion read from pixels.** The element boxes cannot see inside a canvas or WebGPU. A native draft
+writes `out/<film>.motion.json` (camera pan, zoom and turn, and moving groups per frame), and
+`harness/lib/pixel-motion.mjs` reads it as advice. Speeds are px/s on a 1080 px frame. A part moves from
+4 px/s. A frame under half known motion is not read.
+
+- `camera-never-moves`: a shot over 1.5 s with no camera move, unless DESIGN.md says `camera: still` with a reason.
+- `no-secondary`: the hero (over 216 px/s) moves alone for over 1 s.
+- `dead-stop` and `jerk`: a speed change over 600 px/s in one frame.
+- `dead-hold`: nothing moves for over 0.5 s.
+- `camera-too-fast`: the camera runs over 400 px/s.
+- `lockstep`: 3 or more parts start and stop within one frame.
+
 ## What code guarantees, and what is taste
 
 Code guarantees determinism (seek purity), text contrast, clipped glyphs, readable holds and dead

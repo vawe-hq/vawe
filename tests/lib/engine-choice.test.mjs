@@ -133,6 +133,24 @@ test('every native call names the vawe checkout as --root, so /core/ pages find 
   assert.deepEqual(fs.readFileSync(log, 'utf8').trim().split('\n'), [`check ${page} --root ${root}`, `render ${page} --out ${path.join(dir, 'r.mp4')} --root ${root}`]);
 });
 
+test('a draft passes --motion only to an engine whose help names it, and prints the pixel advice of the file it wrote', () => {
+  const log = path.join(dir, 'motion-args.log');
+  const out = path.join(dir, 'm-draft.mp4');
+  const motion = path.join(dir, 'm.motion.json');
+  const frames = Array.from({ length: 60 }, (_, i) => ({ t: i / 30, camera: { tx: 0, ty: 0, scale: 0, rot: 0 }, known_share: 0.9, groups: [] }));
+  fs.writeFileSync(path.join(dir, 'motion.json.src'), JSON.stringify({ v: 1, fps: 30, w: 64, h: 36, grid: [4, 2], frames }));
+  const plan = { mode: 'native', blockers: [], page, sound: false, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render', page, '--out', out], out, motion }] };
+  const knows = stub(`case "$*" in *--help*) echo "  --motion <path>"; exit 0;; esac\necho "$@" >> ${log}\n[ "$1" = render ] && cp ${path.join(dir, 'motion.json.src')} ${motion}\nexit 0`);
+  const r = runDispatcher(plan, knows);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(log, 'utf8'), new RegExp(`--out ${out} --motion ${motion} --root`));
+  assert.match(r.stdout, /advice: rule live-hold @0\.\d+s dead-hold: nothing moves/);
+  fs.rmSync(log, { force: true });
+  const old = stub(`case "$*" in *--help*) echo "usage: render <page>"; exit 0;; esac\necho "$@" >> ${log}\nexit 0`);
+  assert.equal(runDispatcher(plan, old).status, 0);
+  assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /--motion/);
+});
+
 test('the dispatcher passes the exit code of the engine through, and native refuses with exit 2', () => {
   const plan = { mode: 'native', blockers: [], page, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render'], out: 'o.mp4' }] };
   assert.equal(runDispatcher(plan, stub('[ "$1" = check ] && exit 0\nexit 4')).status, 4);

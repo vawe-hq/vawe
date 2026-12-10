@@ -86,18 +86,18 @@ One rule per file in `taste/rules/<id>.md`. Ids never change. Everything else he
 - [blur-follows-motion](rules/blur-follows-motion.md): Blur follows motion: a still thing never blurs. Check: judge.
 - [blur-out-dense](rules/blur-out-dense.md): Faces, cards and dense grids leave through focus, not through space. Check: judge.
 - [cause-first](rules/cause-first.md): Feedback follows its cause: a click burst after the press, a pop after the window starts, a sound on its own action, never before it. Check: judge.
-- [constant-camera](rules/constant-camera.md): One slow camera ease per shot is the house default. Check: constant-camera.
+- [constant-camera](rules/constant-camera.md): One slow camera ease per shot is the house default. Check: constant-camera, camera-never-moves.
 - [entrance-ease](rules/entrance-ease.md): An entrance is a landing: it decelerates on EASE.land and shows most of its move by frame 1. Check: judge.
 - [entrance-origin](rules/entrance-origin.md): Motion explains: one entrance per beat, and it says where the thing came from (origin at its trigger, a wipe on the motion, a match on a shape). Check: judge, entrance-direction.
 - [exits-shorter](rules/exits-shorter.md): An exit is a launch: it runs shorter than its entrance and accelerates. Check: exit-length.
 - [follow-through](rules/follow-through.md): A trailing property finishes after the main one: scale after position, a shadow after its card. Check: follow-through.
-- [live-hold](rules/live-hold.md): A hold keeps life through a part that moves inside the frame: a line typing, a counter, a glint, a secondary action. Check: static-window, sheet-tiles, dead-stop.
+- [live-hold](rules/live-hold.md): A hold keeps life through a part that moves inside the frame: a line typing, a counter, a glint, a secondary action. Check: static-window, sheet-tiles, dead-stop, jerk, dead-hold.
 - [named-eases](rules/named-eases.md): Take every curve from the EASE names (exact linear()), not from a CSS keyword and not from a hand-fitted cubic-bezier. Check: linear-move, default-ease, ease-count, lockstep, repeat-run.
-- [one-hero-motion](rules/one-hero-motion.md): One element owns the motion in a beat; the rest support quietly. Check: staging.
+- [one-hero-motion](rules/one-hero-motion.md): One element owns the motion in a beat; the rest support quietly. Check: staging, no-secondary.
 - [overshoot](rules/overshoot.md): Overshoot is a claim about mass. Check: judge, overshoot-share.
 - [real-physics](rules/real-physics.md): Real physics, not an imitation: a spring or an exponential as sampled keyframes or linear() with 8 or more stops, and a named effect that looks like its real-world thing. Check: judge.
 - [spectacle-weak](rules/spectacle-weak.md): The spectacle second carries the strongest move of the film. Check: spectacle-weak.
-- [speed-bands](rules/speed-bands.md): Speed is a voice. Check: one-band, duration-size, speed-ceiling.
+- [speed-bands](rules/speed-bands.md): Speed is a voice. Check: one-band, duration-size, speed-ceiling, camera-too-fast.
 - [stagger](rules/stagger.md): A group reads as one beat with an inner rhythm: not a chord on one frame and not a queue. Check: group-landing.
 
 ## transitions

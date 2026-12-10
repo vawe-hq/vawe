@@ -11,9 +11,9 @@ const PCT_MAX = 20;
 
 const section = (text) => /^##[ \t]+Declared[^\n]*\n([\s\S]*?)(?=^##[ \t]|(?![\s\S]))/im.exec(text)?.[1] ?? '';
 
-/** { font, typeScale, uiScale, camera, lines, problems } of a DESIGN.md text. A scale is a percent of the frame height; a bad value is a problem, never a guess. */
+/** { font, typeScale, uiScale, camera, cameraReason, lines, problems } of a DESIGN.md text. A scale is a percent of the frame height; a bad value is a problem, never a guess. */
 export function parseDecls(text) {
-  const out = { font: null, typeScale: null, uiScale: null, camera: null, lines: [], problems: [] };
+  const out = { font: null, typeScale: null, uiScale: null, camera: null, cameraReason: '', lines: [], problems: [] };
   for (const raw of section(String(text ?? '')).split('\n')) {
     const m = /^\s*[-*]\s*([a-z-]+)\s*:\s*(.+?)\s*$/i.exec(raw);
     if (!m) continue;
@@ -24,6 +24,7 @@ export function parseDecls(text) {
       const word = value.split(/\s/)[0].toLowerCase();
       if (!CAMERAS.has(word)) { out.problems.push(`camera: "${value}" is not still or free`); continue; }
       out.camera = word;
+      out.cameraReason = value.slice(word.length).replace(/^[\s,:;(-]+|[\s)]+$/g, '');
     } else {
       const n = parseFloat(value);
       if (!(n >= PCT_MIN && n <= PCT_MAX)) { out.problems.push(`${key}: "${value}" is not a percent of the frame height between ${PCT_MIN} and ${PCT_MAX}`); continue; }

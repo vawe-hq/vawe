@@ -7,12 +7,12 @@ range: one hero motion, at most one quiet secondary motion per beat, lower contr
 break-when: never
 instead: key the hero first at its start and end pose, check the read with nothing else moving, then add secondary and ambient in decreasing loudness. Slide up plus fade is one claim "arriving"; rise plus rotate is two claims about one object: drop one.
 more-motion: let one element own the motion of a beat and the rest support quietly, one claim per element, not rise plus rotate on one object
-check: staging
+check: staging, no-secondary
 judge: Which element owns the motion in each beat?
 prevents: doc MOTION-CRAFT and DIRECTION: two competing animations read as none; everything moving at once reads as a block, not a hierarchy.
 status: active
 scored: no
-numbers: {"movers_min":4,"top_share_min":0.3,"simultaneous_s":0.03,"mover_floor":0.05}
+numbers: {"movers_min":4,"top_share_min":0.3,"simultaneous_s":0.03,"mover_floor":0.05,"alone_max_s":1}
 craft: motion-craft
 ---
 

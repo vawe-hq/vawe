@@ -7,7 +7,7 @@ range: one deliberate camera move at the spectacle second (it is not counted); t
 break-when: a film built as one continuous shot (a tracking move through a space) the brief names
 instead: for a film declared still, give the hold an element motion: a line typing, a counter, a glint, a secondary action. Keep camera() for the spectacle or a reveal. Otherwise one slow ease per shot is fine.
 more-motion: ease the camera once per shot, not on every beat of a film declared `camera: still` (at most 60 percent of the film and 4 worlds in a row)
-check: constant-camera
+check: constant-camera, camera-never-moves
 judge: Only for a film declared `camera: still`: does the camera move in every beat, or only where the film earns it?
 prevents: agents satisfied live-hold the lazy way, with a slow camera drift on every hold, so every film had a constantly moving camera (owner, 2026-10-10).
 status: active

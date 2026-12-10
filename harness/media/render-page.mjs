@@ -103,6 +103,7 @@ import { boardVerify } from '../lib/board-verify.mjs';
 import { runMotionCollector, motionLint, measureMotion, unwaived, lintLines, sightedRecords, unseenMotionLines } from '../lib/motion-lint.mjs';
 import { sampleBoxTracks, lintTimes } from '../lib/box-track.mjs';
 import { barLint, boxMotion, overshootPct, timedArrivals } from '../lib/bar-lint.mjs';
+import { motionPath, pixelLint, readPixelMotion } from '../lib/pixel-motion.mjs';
 import { measureDraftShape, overshootLine, rangeLines } from '../lib/draft-range.mjs';
 import { groundHueLines, GROUND_HUE } from '../lib/ground-hue.mjs';
 import { namedRef, refsDir, refGround } from '../lib/refs.mjs';
@@ -1129,7 +1130,21 @@ function motionFindings(pagePath, motion) {
 
 const layoutFindings = (pagePath, probe) => unwaived(probeLayoutLint(probe, namedText(readPageMeta(pagePath, 'message'), readBrief(pagePath))), pageAuthoring(pagePath));
 
-const barFindings = (pagePath, motion, probe) => findingsFor(readBrief(pagePath), unwaived(barLint({ records: motionRecords(motion), boxes: probe.speed, text: probe.whole ? { samples: probe.samples, ctx: probe } : null, spectacle: lockedSpectacle(readBrief(pagePath), spectacleOf(fs.readFileSync(pagePath, 'utf8'))), film: { dur: probe.length, worlds: probe.worlds }, camera: readDecls(pagePath).camera }), pageAuthoring(pagePath)));
+/** The pixel-motion findings of the page's fresh motion file from a native draft (out/<film>.motion.json), whole film only; a code the element boxes already report is left to them. */
+function pixelFindings(pagePath, motion, probe, taken) {
+  const json = probe.whole ? readPixelMotion(motionPath(defaultOut(pagePath, { final: false })), pagePath) : null;
+  if (!json) return [];
+  const decls = readDecls(pagePath);
+  const shots = probe.worlds ? worldRows(probe.worlds) : null;
+  return pixelLint(json, { shots, camera: decls.camera, cameraReason: decls.cameraReason, boxes: motion.boxes ?? null }).filter((f) => !taken.has(f.code));
+}
+
+function barFindings(pagePath, motion, probe) {
+  const bar = barLint({ records: motionRecords(motion), boxes: probe.speed, text: probe.whole ? { samples: probe.samples, ctx: probe } : null, spectacle: lockedSpectacle(readBrief(pagePath), spectacleOf(fs.readFileSync(pagePath, 'utf8'))), film: { dur: probe.length, worlds: probe.worlds }, camera: readDecls(pagePath).camera });
+  const taken = new Set([...bar, ...motionFindings(pagePath, motion)].map((f) => f.code));
+  const all = [...bar, ...pixelFindings(pagePath, motion, probe, taken)].sort((a, b) => a.at - b.at);
+  return findingsFor(readBrief(pagePath), unwaived(all, pageAuthoring(pagePath)));
+}
 
 const barAdvice = (pagePath, motion, probe) => barFindings(pagePath, motion, probe).flatMap((f) => [...lintLines([f]), waiverHint(f.code)]);
 
