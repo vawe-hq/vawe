@@ -406,11 +406,14 @@ static FRAMES: AtomicU64 = AtomicU64::new(1);
 
 const EGL_NONE: i32 = 0x3038;
 
+/// `angle_revision` in the DEPS of the pinned Chrome (156.0.8078.80): the ANGLE whose output the Chrome refs show.
+const ANGLE_REVISION: &str = "127e783de33425c27a70a3f48da9d9202d6a0745";
+
 fn angle_dirs() -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
     if let Some(d) = std::env::var_os("VE_ANGLE_DIR").filter(|v| !v.is_empty()) {
-        dirs.push(PathBuf::from(d));
+        return vec![PathBuf::from(d)];
     }
+    let mut dirs = Vec::new();
     if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.to_path_buf())) {
         dirs.push(d);
     }
@@ -429,6 +432,10 @@ fn load_angle() -> Result<Angle, String> {
     let dir = dirs.iter().find(|d| d.join(lib_name("GLESv2")).is_file() && d.join(lib_name("EGL")).is_file()).ok_or_else(|| {
         format!("no ANGLE build (libEGL and libGLESv2) in {}", dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", "))
     })?;
+    let revision = std::fs::read_to_string(dir.join("REVISION")).unwrap_or_default();
+    if !revision.split_whitespace().any(|w| w == ANGLE_REVISION) {
+        return Err(format!("the ANGLE in {} is not revision {ANGLE_REVISION} (its REVISION file is missing or names another)", dir.display()));
+    }
     // SAFETY: loading ANGLE runs only its static initialisers.
     let (gles, egl_lib) = unsafe {
         let gles = Library::new(dir.join(lib_name("GLESv2"))).map_err(|e| e.to_string())?;
@@ -484,7 +491,7 @@ fn load_angle() -> Result<Angle, String> {
 }
 
 fn angle() -> Result<&'static Angle, JsErrorBox> {
-    ANGLE.get_or_init(load_angle).as_ref().map_err(|e| JsErrorBox::generic(format!("WebGL needs ANGLE: {e}; set VE_ANGLE_DIR to a folder with an ANGLE build")))
+    ANGLE.get_or_init(load_angle).as_ref().map_err(|e| JsErrorBox::generic(format!("WebGL needs ANGLE: {e}. Build it with scripts/build-angle.sh, or set VE_ANGLE_DIR to the folder of that build")))
 }
 
 /// ANGLE's Metal backend draws black when contexts are current on two threads at once (measured: parallel pages read
