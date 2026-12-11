@@ -286,27 +286,28 @@ impl EngineHost {
         EngineHost { shared, base_dir, root, viewport: (viewport.0 as f64, viewport.1 as f64) }
     }
 
-    fn style_of(&self, doc: &Document, node: NodeId) -> Option<ve_style::typed::ComputedStyle> {
+    fn with_style<R>(&self, doc: &Document, node: NodeId, f: impl FnOnce(&ve_style::typed::ComputedStyle) -> R) -> Option<R> {
         doc.element(node)?;
-        self.shared.borrow_mut().base_styles(doc).get(node).cloned()
+        let styles = self.shared.borrow_mut().base_styles(doc);
+        styles.get(node).map(f)
     }
 }
 
 impl PageHost for EngineHost {
     fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        style_property(&self.style_of(doc, node)?, name)
+        self.with_style(doc, node, |s| style_property(s, name)).flatten()
     }
 
     fn computed_names(&mut self, doc: &Document, node: NodeId) -> Vec<String> {
-        self.style_of(doc, node).map_or_else(Vec::new, |s| s.computed_names())
+        self.with_style(doc, node, |s| s.computed_names()).unwrap_or_else(Vec::new)
     }
 
     fn css_animations(&mut self, doc: &Document, node: NodeId) -> Vec<CssAnimationSpec> {
-        self.style_of(doc, node).as_ref().map_or_else(Vec::new, specs_from_style)
+        self.with_style(doc, node, specs_from_style).unwrap_or_else(Vec::new)
     }
 
     fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        style_base(&self.style_of(doc, node)?, name)
+        self.with_style(doc, node, |s| style_base(s, name)).flatten()
     }
 
     fn keyframes(&mut self, _doc: &Document) -> Vec<(String, Vec<KeyframeInput>)> {

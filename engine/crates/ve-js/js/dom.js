@@ -226,7 +226,16 @@
     });
     return styleProxy(d);
   };
-  const computedStyle = (id) => styleProxy(new CSSStyleDeclaration((n) => ops.op_ve_computed_get(id, n), null, () => ops.op_ve_computed_names(id)));
+  const computedStyle = (id) => {
+    let names = null;
+    let seen = -1;
+    const list = () => {
+      const now = ops.op_ve_document_version();
+      if (now !== seen) [names, seen] = [ops.op_ve_computed_names(id), now];
+      return names;
+    };
+    return styleProxy(new CSSStyleDeclaration((n) => ops.op_ve_computed_get(id, n), null, list));
+  };
 
   // ---- CSSOM, read only: the sheets are parsed again on each read, so they follow edits of <style> text ----
   const readOnly = (what) => () => { throw new DOMException(`${what} is not supported by vawe-engine: its style sheets are read only`, 'NotSupportedError'); };

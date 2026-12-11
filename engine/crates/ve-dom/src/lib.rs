@@ -213,13 +213,13 @@ impl Document {
             Some(a) => a.value = value.to_string(),
             None => e.attrs.push(Attribute { name: name.to_string(), value: value.to_string() }),
         }
-        self.version += 1;
+        self.changed(id);
     }
 
     pub fn remove_attribute(&mut self, id: NodeId, name: &str) {
         if let NodeKind::Element(e) = &mut self.nodes[id.index()].kind {
             e.attrs.retain(|a| a.name != name);
-            self.version += 1;
+            self.changed(id);
         }
     }
 
@@ -255,6 +255,7 @@ impl Document {
 
     /// Moves `child` into `parent` before `reference` (or at the end when `reference` is `None` or not a child of `parent`).
     pub fn insert_before(&mut self, parent: NodeId, child: NodeId, reference: Option<NodeId>) {
+        self.changed(child);
         self.detach(child);
         let at = reference.and_then(|r| self.nodes[parent.index()].children.iter().position(|&c| c == r));
         self.nodes[child.index()].parent = Some(parent);
@@ -262,7 +263,7 @@ impl Document {
             Some(i) => self.nodes[parent.index()].children.insert(i, child),
             None => self.nodes[parent.index()].children.push(child),
         }
-        self.version += 1;
+        self.changed(parent);
     }
 
     pub fn set_comment_or_text(&mut self, id: NodeId, text: &str) {
@@ -270,20 +271,21 @@ impl Document {
             NodeKind::Text(t) | NodeKind::Comment(t) => *t = text.to_string(),
             _ => return,
         }
-        self.version += 1;
+        self.changed(id);
     }
 
     /// Moves `child` to the end of `parent`'s children.
     pub fn append_child(&mut self, parent: NodeId, child: NodeId) {
+        self.changed(child);
         self.detach(child);
         self.nodes[child.index()].parent = Some(parent);
         self.nodes[parent.index()].children.push(child);
-        self.version += 1;
+        self.changed(parent);
     }
 
     pub fn remove_child(&mut self, child: NodeId) {
+        self.changed(child);
         self.detach(child);
-        self.version += 1;
     }
 
     /// Concatenated text of all text nodes under `id`.
@@ -305,7 +307,7 @@ impl Document {
             let t = self.create_text(text);
             self.append_child(id, t);
         }
-        self.version += 1;
+        self.changed(id);
     }
 
     /// Replaces the children of `id` with the parsed fragment (parsed with `id`'s tag as the context element).
@@ -322,7 +324,15 @@ impl Document {
                 self.import(child, id);
             }
         }
-        self.version += 1;
+        self.changed(id);
+    }
+
+    /// A change at `id` changes what the documents show only when `id` is in one; a node not yet inserted is free to build.
+    fn changed(&mut self, id: NodeId) {
+        let top = std::iter::successors(Some(id), |&n| self.parent(n)).last().unwrap_or(id);
+        if matches!(self.node(top).kind, NodeKind::Document) {
+            self.version += 1;
+        }
     }
 
     pub fn inner_text_of_scripts(&self) -> Vec<(NodeId, String)> {
@@ -399,5 +409,26 @@ mod tests {
         d.set_inner_html(e, "<i>x</i>y");
         assert!(d.version() > v);
         assert_eq!(d.text_content(e), "xy");
+    }
+
+    #[test]
+    fn only_a_change_inside_a_document_bumps_the_version() {
+        let mut d = Document::parse("<body></body>");
+        let b = d.body().unwrap();
+        let v = d.version();
+        let loose = d.create_element("div");
+        let t = d.create_text("x");
+        d.append_child(loose, t);
+        d.set_attribute(loose, "style", "color:red");
+        d.set_inner_html(loose, "<i>y</i>");
+        assert_eq!(d.version(), v, "a node outside every document is free to build");
+        d.append_child(b, loose);
+        let inserted = d.version();
+        assert!(inserted > v);
+        d.remove_child(loose);
+        assert!(d.version() > inserted, "taking a node out of the document changes it");
+        let out = d.version();
+        d.set_attribute(loose, "id", "z");
+        assert_eq!(d.version(), out);
     }
 }
