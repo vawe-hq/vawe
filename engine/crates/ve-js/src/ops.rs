@@ -325,6 +325,14 @@ fn op_ve_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> S
     computed.unwrap_or_else(String::new)
 }
 
+#[op2]
+#[serde]
+fn op_ve_client_rect(state: &mut OpState, id: u32) -> Vec<f64> {
+    let PageState { document, host, .. } = ps(state);
+    let r = host.client_rect(document, node(id));
+    vec![r.x, r.y, r.width, r.height]
+}
+
 /// `null` when the host lays nothing out, else the loaded `@font-face` families after the pending loads (or `family`) finish.
 #[op2]
 #[serde]
@@ -874,7 +882,7 @@ fn op_ve_canvas_data_url(state: &mut OpState, id: u32, w: u32, h: u32) -> String
 deno_core::extension!(
     ve_page,
     ops = [
-        op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_owner_document, op_ve_frame_document, op_ve_document_version, op_ve_fonts_settle, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
+        op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_owner_document, op_ve_frame_document, op_ve_document_version, op_ve_fonts_settle, op_ve_client_rect, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,

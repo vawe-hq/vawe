@@ -20,7 +20,7 @@ pub use ve_image::{Image, ImageCache, SvgImage};
 pub use ve_layout::{GlyphRun, Rect, outline};
 use ve_style::Rgba;
 
-pub use build::{build_display_list, build_display_list_with_doc, build_display_list_with_files, build_display_list_with_images};
+pub use build::{client_rect, build_display_list, build_display_list_with_doc, build_display_list_with_files, build_display_list_with_images};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine(pub [f64; 6]);

@@ -50,6 +50,10 @@ pub trait PageHost {
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)>;
     fn font_faces(&mut self, doc: &Document) -> Vec<FontFaceDecl>;
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect;
+    /// `getBoundingClientRect()`: `bounding_rect` through the transforms of the node and its ancestors.
+    fn client_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
+        self.bounding_rect(doc, node)
+    }
     /// Called when a face loads. Err names why it failed.
     fn load_font(&mut self, face: &FontFaceDecl) -> Result<(), String>;
     /// `document.fonts.ready` (`family` `None`) or `FontFace.load()` of an `@font-face` face: the loads the page's text

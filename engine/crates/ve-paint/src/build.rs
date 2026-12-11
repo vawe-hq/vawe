@@ -17,6 +17,45 @@ use ve_style::Rgba;
 use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, Position, RepeatAxis, StyleMap, Visibility, css};
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
+/// The 3D map of the plane of box `id` (style `s`) to its parent's: the parent's `perspective`, then `transform` about its origin.
+fn plane(layout: &LayoutTree, styles: &StyleMap, id: BoxId, s: &ComputedStyle) -> Mat4 {
+    let rect = layout.get(id).rect;
+    let o = s.transform_origin();
+    let (px, py, pz) = ((rect.x + o.x.resolve(rect.w)) as f64, (rect.y + o.y.resolve(rect.h)) as f64, o.z as f64);
+    let own = Mat4::translate(px, py, pz).mul(&convert::matrix(s, rect)).mul(&Mat4::translate(-px, -py, -pz));
+    let Some(parent) = layout.get(id).parent else { return own };
+    let parent_style = (layout.get(parent).kind != BoxKind::Text).then(|| styles.get(layout.get(parent).node)).flatten();
+    let Some((d, po)) = parent_style.and_then(|ps| ps.perspective().map(|d| (d, ps.perspective_origin()))) else { return own };
+    let pr = layout.get(parent).rect;
+    let (ox, oy) = ((pr.x + po.x.resolve(pr.w)) as f64, (pr.y + po.y.resolve(pr.h)) as f64);
+    Mat4::translate(ox, oy, 0.0).mul(&Mat4::perspective(d as f64)).mul(&Mat4::translate(-ox, -oy, 0.0)).mul(&own)
+}
+
+/// `element.getBoundingClientRect()`: the bounds of the border box mapped through its own and every ancestor's transform.
+pub fn client_rect(layout: &LayoutTree, styles: &StyleMap, node: NodeId) -> Option<Rect> {
+    let first = layout.box_of(node)?;
+    let r = layout.get(first).rect;
+    let mut corners = [(r.x, r.y), (r.x + r.w, r.y), (r.x, r.y + r.h), (r.x + r.w, r.y + r.h)].map(|(x, y)| (x as f64, y as f64));
+    let mut cur = Some(first);
+    while let Some(id) = cur {
+        let b = layout.get(id);
+        if let Some(s) = (b.kind != BoxKind::Text).then(|| styles.get(b.node)).flatten() {
+            let m = plane(layout, styles, id, s);
+            if m != Mat4::IDENTITY {
+                corners = corners.map(|(x, y)| {
+                    let [px, py, _] = m.project(x, y);
+                    (px, py)
+                });
+            }
+        }
+        cur = b.parent;
+    }
+    let (xs, ys) = (corners.map(|c| c.0), corners.map(|c| c.1));
+    let (x0, y0) = (xs.iter().copied().fold(f64::INFINITY, f64::min), ys.iter().copied().fold(f64::INFINITY, f64::min));
+    let (x1, y1) = (xs.iter().copied().fold(f64::NEG_INFINITY, f64::max), ys.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+    Some(Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 })
+}
+
 pub fn build_display_list(layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32) -> DisplayList {
     Builder::new(None, layout, styles, width, height).run()
 }
@@ -233,16 +272,7 @@ impl<'a> Builder<'a> {
         if let Some(m) = self.overrides.borrow().get(&id) {
             return *m;
         }
-        let rect = self.rect_of(id);
-        let o = s.transform_origin();
-        let (px, py, pz) = ((rect.x + o.x.resolve(rect.w)) as f64, (rect.y + o.y.resolve(rect.h)) as f64, o.z as f64);
-        let own = Mat4::translate(px, py, pz).mul(&convert::matrix(s, rect)).mul(&Mat4::translate(-px, -py, -pz));
-        let Some(parent) = self.layout.get(id).parent else { return own };
-        let Some(d) = self.style(parent).and_then(|ps| ps.perspective().map(|d| (d, ps.perspective_origin()))) else { return own };
-        let (d, po) = d;
-        let pr = self.rect_of(parent);
-        let (ox, oy) = ((pr.x + po.x.resolve(pr.w)) as f64, (pr.y + po.y.resolve(pr.h)) as f64);
-        Mat4::translate(ox, oy, 0.0).mul(&Mat4::perspective(d as f64)).mul(&Mat4::translate(-ox, -oy, 0.0)).mul(&own)
+        plane(self.layout, self.styles, id, s)
     }
 
     /// `backface-visibility: hidden` on an element whose back faces the viewer: Chrome draws nothing of it.

@@ -387,20 +387,22 @@
       for (const c of holder.childNodes) place(this, pos, c);
     }
     attachShadow() { throw new DOMException('Shadow DOM is not supported by the renderer', 'NotSupportedError'); }
-    getBoundingClientRect() { const [x, y, w, h] = ops.op_ve_rect(this._id); return new DOMRect(x, y, w, h); }
+    getBoundingClientRect() { const [x, y, w, h] = ops.op_ve_client_rect(this._id); return new DOMRect(x, y, w, h); }
     getClientRects() { const r = this.getBoundingClientRect(); return r.width || r.height ? [r] : []; }
-    get clientWidth() { return Math.round(this.getBoundingClientRect().width); }
-    get clientHeight() { return Math.round(this.getBoundingClientRect().height); }
+    // The border box before transforms, which the offset and client sizes read.
+    _layoutRect() { const [x, y, w, h] = ops.op_ve_rect(this._id); return new DOMRect(x, y, w, h); }
+    get clientWidth() { return Math.round(this._layoutRect().width); }
+    get clientHeight() { return Math.round(this._layoutRect().height); }
     get offsetWidth() { return this.clientWidth; }
     get offsetHeight() { return this.clientHeight; }
     get offsetLeft() { return this._offsetFrom(0); }
     get offsetTop() { return this._offsetFrom(1); }
     // CSSOM View: the border edge from the offsetParent's padding edge, or from the page when the parent is null or body.
     _offsetFrom(axis) {
-      const own = this.getBoundingClientRect()[axis ? 'y' : 'x'];
+      const own = this._layoutRect()[axis ? 'y' : 'x'];
       const p = this.offsetParent;
       if (!p || p.tagName === 'BODY') return Math.round(own);
-      const edge = p.getBoundingClientRect()[axis ? 'y' : 'x'] + (parseFloat(computedStyle(p._id)[axis ? 'borderTopWidth' : 'borderLeftWidth']) || 0);
+      const edge = p._layoutRect()[axis ? 'y' : 'x'] + (parseFloat(computedStyle(p._id)[axis ? 'borderTopWidth' : 'borderLeftWidth']) || 0);
       return Math.round(own - edge);
     }
     get offsetParent() {
@@ -442,7 +444,7 @@
   for (const p of ['title', 'lang', 'dir', 'slot']) reflect(Element.prototype, p);
   reflect(HTMLElement.prototype, 'contentEditable', 'contenteditable');
   class SVGElement extends Element {
-    getBBox() { const r = this.getBoundingClientRect(); return new DOMRect(0, 0, r.width, r.height); }
+    getBBox() { const r = this._layoutRect(); return new DOMRect(0, 0, r.width, r.height); }
     getTotalLength() { return 0; }
     get ownerSVGElement() { return this.closest('svg'); }
   }
@@ -680,7 +682,7 @@
       const n = this._n;
       if (n && (n._kind === 3 || this._contents)) {
         const boxes = [];
-        const walk = (t) => { if (t._kind === 3) boxes.push(ops.op_ve_rect(t._id)); else for (const c of t.childNodes) walk(c); };
+        const walk = (t) => { if (t._kind === 3) boxes.push(ops.op_ve_client_rect(t._id)); else for (const c of t.childNodes) walk(c); };
         walk(n);
         const drawn = boxes.filter(([, , w, h]) => w > 0 || h > 0);
         if (drawn.length) {

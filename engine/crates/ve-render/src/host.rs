@@ -395,6 +395,18 @@ impl PageHost for EngineHost {
         }
     }
 
+    fn client_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
+        let mut shared = self.shared.borrow_mut();
+        let styles = shared.base_styles(doc);
+        match shared.layout_for(doc, &styles, "", &[]).and_then(|t| ve_paint::client_rect(&t, &styles, node)) {
+            Some(r) => Rect { x: r.x as f64, y: r.y as f64, width: r.w as f64, height: r.h as f64 },
+            None => {
+                drop(shared);
+                self.bounding_rect(doc, node)
+            }
+        }
+    }
+
     fn settle_fonts(&mut self, doc: &Document, family: Option<&str>) -> Option<Vec<String>> {
         let mut shared = self.shared.borrow_mut();
         let styles = shared.base_styles(doc);

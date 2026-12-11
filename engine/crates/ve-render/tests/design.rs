@@ -195,3 +195,11 @@ fn a_web_font_first_asked_for_in_a_seek_gives_the_same_frame_fresh_or_after_othe
     assert!(render(&[1500.0]) == render(&[1200.0, 1500.0]), "the bar measures the web font either way");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn get_bounding_client_rect_maps_through_transforms_and_offset_sizes_do_not() {
+    let html = r#"<!DOCTYPE html><html><head><style>body{margin:0} #a{position:absolute;left:100px;top:100px;width:200px;height:100px;transform:translateX(50px)} #b{width:100px;height:40px;transform:scale(2);transform-origin:0 0}</style></head><body><div id=a><div id=b></div></div></body></html>"#;
+    let mut r = PageRenderer::from_html(html, std::path::Path::new("/tmp/page.html"), (1920, 1080)).unwrap();
+    let got = r.eval_json("(() => { const b = document.getElementById('b').getBoundingClientRect(); const e = document.getElementById('b'); return [b.x, b.y, b.width, b.height, e.offsetWidth, e.offsetLeft]; })()").unwrap();
+    assert_eq!(got, "[150,100,200,80,100,0]");
+}
