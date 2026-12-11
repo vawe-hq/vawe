@@ -337,6 +337,34 @@ fn file_reader_reads_blobs_and_fetched_files_byte_for_byte() {
 }
 
 #[test]
+fn style_sheets_are_readable_and_computed_style_indexes() {
+    let page = temp_page(
+        "cssom",
+        &[
+            ("css/site.css", "@font-face { font-family: 'Site Sans'; src: url(../f.woff2) format('woff2'); font-weight: 300 700 } .x { color: red }"),
+            (
+                "page.html",
+                r#"<head><link rel="stylesheet" href="css/site.css"><link rel="stylesheet" href="missing.css"><style>@media (min-width: 1px) { p { margin: 0 } }</style></head>
+                <body><p id="p">t</p><script>
+                const [link, inline] = document.styleSheets;
+                const face = link.cssRules[0];
+                const cs = getComputedStyle(document.getElementById('p'));
+                let names = 0; for (let i = 0; i < cs.length; i++) if (cs[i] === cs.item(i) && cs[i]) names++;
+                let refused = ''; try { inline.insertRule('a{}'); } catch (e) { refused = e.name; }
+                window.out = [document.styleSheets.length, link.href.endsWith('/css/site.css'), inline.href, face.type === CSSRule.FONT_FACE_RULE,
+                  face.style.getPropertyValue('font-family'), face.style.getPropertyValue('font-weight'), link.cssRules[1].selectorText,
+                  link.cssRules[1].style.color, inline.cssRules[0].cssRules[0].selectorText, document.querySelector('style').sheet === null,
+                  names === cs.length && names > 50, getComputedStyle(document.getElementById('p'), '::before').content, refused];
+                </script></body>"#,
+            ),
+        ],
+    );
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"[2,true,null,true,"Site Sans","300 700",".x","red","p",false,true,"none","NotSupportedError"]"#);
+}
+
+#[test]
 fn an_iframe_document_and_html_in_an_svg_image_are_refused_by_name() {
     let svg = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3CforeignObject%3E%3C%2FforeignObject%3E%3C%2Fsvg%3E";
     let mut p = open(

@@ -595,6 +595,37 @@ pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -
         .map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
 }
 
+fn cssom_json(rules: &[ve_style::CssomRule]) -> Value {
+    Value::Array(
+        rules
+            .iter()
+            .map(|r| json!({ "t": r.kind, "text": r.css_text, "p": r.prelude, "d": r.decls.iter().map(|d| json!([d.name, d.value, d.important])).collect::<Vec<_>>(), "r": cssom_json(&r.rules) }))
+            .collect(),
+    )
+}
+
+/// The `<style>` and `<link rel=stylesheet>` sheets in document order, as `document.styleSheets` lists them.
+#[op2]
+#[string]
+fn op_ve_style_sheets(state: &mut OpState) -> String {
+    let s = ps(state);
+    let d = &s.document;
+    let mut out = Vec::new();
+    for n in d.descendants(d.root()) {
+        let (text, href) = match d.tag(n) {
+            Some("style") => (d.text_content(n), None),
+            Some("link") if d.get_attribute(n, "rel").is_some_and(|r| r.split_ascii_whitespace().any(|w| w.eq_ignore_ascii_case("stylesheet"))) => {
+                let Some(href) = d.get_attribute(n, "href") else { continue };
+                let Some(text) = resolve_path(&s.env.base_dir, &s.env.root_dir, href).ok().and_then(|p| std::fs::read_to_string(p).ok()) else { continue };
+                (text, Some(href.to_string()))
+            }
+            _ => continue,
+        };
+        out.push(json!({ "owner": n.0, "href": href, "rules": cssom_json(&ve_style::cssom_rules(&text)) }));
+    }
+    Value::Array(out).to_string()
+}
+
 #[op2]
 #[buffer]
 fn op_ve_read_file(state: &mut OpState, #[string] url: String) -> Result<Vec<u8>, JsErrorBox> {
@@ -789,7 +820,7 @@ deno_core::extension!(
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
-        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
+        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
         op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,
     ],
 );

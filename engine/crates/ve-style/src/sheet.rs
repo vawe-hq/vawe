@@ -156,6 +156,59 @@ pub fn parse_sheet(css: &str) -> ParsedSheet {
     out
 }
 
+/// One rule as the CSSOM shows it: `kind` is the `CSSRule.type` number (0 for a rule the engine does not model).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CssomRule {
+    pub kind: u16,
+    pub css_text: String,
+    /// The selector of a style rule, the query of a media rule, the condition of a supports rule, the name of a keyframes rule.
+    pub prelude: String,
+    pub decls: Vec<RawDecl>,
+    pub rules: Vec<CssomRule>,
+}
+
+fn decls_of(block: &lightningcss::declaration::DeclarationBlock<'_>) -> Vec<RawDecl> {
+    let mut decls: Vec<RawDecl> = block.declarations.iter().filter_map(|p| decl_of(p, false)).collect();
+    decls.extend(block.important_declarations.iter().filter_map(|p| decl_of(p, true)));
+    decls
+}
+
+fn cssom_of(rules: &[CssRule]) -> Vec<CssomRule> {
+    rules
+        .iter()
+        .map(|rule| {
+            let css_text = rule.to_css_string(printer()).unwrap_or_default();
+            let body = || css_text.find('{').and_then(|a| css_text.rfind('}').map(|b| parse_declarations(&css_text[a + 1..b]))).unwrap_or_default();
+            let (kind, prelude, decls, rules) = match rule {
+                CssRule::Style(s) => (1, s.selectors.to_css_string(printer()).unwrap_or_default(), decls_of(&s.declarations), vec![]),
+                CssRule::Media(m) => (4, m.query.to_css_string(printer()).unwrap_or_default(), vec![], cssom_of(&m.rules.0)),
+                CssRule::FontFace(_) => (5, String::new(), body(), vec![]),
+                CssRule::Keyframes(k) => {
+                    let frames = k
+                        .keyframes
+                        .iter()
+                        .map(|f| {
+                            let key = f.selectors.iter().filter_map(|s| s.to_css_string(printer()).ok()).collect::<Vec<_>>().join(", ");
+                            let decls = decls_of(&f.declarations);
+                            let text = decls.iter().map(|d| format!("{}: {};", d.name, d.value)).collect::<Vec<_>>().join(" ");
+                            CssomRule { kind: 8, css_text: format!("{key} {{ {text} }}"), prelude: key, decls, rules: vec![] }
+                        })
+                        .collect();
+                    (7, keyframes_of(k).name, vec![], frames)
+                }
+                CssRule::Supports(s) => (12, s.condition.to_css_string(printer()).unwrap_or_default(), vec![], cssom_of(&s.rules.0)),
+                _ => (0, String::new(), vec![], vec![]),
+            };
+            CssomRule { kind, css_text, prelude, decls, rules }
+        })
+        .collect()
+}
+
+/// The top-level rules of a sheet for `document.styleSheets`.
+pub fn cssom_rules(css: &str) -> Vec<CssomRule> {
+    StyleSheet::parse(css, parse_opts()).map(|s| cssom_of(&s.rules.0)).unwrap_or_default()
+}
+
 fn unquote(s: &str) -> &str {
     let s = s.trim();
     if s.len() >= 2 && ((s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\''))) { &s[1..s.len() - 1] } else { s }
@@ -235,6 +288,19 @@ mod tests {
         assert_eq!((f.family.as_str(), f.weight_min, f.weight_max), ("Hanken Grotesk", 100, 900));
         assert_eq!(f.sources[0].url, "assets/H.woff2");
         assert_eq!(f.stretch, None);
+    }
+
+    #[test]
+    fn cssom_rules_keep_the_sheet_structure() {
+        let r = cssom_rules("@font-face { font-family: \"A B\"; src: url(a.woff2) format(\"woff2\"); font-weight: 100 900 }
+             .a > b, i { color: red !important } @media (min-width: 100px) { .c { color: blue } } @keyframes k { from { opacity: 0 } }");
+        assert_eq!(r.iter().map(|x| x.kind).collect::<Vec<_>>(), [5, 1, 4, 7]);
+        let face = |n: &str| r[0].decls.iter().find(|d| d.name == n).map(|d| d.value.clone());
+        assert_eq!(face("font-weight").as_deref(), Some("100 900"));
+        assert!(face("src").unwrap().contains("a.woff2"));
+        assert_eq!((r[1].prelude.as_str(), r[1].decls[0].important), (".a > b, i", true));
+        assert_eq!((r[2].prelude.as_str(), r[2].rules[0].prelude.as_str()), ("(width >= 100px)", ".c"), "lightningcss prints the range form");
+        assert_eq!((r[3].prelude.as_str(), r[3].rules[0].kind, r[3].rules[0].prelude.as_str()), ("k", 8, "from"));
     }
 
     #[test]

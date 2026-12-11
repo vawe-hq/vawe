@@ -211,7 +211,10 @@
     [Symbol.iterator]() { return this._names()[Symbol.iterator](); }
   }
   const styleProxy = (decl) => new Proxy(decl, {
-    get(t, p) { return typeof p === 'symbol' || p in t ? Reflect.get(t, p, t) : t.getPropertyValue(cssName(p)); },
+    get(t, p) {
+      if (typeof p === 'symbol' || p in t) return Reflect.get(t, p, t);
+      return /^\d+$/.test(p) ? t.item(Number(p)) : t.getPropertyValue(cssName(p));
+    },
     set(t, p, v) { if (typeof p === 'symbol' || p in t) return Reflect.set(t, p, v, t); t.setProperty(cssName(p), v); return true; },
     has(t, p) { return typeof p === 'symbol' || p in t || KNOWN.has(cssName(p)); },
   });
@@ -224,6 +227,48 @@
     return styleProxy(d);
   };
   const computedStyle = (id) => styleProxy(new CSSStyleDeclaration((n) => ops.op_ve_computed_get(id, n), null, () => ops.op_ve_computed_names(id)));
+
+  // ---- CSSOM, read only: the sheets are parsed again on each read, so they follow edits of <style> text ----
+  const readOnly = (what) => () => { throw new DOMException(`${what} is not supported by vawe-engine: its style sheets are read only`, 'NotSupportedError'); };
+  const declarationOf = (decls) => {
+    const map = new Map(decls.map(([n, v, imp]) => [n, [v, imp]]));
+    const d = new CSSStyleDeclaration((n) => map.get(n)?.[0] ?? '', null, () => [...map.keys()]);
+    Object.defineProperty(d, '_priority', { value: (n) => (map.get(n)?.[1] ? 'important' : '') });
+    return styleProxy(d);
+  };
+  class CSSRule {
+    constructor(raw, sheet, parent) { Object.assign(this, { type: raw.t, cssText: raw.text, parentStyleSheet: sheet, parentRule: parent }); }
+  }
+  Object.assign(CSSRule, { STYLE_RULE: 1, CHARSET_RULE: 2, IMPORT_RULE: 3, MEDIA_RULE: 4, FONT_FACE_RULE: 5, PAGE_RULE: 6, KEYFRAMES_RULE: 7, KEYFRAME_RULE: 8, NAMESPACE_RULE: 10, SUPPORTS_RULE: 12 });
+  class CSSRuleList extends Array { item(i) { return this[i] ?? null; } }
+  const rulesOf = (list, sheet, parent) => CSSRuleList.from(list.map((r) => ruleOf(r, sheet, parent)));
+  class CSSStyleRule extends CSSRule { constructor(r, s, p) { super(r, s, p); this.selectorText = r.p; this.style = declarationOf(r.d); } }
+  class CSSFontFaceRule extends CSSRule { constructor(r, s, p) { super(r, s, p); this.style = declarationOf(r.d); } }
+  class CSSKeyframeRule extends CSSRule { constructor(r, s, p) { super(r, s, p); this.keyText = r.p; this.style = declarationOf(r.d); } }
+  class CSSGroupingRule extends CSSRule {
+    constructor(r, s, p) { super(r, s, p); this.cssRules = rulesOf(r.r, s, this); this.conditionText = r.p; }
+    insertRule() { readOnly('insertRule')(); }
+    deleteRule() { readOnly('deleteRule')(); }
+  }
+  class CSSMediaRule extends CSSGroupingRule { get media() { return Object.assign([this.conditionText], { mediaText: this.conditionText }); } }
+  class CSSSupportsRule extends CSSGroupingRule {}
+  class CSSKeyframesRule extends CSSRule { constructor(r, s, p) { super(r, s, p); this.name = r.p; this.cssRules = rulesOf(r.r, s, this); } }
+  const RULE_CLASS = { 1: CSSStyleRule, 4: CSSMediaRule, 5: CSSFontFaceRule, 7: CSSKeyframesRule, 8: CSSKeyframeRule, 12: CSSSupportsRule };
+  const ruleOf = (raw, sheet, parent) => new (RULE_CLASS[raw.t] || CSSRule)(raw, sheet, parent);
+  class CSSStyleSheet {
+    constructor(raw) {
+      Object.assign(this, { type: 'text/css', disabled: false, ownerNode: wrap(raw.owner), parentStyleSheet: null, title: null, href: raw.href === null ? null : new URL(raw.href, location.href).href });
+      this.cssRules = rulesOf(raw.rules, this, null);
+      this.media = Object.assign([], { mediaText: '' });
+    }
+    get rules() { return this.cssRules; }
+    insertRule() { readOnly('insertRule')(); }
+    deleteRule() { readOnly('deleteRule')(); }
+    replace() { return Promise.reject(new DOMException('replace is not supported by vawe-engine: its style sheets are read only', 'NotSupportedError')); }
+    replaceSync() { readOnly('replaceSync')(); }
+  }
+  class StyleSheetList extends Array { item(i) { return this[i] ?? null; } }
+  const styleSheets = () => StyleSheetList.from(JSON.parse(ops.op_ve_style_sheets()).map((raw) => new CSSStyleSheet(raw)));
 
   // ---- element ----
   class DOMTokenList {
@@ -518,14 +563,14 @@
     }
   }
   class HTMLAudioElement extends HTMLMediaElement {}
-  class HTMLStyleElement extends HTMLElement { get sheet() { return null; } }
+  class HTMLStyleElement extends HTMLElement { get sheet() { return styleSheets().find((s) => s.ownerNode === this) ?? null; } }
   class HTMLScriptElement extends HTMLElement {
     get src() { return this.getAttribute('src') ?? ''; }
     set src(v) { this.setAttribute('src', v); }
     get text() { return this.textContent; }
     set text(v) { this.textContent = v; }
   }
-  class HTMLLinkElement extends HTMLElement {}
+  class HTMLLinkElement extends HTMLElement { get sheet() { return styleSheets().find((s) => s.ownerNode === this) ?? null; } }
   class HTMLMetaElement extends HTMLElement {}
   class HTMLAnchorElement extends HTMLElement {}
   class HTMLInputElement extends HTMLElement {
@@ -567,7 +612,7 @@
     get activeElement() { return this.body; }
     get images() { return HTMLCollection.from(queryAll(this._id, 'img')); }
     get scripts() { return HTMLCollection.from(queryAll(this._id, 'script')); }
-    get styleSheets() { return []; }
+    get styleSheets() { return styleSheets(); }
     get adoptedStyleSheets() { return []; }
     get characterSet() { return 'UTF-8'; }
     get contentType() { return 'text/html'; }
@@ -651,6 +696,7 @@
     HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLIFrameElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
     HTMLStyleElement, HTMLScriptElement, HTMLLinkElement, HTMLMetaElement, HTMLAnchorElement, HTMLInputElement, HTMLDivElement: HTMLElement, HTMLSpanElement: HTMLElement,
     Document, HTMLDocument, Range, DOMRect, DOMRectReadOnly, CSSStyleDeclaration, DOMTokenList,
+    CSSRule, CSSRuleList, CSSStyleRule, CSSFontFaceRule, CSSKeyframeRule, CSSKeyframesRule, CSSGroupingRule, CSSMediaRule, CSSSupportsRule, CSSStyleSheet, StyleSheet: CSSStyleSheet, StyleSheetList,
     MutationObserver: Observer, ResizeObserver: Observer, IntersectionObserver: Observer, PerformanceObserver: Observer,
   };
   for (const [k, v] of Object.entries(classes)) hide(k, v);
@@ -703,6 +749,13 @@
   hide('Image', function Image(w, h) { const i = document.createElement('img'); if (w !== undefined) i.width = w; if (h !== undefined) i.height = h; return i; });
   hide('Audio', function Audio(src) { const a = document.createElement('audio'); if (src) a.src = src; return a; });
   hide('Option', function Option(text) { const o = document.createElement('option'); o.textContent = text ?? ''; return o; });
-  hide('getComputedStyle', (el) => computedStyle(idOf(el)));
+  // The engine draws no ::before or ::after boxes, so their style answers as Chrome's does for a pseudo-element with no content.
+  const NO_PSEUDO = new CSSStyleDeclaration((n) => (n === 'content' ? 'none' : ''), null, () => ['content']);
+  hide('getComputedStyle', (el, pseudo) => {
+    const id = idOf(el);
+    if (!pseudo) return computedStyle(id);
+    if (/^::?(before|after|marker|placeholder|selection|first-line|first-letter|backdrop)$/i.test(String(pseudo))) return styleProxy(NO_PSEUDO);
+    return computedStyle(id);
+  });
   void DOC_OK;
 })();
