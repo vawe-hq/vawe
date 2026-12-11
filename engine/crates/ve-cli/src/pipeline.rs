@@ -11,8 +11,9 @@ use crate::exit::{CliError, ExitCode};
 use crate::render::Renderer;
 use crate::tools::timings::{ENCODE, StageTotals};
 
-/// Fixed slice length of `SLICE_FRAMES` in render-page.mjs: slice borders never depend on the worker count.
-pub const SLICE_FRAMES: u64 = 60;
+/// Slice borders never depend on the worker count. A worker may not run more than `max_ahead` frames past the writer, so
+/// slices are short enough that every worker's slice fits that window (64 frames at 1080p).
+pub const SLICE_FRAMES: u64 = 15;
 pub const MAX_WORKERS: usize = 4;
 const WORKER_BYTES: u64 = 600 << 20;
 const BUFFER_BYTES: u64 = 512 << 20;
@@ -153,7 +154,7 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
     let slices = slices(plan.frames);
     let frame_bytes = plan.size.0 as u64 * plan.size.1 as u64 * 4;
     let workers = plan.workers.clamp(1, MAX_WORKERS);
-    let max_ahead = (BUFFER_BYTES / frame_bytes.max(1)).clamp(SLICE_FRAMES, workers as u64 * SLICE_FRAMES);
+    let max_ahead = (BUFFER_BYTES / frame_bytes.max(1)).max(SLICE_FRAMES);
     let shared = Shared { next_slice: AtomicU64::new(0), written: AtomicU64::new(0), abort: AtomicBool::new(false), max_ahead, gate: Mutex::new(()), moved: Condvar::new(), stages: Mutex::new(StageTotals::default()) };
     let (tx, rx) = mpsc::channel();
     let mut failure: Option<CliError> = None;
@@ -230,9 +231,9 @@ mod tests {
     #[test]
     fn slices_are_fixed_and_cover_every_frame() {
         assert_eq!(slices(0), Vec::<Range<u64>>::new());
-        assert_eq!(slices(60), vec![0..60]);
-        assert_eq!(slices(61), vec![0..60, 60..61]);
-        assert_eq!(slices(150), vec![0..60, 60..120, 120..150]);
+        assert_eq!(slices(15), vec![0..15]);
+        assert_eq!(slices(16), vec![0..15, 15..16]);
+        assert_eq!(slices(40), vec![0..15, 15..30, 30..40]);
     }
 
     #[test]
@@ -241,7 +242,7 @@ mod tests {
         assert_eq!(worker_count(16, 64 * gb, 6000), 4);
         assert_eq!(worker_count(4, 64 * gb, 6000), 2);
         assert_eq!(worker_count(16, gb, 6000), 1);
-        assert_eq!(worker_count(16, 64 * gb, 61), 2);
+        assert_eq!(worker_count(16, 64 * gb, 16), 2);
         assert_eq!(worker_count(1, 0, 0), 1);
     }
 
