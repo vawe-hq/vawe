@@ -217,12 +217,14 @@ impl Shared {
 pub struct EngineHost {
     shared: SharedRef,
     base_dir: PathBuf,
+    /// The folder fonts may load from (`--root`, else `$VAWE_ROOT`, else the page folder).
+    root: PathBuf,
     viewport: (f64, f64),
 }
 
 impl EngineHost {
-    pub fn new(base_dir: PathBuf, viewport: (u32, u32), shared: SharedRef) -> EngineHost {
-        EngineHost { shared, base_dir, viewport: (viewport.0 as f64, viewport.1 as f64) }
+    pub fn new(base_dir: PathBuf, root: PathBuf, viewport: (u32, u32), shared: SharedRef) -> EngineHost {
+        EngineHost { shared, base_dir, root, viewport: (viewport.0 as f64, viewport.1 as f64) }
     }
 
     fn style_of(&self, doc: &Document, node: NodeId) -> Option<ve_style::typed::ComputedStyle> {
@@ -253,7 +255,7 @@ impl PageHost for EngineHost {
     }
 
     fn font_faces(&mut self, _doc: &Document) -> Vec<FontFaceDecl> {
-        font_decls(self.shared.borrow().style.font_faces(), &self.base_dir)
+        font_decls(self.shared.borrow().style.font_faces(), &self.base_dir, &self.root)
     }
 
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect {

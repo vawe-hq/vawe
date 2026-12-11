@@ -85,8 +85,8 @@ pub fn keyframe_inputs(rules: &[KeyframesRule]) -> Vec<(String, Vec<KeyframeInpu
         .collect()
 }
 
-/// The `@font-face` rules with the file of the first source, resolved against the page folder.
-pub fn font_decls(faces: &[FontFaceRule], base_dir: &Path) -> Vec<FontFaceDecl> {
+/// The `@font-face` rules with the file of the first source, resolved against the page folder; a file outside both `root` and the page folder is left out.
+pub fn font_decls(faces: &[FontFaceRule], base_dir: &Path, root: &Path) -> Vec<FontFaceDecl> {
     faces
         .iter()
         .map(|f| FontFaceDecl {
@@ -95,7 +95,7 @@ pub fn font_decls(faces: &[FontFaceRule], base_dir: &Path) -> Vec<FontFaceDecl> 
             style: if f.italic { "italic" } else { "normal" }.to_string(),
             path: f.sources.first().map(|s| base_dir.join(&s.url).display().to_string()).unwrap_or_else(String::new),
         })
-        .filter(|f| ve_dom::contain::resolve_contained(base_dir, base_dir, &f.path).is_ok() || !Path::new(&f.path).exists())
+        .filter(|f| [root, base_dir].iter().any(|r| ve_dom::contain::resolve_contained(r, base_dir, &f.path).is_ok()) || !Path::new(&f.path).exists())
         .collect()
 }
 
@@ -177,7 +177,7 @@ impl PageHost for BasicHost {
 
     fn font_faces(&mut self, doc: &Document) -> Vec<FontFaceDecl> {
         self.styles(doc);
-        font_decls(self.engine.font_faces(), &self.base_dir)
+        font_decls(self.engine.font_faces(), &self.base_dir, &self.base_dir)
     }
 
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect {

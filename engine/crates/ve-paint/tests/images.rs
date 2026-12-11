@@ -14,7 +14,7 @@ fn list(html: &str) -> DisplayList {
     let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     engine.set_viewport(400.0, 300.0);
     let styles = engine.resolve(&doc);
-    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."), Path::new("."));
     let images = ImageCache::without_files();
     let mut layout = TaffyLayout::new();
     layout.set_images(images.clone());
