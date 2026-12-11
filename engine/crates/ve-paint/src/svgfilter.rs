@@ -318,6 +318,14 @@ pub fn picture(markup: &str) -> Result<Option<String>, String> {
     Ok(Some(plain))
 }
 
+/// Whether an svg picture masks an element: vello_svg draws no masks.
+pub fn masks_something(markup: &str) -> bool {
+    fn any(g: &usvg::Group) -> bool {
+        g.mask().is_some() || g.children().iter().any(|n| matches!(n, usvg::Node::Group(inner) if any(inner)))
+    }
+    markup.contains("mask") && usvg::Tree::from_str(markup, &usvg::Options::default()).is_ok_and(|t| any(t.root()))
+}
+
 fn count_filtered(g: &usvg::Group) -> usize {
     usize::from(!g.filters().is_empty())
         + g.children().iter().map(|n| if let usvg::Node::Group(inner) = n { count_filtered(inner) } else { 0 }).sum::<usize>()

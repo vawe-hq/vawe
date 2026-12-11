@@ -1,6 +1,7 @@
 //! LayoutTree + StyleMap to DisplayList: paint order (stacking contexts, z-index), decorations and effect layers.
 
 mod mask;
+mod svgmask;
 
 use crate::convert::{self, record};
 use crate::decoration::{self, Decoration, Layer};
@@ -334,7 +335,10 @@ impl<'a> Builder<'a> {
     }
 
     fn forms_context(&self, s: &ComputedStyle, layer: &Option<LayerParams>) -> bool {
-        layer.is_some() || s.transform_style() == TransformStyle::Preserve3d || (s.position() != Position::Static && s.z_index().is_some())
+        layer.is_some()
+            || s.transform_style() == TransformStyle::Preserve3d
+            || (s.position() != Position::Static && s.z_index().is_some())
+            || s.mask_image().iter().any(|i| !matches!(i, css::Image::None))
     }
 
     fn subtree_blends(&self, id: BoxId) -> bool {
@@ -668,6 +672,9 @@ impl<'a> Builder<'a> {
 
     /// An svg picture at `rect`. A filtered element in it is drawn under a filter layer, as `svg_items` does for an inline svg.
     fn push_svg_picture(&mut self, node: NodeId, rect: Rect, markup: &Arc<str>) {
+        if svgfilter::masks_something(markup) {
+            return record("mask", "", "an svg picture with a masked element is not supported: put the svg inline");
+        }
         let plain = match svgfilter::picture(markup) {
             Ok(None) => {
                 self.items.push(DisplayItem::Svg { node, rect, markup: markup.clone() });
@@ -788,7 +795,16 @@ impl<'a> Builder<'a> {
         let node = self.layout.get(id).node;
         let kids: Vec<NodeId> = doc.children(node).to_vec();
         let filtered: Vec<bool> = kids.iter().map(|c| has_filter_attr(doc, *c)).collect();
-        if !filtered.contains(&true) {
+        let masks: Vec<Option<String>> = kids.iter().map(|c| mask_of(doc, self.styles, *c)).collect();
+        for d in doc.descendants(node).into_iter().skip(1) {
+            if !kids.contains(&d) && mask_of(doc, self.styles, d).is_some() {
+                record("mask", "", "an svg mask below a direct child of the svg is not supported");
+            }
+        }
+        if doc.get_attribute(node, "mask").is_some_and(|m| m.contains("url(")) {
+            record("mask", "", "a mask attribute on the svg element is not supported: use the css mask-image property");
+        }
+        if !filtered.contains(&true) && masks.iter().all(Option::is_none) {
             let mut out = String::new();
             write_svg(doc, self.styles, node, true, rect, &["filter"], &mut out);
             return vec![DisplayItem::Svg { node, rect, markup: out.into() }];
@@ -820,8 +836,16 @@ impl<'a> Builder<'a> {
                 run.clear();
             }
         };
-        for (k, f) in kids.iter().zip(&filtered) {
-            if *f {
+        for ((k, f), m) in kids.iter().zip(&filtered).zip(&masks) {
+            if let Some(mask_id) = m {
+                flush(&mut run, &mut items);
+                if *f {
+                    record("mask", "", "an svg element with both a filter and a mask is not supported");
+                    continue;
+                }
+                let plain = chunk(&[*k], &["mask", "mask-image", "opacity"]);
+                items.extend(self.svg_child_mask(id, rect, mask_id, &chunk(&[*k], &[]), plain));
+            } else if *f {
                 flush(&mut run, &mut items);
                 let (filter, opacity) = match svgfilter::resolve(&chunk(&[*k], &[]), (rect.x, rect.y)) {
                     Ok(r) => r,
@@ -850,7 +874,7 @@ impl<'a> Builder<'a> {
                     items.push(DisplayItem::PopLayer);
                     items.push(DisplayItem::PopLayer);
                 } else {
-                    record("filter", &doc.get_attribute(*k, "filter").unwrap_or_default(), "a filtered svg element whose transform flattens it is not drawn");
+                    record("filter", doc.get_attribute(*k, "filter").unwrap_or(""), "a filtered svg element whose transform flattens it is not drawn");
                 }
                 items.push(DisplayItem::PopLayer);
             } else if !is_definition(doc, *k) && matches!(doc.node(*k).kind, NodeKind::Element(_)) {
@@ -929,6 +953,38 @@ fn filter_bounds(filters: &[Filter], base: Rect) -> Rect {
         }
     }
     Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 }
+}
+
+/// The `<mask>` id an svg element names in its `mask` attribute or its inline style. A mask set by a style rule is recorded as
+/// unsupported, as usvg would not see it.
+fn mask_of(doc: &Document, styles: &StyleMap, node: NodeId) -> Option<String> {
+    if !matches!(doc.node(node).kind, NodeKind::Element(_)) {
+        return None;
+    }
+    if let Some(v) = doc.get_attribute(node, "mask")
+        && v.contains("url(")
+    {
+        return svgmask::url_id(v).map(str::to_string).or_else(|| {
+            record("mask", v, "a mask attribute that is not url(#id) is not supported");
+            None
+        });
+    }
+    let computed = styles.get(node).is_some_and(|s| s.mask_image().iter().any(|i| !matches!(i, css::Image::None)));
+    if !computed {
+        return None;
+    }
+    let inline = doc.get_attribute(node, "style").is_some_and(|v| v.contains("mask"));
+    let named = styles.get(node).and_then(|s| match s.mask_image().as_slice() {
+        [css::Image::Url(u)] => u.url.strip_prefix('#').map(str::to_string),
+        _ => None,
+    });
+    match named {
+        Some(id) if inline => Some(id),
+        _ => {
+            record("mask", "", "a css mask on an svg element is not supported: use the mask attribute with url(#id)");
+            None
+        }
+    }
 }
 
 fn has_filter_attr(doc: &Document, node: NodeId) -> bool {
@@ -1338,6 +1394,41 @@ mod tests {
         let blurred = layers_with_doc(&format!("{OFFSET}<div id=p><svg id=a filter='url(#f)' style='filter:blur(2px)'></svg></div>"));
         assert!(blurred.iter().any(|l| matches!(l.filters.as_slice(), [Filter::Blur(_)])), "the css property wins: {blurred:?}");
         assert!(ve_dom::diag::take_problems().is_empty());
+    }
+
+    fn items_with_doc(html: &str) -> Vec<DisplayItem> {
+        let (doc, styles) = resolved(html);
+        let (p, a) = (doc.get_element_by_id("p").unwrap(), doc.get_element_by_id("a").unwrap());
+        let mut tree = LayoutTree::default();
+        let pb = add(&mut tree, p, Rect { x: 0.0, y: 0.0, w: 400.0, h: 200.0 }, None);
+        add(&mut tree, a, Rect { x: 100.0, y: 50.0, w: 200.0, h: 100.0 }, Some(pb));
+        build_display_list_with_doc(&doc, &tree, &styles, 400, 200).items
+    }
+
+    #[test]
+    fn an_svg_mask_draws_its_region_through_a_luminance_filter_unless_it_works_on_alpha() {
+        let mask = |attrs: &str| format!("<svg width=0 height=0><mask id=m {attrs}><circle cx=50 cy=50 r=40 fill=white /></mask></svg>");
+        let items = items_with_doc(&format!("{}<div id=p><div id=a style='background:red;mask-image:url(#m)'></div></div>", mask("")));
+        let svg = items.iter().find_map(|i| if let DisplayItem::Svg { rect, markup, .. } = i { Some((*rect, markup.clone())) } else { None }).expect("the mask is drawn");
+        let r = svg.0;
+        assert!([r.x - 80.0, r.y - 40.0, r.w - 240.0, r.h - 120.0].iter().all(|d| d.abs() < 1e-3), "the default region is the box grown by 10% on each side: {r:?}");
+        assert!(svg.1.contains("<circle") && svg.1.contains("vawe-mask-region"), "{}", svg.1);
+        let luminance = |items: &[DisplayItem]| items.iter().any(|i| matches!(i, DisplayItem::PushLayer(l) if matches!(l.filters.as_slice(), [Filter::Svg(_)])));
+        assert!(luminance(&items));
+        let alpha = items_with_doc(&format!("{}<div id=p><div id=a style='background:red;mask-image:url(#m)'></div></div>", mask("mask-type=alpha")));
+        assert!(!luminance(&alpha));
+        let forced = items_with_doc(&format!("{}<div id=p><div id=a style='background:red;mask-image:url(#m);mask-mode:luminance'></div></div>", mask("mask-type=alpha")));
+        assert!(luminance(&forced), "mask-mode overrides mask-type");
+        assert!(ve_dom::diag::take_problems().is_empty());
+    }
+
+    #[test]
+    fn a_mask_inside_a_mask_and_a_missing_mask_are_refused() {
+        let nested = "<svg width=0 height=0><mask id=n><rect width=9 height=9 fill=white /></mask><mask id=m mask='url(#n)'><rect width=9 height=9 fill=white /></mask></svg>";
+        items_with_doc(&format!("{nested}<div id=p><div id=a style='background:red;mask-image:url(#m)'></div></div>"));
+        assert!(!ve_dom::diag::take_problems().is_empty());
+        items_with_doc("<div id=p><div id=a style='background:red;mask-image:url(#none)'></div></div>");
+        assert!(!ve_dom::diag::take_problems().is_empty());
     }
 
     #[test]

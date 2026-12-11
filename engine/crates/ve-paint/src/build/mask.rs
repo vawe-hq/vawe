@@ -132,9 +132,8 @@ impl Builder<'_> {
         };
         let loaded = match &url {
             Some(u) => {
-                if u.starts_with('#') {
-                    record("mask-image", u, "a reference to an svg <mask> is not supported");
-                    return vec![];
+                if let Some(mask_id) = u.strip_prefix('#') {
+                    return self.html_svg_mask(id, mask_id, mode);
                 }
                 match self.files.load(u) {
                     Some(img) => Some(img),
@@ -186,6 +185,10 @@ impl Builder<'_> {
                     return vec![];
                 }
                 let markup = ve_image::svg_at_size(svg, tile.0, tile.1);
+                if crate::svgfilter::masks_something(&markup) {
+                    record("mask-image", "", "an svg mask image with a masked element is not supported");
+                    return vec![];
+                }
                 let node = self.layout.get(id).node;
                 for t in &tiles {
                     items.push(DisplayItem::Svg { node, rect: *t, markup: markup.clone() });
