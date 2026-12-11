@@ -827,6 +827,9 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
     builder.push_default(StyleProperty::FontFamily(b.family.as_str().into()));
     builder.push_default(StyleProperty::FontSize(b.size));
     builder.push_default(StyleProperty::FontWeight(FontWeight::new(b.weight)));
+    builder.push_default(StyleProperty::FontWidth(FontWidth::from_percentage(b.font_stretch)));
+    builder.push_default(StyleProperty::FontStyle(if b.italic { FontStyle::Italic } else { FontStyle::Normal }));
+    builder.push_default(StyleProperty::FontVariations(parley::FontVariations::Source(b.variations.clone().into())));
     builder.push_default(StyleProperty::LineHeight(b.line_height()));
     builder.push_default(StyleProperty::WhiteSpaceCollapse(WhiteSpaceCollapse::Preserve));
     builder.push_default(StyleProperty::TextWrapMode(if ifc.nowrap { TextWrapMode::NoWrap } else { TextWrapMode::Wrap }));
