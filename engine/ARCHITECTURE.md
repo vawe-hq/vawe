@@ -38,7 +38,7 @@ Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-layo
 | ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`, `warp::resample`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
 | ve-image | image decode and per-worker cache | `ImageCache::{new, without_files, load, fit, svg_options, decode_blob}`, `Image::{Raster, Svg}`, `RasterImage`, `svg_at_size`; feature `svg-sink`: `sink::append_tree` (raster `<image>` callback and pattern fills over `vello_svg::RenderSink`) |
 | ve-canvas | canvas 2d on tiny-skia: pixels, state, paths, gradients, text outlines, filters | `Canvas::{new, reset, exec (one json command), get_image_data, put_image_data, pixmap, version}`, `Env` (`image`, `TextShaper::shape`), `FontSpec`, `ShapedText`, `parse_font`, `decode_image` |
-| ve-js | deno_core isolate and ops (feature `webgpu` adds `navigator.gpu` and `getContext('webgpu')`, feature `webgl` adds `getContext('webgl'\|'webgl2')` over ANGLE; both put frames in `PageState::canvas_frames`; page import maps) | `JsPage::{new, run_script, seek, with_state}`, `PageHost` (selectors, computed values, keyframes, fonts, boxes; `BasicHost` answers from the typed cascade), `PageState { document, timeline, video_times }`, `video::{probe, VideoInfo}` (ffprobe), `js/bootstrap.js` |
+| ve-js | deno_core isolate and ops (feature `webgpu` adds `navigator.gpu` and `getContext('webgpu')`, feature `webgl` adds `getContext('webgl'\|'webgl2')` over ANGLE; both put frames in `PageState::canvas_frames`; page import maps) | `JsPage::{new, run_script, seek, with_state}`, `PageHost` (selectors, computed values, keyframes, fonts, boxes; `BasicHost` answers from the typed cascade), `PageState { document, timeline, video_times }`, `video::{probe, VideoInfo}` (ffprobe), `module_path` (the file an import loads, as the module loader resolves it; `check` follows imports with it), `js/bootstrap.js` |
 | ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
 | ve-cli | binary `vawe-engine` | `render` (`--motion <json>`: `tools::motion::{MotionAnalyzer, MotionSink}` measure the final frames in the ordered sink), `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
 
@@ -92,7 +92,7 @@ Checked on crates.io and docs.rs on 2026-12-09. Pins are exact in the root `Carg
 | taffy | 0.16.1 | block, flex, grid |
 | parley, fontique | 0.14.0 | text layout and font fallback; both need peniko 0.6 |
 | parley_engine | 0.14.0, vendored in `vendor/parley_engine` | one change, `blink_mac_ascent` in `src/shape/shaped_text.rs`: a font named Times, Helvetica or Courier gets Blink's macOS ascent (rounded ascent plus 15% of rounded ascent + descent, `FontMetrics::AscentDescentWithHacks`). The bundled sans and serif faces carry those names (`ve-layout/src/fonts.rs`). Drop the vendor copy when parley takes a metrics hook |
-| fontique | 0.14.0, vendored in `vendor/fontique` | one change, `FontInfoOverride::weight_range` in `src/font.rs`: a page `@font-face` face keeps its `font-weight` range, and `synthesis` follows Blink with it: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked. Drop the vendor copy when fontique takes `@font-face` ranges |
+| fontique | 0.14.0, vendored in `vendor/fontique` | one change, `FontInfoOverride::weight_range` in `src/font.rs`: a page `@font-face` face keeps its `font-weight` range, and `synthesis` follows Blink with it: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked; and `FontInfoOverride::width_range`: font matching takes the asked width clamped to a face's `font-stretch` range, and so does the `wdth` axis. Drop the vendor copy when fontique takes `@font-face` ranges |
 | skrifa | 0.50.0 | the exact version vello 0.12.1 asks for |
 | vello | 0.12.1 | requires wgpu ^30, peniko ^0.6.1, skrifa ^0.50 |
 | wgpu | 30.0.2 | NOT 31: vello 0.12.1 asks for ^30.0.0 |
@@ -122,6 +122,7 @@ Docs used:
 
 - `ve-image` decodes PNG, JPEG, WebP, GIF (first frame) and SVG from the page folder or a `data:` URL. A file outside the page folder, an absolute path and a remote URL do not load. AVIF is not supported (it needs a C decoder).
 - Layout reads the intrinsic size (`TaffyLayout::set_images`); an `<img>` with a missing file is 0 by 0. Paint emits `DisplayItem::Image` (a raster, tiled by the compositor with extend modes) or an `Svg` item for svg files. `DisplayItem::Resources` carries the cache so inline svg `<image href>` loads from the page folder.
+- A `url()` in a linked stylesheet is relative to the stylesheet: `collect_style_sources` rewrites each relative url of the sheet to the page folder when it reads the sheet.
 - Rasters more than 3x larger than their box are scaled down once and cached (`ImageCache::fit`).
 - vello_svg draws no svg filters. An svg picture (`<img>` or a background) whose one filtered element carries a `filter` attribute is drawn without the attribute under a filter layer, as inline svg is; more filtered elements, a filter set by a style or a filtered element with opacity are refused.
 
@@ -155,6 +156,8 @@ Measured against Chrome on macOS, the reference for the Chrome frames.
 - Raster: both compositors fill glyph paths from `outline::GlyphCache`. Core Text font smoothing widens each glyph by `smoothing_dilation(ppem)` device pixels on each side and raises its top edges by twice that, bottoms staying put; the paths carry the same offset (FreeType's emboldening).
 - Synthesis: a face with no italic is skewed by tan 14 degrees; a face 200 or more lighter than asked for is emboldened by Skia's fake-bold width.
 - Page faces follow Blink's `@font-face` weight range: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked.
+- Width: a page face's `font-stretch` descriptor (one value or a range) takes part in font matching, and the `wdth` axis takes the asked `font-stretch` clamped to it, as Blink does. A face without the descriptor matches by its own width and its `wdth` axis takes the asked value. A font with no `wdth` axis and no wider face draws at its own width, as in Chrome.
+- `font-variation-settings` sets its axes after `font-weight`, `font-stretch` and the optical size (CSS Fonts 4), so its values win; an axis the font lacks changes nothing. Two lists that name the same axes in the same order blend axis by axis in an animation; other pairs are discrete.
 - Optical size: the `opsz` axis of a variable font is the font size in px, as Blink does for `font-optical-sizing: auto` (the only value ve-style takes).
 - `system-ui`, `-apple-system` and `BlinkMacSystemFont` are the installed system UI font (San Francisco on macOS, as in Chrome): no free font has its metrics. The page gets a warning, as for any system font; on a machine with none, the next family of the list is used.
 
@@ -178,6 +181,7 @@ A render never writes a wrong film and exits 0. A stage that meets input it cann
 
 - `navigator.gpu` is Deno's WebGPU (`ve-js/src/webgpu.rs`, `js/webgpu.js`; deno_webgpu 0.228.0 pins wgpu-core 29, vello uses wgpu 30, so two copies live in the process and share no textures). `canvas.getContext('webgpu')` renders into an offscreen texture; at the end of each seek the frame is copied to `PageState::canvas_frames` and drawn as `DisplayItem::Image`.
 - Bare imports resolve through the page's `<script type="importmap">` (`examples/three-webgpu`).
+- A GPU error that the page does not catch with `pushErrorScope` (an invalid shader or pipeline, a bad buffer write) and a lost device are page errors, so the render exits 3; Chrome only logs them and draws nothing for the failed call. The event loop runs once after each seek, so an error of the last seek is reported too.
 - three.js falls back to WebGL2 when it finds no adapter: check `renderer.backend.isWebGPUBackend` (class names are minified).
 
 ## WebGL pages (shaders, three.js `WebGLRenderer`)
@@ -185,7 +189,7 @@ A render never writes a wrong film and exits 0. A stage that meets input it cann
 Why ANGLE: `docs/webgl-approach.md`.
 
 - `getContext('webgl'|'experimental-webgl'|'webgl2')` gives each canvas an ANGLE context (OpenGL ES 2 or 3 on Metal) created in WebGL compatibility mode with robust resource init, as Chrome's passthrough decoder does. ANGLE validates and translates the page's GLSL, so shaders compile as in Chrome.
-- ANGLE is `dlopen`ed at the first WebGL context from `VE_ANGLE_DIR`, the binary's folder, then `~/.cache/vawe-engine/angle` (libEGL and libGLESv2 that `scripts/build-angle.sh` builds from the ANGLE revision of the pinned Chrome). With none, `getContext` reports a page error (exit 3).
+- ANGLE is `dlopen`ed at the first WebGL context from `VE_ANGLE_DIR`, the binary's folder, then `~/.cache/vawe-engine/angle` (libEGL and libGLESv2 that `scripts/build-angle.sh` builds from the ANGLE revision of the pinned Chrome, named in their `REVISION` file); `VE_ANGLE_DIR`, when set, is the only folder searched. With none, or another revision, `getContext` reports a page error that names `scripts/build-angle.sh` (exit 3).
 - `js/webgl.js` owns the WebGL objects, overloads, `pixelStorei` WebGL state, size checks of client buffers and the extension objects (constants and methods as Chrome 156 lists them). `src/webgl.rs` holds the GL entry points and the drawing buffer.
 - Drawing buffer: an FBO stands for the default framebuffer, as Blink's `DrawingBuffer`: RGBA8 or RGB8 (`alpha: false`), depth and stencil, 4 MSAA samples with `antialias` resolved by a blit. At the end of every seek a canvas drawn since the last one is read back, flipped and premultiplied into `canvas_frames`; without `preserveDrawingBuffer` it is then cleared.
 - A 2d `drawImage` of a WebGL canvas reads its drawing buffer at the call, as Chrome does.

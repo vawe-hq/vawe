@@ -41,7 +41,7 @@ struct State {
 enum Op {
     Blur { sigma: f32 },
     DropShadow { dx: i32, dy: i32, sigma: f32, color: [f32; 4] },
-    Svg { filter: Arc<usvg::filter::Filter>, to_canvas: [f64; 6] },
+    Svg { filter: ve_paint::svgfilter::SvgFilter, to_canvas: [f64; 6] },
 }
 
 pub struct CpuCompositor {
@@ -166,6 +166,10 @@ fn blend(b: BlendMode) -> PBlend {
         BlendMode::SoftLight => Mix::SoftLight,
         BlendMode::Difference => Mix::Difference,
         BlendMode::Exclusion => Mix::Exclusion,
+        BlendMode::Hue => Mix::Hue,
+        BlendMode::Saturation => Mix::Saturation,
+        BlendMode::Color => Mix::Color,
+        BlendMode::Luminosity => Mix::Luminosity,
         BlendMode::SourceIn | BlendMode::SourceOut | BlendMode::Xor | BlendMode::DestinationIn => Mix::Normal,
     };
     let compose = match b {
@@ -174,7 +178,7 @@ fn blend(b: BlendMode) -> PBlend {
         BlendMode::SourceOut => Compose::SrcOut,
         BlendMode::Xor => Compose::Xor,
         BlendMode::DestinationIn => Compose::DestIn,
-        BlendMode::Normal | BlendMode::Multiply | BlendMode::Screen | BlendMode::Overlay | BlendMode::Darken | BlendMode::Lighten | BlendMode::ColorDodge | BlendMode::ColorBurn | BlendMode::HardLight | BlendMode::SoftLight | BlendMode::Difference | BlendMode::Exclusion => Compose::SrcOver,
+        BlendMode::Normal | BlendMode::Multiply | BlendMode::Screen | BlendMode::Overlay | BlendMode::Darken | BlendMode::Lighten | BlendMode::ColorDodge | BlendMode::ColorBurn | BlendMode::HardLight | BlendMode::SoftLight | BlendMode::Difference | BlendMode::Exclusion | BlendMode::Hue | BlendMode::Saturation | BlendMode::Color | BlendMode::Luminosity => Compose::SrcOver,
     };
     PBlend::new(mix, compose)
 }
@@ -637,7 +641,7 @@ impl CpuCompositor {
                     let (x0, y0) = (clampf((r.x() as f64 * ta + te).floor(), cw), clampf((r.y() as f64 * td + tf_).floor(), ch));
                     let (x1, y1) = (clampf(((r.x() + r.width()) as f64 * ta + te).ceil(), cw), clampf(((r.y() + r.height()) as f64 * td + tf_).ceil(), ch));
                     svg_region = Some(svg_region.map_or((x0, y0, x1, y1), |a| (a.0.min(x0), a.1.min(y0), a.2.max(x1), a.3.max(y1))));
-                    ops.push(Op::Svg { filter: svg.filter.clone(), to_canvas });
+                    ops.push(Op::Svg { filter: svg.clone(), to_canvas });
                 }
                 Filter::Blur(r) => {
                     let sigma = (*r as f64 * scale) as f32;

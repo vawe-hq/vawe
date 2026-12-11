@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #14161c; }
+.b { position: absolute; width: 360px; height: 240px; border-radius: 60px; background: linear-gradient(135deg, #ff6a3d, #ffc53d 45%, #3dc8ff); }
+.h { position: absolute; left: 90px; top: 60px; width: 180px; height: 120px; border-radius: 50%; background: rgba(0,0,0,0.5); }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="dd" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="6" result="b"/><feDiffuseLighting in="b" surfaceScale="6" diffuseConstant="1.1" lighting-color="#ffeedd"><feDistantLight azimuth="225" elevation="35"/></feDiffuseLighting><feComposite in2="SourceGraphic" operator="arithmetic" k1="1"/></filter>
+<filter id="dp"><feGaussianBlur in="SourceAlpha" stdDeviation="4" result="b"/><feDiffuseLighting in="b" surfaceScale="4" lighting-color="#88ccff"><fePointLight x="80" y="40" z="120"/></feDiffuseLighting></filter>
+<filter id="sp" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur in="SourceAlpha" stdDeviation="4" result="b"/><feSpecularLighting in="b" surfaceScale="5" specularConstant="0.9" specularExponent="20" lighting-color="#ffffff" result="s"><fePointLight x="-200" y="-300" z="400"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/><feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k2="1" k3="1"/></filter>
+<filter id="ss" color-interpolation-filters="sRGB"><feDiffuseLighting in="SourceAlpha" surfaceScale="2" lighting-color="#ffffff"><feSpotLight x="180" y="-60" z="200" pointsAtX="180" pointsAtY="160" pointsAtZ="0" specularExponent="4" limitingConeAngle="30"/></feDiffuseLighting></filter>
+</defs></svg>
+<div class="b" style="left:120px;top:120px;filter:url(#dd)"><div class="h"></div></div>
+<div class="b" style="left:600px;top:120px;filter:url(#dp)"><div class="h"></div></div>
+<div class="b" style="left:1080px;top:120px;filter:url(#sp)"><div class="h"></div></div>
+<div class="b" style="left:120px;top:560px;filter:url(#ss)"><div class="h"></div></div>
+</body></html>

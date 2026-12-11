@@ -7,7 +7,7 @@ use lightningcss::properties::background::BackgroundSize;
 use lightningcss::properties::border::BorderSideWidth;
 use lightningcss::properties::font::{AbsoluteFontWeight, FontSize, FontStretch, FontWeight, LineHeight, VerticalAlign};
 use lightningcss::values::percentage::Percentage;
-use ve_style::typed::font_stretch_percent;
+use ve_style::typed::{font_stretch_percent, font_variations};
 use lightningcss::properties::masking::ClipPath;
 use lightningcss::properties::position::ZIndex;
 use lightningcss::properties::svg::{SVGPaint, StrokeDasharray};
@@ -237,8 +237,21 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
         (P::VerticalAlign(VerticalAlign::Length(x)), P::VerticalAlign(VerticalAlign::Length(y))) => Some(P::VerticalAlign(VerticalAlign::Length(lerp_lp(x, y, t)?))),
         (P::FontStretch(x), P::FontStretch(y)) => Some(P::FontStretch(FontStretch::Percentage(Percentage(lerp(font_stretch_percent(x) / 100.0, font_stretch_percent(y) / 100.0, t))))),
         (P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(x)), P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(y))) => Some(P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(lerp_lp(x, y, t)?))),
+        (P::Custom(x), P::Custom(y)) if x.name.as_ref() == "font-variation-settings" && y.name.as_ref() == "font-variation-settings" => variations(a, b, t),
         _ => None,
     }
+}
+
+/// Blink blends `font-variation-settings` axis by axis when both lists name the same axes in the same order.
+fn variations(a: &P<'static>, b: &P<'static>, t: f64) -> Option<P<'static>> {
+    let list = |p: &P<'static>| p.value_to_css_string(PrinterOptions::default()).ok().and_then(|text| font_variations(&text).ok());
+    let (x, y) = (list(a)?, list(b)?);
+    if x.len() != y.len() || x.iter().zip(&y).any(|(p, q)| p.tag != q.tag) {
+        return None;
+    }
+    let text = x.iter().zip(&y).map(|(p, q)| format!("\"{}\" {}", String::from_utf8_lossy(&p.tag), lerp(p.value, q.value, t))).collect::<Vec<_>>().join(", ");
+    let text = if text.is_empty() { "normal".to_string() } else { text };
+    ve_style::typed::parse_declaration("font-variation-settings", &text).ok()?.pop()
 }
 
 /// `mask-position` and `mask-size` are lists: they blend layer by layer once both are repeated to their common length.
@@ -455,6 +468,13 @@ mod tests {
         for want in ["--progress", "backdrop-filter", "wide", "inherit"] {
             assert!(problems.contains(want), "{want} missing in {problems}");
         }
+    }
+
+    #[test]
+    fn font_variation_settings_blend_axis_by_axis_when_the_axes_match() {
+        assert_eq!(at("font-variation-settings", "\"wght\" 100, \"wdth\" 50", "\"wght\" 900, \"wdth\" 150", 0.25), "\"wght\" 300, \"wdth\" 75");
+        assert_eq!(at("font-variation-settings", "\"wght\" 100", "\"wdth\" 150", 0.4), "\"wght\" 100");
+        assert_eq!(at("font-variation-settings", "\"wght\" 100", "\"wdth\" 150", 0.6), "\"wdth\" 150");
     }
 
     #[test]

@@ -196,6 +196,8 @@ pub struct FontFace {
     pub weight_min: u16,
     pub weight_max: u16,
     pub italic: bool,
+    /// The `@font-face` `font-stretch` range in percent; `None` for `auto`.
+    pub stretch: Option<(f32, f32)>,
     pub data: std::sync::Arc<Vec<u8>>,
 }
 

@@ -3,6 +3,7 @@
 
 pub mod blur;
 pub mod fx;
+pub mod lighting;
 pub mod turbulence;
 pub mod warp;
 #[cfg(feature = "gpu")]

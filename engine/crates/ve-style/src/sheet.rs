@@ -51,6 +51,8 @@ pub struct FontFaceRule {
     pub weight_min: u16,
     pub weight_max: u16,
     pub italic: bool,
+    /// The `font-stretch` range in percent; `None` for `auto`.
+    pub stretch: Option<(f32, f32)>,
 }
 
 /// The declarations of one `@keyframes` block at one offset (0 to 1).
@@ -161,7 +163,7 @@ fn unquote(s: &str) -> &str {
 
 fn parse_font_face(text: &str) -> Option<FontFaceRule> {
     let body = &text[text.find('{')? + 1..text.rfind('}')?];
-    let mut face = FontFaceRule { family: String::new(), sources: vec![], weight_min: 400, weight_max: 400, italic: false };
+    let mut face = FontFaceRule { family: String::new(), sources: vec![], weight_min: 400, weight_max: 400, italic: false, stretch: None };
     for d in parse_declarations(body) {
         match d.name.as_str() {
             "font-family" => face.family = unquote(&d.value).to_string(),
@@ -189,11 +191,22 @@ fn parse_font_face(text: &str) -> Option<FontFaceRule> {
                     face.weight_max = nums.get(1).copied().unwrap_or(lo).max(lo);
                 }
             }
+            "font-stretch" => {
+                let widths: Vec<f32> = split_ws(&d.value).iter().filter_map(|t| stretch_word(t)).collect();
+                if let Some(&lo) = widths.first() {
+                    face.stretch = Some((lo, widths.get(1).copied().unwrap_or(lo).max(lo)));
+                }
+            }
             "font-style" => face.italic = d.value.starts_with("italic") || d.value.starts_with("oblique"),
             _ => {}
         }
     }
     (!face.family.is_empty() && !face.sources.is_empty()).then_some(face)
+}
+
+fn stretch_word(t: &str) -> Option<f32> {
+    use lightningcss::traits::Parse;
+    lightningcss::properties::font::FontStretch::parse_string(t).ok().map(|v| crate::typed::font_stretch_percent(&v))
 }
 
 pub(crate) fn weight_word(t: &str) -> Option<u16> {
@@ -221,5 +234,15 @@ mod tests {
         let f = &s.font_faces[0];
         assert_eq!((f.family.as_str(), f.weight_min, f.weight_max), ("Hanken Grotesk", 100, 900));
         assert_eq!(f.sources[0].url, "assets/H.woff2");
+        assert_eq!(f.stretch, None);
+    }
+
+    #[test]
+    fn font_face_stretch_descriptor() {
+        let stretch = |v: &str| parse_sheet(&format!("@font-face {{ font-family: A; src: url(a.woff2); font-stretch: {v} }}")).font_faces[0].stretch;
+        assert_eq!(stretch("auto"), None);
+        assert_eq!(stretch("75% 125%"), Some((75.0, 125.0)));
+        assert_eq!(stretch("condensed"), Some((75.0, 75.0)));
+        assert_eq!(stretch("semi-condensed expanded"), Some((87.5, 125.0)));
     }
 }

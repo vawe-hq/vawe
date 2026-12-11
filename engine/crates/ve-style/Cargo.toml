@@ -12,3 +12,5 @@ cssparser.workspace = true
 thiserror.workspace = true
 precomputed-hash = "=0.1.1"
 static-self = "0.1.2"
+# Pinned to the version usvg 0.48 uses, so the svg transform attribute parses as usvg reads it.
+svgtypes = "=0.16.2"

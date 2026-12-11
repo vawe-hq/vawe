@@ -5,6 +5,7 @@ mod cascade;
 mod color;
 pub mod inline;
 mod selector;
+mod rebase;
 mod sheet;
 mod text;
 pub mod typed;

@@ -194,6 +194,19 @@ fn other_values_of_undrawn_properties_are_refused() {
 }
 
 #[test]
+fn font_variation_settings_is_typed_inherited_and_printed() {
+    let css = "#a{font-variation-settings:\"wght\" 650, 'wdth' 80.5, \"wght\" 700} #b{font-variation-settings:normal} #d{font-variation-settings:\"toolong\" 1}";
+    let (doc, map) = resolve(&format!("<style>{css}</style><body><div id=a><span id=c></span></div><div id=b></div><div id=d></div>"));
+    let a = of(&doc, &map, "a");
+    assert!(a.unsupported().is_empty(), "{:?}", a.unsupported());
+    assert_eq!(a.font_variation_settings(), &vec![FontVariation { tag: *b"wght", value: 700.0 }, FontVariation { tag: *b"wdth", value: 80.5 }]);
+    assert_eq!(a.computed_text("font-variation-settings").unwrap(), "\"wght\" 700, \"wdth\" 80.5");
+    assert_eq!(of(&doc, &map, "c").font_variation_settings(), a.font_variation_settings(), "inherited");
+    assert_eq!(of(&doc, &map, "b").computed_text("font-variation-settings").unwrap(), "normal");
+    assert!(!of(&doc, &map, "d").unsupported().is_empty(), "a tag that is not four letters is refused");
+}
+
+#[test]
 fn text_and_dash_properties_are_typed() {
     let css = "#a{font-size:20px;word-spacing:0.5em;font-stretch:condensed;vertical-align:-3px;text-decoration:underline overline wavy #ff0000;text-decoration-thickness:10%;text-underline-offset:0.1em;stroke-dasharray:4 2px,1em;stroke-dashoffset:0.3}\
                #b{vertical-align:sub;font-stretch:112.5%;text-decoration:none}";

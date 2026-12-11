@@ -1,0 +1,13 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+@font-face { font-family: "Anybody"; src: url("Anybody.woff2") format("woff2"); font-weight: 100 900; }
+html, body { margin: 0; width: 100%; height: 100%; background: #f4f1ea; }
+p { margin: 0; position: absolute; left: 120px; font: 400 120px/1 "Anybody", sans-serif; color: #222; white-space: nowrap; }
+#a { top: 120px; font-variation-settings: "wght" 900; }
+#b { top: 360px; font-weight: 900; font-variation-settings: "wght" 150; }
+#c { top: 600px; animation: breathe 2s linear both; }
+@keyframes breathe { from { font-variation-settings: "wght" 100; } to { font-variation-settings: "wght" 900; } }
+</style></head><body>
+<p id="a">Wave 900</p><p id="b">Wave 150</p><p id="c">Wave breathes</p>
+</body></html>
