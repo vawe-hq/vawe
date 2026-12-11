@@ -121,6 +121,7 @@ Docs used:
 
 - `ve-image` decodes PNG, JPEG, WebP, GIF (first frame) and SVG from the page folder or a `data:` URL. A file outside the page folder, an absolute path and a remote URL do not load. AVIF is not supported (it needs a C decoder).
 - Layout reads the intrinsic size (`TaffyLayout::set_images`); an `<img>` with a missing file is 0 by 0. Paint emits `DisplayItem::Image` (a raster, tiled by the compositor with extend modes) or an `Svg` item for svg files. `DisplayItem::Resources` carries the cache so inline svg `<image href>` loads from the page folder.
+- A `url()` in a linked stylesheet is relative to the stylesheet: `collect_style_sources` rewrites each relative url of the sheet to the page folder when it reads the sheet.
 - Rasters more than 3x larger than their box are scaled down once and cached (`ImageCache::fit`).
 - vello_svg draws no svg filters. An svg picture (`<img>` or a background) whose one filtered element carries a `filter` attribute is drawn without the attribute under a filter layer, as inline svg is; more filtered elements, a filter set by a style or a filtered element with opacity are refused.
 
