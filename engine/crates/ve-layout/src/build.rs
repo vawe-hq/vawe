@@ -53,6 +53,13 @@ impl Env {
             if self.families.contains(&name.to_ascii_lowercase()) || crate::fonts::BUNDLED.iter().any(|b| b.family == name) {
                 return;
             }
+            if crate::fonts::is_system_ui(name) {
+                if self.font_cx.collection.generic_families(parley::GenericFamily::SystemUi).next().is_some() {
+                    ve_dom::diag::warn("font-family", stack, "system-ui is the system UI font of this machine; other machines may draw another font");
+                    return;
+                }
+                continue;
+            }
             if self.font_cx.collection.family_id(name).is_some() {
                 ve_dom::diag::warn("font-family", stack, &format!("{name} is a system font here; other machines may draw another font"));
                 return;
@@ -72,11 +79,23 @@ impl Env {
             self.font_bytes.insert(blob.id(), face.data.clone());
             self.families.insert(face.family.to_ascii_lowercase());
             let weight = (face.weight_min == face.weight_max).then(|| parley::fontique::FontWeight::new(face.weight_min as f32));
-            let info = parley::fontique::FontInfoOverride { family_name: Some(face.family.as_str()), weight, style: face.italic.then_some(parley::fontique::FontStyle::Italic), ..Default::default() };
+            let range = (parley::fontique::FontWeight::new(face.weight_min as f32), parley::fontique::FontWeight::new(face.weight_max as f32));
+            let info = parley::fontique::FontInfoOverride {
+                family_name: Some(face.family.as_str()),
+                weight,
+                style: face.italic.then_some(parley::fontique::FontStyle::Italic),
+                weight_range: Some(range),
+                ..Default::default()
+            };
             self.font_cx.collection.register_fonts(blob, Some(info));
         }
         self.registered = fonts.faces().len();
     }
+}
+
+/// `font-optical-sizing: auto` (the only value ve-style takes): Blink sets a font's `opsz` axis to the font size in px.
+pub(crate) fn optical_size(size: f32) -> parley::FontVariations<'static> {
+    parley::FontVariations::Source(format!("\"opsz\" {size}").into())
 }
 
 /// What parley needs for one text item.
@@ -805,6 +824,7 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             builder.push(StyleProperty::FontFamily(style.family.as_str().into()), range.clone());
             builder.push(StyleProperty::FontSize(style.size), range.clone());
             builder.push(StyleProperty::FontWeight(FontWeight::new(style.weight)), range.clone());
+            builder.push(StyleProperty::FontVariations(optical_size(style.size)), range.clone());
             builder.push(StyleProperty::FontStyle(if style.italic { FontStyle::Italic } else { FontStyle::Normal }), range.clone());
             builder.push(StyleProperty::LetterSpacing(style.letter_spacing), range.clone());
             builder.push(StyleProperty::LineHeight(style.line_height()), range.clone());

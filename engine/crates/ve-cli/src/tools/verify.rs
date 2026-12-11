@@ -17,6 +17,8 @@ const GOLDEN_DEFAULT: &str = include_str!("../../../../verify/golden.txt");
 const WORKERS: usize = 3;
 const FRACTIONS: [f64; 4] = [0.0, 0.25, 0.5, 0.75];
 const LAST_FRAME_S: f64 = 1.0 / 60.0;
+/// The fps `bin/vawe frame` assumes for a page with no `<meta name="fps">` (vawe `harness/media/still.mjs`).
+const CHROME_STILL_FPS: f64 = 30.0;
 
 pub struct VerifyOpts {
     pub size: (u32, u32),
@@ -117,6 +119,17 @@ pub fn default_times(duration: f64) -> Vec<f64> {
     out
 }
 
+/// The time `bin/vawe frame --at t` shows: a time past the page's last frame shows the last frame (`clampToLastFrame` in vawe).
+pub fn chrome_seek(t: f64, duration: Option<f64>, fps: f64) -> f64 {
+    let Some(d) = duration else { return t };
+    let last = ((d - 1.0 / fps).max(0.0) * 1000.0).round() / 1000.0;
+    t.min(last)
+}
+
+fn page_fps(source: &PageSource) -> f64 {
+    source.doc.meta_content("fps").and_then(|v| v.trim().parse::<f64>().ok()).filter(|f| f.is_finite() && *f > 0.0).unwrap_or(CHROME_STILL_FPS)
+}
+
 pub fn parse_times(list: &str) -> Result<Vec<f64>, CliError> {
     let bad = |s: &str| CliError::new(ExitCode::Usage, format!("--at {s:?} is not a number of seconds"), "use for example --at 0,1.5,3");
     let times = list.split(',').map(|s| s.trim().parse::<f64>().ok().filter(|t| t.is_finite() && *t >= 0.0).ok_or_else(|| bad(s))).collect::<Result<Vec<_>, _>>()?;
@@ -148,7 +161,9 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
         },
     };
     r.frames = times.len();
-    let renders = match render_all(path, opts.root.as_deref(), opts.size, &times) {
+    let duration = source.meta_duration().ok();
+    let seeks: Vec<f64> = times.iter().map(|t| chrome_seek(*t, duration, page_fps(&source))).collect();
+    let renders = match render_all(path, opts.root.as_deref(), opts.size, &seeks) {
         Ok(x) => x,
         Err(e) => {
             r.problems.push(format!("render failed: {}", e.error));
@@ -374,6 +389,26 @@ mod tests {
         assert_eq!(default_times(0.0), vec![0.0]);
         assert!(parse_times("0,x").is_err());
         assert_eq!(parse_times("0, 1.5").unwrap(), vec![0.0, 1.5]);
+    }
+
+    #[test]
+    fn chrome_seek_moves_a_time_past_the_last_frame_to_it() {
+        assert_eq!(chrome_seek(0.483, Some(0.5), 30.0), 0.467);
+        assert_eq!(chrome_seek(0.483, Some(0.5), 60.0), 0.483);
+        assert_eq!(chrome_seek(0.25, Some(0.5), 30.0), 0.25);
+        assert_eq!(chrome_seek(9.0, None, 30.0), 9.0);
+        assert_eq!(chrome_seek(0.0, Some(0.01), 30.0), 0.0);
+    }
+
+    #[test]
+    fn the_last_frame_renders_at_the_time_chrome_shows() {
+        let (dir, page) = setup("last");
+        std::fs::write(&page, "<meta name=duration content=0.5><style>@keyframes k{from{background-color:#336699}to{background-color:#f00}}html{animation:k .475s steps(1,end) forwards}</style>").unwrap();
+        let (o, r) = (opts(&dir, true), refs(&dir));
+        seed(&r, &page, &default_times(0.5), [0x33, 0x66, 0x99, 255]);
+        let res = verify_page(&page, "p", &o, &r);
+        assert!(res.passed(), "{:?}", res.problems);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

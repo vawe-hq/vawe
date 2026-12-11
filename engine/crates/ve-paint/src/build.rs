@@ -654,12 +654,36 @@ impl<'a> Builder<'a> {
                 self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
                 for &y in &ys {
                     for &x in &xs {
-                        self.items.push(DisplayItem::Svg { node, rect: Rect { x, y, w: tile.0, h: tile.1 }, markup: markup.clone() });
+                        self.push_svg_picture(node, Rect { x, y, w: tile.0, h: tile.1 }, &markup);
                     }
                 }
                 self.items.push(DisplayItem::PopLayer);
             }
         }
+    }
+
+    /// An svg picture at `rect`. A filtered element in it is drawn under a filter layer, as `svg_items` does for an inline svg.
+    fn push_svg_picture(&mut self, node: NodeId, rect: Rect, markup: &Arc<str>) {
+        let plain = match svgfilter::picture(markup) {
+            Ok(None) => {
+                self.items.push(DisplayItem::Svg { node, rect, markup: markup.clone() });
+                return;
+            }
+            Ok(Some(plain)) => plain,
+            Err(reason) => return record("filter", "", &reason),
+        };
+        let (filter, opacity) = match svgfilter::resolve(markup, (rect.x, rect.y)) {
+            Ok(r) => r,
+            Err(reason) => return record("filter", "", &reason),
+        };
+        if opacity < 1.0 {
+            return record("filter", "", "a filtered element with opacity in an svg picture is not supported");
+        }
+        self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect, radii: CornerRadii::default() }), ..LayerParams::default() }));
+        self.items.push(DisplayItem::PushLayer(LayerParams { filters: vec![Filter::Svg(filter)], ..LayerParams::default() }));
+        self.items.push(DisplayItem::Svg { node, rect, markup: plain.into() });
+        self.items.push(DisplayItem::PopLayer);
+        self.items.push(DisplayItem::PopLayer);
     }
 
     /// The picture of an `<img>`: sized by `object-fit`, placed by `object-position`, clipped to the content box.
@@ -688,7 +712,7 @@ impl<'a> Builder<'a> {
             Image::Svg(svg) => {
                 let markup = ve_image::svg_at_size(svg, dest.w, dest.h);
                 self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: content, radii: clip_radii }), ..LayerParams::default() }));
-                self.items.push(DisplayItem::Svg { node: b.node, rect: dest, markup });
+                self.push_svg_picture(b.node, dest, &markup);
                 self.items.push(DisplayItem::PopLayer);
             }
         }
@@ -1201,5 +1225,19 @@ mod tests {
         let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
         assert_eq!(list.background, Rgba::new(16, 32, 48, 255));
         assert!(list.items.is_empty());
+    }
+
+    #[test]
+    fn a_filtered_svg_background_tile_is_drawn_under_its_filter() {
+        let grain = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><filter id='n'><feTurbulence baseFrequency='0.9'/></filter><rect width='50' height='50' filter='url(%23n)'/></svg>";
+        let (doc, styles) = resolved(&format!("<html><head><style>#g{{background-image:url(\"{grain}\")}}</style></head><body><div id=g></div></body></html>"));
+        let mut tree = LayoutTree::default();
+        add(&mut tree, doc.get_element_by_id("g").unwrap(), Rect { x: 0.0, y: 0.0, w: 100.0, h: 50.0 }, None);
+        let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 50);
+        let filtered: Vec<&LayerParams> = list.items.iter().filter_map(|i| if let DisplayItem::PushLayer(l) = i { Some(l) } else { None }).filter(|l| matches!(l.filters.as_slice(), [Filter::Svg(_)])).collect();
+        assert_eq!(filtered.len(), 2, "one filter layer per tile");
+        let svgs: Vec<&str> = list.items.iter().filter_map(|i| if let DisplayItem::Svg { markup, .. } = i { Some(&**markup) } else { None }).collect();
+        assert!(svgs.len() == 2 && svgs.iter().all(|m| !m.contains("url(#n)")), "{svgs:?}");
+        assert!(ve_dom::diag::take_problems().is_empty());
     }
 }

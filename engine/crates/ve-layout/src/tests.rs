@@ -293,8 +293,8 @@ fn font_problems(html: &str) -> Vec<String> {
 
 #[test]
 fn generic_families_use_the_pinned_fonts_and_raise_no_problem() {
-    assert_eq!(crate::fonts::pin_generics(&["Inter".to_string(), "system-ui".into(), "sans-serif".into(), "monospace".into()]), "\"Inter\", \"VE Sans\", \"VE Sans\", \"VE Mono\"");
-    for stack in ["system-ui", "sans-serif", "serif", "ui-monospace", "-apple-system, BlinkMacSystemFont, sans-serif"] {
+    assert_eq!(crate::fonts::pin_generics(&["Inter".to_string(), "system-ui".into(), "sans-serif".into(), "monospace".into()]), "\"Inter\", system-ui, \"VE Sans\", \"VE Mono\"");
+    for stack in ["sans-serif", "serif", "ui-monospace"] {
         let p = font_problems(&format!("<p style='font-family:{stack}'>Hello</p>"));
         assert!(p.is_empty(), "{stack}: {p:?}");
     }
@@ -307,6 +307,54 @@ fn generic_text_is_the_same_bytes_on_every_machine() {
     let bytes = tree.font_bytes(run.font).unwrap();
     let pinned = crate::fonts::BUNDLED[0].sfnt();
     assert_eq!(**bytes, pinned);
+}
+
+#[test]
+fn system_ui_is_the_system_ui_font_of_the_machine_with_a_warning() {
+    let has_one = parley::FontContext::new().collection.generic_families(parley::GenericFamily::SystemUi).next().is_some();
+    let p = font_problems("<p style='font-family:system-ui'>Hello</p>");
+    assert!(p.len() == 1 && p[0].starts_with("warning: ") == has_one, "{p:?}");
+    let p = font_problems("<p style='font-family:-apple-system, BlinkMacSystemFont, sans-serif'>Hello</p>");
+    assert_eq!(p.len(), usize::from(has_one), "{p:?}");
+    if has_one {
+        let (doc, tree) = lay("<p id=a style='font-family:system-ui'>Hello</p>");
+        let run = &runs_of(&doc, &tree, "a")[0];
+        assert!(crate::fonts::BUNDLED.iter().all(|b| **tree.font_bytes(run.font).unwrap() != b.sfnt()));
+    }
+}
+
+fn anybody_run(face_weight: &str, weight: u16) -> crate::GlyphRun {
+    let base = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/pages/text"));
+    let html = format!("<style>@font-face{{font-family:A;src:url(Anybody.woff2);font-weight:{face_weight}}}p{{font:{weight} 40px A}}</style><p id=a>Wave</p>");
+    let (doc, tree) = lay_with(&html, base, VIEWPORT);
+    runs_of(&doc, &tree, "a").remove(0)
+}
+
+#[test]
+fn a_variable_face_takes_the_weight_clamped_to_its_range_and_is_emboldened_below_600_as_in_blink() {
+    let regular = anybody_run("400", 400);
+    let asked_bold = anybody_run("400", 700);
+    assert_eq!(asked_bold.normalized_coords, regular.normalized_coords);
+    assert!(asked_bold.embolden > 0.0 && regular.embolden == 0.0);
+    let ranged = anybody_run("100 900", 700);
+    assert_ne!(ranged.normalized_coords, regular.normalized_coords);
+    assert_eq!(ranged.embolden, 0.0);
+    let (light, light_asked_600) = (anybody_run("100 500", 500), anybody_run("100 500", 600));
+    assert_eq!(light_asked_600.normalized_coords, light.normalized_coords);
+    assert!(light_asked_600.embolden > 0.0);
+}
+
+#[test]
+fn the_opsz_axis_follows_the_font_size_as_in_blink() {
+    if parley::FontContext::new().collection.generic_families(parley::GenericFamily::SystemUi).next().is_none() {
+        return;
+    }
+    let coords = |size: u16| {
+        let (doc, tree) = lay(&format!("<p id=a style='font:400 {size}px system-ui'>Wave</p>"));
+        runs_of(&doc, &tree, "a").remove(0).normalized_coords
+    };
+    let (small, large) = (coords(14), coords(60));
+    assert!(small.is_empty() || small != large, "{small:?}");
 }
 
 #[test]

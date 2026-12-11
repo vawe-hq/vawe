@@ -129,6 +129,32 @@ fn modules_with_top_level_await_and_relative_imports() {
 }
 
 #[test]
+fn image_fetch_and_node_apis_that_check_allows_run() {
+    let page = temp_page(
+        "apis",
+        &[
+            ("img.gif", "GIF89a\x03\x00\x02\x00"),
+            ("data.txt", "hello"),
+            (
+                "page.html",
+                r#"<body><ul id="l"><li class="a">1</li></ul><script type="module">
+                const img = new Image(); img.src = 'img.gif'; await img.decode();
+                const text = await (await fetch('data.txt')).text();
+                const l = document.getElementById('l');
+                const copy = l.firstElementChild.cloneNode(true); copy.textContent = '0'; l.insertBefore(copy, l.firstElementChild);
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                l.insertAdjacentHTML('afterend', '<p class="a">p</p>');
+                window.out = [img.naturalWidth, img.naturalHeight, text, l.textContent, svg.tagName, document.getElementsByClassName('a').length, document.getElementsByTagName('li').length];
+                </script></body>"#,
+            ),
+        ],
+    );
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"[3,2,"hello","01","svg",3,2]"#);
+}
+
+#[test]
 fn page_errors_are_collected_not_fatal() {
     let mut p = open("errors", "<body><script>throw new Error('boom')</script><script>window.after = 1</script></body>");
     assert_eq!(p.errors().len(), 1);
@@ -183,8 +209,9 @@ fn vawe_fixture_pages_run() {
             Err(e) => report.push((rel, vec![e.to_string()])),
         }
     }
-    // Pages that must fail: a negative fixture, or one that needs WebGL (no GPU here), a missing module, or a bare `three` import.
-    let expected_to_fail = ["invariant-script-bad", "invariant-throw-bad", "legacy-three-timeline", "lens-html-changing", "lens.html", "shader-field"];
+    // Pages that must fail: a negative fixture, one that needs WebGL (no GPU here), a missing module, a bare `three` import, or
+    // one that measures glyph boxes (BasicHost lays nothing out).
+    let expected_to_fail = ["invariant-script-bad", "invariant-throw-bad", "legacy-three-timeline", "lens-html-changing", "lens.html", "lens-grain", "shader-field", "split-kerning"];
     let mut unexpected = Vec::new();
     for (f, errors) in &report {
         let allowed = expected_to_fail.iter().any(|n| f.contains(n));
