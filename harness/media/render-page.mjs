@@ -655,6 +655,7 @@ function blendSegments(kArr) {
   return segments;
 }
 
+// `setpts=N/fps/TB` is float maths that truncates: at 10 fps frame 3 got pts 2, two frames shared a time and a cfr read dropped one.
 function blendEncode(tmpDir, fps, kArr, subframeStart, final, tail, codecArgs, out, alpha = false) {
   const ext = frameFormat(final, alpha).ext;
   const seq = path.join(tmpDir, `f%06d.${ext}`);
@@ -666,13 +667,13 @@ function blendEncode(tmpDir, fps, kArr, subframeStart, final, tail, codecArgs, o
     const s = subframeStart[seg.start], len = subframeStart[seg.end] - s;
     inputs.push(...ONE_FORMAT_IN, '-start_number', String(baseNum + s), '-framerate', String(fps), '-i', seq);
     const label = `s${idx}`;
-    if (seg.k === 1) return `[${idx}:v]${fmt},trim=end_frame=${len},setpts=N/${fps}/TB[${label}]`;
+    if (seg.k === 1) return `[${idx}:v]${fmt},trim=end_frame=${len},settb=1/${fps},setpts=N[${label}]`;
     const weights = Array(seg.k).fill('1').join(' ');
-    return `[${idx}:v]${fmt},trim=end_frame=${len},tmix=frames=${seg.k}:weights='${weights}',select='not(mod(n+1\\,${seg.k}))',setpts=N/${fps}/TB[${label}]`;
+    return `[${idx}:v]${fmt},trim=end_frame=${len},tmix=frames=${seg.k}:weights='${weights}',select='not(mod(n+1\\,${seg.k}))',settb=1/${fps},setpts=N[${label}]`;
   });
   const body = segments.length === 1
     ? `${filters[0]};[s0]${tail}[outv]`
-    : `${filters.join(';')};${segments.map((_, idx) => `[s${idx}]`).join('')}concat=n=${segments.length}:v=1:a=0,setpts=N/${fps}/TB,${tail}[outv]`;
+    : `${filters.join(';')};${segments.map((_, idx) => `[s${idx}]`).join('')}concat=n=${segments.length}:v=1:a=0,settb=1/${fps},setpts=N,${tail}[outv]`;
   const args = ['-y', '-v', 'error', ...inputs, '-filter_complex', body, '-map', '[outv]', '-fps_mode', 'passthrough', ...codecArgs, out];
   return spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 1024 * 1024 * 16 });
 }
