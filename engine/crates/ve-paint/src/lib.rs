@@ -144,6 +144,10 @@ pub enum BlendMode {
     SoftLight,
     Difference,
     Exclusion,
+    Hue,
+    Saturation,
+    Color,
+    Luminosity,
     PlusLighter,
     /// Porter-Duff operators of the `mask-composite` stack: the layer is the source, what is under it the destination.
     SourceIn,

@@ -224,6 +224,10 @@ fn blend(b: BlendMode) -> PBlend {
         BlendMode::SoftLight => Mix::SoftLight,
         BlendMode::Difference => Mix::Difference,
         BlendMode::Exclusion => Mix::Exclusion,
+        BlendMode::Hue => Mix::Hue,
+        BlendMode::Saturation => Mix::Saturation,
+        BlendMode::Color => Mix::Color,
+        BlendMode::Luminosity => Mix::Luminosity,
         BlendMode::SourceIn | BlendMode::SourceOut | BlendMode::Xor | BlendMode::DestinationIn => Mix::Normal,
     };
     let compose = match b {
@@ -232,7 +236,7 @@ fn blend(b: BlendMode) -> PBlend {
         BlendMode::SourceOut => Compose::SrcOut,
         BlendMode::Xor => Compose::Xor,
         BlendMode::DestinationIn => Compose::DestIn,
-        BlendMode::Normal | BlendMode::Multiply | BlendMode::Screen | BlendMode::Overlay | BlendMode::Darken | BlendMode::Lighten | BlendMode::ColorDodge | BlendMode::ColorBurn | BlendMode::HardLight | BlendMode::SoftLight | BlendMode::Difference | BlendMode::Exclusion => Compose::SrcOver,
+        BlendMode::Normal | BlendMode::Multiply | BlendMode::Screen | BlendMode::Overlay | BlendMode::Darken | BlendMode::Lighten | BlendMode::ColorDodge | BlendMode::ColorBurn | BlendMode::HardLight | BlendMode::SoftLight | BlendMode::Difference | BlendMode::Exclusion | BlendMode::Hue | BlendMode::Saturation | BlendMode::Color | BlendMode::Luminosity => Compose::SrcOver,
     };
     PBlend::new(mix, compose)
 }

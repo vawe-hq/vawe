@@ -84,10 +84,10 @@ pub(crate) fn blend(b: StyleBlend) -> BlendMode {
         StyleBlend::SoftLight => BlendMode::SoftLight,
         StyleBlend::Difference => BlendMode::Difference,
         StyleBlend::Exclusion => BlendMode::Exclusion,
-        StyleBlend::Hue | StyleBlend::Saturation | StyleBlend::Color | StyleBlend::Luminosity => {
-            record("mix-blend-mode", b.as_css(), "this blend mode is not painted");
-            BlendMode::Normal
-        }
+        StyleBlend::Hue => BlendMode::Hue,
+        StyleBlend::Saturation => BlendMode::Saturation,
+        StyleBlend::Color => BlendMode::Color,
+        StyleBlend::Luminosity => BlendMode::Luminosity,
     }
 }
 
