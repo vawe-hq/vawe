@@ -395,6 +395,13 @@
 
   // ---- specific elements ----
   const DOC_OK = (n) => n;
+  const htmlInSvg = (src) => {
+    const m = /^data:image\/svg\+xml[^,]*,(.*)$/is.exec(src);
+    if (!m) return false;
+    let body = m[1];
+    try { body = /;base64$/i.test(src.slice(0, src.indexOf(','))) ? atob(body) : decodeURIComponent(body); } catch { /* the raw text is searched as is */ }
+    return /<(\w+:)?foreignObject[\s>]/i.test(body);
+  };
   class HTMLImageElement extends HTMLElement {
     get src() { return this.getAttribute('src') ?? ''; }
     set src(v) { this.setAttribute('src', v); this._probe(true); }
@@ -414,9 +421,11 @@
       const src = this.src;
       let p = this._p;
       if (!p || p.src !== src) {
-        const ok = !!src && (src.startsWith('data:') || ops.op_ve_file_exists(src));
+        const refused = htmlInSvg(src) ? unsupported('HTML inside an SVG image (<foreignObject>)') : null;
+        if (refused) reportError(refused);
+        const ok = !refused && !!src && (src.startsWith('data:') || ops.op_ve_file_exists(src));
         const size = ok && !src.startsWith('data:') ? (ops.op_ve_image_size(src).length ? ops.op_ve_image_size(src) : [0, 0]) : [0, 0];
-        p = { src, ok, size, done: !fresh };
+        p = { src, ok, size, done: !fresh, refused };
         Object.defineProperty(this, '_p', { value: p, configurable: true, writable: true });
         if (fresh && src) __ve.setTimeout(() => { p.done = true; this.dispatchEvent(new Event(ok ? 'load' : 'error')); }, 0);
       }
@@ -424,10 +433,11 @@
     }
     decode() {
       const p = this._probe(false);
-      if (p.done) return p.ok ? Promise.resolve() : Promise.reject(new DOMException('The source image cannot be decoded.', 'EncodingError'));
+      const failure = () => p.refused || new DOMException('The source image cannot be decoded.', 'EncodingError');
+      if (p.done) return p.ok ? Promise.resolve() : Promise.reject(failure());
       return new Promise((resolve, reject) => {
         this.addEventListener('load', () => resolve(), { once: true });
-        this.addEventListener('error', () => reject(new DOMException('The source image cannot be decoded.', 'EncodingError')), { once: true });
+        this.addEventListener('error', () => reject(failure()), { once: true });
       });
     }
   }
@@ -534,7 +544,13 @@
   reflectBool(HTMLMediaElement.prototype, 'controls');
   reflect(HTMLMediaElement.prototype, 'preload');
   reflectNum(HTMLVideoElement.prototype, 'tabIndexDefault', 'tabindex', 0);
-  Object.assign(CLASS_BY_TAG, { img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, meta: HTMLMetaElement, a: HTMLAnchorElement, input: HTMLInputElement });
+  const unsupported = (what) => new DOMException(`${what} is not supported by vawe-engine yet`, 'NotSupportedError');
+  class HTMLIFrameElement extends HTMLElement {
+    get contentDocument() { throw unsupported('an <iframe> document'); }
+    get contentWindow() { throw unsupported('an <iframe> window'); }
+  }
+  for (const p of ['src', 'srcdoc', 'name', 'allow', 'loading']) reflect(HTMLIFrameElement.prototype, p);
+  Object.assign(CLASS_BY_TAG, { iframe: HTMLIFrameElement, img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, meta: HTMLMetaElement, a: HTMLAnchorElement, input: HTMLInputElement });
 
   // ---- document ----
   class Document extends Node {
@@ -632,7 +648,7 @@
 
   const classes = {
     EventTarget, Event, CustomEvent, UIEvent, MouseEvent, KeyboardEvent, ErrorEvent, Node, NodeList, HTMLCollection, CharacterData, Text, Comment, DocumentFragment, Element,
-    HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
+    HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLIFrameElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
     HTMLStyleElement, HTMLScriptElement, HTMLLinkElement, HTMLMetaElement, HTMLAnchorElement, HTMLInputElement, HTMLDivElement: HTMLElement, HTMLSpanElement: HTMLElement,
     Document, HTMLDocument, Range, DOMRect, DOMRectReadOnly, CSSStyleDeclaration, DOMTokenList,
     MutationObserver: Observer, ResizeObserver: Observer, IntersectionObserver: Observer, PerformanceObserver: Observer,

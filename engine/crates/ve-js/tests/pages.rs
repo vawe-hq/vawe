@@ -335,3 +335,24 @@ fn file_reader_reads_blobs_and_fetched_files_byte_for_byte() {
     assert!(p.errors().is_empty(), "{:?}", p.errors());
     assert_eq!(value(&mut p, "window.out"), r#"[["data:font/woff2;base64,d09GMgE=",[1],2],"data:app/x;base64,AP+Aw6k=",5,[0,255,128,195,169],"hé",255]"#);
 }
+
+#[test]
+fn an_iframe_document_and_html_in_an_svg_image_are_refused_by_name() {
+    let svg = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3CforeignObject%3E%3C%2FforeignObject%3E%3C%2Fsvg%3E";
+    let mut p = open(
+        "refusals",
+        &format!(
+            r#"<body><script type="module">
+            let frame = ''; try {{ document.createElement('iframe').contentDocument; }} catch (e) {{ frame = e.message; }}
+            const img = new Image(); img.src = '{svg}';
+            let decoded = ''; try {{ await img.decode(); }} catch (e) {{ decoded = e.message; }}
+            window.out = [frame, decoded];
+            </script></body>"#
+        ),
+    );
+    assert_eq!(
+        value(&mut p, "window.out"),
+        r#"["an <iframe> document is not supported by vawe-engine yet","HTML inside an SVG image (<foreignObject>) is not supported by vawe-engine yet"]"#
+    );
+    assert!(p.errors().iter().any(|e| e.contains("foreignObject")), "{:?}", p.errors());
+}
