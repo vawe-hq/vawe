@@ -148,3 +148,50 @@ fn an_iframe_document_is_styled_by_its_own_sheets_and_drawn_in_its_box() {
     assert_eq!(pixel(&frame.data, frame.width, 30, 5), [0, 255, 0]);
     assert_eq!(pixel(&frame.data, frame.width, 30, 30), [255, 255, 255], "the frame stays inside its 40x20 box");
 }
+
+#[test]
+fn text_measured_before_its_web_font_loads_measures_the_fallback_as_chrome_does() {
+    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages");
+    let file = std::fs::read_dir(&font).unwrap().flatten().flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten()).map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "woff2" || x == "ttf"));
+    let Some(file) = file else { return };
+    let dir = std::env::temp_dir().join(format!("ve-webfont-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(&file, dir.join(format!("f.{}", file.extension().unwrap().to_str().unwrap()))).unwrap();
+    let ext = file.extension().unwrap().to_str().unwrap().to_string();
+    let html = format!(
+        r#"<!DOCTYPE html><html><head><style>@font-face{{font-family:Web;src:url(f.{ext})}} body{{margin:0}} span{{font:40px Web, monospace}}</style></head><body><script type="module">
+        await document.fonts.ready;
+        const s = document.createElement('span'); s.textContent = 'iiiii'; document.body.appendChild(s);
+        const early = s.offsetWidth;
+        const status = [...document.fonts].map((f) => f.status);
+        await document.fonts.ready;
+        window.result = [early, s.offsetWidth !== early, status, [...document.fonts].map((f) => f.status)];
+        </script></body></html>"#
+    );
+    let mut r = PageRenderer::from_html(&html, &dir.join("page.html"), (1920, 1080)).unwrap();
+    let got = r.eval_json("window.result").unwrap();
+    assert!(got.starts_with("[120,true,"), "five monospace i at 40px are 120px wide until the web font loads: {got}");
+    assert!(got.ends_with(r#"["unloaded"],["loaded"]]"#), "{got}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_web_font_first_asked_for_in_a_seek_gives_the_same_frame_fresh_or_after_other_frames() {
+    let Some(file) = std::fs::read_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/text")).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "woff2")) else { return };
+    let dir = std::env::temp_dir().join(format!("ve-webfont-seek-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(&file, dir.join("f.woff2")).unwrap();
+    let html = r#"<!DOCTYPE html><html><head><meta name="duration" content="2"><style>@font-face{font-family:Web;src:url(f.woff2)} body{margin:0} span{font:60px Web, monospace} #bar{height:20px;background:#000}</style></head><body><div id=bar></div><script>
+      window.__pageSeek = (t) => {
+        const s = document.querySelector('span') || document.body.appendChild(document.createElement('span'));
+        s.textContent = t < 1 ? '' : 'wide text';
+        document.getElementById('bar').style.width = s.offsetWidth + 'px';
+      };
+    </script></body></html>"#;
+    let render = |times: &[f64]| {
+        let mut r = PageRenderer::from_html(html, &dir.join("page.html"), (480, 270)).unwrap();
+        times.iter().map(|t| r.frame_at(*t).unwrap().data).last().unwrap()
+    };
+    assert!(render(&[1500.0]) == render(&[1200.0, 1500.0]), "the bar measures the web font either way");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

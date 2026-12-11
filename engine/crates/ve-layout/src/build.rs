@@ -28,12 +28,14 @@ pub(crate) struct Env {
     pub shaped: HashMap<String, parley::Layout<u32>>,
     /// `VE_NO_SHAPE_CACHE` set: shape every frame again.
     no_shape_cache: bool,
+    /// Lowercase `@font-face` families whose file Chrome would not have loaded yet: text falls back past them.
+    held: std::collections::HashSet<String>,
     pub images: Option<Arc<ve_image::ImageCache>>,
 }
 
 impl Env {
     pub fn new() -> Self {
-        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), no_shape_cache: std::env::var_os("VE_NO_SHAPE_CACHE").is_some(), images: None };
+        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), no_shape_cache: std::env::var_os("VE_NO_SHAPE_CACHE").is_some(), held: Default::default(), images: None };
         for face in &crate::fonts::BUNDLED {
             let data = Arc::new(face.sfnt());
             let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
@@ -42,6 +44,25 @@ impl Env {
             env.font_cx.collection.register_fonts(blob, Some(info));
         }
         env
+    }
+
+    /// Returns whether the held families changed; text shaped before then is dropped.
+    pub fn hold(&mut self, held: std::collections::HashSet<String>) -> bool {
+        if held == self.held {
+            return false;
+        }
+        self.held = held;
+        self.shaped.clear();
+        true
+    }
+
+    /// `stack` (a `pin_generics` list) without the held families; the default serif when nothing is left, as Chrome draws.
+    fn stack<'a>(&self, stack: &'a str) -> std::borrow::Cow<'a, str> {
+        if self.held.is_empty() {
+            return stack.into();
+        }
+        let kept: Vec<&str> = stack.split(", ").filter(|f| !self.held.contains(&f.trim_matches('"').to_ascii_lowercase())).collect();
+        if kept.is_empty() { crate::fonts::pin_generics(&["serif".to_string()]).into() } else { kept.join(", ").into() }
     }
 
     /// Records a `font-family` list that none of the page's faces provides: parley would pick a system font, which differs per machine.
@@ -856,9 +877,11 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
         ifc.text = text;
         return;
     }
-    let mut builder = env.layout_cx.ranged_builder(&mut env.font_cx, &text, 1.0, true);
     let b = &ifc.block;
-    builder.push_default(StyleProperty::FontFamily(b.family.as_str().into()));
+    let default_stack = env.stack(&b.family).into_owned();
+    let stacks: Vec<String> = ifc.items.iter().map(|it| if let Item::Text { style, .. } = it { env.stack(&style.family).into_owned() } else { String::new() }).collect();
+    let mut builder = env.layout_cx.ranged_builder(&mut env.font_cx, &text, 1.0, true);
+    builder.push_default(StyleProperty::FontFamily(default_stack.as_str().into()));
     builder.push_default(StyleProperty::FontSize(b.size));
     builder.push_default(StyleProperty::FontWeight(FontWeight::new(b.weight)));
     builder.push_default(StyleProperty::FontWidth(FontWidth::from_percentage(b.font_stretch)));
@@ -874,7 +897,7 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             builder.push(StyleProperty::VerticalAlign(*align), range.clone());
             builder.push(StyleProperty::WordSpacing(style.word_spacing), range.clone());
             builder.push(StyleProperty::FontWidth(FontWidth::from_percentage(style.font_stretch)), range.clone());
-            builder.push(StyleProperty::FontFamily(style.family.as_str().into()), range.clone());
+            builder.push(StyleProperty::FontFamily(stacks[idx].as_str().into()), range.clone());
             builder.push(StyleProperty::FontSize(style.size), range.clone());
             builder.push(StyleProperty::FontWeight(FontWeight::new(style.weight)), range.clone());
             builder.push(StyleProperty::FontVariations(parley::FontVariations::Source(style.variations.clone().into())), range.clone());

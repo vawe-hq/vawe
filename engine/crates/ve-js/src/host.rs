@@ -52,6 +52,11 @@ pub trait PageHost {
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect;
     /// Called when a face loads. Err names why it failed.
     fn load_font(&mut self, face: &FontFaceDecl) -> Result<(), String>;
+    /// `document.fonts.ready` (`family` `None`) or `FontFace.load()` of an `@font-face` face: the loads the page's text
+    /// started finish, and the answer is the loaded families in lowercase. `None`: the host lays nothing out.
+    fn settle_fonts(&mut self, _doc: &Document, _family: Option<&str>) -> Option<Vec<String>> {
+        None
+    }
     /// An SVG image whose drawing is HTML in `<foreignObject>`, drawn at its own size. Err names what cannot be drawn.
     fn svg_html_image(&mut self, _svg: &str) -> Result<ve_canvas::Bitmap, String> {
         Err("HTML inside an SVG image (<foreignObject>) needs the engine host".into())

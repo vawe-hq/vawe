@@ -228,6 +228,11 @@
     }
     load() {
       if (this.status === 'loaded') return Promise.resolve(this);
+      if (this._css && ops.op_ve_fonts_settle(this.family) !== null) {
+        this.status = 'loaded';
+        this._d.resolve(this);
+        return this.loaded;
+      }
       this.status = 'loading';
       const m = /url\(\s*(['"]?)(.*?)\1\s*\)/.exec(this._src);
       try {
@@ -256,11 +261,19 @@
     }
     get size() { return this._all().length; }
     get ready() {
-      this._loadUsed();
+      const loaded = ops.op_ve_fonts_settle('');
+      if (loaded) {
+        for (const f of this._all()) {
+          if (f._css && f.status === 'unloaded' && loaded.includes(f.family.toLowerCase())) {
+            f.status = 'loaded';
+            f._d.resolve(f);
+          }
+        }
+      } else this._loadUsed();
       return Promise.all(this._all().filter((f) => f.status === 'loading').map((f) => f.loaded.catch(() => {}))).then(() => this);
     }
-    // Chrome loads an @font-face face once text in the page asks for its family, so after `ready` those faces read 'loaded'.
-    // The engine has already read every @font-face file.
+    // Without a layout host: Chrome loads an @font-face face once text in the page asks for its family, so after `ready`
+    // those faces read 'loaded'.
     _loadUsed() {
       const waiting = this._all().filter((f) => f._css && f.status === 'unloaded');
       if (!waiting.length) return;

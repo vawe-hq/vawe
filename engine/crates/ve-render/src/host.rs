@@ -86,16 +86,30 @@ pub struct Shared {
     dirs: (PathBuf, PathBuf),
     /// The last drawn iframe documents, by the hash of their HTML and size.
     frames: Vec<(u64, Arc<RasterImage>)>,
+    /// Each `@font-face` family (lowercase) and how far Chrome would have loaded its file.
+    web_fonts: std::collections::BTreeMap<String, WebFont>,
+    /// While the page loads, text measured before its web font is in measures the fallback.
+    loading_lazily: bool,
     pub timings: Timings,
 }
 
 pub type SharedRef = Rc<RefCell<Shared>>;
 
+/// Chrome reads an `@font-face` file only once laid out text asks for its family, and lays that text out with the
+/// next family of the list until the file is in: a script that measures text before then measures the fallback.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum WebFont {
+    Unrequested,
+    Loading,
+    Loaded,
+}
+
 impl Shared {
     pub fn new(style: typed::StyleEngine, fonts: FontRegistry, viewport: (u32, u32), files: Arc<ImageCache>) -> SharedRef {
         let mut layout = TaffyLayout::new();
         layout.set_images(files.clone());
-        Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
+        let web_fonts = style.font_faces().iter().map(|f| (f.family.to_ascii_lowercase(), WebFont::Unrequested)).collect();
+        Rc::new(RefCell::new(Shared { web_fonts, loading_lazily: true, style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
     }
 
     pub fn set_device_scale(&mut self, scale: f32) {
@@ -130,7 +144,10 @@ impl Shared {
 
     /// `changed`: the properties whose value in `styles` differs from the computed style of the document, by node.
     fn layout_for(&mut self, doc: &Document, styles: &typed::StyleMap, signature: &str, changed: &[(NodeId, String)]) -> Option<Rc<LayoutTree>> {
-        let key = format!("{}|{}|{}", doc.version(), self.fonts.faces().len(), signature);
+        self.request_web_fonts(doc, styles);
+        let held: std::collections::HashSet<String> = self.web_fonts.iter().filter(|(_, s)| **s != WebFont::Loaded).map(|(f, _)| f.clone()).collect();
+        let key = format!("{}|{}|{}|{}", doc.version(), self.fonts.faces().len(), held.len(), signature);
+        self.layout.hold_families(held);
         if let Some((_, t)) = self.trees.iter().find(|(k, _)| *k == key) {
             return Some(t.clone());
         }
@@ -187,6 +204,7 @@ impl Shared {
     /// The display list of the document with `samples` laid over its computed styles, and the layout it came from.
     pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let base = self.base_styles(doc);
+        self.settle_web_fonts(doc, &base, None);
         if samples.is_empty() {
             return self.list_with(doc, &base, &base, "", &[], images);
         }
@@ -232,6 +250,55 @@ impl Shared {
 }
 
 impl Shared {
+    /// Marks the `@font-face` families that text in the page asks for (first in its list, up to a family that is not a
+    /// web font) as loading. Text in a `display: none` subtree asks for nothing.
+    fn request_web_fonts(&mut self, doc: &Document, styles: &typed::StyleMap) {
+        if !self.web_fonts.values().any(|s| *s == WebFont::Unrequested) {
+            return;
+        }
+        let mut stack: Vec<NodeId> = doc.document_element().into_iter().collect();
+        while let Some(n) = stack.pop() {
+            let Some(cs) = styles.get(n) else { continue };
+            if doc.element(n).is_none() || cs.display() == typed::Display::None {
+                continue;
+            }
+            let has_text = doc.children(n).iter().any(|&c| matches!(&doc.node(c).kind, ve_dom::NodeKind::Text(t) if !t.trim().is_empty()));
+            if has_text {
+                for family in cs.font_family() {
+                    match self.web_fonts.get_mut(&family.to_ascii_lowercase()) {
+                        Some(state) => {
+                            if *state == WebFont::Unrequested {
+                                *state = if self.loading_lazily { WebFont::Loading } else { WebFont::Loaded };
+                            }
+                        }
+                        None => break,
+                    }
+                }
+            }
+            stack.extend(doc.children(n).iter().copied());
+        }
+    }
+
+    /// The loads started so far finish (or `family` loads now, as `FontFace.load()` asks); returns the loaded families.
+    fn settle_web_fonts(&mut self, doc: &Document, styles: &typed::StyleMap, family: Option<&str>) -> Vec<String> {
+        self.request_web_fonts(doc, styles);
+        for (name, state) in self.web_fonts.iter_mut() {
+            if family.map_or(*state == WebFont::Loading, |f| f.eq_ignore_ascii_case(name)) {
+                *state = WebFont::Loaded;
+            }
+        }
+        self.web_fonts.iter().filter(|(_, s)| **s == WebFont::Loaded).map(|(f, _)| f.clone()).collect()
+    }
+
+    /// The page has loaded: the font loads it started finish, as the capture waits for them before the first seek. From
+    /// here a family loads the moment text asks for it, so a frame does not depend on the frames drawn before it.
+    pub fn end_page_load(&mut self) {
+        self.loading_lazily = false;
+        for state in self.web_fonts.values_mut().filter(|s| **s == WebFont::Loading) {
+            *state = WebFont::Loaded;
+        }
+    }
+
     pub fn set_dirs(&mut self, base_dir: PathBuf, root: PathBuf) {
         self.dirs = (base_dir, root);
     }
@@ -326,6 +393,12 @@ impl PageHost for EngineHost {
             None if matches!(doc.tag(node), Some("html" | "body")) => Rect { x: 0.0, y: 0.0, width: self.viewport.0, height: self.viewport.1 },
             None => Rect::default(),
         }
+    }
+
+    fn settle_fonts(&mut self, doc: &Document, family: Option<&str>) -> Option<Vec<String>> {
+        let mut shared = self.shared.borrow_mut();
+        let styles = shared.base_styles(doc);
+        Some(shared.settle_web_fonts(doc, &styles, family))
     }
 
     fn svg_html_image(&mut self, svg: &str) -> Result<ve_canvas::Bitmap, String> {

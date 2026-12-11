@@ -65,6 +65,13 @@ impl TaffyLayout {
         self.env.images = Some(images);
     }
 
+    /// The lowercase `@font-face` families text must fall back past, as Chrome does while their files load.
+    pub fn hold_families(&mut self, held: std::collections::HashSet<String>) {
+        if self.env.hold(held) {
+            self.kept = None;
+        }
+    }
+
     /// Lays out `doc` with `styles`, the computed styles of the document with the values in `changed` laid over them.
     pub fn layout_changed(&mut self, doc: &Document, styles: &StyleMap, fonts: &FontRegistry, viewport: Viewport, changed: &[(NodeId, String)]) -> Result<LayoutTree, LayoutError> {
         self.env.sync_fonts(fonts);

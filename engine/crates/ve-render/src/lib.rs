@@ -219,6 +219,7 @@ impl PageRenderer {
         let host = EngineHost::new(base, contract_root, design.size, shared.clone());
         let options = PageOptions { width: design.size.0, height: design.size.1, device_scale: design.scale(size), render_fps, aspect: design.aspect.clone(), host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;
+        shared.borrow_mut().end_page_load();
         Ok(PageRenderer {
             js,
             shared,
