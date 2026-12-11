@@ -87,6 +87,10 @@ function main(argv) {
   console.log(`pre-push: ${files.length} changed file(s). Always: push-guard, em dash scan, doc refs, bench.`);
   for (const c of checks) console.log(`pre-push: run ${c} (${reasons[c]})`);
   for (const c of ['unit', 'e2e'].filter((c) => !checks.includes(c))) console.log(`pre-push: skip ${c} (no changed file can affect it)`);
+  if (checks.includes('e2e') && !process.env.VAWE_E2E) {
+    checks.splice(checks.indexOf('e2e'), 1);
+    console.log('pre-push: skip e2e (CI runs it on every push to main; VAWE_E2E=1 runs it here)');
+  }
   if (dryRun) return 0;
   const pending = operationInProgress(path.resolve(ROOT, git(['rev-parse', '--git-dir']).stdout.trim()));
   if (pending) { console.error(pending); return 1; }

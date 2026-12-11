@@ -1,7 +1,7 @@
 name: framework gates
 
-# Basic checks that pass on a clean checkout. The pre-push hook (.githooks/pre-push) is the main gate:
-# it runs the site build, the dev tests and the e2e renders locally. Run the e2e here by hand.
+# Basic checks that pass on a clean checkout, and the e2e renders on every push to main.
+# The pre-push hook (.githooks/pre-push) runs the guards and unit tests locally; VAWE_E2E=1 adds the e2e.
 
 on:
   push:
@@ -52,10 +52,10 @@ jobs:
       - run: node --test --test-concurrency=4 'tests/lib/*.test.mjs' 'tests/motion/*.test.mjs' 'tests/hooks/*.test.mjs'
 
   e2e:
-    name: "e2e (manual: page tests and draft renders of every page film)"
-    if: github.event_name == 'workflow_dispatch' && inputs.e2e
+    name: "e2e (page tests and draft renders of every page film)"
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.e2e)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

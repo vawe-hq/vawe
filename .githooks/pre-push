@@ -1,6 +1,6 @@
 #!/bin/sh
 # pre-push: push-guard on the pushed range, then harness/dev/pre-push.mjs: the guards that always run
-# (em dash scan, doc references, bench) and only the checks the changed paths can affect (unit tests, e2e). It prints
+# (em dash scan, doc references, bench) and the unit tests the changed paths can affect; e2e runs in CI (VAWE_E2E=1 runs it here). It prints
 # what it chose and why; a path it does not know runs everything. Ratchets and doc references warn, they do not block.
 # Bypass with `git push --no-verify` when you know better. Installed by `make install-hooks`.
 
