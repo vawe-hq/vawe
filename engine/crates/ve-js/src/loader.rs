@@ -4,6 +4,7 @@ use deno_core::{ModuleLoadOptions, ModuleLoadReferrer, ModuleLoadResponse, Modul
 use deno_error::JsErrorBox;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use ve_dom::contain::ContainError;
 
 pub struct FsLoader {
     root: PathBuf,
@@ -46,6 +47,22 @@ pub fn import_map(scripts: &[String]) -> BTreeMap<String, String> {
         }
     }
     out
+}
+
+/// The file that an import of `specifier` from the module or page at `referrer` (an absolute path) loads, resolved as `FsLoader`
+/// resolves it: `/x` against `root`, `./` and `../` against the referrer's url, so `..` is lexical as in a browser; the file
+/// must be inside `root`. Bare specifiers are the import map's and are refused here.
+pub fn module_path(root: &Path, referrer: &Path, specifier: &str) -> Result<PathBuf, ContainError> {
+    let url = if specifier.starts_with('/') && !specifier.starts_with("//") {
+        root_url(root, specifier)
+    } else if specifier.starts_with("./") || specifier.starts_with("../") {
+        ModuleSpecifier::from_file_path(referrer).map_err(|_| ContainError)?.join(specifier).map_err(|_| ContainError)?
+    } else {
+        return Err(ContainError);
+    };
+    let path = url.to_file_path().map_err(|_| ContainError)?;
+    ve_dom::contain::resolve_contained(root, root, &path.to_string_lossy())?;
+    Ok(path)
 }
 
 pub fn root_url(root: &Path, absolute: &str) -> ModuleSpecifier {

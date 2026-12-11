@@ -52,9 +52,8 @@ fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>
             return;
         }
     };
-    let dir = path.parent().unwrap_or(Path::new("."));
     for spec in static_imports(&text) {
-        match ve_dom::contain::resolve_contained(root, dir, &spec) {
+        match ve_js::module_path(root, path, &spec) {
             Ok(next) => read_module_tree(root, &next, seen, out, problems),
             Err(e) => push_unique(problems, format!("cannot read module {spec}: {e}")),
         }
@@ -65,7 +64,11 @@ fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>
 /// The text of every classic script and module the page runs, and the reasons a script could not be read.
 fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
     let doc = &page.doc;
-    let root = page.contract_root();
+    let root = std::path::absolute(page.contract_root()).unwrap_or_else(|_| page.contract_root());
+    // The renderer opens the page at its canonical path, so module urls resolve from there.
+    let page_file = page.base_dir.join("page.html");
+    let page_file = if page.path.as_os_str().is_empty() { page_file } else { page.path.clone() };
+    let page_file = page_file.canonicalize().or_else(|_| std::path::absolute(&page_file)).unwrap_or(page_file);
     let (mut out, mut problems, mut seen) = (Vec::new(), Vec::new(), Vec::new());
     for n in doc.descendants(doc.root()) {
         if doc.tag(n) != Some("script") {
@@ -77,9 +80,15 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
         }
         let module = kind == "module";
         match doc.get_attribute(n, "src") {
+            Some(src) if !src.contains("://") && module => {
+                let relative = if src.starts_with('/') || src.starts_with("./") || src.starts_with("../") { src.to_string() } else { format!("./{src}") };
+                match ve_js::module_path(&root, &page_file, &relative) {
+                    Ok(path) => read_module_tree(&root, &path, &mut seen, &mut out, &mut problems),
+                    Err(e) => push_unique(&mut problems, format!("cannot read module {src}: {e}")),
+                }
+            }
             Some(src) if !src.contains("://") => {
                 match ve_dom::contain::resolve_contained(&root, &page.base_dir, src) {
-                    Ok(path) if module => read_module_tree(&root, &path, &mut seen, &mut out, &mut problems),
                     Ok(path) => match std::fs::read_to_string(&path) {
                         Ok(text) => out.push(text),
                         Err(_) => push_unique(&mut problems, format!("cannot read script {src}")),
@@ -92,7 +101,7 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
                 let text = doc.text_content(n);
                 if module {
                     for spec in static_imports(&text) {
-                        match ve_dom::contain::resolve_contained(&root, &page.base_dir, &spec) {
+                        match ve_js::module_path(&root, &page_file, &spec) {
                             Ok(path) => read_module_tree(&root, &path, &mut seen, &mut out, &mut problems),
                             Err(e) => push_unique(&mut problems, format!("cannot read module {spec}: {e}")),
                         }
@@ -254,6 +263,34 @@ mod tests {
         let r = check_source(&page_in(&dir, "<div>x</div><script type=module>import './gone.js';</script>"));
         assert!(r.page_problems.iter().any(|p| p.contains("gone.js")), "{:?}", r.page_problems);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_relative_import_is_checked_where_the_loader_finds_it() {
+        let top = temp_dir("lexical");
+        let _ = std::fs::remove_dir_all(&top);
+        let root = top.join("root");
+        std::fs::create_dir_all(root.join("kit")).unwrap();
+        std::fs::create_dir_all(root.join("films/a")).unwrap();
+        std::fs::create_dir_all(root.join("shared/deep/lib")).unwrap();
+        std::fs::write(root.join("kit/x.js"), "export const x = new ResizeObserver(() => {});").unwrap();
+        std::fs::write(root.join("shared/deep/lib/m.js"), "import { x } from '../../../kit/x.js'; export const m = x;").unwrap();
+        std::fs::write(top.join("outside.js"), "export const o = 1;").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(root.join("shared/deep/lib"), root.join("films/a/lib")).unwrap();
+        let page = |html: &str| PageSource::from_html(html, &root.join("films/a")).with_root(Some(&root));
+        let r = check_source(&page("<div>x</div><script type=module>import { x } from '../../kit/x.js';</script>"));
+        assert!(r.page_problems.is_empty(), "{:?}", r.page_problems);
+        assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
+        #[cfg(unix)]
+        {
+            let r = check_source(&page("<div>x</div><script type=module src='lib/m.js'></script>"));
+            assert!(r.page_problems.is_empty(), "the url of lib/m.js is films/a/lib/m.js, so ../../../kit is the root's kit: {:?}", r.page_problems);
+            assert_eq!(r.unsupported_dom, vec!["ResizeObserver"]);
+        }
+        let r = check_source(&page("<div>x</div><script type=module>import '../../../outside.js';</script>"));
+        assert!(r.page_problems.iter().any(|p| p.contains("outside.js")), "an import that leaves the root is refused: {:?}", r.page_problems);
+        std::fs::remove_dir_all(&top).unwrap();
     }
 
     #[test]
