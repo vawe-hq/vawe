@@ -55,7 +55,7 @@ Rules that keep four agents apart:
 - `JsRuntime` is not `Send`: create it on the worker thread, never move it.
 - A render of N frames at fps F splits into W contiguous slices. Worker k renders frames `[kN/W, (k+1)N/W)` in order, with its own page load and its own seeks. Frame order at the sink is restored by index (an ordered channel into the single `FrameSink`).
 - Because a frame is a pure function of `t`, a slice may start at any frame: the worker loads the page, seeks to its first `t`, and renders. Page scripts that accumulate state between seeks break this rule and are a contract failure (the Chrome pipeline has the same rule).
-- The GPU device is one per process; workers submit scenes to it through `Compositor`. M0 is single worker (`FrameRenderer`), the slice runner is the cli agent's job.
+- The GPU adapter is one per process; each `GpuCompositor` opens its own device and queue on it, so workers do not wait on each other's wgpu locks. Workers take 15-frame slices in order and may run at most 512 MB of frames ahead of the writer.
 
 ## Canvas size
 
