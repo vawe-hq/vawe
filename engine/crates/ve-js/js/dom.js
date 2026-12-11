@@ -161,6 +161,9 @@
     get length() { return this.data.length; }
     get wholeText() { return this.data; }
     remove() { ops.op_ve_remove(this._id); }
+    before(...n) { const p = this.parentNode; if (p) for (const x of n) insert(p, toNode(x), this); }
+    after(...n) { const p = this.parentNode; const next = this.nextSibling; if (p) for (const x of n) insert(p, toNode(x), next); }
+    replaceWith(...n) { this.before(...n); this.remove(); }
   }
   class Text extends CharacterData {}
   class Comment extends CharacterData {}

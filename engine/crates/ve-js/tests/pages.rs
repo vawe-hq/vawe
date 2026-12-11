@@ -414,3 +414,13 @@ fn a_css_font_face_reads_loaded_after_ready_only_when_text_uses_it() {
     let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
     assert_eq!(value(&mut p, "window.out"), r#"[["unloaded","unloaded"],["Used loaded","Idle unloaded"]]"#);
 }
+
+#[test]
+fn text_and_comment_nodes_have_before_after_and_replace_with() {
+    let mut p = open("child-node", r#"<body><p id=p>b</p><script type="module">
+    const t = document.getElementById('p').firstChild;
+    t.before('a'); t.after(document.createElement('i')); t.replaceWith('B');
+    window.out = document.getElementById('p').innerHTML;
+    </script></body>"#);
+    assert_eq!(value(&mut p, "window.out"), r#""aB<i></i>""#);
+}

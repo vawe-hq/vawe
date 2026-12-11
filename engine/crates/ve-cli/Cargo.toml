@@ -17,6 +17,7 @@ name = "vawe-engine"
 path = "src/main.rs"
 
 [dependencies]
+serde_json = "=1.0.157"
 ve-dom.workspace = true
 ve-style.workspace = true
 ve-anim.workspace = true

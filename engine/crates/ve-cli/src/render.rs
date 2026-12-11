@@ -197,6 +197,11 @@ impl FrameRenderer {
     pub fn timings(&self) -> ve_render::Timings {
         self.inner.timings
     }
+
+    /// Evaluates an expression in the page as it stands after the last frame (a promise is awaited); JSON text.
+    pub fn eval_json(&mut self, expression: &str) -> Result<String, CliError> {
+        Ok(self.inner.eval_json(expression)?)
+    }
 }
 
 /// Longest film and highest rate accepted; past these a typo would queue hours of frames.

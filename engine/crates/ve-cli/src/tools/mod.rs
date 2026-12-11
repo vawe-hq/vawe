@@ -1,5 +1,6 @@
 //! Verification tools: `verify`, Chrome reference cache, side-by-side output, stage timings, motion measure.
 
+pub mod boxes;
 pub mod motion;
 pub mod refs;
 pub mod sidebyside;

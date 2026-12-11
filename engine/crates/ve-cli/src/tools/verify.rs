@@ -139,6 +139,29 @@ pub fn parse_times(list: &str) -> Result<Vec<f64>, CliError> {
     Ok(times)
 }
 
+/// The times to compare, the frame size, and the engine seek for each time (the frame Chrome shows there).
+pub type Plan = (Vec<f64>, (u32, u32), Vec<f64>);
+
+pub fn plan(source: &PageSource, opts: &VerifyOpts) -> Result<Plan, CliError> {
+    let times = match &opts.at {
+        Some(t) => t.clone(),
+        None => default_times(source.meta_duration()?),
+    };
+    let size = match opts.size {
+        Some(s) => s,
+        None => source
+            .doc
+            .meta_content("verify-size")
+            .map(|s| crate::render::parse_size(s.trim()))
+            .transpose()
+            .map_err(|e| CliError::new(ExitCode::Usage, format!("<meta name=\"verify-size\">: {}", e.error), e.fix))?
+            .unwrap_or(DEFAULT_SIZE),
+    };
+    let duration = source.meta_duration().ok();
+    let seeks = times.iter().map(|t| chrome_seek(*t, duration, page_fps(source))).collect();
+    Ok((times, size, seeks))
+}
+
 pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRefs) -> PageResult {
     let mut r = PageResult { label: label.to_string(), ..PageResult::default() };
     let source = match PageSource::load(path) {
@@ -153,29 +176,14 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
     if !r.check_ok {
         r.problems.push(format!("check: css [{}] dom [{}] page [{}]", report.unsupported_css.join(", "), report.unsupported_dom.join(", "), report.page_problems.join("; ")));
     }
-    let times = match &opts.at {
-        Some(t) => t.clone(),
-        None => match source.meta_duration() {
-            Ok(d) => default_times(d),
-            Err(e) => {
-                r.problems.push(format!("{} ({})", e.error, e.fix));
-                return r;
-            }
-        },
-    };
-    let size = match opts.size {
-        Some(s) => s,
-        None => match source.doc.meta_content("verify-size").map(|s| crate::render::parse_size(s.trim())).transpose() {
-            Ok(s) => s.unwrap_or(DEFAULT_SIZE),
-            Err(e) => {
-                r.problems.push(format!("<meta name=\"verify-size\">: {}", e.error));
-                return r;
-            }
-        },
+    let (times, size, seeks) = match plan(&source, opts) {
+        Ok(p) => p,
+        Err(e) => {
+            r.problems.push(format!("{} ({})", e.error, e.fix));
+            return r;
+        }
     };
     r.frames = times.len();
-    let duration = source.meta_duration().ok();
-    let seeks: Vec<f64> = times.iter().map(|t| chrome_seek(*t, duration, page_fps(&source))).collect();
     let renders = match render_all(path, opts.root.as_deref(), size, &seeks) {
         Ok(x) => x,
         Err(e) => {

@@ -143,6 +143,9 @@ enum Command {
         /// Skip the Chrome comparison (check and determinism only)
         #[arg(long)]
         no_chrome: bool,
+        /// Compare every element's box, font, transform, text runs and baseline with Chrome instead of the pixels
+        #[arg(long, conflicts_with = "no_chrome")]
+        boxes: bool,
         /// Print mean ms per stage for each page
         #[arg(long)]
         timings: bool,
@@ -191,7 +194,7 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
         Command::Still { page, t, out, size, root } => render::run_still(&page, t, render::parse_size(&size)?, &out, root.as_deref()),
         Command::Check { page, root } => check::run_check(&page, root.as_deref()),
         Command::Conformance { dir, strict, chrome_ref, min_ssim } => conformance::run_conformance(&dir, strict, chrome_ref.as_deref(), min_ssim),
-        Command::Verify { paths, golden, golden_file, at, size, min_ssim, out, no_chrome, timings, vawe_repo, refs_cache, chrome_jobs, root: core_root } => {
+        Command::Verify { paths, golden, golden_file, at, size, min_ssim, out, no_chrome, boxes, timings, vawe_repo, refs_cache, chrome_jobs, root: core_root } => {
             let repo = vawe_repo.or_else(|| std::env::var_os("VAWE_REPO").map(PathBuf::from));
             let (pages, root, skipped) = if golden {
                 let repo = repo.clone().ok_or_else(|| CliError::new(ExitCode::Usage, "--golden needs the vawe repo", "pass --vawe-repo <checkout> or set VAWE_REPO"))?;
@@ -205,7 +208,7 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             }
             let opts = tools::verify::VerifyOpts { size: size.as_deref().map(render::parse_size).transpose()?, at: at.map(|a| tools::verify::parse_times(&a)).transpose()?, min_ssim, out, chrome: !no_chrome, timings, root: core_root };
             let refs = tools::refs::ChromeRefs { cache: refs_cache.unwrap_or_else(tools::refs::default_cache), vawe_repo: repo, jobs: chrome_jobs };
-            let result = tools::verify::run_verify(&pages, root.as_deref(), &opts, &refs);
+            let result = if boxes { tools::boxes::run_boxes(&pages, &opts, &refs) } else { tools::verify::run_verify(&pages, root.as_deref(), &opts, &refs) };
             if !skipped.is_empty() {
                 println!("{} golden page(s) skipped: not in this checkout", skipped.len());
             }
