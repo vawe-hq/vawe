@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds ANGLE (libEGL, libGLESv2; Metal backend only) at the revision of the pinned Chrome and installs it where
 # vawe-engine looks for it (~/.cache/vawe-engine/angle). The revision is `angle_revision` in Chromium's DEPS at the
-# Chrome version of the vawe repo's .puppeteerrc.cjs. About 3 GB of sources and 10 minutes on an M-series Mac.
+# Chrome version of the vawe repo's .puppeteerrc.cjs. About 9 GB of disk and 15 minutes on an M-series Mac.
 set -eu
 CHROME=${CHROME:-156.0.8078.80}
 WORK=${WORK:-$HOME/.cache/vawe-engine/angle-build}
@@ -11,6 +11,7 @@ mkdir -p "$WORK"
 cd "$WORK"
 [ -d depot_tools ] || git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
 export PATH="$WORK/depot_tools:$PATH" DEPOT_TOOLS_UPDATE=0 DEPOT_TOOLS_METRICS=0
+[ -f depot_tools/python3_bin_reldir.txt ] || depot_tools/ensure_bootstrap >/dev/null 2>&1 || true
 mkdir -p angle
 cd angle
 [ -d .git ] || { git init -q && git remote add origin https://chromium.googlesource.com/angle/angle; }
