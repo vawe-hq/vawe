@@ -453,11 +453,11 @@ fn grid_lines_and_spans_place_items() {
 }
 
 #[test]
-fn intrinsic_size_keywords_are_recorded_as_unsupported() {
+fn intrinsic_size_keywords_taffy_cannot_measure_are_recorded_as_unsupported() {
     let _ = ve_dom::diag::take();
-    let _ = lay("<style>#a{width:min-content}</style><body><div id=a>x</div>");
-    let found = ve_dom::diag::take();
-    assert!(found.iter().any(|u| u.property == "width"), "{found:?}");
+    let _ = lay("<style>#a{width:fit-content;min-height:max-content} #b{width:min-content;height:max-content}</style><body><div id=a>x</div><div id=b>x</div>");
+    let found: Vec<_> = ve_dom::diag::take().into_iter().map(|u| u.property).collect();
+    assert_eq!(found, ["width", "min-height"]);
 }
 
 fn lay_video(html: &str) -> (Document, LayoutTree) {
@@ -640,6 +640,23 @@ fn restyled_layout_equals_a_fresh_one() {
     let moved = rect(&doc, &kept.layout_changed(&doc, &styles_with(html, &[("s1", "width", "40px")]), &fonts, VIEWPORT, &[(s1, "width".into())]).unwrap(), "s1");
     assert_eq!(moved.w, 40.0);
     let _ = w;
+}
+
+
+#[test]
+fn min_and_max_content_widths_are_the_shrink_to_fit_widths() {
+    let (doc, tree) = lay(
+        "<style>body{margin:0;font:20px sans-serif} .w{width:100px} #max{width:max-content;padding:0 7px} #min{width:min-content;border:3px solid;box-sizing:border-box} \
+         #floor{min-width:max-content;width:10px} #cap{max-width:min-content} span{display:inline-block}</style><body>\
+         <div class=w><div id=max>aa bbb cccc</div><div id=min>aa bbb cccc</div><div id=floor>aa bbb</div><div id=cap>aa bbb</div></div>\
+         <span id=line>aa bbb cccc</span><br><span id=word>cccc</span><br><span id=two>aa bbb</span><br><span id=bbb>bbb</span>",
+    );
+    let (line, word) = (rect(&doc, &tree, "line").w, rect(&doc, &tree, "word").w);
+    assert!(line > 100.0, "the line is wider than its 100px parent: {line}");
+    assert!(close(rect(&doc, &tree, "max").w, line + 14.0), "max-content plus padding");
+    assert!(close(rect(&doc, &tree, "min").w, word + 6.0), "min-content: the longest word plus the border");
+    assert!(close(rect(&doc, &tree, "floor").w, rect(&doc, &tree, "two").w), "min-width: max-content wins over width");
+    assert!(close(rect(&doc, &tree, "cap").w, rect(&doc, &tree, "bbb").w), "max-width: min-content caps the block");
 }
 
 #[test]

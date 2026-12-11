@@ -73,7 +73,13 @@ fn limit(v: css::Size, basis: Option<f32>, what: &str) -> LengthPercentageAuto {
     }
 }
 
+/// `min-content` and `max-content` widths are measured by the builder (`fit_intrinsic_width`), and a `height` keyword is
+/// the automatic block size, as in Chrome; the box gets `auto` here. Every other intrinsic keyword is refused.
 fn intrinsic<T: TaffyAuto>(v: css::Size, what: &str) -> T {
+    let measured = matches!(what, "width" | "min-width" | "max-width") && matches!(v, css::Size::MinContent | css::Size::MaxContent);
+    if measured || what == "height" {
+        return auto();
+    }
     let keyword = match v {
         css::Size::MinContent => "min-content",
         css::Size::MaxContent => "max-content",
@@ -82,6 +88,16 @@ fn intrinsic<T: TaffyAuto>(v: css::Size, what: &str) -> T {
     };
     ve_dom::diag::unsupported(what, keyword, "Taffy has no intrinsic size keywords");
     auto()
+}
+
+/// The available space that measures `width`, `min-width` and `max-width` when they are `min-content` or `max-content`.
+pub fn intrinsic_widths(cs: &ComputedStyle) -> [Option<taffy::AvailableSpace>; 3] {
+    let space = |s: css::Size| match s {
+        css::Size::MinContent => Some(taffy::AvailableSpace::MinContent),
+        css::Size::MaxContent => Some(taffy::AvailableSpace::MaxContent),
+        css::Size::Auto | css::Size::None | css::Size::Lp(_) | css::Size::FitContent => None,
+    };
+    [space(cs.width()), space(cs.min_width()), space(cs.max_width())]
 }
 
 /// True when a length of the box is `calc()` mixing `%` and a fixed part.
