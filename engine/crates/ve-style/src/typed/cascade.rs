@@ -10,7 +10,7 @@ use ve_dom::{Document, NodeId};
 
 use super::convert::{Cx, Decl, apply, extra};
 use super::registry::{ComputedStyle, Longhand};
-use super::types::BorderStyle;
+use super::types::{BorderStyle, Display, Position};
 use super::unsupported::Unsupported;
 use crate::cascade::{Candidate, Origin, PRESENTATION, RankedRule, UA_CSS, rank, resolve_custom};
 use crate::sheet::{FontFaceRule, KeyframesRule, parse_opts, parse_sheet};
@@ -503,6 +503,7 @@ impl StyleEngine {
         }
         style.ctx = LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 };
         zero_hidden_borders(&mut style);
+        blockify(&mut style, parent);
         style
     }
 }
@@ -525,6 +526,21 @@ fn record(style: &mut ComputedStyle, label: &str, decl: &RawDecl, reason: String
         ve_dom::diag::record(u.clone());
         style.unsupported.push(u);
     }
+}
+
+/// CSS Display 3 section 2.7: the root, an absolutely positioned box and a flex or grid item are block-level.
+fn blockify(style: &mut ComputedStyle, parent: Option<&ComputedStyle>) {
+    let in_flex_or_grid = parent.is_some_and(|p| matches!(p.display, Display::Flex | Display::Grid | Display::InlineFlex | Display::InlineGrid));
+    if !(parent.is_none() || in_flex_or_grid || matches!(style.position, Position::Absolute | Position::Fixed)) {
+        return;
+    }
+    style.display = match style.display {
+        Display::Inline | Display::InlineBlock => Display::Block,
+        Display::InlineFlex => Display::Flex,
+        Display::InlineGrid => Display::Grid,
+        Display::InlineTable => Display::Table,
+        other => other,
+    };
 }
 
 fn zero_hidden_borders(style: &mut ComputedStyle) {

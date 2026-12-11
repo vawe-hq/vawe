@@ -233,3 +233,18 @@ fn unsupported_text_decoration_and_dash_values_are_refused() {
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }
 }
+
+#[test]
+fn an_absolute_box_and_a_flex_item_compute_to_block_level() {
+    let (doc, map) = resolve("<html><body><canvas id=a style='position:absolute'></canvas><div style='display:flex'><span id=b style='display:inline-flex'></span></div><span id=c></span></body></html>");
+    let display = |id: &str| of(&doc, &map, id).computed_text("display").unwrap();
+    assert_eq!((display("a"), display("b"), display("c")), ("block".to_string(), "flex".to_string(), "inline".to_string()));
+}
+
+#[test]
+fn a_computed_length_has_six_significant_digits() {
+    let (doc, map) = resolve("<html><body><p id=a style='font-size:103.5127px;letter-spacing:-1.035127px;width:0.1px'></p></body></html>");
+    let a = of(&doc, &map, "a");
+    let got = ["font-size", "letter-spacing", "width"].map(|p| a.computed_text(p).unwrap());
+    assert_eq!(got, ["103.513px", "-1.03513px", "0.1px"]);
+}

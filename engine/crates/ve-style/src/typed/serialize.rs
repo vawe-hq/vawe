@@ -8,8 +8,14 @@ use super::registry::{ComputedStyle, Longhand};
 use super::types::*;
 use crate::Rgba;
 
+/// Six significant digits, as Chrome prints a number.
 fn num(v: f32) -> String {
-    let text = format!("{v:.4}");
+    let v = v as f64;
+    let decimals = if v == 0.0 { 0 } else { (5 - v.abs().log10().floor() as i32).clamp(0, 12) as usize };
+    let text = format!("{v:.decimals$}");
+    if !text.contains('.') {
+        return if text == "-0" { "0".to_string() } else { text };
+    }
     let trimmed = text.trim_end_matches('0').trim_end_matches('.');
     if trimmed == "-0" { "0".to_string() } else { trimmed.to_string() }
 }
