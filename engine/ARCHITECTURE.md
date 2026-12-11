@@ -92,7 +92,7 @@ Checked on crates.io and docs.rs on 2026-12-09. Pins are exact in the root `Carg
 | taffy | 0.16.1 | block, flex, grid |
 | parley, fontique | 0.14.0 | text layout and font fallback; both need peniko 0.6 |
 | parley_engine | 0.14.0, vendored in `vendor/parley_engine` | one change, `blink_mac_ascent` in `src/shape/shaped_text.rs`: a font named Times, Helvetica or Courier gets Blink's macOS ascent (rounded ascent plus 15% of rounded ascent + descent, `FontMetrics::AscentDescentWithHacks`). The bundled sans and serif faces carry those names (`ve-layout/src/fonts.rs`). Drop the vendor copy when parley takes a metrics hook |
-| fontique | 0.14.0, vendored in `vendor/fontique` | one change, `FontInfoOverride::weight_range` in `src/font.rs`: a page `@font-face` face keeps its `font-weight` range, and `synthesis` follows Blink with it: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked. Drop the vendor copy when fontique takes `@font-face` ranges |
+| fontique | 0.14.0, vendored in `vendor/fontique` | one change, `FontInfoOverride::weight_range` in `src/font.rs`: a page `@font-face` face keeps its `font-weight` range, and `synthesis` follows Blink with it: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked; and `FontInfoOverride::width_range`: font matching takes the asked width clamped to a face's `font-stretch` range, and so does the `wdth` axis. Drop the vendor copy when fontique takes `@font-face` ranges |
 | skrifa | 0.50.0 | the exact version vello 0.12.1 asks for |
 | vello | 0.12.1 | requires wgpu ^30, peniko ^0.6.1, skrifa ^0.50 |
 | wgpu | 30.0.2 | NOT 31: vello 0.12.1 asks for ^30.0.0 |
@@ -155,6 +155,7 @@ Measured against Chrome on macOS, the reference for the Chrome frames.
 - Raster: both compositors fill glyph paths from `outline::GlyphCache`. Core Text font smoothing widens each glyph by `smoothing_dilation(ppem)` device pixels on each side and raises its top edges by twice that, bottoms staying put; the paths carry the same offset (FreeType's emboldening).
 - Synthesis: a face with no italic is skewed by tan 14 degrees; a face 200 or more lighter than asked for is emboldened by Skia's fake-bold width.
 - Page faces follow Blink's `@font-face` weight range: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked.
+- Width: a page face's `font-stretch` descriptor (one value or a range) takes part in font matching, and the `wdth` axis takes the asked `font-stretch` clamped to it, as Blink does. A face without the descriptor matches by its own width and its `wdth` axis takes the asked value. A font with no `wdth` axis and no wider face draws at its own width, as in Chrome.
 - Optical size: the `opsz` axis of a variable font is the font size in px, as Blink does for `font-optical-sizing: auto` (the only value ve-style takes).
 - `system-ui`, `-apple-system` and `BlinkMacSystemFont` are the installed system UI font (San Francisco on macOS, as in Chrome): no free font has its metrics. The page gets a warning, as for any system font; on a machine with none, the next family of the list is used.
 

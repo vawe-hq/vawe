@@ -85,6 +85,7 @@ impl Env {
                 weight,
                 style: face.italic.then_some(parley::fontique::FontStyle::Italic),
                 weight_range: Some(range),
+                width_range: face.stretch.map(|(lo, hi)| (FontWidth::from_percentage(lo), FontWidth::from_percentage(hi))),
                 ..Default::default()
             };
             self.font_cx.collection.register_fonts(blob, Some(info));

@@ -275,7 +275,7 @@ impl PageHost for EngineHost {
         let mut weights = face.weight.split_whitespace().filter_map(|w| w.parse::<u16>().ok());
         let (lo, hi) = (weights.next().unwrap_or(400), weights.next());
         let italic = face.style.starts_with("italic") || face.style.starts_with("oblique");
-        self.shared.borrow_mut().fonts.register(FontFace { family: face.family.clone(), weight_min: lo, weight_max: hi.unwrap_or(lo), italic, data: Arc::new(data) });
+        self.shared.borrow_mut().fonts.register(FontFace { family: face.family.clone(), weight_min: lo, weight_max: hi.unwrap_or(lo), italic, stretch: None, data: Arc::new(data) });
         Ok(())
     }
 

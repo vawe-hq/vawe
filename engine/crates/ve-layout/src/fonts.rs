@@ -117,7 +117,7 @@ pub fn to_sfnt(bytes: Vec<u8>) -> Option<Vec<u8>> {
     decode_sfnt(bytes).ok()
 }
 
-fn decode_sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+pub(crate) fn decode_sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
     let head = bytes.get(..4).ok_or_else(|| "the file is empty or too short to be a font".to_string())?;
     match head {
         b"wOF2" => wuff::decompress_woff2(&bytes).map_err(|e| format!("woff2 decode failed: {e:?}")),
@@ -156,7 +156,7 @@ pub fn load_font_registry(faces: &[FontFaceRule], base_dir: &Path) -> (FontRegis
             }
         }
         match loaded {
-            Some(data) => reg.register(FontFace { family: face.family.clone(), weight_min: face.weight_min, weight_max: face.weight_max, italic: face.italic, data: Arc::new(data) }),
+            Some(data) => reg.register(FontFace { family: face.family.clone(), weight_min: face.weight_min, weight_max: face.weight_max, italic: face.italic, stretch: face.stretch, data: Arc::new(data) }),
             None if reasons.is_empty() => missing.push(format!("{}: the @font-face has no src", face.family)),
             None => missing.push(format!("{}: {}", face.family, reasons.join("; "))),
         }

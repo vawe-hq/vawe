@@ -225,7 +225,7 @@ fn skipped_font_sources_are_reported_with_the_reason() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("bad.woff2"), b"wOF2 not really a font").unwrap();
     let src = |url: &str| ve_style::FontSource { url: url.into(), format: None };
-    let face = |family: &str, urls: &[&str]| ve_style::FontFaceRule { family: family.into(), sources: urls.iter().map(|u| src(u)).collect(), weight_min: 400, weight_max: 400, italic: false };
+    let face = |family: &str, urls: &[&str]| ve_style::FontFaceRule { family: family.into(), sources: urls.iter().map(|u| src(u)).collect(), weight_min: 400, weight_max: 400, italic: false, stretch: None };
     let faces = [face("A", &["data:font/woff2;base64,AAAA", "https://x.test/a.woff2", "gone.ttf"]), face("B", &["bad.woff2"]), face("C", &[])];
     let (reg, missing) = load_font_registry(&faces, &dir);
     assert!(reg.faces().is_empty());
@@ -342,6 +342,48 @@ fn a_variable_face_takes_the_weight_clamped_to_its_range_and_is_emboldened_below
     let (light, light_asked_600) = (anybody_run("100 500", 500), anybody_run("100 500", 600));
     assert_eq!(light_asked_600.normalized_coords, light.normalized_coords);
     assert!(light_asked_600.embolden > 0.0);
+}
+
+fn stretch_face(stretch: &str) -> Vec<u8> {
+    let base = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/pages/text"));
+    let html = format!(
+        "<style>@font-face{{font-family:A;src:url(Archivo.woff2);font-stretch:100%}}@font-face{{font-family:A;src:url(Anybody.woff2);font-stretch:125%}}\
+         p{{font:400 40px A;font-stretch:{stretch}}}</style><p id=a>Wave</p>"
+    );
+    let (doc, tree) = lay_with(&html, base, VIEWPORT);
+    let run = runs_of(&doc, &tree, "a").remove(0);
+    tree.font_bytes(run.font).unwrap().to_vec()
+}
+
+#[test]
+fn font_stretch_picks_the_face_its_font_face_rule_declares() {
+    let base = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/pages/text"));
+    let anybody = crate::fonts::decode_sfnt(std::fs::read(base.join("Anybody.woff2")).unwrap()).unwrap();
+    let archivo = crate::fonts::decode_sfnt(std::fs::read(base.join("Archivo.woff2")).unwrap()).unwrap();
+    for (stretch, want, name) in [("normal", &archivo, "Archivo"), ("125%", &anybody, "Anybody"), ("expanded", &anybody, "Anybody"), ("112.5%", &anybody, "Anybody"), ("condensed", &archivo, "Archivo")] {
+        assert!(stretch_face(stretch) == **want, "font-stretch {stretch} draws {name}");
+    }
+}
+
+#[test]
+fn the_wdth_axis_takes_font_stretch_clamped_to_the_face_range_as_in_blink() {
+    let sf = Path::new("/System/Library/Fonts/SFNS.ttf");
+    if !sf.is_file() {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("ve-layout-wdth-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::copy(sf, dir.join("sf.ttf")).unwrap();
+    let wdth = |face: &str, stretch: &str| {
+        let html = format!("<style>@font-face{{font-family:S;src:url(sf.ttf);{face}}}p{{font:400 40px S;font-stretch:{stretch}}}</style><p id=a>Wave</p>");
+        let (doc, tree) = lay_with(&html, &dir, VIEWPORT);
+        runs_of(&doc, &tree, "a").remove(0).normalized_coords
+    };
+    assert_ne!(wdth("", "125%"), wdth("", "100%"), "no range: the axis takes the request");
+    assert_eq!(wdth("", "expanded"), wdth("", "125%"));
+    assert_eq!(wdth("font-stretch:75% 110%", "125%"), wdth("", "110%"), "clamped to the range");
+    assert_eq!(wdth("font-stretch:100%", "60%"), wdth("", "100%"), "a single value pins the axis");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
@@ -585,3 +627,4 @@ fn restyled_layout_equals_a_fresh_one() {
     assert_eq!(moved.w, 40.0);
     let _ = w;
 }
+

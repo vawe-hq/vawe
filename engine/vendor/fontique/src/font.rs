@@ -27,6 +27,7 @@ pub struct FontInfo {
     charmap_index: CharmapIndex,
     unicode_range: Option<UnicodeRangeSet>,
     weight_range: Option<(f32, f32)>,
+    width_range: Option<(f32, f32)>,
 }
 
 impl FontInfo {
@@ -77,6 +78,15 @@ impl FontInfo {
         self.width
     }
 
+    /// The width this font offers for a request of `width`: the request clamped to the declared `font-stretch` range,
+    /// as CSS font matching treats a range, else the font's own width.
+    pub fn width_for(&self, width: FontWidth) -> FontWidth {
+        match self.width_range {
+            Some((min, max)) => FontWidth::from_percentage(width.percentage().clamp(min, max)),
+            None => self.width,
+        }
+    }
+
     /// Returns the visual style or 'slope' of the font.
     pub fn style(&self) -> FontStyle {
         self.style
@@ -103,10 +113,15 @@ impl FontInfo {
         // 1. A `FontInfoOverride` overrides the width, style, or weight.
         // 2. A non-conformant font specifies different values in its OS/2 and `fvar` tables.
         //      - See: <https://learn.microsoft.com/en-us/typography/opentype/spec/dvaraxistag_wght#additional-information>
+        // Blink: the `wdth` axis takes the request clamped to the declared `font-stretch` range.
+        let wdth = match self.width_range {
+            Some((min, max)) => width.percentage().clamp(min, max),
+            None => width.percentage(),
+        };
         if let Some(width_axis) = self.axes.iter().find(|axis| axis.tag == Tag::new(b"wdth"))
-            && width_axis.default != width.percentage()
+            && width_axis.default != wdth
         {
-            synth = synth.with_width(width.percentage());
+            synth = synth.with_width(wdth);
         }
         if let Some((min, max)) = self.weight_range {
             // Blink: the `wght` axis takes the request clamped to the declared range, and a face
@@ -271,6 +286,7 @@ impl FontInfo {
             charmap_index,
             unicode_range: None,
             weight_range: None,
+            width_range: None,
         })
     }
 
@@ -316,6 +332,9 @@ impl FontInfo {
         }
         if let Some((min, max)) = info_override.weight_range {
             self.weight_range = Some((min.value(), max.value()));
+        }
+        if let Some((min, max)) = info_override.width_range {
+            self.width_range = Some((min.percentage(), max.percentage()));
         }
     }
 }
@@ -463,6 +482,8 @@ pub struct FontInfoOverride<'a> {
     /// The `@font-face` `font-weight` range, as Blink applies it: the `wght` axis is clamped to it and
     /// a face whose range ends below 600 is emboldened for a request of 600 or more.
     pub weight_range: Option<(FontWeight, FontWeight)>,
+    /// The `@font-face` `font-stretch` range: font matching takes the request clamped to it, and so does the `wdth` axis.
+    pub width_range: Option<(FontWidth, FontWidth)>,
 }
 
 #[cfg(test)]
