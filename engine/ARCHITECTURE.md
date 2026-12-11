@@ -177,6 +177,7 @@ A render never writes a wrong film and exits 0. A stage that meets input it cann
 
 - `navigator.gpu` is Deno's WebGPU (`ve-js/src/webgpu.rs`, `js/webgpu.js`; deno_webgpu 0.228.0 pins wgpu-core 29, vello uses wgpu 30, so two copies live in the process and share no textures). `canvas.getContext('webgpu')` renders into an offscreen texture; at the end of each seek the frame is copied to `PageState::canvas_frames` and drawn as `DisplayItem::Image`.
 - Bare imports resolve through the page's `<script type="importmap">` (`examples/three-webgpu`).
+- A GPU error that the page does not catch with `pushErrorScope` (an invalid shader or pipeline, a bad buffer write) and a lost device are page errors, so the render exits 3; Chrome only logs them and draws nothing for the failed call. The event loop runs once after each seek, so an error of the last seek is reported too.
 - three.js falls back to WebGL2 when it finds no adapter: check `renderer.backend.isWebGPUBackend` (class names are minified).
 - `getContext('webgl*')` reports a page error and returns null. `check` follows local module imports and fails a page that names WebGL, so vawe renders it with Chrome.
 

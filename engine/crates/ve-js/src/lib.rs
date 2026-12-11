@@ -397,7 +397,19 @@ impl JsPage {
             s.sync_css_animations();
             s.timeline.seek(t_ms)
         });
-        self.run_async("seek", format!("globalThis.__veSeek({})", t_ms / 1000.0), self.limits.seek_timeout)
+        self.run_async("seek", format!("globalThis.__veSeek({})", t_ms / 1000.0), self.limits.seek_timeout)?;
+        self.run_queued_tasks();
+        Ok(())
+    }
+
+    /// One poll of the event loop, without waiting: WebGPU reports the errors of the seek's GPU calls from queued tasks.
+    fn run_queued_tasks(&mut self) {
+        let _entered = self.rt.enter();
+        let runtime = &mut self.runtime;
+        let polled = self.rt.block_on(std::future::poll_fn(|cx| std::task::Poll::Ready(runtime.poll_event_loop(cx, PollEventLoopOptions::default()))));
+        if let std::task::Poll::Ready(Err(e)) = polled {
+            self.record_error("seek", e);
+        }
     }
 
     /// The animated value of every property of every animation at the current time.

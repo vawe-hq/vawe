@@ -13,6 +13,18 @@
     if (/^GPU|^WGSL/.test(name) && name !== 'gpu') hide(name, value);
   }
 
+  // Chrome only logs an uncaptured GPU error and draws nothing for the failed call; the engine fails the page instead.
+  const adapterProto = gpuModule.GPUAdapter.prototype;
+  const requestDevice = adapterProto.requestDevice;
+  adapterProto.requestDevice = async function (...args) {
+    const device = await requestDevice.apply(this, args);
+    device.addEventListener('uncapturederror', (e) => g.reportError(new Error(`WebGPU ${e.error.constructor.name}: ${e.error.message}`)));
+    device.lost.then((info) => {
+      if (info.reason !== 'destroyed') g.reportError(new Error(`WebGPU device lost: ${info.message}`));
+    });
+    return device;
+  };
+
   const canvases = [];
   const gpuContext = (canvas, node) => {
     if (canvas._gpu) return canvas._gpu.ctx;
