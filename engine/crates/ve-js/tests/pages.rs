@@ -396,3 +396,21 @@ fn an_iframe_has_a_document_of_its_own() {
         r#"[null,false,"HTML",true,true,true,true,1,1,"in srcdoc","from a file",null,true,"NotSupportedError: scripts in an <iframe> document are not run by vawe-engine yet"]"#
     );
 }
+
+#[test]
+fn a_css_font_face_reads_loaded_after_ready_only_when_text_uses_it() {
+    let page = temp_page(
+        "font-status",
+        &[(
+            "page.html",
+            r#"<style>@font-face{font-family:Used;src:url(f.ttf)} @font-face{font-family:Idle;src:url(f.ttf)} p{font-family:"Used",serif}</style><body><p>hi</p><script type="module">
+            const before = [...document.fonts].map((f) => f.status);
+            await document.fonts.ready;
+            window.out = [before, [...document.fonts].map((f) => f.family + ' ' + f.status)];
+            </script></body>"#,
+        )],
+    );
+    std::fs::write(page.with_file_name("f.ttf"), b"font bytes").unwrap();
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert_eq!(value(&mut p, "window.out"), r#"[["unloaded","unloaded"],["Used loaded","Idle unloaded"]]"#);
+}

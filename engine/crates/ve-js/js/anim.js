@@ -248,13 +248,33 @@
         this._faces = JSON.parse(ops.op_ve_font_faces()).map((f) => {
           const face = new FontFace(f.family, '', { weight: f.weight, style: f.style });
           face._src = f.path;
+          Object.defineProperty(face, '_css', { value: true });
           return face;
         });
       }
       return this._faces;
     }
     get size() { return this._all().length; }
-    get ready() { return Promise.all(this._all().filter((f) => f.status === 'loading').map((f) => f.loaded.catch(() => {}))).then(() => this); }
+    get ready() {
+      this._loadUsed();
+      return Promise.all(this._all().filter((f) => f.status === 'loading').map((f) => f.loaded.catch(() => {}))).then(() => this);
+    }
+    // Chrome loads an @font-face face once text in the page asks for its family, so after `ready` those faces read 'loaded'.
+    // The engine has already read every @font-face file.
+    _loadUsed() {
+      const waiting = this._all().filter((f) => f._css && f.status === 'unloaded');
+      if (!waiting.length) return;
+      const used = new Set();
+      for (const el of document.querySelectorAll('*')) {
+        if (![...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+        for (const fam of getComputedStyle(el).fontFamily.split(',')) used.add(unquote(fam.trim()).toLowerCase());
+      }
+      for (const f of waiting) {
+        if (!used.has(f.family.toLowerCase())) continue;
+        f.status = 'loaded';
+        f._d.resolve(f);
+      }
+    }
     add(face) { if (!this._all().includes(face)) this._all().push(face); return this; }
     delete(face) { const l = this._all(); const i = l.indexOf(face); if (i >= 0) l.splice(i, 1); return i >= 0; }
     clear() { this._all().length = 0; }
