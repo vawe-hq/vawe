@@ -62,7 +62,7 @@ function twirl(row) {
 }
 
 function nameCell(ctx, row) {
-  const sel = row.rowIds && ctx.isSelected(row.rowIds);
+  const sel = ctx.isSelected(row);
   return h('div', { class: `tl-name tl-name-${row.type}${sel ? ' sel' : ''}`, style: `padding-left:${6 + row.depth * 12}px` },
     twirl(row),
     h('i', { class: 'chip', style: `background:${row.color}` }),
@@ -87,13 +87,14 @@ function barFor(ctx, st, row, redraw) {
   const p = ctx.pps();
   const end = row.type === 'audio' ? row.start + (st.audioDur.get(row.src) ?? row.end - row.start) : row.end;
   const w = Math.max(4, (end - row.start) * p);
-  const sel = row.rowIds && ctx.isSelected(row.rowIds);
+  const sel = ctx.isSelected(row);
   const bar = h('div', {
     class: `tl-bar tl-bar-${row.type}${sel ? ' sel' : ''}`,
     style: `left:${row.start * p}px;width:${w}px;--c:${row.color}`,
     title: [row.label, `${row.start.toFixed(2)}s to ${end.toFixed(2)}s`, ...(row.easings ?? [])].join('\n'),
   });
   if (row.type === 'audio') bar.append(waveFor(ctx, st, row, w, redraw));
+  if (row.type === 'layer' && row.kind !== 'script') bar.append(h('i', { class: 'bar-h bar-in', 'data-mode': 'in' }), h('i', { class: 'bar-h bar-out', 'data-mode': 'out' }));
   return bar;
 }
 
@@ -144,11 +145,36 @@ function onRowsClick(ctx, st, redraw, e) {
     return;
   }
   const row = e.target.closest('.tl-row');
-  if (!row || e.target.closest('.key')) return;
+  if (!row || e.target.closest('.key') || e.target.closest('.tl-bar')) return;
   const item = st.flat.find((r) => r.id === row.dataset.id);
-  const layer = item?.type === 'prop' ? st.flat.find((r) => r.id === item.layerId) : item;
-  if (layer?.rowIds?.length) ctx.select(layer.rowIds[0], null);
-  else if (item) ctx.seek(item.start);
+  if (item) ctx.pickItem(st.flat.find((r) => r.id === item.layerId) ?? item, e.shiftKey || e.metaKey || e.ctrlKey);
+}
+
+const DRAG_PX = 3;
+
+function onBarDown(ctx, st, e) {
+  const bar = e.target.closest('.tl-bar');
+  const rowEl = bar?.closest('.tl-row');
+  const item = rowEl && st.flat.find((r) => r.id === rowEl.dataset.id);
+  if (!item || e.button !== 0) return;
+  e.preventDefault();
+  ctx.pickItem(item, e.shiftKey || e.metaKey || e.ctrlKey);
+  const mode = e.target.dataset?.mode || 'move';
+  const x0 = e.clientX;
+  let moved = false;
+  ctx.barDrag(item, mode, 'start', 0);
+  const move = (ev) => {
+    if (!moved && Math.abs(ev.clientX - x0) < DRAG_PX) return;
+    moved = true;
+    ctx.barDrag(item, mode, 'move', (ev.clientX - x0) / ctx.pps());
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    ctx.barDrag(item, mode, moved ? 'end' : 'cancel', 0);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
 }
 
 function dragWorkHandle(ctx, e, redraw) {
@@ -170,7 +196,8 @@ function dragWorkHandle(ctx, e, redraw) {
 }
 
 /**
- * ctx: { lanes, grid, ruler, rows, pps(), fps(), duration(), keyEl(rowId, keyIdx), isSelected(rowIds), select(rowId, keyIdx), seek(t), audioUrl(src), work(), onWork(w) }
+ * ctx: { lanes, grid, ruler, rows, pps(), fps(), duration(), keyEl(rowId, keyIdx), isSelected(item), pickItem(item, additive),
+ * barDrag(item, mode 'move'|'in'|'out', phase 'start'|'move'|'end'|'cancel', dtSeconds), seek(t), audioUrl(src), work(), onWork(w) }
  */
 export function createLayerTimeline(ctx) {
   const st = { model: { scenes: [], loose: [], script: null, audio: [], duration: 0 }, flat: [], open: new Set(), raf: 0, lastFilm: null, audioDur: new Map() };
@@ -191,6 +218,7 @@ export function createLayerTimeline(ctx) {
     if (!st.raf) st.raf = requestAnimationFrame(() => { st.raf = 0; renderRows(ctx, st, schedule); });
   }, { passive: true });
   ctx.rows.addEventListener('click', (e) => onRowsClick(ctx, st, schedule, e));
+  ctx.rows.addEventListener('pointerdown', (e) => { if (e.target.closest('.tl-bar') && !e.target.closest('.key')) onBarDown(ctx, st, e); });
   ctx.ruler.addEventListener('click', (e) => {
     const sc = e.target.closest('[data-seek]');
     if (sc) ctx.seek(Number(sc.dataset.seek));

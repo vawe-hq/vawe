@@ -134,7 +134,7 @@ const pageModel = async () => {
   const model = parsePage(fs.readFileSync(pageFile, 'utf8'));
   const length = await resolveLength(pageFile);
   if (length.auto) model.meta.duration = String(length.seconds);
-  return { path: relOf(pageFile), rev: revOf(), undo: editor.depth(), aspect: model.meta.aspect || '16:9', aspects: ASPECTS, model };
+  return { path: relOf(pageFile), rev: revOf(), undo: editor.depth(), redo: editor.redoDepth(), aspect: model.meta.aspect || '16:9', aspects: ASPECTS, model };
 };
 
 async function framedPage(aspect) {
@@ -619,6 +619,13 @@ function handleEditApi(req, res, url) {
   }
   if (req.method === 'POST' && url === '/api/undo') {
     syncWatchedPage();
+    if (editor.depth() > 0) {
+      editor.undo().then(pageModel).then(
+        (m) => sendJson(res, 200, { ok: true, restored: 'editor', ...m }),
+        (e) => sendJson(res, 200, { ok: false, restored: null, error: String(e.message) }),
+      );
+      return true;
+    }
     const snap = restoreLatestSnapshot(pageFile);
     if (snap.ok) {
       pageModel().then(
@@ -627,14 +634,15 @@ function handleEditApi(req, res, url) {
       );
       return true;
     }
-    if (editor.depth() > 0) {
-      editor.undo().then(pageModel).then(
-        (m) => sendJson(res, 200, { ok: true, restored: 'editor', ...m }),
-        (e) => sendJson(res, 200, { ok: false, restored: null, error: String(e.message) }),
-      );
-      return true;
-    }
     sendJson(res, 200, { ok: false, restored: null, error: snap.error || 'nothing to undo' });
+    return true;
+  }
+  if (req.method === 'POST' && url === '/api/redo') {
+    syncWatchedPage();
+    editor.redo().then(pageModel).then(
+      (m) => sendJson(res, 200, { ok: true, restored: 'editor', ...m }),
+      (e) => sendJson(res, 200, { ok: false, error: String(e.message) }),
+    );
     return true;
   }
   return false;

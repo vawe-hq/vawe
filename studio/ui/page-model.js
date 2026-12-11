@@ -76,11 +76,19 @@ function cssAnimationRow(a, el, timing, data, duration) {
   };
 }
 
-function waapiRow(eff, timing, data, duration) {
-  const live = eff.getKeyframes();
-  const call = data.animates.find((c) => c.keyframes.length === live.length
+/** The element.animate call in the source that made a live animation, or null when more than one could have (a computed option). */
+export function animateCallOf(calls, keyCount, timing) {
+  const fits = calls.filter((c) => c.keyframes.length === keyCount
     && (c.options.duration?.num == null || c.options.duration.num === timing.duration)
     && (c.options.delay?.num == null || c.options.delay.num === timing.delay));
+  const exact = fits.find((c) => c.options.duration?.num === timing.duration && c.options.delay?.num === timing.delay);
+  if (exact) return exact;
+  return fits.length === 1 ? fits[0] : null;
+}
+
+function waapiRow(eff, timing, data, duration) {
+  const live = eff.getKeyframes();
+  const call = animateCallOf(data.animates, live.length, timing);
   const dur = timing.duration / 1000, delay = timing.delay / 1000;
   const keys = live.map((k, i) => {
     const src = call?.keyframes[i];
@@ -91,7 +99,8 @@ function waapiRow(eff, timing, data, duration) {
       move: src ? (t) => setAnimateOffset(src, +clamp((t - delay) / dur, 0, 1).toFixed(4)) : null,
     };
   });
-  const setOpt = (field, ms) => (call ? (v) => setAnimateOption(call, field, ms ? v * 1000 : v) : null);
+  const literal = (field) => call && (field === 'easing' || !call.options[field] || call.options[field].num != null);
+  const setOpt = (field, ms) => (literal(field) ? (v) => setAnimateOption(call, field, ms ? v * 1000 : v) : null);
   return {
     kind: 'anim', source: call ? `element.animate at line ${call.line}` : 'computed, no literal found', keys,
     span: activeSpan(timing, duration),

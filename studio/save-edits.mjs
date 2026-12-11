@@ -5,6 +5,7 @@ import { applyEdits } from './page-source.mjs';
 /** The studio's writer for one page. Each undo step keeps the page before and after its edit, so undo refuses once anything else changed the file. */
 export function createEditor(file) {
   const steps = [];
+  const undone = [];
   let queue = Promise.resolve();
   // A rejected save restores the page it read, which would also erase a write made while its check ran.
   const oneAtATime = (fn) => {
@@ -22,6 +23,7 @@ export function createEditor(file) {
     try {
       const result = await check();
       steps.push({ before, after });
+      undone.length = 0;
       return result;
     } catch (e) {
       fs.writeFileSync(file, before);
@@ -36,9 +38,20 @@ export function createEditor(file) {
       steps.length = 0;
       throw new Error('the page changed after the last studio edit, so undo would erase that change; the undo steps are cleared');
     }
-    steps.pop();
+    undone.push(steps.pop());
     fs.writeFileSync(file, step.before);
   });
 
-  return { save, undo, depth: () => steps.length };
+  const redo = () => oneAtATime(() => {
+    const step = undone.at(-1);
+    if (!step) throw new Error('nothing to redo');
+    if (fs.readFileSync(file, 'utf8') !== step.before) {
+      undone.length = 0;
+      throw new Error('the page changed after the undo, so redo would erase that change; the redo steps are cleared');
+    }
+    steps.push(undone.pop());
+    fs.writeFileSync(file, step.after);
+  });
+
+  return { save, undo, redo, depth: () => steps.length, redoDepth: () => undone.length };
 }

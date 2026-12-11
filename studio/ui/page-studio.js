@@ -11,6 +11,9 @@ import { createOverlays } from './page-overlays.js';
 import { createMonitor } from './page-monitor.js';
 import { buildLayerModel, deriveScenes } from './layer-model.js';
 import { createLayerTimeline, LABEL_W } from './layer-timeline.js';
+import { buildInspector } from './inspector.js';
+import { createLiveSession } from './live-session.js';
+import { whyReadOnly } from './live-edit.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -46,6 +49,9 @@ const S = {
   t: 0,
   pps: 100,
   sel: null,
+  pick: null,
+  lm: null,
+  quietUntil: 0,
   units: {},
   playing: false,
   win: null,
@@ -104,6 +110,7 @@ function fit() {
   f.style.width = `${w}px`;
   f.style.height = `${hh}px`;
   f.style.transform = `scale(${k})`;
+  f.style.setProperty('--inv', String(1 / k));
   f.style.left = `${(st.clientWidth - w * k) / 2}px`;
   f.style.top = `${(st.clientHeight - hh * k) / 2}px`;
   overlays?.invalidateGeo?.();
@@ -115,6 +122,7 @@ function mountFrame() {
   return new Promise((resolve) => {
     sc.onload = async () => {
       S.win = sc.contentWindow;
+      S.win.document.addEventListener('click', onStageClick, true);
       try { await S.win.document.fonts.ready; } catch { /* page still seeks */ }
       await seek(S.t);
       rebuild();
@@ -148,9 +156,9 @@ function seekPageAnimations(win, t) {
   }
 }
 
-function fastSeek(t) {
+function fastSeek(t, force = false) {
   const nextT = clamp(t, 0, S.duration);
-  if (!S.playing && Math.abs(nextT - S.t) < 0.0005) return;
+  if (!force && !S.playing && Math.abs(nextT - S.t) < 0.0005) return;
   S.t = nextT;
   paintPlayhead();
   if (S.previewMode === 'video') { syncVideoTime(S.t); return; }
@@ -162,6 +170,7 @@ function fastSeek(t) {
     if (typeof win.seek === 'function') win.seek(S.t);
     for (const fn of win.__vaweFrameHooks || []) fn(S.t);
   } catch { /* ignore transient iframe state during rapid seek */ }
+  paintSelBoxes();
 }
 
 async function seek(t) {
@@ -264,21 +273,26 @@ function startKeyDrag(ev, el, row, key, idx, start) {
   ev.stopPropagation();
   ev.preventDefault();
   selectClip(row.id, idx, false);
-  if (!key.move) return;
+  if (!key.move) { say(whyReadOnly(row, 'offset'), true); return; }
   el.setPointerCapture(ev.pointerId);
   S.dragging = true;
+  S.keyDragging = true;
   const x0 = ev.clientX;
   const t0 = key.t;
-  let t = t0;
+  let moved = false;
   el.onpointermove = (e) => {
-    t = Math.max(0, t0 + (e.clientX - x0) / S.pps);
+    if (!moved && Math.abs(e.clientX - x0) < 2) return;
+    moved = true;
+    if (live.setKeyTime(row, idx, Math.max(0, t0 + (e.clientX - x0) / S.pps), false)) return;
+    const t = live.rowOf(row).keys[idx].t;
     el.style.left = `${px(t - start)}px`;
     say(`${row.label}: ${t.toFixed(2)}s (f${Math.round(t * S.fps)})`);
   };
   el.onpointerup = () => {
     el.onpointermove = el.onpointerup = null;
     S.dragging = false;
-    if (Math.abs(t - t0) * S.pps >= 2) commit(key.move(t));
+    S.keyDragging = false;
+    if (moved) live.flush(); else renderTimeline();
   };
 }
 
@@ -318,7 +332,8 @@ function layerModelNow() {
   const spectacle = S.rows.find((r) => r.kind === 'spectacle');
   const extra = spectacle ? [{ t: spectacle.keys[0].t, label: 'spectacle', rowId: spectacle.id, keyIdx: 0 }] : [];
   const script = S.win ? scriptInfo(S.win, worlds, S.duration, extra) : null;
-  return buildLayerModel({ rows: S.rows, scenes, audio: audioCuesOf(), duration: S.duration, script });
+  S.lm = buildLayerModel({ rows: S.rows, scenes, audio: audioCuesOf(), duration: S.duration, script });
+  return S.lm;
 }
 
 let layerTl = null;
@@ -329,8 +344,9 @@ function ensureLayerTimeline() {
     lanes: $('lanes'), grid: $('tl-grid'), ruler: $('ruler'), rows: $('tl-rows'),
     pps: () => S.pps, fps: () => S.fps, duration: () => S.duration,
     keyEl: keyElOf,
-    isSelected: (ids) => Boolean(S.sel && ids.includes(S.sel.row)),
-    select: (rowId, key) => selectClip(rowId, key),
+    isSelected: (item) => isPicked(item),
+    pickItem,
+    barDrag,
     seek: (t) => seek(t),
     audioUrl: audioUrlOf,
     work: () => S.work,
@@ -352,23 +368,60 @@ function renderTimeline() {
   overlays?.render();
 }
 
+function allLayers() {
+  const m = S.lm;
+  if (!m) return [];
+  return [...m.loose, ...(m.script ? [m.script] : []), ...m.scenes.flatMap((sc) => sc.layers)];
+}
+
+const layerById = (id) => allLayers().find((l) => l.id === id) ?? null;
+const layerOfRow = (rowId) => allLayers().find((l) => l.rowIds.includes(rowId)) ?? null;
+
+function isPicked(item) {
+  const p = S.pick;
+  if (!p) return false;
+  if (p.type === 'layer') return p.ids.has(item.layerId ?? item.id);
+  if (p.type === 'key') return (item.layerId ?? item.id) === p.id;
+  return (p.type === 'scene' || p.type === 'audio') && p.item.id === item.id;
+}
+
+function applyPick(pick) {
+  S.pick = pick;
+  const layer = pick?.type === 'layer' && pick.ids.size === 1 ? layerById([...pick.ids][0]) : null;
+  if (pick?.type === 'key') S.sel = { row: pick.rowId, key: pick.key };
+  else S.sel = layer?.rowIds?.length ? { row: layer.rowIds[0], key: null } : null;
+  renderTimeline();
+  syncBezierFromSelection();
+  renderInspector();
+  paintSelBoxes();
+  updateAiContext();
+}
+
+function pickItem(item, additive = false) {
+  if (item.type === 'scene' || item.type === 'audio') { applyPick({ type: item.type, item }); return; }
+  const id = item.layerId ?? item.id;
+  const ids = new Set(additive && S.pick?.type === 'layer' ? S.pick.ids : []);
+  if (additive && ids.has(id)) ids.delete(id); else ids.add(id);
+  applyPick(ids.size ? { type: 'layer', ids } : null);
+}
+
 function selectClip(rowId, key, redraw = true) {
-  S.sel = { row: rowId, key };
+  const layer = layerOfRow(rowId);
+  if (!layer) return;
+  if (key == null) { S.pick = { type: 'layer', ids: new Set([layer.id]) }; S.sel = { row: rowId, key: null }; }
+  else { S.pick = { type: 'key', id: layer.id, rowId, key }; S.sel = { row: rowId, key }; }
   const s = selected();
   if (s?.key) seek(s.key.t);
   if (redraw) renderTimeline();
   syncBezierFromSelection();
   renderInspector();
+  paintSelBoxes();
   updateAiContext();
 }
 
 function rebuild() {
   if (S.win) S.win.__seekAnimationsStale = true;
   S.rows = buildRows(S.win, S.data.model, { fps: S.fps, duration: S.duration, units: S.units });
-  if (!S.sel && S.rows.length) {
-    const firstClip = S.rows.find((r) => r.kind !== 'sound') || S.rows[0];
-    if (firstClip) S.sel = { row: firstClip.id, key: null };
-  }
   renderTimeline();
   syncBezierFromSelection();
   renderInspector();
@@ -506,31 +559,11 @@ function previewLiveBezier() {
   } catch { /* ignore invalid temporary curve */ }
 }
 
-async function saveBezier() {
+function saveBezier() {
   const css = `cubic-bezier(${S.bezier.map((n) => n.toFixed(2)).join(', ')})`;
-  const s = selected();
-  const payload = {
-    path: S.data?.path,
-    rowId: s?.row?.id || null,
-    label: s?.row?.label || null,
-    preset: S.bezierPreset,
-    bezier: S.bezier,
-    css,
-  };
-  try {
-    const r = await fetch('/api/easing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    if (r.ok) {
-      const res = await r.json();
-      if (res.path && res.model) { adopt(res); await mountFrame(); }
-      say(`saved ${css}`);
-      return;
-    }
-  } catch { /* fallback to /api/edit below */ }
-  if (s?.row?.timing?.easing?.set) {
-    await commit(s.row.timing.easing.set(css));
-  } else {
-    say(`previewing ${css}`);
-  }
+  const row = selected()?.row;
+  if (!row?.timing) { say(`previewing ${css}`); return; }
+  if (!live.setTiming(row, 'easing', css, true)) say(`easing ${css}`);
 }
 
 function initBezierEditor() {
@@ -571,6 +604,7 @@ function adopt(res) {
   }
   const canUndo = !res.undo;
   if ($('undo')) $('undo').disabled = canUndo;
+  if ($('redo')) $('redo').disabled = !res.redo;
   if ($('ai-undo-btn')) $('ai-undo-btn').disabled = canUndo;
   if ($('pagepath')) $('pagepath').textContent = res.path;
   if ($('film-select')) {
@@ -581,15 +615,174 @@ function adopt(res) {
   overlays?.clearCache();
 }
 
-async function undo() {
-  const res = await api('/api/undo', {});
-  if (!res.ok) { say(res.error || 'nothing to undo', true); return; }
+async function stepHistory(verb, done) {
+  await live.flush();
+  S.quietUntil = Date.now() + 2500;
+  const res = await api(`/api/${verb}`, {});
+  if (!res.ok) { say(res.error || `nothing to ${verb}`, true); return; }
   adopt(res);
   await mountFrame();
-  say('undone');
+  S.quietUntil = Date.now() + 1500;
+  say(done);
 }
 
-// ---- edit tab inspector ----------------------------------------------------------------------------
+const undo = () => stepHistory('undo', 'undone');
+const redo = () => stepHistory('redo', 'redone');
+
+// ---- live editing: the page changes as you drag, the file is written when you let go ---------------
+let repaintRaf = 0;
+
+function repaintLive() {
+  if (repaintRaf) return;
+  repaintRaf = requestAnimationFrame(() => {
+    repaintRaf = 0;
+    fastSeek(S.t, true);
+    if (!S.keyDragging) renderTimeline();
+    renderInspector();
+  });
+}
+
+const live = createLiveSession({ S, api, say, adopt, rebuild, repaint: repaintLive, remount: () => mountFrame() });
+let gesture = null;
+
+const rowById = (id) => S.rows.find((r) => r.id === id) ?? null;
+const rowsOf = (layer) => layer.rowIds.map(rowById).filter((r) => r?.timing);
+
+function setLayerTimes(layers, change, final) {
+  for (const l of layers) {
+    const fresh = layerById(l.id) ?? l;
+    for (const row of rowsOf(fresh)) {
+      const next = change(row, fresh);
+      if (next.delay != null) live.setTiming(row, 'delay', Math.max(0, next.delay), false);
+      if (next.duration != null) live.setTiming(row, 'duration', Math.max(0.05, next.duration), false);
+    }
+  }
+  if (final) live.flush();
+}
+
+const setLayerStart = (layer, v, final) => setLayerTimes([layer], (r, l) => ({ delay: r.timing.delay.value + (v - l.start) }), final);
+const setLayerDuration = (layer, v, final) => setLayerTimes([layer], (r, l) => ({ duration: r.timing.duration.value + (v - (l.end - l.start)) }), final);
+const setLayersDuration = (layers, v, final) => layers.forEach((l, i) => setLayerDuration(l, v, final && i === layers.length - 1));
+
+function shiftLayers(layers, v, final) {
+  const dt = v - (S.shiftApplied ?? 0);
+  S.shiftApplied = final ? 0 : v;
+  setLayerTimes(layers, (r) => ({ delay: r.timing.delay.value + dt }), final);
+}
+
+function cueFor(item) {
+  const key = S.rows.filter((r) => r.kind === 'sound').flatMap((r) => r.keys).find((k) => Math.abs(k.t - item.start) < 0.002 && k.label.startsWith(item.label));
+  return key ?? null;
+}
+
+function setCueStart(item, cue, v, final) {
+  if (final && cue?.move) live.writeNow(cue.move(Math.max(0, v)));
+}
+
+function barChange(mode, dt, b) {
+  if (mode === 'move') return { delay: b.delay + dt };
+  if (mode === 'out') return { duration: b.duration + dt };
+  const d = Math.min(Math.max(dt, -b.delay), b.duration - 0.05);
+  return { delay: b.delay + d, duration: b.duration - d };
+}
+
+function startGesture(item, mode) {
+  if (item.type === 'audio') {
+    const cue = cueFor(item);
+    if (!cue?.move) { say('the cue start is not a literal data-at', true); return null; }
+    let at = item.start;
+    return { move: (dt) => { at = item.start + dt; say(`${item.label}: ${Math.max(0, at).toFixed(2)}s`); }, done: (ok) => { if (ok) setCueStart(item, cue, at, true); } };
+  }
+  const ids = S.pick?.type === 'layer' && S.pick.ids.has(item.id) ? [...S.pick.ids] : [item.id];
+  const layers = ids.map(layerById).filter(Boolean);
+  const base = new Map(layers.flatMap((l) => rowsOf(l)).map((r) => [r.id, { delay: r.timing.delay.value, duration: r.timing.duration.value }]));
+  if (!base.size) { say('this layer has no animation timing in the source to move', true); return null; }
+  return {
+    move: (dt) => {
+      for (const [id, b] of base) {
+        const row = rowById(id);
+        const next = barChange(mode, dt, b);
+        if (next.delay != null) live.setTiming(row, 'delay', Math.max(0, next.delay), false);
+        if (next.duration != null) live.setTiming(row, 'duration', Math.max(0.05, next.duration), false);
+      }
+    },
+    done: (ok) => { if (ok) live.flush(); },
+  };
+}
+
+function barDrag(item, mode, phase, dt) {
+  if (phase === 'start') { gesture = startGesture(item, mode); return; }
+  if (!gesture) return;
+  if (phase === 'move') gesture.move(dt);
+  else { gesture.done(phase === 'end'); gesture = null; }
+}
+
+// ---- stage selection: click an element to pick its layer, and a box around the picked layers ---------
+function pickedRows() {
+  const p = S.pick;
+  if (!p) return [];
+  if (p.type === 'key') return [rowById(p.rowId)];
+  if (p.type !== 'layer') return [];
+  return [...p.ids].flatMap((id) => (layerById(id)?.rowIds ?? []).map(rowById));
+}
+
+function paintSelBoxes() {
+  const box = $('sel-boxes');
+  if (!box) return;
+  const els = [...new Set(pickedRows().map((r) => r?.animation?.effect?.target).filter((el) => el?.isConnected))].slice(0, 12);
+  if (!els.length && !box.childElementCount) return;
+  box.replaceChildren(...els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return h('i', { style: `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px` });
+  }));
+}
+
+function onStageClick(e) {
+  for (const el of S.win.document.elementsFromPoint(e.clientX, e.clientY)) {
+    const row = S.rows.find((r) => r.animation?.effect?.target === el);
+    const layer = row && layerOfRow(row.id);
+    if (layer) { pickItem(layer, e.shiftKey || e.metaKey || e.ctrlKey); return; }
+  }
+  applyPick(null);
+}
+
+// ---- properties panel --------------------------------------------------------------------------------
+const pickKey = () => JSON.stringify(S.pick, (k, v) => (v instanceof Set ? [...v] : (k === 'item' ? v.id : v)));
+
+function valueAt(layer, name) {
+  const el = rowById(layer.rowIds[0])?.animation?.effect?.target;
+  if (!el?.isConnected) return '';
+  const prop = { colour: 'color', size: 'width', mask: 'clipPath' }[name] ?? name;
+  return String(el.ownerDocument.defaultView.getComputedStyle(el)[prop] ?? '').slice(0, 48);
+}
+
+function inspectorCtx() {
+  const { w, h: hh } = dims();
+  return {
+    pick: S.pick, film: { duration: S.duration, fps: S.fps, size: `${w} x ${hh}`, aspect: S.aspect },
+    layerById, rowById, why: whyReadOnly, cueFor,
+    setTiming: (row, field, v, final) => live.setTiming(row, field, v, final),
+    setKeyTime: (row, idx, t, final) => live.setKeyTime(row, idx, t, final),
+    setLayerStart, setLayerDuration, setLayersDuration, shiftLayers, setCueStart,
+    easingField: (row) => easingField(row.timing, row),
+    declField: (d) => textField(d.name, d.text, (t) => commit([{ start: d.start, end: d.end, expect: d.text, text: t }])),
+    valueAt,
+    curve: S.pick?.type === 'key' && selected()?.row?.timing ? $('bezier-editor') : null,
+  };
+}
+
+function renderInspector() {
+  const body = $('insp-body');
+  if (!body) return;
+  const key = pickKey();
+  const editing = document.body.classList.contains('scrub-on') || (body.contains(document.activeElement) && document.activeElement !== body);
+  if (editing && body.dataset.pick === key) return;
+  body.dataset.pick = key;
+  $('curve-holder')?.append($('bezier-editor'));
+  body.replaceChildren(...buildInspector(inspectorCtx()).filter(Boolean));
+}
+
+// ---- edit tab ---------------------------------------------------------------------------------------
 function numField(label, value, onchange, step = 0.01) {
   const input = h('input', { type: 'number', step, value: fmt(value, 4) });
   input.addEventListener('change', () => onchange(parseFloat(input.value)));
@@ -665,37 +858,6 @@ function renderKeyValueField(key) {
     return h('div', { class: 'fld' }, h('span', {}, 'ease'), menu);
   }
   return textField('value', v.text, (t) => commit(key.setValue(t)));
-}
-
-function renderInspector() {
-  const body = $('tab-key');
-  if (!body) return;
-  const s = selected();
-  if (!s) {
-    body.replaceChildren(h('p', { class: 'note' }, 'Click any clip on the timeline to inspect its literals and easing.'));
-    return;
-  }
-  const { row, key } = s;
-  const parts = [h('div', { class: 'kv' }, h('b', {}, row.label), h('span', {}, row.kind)), h('p', { class: 'note' }, row.source)];
-  if (row.kind === 'table') {
-    parts.push(h('button', { type: 'button', class: 'btn-noir btn-xs', onclick: () => { S.units[row.id] = row.unit === 'frames' ? 'seconds' : 'frames'; rebuild(); } }, `unit: ${row.unit}`));
-  }
-  if (row.timing) {
-    parts.push(
-      numField('duration (s)', row.timing.duration.value, (v) => commit(row.timing.duration.set?.(v))),
-      numField('delay (s)', row.timing.delay.value, (v) => commit(row.timing.delay.set?.(v))),
-      easingField(row.timing, row),
-    );
-  }
-  if (key) {
-    parts.push(h('div', { class: 'kv' }, h('span', {}, 'key'), h('b', {}, `f${Math.round(key.t * S.fps)} · ${key.t.toFixed(2)}s`)));
-    const valEl = renderKeyValueField(key);
-    if (valEl) parts.push(valEl);
-    for (const d of key.decls || []) {
-      parts.push(textField(d.name, d.text, (t) => commit([{ start: d.start, end: d.end, expect: d.text, text: t }])));
-    }
-  }
-  body.replaceChildren(...parts);
 }
 
 function renderVars() {
@@ -1452,6 +1614,7 @@ function initMonitorAndOverlays() {
       if (!S.dragging) renderTimeline();
     },
     onPageUpdate: async () => {
+      if (Date.now() < S.quietUntil) return;
       const fresh = await api('/api/page');
       if (fresh.rev && (fresh.rev !== S.data.rev || fresh.path !== S.data.path)) {
         const switched = fresh.path !== S.data.path;
@@ -1490,6 +1653,7 @@ function wireEvents() {
   $('zin').onclick = () => zoom(1.4);
   $('zout').onclick = () => zoom(1 / 1.4);
   $('undo').onclick = undo;
+  $('redo').onclick = redo;
   $('ai-undo-btn').onclick = undo;
   const ruler = $('ruler');
   if (typeof ResizeObserver === 'function' && ruler) {
@@ -1525,7 +1689,7 @@ function handleGlobalKey(e) {
     return;
   }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
   else if (e.key === ' ') { e.preventDefault(); play(); }
   else if (e.key === 'ArrowLeft') seek(S.t - (e.shiftKey ? 1 : 1 / S.fps));
   else if (e.key === 'ArrowRight') seek(S.t + (e.shiftKey ? 1 : 1 / S.fps));

@@ -49,3 +49,25 @@ test('a rejected save does not erase a second save sent while its check ran', ()
   assert.equal(fs.readFileSync(file, 'utf8'), PAGE.replace('white', 'black'));
   assert.equal(editor.depth(), 1);
 }));
+
+test('redo replays an undone edit, and a new edit clears the redo steps', () => withPage(async (file) => {
+  const editor = createEditor(file);
+  await editor.save(swap(PAGE, 'red', 'blue'), async () => 'ok');
+  await editor.undo();
+  assert.equal(editor.redoDepth(), 1);
+  await editor.redo();
+  assert.equal(fs.readFileSync(file, 'utf8'), PAGE.replace('red', 'blue'));
+  assert.equal(editor.depth(), 1);
+  await editor.undo();
+  await editor.save(swap(PAGE, 'white', 'black'), async () => 'ok');
+  assert.equal(editor.redoDepth(), 0);
+  await assert.rejects(editor.redo(), /nothing to redo/);
+}));
+
+test('redo refuses when the page changed after the undo', () => withPage(async (file) => {
+  const editor = createEditor(file);
+  await editor.save(swap(PAGE, 'red', 'blue'), async () => 'ok');
+  await editor.undo();
+  fs.writeFileSync(file, `${PAGE}<!-- agent -->`);
+  await assert.rejects(editor.redo(), /page changed after the undo/);
+}));
