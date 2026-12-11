@@ -326,17 +326,19 @@ pub fn discover(paths: &[PathBuf]) -> Result<Vec<PathBuf>, CliError> {
     Ok(pages)
 }
 
-pub fn golden_pages(file: Option<&Path>, repo: &Path) -> Result<Vec<PathBuf>, CliError> {
+/// The golden pages that exist in `repo`, and the listed ones that do not. Errors when none exists: the repo is wrong.
+pub fn golden_pages(file: Option<&Path>, repo: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), CliError> {
     let text = match file {
         Some(f) => std::fs::read_to_string(f).map_err(|e| CliError::io(f, &e))?,
         None => GOLDEN_DEFAULT.to_string(),
     };
-    let pages: Vec<PathBuf> = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| repo.join(l)).collect();
-    let missing: Vec<String> = pages.iter().filter(|p| !p.is_file()).map(|p| p.display().to_string()).collect();
-    if !missing.is_empty() {
+    let listed: Vec<PathBuf> = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| repo.join(l)).collect();
+    let (pages, skipped): (Vec<PathBuf>, Vec<PathBuf>) = listed.into_iter().partition(|p| p.is_file());
+    if pages.is_empty() {
+        let missing: Vec<String> = skipped.iter().map(|p| p.display().to_string()).collect();
         return Err(CliError::new(ExitCode::Io, format!("golden pages not found:\n{}", missing.join("\n")), "point --vawe-repo at the vawe checkout that holds them"));
     }
-    Ok(pages)
+    Ok((pages, skipped))
 }
 
 pub fn run_verify(pages: &[PathBuf], root: Option<&Path>, opts: &VerifyOpts, refs: &ChromeRefs) -> Result<(), CliError> {
@@ -523,5 +525,20 @@ mod tests {
         let err = golden_pages(None, root).unwrap_err();
         assert_eq!(err.code, ExitCode::Io);
         assert!(GOLDEN_DEFAULT.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).all(|l| l.ends_with(".html")));
+    }
+
+    #[test]
+    fn a_golden_page_missing_from_the_checkout_is_skipped_and_an_existing_one_is_kept() {
+        let dir = std::env::temp_dir().join(format!("ve-golden-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("a")).unwrap();
+        std::fs::write(dir.join("a/page.html"), PAGE).unwrap();
+        let list = dir.join("golden.txt");
+        std::fs::write(&list, "# c\na/page.html\nb/page.html\n").unwrap();
+        let (pages, skipped) = golden_pages(Some(&list), &dir).unwrap();
+        assert_eq!(pages, vec![dir.join("a/page.html")]);
+        assert_eq!(skipped, vec![dir.join("b/page.html")]);
+        std::fs::write(&list, "b/page.html\n").unwrap();
+        assert_eq!(golden_pages(Some(&list), &dir).unwrap_err().code, ExitCode::Io);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
