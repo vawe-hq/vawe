@@ -35,6 +35,33 @@ impl Plane {
     }
 }
 
+impl Plane {
+    /// `bilinear` at (x + i, y + j) for each cell of an `N` x `N` block, row by row.
+    pub fn bilinear_block<const N: usize>(&self, x: f64, y: f64, out: &mut [f64]) {
+        let (fx0, fy0) = (x.floor(), y.floor());
+        let inside = fx0 >= 0.0 && fy0 >= 0.0 && (fx0 as usize) + N < self.w && (fy0 as usize) + N < self.h;
+        if !inside {
+            for j in 0..N {
+                for i in 0..N {
+                    out[j * N + i] = self.bilinear(x + i as f64, y + j as f64);
+                }
+            }
+            return;
+        }
+        let (x0, y0) = (fx0 as usize, fy0 as usize);
+        let (fx, fy) = (x - fx0, y - fy0);
+        for j in 0..N {
+            let upper = &self.px[(y0 + j) * self.w + x0..][..N + 1];
+            let lower = &self.px[(y0 + j + 1) * self.w + x0..][..N + 1];
+            for i in 0..N {
+                let top = upper[i] as f64 * (1.0 - fx) + upper[i + 1] as f64 * fx;
+                let bottom = lower[i] as f64 * (1.0 - fx) + lower[i + 1] as f64 * fx;
+                out[j * N + i] = top * (1.0 - fy) + bottom * fy;
+            }
+        }
+    }
+}
+
 /// Output pixels per plane pixel: the long edge lands near `TARGET_EDGE`.
 pub fn factor(w: u32, h: u32) -> usize {
     ((w.max(h) as f64 / TARGET_EDGE).round() as usize).max(1)
@@ -48,12 +75,14 @@ pub fn downscale(frame: &Frame, f: usize) -> Plane {
     };
     let w = frame.width as usize;
     let (dw, dh) = (w / f, frame.height as usize / f);
-    let area = (f * f) as u64 * 256;
+    // Every other row of a tall cell: half the memory reads, and still f * f / 2 samples to average grain over.
+    let row_step = if f >= 4 { 2 } else { 1 };
+    let area = (f * f.div_ceil(row_step)) as u64 * 256;
     let mut px = Vec::with_capacity(dw * dh);
     let mut acc = vec![[0u32; 3]; dw];
     for y in 0..dh {
         acc.fill([0; 3]);
-        for sy in y * f..(y + 1) * f {
+        for sy in (y * f..(y + 1) * f).step_by(row_step) {
             let row = &frame.data[sy * w * 4..][..dw * f * 4];
             for (cell, sum) in row.chunks_exact(f * 4).zip(acc.iter_mut()) {
                 add_channels(cell, sum);
@@ -169,6 +198,19 @@ mod tests {
         let mut sum = [1, 2, 3];
         add_channels(&cell, &mut sum);
         assert_eq!(sum, [1 + 5 * 255, 2 + 100, 3 + 5 * 255 - 10]);
+    }
+
+    #[test]
+    fn block_sampling_matches_bilinear_inside_and_at_the_edges() {
+        let plane = Plane { w: 12, h: 11, px: (0..132).map(|v| (v * 37) % 101).collect() };
+        for (x, y) in [(1.25, 2.5), (-0.75, 0.5), (3.9, 2.1), (4.0, 3.0)] {
+            let mut out = [0.0; 64];
+            plane.bilinear_block::<8>(x, y, &mut out);
+            for (k, got) in out.iter().enumerate() {
+                let want = plane.bilinear(x + (k % 8) as f64, y + (k / 8) as f64);
+                assert!((got - want).abs() < 1e-9, "({x}, {y}) cell {k}: {got} against {want}");
+            }
+        }
     }
 
     #[test]

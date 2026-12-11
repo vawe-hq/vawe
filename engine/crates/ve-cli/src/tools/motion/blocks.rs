@@ -5,8 +5,8 @@ use super::luma::Level;
 
 pub const BLOCK: usize = 8;
 const AREA: i32 = (BLOCK * BLOCK) as i32;
-/// Search radius on the half level, so +-16 plane pixels plus the fine window.
-const COARSE_RADIUS: isize = 8;
+/// Search radius on the half level: +-12 plane pixels plus the fine window, 112 output pixels per frame at 1080p.
+const COARSE_RADIUS: isize = 6;
 const FINE_RADIUS: isize = 2;
 /// Block variance under this, in plane units squared, is flat: about 1.5 luma levels of spread.
 const MIN_VARIANCE: i64 = 576;
@@ -166,11 +166,7 @@ fn refine(cur: &Level, prev: &Level, x0: usize, y0: usize, start: (isize, isize)
     let mut start_error = None;
     let mut best = (f64::MAX, start);
     for _ in 0..4 {
-        for j in 0..BLOCK {
-            for i in 0..BLOCK {
-                sampled[j * BLOCK + i] = prev.plane.bilinear((x0 + i) as f64 + d.0, (y0 + j) as f64 + d.1);
-            }
-        }
+        prev.plane.bilinear_block::<BLOCK>(x0 as f64 + d.0, y0 as f64 + d.1, &mut sampled);
         let mean_p = sampled.iter().sum::<f64>() / n;
         let (mut bx, mut by, mut error) = (0.0, 0.0, 0.0);
         for k in 0..BLOCK * BLOCK {

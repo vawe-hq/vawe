@@ -252,28 +252,35 @@ mod tests {
         assert!(json.starts_with("{\"v\":1,\"fps\":30,\"w\":480,\"h\":270,\"grid\":[30,16],\"frames\":[\n{\"t\":0,\"camera\":{\"tx\":0,"), "{json}");
     }
 
-    /// `cargo test --release -p ve-cli --lib motion_cost -- --ignored --nocapture`: the least ms per 1080p frame over five passes.
+    /// CPU seconds of this process from `ps`, in 10 ms steps: wall time on a loaded machine counts other processes.
+    fn cpu_ms() -> f64 {
+        let out = std::process::Command::new("ps").args(["-o", "time=", "-p", &std::process::id().to_string()]).output().expect("ps runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        text.trim().split(':').fold(0.0, |acc, part| acc * 60.0 + part.parse::<f64>().expect("ps time")) * 1000.0
+    }
+
+    /// `cargo test --release -p ve-cli --lib motion_cost -- --ignored --nocapture`: CPU ms per 1080p frame.
     #[test]
     #[ignore]
     fn motion_cost_at_1080p() {
+        const PASSES: usize = 20;
         let frames: Vec<Frame> = (0..30).map(|i| textured(1920, 1080, 9 * i)).collect();
-        let mut best = f64::MAX;
-        for _ in 0..5 {
+        let per_frame = |start: f64| (cpu_ms() - start) / (PASSES * frames.len()) as f64;
+        let start = cpu_ms();
+        for _ in 0..PASSES {
             let mut a = MotionAnalyzer::new(60.0, 0);
             for f in &frames {
                 a.push(f);
             }
-            best = best.min(a.ms_per_frame());
         }
-        let mut down = f64::MAX;
-        for _ in 0..5 {
-            let start = Instant::now();
+        let total = per_frame(start);
+        let start = cpu_ms();
+        for _ in 0..PASSES {
             for f in &frames {
                 std::hint::black_box(luma::downscale(f, 8));
             }
-            down = down.min(start.elapsed().as_secs_f64() * 1000.0 / frames.len() as f64);
         }
-        eprintln!("motion: {best:.3} ms per 1080p frame, of which downscale {down:.3} ms");
+        eprintln!("motion: {total:.3} CPU ms per 1080p frame, of which downscale {:.3} ms", per_frame(start));
     }
 
     #[test]
