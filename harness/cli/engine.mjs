@@ -2,7 +2,6 @@
 // chrome is the default pipeline. native runs the vawe-engine binary with the same arguments and outputs where the engine CLI can.
 // auto asks `vawe-engine check <page>` and adapts: native when it passes, chrome (with one line saying why) when it does not.
 import fs from 'node:fs';
-import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { UsageError } from './parse.mjs';
 import { ASPECTS } from '../../core/layout/aspects.js';
