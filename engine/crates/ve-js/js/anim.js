@@ -294,7 +294,7 @@
   hide('innerHeight', info.height);
   hide('outerWidth', info.width);
   hide('outerHeight', info.height);
-  hide('devicePixelRatio', 1);
+  hide('devicePixelRatio', info.deviceScale);
   hide('scrollX', 0); hide('scrollY', 0); hide('pageXOffset', 0); hide('pageYOffset', 0);
   hide('screen', { width: info.width, height: info.height, availWidth: info.width, availHeight: info.height, colorDepth: 24, pixelDepth: 24 });
   hide('navigator', { userAgent: 'Mozilla/5.0 (vawe) HeadlessChrome/120.0', language: 'en-US', languages: ['en-US'], platform: 'Linux', hardwareConcurrency: 4, webdriver: false, onLine: true, maxTouchPoints: 0, vendor: 'Google Inc.' });

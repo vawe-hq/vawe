@@ -462,7 +462,7 @@ WEBGL_stencil_texturing:[{DEPTH_STENCIL_TEXTURE_MODE_WEBGL:37098,STENCIL_INDEX_W
       this._d(name, args, bytes);
     }
     texImage2D(target, level, ifmt, a, b, c, format, type, pixels, srcOffset = 0) {
-      if (arguments.length === 6) return this._texSource(0, target, level, ifmt, 0, 0, b, c, arguments[5]);
+      if (arguments.length === 6) return this._texSource(0, target, level, ifmt, 0, 0, a, b, c);
       const [w, h, border] = [a, b, c];
       if (typeof pixels === 'number') return void this._d('TexImage2D', [target, level, ifmt, w, h, border, format, type], null, pixels);
       if (pixels && !ArrayBuffer.isView(pixels)) return this._texSource(0, target, level, ifmt, 0, 0, format, type, pixels, w, h);

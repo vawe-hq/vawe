@@ -22,6 +22,7 @@ pub struct PageEnv {
     pub search: String,
     pub width: u32,
     pub height: u32,
+    pub device_scale: f64,
 }
 
 struct SampleCache {

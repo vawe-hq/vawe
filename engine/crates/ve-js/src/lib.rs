@@ -78,6 +78,10 @@ fn watchdog(handle: v8::IsolateHandle, limit: Duration, tripped: Arc<Tripped>) -
 pub struct PageOptions {
     pub width: u32,
     pub height: u32,
+    /// Output pixels per CSS px, as Chrome's `deviceScaleFactor` (0.25 when a 1920x1080 page renders at 480x270).
+    pub device_scale: f64,
+    /// The fps of the render, as `vawe.renderFps`.
+    pub render_fps: f64,
     /// Folder that `/core/...` style urls resolve against, and the only tree a page can read from.
     /// `None` takes `$VAWE_ROOT`, then the page folder.
     pub root_dir: Option<PathBuf>,
@@ -92,7 +96,7 @@ pub struct PageOptions {
 
 impl Default for PageOptions {
     fn default() -> Self {
-        PageOptions { width: 1920, height: 1080, root_dir: None, aspect: "16:9".into(), duration: None, host: None, search: String::new(), limits: Limits::default() }
+        PageOptions { width: 1920, height: 1080, device_scale: 1.0, render_fps: 60.0, root_dir: None, aspect: "16:9".into(), duration: None, host: None, search: String::new(), limits: Limits::default() }
     }
 }
 
@@ -110,6 +114,7 @@ struct PageFacts {
     width: u32,
     height: u32,
     duration: Option<f64>,
+    render_fps: f64,
 }
 
 const BOOTSTRAP: [(&str, &str); 6] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js")), ("ve:webgpu", include_str!("../js/webgpu.js")), ("ve:webgl", include_str!("../js/webgl.js"))];
@@ -142,9 +147,9 @@ fn strip_exports(source: &str) -> String {
 impl JsPage {
     /// A page with an empty environment and no page scripts run: the shims only.
     pub fn new(document: Document) -> Result<JsPage, JsError> {
-        let env = PageEnv { base_dir: PathBuf::from("/"), root_dir: PathBuf::from("/"), page_url: "file:///page.html".into(), search: String::new(), width: 1920, height: 1080 };
+        let env = PageEnv { base_dir: PathBuf::from("/"), root_dir: PathBuf::from("/"), page_url: "file:///page.html".into(), search: String::new(), width: 1920, height: 1080, device_scale: 1.0 };
         let host = Box::new(BasicHost::new(&env.base_dir, (1920.0, 1080.0)));
-        JsPage::with_document(document, host, env, PageFacts { aspect: "16:9".into(), width: 1920, height: 1080, duration: None }, Limits::default())
+        JsPage::with_document(document, host, env, PageFacts { aspect: "16:9".into(), width: 1920, height: 1080, duration: None, render_fps: 60.0 }, Limits::default())
     }
 
     fn with_document(document: Document, host: Box<dyn PageHost>, env: PageEnv, facts: PageFacts, limits: Limits) -> Result<JsPage, JsError> {
@@ -194,9 +199,9 @@ impl JsPage {
         let base_dir = page_path.parent().unwrap_or(Path::new("/")).to_path_buf();
         let root_dir = contract_root(page_path, options.root_dir.clone());
         let page_url = ModuleSpecifier::from_file_path(page_path).map(|u| u.to_string()).unwrap_or_else(|_| "file:///page.html".into());
-        let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, search: options.search.clone(), width: options.width, height: options.height };
+        let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, search: options.search.clone(), width: options.width, height: options.height, device_scale: options.device_scale };
         let host = options.host.unwrap_or_else(|| Box::new(BasicHost::new(&base_dir, (options.width as f64, options.height as f64))));
-        let facts = PageFacts { aspect: options.aspect, width: options.width, height: options.height, duration: options.duration };
+        let facts = PageFacts { aspect: options.aspect, width: options.width, height: options.height, duration: options.duration, render_fps: options.render_fps };
         let mut page = JsPage::with_document(Document::parse(html), host, env, facts, options.limits)?;
         page.run_page()?;
         Ok(page)
@@ -229,9 +234,9 @@ impl JsPage {
         }
         let duration = self.facts.duration.map_or("null".to_string(), |d| d.to_string());
         let install = format!(
-            "installPageClock(); installPageFrame({{ aspect: {:?}, width: {}, height: {}, eases: globalThis.__EASE_VARS || {{}}, duration: {} }}); installPageReady();\n\
+            "installPageClock(); installPageFrame({{ aspect: {:?}, width: {}, height: {}, eases: globalThis.__EASE_VARS || {{}}, duration: {}, renderFps: {} }}); installPageReady();\n\
              window.__pageFonts = awaitFonts; window.__pageReady = awaitReady; window.__pageSeek = seekTo;",
-            self.facts.aspect, self.facts.width, self.facts.height, duration
+            self.facts.aspect, self.facts.width, self.facts.height, duration, self.facts.render_fps
         );
         self.run_script("ve:contract", &install)
     }

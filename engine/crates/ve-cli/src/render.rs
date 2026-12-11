@@ -23,6 +23,8 @@ pub struct PageSource {
     pub search: String,
     /// The vawe checkout that `/core/...` urls resolve against; `$VAWE_ROOT` or the page folder when `None`.
     pub root: Option<PathBuf>,
+    /// The fps the page is told it renders at (`vawe.renderFps`).
+    pub render_fps: f64,
 }
 
 /// The root when `--root` is not given: `$VAWE_ROOT` wins (the contract root reads it), else the `$VAWE_REPO` checkout.
@@ -52,6 +54,11 @@ impl PageSource {
         self
     }
 
+    pub fn with_fps(mut self, fps: f64) -> PageSource {
+        self.render_fps = fps;
+        self
+    }
+
     pub fn with_root(mut self, root: Option<&Path>) -> PageSource {
         self.root = root.map(Path::to_path_buf).or_else(default_root);
         self
@@ -75,7 +82,7 @@ impl PageSource {
     pub fn from_html(html: &str, base_dir: &Path) -> PageSource {
         let doc = Document::parse(html);
         let styles = collect_style_sources(&doc, base_dir);
-        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles, search: String::new(), root: None }
+        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles, search: String::new(), root: None, render_fps: ve_render::STILL_FPS }
     }
 
     /// `<meta name="duration">` in seconds.
@@ -175,7 +182,7 @@ impl FrameRenderer {
             return Err(core_error(problem));
         }
         let path = if page.path.as_os_str().is_empty() { page.base_dir.join("page.html") } else { page.path.clone() };
-        let mut inner = PageRenderer::from_html_with(&page.html, &path, size, &page.search, page.root.clone())?;
+        let mut inner = PageRenderer::from_html_with(&page.html, &path, size, &page.search, page.root.clone(), page.render_fps)?;
         inner.check_faithful()?;
         Ok(FrameRenderer { inner })
     }
@@ -315,11 +322,12 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
     let fake = opts.fake;
     let search = opts.search.clone();
     let root = opts.root.clone();
+    let fps = plan.fps;
     let factory = move || -> Result<Box<dyn Renderer>, CliError> {
         if fake {
             return Ok(Box::new(FakeRenderer::new(size)));
         }
-        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_search(&search).with_root(root.as_deref()), size)?))
+        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_search(&search).with_root(root.as_deref()).with_fps(fps), size)?))
     };
     let mut motion = opts.motion.as_ref().map(|_| MotionAnalyzer::new(plan.fps, plan.first_frame));
     let rendered = match motion.take() {

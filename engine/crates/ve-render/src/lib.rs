@@ -163,6 +163,9 @@ struct InFlight {
     drawn: Option<Frame>,
 }
 
+/// The fps `bin/vawe frame` tells a page it renders at (`resolveFrame` with `final`).
+pub const STILL_FPS: f64 = 60.0;
+
 pub struct PageRenderer {
     js: JsPage,
     shared: SharedRef,
@@ -193,12 +196,12 @@ impl PageRenderer {
 
     /// `path` names the page for relative urls; it need not exist when the page has none.
     pub fn from_html(html: &str, path: &Path, size: (u32, u32)) -> Result<Self, RenderError> {
-        Self::from_html_with(html, path, size, "", None)
+        Self::from_html_with(html, path, size, "", None, STILL_FPS)
     }
 
     /// As `from_html`; the page reads `search` (a query string with its `?`) as `location.search` before its scripts run,
     /// and `root` is the folder `/core/...` urls resolve against.
-    pub fn from_html_with(html: &str, path: &Path, size: (u32, u32), search: &str, root: Option<PathBuf>) -> Result<Self, RenderError> {
+    pub fn from_html_with(html: &str, path: &Path, size: (u32, u32), search: &str, root: Option<PathBuf>, render_fps: f64) -> Result<Self, RenderError> {
         let _ = ve_dom::diag::take_problems();
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let base = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
@@ -211,7 +214,7 @@ impl PageRenderer {
         let shared = Shared::new(style, fonts, design.size, ve_paint::ImageCache::new(&base));
         shared.borrow_mut().set_device_scale(design.scale(size) as f32);
         let host = EngineHost::new(base, design.size, shared.clone());
-        let options = PageOptions { width: design.size.0, height: design.size.1, aspect: design.aspect.clone(), host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
+        let options = PageOptions { width: design.size.0, height: design.size.1, device_scale: design.scale(size), render_fps, aspect: design.aspect.clone(), host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;
         Ok(PageRenderer {
             js,

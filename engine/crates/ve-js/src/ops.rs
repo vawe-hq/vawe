@@ -641,7 +641,7 @@ fn op_ve_video_seek(state: &mut OpState, id: u32, t: f64) {
 fn op_ve_page_info(state: &mut OpState) -> String {
     {
     let e = &ps(state).env;
-    json!({"url": e.page_url, "search": e.search, "width": e.width, "height": e.height, "baseDir": e.base_dir.display().to_string()})
+    json!({"url": e.page_url, "search": e.search, "width": e.width, "height": e.height, "deviceScale": e.device_scale, "baseDir": e.base_dir.display().to_string()})
 }.to_string()
 }
 
