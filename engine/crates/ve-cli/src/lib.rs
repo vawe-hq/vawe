@@ -193,15 +193,23 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
         Command::Conformance { dir, strict, chrome_ref, min_ssim } => conformance::run_conformance(&dir, strict, chrome_ref.as_deref(), min_ssim),
         Command::Verify { paths, golden, golden_file, at, size, min_ssim, out, no_chrome, timings, vawe_repo, refs_cache, chrome_jobs, root: core_root } => {
             let repo = vawe_repo.or_else(|| std::env::var_os("VAWE_REPO").map(PathBuf::from));
-            let (pages, root) = if golden {
+            let (pages, root, skipped) = if golden {
                 let repo = repo.clone().ok_or_else(|| CliError::new(ExitCode::Usage, "--golden needs the vawe repo", "pass --vawe-repo <checkout> or set VAWE_REPO"))?;
-                (tools::verify::golden_pages(golden_file.as_deref(), &repo)?, Some(repo))
+                let (pages, skipped) = tools::verify::golden_pages(golden_file.as_deref(), &repo)?;
+                (pages, Some(repo), skipped)
             } else {
-                (tools::verify::discover(&paths)?, None)
+                (tools::verify::discover(&paths)?, None, Vec::new())
             };
+            for p in &skipped {
+                eprintln!("skipped: not in this checkout: {}", p.display());
+            }
             let opts = tools::verify::VerifyOpts { size: size.as_deref().map(render::parse_size).transpose()?, at: at.map(|a| tools::verify::parse_times(&a)).transpose()?, min_ssim, out, chrome: !no_chrome, timings, root: core_root };
             let refs = tools::refs::ChromeRefs { cache: refs_cache.unwrap_or_else(tools::refs::default_cache), vawe_repo: repo, jobs: chrome_jobs };
-            tools::verify::run_verify(&pages, root.as_deref(), &opts, &refs)
+            let result = tools::verify::run_verify(&pages, root.as_deref(), &opts, &refs);
+            if !skipped.is_empty() {
+                println!("{} golden page(s) skipped: not in this checkout", skipped.len());
+            }
+            result
         }
         Command::Bench { page, frames, size } => render::run_bench(&page, frames, render::parse_size(&size)?),
     }

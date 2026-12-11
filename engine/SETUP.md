@@ -189,13 +189,14 @@ vawe passes `--root <vawe checkout>` to the engine, so `/core/...` URLs in pages
 cd ~/vawe-work/vawe-engine
 export VAWE_REPO=~/vawe-work/vawe
 target/release/vawe-engine verify tests/pages/mask-svg
+target/release/vawe-engine verify --golden
 ```
 
-Expect: a table with `PASS` and `1 of 1 pages pass`.
+Expect: a table with `PASS` and `1 of 1 pages pass`. Then the golden table, with a line `<n> golden page(s) skipped: not in this checkout` when your clone lacks some pages.
 
 - Chrome frames are made once with `bin/vawe frame` and cached in `~/.cache/vawe-engine/chrome-refs`. The first run of a page is slower. A change in the cache path: `VE_REFS_CACHE=<dir>`.
 - `scripts/chrome-refs.sh` makes the frames by hand. Its usage is in the first lines of the file.
-- `verify --golden` runs the pages in `verify/golden.txt`, relative to the vawe checkout. It stops with `golden pages not found` when a listed film is not in your vawe clone (two entries are films that are not in the public repo). Verify folders of `tests/pages` one by one instead.
+- `verify --golden` runs the pages in `verify/golden.txt`, relative to the vawe checkout. A listed page that is not in your vawe clone is skipped and counted (`skipped: not in this checkout`). A page that exists and fails makes the command exit 3.
 
 ## 9. Exit codes
 
@@ -239,7 +240,7 @@ Measured on one M-series Mac with other builds running at the same time.
 | `python3_bin_reldir.txt not found` in the ANGLE build | An old copy of `build-angle.sh`. `git pull`, run `depot_tools/ensure_bootstrap` in the `angle-build` folder, run the script again. |
 | `unsupported css property: ...` (exit 3) | The page uses CSS the engine does not draw yet. Change the page, or use `--engine chrome`. |
 | `--engine native cannot render this call: ...` | The call needs a feature only Chrome has. Use `--engine auto`. |
-| `golden pages not found` | See step 8. |
+| `golden pages not found` | None of the golden pages exists: set `VAWE_REPO` to the vawe clone (step 8). |
 | V8 download fails | Use `RUSTY_V8_ARCHIVE` (step 3). |
 | Build uses too much memory or the Mac is slow | `nice -n 15 cargo build --release -p ve-cli -j 2`. |
 | Disk is full | `cargo clean` in an old worktree. Delete `~/.cache/vawe-engine/angle-build`. |

@@ -11,7 +11,8 @@ mkdir -p "$WORK"
 cd "$WORK"
 [ -d depot_tools ] || git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
 export PATH="$WORK/depot_tools:$PATH" DEPOT_TOOLS_UPDATE=0 DEPOT_TOOLS_METRICS=0
-[ -f depot_tools/python3_bin_reldir.txt ] || depot_tools/ensure_bootstrap >/dev/null 2>&1 || true
+[ -f depot_tools/python3_bin_reldir.txt ] || DEPOT_TOOLS_UPDATE=1 "$WORK/depot_tools/ensure_bootstrap" >/dev/null 2>&1 || true
+[ -f depot_tools/python3_bin_reldir.txt ] || { echo "depot_tools bootstrap failed: run $WORK/depot_tools/ensure_bootstrap and read its error" >&2; exit 1; }
 mkdir -p angle
 cd angle
 [ -d .git ] || { git init -q && git remote add origin https://chromium.googlesource.com/angle/angle; }
