@@ -153,28 +153,19 @@ pub struct GpuCompositor {
     pub last_split: (std::time::Duration, std::time::Duration),
 }
 
-/// One adapter and device per process: every worker thread submits to the same queue.
-fn shared_device() -> Result<(Device, Queue, String), CompError> {
-    static DEVICE: OnceLock<Result<(Device, Queue, String), String>> = OnceLock::new();
-    DEVICE
+/// One adapter per process and one device per compositor: workers on one device spend a third of their time on its locks.
+fn new_device() -> Result<(Device, Queue, String), CompError> {
+    static ADAPTER: OnceLock<Result<wgpu::Adapter, String>> = OnceLock::new();
+    let adapter = ADAPTER
         .get_or_init(|| {
             let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-            let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                ..Default::default()
-            }))
-            .map_err(|e| e.to_string())?;
-            let name = adapter.get_info().name;
-            let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-                label: Some("ve-comp"),
-                required_limits: adapter.limits(),
-                ..Default::default()
-            }))
-            .map_err(|e| e.to_string())?;
-            Ok((device, queue, name))
+            block_on(instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() })).map_err(|e| e.to_string())
         })
-        .clone()
-        .map_err(CompError::NoAdapter)
+        .as_ref()
+        .map_err(|e| CompError::NoAdapter(e.clone()))?;
+    let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor { label: Some("ve-comp"), required_limits: adapter.limits(), ..Default::default() }))
+        .map_err(|e| CompError::NoAdapter(e.to_string()))?;
+    Ok((device, queue, adapter.get_info().name))
 }
 
 /// Runs an svg filter between two textures of a pass: reads `src` back when the filter uses its pixels, runs it on the CPU and
@@ -248,7 +239,7 @@ fn storage_texture(device: &Device, w: u32, h: u32, extra: TextureUsages) -> Tex
 
 impl GpuCompositor {
     pub fn new() -> Result<Self, CompError> {
-        let (device, queue, adapter_name) = shared_device()?;
+        let (device, queue, adapter_name) = new_device()?;
         let renderer = Renderer::new(
             &device,
             RendererOptions { antialiasing_support: AaSupport { area: false, msaa8: false, msaa16: true }, ..Default::default() },

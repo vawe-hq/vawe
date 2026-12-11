@@ -48,26 +48,45 @@ fn taps(out: usize, src: usize, i: usize) -> Taps {
     Taps { first, weights: fixed }
 }
 
-fn pass(src: &[u8], sw: usize, sh: usize, dw: usize, horizontal: bool) -> Vec<u8> {
-    let out_len = dw;
-    let (ow, oh) = if horizontal { (dw, sh) } else { (sw, dw) };
-    let mut out = vec![0u8; ow * oh * 4];
-    let all: Vec<Taps> = (0..out_len).map(|i| taps(out_len, if horizontal { sw } else { sh }, i)).collect();
-    for y in 0..oh {
-        for x in 0..ow {
-            let t = &all[if horizontal { x } else { y }];
-            let mut acc = [0i64; 4];
-            for (k, w) in t.weights.iter().enumerate() {
-                let (sx, sy) = if horizontal { (t.first + k, y) } else { (x, t.first + k) };
-                let p = (sy * sw + sx) * 4;
+fn round(acc: i32) -> u8 {
+    ((acc + ONE / 2) >> 14).clamp(0, 255) as u8
+}
+
+/// Weights are at most `ONE` and sum to it, so a sum of `weight * 255` terms fits an `i32`.
+fn pass_horizontal(src: &[u8], sw: usize, sh: usize, dw: usize) -> Vec<u8> {
+    let all: Vec<Taps> = (0..dw).map(|i| taps(dw, sw, i)).collect();
+    let mut out = vec![0u8; dw * sh * 4];
+    for (row, out_row) in src.chunks_exact(sw * 4).zip(out.chunks_exact_mut(dw * 4)) {
+        for (t, o) in all.iter().zip(out_row.as_chunks_mut::<4>().0) {
+            let mut acc = [0i32; 4];
+            for (w, p) in t.weights.iter().zip(row[t.first * 4..].as_chunks::<4>().0) {
                 for c in 0..4 {
-                    acc[c] += *w as i64 * src[p + c] as i64;
+                    acc[c] += w * p[c] as i32;
                 }
             }
-            let o = (y * ow + x) * 4;
             for c in 0..4 {
-                out[o + c] = ((acc[c] + (ONE as i64 / 2)) >> 14).clamp(0, 255) as u8;
+                o[c] = round(acc[c]);
             }
+        }
+    }
+    out
+}
+
+fn pass_vertical(src: &[u8], sw: usize, sh: usize, dh: usize) -> Vec<u8> {
+    let stride = sw * 4;
+    let mut out = vec![0u8; stride * dh];
+    let mut acc = vec![0i32; stride];
+    for (y, out_row) in out.chunks_exact_mut(stride).enumerate() {
+        let t = taps(dh, sh, y);
+        acc.fill(0);
+        for (k, &w) in t.weights.iter().enumerate() {
+            let row = &src[(t.first + k) * stride..][..stride];
+            for (a, &v) in acc.iter_mut().zip(row) {
+                *a += w * v as i32;
+            }
+        }
+        for (o, &a) in out_row.iter_mut().zip(&acc) {
+            *o = round(a);
         }
     }
     out
@@ -79,8 +98,8 @@ pub fn resized(image: &Arc<RasterImage>, width: u32, height: u32) -> Arc<RasterI
     if width == 0 || height == 0 || (width == image.width && height == image.height) || width as u64 * height as u64 > MAX_PIXELS || sw == 0 || sh == 0 {
         return image.clone();
     }
-    let wide = pass(&image.rgba, sw, sh, width as usize, true);
-    let rgba = pass(&wide, width as usize, sh, height as usize, false);
+    let wide = pass_horizontal(&image.rgba, sw, sh, width as usize);
+    let rgba = pass_vertical(&wide, width as usize, sh, height as usize);
     let mut serial = 0xcbf29ce484222325u64;
     for v in [image.serial, width as u64, height as u64] {
         serial = (serial ^ v).wrapping_mul(0x100000001b3);
@@ -94,6 +113,41 @@ mod tests {
 
     fn flat(w: u32, h: u32, v: u8) -> Arc<RasterImage> {
         Arc::new(RasterImage { width: w, height: h, serial: 1, rgba: vec![v; (w * h * 4) as usize] })
+    }
+
+    /// The per-pixel i64 form; the row passes must give its bytes.
+    fn reference(src: &[u8], sw: usize, sh: usize, dw: usize, horizontal: bool) -> Vec<u8> {
+        let (ow, oh) = if horizontal { (dw, sh) } else { (sw, dw) };
+        let mut out = vec![0u8; ow * oh * 4];
+        let all: Vec<Taps> = (0..dw).map(|i| taps(dw, if horizontal { sw } else { sh }, i)).collect();
+        for y in 0..oh {
+            for x in 0..ow {
+                let t = &all[if horizontal { x } else { y }];
+                let mut acc = [0i64; 4];
+                for (k, w) in t.weights.iter().enumerate() {
+                    let (sx, sy) = if horizontal { (t.first + k, y) } else { (x, t.first + k) };
+                    for c in 0..4 {
+                        acc[c] += *w as i64 * src[(sy * sw + sx) * 4 + c] as i64;
+                    }
+                }
+                for c in 0..4 {
+                    out[(y * ow + x) * 4 + c] = ((acc[c] + (ONE as i64 / 2)) >> 14).clamp(0, 255) as u8;
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn row_passes_give_the_bytes_of_the_per_pixel_form() {
+        let (sw, sh) = (37usize, 23usize);
+        let mut seed = 7u32;
+        let src: Vec<u8> = (0..sw * sh * 4).map(|_| { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); (seed >> 24) as u8 }).collect();
+        for (dw, dh) in [(1, 1), (5, 3), (36, 22), (37, 23), (38, 24), (111, 70), (400, 9)] {
+            let wide = pass_horizontal(&src, sw, sh, dw);
+            assert_eq!(wide, reference(&src, sw, sh, dw, true), "{dw}x{sh}");
+            assert_eq!(pass_vertical(&wide, dw, sh, dh), reference(&wide, dw, sh, dh, false), "{dw}x{dh}");
+        }
     }
 
     #[test]
