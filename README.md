@@ -221,6 +221,18 @@ for each missing one. It exits 1 only when a required tool is missing. A verb th
 Chrome is missing prints the same install command. Output can differ between hosts that rasterise on a
 different GPU or Chrome version.
 
+## Native engine (private beta)
+
+`--engine native` renders with `vawe-engine`, a Rust renderer with no browser. It is a private repo: access is by invite from the vawe-hq owners. Chrome stays the default.
+
+1. Clone `vawe-hq/vawe-engine` next to this checkout, so the two folders are siblings.
+2. Follow `SETUP.md` in that repo. Point your coding agent at that one file.
+3. Run `node generators/media/fonts.mjs` here once. The native render needs the font files.
+4. Check that vawe sees it: `node -e "import('./harness/cli/engine.mjs').then(m=>console.log(m.engineAvailable()))"` prints `available: true`.
+5. Render: `bin/vawe dev films/examples/colour-sting/page.html --engine native --no-judge`.
+
+vawe looks for the binary in `VAWE_ENGINE_BIN`, the `@vawe/engine-<platform>` package, `../vawe-engine/target/release/vawe-engine`, `~/.local/bin` and PATH, in that order. `--engine auto` falls back to Chrome with one line that says why.
+
 ## Architecture
 
 ```
