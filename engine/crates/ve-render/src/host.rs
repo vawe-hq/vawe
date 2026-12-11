@@ -208,7 +208,7 @@ impl Shared {
     fn list_with(&mut self, doc: &Document, laid: &typed::StyleMap, painted: &typed::StyleMap, signature: &str, changed: &[(NodeId, String)], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let tree = self.layout_for(doc, laid, signature, changed)?;
         let t = Instant::now();
-        let list = build_display_list_with_files(doc, &tree, painted, self.viewport.0, self.viewport.1, images, self.files.clone());
+        let list = build_display_list_with_files(doc, &tree, painted, self.viewport.0, self.viewport.1, images, self.files.clone(), self.device_scale);
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }

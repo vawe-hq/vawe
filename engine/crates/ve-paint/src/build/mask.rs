@@ -153,7 +153,7 @@ impl Builder<'_> {
         let (ox, oy) = geo::tile_origin(area, tile, pos);
         let (rx, ry) = (repeats_on(repeat.x), repeats_on(repeat.y));
         if let Some(Image::Raster(r)) = &loaded {
-            let fitted = self.files.fit(r, (tile.0 * 1.5).ceil() as u32, (tile.1 * 1.5).ceil() as u32);
+            let fitted = self.files.mip(r, tile.0 * self.device_scale, tile.1 * self.device_scale);
             let image = if luminance { self.files.luminance(&fitted) } else { fitted };
             return vec![DisplayItem::Picture { clip, radii: CornerRadii::default(), image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: rx, repeat_y: ry }];
         }

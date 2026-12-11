@@ -120,19 +120,22 @@ fn image_data_round_trips() {
     assert_eq!(c.get_image_data(-1, 0, 1, 1), vec![0, 0, 0, 0]);
 }
 
+struct Src(Arc<ve_canvas::Bitmap>);
+
+impl TextShaper for Src {
+    fn shape(&mut self, _: &str, _: &FontSpec) -> Option<ShapedText> {
+        None
+    }
+}
+
+impl Env for Src {
+    fn image(&mut self, _: &ImageRef) -> Option<Arc<ve_canvas::Bitmap>> {
+        Some(self.0.clone())
+    }
+}
+
 #[test]
 fn draw_image_copies_another_canvas_scaled() {
-    struct Src(Arc<ve_canvas::Bitmap>);
-    impl TextShaper for Src {
-        fn shape(&mut self, _: &str, _: &FontSpec) -> Option<ShapedText> {
-            None
-        }
-    }
-    impl Env for Src {
-        fn image(&mut self, _: &ImageRef) -> Option<Arc<ve_canvas::Bitmap>> {
-            Some(self.0.clone())
-        }
-    }
     let mut a = Canvas::new(1, 2, 2);
     run(&mut a, json!([["fillStyle", "#336699"], ["fillRect", 0, 0, 2, 2]]));
     let mut env = Src(Arc::new(a.pixmap().clone()));
@@ -147,4 +150,24 @@ fn font_shorthand() {
     assert_eq!((f.size, f.weight, f.italic), (24.0, 700.0, true));
     assert_eq!(f.family, "'Anybody', sans-serif");
     assert!(ve_canvas::parse_font("bogus", &FontSpec::default()).is_none());
+}
+
+#[test]
+fn a_minified_draw_image_reads_a_mip_level_at_medium_and_high_quality_only() {
+    let mut stripes = Canvas::new(1, 64, 64);
+    run(&mut stripes, json!([["fillStyle", "#000000"], ["fillRect", 0, 0, 64, 64], ["fillStyle", "#ffffff"]]));
+    for x in (2..64).step_by(8) {
+        run(&mut stripes, json!([["fillRect", x, 0, 4, 64]]));
+    }
+    let mut env = Src(Arc::new(stripes.pixmap().clone()));
+    let draw = |quality: &str, env: &mut Src| {
+        let mut c = Canvas::new(2, 8, 8);
+        c.exec(&json!(["imageSmoothingQuality", quality]), env);
+        c.exec(&json!(["drawImage", {"c": 1}, 0, 0, 8, 8]), env);
+        px(&c, 3, 3)[0]
+    };
+    let grey = |v: u8| v.abs_diff(127) <= 1;
+    assert!(grey(draw("medium", &mut env)), "the mip level averages the stripes");
+    assert!(grey(draw("high", &mut env)));
+    assert!(!grey(draw("low", &mut env)), "low is bilinear without mips, as Chrome's default");
 }

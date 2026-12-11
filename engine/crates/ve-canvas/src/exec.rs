@@ -320,10 +320,9 @@ impl Canvas {
             }
             "imageSmoothingEnabled" => self.state.smoothing = args.first().and_then(Value::as_bool).unwrap_or(true),
             "imageSmoothingQuality" => {
-                self.state.quality = match args.first().and_then(Value::as_str) {
-                    Some("high") => FilterQuality::Bicubic,
-                    _ => FilterQuality::Bilinear,
-                }
+                let q = args.first().and_then(Value::as_str);
+                self.state.quality = if q == Some("high") { FilterQuality::Bicubic } else { FilterQuality::Bilinear };
+                self.state.mipmaps = matches!(q, Some("medium" | "high"));
             }
             "filter" => {
                 if let Some(s) = args.first().and_then(Value::as_str) {
