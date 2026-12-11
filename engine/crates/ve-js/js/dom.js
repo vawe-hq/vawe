@@ -661,6 +661,29 @@
   };
   hide('XMLSerializer', class XMLSerializer { serializeToString(node) { return toXml(node, null); } });
 
+  class FileReader extends EventTarget {
+    constructor() { super(); Object.assign(this, { readyState: 0, result: null, error: null }); }
+    _read(blob, convert) {
+      if (this.readyState === 1) throw new DOMException('The object is already busy reading Blobs.', 'InvalidStateError');
+      if (!blob || !(blob._bytes instanceof Uint8Array)) throw new TypeError("Failed to execute 'read' on 'FileReader': parameter 1 is not of type 'Blob'.");
+      Object.assign(this, { readyState: 1, result: null, error: null });
+      const bytes = blob._bytes.slice();
+      Promise.resolve().then(() => {
+        this.dispatchEvent(new Event('loadstart'));
+        this.result = convert(bytes, blob.type);
+        this.readyState = 2;
+        for (const t of ['progress', 'load', 'loadend']) this.dispatchEvent(new Event(t));
+      });
+    }
+    readAsDataURL(blob) { this._read(blob, (b, type) => `data:${type || 'application/octet-stream'};base64,${__ve.base64(b)}`); }
+    readAsText(blob) { this._read(blob, (b) => __ve.core.decode(b)); }
+    readAsArrayBuffer(blob) { this._read(blob, (b) => b.buffer); }
+    readAsBinaryString(blob) { this._read(blob, (b) => Array.from(b, (c) => String.fromCharCode(c)).join('')); }
+    abort() {}
+  }
+  Object.assign(FileReader, { EMPTY: 0, LOADING: 1, DONE: 2 });
+  hide('FileReader', FileReader);
+
   hide('Image', function Image(w, h) { const i = document.createElement('img'); if (w !== undefined) i.width = w; if (h !== undefined) i.height = h; return i; });
   hide('Audio', function Audio(src) { const a = document.createElement('audio'); if (src) a.src = src; return a; });
   hide('Option', function Option(text) { const o = document.createElement('option'); o.textContent = text ?? ''; return o; });

@@ -173,11 +173,41 @@
   hide('URL', URL);
   hide('URLSearchParams', URLSearchParams);
 
-  hide('Blob', class Blob {
-    constructor(parts = [], opts = {}) { this._parts = parts; this.type = opts.type || ''; this.size = parts.reduce((n, p) => n + (typeof p === 'string' ? core.encode(p).length : p.byteLength || p.size || 0), 0); }
-    async text() { return this._parts.map((p) => (typeof p === 'string' ? p : core.decode(new Uint8Array(p.buffer || p)))).join(''); }
-    async arrayBuffer() { return core.encode(await this.text()).buffer; }
-  });
+  const bytesOf = (p) => {
+    if (p && p._bytes instanceof Uint8Array) return p._bytes;
+    if (ArrayBuffer.isView(p)) return new Uint8Array(p.buffer, p.byteOffset, p.byteLength);
+    if (p instanceof ArrayBuffer) return new Uint8Array(p);
+    return core.encode(String(p));
+  };
+  class Blob {
+    constructor(parts = [], opts = {}) {
+      const chunks = [...parts].map(bytesOf);
+      const all = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+      let at = 0;
+      for (const c of chunks) { all.set(c, at); at += c.length; }
+      Object.defineProperty(this, '_bytes', { value: all, writable: true });
+      this.type = /^[\x20-\x7e]*$/.test(opts.type || '') ? String(opts.type || '').toLowerCase() : '';
+    }
+    get size() { return this._bytes.length; }
+    async text() { return core.decode(this._bytes); }
+    async arrayBuffer() { return this._bytes.slice().buffer; }
+    async bytes() { return this._bytes.slice(); }
+    slice(start = 0, end = this.size, type = '') { const b = new Blob([], { type }); b._bytes = this._bytes.slice(start, end); return b; }
+  }
+  hide('Blob', Blob);
+  hide('File', class File extends Blob { constructor(parts, name, opts = {}) { super(parts, opts); this.name = String(name); this.lastModified = opts.lastModified ?? 0; } });
+  const base64 = (bytes) => {
+    let o = '';
+    for (let i = 0; i < bytes.length; i += 3) {
+      const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+      o += B64[n >> 18] + B64[(n >> 12) & 63] + (i + 1 < bytes.length ? B64[(n >> 6) & 63] : '=') + (i + 2 < bytes.length ? B64[n & 63] : '=');
+    }
+    return o;
+  };
+  Object.defineProperty(__ve, 'base64', { value: base64 });
+  const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml',
+    woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript',
+    json: 'application/json', html: 'text/html', txt: 'text/plain', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav' };
 
   hide('AbortController', class AbortController {
     constructor() { this.signal = { aborted: false, reason: undefined, _l: [], addEventListener(t, f) { this._l.push(f); }, removeEventListener() {}, throwIfAborted() { if (this.aborted) throw this.reason; } }; }
@@ -190,7 +220,7 @@
     async arrayBuffer() { const b = this._body; if (b == null) return new ArrayBuffer(0); if (typeof b === 'string') return core.encode(b).buffer; return (b.buffer || b).slice(0); }
     async text() { const b = this._body; return b == null ? '' : typeof b === 'string' ? b : core.decode(new Uint8Array(b.buffer || b)); }
     async json() { return JSON.parse(await this.text()); }
-    async blob() { return new g.Blob([this._body ?? '']); }
+    async blob() { return new g.Blob([await this.arrayBuffer()], { type: this.headers.get('content-type') || '' }); }
     clone() { return new Response(this._body, this); }
   }
   hide('Headers', Headers);
@@ -199,7 +229,9 @@
   hide('fetch', async (input, init) => {
     const url = String((input && input.url) || input);
     if (/^(https?:|data:|blob:)/.test(url)) throw new TypeError(`Failed to fetch: ${url} (no network in the renderer)`);
-    try { return new Response(ops.op_ve_read_file(url), { status: 200, url }); } catch (e) { throw new TypeError(`Failed to fetch: ${url}`); }
+    const ext = (/\.([a-z0-9]+)(?:[?#].*)?$/i.exec(url) || [])[1]?.toLowerCase();
+    const headers = MIME[ext] ? { 'content-type': MIME[ext] } : {};
+    try { return new Response(ops.op_ve_read_file(url), { status: 200, url, headers }); } catch (e) { throw new TypeError(`Failed to fetch: ${url}`); }
   });
 
   hide('crypto', {

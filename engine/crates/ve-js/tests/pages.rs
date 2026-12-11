@@ -307,3 +307,31 @@ fn xml_serializer_writes_xml_as_chrome_does() {
         r#""<div xmlns=\"http://www.w3.org/1999/xhtml\" id=\"a\" title=\"a &quot;q&quot; &amp; &lt;b&gt;\">x &lt; y<br /><img src=\"i.png\" /><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 2\"><rect width=\"1\"/><foreignObject><p xmlns=\"http://www.w3.org/1999/xhtml\">in</p></foreignObject></svg><!--c--></div>""#
     );
 }
+
+#[test]
+fn file_reader_reads_blobs_and_fetched_files_byte_for_byte() {
+    let page = temp_page(
+        "filereader",
+        &[
+            ("f.woff2", "wOF2\u{1}"),
+            (
+                "page.html",
+                r#"<body><script type="module">
+                const read = (blob, how) => new Promise((resolve, reject) => {
+                  const r = new FileReader(); const seen = [];
+                  r.addEventListener('loadstart', () => seen.push(r.readyState));
+                  r.onload = () => resolve([r.result, seen, r.readyState]); r.onerror = reject; r[how](blob);
+                });
+                const font = await (await fetch('f.woff2')).blob();
+                const bin = new Blob([new Uint8Array([0, 255, 128]), 'é'], { type: 'App/X' });
+                const buf = (await read(bin, 'readAsArrayBuffer'))[0];
+                window.out = [await read(font, 'readAsDataURL'), (await read(bin, 'readAsDataURL'))[0], bin.size, [...new Uint8Array(buf)],
+                  (await read(new Blob(['hé']), 'readAsText'))[0], await bin.slice(1, 2).arrayBuffer().then((b) => new Uint8Array(b)[0])];
+                </script></body>"#,
+            ),
+        ],
+    );
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"[["data:font/woff2;base64,d09GMgE=",[1],2],"data:app/x;base64,AP+Aw6k=",5,[0,255,128,195,169],"hé",255]"#);
+}
