@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>*{margin:0}html,body{width:1920px;height:1080px;overflow:hidden;background:#20242c}.f{position:absolute;inset:0;background:#20242c}#b{animation:fade 2s linear both}@keyframes fade{from{opacity:0}to{opacity:1}}</style>
+</head><body><div class="f" id="a"></div><div class="f" id="b"></div>
+<script>
+function field(el, w, h, n, seed) {
+  let s = seed;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement("div");
+    const size = 24 + r() * 90;
+    d.style.cssText = `position:absolute;left:${r() * w}px;top:${r() * h}px;width:${size}px;height:${size * (0.5 + r())}px;border-radius:${r() * 50}%;background:hsl(${r() * 360} 70% ${15 + r() * 70}%)`;
+    el.appendChild(d);
+  }
+}
+field(document.getElementById("a"), 1920, 1080, 700, 37);
+field(document.getElementById("b"), 1920, 1080, 700, 41);
+</script></body></html>

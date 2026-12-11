@@ -10,6 +10,7 @@ use crate::exit::{CliError, ExitCode};
 use crate::fake::FakeRenderer;
 use crate::meta::{fnv1a, json_string, write_meta};
 use crate::pipeline::{RenderPlan, auto_workers, render_frames};
+use crate::tools::motion::{MotionAnalyzer, MotionSink};
 
 /// A page read from disk: parsed once, shared read-only; each worker clones the `Document`.
 pub struct PageSource {
@@ -250,6 +251,7 @@ pub struct RenderOpts {
     pub root: Option<PathBuf>,
     pub timings: bool,
     pub hash_frames: Option<PathBuf>,
+    pub motion: Option<PathBuf>,
 }
 
 pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliError> {
@@ -319,8 +321,21 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
         }
         Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_search(&search).with_root(root.as_deref()), size)?))
     };
-    let rendered = render_frames(&plan, &factory, sink.as_mut())?;
+    let mut motion = opts.motion.as_ref().map(|_| MotionAnalyzer::new(plan.fps, plan.first_frame));
+    let rendered = match motion.take() {
+        Some(analyzer) => {
+            let mut tee = MotionSink { inner: sink.as_mut(), analyzer };
+            let rendered = render_frames(&plan, &factory, &mut tee)?;
+            motion = Some(tee.analyzer);
+            rendered
+        }
+        None => render_frames(&plan, &factory, sink.as_mut())?,
+    };
     let (n, secs) = (rendered.frames, start.elapsed().as_secs_f64());
+    if let (Some(analyzer), Some(file)) = (&motion, &opts.motion) {
+        analyzer.write(file)?;
+        println!("measured motion of {n} frames at {:.2} ms per frame: {}", analyzer.ms_per_frame(), file.display());
+    }
     if let Some(file) = &opts.hash_frames {
         println!("hashed {n} frames in {secs:.2} s on {} worker(s): {}", plan.workers, file.display());
     } else {
@@ -431,7 +446,7 @@ mod tests {
     const PAGE: &str = "<meta name=duration content=0.5><style>body{background:#336699}</style><body>";
 
     fn opts(workers: usize) -> RenderOpts {
-        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None }
+        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None, motion: None }
     }
 
     #[test]
