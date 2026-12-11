@@ -18,6 +18,7 @@ mod webgl;
 
 pub use host::{BasicHost, FontFaceDecl, PageHost, Rect, animation_nodes, font_decls, keyframe_inputs, style_base, style_property};
 pub use loader::module_path;
+pub use ops::serialize as serialize_html;
 pub use state::{CanvasFrame, PageEnv, PageState};
 
 use deno_core::{JsRuntime, ModuleSpecifier, PollEventLoopOptions, RuntimeOptions};

@@ -13,7 +13,7 @@ use std::sync::Arc;
 use kurbo::{Affine, BezPath};
 use tiny_skia::{BlendMode, Color, FillRule, FilterQuality, Mask, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, StrokeDash, Transform};
 
-pub use image::{data_url_bytes, decode as decode_image, png_data_url};
+pub use image::{bitmap_from_premultiplied, data_url_bytes, decode as decode_image, png_data_url};
 pub use exec::path_from;
 pub use style::{Source, parse_color};
 pub use tiny_skia::Pixmap as Bitmap;

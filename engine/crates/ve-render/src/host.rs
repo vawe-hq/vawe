@@ -268,6 +268,11 @@ impl PageHost for EngineHost {
         }
     }
 
+    fn svg_html_image(&mut self, svg: &str) -> Result<ve_canvas::Bitmap, String> {
+        let p = crate::snapshot::render_svg_with_html(svg, &self.base_dir, &self.root)?;
+        ve_canvas::bitmap_from_premultiplied(p.width, p.height, p.rgba).ok_or_else(|| "the image is too large to draw".to_string())
+    }
+
     fn load_font(&mut self, face: &FontFaceDecl) -> Result<(), String> {
         if !face.path.is_empty() && !std::path::Path::new(&face.path).is_file() {
             return Err(format!("font file not found: {}", face.path));

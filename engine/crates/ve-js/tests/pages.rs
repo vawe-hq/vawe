@@ -380,7 +380,7 @@ fn an_iframe_document_and_html_in_an_svg_image_are_refused_by_name() {
     );
     assert_eq!(
         value(&mut p, "window.out"),
-        r#"["an <iframe> document is not supported by vawe-engine yet","HTML inside an SVG image (<foreignObject>) is not supported by vawe-engine yet"]"#
+        r#"["an <iframe> document is not supported by vawe-engine yet","HTML inside an SVG image (<foreignObject>) needs the engine host"]"#
     );
     assert!(p.errors().iter().any(|e| e.contains("foreignObject")), "{:?}", p.errors());
 }

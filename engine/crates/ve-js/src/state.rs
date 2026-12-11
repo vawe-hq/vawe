@@ -53,6 +53,8 @@ pub struct PageState {
     pub canvases: BTreeMap<u32, ve_canvas::Canvas>,
     pub canvas_frames: BTreeMap<NodeId, CanvasFrame>,
     pub images: HashMap<String, Option<Arc<ve_canvas::Bitmap>>>,
+    /// The urls of the SVG images with HTML in `images`, oldest first: a page that redraws its HTML each frame makes a new one each time.
+    pub html_images: std::collections::VecDeque<String>,
     /// The `currentTime` a script last set on each `<video>`, by node id, in seconds.
     pub video_times: BTreeMap<u32, f64>,
     video_probes: HashMap<PathBuf, Result<Arc<VideoInfo>, String>>,
@@ -90,6 +92,7 @@ impl PageState {
             canvases: BTreeMap::new(),
             canvas_frames: BTreeMap::new(),
             images: HashMap::new(),
+            html_images: Default::default(),
             video_times: BTreeMap::new(),
             video_probes: HashMap::new(),
             css_synced: None,

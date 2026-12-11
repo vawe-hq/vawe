@@ -185,7 +185,8 @@ fn escape(s: &str, attr: bool) -> String {
     o
 }
 
-fn serialize(d: &Document, id: NodeId, out: &mut String) {
+/// `id` and what it holds as HTML text, as `outerHTML` writes it.
+pub fn serialize(d: &Document, id: NodeId, out: &mut String) {
     match &d.node(id).kind {
         NodeKind::Text(t) => {
             let raw = d.parent(id).and_then(|p| d.tag(p)).is_some_and(|t| matches!(t, "script" | "style"));
@@ -743,6 +744,40 @@ impl ve_canvas::Env for CanvasEnv<'_> {
     }
 }
 
+const HTML_IMAGES_KEPT: usize = 4;
+
+/// Draws an SVG `data:` image that holds HTML in `<foreignObject>` into the image cache. Answers `{"size": [w, h]}`, `{"error": why}`,
+/// or `{}` for any other image.
+#[op2]
+#[string]
+fn op_ve_image_prepare(state: &mut OpState, #[string] url: String) -> String {
+    let s = ps(state);
+    if !url.get(..18).is_some_and(|h| h.eq_ignore_ascii_case("data:image/svg+xml")) {
+        return "{}".into();
+    }
+    if let Some(Some(b)) = s.images.get(&url) {
+        return json!({ "size": [b.width(), b.height()] }).to_string();
+    }
+    let Some(text) = ve_image::data_url::decode(&url).and_then(|b| String::from_utf8(b).ok()) else { return json!({ "error": "the SVG image does not decode" }).to_string() };
+    if !text.contains("foreignObject") {
+        return "{}".into();
+    }
+    match s.host.svg_html_image(&text) {
+        Ok(bitmap) => {
+            let size = [bitmap.width(), bitmap.height()];
+            s.images.insert(url.clone(), Some(std::sync::Arc::new(bitmap)));
+            s.html_images.push_back(url);
+            while s.html_images.len() > HTML_IMAGES_KEPT {
+                if let Some(old) = s.html_images.pop_front() {
+                    s.images.remove(&old);
+                }
+            }
+            json!({ "size": size }).to_string()
+        }
+        Err(e) => json!({ "error": e }).to_string(),
+    }
+}
+
 /// The decoded image at `url` (a `data:` url or a file of the page), cached per page.
 #[cfg_attr(not(feature = "webgl"), allow(dead_code))]
 pub(crate) fn load_bitmap(s: &mut PageState, url: &str) -> Option<std::sync::Arc<ve_canvas::Bitmap>> {
@@ -820,7 +855,7 @@ deno_core::extension!(
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
-        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
+        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_image_prepare, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
         op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,
     ],
 );

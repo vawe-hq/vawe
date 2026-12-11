@@ -12,6 +12,10 @@ pub fn decode(bytes: &[u8]) -> Option<Pixmap> {
     None
 }
 
+pub fn bitmap_from_premultiplied(w: u32, h: u32, rgba: Vec<u8>) -> Option<Pixmap> {
+    Pixmap::from_vec(rgba, tiny_skia::IntSize::from_wh(w, h)?)
+}
+
 fn from_rgba(w: u32, h: u32, rgba: &[u8]) -> Option<Pixmap> {
     let mut pm = Pixmap::new(w, h)?;
     for (d, s) in pm.data_mut().chunks_exact_mut(4).zip(rgba.chunks_exact(4)) {

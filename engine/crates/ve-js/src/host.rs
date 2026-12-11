@@ -52,6 +52,10 @@ pub trait PageHost {
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect;
     /// Called when a face loads. Err names why it failed.
     fn load_font(&mut self, face: &FontFaceDecl) -> Result<(), String>;
+    /// An SVG image whose drawing is HTML in `<foreignObject>`, drawn at its own size. Err names what cannot be drawn.
+    fn svg_html_image(&mut self, _svg: &str) -> Result<ve_canvas::Bitmap, String> {
+        Err("HTML inside an SVG image (<foreignObject>) needs the engine host".into())
+    }
     /// One line of canvas text shaped with the page fonts; `None` when the host has no text engine.
     fn shape_text(&mut self, _text: &str, _font: &ve_canvas::FontSpec) -> Option<ve_canvas::ShapedText> {
         None

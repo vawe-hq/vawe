@@ -3,6 +3,7 @@
 
 mod design;
 mod host;
+pub mod snapshot;
 mod video;
 
 use std::collections::{HashMap, HashSet};

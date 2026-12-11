@@ -440,13 +440,6 @@
 
   // ---- specific elements ----
   const DOC_OK = (n) => n;
-  const htmlInSvg = (src) => {
-    const m = /^data:image\/svg\+xml[^,]*,(.*)$/is.exec(src);
-    if (!m) return false;
-    let body = m[1];
-    try { body = /;base64$/i.test(src.slice(0, src.indexOf(','))) ? atob(body) : decodeURIComponent(body); } catch { /* the raw text is searched as is */ }
-    return /<(\w+:)?foreignObject[\s>]/i.test(body);
-  };
   class HTMLImageElement extends HTMLElement {
     get src() { return this.getAttribute('src') ?? ''; }
     set src(v) { this.setAttribute('src', v); this._probe(true); }
@@ -466,10 +459,11 @@
       const src = this.src;
       let p = this._p;
       if (!p || p.src !== src) {
-        const refused = htmlInSvg(src) ? unsupported('HTML inside an SVG image (<foreignObject>)') : null;
+        const drawn = src.startsWith('data:') ? JSON.parse(ops.op_ve_image_prepare(src)) : {};
+        const refused = drawn.error ? new DOMException(drawn.error, 'NotSupportedError') : null;
         if (refused) reportError(refused);
         const ok = !refused && !!src && (src.startsWith('data:') || ops.op_ve_file_exists(src));
-        const size = ok && !src.startsWith('data:') ? (ops.op_ve_image_size(src).length ? ops.op_ve_image_size(src) : [0, 0]) : [0, 0];
+        const size = drawn.size || (ok && !src.startsWith('data:') && ops.op_ve_image_size(src).length ? ops.op_ve_image_size(src) : [0, 0]);
         p = { src, ok, size, done: !fresh, refused };
         Object.defineProperty(this, '_p', { value: p, configurable: true, writable: true });
         if (fresh && src) __ve.setTimeout(() => { p.done = true; this.dispatchEvent(new Event(ok ? 'load' : 'error')); }, 0);

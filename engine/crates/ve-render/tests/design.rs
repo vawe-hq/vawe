@@ -109,3 +109,23 @@ fn offset_left_and_top_are_from_the_offset_parent_padding_edge() {
         .unwrap();
     assert_eq!(got, r#"[100,50,"BODY",20,0,"a","a","c",true,8,"BODY",null,null]"#);
 }
+
+#[test]
+fn an_svg_image_draws_its_foreign_object_html_with_the_engine() {
+    let html = r#"<!DOCTYPE html><html><body><script>
+    window.draw = async (inner) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 20 10"><style>.r{background:#ff0000}</style><foreignObject width="20" height="10">${inner}</foreignObject></svg>`;
+      const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      try { await img.decode(); } catch (e) { return e.message; }
+      const c = document.createElement('canvas'); c.width = 40; c.height = 20;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 40, 20);
+      const px = (a, b) => [...x.getImageData(a, b, 1, 1).data];
+      return [img.naturalWidth, img.naturalHeight, px(5, 5), px(19, 19), px(25, 5)];
+    };
+    </script></body></html>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("fo.html"), (480, 270)).unwrap();
+    let got = r.eval_json(r#"draw('<div xmlns="http://www.w3.org/1999/xhtml" class="r" style="width:10px;height:10px"></div>')"#).unwrap();
+    assert_eq!(got, "[40,20,[255,0,0,255],[255,0,0,255],[0,0,0,0]]", "the 10px box covers 20 image px at the viewBox scale");
+    let got = r.eval_json(r#"draw('<p>x</p></foreignObject><rect width="5" height="5"/><foreignObject>')"#).unwrap();
+    assert_eq!(got, r#""SVG <rect> beside <foreignObject> in an image is not supported by vawe-engine yet""#);
+}
