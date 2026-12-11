@@ -342,7 +342,7 @@ pub fn font_variations(text: &str) -> Res<Vec<FontVariation>> {
         let item = item.trim();
         let quote = item.chars().next().filter(|c| *c == '"' || *c == '\'').ok_or_else(bad)?;
         let end = item[1..].find(quote).ok_or_else(bad)? + 1;
-        let tag: [u8; 4] = item[1..end].as_bytes().try_into().map_err(|_| bad())?;
+        let tag: [u8; 4] = item.as_bytes()[1..end].try_into().map_err(|_| bad())?;
         if !tag.iter().all(|b| (0x20..=0x7e).contains(b)) {
             return Err(bad());
         }
