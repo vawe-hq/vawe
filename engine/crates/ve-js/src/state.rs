@@ -101,6 +101,32 @@ impl PageState {
         }
     }
 
+    /// The document of `iframe`, made from its `srcdoc`, else the page file its `src` names (under the root), else
+    /// `about:blank` the first time it is asked for. `None` while the iframe is not in the page.
+    pub fn frame_document(&mut self, iframe: ve_dom::NodeId) -> Result<Option<ve_dom::NodeId>, String> {
+        let d = &self.document;
+        if let Some(f) = d.frame_document(iframe) {
+            return Ok(Some(f));
+        }
+        if d.tag(iframe) != Some("iframe") || std::iter::successors(Some(iframe), |&n| d.parent(n)).last() != Some(d.root()) {
+            return Ok(None);
+        }
+        let html = match (d.get_attribute(iframe, "srcdoc"), d.get_attribute(iframe, "src").map(str::trim).filter(|s| !s.is_empty() && *s != "about:blank")) {
+            (Some(doc), _) => doc.to_string(),
+            (None, Some(src)) if src.contains("://") || src.starts_with("data:") => return Err(format!("an <iframe> src of {src} is not supported by vawe-engine yet: use a page file or srcdoc")),
+            (None, Some(src)) => {
+                let path = crate::ops::resolve_path(&self.env.base_dir, &self.env.root_dir, src).map_err(|e| format!("{src}: {e}"))?;
+                std::fs::read_to_string(&path).map_err(|e| format!("{src}: {e}"))?
+            }
+            (None, None) => String::new(),
+        };
+        let parsed = ve_dom::Document::parse(&html);
+        if parsed.descendants(parsed.root()).into_iter().any(|n| parsed.tag(n) == Some("script")) {
+            return Err("scripts in an <iframe> document are not run by vawe-engine yet".into());
+        }
+        Ok(Some(self.document.create_frame_document(iframe, &html)))
+    }
+
     /// The file a `<video src>` names.
     pub fn video_path(&self, url: &str) -> Result<PathBuf, String> {
         crate::ops::resolve_path(&self.env.base_dir, &self.env.root_dir, url).map_err(|e| format!("{url}: {e}"))

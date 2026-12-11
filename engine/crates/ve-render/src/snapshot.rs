@@ -7,7 +7,6 @@ use std::path::Path;
 use ve_dom::{Document, Namespace, NodeId, NodeKind};
 use ve_layout::{LayoutEngine, TaffyLayout, Viewport, load_font_registry};
 use ve_paint::{DisplayItem, ImageCache, LayerParams, build_display_list_with_files};
-use ve_style::Rgba;
 use ve_style::typed::StyleEngine;
 
 /// Premultiplied RGBA8.
@@ -17,7 +16,7 @@ pub struct Pixels {
     pub rgba: Vec<u8>,
 }
 
-/// `doc` laid out in a `viewport` of CSS px and drawn at `scale` device px per CSS px, over a transparent canvas.
+/// `doc` laid out in a `viewport` of CSS px and drawn at `scale` device px per CSS px, over a transparent canvas unless the root or body has a background.
 pub fn render_document(doc: &Document, base_dir: &Path, root: &Path, viewport: (f32, f32), scale: f32) -> Result<Pixels, String> {
     let mut style = StyleEngine::new(ve_style::collect_style_sources(doc, base_dir));
     style.set_viewport(viewport.0, viewport.1);
@@ -29,7 +28,6 @@ pub fn render_document(doc: &Document, base_dir: &Path, root: &Path, viewport: (
     let tree = layout.layout(doc, &styles, &fonts, Viewport { width: viewport.0, height: viewport.1, scale }).map_err(|e| e.to_string())?;
     let (w, h) = (viewport.0.ceil().max(1.0) as u32, viewport.1.ceil().max(1.0) as u32);
     let mut list = build_display_list_with_files(doc, &tree, &styles, w, h, &HashMap::new(), files, scale);
-    list.background = Rgba { r: 0, g: 0, b: 0, a: 0 };
     let out = ((viewport.0 * scale).round().max(1.0) as u32, (viewport.1 * scale).round().max(1.0) as u32);
     if out != (w, h) {
         let s = scale as f64;
@@ -75,7 +73,7 @@ fn number(doc: &Document, n: NodeId, name: &str) -> Option<f32> {
 pub fn render_svg_with_html(svg: &str, base_dir: &Path, root: &Path) -> Result<Pixels, String> {
     let parsed = Document::parse(svg);
     let top = parsed.descendants(parsed.root()).into_iter().find(|&n| parsed.tag(n) == Some("svg")).ok_or("the image has no <svg> element")?;
-    let view: Vec<f32> = parsed.get_attribute(top, "viewBox").map(|v| v.split([' ', ',']).filter_map(|t| t.parse().ok()).collect()).unwrap_or_default();
+    let view: Vec<f32> = parsed.get_attribute(top, "viewBox").map_or_else(Vec::new, |v| v.split([' ', ',']).filter_map(|t| t.parse().ok()).collect());
     let (vw, vh) = match view[..] {
         [_, _, w, h] if w > 0.0 && h > 0.0 => (w, h),
         _ => (number(&parsed, top, "width").unwrap_or(300.0), number(&parsed, top, "height").unwrap_or(150.0)),

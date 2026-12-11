@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use ve_dom::Document;
+use ve_dom::{Document, NodeId};
 
 use crate::sheet::Rule;
 use crate::text::RawDecl;
@@ -14,8 +14,13 @@ pub struct StyleSources {
 }
 
 pub fn collect_style_sources(doc: &Document, base_dir: &Path) -> StyleSources {
+    collect_style_sources_in(doc, doc.root(), base_dir)
+}
+
+/// The sheets of the document whose document node is `document` (the main one or an iframe's).
+pub fn collect_style_sources_in(doc: &Document, document: NodeId, base_dir: &Path) -> StyleSources {
     let mut sheets = Vec::new();
-    for n in doc.descendants(doc.root()) {
+    for n in doc.descendants(document) {
         match doc.tag(n) {
             Some("style") => sheets.push(doc.text_content(n)),
             Some("link") if doc.get_attribute(n, "rel") == Some("stylesheet") => {
@@ -54,6 +59,7 @@ i, em, cite, var, dfn, address { font-style: italic }
 pre, code, kbd, samp, tt { font-family: monospace }
 pre { white-space: pre }
 small { font-size: smaller }
+iframe { border: 2px inset }
 ";
 
 #[derive(Clone, Copy, PartialEq, Eq)]

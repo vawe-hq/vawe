@@ -306,7 +306,7 @@ impl Element for El<'_> {
     }
 
     fn is_root(&self) -> bool {
-        self.doc.document_element() == Some(self.id)
+        self.doc.parent(self.id).is_some_and(|p| matches!(self.doc.node(p).kind, ve_dom::NodeKind::Document))
     }
 
     fn add_element_unique_hashes(&self, _filter: &mut BloomFilter) -> bool {

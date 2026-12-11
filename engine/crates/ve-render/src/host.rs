@@ -82,6 +82,10 @@ pub struct Shared {
     trees: Vec<(String, Rc<LayoutTree>)>,
     laid: Overlay,
     painted: Overlay,
+    /// The page folder and the root: where an iframe document's files and fonts load from.
+    dirs: (PathBuf, PathBuf),
+    /// The last drawn iframe documents, by the hash of their HTML and size.
+    frames: Vec<(u64, Arc<RasterImage>)>,
     pub timings: Timings,
 }
 
@@ -91,7 +95,7 @@ impl Shared {
     pub fn new(style: typed::StyleEngine, fonts: FontRegistry, viewport: (u32, u32), files: Arc<ImageCache>) -> SharedRef {
         let mut layout = TaffyLayout::new();
         layout.set_images(files.clone());
-        Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), timings: Timings::default() }))
+        Rc::new(RefCell::new(Shared { style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
     }
 
     pub fn set_device_scale(&mut self, scale: f32) {
@@ -107,7 +111,12 @@ impl Shared {
             return s.clone();
         }
         let t = Instant::now();
-        let map = self.style.resolve(doc);
+        let mut map = self.style.resolve(doc);
+        for (iframe, document) in doc.frame_documents() {
+            if crate::connected(doc, iframe) {
+                typed::StyleEngine::new(ve_style::collect_style_sources_in(doc, document, &self.dirs.0)).resolve_document(doc, &mut map, document);
+            }
+        }
         for u in self.style.unsupported().iter().cloned().chain(map.unsupported()) {
             if u.property == "transform" || Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
                 ve_dom::diag::record(u);
@@ -208,11 +217,61 @@ impl Shared {
     fn list_with(&mut self, doc: &Document, laid: &typed::StyleMap, painted: &typed::StyleMap, signature: &str, changed: &[(NodeId, String)], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let tree = self.layout_for(doc, laid, signature, changed)?;
         let t = Instant::now();
+        let frames = self.frame_images(doc, &tree);
+        let with_frames;
+        let images = if frames.is_empty() {
+            images
+        } else {
+            with_frames = images.iter().map(|(k, v)| (*k, v.clone())).chain(frames).collect();
+            &with_frames
+        };
         let list = build_display_list_with_files(doc, &tree, painted, self.viewport.0, self.viewport.1, images, self.files.clone(), self.device_scale);
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }
 }
+
+impl Shared {
+    pub fn set_dirs(&mut self, base_dir: PathBuf, root: PathBuf) {
+        self.dirs = (base_dir, root);
+    }
+
+    /// Each laid out iframe's document drawn at its content box size in device pixels: a replaced element, as a canvas is.
+    fn frame_images(&mut self, doc: &Document, tree: &LayoutTree) -> Vec<(NodeId, Arc<RasterImage>)> {
+        let mut out = Vec::new();
+        for (iframe, document) in doc.frame_documents() {
+            let Some(b) = tree.box_of(iframe).map(|b| tree.get(b)) else { continue };
+            let (bd, pd) = (b.border, b.padding);
+            let size = (b.rect.w - bd.left - bd.right - pd.left - pd.right, b.rect.h - bd.top - bd.bottom - pd.top - pd.bottom);
+            if size.0 <= 0.0 || size.1 <= 0.0 {
+                continue;
+            }
+            let mut html = String::from("<!DOCTYPE html>");
+            ve_js::serialize_html(doc, document, &mut html);
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            std::hash::Hash::hash(&(&html, size.0.to_bits(), size.1.to_bits(), self.device_scale.to_bits()), &mut hasher);
+            let key = std::hash::Hasher::finish(&hasher);
+            if let Some((_, image)) = self.frames.iter().find(|(k, _)| *k == key) {
+                out.push((iframe, image.clone()));
+                continue;
+            }
+            match crate::snapshot::render_document(&Document::parse(&html), &self.dirs.0, &self.dirs.1, size, self.device_scale) {
+                Ok(p) => {
+                    let image = Arc::new(RasterImage { width: p.width, height: p.height, serial: key, rgba: p.rgba });
+                    if self.frames.len() == FRAMES_KEPT {
+                        self.frames.remove(0);
+                    }
+                    self.frames.push((key, image.clone()));
+                    out.push((iframe, image));
+                }
+                Err(e) => ve_dom::diag::problem(format!("an <iframe> document cannot be drawn: {e}")),
+            }
+        }
+        out
+    }
+}
+
+const FRAMES_KEPT: usize = 4;
 
 pub struct EngineHost {
     shared: SharedRef,

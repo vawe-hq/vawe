@@ -215,6 +215,7 @@ impl PageRenderer {
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base, &contract_root);
         let shared = Shared::new(style, fonts, design.size, ve_paint::ImageCache::new(&base));
         shared.borrow_mut().set_device_scale(design.scale(size) as f32);
+        shared.borrow_mut().set_dirs(base.clone(), contract_root.clone());
         let host = EngineHost::new(base, contract_root, design.size, shared.clone());
         let options = PageOptions { width: design.size.0, height: design.size.1, device_scale: design.scale(size), render_fps, aspect: design.aspect.clone(), host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
         let js = JsPage::from_html(html, &path, options)?;
@@ -279,6 +280,7 @@ impl PageRenderer {
         let rasters = &mut self.rasters;
         let videos = &mut self.videos;
         let made = self.js.with_state(|s| {
+            make_frame_documents(s);
             let mut images = canvas_images(s, rasters);
             videos.images(s, &mut images);
             let samples = s.sample();
@@ -390,6 +392,16 @@ impl FrameSource for PageRenderer {
         timings.js = timings.js.saturating_sub(timings.style + timings.layout + timings.paint);
         self.timings = timings;
         Ok(travel(&a, &b))
+    }
+}
+
+/// Gives each iframe of the page its document, so one the script never touched is drawn too.
+fn make_frame_documents(s: &mut ve_js::PageState) {
+    let iframes: Vec<_> = s.document.descendants(s.document.root()).into_iter().filter(|&n| s.document.tag(n) == Some("iframe")).collect();
+    for iframe in iframes {
+        if let Err(e) = s.frame_document(iframe) {
+            ve_dom::diag::problem(e);
+        }
     }
 }
 

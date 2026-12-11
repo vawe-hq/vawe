@@ -60,6 +60,8 @@ pub struct Document {
     version: u64,
     /// Natural size of replaced elements the renderer measured (a `<video>` stream), by node index.
     intrinsic: std::collections::BTreeMap<u32, (f32, f32)>,
+    /// The document node of each `<iframe>` that has one, by iframe node index. Its nodes share this arena.
+    frames: std::collections::BTreeMap<u32, NodeId>,
 }
 
 impl Default for Document {
@@ -70,7 +72,7 @@ impl Default for Document {
 
 impl Document {
     pub fn empty() -> Self {
-        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![] }], version: 0, intrinsic: Default::default() }
+        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![] }], version: 0, intrinsic: Default::default(), frames: Default::default() }
     }
 
     pub fn parse(html: &str) -> Document {
@@ -134,7 +136,7 @@ impl Document {
     }
 
     pub fn document_element(&self) -> Option<NodeId> {
-        self.children(self.root()).iter().copied().find(|&c| self.element(c).is_some())
+        self.document_element_of(self.root())
     }
 
     pub fn head(&self) -> Option<NodeId> {
@@ -143,6 +145,46 @@ impl Document {
 
     pub fn body(&self) -> Option<NodeId> {
         self.child_by_tag(self.document_element()?, "body")
+    }
+
+    /// The root element of `document`: this document's root or an iframe's document.
+    pub fn document_element_of(&self, document: NodeId) -> Option<NodeId> {
+        self.children(document).iter().copied().find(|&c| self.element(c).is_some())
+    }
+
+    pub fn head_of(&self, document: NodeId) -> Option<NodeId> {
+        self.child_by_tag(self.document_element_of(document)?, "head")
+    }
+
+    pub fn body_of(&self, document: NodeId) -> Option<NodeId> {
+        self.child_by_tag(self.document_element_of(document)?, "body")
+    }
+
+    /// The document node at the top of `id`'s tree; the main document for a node in no document.
+    pub fn owner_document(&self, id: NodeId) -> NodeId {
+        let top = std::iter::successors(Some(id), |&n| self.parent(n)).last().unwrap_or(id);
+        if matches!(self.node(top).kind, NodeKind::Document) { top } else { self.root() }
+    }
+
+    /// Parses `html` as a new document for `iframe`, in this arena.
+    pub fn create_frame_document(&mut self, iframe: NodeId, html: &str) -> NodeId {
+        let dom = parse_document(RcDom::default(), ParseOpts::default()).one(html);
+        let document = self.push_node(NodeKind::Document);
+        for child in dom.document.children.borrow().iter() {
+            self.import(child, document);
+        }
+        self.frames.insert(iframe.0, document);
+        self.version += 1;
+        document
+    }
+
+    pub fn frame_document(&self, iframe: NodeId) -> Option<NodeId> {
+        self.frames.get(&iframe.0).copied()
+    }
+
+    /// Each `(iframe, document)` pair.
+    pub fn frame_documents(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
+        self.frames.iter().map(|(&i, &d)| (NodeId(i), d))
     }
 
     fn child_by_tag(&self, parent: NodeId, tag: &str) -> Option<NodeId> {

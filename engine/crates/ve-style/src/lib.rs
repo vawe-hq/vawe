@@ -11,7 +11,7 @@ mod text;
 pub mod typed;
 mod value;
 
-pub use cascade::{StyleSources, collect_style_sources, substitute_vars};
+pub use cascade::{StyleSources, collect_style_sources, collect_style_sources_in, substitute_vars};
 pub use color::Rgba;
 pub use selector::{SelectorList, matches_in_scope, query_selector, query_selector_all};
 pub use sheet::{CssomRule, FontFaceRule, FontSource, KeyframeBlock, KeyframesRule, ParsedSheet, cssom_rules, parse_sheet};

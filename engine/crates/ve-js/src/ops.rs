@@ -55,24 +55,31 @@ fn op_ve_children(state: &mut OpState, id: u32) -> Vec<u32> {
 
 #[op2]
 #[serde]
-fn op_ve_root(state: &mut OpState) -> Vec<i32> {
+fn op_ve_root(state: &mut OpState, document: u32) -> Vec<i32> {
     let d = &ps(state).document;
-    let doc_el = d.document_element().map_or(-1, |n| n.0 as i32);
-    vec![d.root().0 as i32, doc_el, d.head().map_or(-1, |n| n.0 as i32), d.body().map_or(-1, |n| n.0 as i32)]
+    let at = |n: Option<NodeId>| n.map_or(-1, |n| n.0 as i32);
+    let document = node(document);
+    vec![document.0 as i32, at(d.document_element_of(document)), at(d.head_of(document)), at(d.body_of(document))]
 }
 
 #[op2(fast)]
 fn op_ve_is_connected(state: &mut OpState, id: u32) -> bool {
     let d = &ps(state).document;
-    let mut cur = node(id);
-    loop {
-        if cur == d.root() {
-            return true;
-        }
-        match d.parent(cur) {
-            Some(p) => cur = p,
-            None => return false,
-        }
+    let top = std::iter::successors(Some(node(id)), |&n| d.parent(n)).last();
+    top.is_some_and(|t| matches!(d.node(t).kind, NodeKind::Document))
+}
+
+#[op2(fast)]
+fn op_ve_owner_document(state: &mut OpState, id: u32) -> u32 {
+    ps(state).document.owner_document(node(id)).0
+}
+
+/// The document node of an `<iframe>`, or -1 while it is not in the page.
+#[op2(fast)]
+fn op_ve_frame_document(state: &mut OpState, iframe: u32) -> Result<i32, JsErrorBox> {
+    match ps(state).frame_document(node(iframe)) {
+        Ok(f) => Ok(f.map_or(-1, |f| f.0 as i32)),
+        Err(e) => Err(JsErrorBox::generic(e)),
     }
 }
 
@@ -851,7 +858,7 @@ fn op_ve_canvas_data_url(state: &mut OpState, id: u32, w: u32, h: u32) -> String
 deno_core::extension!(
     ve_page,
     ops = [
-        op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
+        op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_owner_document, op_ve_frame_document, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,

@@ -107,7 +107,7 @@
   class Node extends EventTarget {
     get nodeType() { return this._kind; }
     get nodeName() { return this._kind === 1 ? this.tagName : ({ 3: '#text', 8: '#comment', 9: '#document', 11: '#document-fragment' })[this._kind]; }
-    get ownerDocument() { return this._kind === 9 ? null : document; }
+    get ownerDocument() { return this._kind === 9 ? null : wrap(ops.op_ve_owner_document(this._id)); }
     get parentNode() { return wrap(ops.op_ve_parent(this._id)); }
     get parentElement() { const p = this.parentNode; return p && p._kind === 1 ? p : null; }
     get childNodes() { return NodeList.from(ops.op_ve_children(this._id).map(wrap)); }
@@ -583,23 +583,33 @@
   reflectBool(HTMLMediaElement.prototype, 'controls');
   reflect(HTMLMediaElement.prototype, 'preload');
   reflectNum(HTMLVideoElement.prototype, 'tabIndexDefault', 'tabindex', 0);
-  const unsupported = (what) => new DOMException(`${what} is not supported by vawe-engine yet`, 'NotSupportedError');
   class HTMLIFrameElement extends HTMLElement {
-    get contentDocument() { throw unsupported('an <iframe> document'); }
-    get contentWindow() { throw unsupported('an <iframe> window'); }
+    get contentDocument() {
+      try { return wrap(ops.op_ve_frame_document(this._id)); } catch (e) { throw new DOMException(e.message, 'NotSupportedError'); }
+    }
+    get contentWindow() { const d = this.contentDocument; return d ? d.defaultView : null; }
   }
+  const frameWindows = new Map();
+  const frameWindow = (doc) => {
+    if (!frameWindows.has(doc._id)) {
+      const win = { document: doc, parent: g, top: g, getComputedStyle: (el, pseudo) => g.getComputedStyle(el, pseudo), devicePixelRatio: g.devicePixelRatio };
+      win.window = win.self = win.frames = win;
+      frameWindows.set(doc._id, win);
+    }
+    return frameWindows.get(doc._id);
+  };
   for (const p of ['src', 'srcdoc', 'name', 'allow', 'loading']) reflect(HTMLIFrameElement.prototype, p);
   Object.assign(CLASS_BY_TAG, { iframe: HTMLIFrameElement, img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, meta: HTMLMetaElement, a: HTMLAnchorElement, input: HTMLInputElement });
 
   // ---- document ----
   class Document extends Node {
-    get documentElement() { return wrap(ops.op_ve_root()[1]); }
-    get head() { return wrap(ops.op_ve_root()[2]); }
-    get body() { return wrap(ops.op_ve_root()[3]); }
+    get documentElement() { return wrap(ops.op_ve_root(this._id)[1]); }
+    get head() { return wrap(ops.op_ve_root(this._id)[2]); }
+    get body() { return wrap(ops.op_ve_root(this._id)[3]); }
     get title() { const t = queryOne(this._id, 'title'); return t ? t.textContent : ''; }
     set title(v) { const t = queryOne(this._id, 'title'); if (t) t.textContent = v; }
-    get defaultView() { return g; }
-    get readyState() { return __ve.readyState; }
+    get defaultView() { return this === document ? g : frameWindow(this); }
+    get readyState() { return this === document ? __ve.readyState : 'complete'; }
     get currentScript() { return wrap(__ve.currentScript ?? -1); }
     get hidden() { return false; }
     get visibilityState() { return 'visible'; }
@@ -623,7 +633,7 @@
     createDocumentFragment() { return wrap(ops.op_ve_create_element('', '#fragment')); }
     createRange() { return new Range(); }
     createEvent(type) { return /^custom/i.test(type) ? new CustomEvent('') : new Event(''); }
-    getElementById(id) { return wrap(ops.op_ve_by_id(String(id))); }
+    getElementById(id) { return this === document ? wrap(ops.op_ve_by_id(String(id))) : [...queryAll(this._id, '*')].find((e) => e.id === String(id)) || null; }
     querySelector(s) { return queryOne(this._id, s); }
     querySelectorAll(s) { return queryAll(this._id, s); }
     getElementsByTagName(t) { return HTMLCollection.from(queryAll(this._id, t)); }
@@ -681,7 +691,7 @@
     takeRecords() { return []; }
   }
 
-  const document = wrap(ops.op_ve_root()[0]);
+  const document = wrap(0);
   Object.assign(__ve, { readyState: 'loading', currentScript: null, wrap, document, classes: { Element, Node, Document, EventTarget, Event, HTMLElement, DOMRect, NodeList } });
   Object.defineProperty(g, 'document', { value: document, configurable: true, enumerable: false, writable: true });
 
