@@ -109,3 +109,42 @@ fn offset_left_and_top_are_from_the_offset_parent_padding_edge() {
         .unwrap();
     assert_eq!(got, r#"[100,50,"BODY",20,0,"a","a","c",true,8,"BODY",null,null]"#);
 }
+
+#[test]
+fn an_svg_image_draws_its_foreign_object_html_with_the_engine() {
+    let html = r#"<!DOCTYPE html><html><body><script>
+    window.draw = async (inner) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 20 10"><style>.r{background:#ff0000}</style><foreignObject width="20" height="10">${inner}</foreignObject></svg>`;
+      const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      try { await img.decode(); } catch (e) { return e.message; }
+      const c = document.createElement('canvas'); c.width = 40; c.height = 20;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0, 40, 20);
+      const px = (a, b) => [...x.getImageData(a, b, 1, 1).data];
+      return [img.naturalWidth, img.naturalHeight, px(5, 5), px(19, 19), px(25, 5)];
+    };
+    </script></body></html>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("fo.html"), (480, 270)).unwrap();
+    let got = r.eval_json(r#"draw('<div xmlns="http://www.w3.org/1999/xhtml" class="r" style="width:10px;height:10px"></div>')"#).unwrap();
+    assert_eq!(got, "[40,20,[255,0,0,255],[255,0,0,255],[0,0,0,0]]", "the 10px box covers 20 image px at the viewBox scale");
+    let got = r.eval_json(r#"draw('<p>x</p></foreignObject><rect width="5" height="5"/><foreignObject>')"#).unwrap();
+    assert_eq!(got, r#""SVG <rect> beside <foreignObject> in an image is not supported by vawe-engine yet""#);
+}
+
+#[test]
+fn an_iframe_document_is_styled_by_its_own_sheets_and_drawn_in_its_box() {
+    let html = r#"<!DOCTYPE html><html><head><style>html,body{margin:0} p{color:blue} iframe[srcdoc]{border:0;display:block;width:40px;height:20px}</style></head><body>
+    <iframe srcdoc="<style>body{margin:0;background:#00ff00}</style><div id=d style='width:10px;height:10px;background:#ff0000'></div><p id=p>x</p>"></iframe>
+    <script>
+      const f = document.querySelector('iframe'), d = f.contentDocument;
+      const blank = document.createElement('iframe'); document.body.appendChild(blank);
+      const q = blank.contentDocument.createElement('p'); blank.contentDocument.body.appendChild(q);
+      window.out = [getComputedStyle(d.getElementById('p')).color, getComputedStyle(d.body).backgroundColor, d.defaultView.getComputedStyle(q).color, getComputedStyle(blank.contentDocument.body).marginTop, getComputedStyle(blank).borderTopStyle];
+      blank.remove();
+    </script></body></html>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("frame.html"), (1920, 1080)).unwrap();
+    assert_eq!(r.eval_json("window.out").unwrap(), r#"["rgb(0, 0, 0)","rgb(0, 255, 0)","rgb(0, 0, 0)","8px","inset"]"#, "the page sheet does not reach into a frame");
+    let frame = r.frame_at(0.0).unwrap();
+    assert_eq!(pixel(&frame.data, frame.width, 5, 5), [255, 0, 0]);
+    assert_eq!(pixel(&frame.data, frame.width, 30, 5), [0, 255, 0]);
+    assert_eq!(pixel(&frame.data, frame.width, 30, 30), [255, 255, 255], "the frame stays inside its 40x20 box");
+}

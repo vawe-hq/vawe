@@ -110,4 +110,7 @@ fn file_ops_read_the_root_and_the_page_folder_and_nothing_else() {
     assert_eq!(len("clip.txt"), "4", "the page's own folder");
     assert_eq!(len("/core.txt"), "5", "the root");
     assert_eq!(len("../secret.txt"), "-1");
+    let url = |p: &std::path::Path| format!("file://{}", p.canonicalize().unwrap().display()).replace(' ', "%20");
+    assert_eq!(len(&url(&page.with_file_name("clip.txt"))), "4", "a file: url of the page folder, as new URL(x, location.href) makes");
+    assert_eq!(len(&url(&top.join("secret.txt"))), "-1", "a file: url outside the root and the page folder");
 }

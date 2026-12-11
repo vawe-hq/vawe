@@ -55,24 +55,31 @@ fn op_ve_children(state: &mut OpState, id: u32) -> Vec<u32> {
 
 #[op2]
 #[serde]
-fn op_ve_root(state: &mut OpState) -> Vec<i32> {
+fn op_ve_root(state: &mut OpState, document: u32) -> Vec<i32> {
     let d = &ps(state).document;
-    let doc_el = d.document_element().map_or(-1, |n| n.0 as i32);
-    vec![d.root().0 as i32, doc_el, d.head().map_or(-1, |n| n.0 as i32), d.body().map_or(-1, |n| n.0 as i32)]
+    let at = |n: Option<NodeId>| n.map_or(-1, |n| n.0 as i32);
+    let document = node(document);
+    vec![document.0 as i32, at(d.document_element_of(document)), at(d.head_of(document)), at(d.body_of(document))]
 }
 
 #[op2(fast)]
 fn op_ve_is_connected(state: &mut OpState, id: u32) -> bool {
     let d = &ps(state).document;
-    let mut cur = node(id);
-    loop {
-        if cur == d.root() {
-            return true;
-        }
-        match d.parent(cur) {
-            Some(p) => cur = p,
-            None => return false,
-        }
+    let top = std::iter::successors(Some(node(id)), |&n| d.parent(n)).last();
+    top.is_some_and(|t| matches!(d.node(t).kind, NodeKind::Document))
+}
+
+#[op2(fast)]
+fn op_ve_owner_document(state: &mut OpState, id: u32) -> u32 {
+    ps(state).document.owner_document(node(id)).0
+}
+
+/// The document node of an `<iframe>`, or -1 while it is not in the page.
+#[op2(fast)]
+fn op_ve_frame_document(state: &mut OpState, iframe: u32) -> Result<i32, JsErrorBox> {
+    match ps(state).frame_document(node(iframe)) {
+        Ok(f) => Ok(f.map_or(-1, |f| f.0 as i32)),
+        Err(e) => Err(JsErrorBox::generic(e)),
     }
 }
 
@@ -185,7 +192,8 @@ fn escape(s: &str, attr: bool) -> String {
     o
 }
 
-fn serialize(d: &Document, id: NodeId, out: &mut String) {
+/// `id` and what it holds as HTML text, as `outerHTML` writes it.
+pub fn serialize(d: &Document, id: NodeId, out: &mut String) {
     match &d.node(id).kind {
         NodeKind::Text(t) => {
             let raw = d.parent(id).and_then(|p| d.tag(p)).is_some_and(|t| matches!(t, "script" | "style"));
@@ -315,6 +323,12 @@ fn op_ve_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> S
         return format!("{}px", if key == "width" { r.width } else { r.height });
     }
     computed.unwrap_or_else(String::new)
+}
+
+/// The document's version as a float: it changes whenever what the documents show changes.
+#[op2(fast)]
+fn op_ve_document_version(state: &mut OpState) -> f64 {
+    ps(state).document.version() as f64
 }
 
 #[op2]
@@ -590,6 +604,8 @@ fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weig
 
 /// `url` as a file inside the contract root or inside the page's own folder.
 pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -> Result<PathBuf, JsErrorBox> {
+    let local = url.strip_prefix("file://").map(ve_image::data_url::percent_decode_str);
+    let url = local.as_deref().unwrap_or(url);
     ve_dom::contain::resolve_contained(root, base, url)
         .or_else(|e| ve_dom::contain::resolve_contained(base, base, url).map_err(|_| e))
         .map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
@@ -743,6 +759,40 @@ impl ve_canvas::Env for CanvasEnv<'_> {
     }
 }
 
+const HTML_IMAGES_KEPT: usize = 4;
+
+/// Draws an SVG `data:` image that holds HTML in `<foreignObject>` into the image cache. Answers `{"size": [w, h]}`, `{"error": why}`,
+/// or `{}` for any other image.
+#[op2]
+#[string]
+fn op_ve_image_prepare(state: &mut OpState, #[string] url: String) -> String {
+    let s = ps(state);
+    if !url.get(..18).is_some_and(|h| h.eq_ignore_ascii_case("data:image/svg+xml")) {
+        return "{}".into();
+    }
+    if let Some(Some(b)) = s.images.get(&url) {
+        return json!({ "size": [b.width(), b.height()] }).to_string();
+    }
+    let Some(text) = ve_image::data_url::decode(&url).and_then(|b| String::from_utf8(b).ok()) else { return json!({ "error": "the SVG image does not decode" }).to_string() };
+    if !text.contains("foreignObject") {
+        return "{}".into();
+    }
+    match s.host.svg_html_image(&text) {
+        Ok(bitmap) => {
+            let size = [bitmap.width(), bitmap.height()];
+            s.images.insert(url.clone(), Some(std::sync::Arc::new(bitmap)));
+            s.html_images.push_back(url);
+            while s.html_images.len() > HTML_IMAGES_KEPT {
+                if let Some(old) = s.html_images.pop_front() {
+                    s.images.remove(&old);
+                }
+            }
+            json!({ "size": size }).to_string()
+        }
+        Err(e) => json!({ "error": e }).to_string(),
+    }
+}
+
 /// The decoded image at `url` (a `data:` url or a file of the page), cached per page.
 #[cfg_attr(not(feature = "webgl"), allow(dead_code))]
 pub(crate) fn load_bitmap(s: &mut PageState, url: &str) -> Option<std::sync::Arc<ve_canvas::Bitmap>> {
@@ -816,11 +866,11 @@ fn op_ve_canvas_data_url(state: &mut OpState, id: u32, w: u32, h: u32) -> String
 deno_core::extension!(
     ve_page,
     ops = [
-        op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
+        op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_owner_document, op_ve_frame_document, op_ve_document_version, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
-        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
+        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_image_prepare, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
         op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,
     ],
 );

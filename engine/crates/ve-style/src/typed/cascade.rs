@@ -400,6 +400,14 @@ impl StyleEngine {
         map
     }
 
+    /// The cascade for an iframe's document (its document node is `document`) into `map`, with this engine's sheets.
+    pub fn resolve_document(&self, doc: &Document, map: &mut StyleMap, document: NodeId) {
+        map.grow_to(doc.len());
+        if let Some(root) = doc.document_element_of(document) {
+            self.resolve_into(doc, map, root, 16.0);
+        }
+    }
+
     /// Re-resolves `node` and everything under it after a style or attribute change there.
     pub fn resolve_subtree(&self, doc: &Document, map: &mut StyleMap, node: NodeId) {
         map.grow_to(doc.len());
@@ -416,7 +424,7 @@ impl StyleEngine {
             }
             let parent_style = doc.parent(n).filter(|p| doc.element(*p).is_some()).and_then(|p| map.get(p)).cloned();
             let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs);
-            if doc.document_element() == Some(n) {
+            if n == start && doc.parent(n).is_some_and(|p| matches!(doc.node(p).kind, ve_dom::NodeKind::Document)) {
                 root_fs = style.font_size;
             }
             if let Some(slot) = map.get_mut(n) {

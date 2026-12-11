@@ -128,7 +128,7 @@ pub(crate) fn decode_sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
 
 fn read_source(url: &str, base_dir: &Path, root: &Path) -> Result<Vec<u8>, String> {
     if url.starts_with("data:") {
-        return Err("data: urls are not read".into());
+        return ve_image::data_url::decode(url).ok_or_else(|| "the data: url does not decode".to_string()).and_then(decode_sfnt);
     }
     if url.contains("://") {
         return Err("remote urls are not fetched".into());

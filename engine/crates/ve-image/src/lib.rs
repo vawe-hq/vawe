@@ -1,7 +1,7 @@
 //! Image files for the renderer: decode PNG, JPEG, WebP, GIF (first frame) and SVG, from the page folder or a `data:` URL,
 //! and keep the decoded result per worker. Layout reads sizes, paint reads pixels.
 
-mod data_url;
+pub mod data_url;
 pub mod mip;
 #[cfg(feature = "svg-sink")]
 pub mod sink;

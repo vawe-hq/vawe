@@ -556,7 +556,8 @@ impl<'a> Builder<'a> {
             if content.w > 0.0 && content.h > 0.0 {
                 let dest = snap(geo::object_rect(s.object_fit(), content, (image.width as f32, image.height as f32), s.object_position()));
                 let content = snap(content);
-                let image = &crate::resample::resized(image, dest.w as u32, dest.h as u32);
+                let iframe = self.doc.is_some_and(|d| d.tag(node) == Some("iframe"));
+                let image = &if iframe { image.clone() } else { crate::resample::resized(image, dest.w as u32, dest.h as u32) };
                 let spills = dest != content;
                 if spills || radii != CornerRadii::default() {
                     let inner = (bd.left.max(bd.right).max(bd.top).max(bd.bottom)).max(0.0);

@@ -365,22 +365,52 @@ fn style_sheets_are_readable_and_computed_style_indexes() {
 }
 
 #[test]
-fn an_iframe_document_and_html_in_an_svg_image_are_refused_by_name() {
-    let svg = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3CforeignObject%3E%3C%2FforeignObject%3E%3C%2Fsvg%3E";
-    let mut p = open(
-        "refusals",
-        &format!(
-            r#"<body><script type="module">
-            let frame = ''; try {{ document.createElement('iframe').contentDocument; }} catch (e) {{ frame = e.message; }}
-            const img = new Image(); img.src = '{svg}';
-            let decoded = ''; try {{ await img.decode(); }} catch (e) {{ decoded = e.message; }}
-            window.out = [frame, decoded];
-            </script></body>"#
-        ),
+fn an_iframe_has_a_document_of_its_own() {
+    let page = temp_page(
+        "iframe",
+        &[
+            ("inner.html", "<p id=x>from a file</p>"),
+            (
+                "page.html",
+                r#"<body><p class=k>outer</p><script type="module">
+        const f = document.createElement('iframe');
+        const before = f.contentDocument;
+        document.body.appendChild(f);
+        const d = f.contentDocument;
+        const el = d.createElementNS('http://www.w3.org/1999/xhtml', 'p');
+        d.body.appendChild(el);
+        const s = document.createElement('iframe'); s.srcdoc = '<style>p{color:red}</style><p id=a>in srcdoc</p>'; document.body.appendChild(s);
+        const u = document.createElement('iframe'); u.src = 'inner.html'; document.body.appendChild(u);
+        const bad = document.createElement('iframe'); bad.srcdoc = '<script>1<\/script>'; document.body.appendChild(bad);
+        let refused = ''; try { bad.contentDocument; } catch (e) { refused = e.name + ': ' + e.message; }
+        window.out = [before, d === document, d.documentElement.tagName, el.ownerDocument === d, el.isConnected, d.defaultView.document === d, f.contentWindow === d.defaultView,
+          d.querySelectorAll('p').length, document.querySelectorAll('p').length, s.contentDocument.getElementById('a').textContent, u.contentDocument.getElementById('x').textContent,
+          document.getElementById('a'), d.documentElement.matches(':root'), refused];
+        </script></body>"#,
+            ),
+        ],
     );
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
     assert_eq!(
         value(&mut p, "window.out"),
-        r#"["an <iframe> document is not supported by vawe-engine yet","HTML inside an SVG image (<foreignObject>) is not supported by vawe-engine yet"]"#
+        r#"[null,false,"HTML",true,true,true,true,1,1,"in srcdoc","from a file",null,true,"NotSupportedError: scripts in an <iframe> document are not run by vawe-engine yet"]"#
     );
-    assert!(p.errors().iter().any(|e| e.contains("foreignObject")), "{:?}", p.errors());
+}
+
+#[test]
+fn a_css_font_face_reads_loaded_after_ready_only_when_text_uses_it() {
+    let page = temp_page(
+        "font-status",
+        &[(
+            "page.html",
+            r#"<style>@font-face{font-family:Used;src:url(f.ttf)} @font-face{font-family:Idle;src:url(f.ttf)} p{font-family:"Used",serif}</style><body><p>hi</p><script type="module">
+            const before = [...document.fonts].map((f) => f.status);
+            await document.fonts.ready;
+            window.out = [before, [...document.fonts].map((f) => f.family + ' ' + f.status)];
+            </script></body>"#,
+        )],
+    );
+    std::fs::write(page.with_file_name("f.ttf"), b"font bytes").unwrap();
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert_eq!(value(&mut p, "window.out"), r#"[["unloaded","unloaded"],["Used loaded","Idle unloaded"]]"#);
 }

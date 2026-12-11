@@ -230,7 +230,7 @@ fn skipped_font_sources_are_reported_with_the_reason() {
     let (reg, missing) = load_font_registry(&faces, &dir, &dir);
     assert!(reg.faces().is_empty());
     assert_eq!(missing.len(), 3);
-    assert!(missing[0].starts_with("A: ") && missing[0].contains("data: urls") && missing[0].contains("remote urls") && missing[0].contains("gone.ttf"), "{}", missing[0]);
+    assert!(missing[0].starts_with("A: ") && missing[0].contains("too short") && missing[0].contains("remote urls") && missing[0].contains("gone.ttf"), "{}", missing[0]);
     assert!(missing[1].contains("woff2 decode failed"), "{}", missing[1]);
     assert!(missing[2].contains("no src"), "{}", missing[2]);
     std::fs::remove_dir_all(&dir).unwrap();
@@ -677,6 +677,9 @@ fn a_font_file_loads_from_inside_the_root_and_not_from_outside() {
     std::fs::copy(root.join("assets/f.ttf"), page.join("f.ttf")).unwrap();
     let (reg, _) = load_font_registry(&[face("f.ttf")], &page, &top.join("elsewhere"));
     assert_eq!(reg.faces().len(), 1, "a font in the page folder loads whatever the root");
+    let inline = format!("data:font/ttf;base64,{}", ve_image::data_url::encode_base64(crate::fonts::BUNDLED[0].data));
+    let (reg, missing) = load_font_registry(&[face(&inline)], &top.join("elsewhere"), &top.join("elsewhere"));
+    assert_eq!((reg.faces().len(), missing.len()), (1, 0), "a data: url font loads anywhere: {missing:?}");
     std::fs::remove_dir_all(&top).unwrap();
 }
 
