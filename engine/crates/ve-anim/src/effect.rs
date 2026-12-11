@@ -66,6 +66,15 @@ struct TrackFrame {
 struct Track {
     prop: String,
     frames: Vec<TrackFrame>,
+    memo: Option<Memo>,
+}
+
+/// A track's last sample and what it was made from. A glyph that waits for its delay or is held by `fill` gives the same value every frame.
+#[derive(Clone, Debug)]
+struct Memo {
+    progress: u64,
+    underlying: Option<String>,
+    value: Option<P<'static>>,
 }
 
 #[derive(Clone, Debug)]
@@ -178,7 +187,7 @@ impl Effect {
                     .zip(&per_keyframe)
                     .filter_map(|(k, values)| values.iter().find(|(p, _)| *p == prop).map(|(_, v)| TrackFrame { offset: k.computed_offset, value: v.clone(), easing: k.easing.clone() }))
                     .collect();
-                Track { prop, frames }
+                Track { prop, frames, memo: None }
             })
             .collect();
         self.keyframes = keyframes;
@@ -195,10 +204,11 @@ impl Effect {
 
     /// Values of every track at `progress` (the transformed progress of the timing model).
     pub fn sample(&mut self, progress: f64, ctx: &dyn SampleContext, out: &mut Vec<(String, AnimValue)>) {
-        static LINEAR: Easing = Easing::Linear;
         let Effect { target, tracks, default_easing, .. } = self;
         let target = *target;
+        let read_current = std::cell::Cell::new(false);
         let current = || {
+            read_current.set(true);
             let text = ctx.underlying(target?, "color")?;
             match parse_longhand("color", &text)? {
                 P::Color(c) => RGBA::try_from(&c).ok(),
@@ -211,39 +221,26 @@ impl Effect {
             }
             let first_offset = track.frames[0].offset;
             let last_offset = track.frames[track.frames.len() - 1].offset;
-            let mut base = None;
-            if (first_offset > 0.0 || last_offset < 1.0)
-                && let Some(text) = target.and_then(|n| ctx.underlying(n, &track.prop))
-            {
-                let Some(parsed) = parse_longhand(&track.prop, &text) else { continue };
-                base = Some(parsed);
-            }
+            let underlying = if first_offset > 0.0 || last_offset < 1.0 { target.and_then(|n| ctx.underlying(n, &track.prop)) } else { None };
+            let mut vars_changed = false;
             for f in track.frames.iter_mut() {
-                resolve_vars(f, &track.prop, target, ctx);
+                vars_changed |= resolve_vars(f, &track.prop, target, ctx);
             }
-            let track = &*track;
-            let mut pts: Vec<(f64, &P<'static>, &Easing)> = Vec::with_capacity(track.frames.len() + 2);
-            let mut complete = true;
-            if first_offset > 0.0 {
-                match base.as_ref().or_else(|| frame_value(&track.frames[0])) {
-                    Some(v) => pts.push((0.0, v, &*default_easing)),
-                    None => complete = false,
+            if !vars_changed
+                && let Some(memo) = &track.memo
+                && memo.progress == progress.to_bits()
+                && memo.underlying == underlying
+            {
+                if let Some(v) = &memo.value {
+                    out.push((track.prop.clone(), AnimValue::new(v.clone())));
                 }
+                continue;
             }
-            for f in &track.frames {
-                match frame_value(f) {
-                    Some(v) => pts.push((f.offset, v, &f.easing)),
-                    None => complete = false,
-                }
-            }
-            if last_offset < 1.0 && complete {
-                match base.as_ref().or_else(|| pts.last().map(|p| p.1)) {
-                    Some(v) => pts.push((1.0, v, &LINEAR)),
-                    None => complete = false,
-                }
-            }
-            if complete {
-                out.push((track.prop.clone(), AnimValue::new(sample_points(&pts, progress, &current))));
+            read_current.set(false);
+            let value = sample_track(track, underlying.as_deref(), default_easing, progress, &current);
+            track.memo = (!read_current.get()).then(|| Memo { progress: progress.to_bits(), underlying, value: value.clone() });
+            if let Some(v) = value {
+                out.push((track.prop.clone(), AnimValue::new(v)));
             }
         }
     }
@@ -303,17 +300,51 @@ fn parse_longhand(prop: &str, text: &str) -> Option<P<'static>> {
 }
 
 /// Substitutes the `var()`s of a frame and parses the result again only when the text changed.
-fn resolve_vars(f: &mut TrackFrame, prop: &str, target: Option<NodeId>, ctx: &dyn SampleContext) {
-    let FrameValue::Var { text, last } = &mut f.value else { return };
+/// The value of one track at `progress`; `None` when a keyframe value does not parse.
+fn sample_track(track: &Track, underlying: Option<&str>, default_easing: &Easing, progress: f64, current: &dyn Fn() -> Option<RGBA>) -> Option<P<'static>> {
+    static LINEAR: Easing = Easing::Linear;
+    let first_offset = track.frames[0].offset;
+    let last_offset = track.frames[track.frames.len() - 1].offset;
+    let mut base = None;
+    if let Some(text) = underlying {
+        base = Some(parse_longhand(&track.prop, text)?);
+    }
+    let mut pts: Vec<(f64, &P<'static>, &Easing)> = Vec::with_capacity(track.frames.len() + 2);
+    let mut complete = true;
+    if first_offset > 0.0 {
+        match base.as_ref().or_else(|| frame_value(&track.frames[0])) {
+            Some(v) => pts.push((0.0, v, default_easing)),
+            None => complete = false,
+        }
+    }
+    for f in &track.frames {
+        match frame_value(f) {
+            Some(v) => pts.push((f.offset, v, &f.easing)),
+            None => complete = false,
+        }
+    }
+    if last_offset < 1.0 && complete {
+        match base.as_ref().or_else(|| pts.last().map(|p| p.1)) {
+            Some(v) => pts.push((1.0, v, &LINEAR)),
+            None => complete = false,
+        }
+    }
+    complete.then(|| sample_points(&pts, progress, current))
+}
+
+/// Whether the value changed.
+fn resolve_vars(f: &mut TrackFrame, prop: &str, target: Option<NodeId>, ctx: &dyn SampleContext) -> bool {
+    let FrameValue::Var { text, last } = &mut f.value else { return false };
     let resolved = match target {
         Some(node) => substitute_vars(text, &|name| ctx.custom_property(node, name)),
         None => text.clone(),
     };
     if last.as_ref().is_some_and(|(seen, _)| *seen == resolved) {
-        return;
+        return false;
     }
     let value = parse_longhand(prop, &resolved);
     *last = Some((resolved, value));
+    true
 }
 
 /// The value of a frame; `resolve_vars` ran on it in this sample.
@@ -469,6 +500,30 @@ mod tests {
         let mut out = Vec::new();
         e.sample(0.5, &Vars, &mut out);
         assert_eq!(out[0].1.css(), "48px");
+    }
+
+    #[test]
+    fn a_repeated_progress_still_follows_its_vars_and_current_color() {
+        struct Page(&'static str, &'static str);
+        impl SampleContext for Page {
+            fn custom_property(&self, _: NodeId, n: &str) -> Option<String> {
+                (n == "--vw").then(|| self.0.to_string())
+            }
+            fn underlying(&self, _: NodeId, p: &str) -> Option<String> {
+                (p == "color").then(|| self.1.to_string())
+            }
+        }
+        let frames = [kf(Some(0.0), &[("translate", "0 0"), ("color", "currentcolor")]), kf(Some(1.0), &[("translate", "calc(var(--vw) * 0.05) 0"), ("color", "rgb(0, 0, 0)")])];
+        let mut e = Effect::new(Some(NodeId(1)), &frames, Timing::default(), Easing::Linear).unwrap();
+        let mut sample = |page: &Page| {
+            let mut out = Vec::new();
+            e.sample(0.5, page, &mut out);
+            out.iter().map(|(p, v)| format!("{p}: {}", v.css())).collect::<Vec<_>>()
+        };
+        let first = sample(&Page("1920px", "rgb(200, 100, 0)"));
+        assert_eq!(first, sample(&Page("1920px", "rgb(200, 100, 0)")));
+        assert_eq!(sample(&Page("1000px", "rgb(200, 100, 0)"))[0], "translate: 25px");
+        assert_ne!(sample(&Page("1000px", "rgb(0, 100, 200)"))[1], first[1]);
     }
 
     #[test]
