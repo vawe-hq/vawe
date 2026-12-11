@@ -294,3 +294,16 @@ fn video_element_reports_the_stream_and_follows_current_time() {
     );
     assert_eq!(json, r#"{"w":320,"h":180,"d":20,"ready":4,"during":true,"after":false,"at":1.5,"clamped":20,"frames":320,"err":true,"mReady":0,"paused":true}"#);
 }
+
+#[test]
+fn xml_serializer_writes_xml_as_chrome_does() {
+    let mut p = open(
+        "xmlser",
+        r#"<body><div id="a" title='a "q" & <b>'>x &lt; y<br><img src="i.png"><svg viewBox="0 0 2 2"><rect width="1"/><foreignObject><p>in</p></foreignObject></svg><!--c--></div></body>"#,
+    );
+    let out = value(&mut p, "new XMLSerializer().serializeToString(document.getElementById('a'))");
+    assert_eq!(
+        out,
+        r#""<div xmlns=\"http://www.w3.org/1999/xhtml\" id=\"a\" title=\"a &quot;q&quot; &amp; &lt;b&gt;\">x &lt; y<br /><img src=\"i.png\" /><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 2\"><rect width=\"1\"/><foreignObject><p xmlns=\"http://www.w3.org/1999/xhtml\">in</p></foreignObject></svg><!--c--></div>""#
+    );
+}

@@ -638,6 +638,29 @@
     MutationObserver: Observer, ResizeObserver: Observer, IntersectionObserver: Observer, PerformanceObserver: Observer,
   };
   for (const [k, v] of Object.entries(classes)) hide(k, v);
+
+  // The DOM Parsing spec's XML serialization, as Chrome writes it: an element gets xmlns where its namespace changes,
+  // an empty XHTML void element is `<br />`, any other empty non-XHTML element `<rect/>`.
+  const XHTML = 'http://www.w3.org/1999/xhtml';
+  const VOID = new Set('area base basefont bgsound br col embed frame hr img input keygen link meta param source track wbr'.split(' '));
+  const xmlText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const xmlAttr = (s) => xmlText(s).replace(/"/g, '&quot;').replace(/\t/g, '&#9;').replace(/\n/g, '&#10;').replace(/\r/g, '&#13;');
+  const toXml = (node, ns) => {
+    if (node._kind === 3) return xmlText(node.data);
+    if (node._kind === 8) return `<!--${node.data}-->`;
+    if (node._kind !== 1) return [...node.childNodes].map((c) => toXml(c, ns)).join('');
+    const own = node.namespaceURI;
+    const attrs = node.attributes;
+    let open = `<${node.localName}`;
+    if (own !== ns && !attrs.some((a) => a.name === 'xmlns')) open += ` xmlns="${own}"`;
+    for (const a of attrs) open += ` ${a.name}="${xmlAttr(a.value)}"`;
+    const kids = node.childNodes;
+    if (!kids.length && own === XHTML && VOID.has(node.localName)) return `${open} />`;
+    if (!kids.length && own !== XHTML) return `${open}/>`;
+    return `${open}>${kids.map((c) => toXml(c, own)).join('')}</${node.localName}>`;
+  };
+  hide('XMLSerializer', class XMLSerializer { serializeToString(node) { return toXml(node, null); } });
+
   hide('Image', function Image(w, h) { const i = document.createElement('img'); if (w !== undefined) i.width = w; if (h !== undefined) i.height = h; return i; });
   hide('Audio', function Audio(src) { const a = document.createElement('audio'); if (src) a.src = src; return a; });
   hide('Option', function Option(text) { const o = document.createElement('option'); o.textContent = text ?? ''; return o; });
