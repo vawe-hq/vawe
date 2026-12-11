@@ -262,8 +262,6 @@ impl Walk<'_, '_> {
         layout.break_all_lines(Some(width));
         let mut out = IfcOut { text: HashMap::new(), atomics: HashMap::new() };
         for line in layout.lines() {
-            let m = line.metrics();
-            let (top, bottom) = (origin.1 + m.block_min_coord, origin.1 + m.block_max_coord);
             for item in line.items() {
                 match item {
                     PositionedLayoutItem::GlyphRun(gr) => {
@@ -295,7 +293,9 @@ impl Walk<'_, '_> {
                             Some(last) if (last.baseline - piece.baseline).abs() < 0.01 => last.w = piece.x + piece.w - last.x,
                             _ => tl.fragments.push(piece),
                         }
-                        let frag = Rect { x: origin.0 + gr.offset(), y: top, w: gr.advance(), h: bottom - top };
+                        // Blink's inline box is the font's content area, its ascent and descent each rounded, not the line box.
+                        let (ascent, descent) = (sm.ascent.round(), sm.descent.round());
+                        let frag = Rect { x: origin.0 + gr.offset(), y: origin.1 + gr.baseline() - ascent, w: gr.advance(), h: ascent + descent };
                         match tl.line_rects.last_mut() {
                             Some(last) if (last.y - frag.y).abs() < 0.01 => *last = union(*last, frag),
                             _ => tl.line_rects.push(frag),

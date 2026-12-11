@@ -700,3 +700,11 @@ fn an_absolute_box_is_placed_against_its_css_containing_block() {
     let wrap = r("wrap");
     assert_eq!((r("s").x, r("s").y), (wrap.x + 5.0, wrap.y + 5.0), "auto insets keep the static position");
 }
+
+#[test]
+fn an_inline_box_is_the_font_content_area_not_the_line_box() {
+    let (doc, tree) = lay("<html><body style='margin:0'><div style='font:100px/300px monospace'><span id=s>ab</span></div></body></html>");
+    let r = rect(&doc, &tree, "s");
+    assert!(r.h > 100.0 && r.h < 140.0, "the content area of a 100px font, not the 300px line: {r:?}");
+    assert!(r.y > 80.0 && r.y + r.h < 220.0, "centred in the line by the half-leading: {r:?}");
+}
