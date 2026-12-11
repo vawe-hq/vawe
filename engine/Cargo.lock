@@ -3927,6 +3927,7 @@ dependencies = [
  "precomputed-hash",
  "selectors",
  "static-self",
+ "svgtypes",
  "thiserror",
  "ve-dom",
 ]

@@ -2,14 +2,13 @@
 //! of an inline svg that names it in its `mask` attribute. usvg resolves the mask region and type in the element's user space;
 //! the mask's children are drawn as an svg picture, through a luminance filter unless the mask works on alpha.
 
-use super::{Builder, upright, write_svg};
+use super::{Builder, defs_for, upright, write_svg};
 use crate::convert::record;
 use crate::transform3d::Homography;
 use crate::{Affine, Clip, CornerRadii, DisplayItem, Filter, LayerParams, Projection, Rect, svgfilter};
-use std::collections::HashSet;
 use ve_dom::{Document, NodeId};
 use ve_layout::BoxId;
-use ve_style::typed::{MaskMode, Paint, StyleMap};
+use ve_style::typed::MaskMode;
 
 /// The mask of one element as usvg reads it.
 pub(super) struct Resolved {
@@ -66,61 +65,7 @@ fn luminance_filter(area: Rect) -> Result<svgfilter::SvgFilter, String> {
     svgfilter::resolve(&markup, (0.0, 0.0)).map(|(f, _)| f)
 }
 
-/// Every element outside `root` that `root`'s subtree names with `url(#id)` or `href="#id"`, and what those name in turn.
-fn referenced(doc: &Document, styles: &StyleMap, root: NodeId) -> Vec<NodeId> {
-    let inside: HashSet<NodeId> = doc.descendants(root).into_iter().collect();
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    let mut todo = vec![root];
-    while let Some(n) = todo.pop() {
-        for d in doc.descendants(n) {
-            let mut ids: Vec<String> = Vec::new();
-            if let Some(el) = doc.element(d) {
-                for a in &el.attrs {
-                    if (a.name == "href" || a.name == "xlink:href") && a.value.starts_with('#') {
-                        ids.push(a.value[1..].to_string());
-                    }
-                    let mut rest = a.value.as_str();
-                    while let Some(at) = rest.find("url(") {
-                        rest = &rest[at..];
-                        let end = rest.find(')').map_or(rest.len(), |e| e + 1);
-                        ids.extend(url_id(&rest[..end]).map(str::to_string));
-                        rest = &rest[end..];
-                    }
-                }
-            }
-            if let Some(s) = styles.get(d) {
-                for p in [s.fill(), s.stroke()] {
-                    if let Paint::Url(u) = p {
-                        ids.extend(u.strip_prefix('#').map(str::to_string));
-                    }
-                }
-            }
-            for id in ids {
-                if let Some(t) = doc.get_element_by_id(&id)
-                    && !inside.contains(&t)
-                    && seen.insert(t)
-                {
-                    out.push(t);
-                    todo.push(t);
-                }
-            }
-        }
-    }
-    out
-}
-
 impl Builder<'_> {
-    /// The `<defs>` an svg picture of `node`'s subtree needs: every element it names that lies outside it.
-    fn defs_for(&self, doc: &Document, node: NodeId, rect: Rect) -> String {
-        let mut out = String::from("<defs>");
-        for r in referenced(doc, self.styles, node) {
-            write_svg(doc, self.styles, r, false, rect, &[], &mut out);
-        }
-        out.push_str("</defs>");
-        out
-    }
-
     /// The items that draw `mask` into a mask group, as an svg picture at `at` in page pixels. `luminance` overrides the mask's
     /// own type; the luminance filter runs in the plane of `owner`.
     #[allow(clippy::too_many_arguments)]
@@ -149,7 +94,7 @@ impl Builder<'_> {
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{}\" height=\"{}\"{view}>{}<clipPath id=\"vawe-mask-region\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath><g transform=\"matrix({a} {b} {c} {d} {e} {f})\"><g clip-path=\"url(#vawe-mask-region)\">{content}</g></g></svg>",
             at.w,
             at.h,
-            self.defs_for(doc, mask, layout_rect),
+            defs_for(doc, self.styles, mask, layout_rect),
             reg.x(),
             reg.y(),
             reg.width(),
@@ -201,7 +146,7 @@ impl Builder<'_> {
         write_svg(doc, self.styles, mask, false, rect, &[], &mut def);
         let probe = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">{}<defs>{def}</defs><rect width=\"{w}\" height=\"{h}\" mask=\"url(#{mask_id})\"/></svg>",
-            self.defs_for(doc, mask, rect)
+            defs_for(doc, self.styles, mask, rect)
         );
         let r = match resolve(&probe) {
             Ok(r) => r,

@@ -432,7 +432,7 @@ impl StyleEngine {
             .iter()
             .filter_map(|n| doc.get_attribute(node, n).map(|v| RawDecl { name: (*n).to_string(), value: v.trim().to_string(), important: false }))
             .collect();
-        let hints = size_hints(doc, node);
+        let hints = size_hints(doc, node).into_iter().chain(svg_hints(doc, node));
         let presentation: Vec<RawDecl> = presentation.into_iter().chain(hints).collect();
 
         let mut cands: Vec<Candidate> = Vec::new();
@@ -587,6 +587,29 @@ impl StyleMap {
         }
         out
     }
+}
+
+/// The presentation attributes of an svg element that are also css properties of a box: below every author rule, so a
+/// specified `none` turns them off. The `transform` attribute has svg syntax and its own origin, so it enters as the matrix
+/// usvg reads; the outer `<svg>` keeps its attribute for its own picture.
+fn svg_hints(doc: &Document, node: NodeId) -> Vec<RawDecl> {
+    let Some(el) = doc.element(node).filter(|e| e.namespace == ve_dom::Namespace::Svg) else { return Vec::new() };
+    let outer = el.tag == "svg" && doc.parent(node).and_then(|p| doc.element(p)).is_none_or(|p| p.namespace != ve_dom::Namespace::Svg);
+    let mut out: Vec<RawDecl> = ["opacity", "filter", "mask", "clip-path"]
+        .iter()
+        .filter_map(|n| doc.get_attribute(node, n).map(|v| RawDecl { name: (*n).to_string(), value: v.trim().to_string(), important: false }))
+        .collect();
+    if !outer && let Some(m) = doc.get_attribute(node, "transform").and_then(svg_transform) {
+        let [a, b, c, d, e, f] = m;
+        out.push(RawDecl { name: "transform".into(), value: format!("matrix({a}, {b}, {c}, {d}, {e}, {f})"), important: false });
+    }
+    out
+}
+
+/// The matrix of an svg `transform` attribute, as `[a, b, c, d, e, f]`.
+pub fn svg_transform(value: &str) -> Option<[f32; 6]> {
+    let t: svgtypes::Transform = value.parse().ok()?;
+    Some([t.a, t.b, t.c, t.d, t.e, t.f].map(|v| v as f32))
 }
 
 /// The `width` and `height` attributes of an image, video or canvas, as the presentational hints they are: below every author rule.

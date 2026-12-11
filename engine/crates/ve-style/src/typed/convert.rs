@@ -711,8 +711,7 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::ClipPath(v, _) => {
             s.clip_path = match v {
                 CssClipPath::None => None,
-                CssClipPath::Url(_) => return Err("clip-path url() is not supported".into()),
-                CssClipPath::Shape { .. } | CssClipPath::Box(_) => Some(v.clone()),
+                CssClipPath::Url(_) | CssClipPath::Shape { .. } | CssClipPath::Box(_) => Some(v.clone()),
             }
         }
         P::MixBlendMode(v) => s.mix_blend_mode = key(v, BlendMode::from_css, "mix-blend-mode")?,

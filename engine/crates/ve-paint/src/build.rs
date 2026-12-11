@@ -189,9 +189,6 @@ impl<'a> Builder<'a> {
             any = true;
         }
         l.filters = convert::filters(s, &|id| self.css_svg_filter(id, rect));
-        if s.filter().is_empty() {
-            l.filters.extend(self.svg_attribute_filter(id, rect));
-        }
         any |= !l.filters.is_empty();
         let plane = self.plane(id, s).flatten();
         let svg_filtered = l.filters.iter().any(|f| matches!(f, Filter::Svg(_)));
@@ -207,7 +204,8 @@ impl<'a> Builder<'a> {
         }
         l.blend = convert::blend(s.mix_blend_mode());
         any |= l.blend != BlendMode::Normal;
-        if let Some(c) = s.clip_path() {
+        let own_picture_clips = |c: &css::ClipPath| matches!(c, css::ClipPath::Url(_)) && self.layout.get(id).kind == BoxKind::Svg;
+        if let Some(c) = s.clip_path().as_ref().filter(|c| !own_picture_clips(c)) {
             match convert::clip_path(c, rect, s.length_ctx()) {
                 Ok(clip) => {
                     l.clip = Some(clip);
@@ -794,29 +792,33 @@ impl<'a> Builder<'a> {
         let Some(doc) = self.doc else { return vec![] };
         let node = self.layout.get(id).node;
         let kids: Vec<NodeId> = doc.children(node).to_vec();
-        let filtered: Vec<bool> = kids.iter().map(|c| has_filter_attr(doc, *c)).collect();
-        let masks: Vec<Option<String>> = kids.iter().map(|c| mask_of(doc, self.styles, *c)).collect();
+        let filtered: Vec<bool> = kids.iter().map(|c| self.svg_filtered(*c)).collect();
+        let masks: Vec<Option<String>> = kids.iter().map(|c| self.mask_of(*c)).collect();
         for d in doc.descendants(node).into_iter().skip(1) {
-            if !kids.contains(&d) && mask_of(doc, self.styles, d).is_some() {
+            if !kids.contains(&d) && self.mask_of(d).is_some() {
                 record("mask", "", "an svg mask below a direct child of the svg is not supported");
             }
         }
-        if doc.get_attribute(node, "mask").is_some_and(|m| m.contains("url(")) {
-            record("mask", "", "a mask attribute on the svg element is not supported: use the css mask-image property");
-        }
+        let outside = defs_for(doc, self.styles, node, rect);
         if !filtered.contains(&true) && masks.iter().all(Option::is_none) {
             let mut out = String::new();
-            write_svg(doc, self.styles, node, true, rect, &["filter"], &mut out);
+            write_svg_open(doc, self.styles, node, rect, &mut out);
+            out.push_str(&outside);
+            for c in &kids {
+                write_svg(doc, self.styles, *c, false, rect, &[], &mut out);
+            }
+            out.push_str("</svg>");
             return vec![DisplayItem::Svg { node, rect, markup: out.into() }];
         }
         for k in &kids {
-            if !has_filter_attr(doc, *k) && doc.descendants(*k).into_iter().any(|d| has_filter_attr(doc, d)) {
+            if !self.svg_filtered(*k) && doc.descendants(*k).into_iter().any(|d| self.svg_filtered(d)) {
                 record("filter", "", "an svg filter attribute below a direct child of the svg is not supported");
             }
         }
         let chunk = |picked: &[NodeId], strip: &[&str]| {
             let mut out = String::new();
             write_svg_open(doc, self.styles, node, rect, &mut out);
+            out.push_str(&outside);
             for k in &kids {
                 if is_definition(doc, *k) {
                     write_svg(doc, self.styles, *k, false, rect, &[], &mut out);
@@ -850,7 +852,7 @@ impl<'a> Builder<'a> {
                 let (filter, opacity) = match svgfilter::resolve(&chunk(&[*k], &[]), (rect.x, rect.y)) {
                     Ok(r) => r,
                     Err(reason) => {
-                        record("filter", &doc.get_attribute(*k, "filter").unwrap_or_default(), &reason);
+                        record("filter", "", &reason);
                         continue;
                     }
                 };
@@ -874,7 +876,7 @@ impl<'a> Builder<'a> {
                     items.push(DisplayItem::PopLayer);
                     items.push(DisplayItem::PopLayer);
                 } else {
-                    record("filter", doc.get_attribute(*k, "filter").unwrap_or(""), "a filtered svg element whose transform flattens it is not drawn");
+                    record("filter", "", "a filtered svg element whose transform flattens it is not drawn");
                 }
                 items.push(DisplayItem::PopLayer);
             } else if !is_definition(doc, *k) && matches!(doc.node(*k).kind, NodeKind::Element(_)) {
@@ -885,25 +887,22 @@ impl<'a> Builder<'a> {
         items
     }
 
-    /// The `filter` attribute of an outer `<svg>`. It is a presentation attribute, so it filters the svg box as the `filter`
-    /// property would when the css computes none (an explicit `filter: none` does not hide it here).
-    fn svg_attribute_filter(&self, id: BoxId, rect: Rect) -> Option<Filter> {
-        let doc = self.doc?;
-        let node = self.layout.get(id).node;
-        if !doc.tag(node).is_some_and(|t| t.eq_ignore_ascii_case("svg")) {
-            return None;
+    /// The `<mask>` id an svg element's computed `mask-image` names.
+    fn mask_of(&self, node: NodeId) -> Option<String> {
+        let s = self.styles.get(node)?;
+        match s.mask_image().as_slice() {
+            [css::Image::Url(u)] if u.url.starts_with('#') => Some(u.url[1..].to_string()),
+            images if images.iter().all(|i| matches!(i, css::Image::None)) => None,
+            _ => {
+                record("mask", "", "a mask on an svg element other than one url(#id) is not supported");
+                None
+            }
         }
-        let value = doc.get_attribute(node, "filter")?;
-        let value = value.trim();
-        if value.is_empty() || value == "none" {
-            return None;
-        }
-        let reference = value.strip_prefix("url(").and_then(|r| r.strip_suffix(')')).map(|r| r.trim().trim_matches(['"', '\'']));
-        let Some(target) = reference.and_then(|r| r.strip_prefix('#')) else {
-            record("filter", value, "a filter attribute on the svg element other than url(#id) is not supported: use the css filter property");
-            return None;
-        };
-        self.css_svg_filter(target, rect).map_err(|reason| record("filter", value, &reason)).ok()
+    }
+
+    /// Whether an svg element's computed `filter` names an svg `<filter>`.
+    fn svg_filtered(&self, node: NodeId) -> bool {
+        self.styles.get(node).is_some_and(|s| matches!(s.filter().as_slice(), [typed::FilterOp::Url(_)]))
     }
 
     /// The affine map from the page coordinates of `id` (its own transform included) to the target, back to the nearest
@@ -955,42 +954,6 @@ fn filter_bounds(filters: &[Filter], base: Rect) -> Rect {
     Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 }
 }
 
-/// The `<mask>` id an svg element names in its `mask` attribute or its inline style. A mask set by a style rule is recorded as
-/// unsupported, as usvg would not see it.
-fn mask_of(doc: &Document, styles: &StyleMap, node: NodeId) -> Option<String> {
-    if !matches!(doc.node(node).kind, NodeKind::Element(_)) {
-        return None;
-    }
-    if let Some(v) = doc.get_attribute(node, "mask")
-        && v.contains("url(")
-    {
-        return svgmask::url_id(v).map(str::to_string).or_else(|| {
-            record("mask", v, "a mask attribute that is not url(#id) is not supported");
-            None
-        });
-    }
-    let computed = styles.get(node).is_some_and(|s| s.mask_image().iter().any(|i| !matches!(i, css::Image::None)));
-    if !computed {
-        return None;
-    }
-    let inline = doc.get_attribute(node, "style").is_some_and(|v| v.contains("mask"));
-    let named = styles.get(node).and_then(|s| match s.mask_image().as_slice() {
-        [css::Image::Url(u)] => u.url.strip_prefix('#').map(str::to_string),
-        _ => None,
-    });
-    match named {
-        Some(id) if inline => Some(id),
-        _ => {
-            record("mask", "", "a css mask on an svg element is not supported: use the mask attribute with url(#id)");
-            None
-        }
-    }
-}
-
-fn has_filter_attr(doc: &Document, node: NodeId) -> bool {
-    matches!(doc.node(node).kind, NodeKind::Element(_)) && doc.get_attribute(node, "filter").is_some_and(|f| f.trim_start().starts_with("url("))
-}
-
 /// Elements that paint nothing by themselves but are named by others.
 fn is_definition(doc: &Document, node: NodeId) -> bool {
     matches!(doc.tag(node).map(str::to_ascii_lowercase).as_deref(), Some("defs" | "filter" | "lineargradient" | "radialgradient" | "pattern" | "mask" | "clippath" | "symbol" | "style" | "title" | "desc" | "marker"))
@@ -1031,42 +994,31 @@ fn paint_attr(s: &ComputedStyle, p: &Paint) -> String {
     }
 }
 
-/// The opening tag of the root `<svg>`, sized to `rect`, with computed paint values. Its filter is the svg box's layer.
+/// The opening tag of the root `<svg>`, sized to `rect`, with computed paint values.
 fn write_svg_open(doc: &Document, styles: &StyleMap, node: NodeId, rect: Rect, out: &mut String) {
     if let NodeKind::Element(el) = &doc.node(node).kind {
-        write_open(doc, styles, node, el, true, rect, &["filter"], out);
+        write_open(doc, styles, node, el, true, rect, &[], out);
         out.push('>');
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Element, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
-    let overrides: Vec<(&str, String)> = styles.get(node).map_or_else(Vec::new, |s| {
+    let overrides: Vec<(&str, Option<String>)> = styles.get(node).map_or_else(Vec::new, |s| {
         let [dasharray, dashoffset] = crate::dash::attrs(doc, node, s);
         let mut list = vec![
-            ("fill", paint_attr(s, s.fill())),
-            ("stroke", paint_attr(s, s.stroke())),
-            ("stroke-width", s.stroke_width().to_string()),
-            ("stroke-linecap", s.stroke_linecap().as_css().to_string()),
-            ("stroke-linejoin", s.stroke_linejoin().as_css().to_string()),
-            (dasharray.0, dasharray.1),
-            (dashoffset.0, dashoffset.1),
+            ("fill", Some(paint_attr(s, s.fill()))),
+            ("stroke", Some(paint_attr(s, s.stroke()))),
+            ("stroke-width", Some(s.stroke_width().to_string())),
+            ("stroke-linecap", Some(s.stroke_linecap().as_css().to_string())),
+            ("stroke-linejoin", Some(s.stroke_linejoin().as_css().to_string())),
+            (dasharray.0, Some(dasharray.1)),
+            (dashoffset.0, Some(dashoffset.1)),
         ];
-        if !root {
-            if s.visibility() != Visibility::Visible {
-                list.push(("visibility", "hidden".into()));
-            }
-            if s.opacity() < 1.0 && !skip.contains(&"opacity") {
-                list.push(("opacity", s.opacity().clamp(0.0, 1.0).to_string()));
-            }
-            let has_xform = s.translate().is_some() || s.rotate().angle != 0.0 || s.scale() != (1.0, 1.0, 1.0) || !s.transform().is_empty();
-            if has_xform {
-                match convert::matrix(s, rect).flatten().as_affine() {
-                    Some([a, b, c, d, e, f]) => list.push(("transform", format!("matrix({a} {b} {c} {d} {e} {f})"))),
-                    None => ve_dom::diag::unsupported("transform", "3d", "projective 3D transform on an inline SVG child is not supported"),
-                }
-            }
+        if !root && s.visibility() != Visibility::Visible {
+            list.push(("visibility", Some("hidden".into())));
         }
+        list.extend(box_attrs(doc, node, s, root, rect));
         list
     });
     out.push('<');
@@ -1102,10 +1054,63 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
         out.push('"');
     }
     for (n, v) in &overrides {
+        let Some(v) = v.as_ref().filter(|_| !skip.contains(n)) else { continue };
         out.push_str(&format!(" {n}=\""));
         escape(v, out);
         out.push('"');
     }
+}
+
+/// The computed values of the svg presentation attributes that are also box properties, as the attributes usvg reads; `None`
+/// leaves the attribute out. The outer `<svg>` draws its opacity, filter, mask and a css clip shape as a box, and keeps its
+/// own `transform` attribute.
+fn box_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, root: bool, rect: Rect) -> Vec<(&'static str, Option<String>)> {
+    let clip = match s.clip_path() {
+        Some(css::ClipPath::Url(u)) => Some(format!("url({})", u.url)),
+        Some(c) if !root => {
+            record("clip-path", &convert::css_text(c), "a css clip-path shape on an svg element is not supported");
+            None
+        }
+        _ => None,
+    };
+    let mask = match s.mask_image().as_slice() {
+        [css::Image::Url(u)] if !root => Some(format!("url({})", u.url)),
+        _ => None,
+    };
+    let mut list = vec![("clip-path", clip), ("mask", mask)];
+    if root {
+        list.extend([("opacity", None), ("filter", None)]);
+        return list;
+    }
+    list.push(("opacity", (s.opacity() < 1.0).then(|| s.opacity().clamp(0.0, 1.0).to_string())));
+    let filter = match s.filter().as_slice() {
+        [] => None,
+        [typed::FilterOp::Url(id)] => Some(format!("url(#{id})")),
+        _ => {
+            record("filter", "", "a css filter function on an svg element is not supported");
+            None
+        }
+    };
+    list.push(("filter", filter));
+    let moved = s.translate().is_some() || s.rotate().angle != 0.0 || s.scale() != (1.0, 1.0, 1.0);
+    let attribute = doc.get_attribute(node, "transform").and_then(typed::svg_transform);
+    let from_attribute = !moved && attribute.is_some_and(|m| matches!(s.transform().as_slice(), [typed::TransformOp::Matrix { a, b, c, d, e, f }] if [*a, *b, *c, *d, *e, *f] == m));
+    if from_attribute {
+        return list;
+    }
+    let transform = if moved || !s.transform().is_empty() {
+        match convert::matrix(s, rect).flatten().as_affine() {
+            Some([a, b, c, d, e, f]) => Some(format!("matrix({a} {b} {c} {d} {e} {f})")),
+            None => {
+                ve_dom::diag::unsupported("transform", "3d", "projective 3D transform on an inline SVG child is not supported");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    list.push(("transform", transform));
+    list
 }
 
 /// Serialises an `<svg>` subtree. Computed fill, stroke and stroke-* values replace the presentation attributes. `skip` names
@@ -1128,6 +1133,96 @@ fn write_svg(doc: &Document, styles: &StyleMap, node: NodeId, root: bool, rect: 
         }
         _ => {}
     }
+}
+
+/// The ids an element names with `url(#id)` or `href="#id"`, in its attributes or its computed style.
+fn named_ids(doc: &Document, styles: &StyleMap, node: NodeId) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    if let Some(el) = doc.element(node) {
+        for a in &el.attrs {
+            if (a.name == "href" || a.name == "xlink:href") && a.value.starts_with('#') {
+                ids.push(a.value[1..].to_string());
+            }
+            let mut rest = a.value.as_str();
+            while let Some(at) = rest.find("url(") {
+                rest = &rest[at..];
+                let end = rest.find(')').map_or(rest.len(), |e| e + 1);
+                ids.extend(svgmask::url_id(&rest[..end]).map(str::to_string));
+                rest = &rest[end..];
+            }
+        }
+    }
+    if let Some(s) = styles.get(node) {
+        for p in [s.fill(), s.stroke()] {
+            if let Paint::Url(u) = p {
+                ids.extend(u.strip_prefix('#').map(str::to_string));
+            }
+        }
+        for f in s.filter() {
+            if let typed::FilterOp::Url(id) = f {
+                ids.push(id.clone());
+            }
+        }
+        for i in s.mask_image() {
+            if let css::Image::Url(u) = i {
+                ids.extend(u.url.strip_prefix('#').map(str::to_string));
+            }
+        }
+        if let Some(css::ClipPath::Url(u)) = s.clip_path() {
+            ids.extend(u.url.strip_prefix('#').map(str::to_string));
+        }
+    }
+    ids
+}
+
+/// Every element outside `root` that `root`'s subtree names, and what those name in turn, in document order.
+fn referenced(doc: &Document, styles: &StyleMap, root: NodeId) -> Vec<NodeId> {
+    let inside: HashSet<&str> = doc.descendants(root).into_iter().filter_map(|n| doc.get_attribute(n, "id")).collect();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut out = Vec::new();
+    let mut todo = vec![root];
+    while let Some(n) = todo.pop() {
+        for d in doc.descendants(n) {
+            for id in named_ids(doc, styles, d) {
+                if inside.contains(id.as_str()) || !seen.insert(id.clone()) {
+                    continue;
+                }
+                if let Some(t) = doc.get_element_by_id(&id) {
+                    out.push(t);
+                    todo.push(t);
+                }
+            }
+        }
+    }
+    out.sort();
+    let all = out.clone();
+    out.retain(|t| !has_ancestor_in(doc, &all, *t));
+    out
+}
+
+fn has_ancestor_in(doc: &Document, list: &[NodeId], node: NodeId) -> bool {
+    let mut cur = doc.parent(node);
+    while let Some(p) = cur {
+        if list.contains(&p) {
+            return true;
+        }
+        cur = doc.parent(p);
+    }
+    false
+}
+
+/// The `<defs>` an svg picture of `node`'s subtree needs: every element it names that lies outside it. Empty when it names none.
+fn defs_for(doc: &Document, styles: &StyleMap, node: NodeId, rect: Rect) -> String {
+    let refs = referenced(doc, styles, node);
+    if refs.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("<defs>");
+    for r in refs {
+        write_svg(doc, styles, r, false, rect, &[], &mut out);
+    }
+    out.push_str("</defs>");
+    out
 }
 
 /// Chrome draws a replaced element's pixels on whole device pixels. The CPU compositor also gives different bytes for the same
@@ -1347,6 +1442,54 @@ mod tests {
         assert!(!markup.contains("id=\"h\""), "{markup}");
     }
 
+    fn svg_markup(html: &str) -> String {
+        let (doc, styles) = resolved(html);
+        let s = doc.get_element_by_id("s").unwrap();
+        let mut tree = LayoutTree::default();
+        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
+        let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
+        list.items.iter().filter_map(|i| if let DisplayItem::Svg { markup, .. } = i { Some(markup.to_string()) } else { None }).collect()
+    }
+
+    #[test]
+    fn author_css_turns_off_the_presentation_attributes_of_an_svg_element_and_their_absence_keeps_them() {
+        let body = "<svg id=s><clipPath id=c><rect width=9 height=9 /></clipPath><rect id=r width=10 height=10 opacity='.5' transform='rotate(30 5 5)' clip-path='url(#c)' /></svg>";
+        let kept = svg_markup(&format!("<html><body>{body}</body></html>"));
+        for attr in ["opacity=\"0.5\"", "transform=\"rotate(30 5 5)\"", "clip-path=\"url(#c)\""] {
+            assert!(kept.contains(attr), "{attr} in {kept}");
+        }
+        let off = svg_markup(&format!("<html><head><style>#r{{opacity:1;transform:none;clip-path:none}}</style></head><body>{body}</body></html>"));
+        for attr in ["opacity=", "transform=", "clip-path="] {
+            assert!(!off.contains(attr), "{attr} in {off}");
+        }
+        let replaced = svg_markup(&format!("<html><head><style>#r{{opacity:.25;transform:translate(3px,4px)}}</style></head><body>{body}</body></html>"));
+        assert!(replaced.contains("opacity=\"0.25\"") && replaced.contains("transform=\"matrix(1 0 0 1 3 4)\""), "{replaced}");
+        assert!(ve_dom::diag::take_problems().is_empty());
+    }
+
+    #[test]
+    fn a_css_filter_or_mask_of_none_turns_off_the_svg_attribute() {
+        let defs = "<filter id=f><feOffset dx='4'/></filter><mask id=m><rect width=9 height=9 fill=white /></mask>";
+        let html = |css: &str| format!("<html><head><style>{css}</style></head><body><svg id=s>{defs}<rect id=r width=10 height=10 filter='url(#f)' /><rect id=q width=10 height=10 mask='url(#m)' /></svg></body></html>");
+        let markup = svg_markup(&html("#r{filter:none} #q{mask:none}"));
+        assert!(!markup.contains("filter=\"url") && !markup.contains("mask=\"url"), "{markup}");
+        let (doc, styles) = resolved(&html(""));
+        let s = doc.get_element_by_id("s").unwrap();
+        let mut tree = LayoutTree::default();
+        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
+        let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
+        assert!(list.items.iter().any(|i| matches!(i, DisplayItem::PushLayer(l) if matches!(l.filters.as_slice(), [Filter::Svg(_)]))), "the attribute filters without css");
+        assert!(list.items.iter().any(|i| matches!(i, DisplayItem::PushLayer(l) if l.blend == BlendMode::DestinationIn)), "the attribute masks without css");
+        assert!(ve_dom::diag::take_problems().is_empty());
+    }
+
+    #[test]
+    fn presentation_attributes_of_html_elements_are_not_css() {
+        let (doc, styles) = resolved("<div id=a opacity='.5' filter='url(#f)' transform='scale(2)'></div>");
+        let s = styles.get(doc.get_element_by_id("a").unwrap()).unwrap();
+        assert!(s.opacity() == 1.0 && s.filter().is_empty() && s.transform().is_empty());
+    }
+
     #[test]
     fn body_background_becomes_the_canvas() {
         let (doc, styles) = resolved("<html><head><style>body{background:#102030}</style></head><body></body></html>");
@@ -1393,6 +1536,8 @@ mod tests {
         assert!(ls.iter().any(|l| matches!(l.filters.as_slice(), [Filter::Svg(_)])), "{ls:?}");
         let blurred = layers_with_doc(&format!("{OFFSET}<div id=p><svg id=a filter='url(#f)' style='filter:blur(2px)'></svg></div>"));
         assert!(blurred.iter().any(|l| matches!(l.filters.as_slice(), [Filter::Blur(_)])), "the css property wins: {blurred:?}");
+        let none = layers_with_doc(&format!("<style>svg{{filter:none}}</style>{OFFSET}<div id=p><svg id=a filter='url(#f)'></svg></div>"));
+        assert!(none.iter().all(|l| l.filters.is_empty()), "a specified none turns the attribute off: {none:?}");
         assert!(ve_dom::diag::take_problems().is_empty());
     }
 
