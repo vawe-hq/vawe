@@ -588,8 +588,11 @@ fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weig
     Ok(())
 }
 
+/// `url` as a file inside the contract root or inside the page's own folder.
 pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -> Result<PathBuf, JsErrorBox> {
-    ve_dom::contain::resolve_contained(root, base, url).map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
+    ve_dom::contain::resolve_contained(root, base, url)
+        .or_else(|e| ve_dom::contain::resolve_contained(base, base, url).map_err(|_| e))
+        .map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
 }
 
 #[op2]

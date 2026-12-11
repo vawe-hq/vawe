@@ -15,7 +15,7 @@ fn site(name: &str, html: &str, files: &[(&str, &str)]) -> (PathBuf, PathBuf) {
     (top.clone(), top.join("site/page.html"))
 }
 
-fn open(page: &PathBuf, limits: Limits) -> JsPage {
+fn open(page: &std::path::Path, limits: Limits) -> JsPage {
     JsPage::open(page, PageOptions { limits, ..Default::default() }).unwrap()
 }
 
@@ -97,4 +97,17 @@ fn heap_bomb_is_an_error_not_a_crash() {
     let limits = Limits { script_timeout: Duration::from_secs(30), seek_timeout: Duration::from_secs(30), heap_bytes: 64 << 20 };
     let mut p = open(&page, limits);
     assert!(p.errors().iter().any(|e| e.contains("heap limit")), "{:?}", p.errors());
+}
+
+#[test]
+fn file_ops_read_the_root_and_the_page_folder_and_nothing_else() {
+    let (top, page) = site("root-and-page", "<body></body>", &[("clip.txt", "page")]);
+    let root = top.join("root");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("core.txt"), "root!").unwrap();
+    let mut p = JsPage::open(&page, PageOptions { root_dir: Some(root), ..Default::default() }).unwrap();
+    let mut len = |url: &str| p.eval_json(&format!("(() => {{ try {{ return __ve.ops.op_ve_read_file({url:?}).length; }} catch (e) {{ return -1; }} }})()")).unwrap();
+    assert_eq!(len("clip.txt"), "4", "the page's own folder");
+    assert_eq!(len("/core.txt"), "5", "the root");
+    assert_eq!(len("../secret.txt"), "-1");
 }
