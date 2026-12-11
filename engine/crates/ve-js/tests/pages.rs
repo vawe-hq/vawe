@@ -294,3 +294,93 @@ fn video_element_reports_the_stream_and_follows_current_time() {
     );
     assert_eq!(json, r#"{"w":320,"h":180,"d":20,"ready":4,"during":true,"after":false,"at":1.5,"clamped":20,"frames":320,"err":true,"mReady":0,"paused":true}"#);
 }
+
+#[test]
+fn xml_serializer_writes_xml_as_chrome_does() {
+    let mut p = open(
+        "xmlser",
+        r#"<body><div id="a" title='a "q" & <b>'>x &lt; y<br><img src="i.png"><svg viewBox="0 0 2 2"><rect width="1"/><foreignObject><p>in</p></foreignObject></svg><!--c--></div></body>"#,
+    );
+    let out = value(&mut p, "new XMLSerializer().serializeToString(document.getElementById('a'))");
+    assert_eq!(
+        out,
+        r#""<div xmlns=\"http://www.w3.org/1999/xhtml\" id=\"a\" title=\"a &quot;q&quot; &amp; &lt;b&gt;\">x &lt; y<br /><img src=\"i.png\" /><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 2\"><rect width=\"1\"/><foreignObject><p xmlns=\"http://www.w3.org/1999/xhtml\">in</p></foreignObject></svg><!--c--></div>""#
+    );
+}
+
+#[test]
+fn file_reader_reads_blobs_and_fetched_files_byte_for_byte() {
+    let page = temp_page(
+        "filereader",
+        &[
+            ("f.woff2", "wOF2\u{1}"),
+            (
+                "page.html",
+                r#"<body><script type="module">
+                const read = (blob, how) => new Promise((resolve, reject) => {
+                  const r = new FileReader(); const seen = [];
+                  r.addEventListener('loadstart', () => seen.push(r.readyState));
+                  r.onload = () => resolve([r.result, seen, r.readyState]); r.onerror = reject; r[how](blob);
+                });
+                const font = await (await fetch('f.woff2')).blob();
+                const bin = new Blob([new Uint8Array([0, 255, 128]), 'é'], { type: 'App/X' });
+                const buf = (await read(bin, 'readAsArrayBuffer'))[0];
+                window.out = [await read(font, 'readAsDataURL'), (await read(bin, 'readAsDataURL'))[0], bin.size, [...new Uint8Array(buf)],
+                  (await read(new Blob(['hé']), 'readAsText'))[0], await bin.slice(1, 2).arrayBuffer().then((b) => new Uint8Array(b)[0])];
+                </script></body>"#,
+            ),
+        ],
+    );
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"[["data:font/woff2;base64,d09GMgE=",[1],2],"data:app/x;base64,AP+Aw6k=",5,[0,255,128,195,169],"hé",255]"#);
+}
+
+#[test]
+fn style_sheets_are_readable_and_computed_style_indexes() {
+    let page = temp_page(
+        "cssom",
+        &[
+            ("css/site.css", "@font-face { font-family: 'Site Sans'; src: url(../f.woff2) format('woff2'); font-weight: 300 700 } .x { color: red }"),
+            (
+                "page.html",
+                r#"<head><link rel="stylesheet" href="css/site.css"><link rel="stylesheet" href="missing.css"><style>@media (min-width: 1px) { p { margin: 0 } }</style></head>
+                <body><p id="p">t</p><script>
+                const [link, inline] = document.styleSheets;
+                const face = link.cssRules[0];
+                const cs = getComputedStyle(document.getElementById('p'));
+                let names = 0; for (let i = 0; i < cs.length; i++) if (cs[i] === cs.item(i) && cs[i]) names++;
+                let refused = ''; try { inline.insertRule('a{}'); } catch (e) { refused = e.name; }
+                window.out = [document.styleSheets.length, link.href.endsWith('/css/site.css'), inline.href, face.type === CSSRule.FONT_FACE_RULE,
+                  face.style.getPropertyValue('font-family'), face.style.getPropertyValue('font-weight'), link.cssRules[1].selectorText,
+                  link.cssRules[1].style.color, inline.cssRules[0].cssRules[0].selectorText, document.querySelector('style').sheet === null,
+                  names === cs.length && names > 50, getComputedStyle(document.getElementById('p'), '::before').content, refused];
+                </script></body>"#,
+            ),
+        ],
+    );
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"[2,true,null,true,"Site Sans","300 700",".x","red","p",false,true,"none","NotSupportedError"]"#);
+}
+
+#[test]
+fn an_iframe_document_and_html_in_an_svg_image_are_refused_by_name() {
+    let svg = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3CforeignObject%3E%3C%2FforeignObject%3E%3C%2Fsvg%3E";
+    let mut p = open(
+        "refusals",
+        &format!(
+            r#"<body><script type="module">
+            let frame = ''; try {{ document.createElement('iframe').contentDocument; }} catch (e) {{ frame = e.message; }}
+            const img = new Image(); img.src = '{svg}';
+            let decoded = ''; try {{ await img.decode(); }} catch (e) {{ decoded = e.message; }}
+            window.out = [frame, decoded];
+            </script></body>"#
+        ),
+    );
+    assert_eq!(
+        value(&mut p, "window.out"),
+        r#"["an <iframe> document is not supported by vawe-engine yet","HTML inside an SVG image (<foreignObject>) is not supported by vawe-engine yet"]"#
+    );
+    assert!(p.errors().iter().any(|e| e.contains("foreignObject")), "{:?}", p.errors());
+}

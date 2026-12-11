@@ -211,7 +211,10 @@
     [Symbol.iterator]() { return this._names()[Symbol.iterator](); }
   }
   const styleProxy = (decl) => new Proxy(decl, {
-    get(t, p) { return typeof p === 'symbol' || p in t ? Reflect.get(t, p, t) : t.getPropertyValue(cssName(p)); },
+    get(t, p) {
+      if (typeof p === 'symbol' || p in t) return Reflect.get(t, p, t);
+      return /^\d+$/.test(p) ? t.item(Number(p)) : t.getPropertyValue(cssName(p));
+    },
     set(t, p, v) { if (typeof p === 'symbol' || p in t) return Reflect.set(t, p, v, t); t.setProperty(cssName(p), v); return true; },
     has(t, p) { return typeof p === 'symbol' || p in t || KNOWN.has(cssName(p)); },
   });
@@ -224,6 +227,48 @@
     return styleProxy(d);
   };
   const computedStyle = (id) => styleProxy(new CSSStyleDeclaration((n) => ops.op_ve_computed_get(id, n), null, () => ops.op_ve_computed_names(id)));
+
+  // ---- CSSOM, read only: the sheets are parsed again on each read, so they follow edits of <style> text ----
+  const readOnly = (what) => () => { throw new DOMException(`${what} is not supported by vawe-engine: its style sheets are read only`, 'NotSupportedError'); };
+  const declarationOf = (decls) => {
+    const map = new Map(decls.map(([n, v, imp]) => [n, [v, imp]]));
+    const d = new CSSStyleDeclaration((n) => map.get(n)?.[0] ?? '', null, () => [...map.keys()]);
+    Object.defineProperty(d, '_priority', { value: (n) => (map.get(n)?.[1] ? 'important' : '') });
+    return styleProxy(d);
+  };
+  class CSSRule {
+    constructor(raw, sheet, parent) { Object.assign(this, { type: raw.t, cssText: raw.text, parentStyleSheet: sheet, parentRule: parent }); }
+  }
+  Object.assign(CSSRule, { STYLE_RULE: 1, CHARSET_RULE: 2, IMPORT_RULE: 3, MEDIA_RULE: 4, FONT_FACE_RULE: 5, PAGE_RULE: 6, KEYFRAMES_RULE: 7, KEYFRAME_RULE: 8, NAMESPACE_RULE: 10, SUPPORTS_RULE: 12 });
+  class CSSRuleList extends Array { item(i) { return this[i] ?? null; } }
+  const rulesOf = (list, sheet, parent) => CSSRuleList.from(list.map((r) => ruleOf(r, sheet, parent)));
+  class CSSStyleRule extends CSSRule { constructor(r, s, p) { super(r, s, p); this.selectorText = r.p; this.style = declarationOf(r.d); } }
+  class CSSFontFaceRule extends CSSRule { constructor(r, s, p) { super(r, s, p); this.style = declarationOf(r.d); } }
+  class CSSKeyframeRule extends CSSRule { constructor(r, s, p) { super(r, s, p); this.keyText = r.p; this.style = declarationOf(r.d); } }
+  class CSSGroupingRule extends CSSRule {
+    constructor(r, s, p) { super(r, s, p); this.cssRules = rulesOf(r.r, s, this); this.conditionText = r.p; }
+    insertRule() { readOnly('insertRule')(); }
+    deleteRule() { readOnly('deleteRule')(); }
+  }
+  class CSSMediaRule extends CSSGroupingRule { get media() { return Object.assign([this.conditionText], { mediaText: this.conditionText }); } }
+  class CSSSupportsRule extends CSSGroupingRule {}
+  class CSSKeyframesRule extends CSSRule { constructor(r, s, p) { super(r, s, p); this.name = r.p; this.cssRules = rulesOf(r.r, s, this); } }
+  const RULE_CLASS = { 1: CSSStyleRule, 4: CSSMediaRule, 5: CSSFontFaceRule, 7: CSSKeyframesRule, 8: CSSKeyframeRule, 12: CSSSupportsRule };
+  const ruleOf = (raw, sheet, parent) => new (RULE_CLASS[raw.t] || CSSRule)(raw, sheet, parent);
+  class CSSStyleSheet {
+    constructor(raw) {
+      Object.assign(this, { type: 'text/css', disabled: false, ownerNode: wrap(raw.owner), parentStyleSheet: null, title: null, href: raw.href === null ? null : new URL(raw.href, location.href).href });
+      this.cssRules = rulesOf(raw.rules, this, null);
+      this.media = Object.assign([], { mediaText: '' });
+    }
+    get rules() { return this.cssRules; }
+    insertRule() { readOnly('insertRule')(); }
+    deleteRule() { readOnly('deleteRule')(); }
+    replace() { return Promise.reject(new DOMException('replace is not supported by vawe-engine: its style sheets are read only', 'NotSupportedError')); }
+    replaceSync() { readOnly('replaceSync')(); }
+  }
+  class StyleSheetList extends Array { item(i) { return this[i] ?? null; } }
+  const styleSheets = () => StyleSheetList.from(JSON.parse(ops.op_ve_style_sheets()).map((raw) => new CSSStyleSheet(raw)));
 
   // ---- element ----
   class DOMTokenList {
@@ -395,6 +440,13 @@
 
   // ---- specific elements ----
   const DOC_OK = (n) => n;
+  const htmlInSvg = (src) => {
+    const m = /^data:image\/svg\+xml[^,]*,(.*)$/is.exec(src);
+    if (!m) return false;
+    let body = m[1];
+    try { body = /;base64$/i.test(src.slice(0, src.indexOf(','))) ? atob(body) : decodeURIComponent(body); } catch { /* the raw text is searched as is */ }
+    return /<(\w+:)?foreignObject[\s>]/i.test(body);
+  };
   class HTMLImageElement extends HTMLElement {
     get src() { return this.getAttribute('src') ?? ''; }
     set src(v) { this.setAttribute('src', v); this._probe(true); }
@@ -414,9 +466,11 @@
       const src = this.src;
       let p = this._p;
       if (!p || p.src !== src) {
-        const ok = !!src && (src.startsWith('data:') || ops.op_ve_file_exists(src));
+        const refused = htmlInSvg(src) ? unsupported('HTML inside an SVG image (<foreignObject>)') : null;
+        if (refused) reportError(refused);
+        const ok = !refused && !!src && (src.startsWith('data:') || ops.op_ve_file_exists(src));
         const size = ok && !src.startsWith('data:') ? (ops.op_ve_image_size(src).length ? ops.op_ve_image_size(src) : [0, 0]) : [0, 0];
-        p = { src, ok, size, done: !fresh };
+        p = { src, ok, size, done: !fresh, refused };
         Object.defineProperty(this, '_p', { value: p, configurable: true, writable: true });
         if (fresh && src) __ve.setTimeout(() => { p.done = true; this.dispatchEvent(new Event(ok ? 'load' : 'error')); }, 0);
       }
@@ -424,10 +478,11 @@
     }
     decode() {
       const p = this._probe(false);
-      if (p.done) return p.ok ? Promise.resolve() : Promise.reject(new DOMException('The source image cannot be decoded.', 'EncodingError'));
+      const failure = () => p.refused || new DOMException('The source image cannot be decoded.', 'EncodingError');
+      if (p.done) return p.ok ? Promise.resolve() : Promise.reject(failure());
       return new Promise((resolve, reject) => {
         this.addEventListener('load', () => resolve(), { once: true });
-        this.addEventListener('error', () => reject(new DOMException('The source image cannot be decoded.', 'EncodingError')), { once: true });
+        this.addEventListener('error', () => reject(failure()), { once: true });
       });
     }
   }
@@ -508,14 +563,14 @@
     }
   }
   class HTMLAudioElement extends HTMLMediaElement {}
-  class HTMLStyleElement extends HTMLElement { get sheet() { return null; } }
+  class HTMLStyleElement extends HTMLElement { get sheet() { return styleSheets().find((s) => s.ownerNode === this) ?? null; } }
   class HTMLScriptElement extends HTMLElement {
     get src() { return this.getAttribute('src') ?? ''; }
     set src(v) { this.setAttribute('src', v); }
     get text() { return this.textContent; }
     set text(v) { this.textContent = v; }
   }
-  class HTMLLinkElement extends HTMLElement {}
+  class HTMLLinkElement extends HTMLElement { get sheet() { return styleSheets().find((s) => s.ownerNode === this) ?? null; } }
   class HTMLMetaElement extends HTMLElement {}
   class HTMLAnchorElement extends HTMLElement {}
   class HTMLInputElement extends HTMLElement {
@@ -534,7 +589,13 @@
   reflectBool(HTMLMediaElement.prototype, 'controls');
   reflect(HTMLMediaElement.prototype, 'preload');
   reflectNum(HTMLVideoElement.prototype, 'tabIndexDefault', 'tabindex', 0);
-  Object.assign(CLASS_BY_TAG, { img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, meta: HTMLMetaElement, a: HTMLAnchorElement, input: HTMLInputElement });
+  const unsupported = (what) => new DOMException(`${what} is not supported by vawe-engine yet`, 'NotSupportedError');
+  class HTMLIFrameElement extends HTMLElement {
+    get contentDocument() { throw unsupported('an <iframe> document'); }
+    get contentWindow() { throw unsupported('an <iframe> window'); }
+  }
+  for (const p of ['src', 'srcdoc', 'name', 'allow', 'loading']) reflect(HTMLIFrameElement.prototype, p);
+  Object.assign(CLASS_BY_TAG, { iframe: HTMLIFrameElement, img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, meta: HTMLMetaElement, a: HTMLAnchorElement, input: HTMLInputElement });
 
   // ---- document ----
   class Document extends Node {
@@ -551,7 +612,7 @@
     get activeElement() { return this.body; }
     get images() { return HTMLCollection.from(queryAll(this._id, 'img')); }
     get scripts() { return HTMLCollection.from(queryAll(this._id, 'script')); }
-    get styleSheets() { return []; }
+    get styleSheets() { return styleSheets(); }
     get adoptedStyleSheets() { return []; }
     get characterSet() { return 'UTF-8'; }
     get contentType() { return 'text/html'; }
@@ -632,15 +693,69 @@
 
   const classes = {
     EventTarget, Event, CustomEvent, UIEvent, MouseEvent, KeyboardEvent, ErrorEvent, Node, NodeList, HTMLCollection, CharacterData, Text, Comment, DocumentFragment, Element,
-    HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
+    HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLIFrameElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
     HTMLStyleElement, HTMLScriptElement, HTMLLinkElement, HTMLMetaElement, HTMLAnchorElement, HTMLInputElement, HTMLDivElement: HTMLElement, HTMLSpanElement: HTMLElement,
     Document, HTMLDocument, Range, DOMRect, DOMRectReadOnly, CSSStyleDeclaration, DOMTokenList,
+    CSSRule, CSSRuleList, CSSStyleRule, CSSFontFaceRule, CSSKeyframeRule, CSSKeyframesRule, CSSGroupingRule, CSSMediaRule, CSSSupportsRule, CSSStyleSheet, StyleSheet: CSSStyleSheet, StyleSheetList,
     MutationObserver: Observer, ResizeObserver: Observer, IntersectionObserver: Observer, PerformanceObserver: Observer,
   };
   for (const [k, v] of Object.entries(classes)) hide(k, v);
+
+  // The DOM Parsing spec's XML serialization, as Chrome writes it: an element gets xmlns where its namespace changes,
+  // an empty XHTML void element is `<br />`, any other empty non-XHTML element `<rect/>`.
+  const XHTML = 'http://www.w3.org/1999/xhtml';
+  const VOID = new Set('area base basefont bgsound br col embed frame hr img input keygen link meta param source track wbr'.split(' '));
+  const xmlText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const xmlAttr = (s) => xmlText(s).replace(/"/g, '&quot;').replace(/\t/g, '&#9;').replace(/\n/g, '&#10;').replace(/\r/g, '&#13;');
+  const toXml = (node, ns) => {
+    if (node._kind === 3) return xmlText(node.data);
+    if (node._kind === 8) return `<!--${node.data}-->`;
+    if (node._kind !== 1) return [...node.childNodes].map((c) => toXml(c, ns)).join('');
+    const own = node.namespaceURI;
+    const attrs = node.attributes;
+    let open = `<${node.localName}`;
+    if (own !== ns && !attrs.some((a) => a.name === 'xmlns')) open += ` xmlns="${own}"`;
+    for (const a of attrs) open += ` ${a.name}="${xmlAttr(a.value)}"`;
+    const kids = node.childNodes;
+    if (!kids.length && own === XHTML && VOID.has(node.localName)) return `${open} />`;
+    if (!kids.length && own !== XHTML) return `${open}/>`;
+    return `${open}>${kids.map((c) => toXml(c, own)).join('')}</${node.localName}>`;
+  };
+  hide('XMLSerializer', class XMLSerializer { serializeToString(node) { return toXml(node, null); } });
+
+  class FileReader extends EventTarget {
+    constructor() { super(); Object.assign(this, { readyState: 0, result: null, error: null }); }
+    _read(blob, convert) {
+      if (this.readyState === 1) throw new DOMException('The object is already busy reading Blobs.', 'InvalidStateError');
+      if (!blob || !(blob._bytes instanceof Uint8Array)) throw new TypeError("Failed to execute 'read' on 'FileReader': parameter 1 is not of type 'Blob'.");
+      Object.assign(this, { readyState: 1, result: null, error: null });
+      const bytes = blob._bytes.slice();
+      Promise.resolve().then(() => {
+        this.dispatchEvent(new Event('loadstart'));
+        this.result = convert(bytes, blob.type);
+        this.readyState = 2;
+        for (const t of ['progress', 'load', 'loadend']) this.dispatchEvent(new Event(t));
+      });
+    }
+    readAsDataURL(blob) { this._read(blob, (b, type) => `data:${type || 'application/octet-stream'};base64,${__ve.base64(b)}`); }
+    readAsText(blob) { this._read(blob, (b) => __ve.core.decode(b)); }
+    readAsArrayBuffer(blob) { this._read(blob, (b) => b.buffer); }
+    readAsBinaryString(blob) { this._read(blob, (b) => Array.from(b, (c) => String.fromCharCode(c)).join('')); }
+    abort() {}
+  }
+  Object.assign(FileReader, { EMPTY: 0, LOADING: 1, DONE: 2 });
+  hide('FileReader', FileReader);
+
   hide('Image', function Image(w, h) { const i = document.createElement('img'); if (w !== undefined) i.width = w; if (h !== undefined) i.height = h; return i; });
   hide('Audio', function Audio(src) { const a = document.createElement('audio'); if (src) a.src = src; return a; });
   hide('Option', function Option(text) { const o = document.createElement('option'); o.textContent = text ?? ''; return o; });
-  hide('getComputedStyle', (el) => computedStyle(idOf(el)));
+  // The engine draws no ::before or ::after boxes, so their style answers as Chrome's does for a pseudo-element with no content.
+  const NO_PSEUDO = new CSSStyleDeclaration((n) => (n === 'content' ? 'none' : ''), null, () => ['content']);
+  hide('getComputedStyle', (el, pseudo) => {
+    const id = idOf(el);
+    if (!pseudo) return computedStyle(id);
+    if (/^::?(before|after|marker|placeholder|selection|first-line|first-letter|backdrop)$/i.test(String(pseudo))) return styleProxy(NO_PSEUDO);
+    return computedStyle(id);
+  });
   void DOC_OK;
 })();
