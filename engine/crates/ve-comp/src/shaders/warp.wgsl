@@ -1,6 +1,7 @@
 // The GPU twin of `ve_comp::warp::resample`: same pixel centres, same 8-bit fixed-point weights, integer blend.
 
 struct W {
+    // m0.w is 1 when the source is a vello render, whose alpha is straight.
     m0: vec4<f32>,
     m1: vec4<f32>,
     m2: vec4<f32>,
@@ -23,7 +24,11 @@ fn wrap(v: i32, n: u32, on: u32) -> i32 {
 
 fn texel(x: i32, y: i32) -> vec4<u32> {
     let c = textureLoad(src_t, vec2<i32>(wrap(x, w.src.x, w.src.z), wrap(y, w.src.y, w.src.w)), 0);
-    return vec4<u32>(round(c * 255.0));
+    let v = vec4<u32>(round(c * 255.0));
+    if (w.m0.w > 0.5) {
+        return vec4<u32>((v.rgb * v.a + vec3<u32>(127u)) / 255u, v.a);
+    }
+    return v;
 }
 
 @compute @workgroup_size(8, 8)

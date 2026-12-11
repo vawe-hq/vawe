@@ -178,8 +178,8 @@ fn shared_device() -> Result<(Device, Queue, String), CompError> {
 }
 
 /// Runs an svg filter between two textures of a pass: reads `src` back when the filter uses its pixels, runs it on the CPU and
-/// writes the result to `dst`. The pixels are premultiplied RGBA8 on both sides.
-fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u8), op: &SvgOp, (w, h): (u32, u32)) -> Result<(), CompError> {
+/// writes the result to `dst`, premultiplied. `straight` says `src` is vello's own output, which has straight alpha.
+fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u8), op: &SvgOp, (w, h): (u32, u32), straight: bool) -> Result<(), CompError> {
     let err = |e: &dyn std::fmt::Display| CompError::Render(e.to_string());
     let (wz, hz) = (w as usize, h as usize);
     let mut px = vec![0u8; wz * hz * 4];
@@ -206,6 +206,14 @@ fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u
             }
         }
         buffer.unmap();
+        if straight {
+            for p in px.as_chunks_mut::<4>().0 {
+                let a = p[3] as u32;
+                for v in &mut p[..3] {
+                    *v = ((*v as u32 * a + 127) / 255) as u8;
+                }
+            }
+        }
     }
     crate::fx::apply(&op.filter, op.to_texture, &mut px, wz, hz).map_err(CompError::Render)?;
     queue.write_texture(
@@ -442,7 +450,7 @@ impl GpuCompositor {
         while i < stages.len() {
             if let Stage::Svg { src, dst, op } = &stages[i] {
                 self.queue.submit([enc.finish()]);
-                run_svg(device, &self.queue, pt, (*src, *dst), op, (w, h))?;
+                run_svg(device, &self.queue, pt, (*src, *dst), op, (w, h), i == 0)?;
                 enc = device.create_command_encoder(&Default::default());
                 i += 1;
                 continue;
@@ -559,8 +567,9 @@ impl GpuCompositor {
         }
         let m = pass.warp.inv;
         let [rx, ry, rw, rh] = pass.warp.region;
+        let straight = matches!(pass.source, WarpSource::Scene(_));
         let u = words(&[
-            f(m[0]), f(m[1]), f(m[2]), 0, f(m[3]), f(m[4]), f(m[5]), 0, f(m[6]), f(m[7]), f(m[8]), 0,
+            f(m[0]), f(m[1]), f(m[2]), f(if straight { 1.0 } else { 0.0 }), f(m[3]), f(m[4]), f(m[5]), 0, f(m[6]), f(m[7]), f(m[8]), 0,
             rx, ry, rw, rh, sw, sh, pass.repeat.0 as u32, pass.repeat.1 as u32,
         ]);
         if !source_changed && t.warped.as_ref() == Some(&u) {
