@@ -68,12 +68,26 @@ macro_rules! registry {
         }
 
         /// The computed style of one element: one typed field per registry row. Fields are readable through the getters only.
-        #[derive(Clone, Debug)]
+        #[derive(Debug)]
         pub struct ComputedStyle {
             $(pub(crate) $f: $t,)*
             pub(crate) custom: Arc<BTreeMap<String, String>>,
             pub(crate) unsupported: Vec<Unsupported>,
             pub(crate) ctx: LengthCtx,
+        }
+
+        impl Clone for ComputedStyle {
+            fn clone(&self) -> Self {
+                ComputedStyle { $($f: self.$f.clone(),)* custom: self.custom.clone(), unsupported: self.unsupported.clone(), ctx: self.ctx }
+            }
+
+            /// Field by field, so a field's heap buffer is reused: a frame's animated styles are put back this way.
+            fn clone_from(&mut self, from: &Self) {
+                $(self.$f.clone_from(&from.$f);)*
+                self.custom.clone_from(&from.custom);
+                self.unsupported.clone_from(&from.unsupported);
+                self.ctx = from.ctx;
+            }
         }
 
         impl Default for ComputedStyle {
