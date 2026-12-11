@@ -642,7 +642,7 @@ impl<'a> Builder<'a> {
             };
             let zero = Offset2 { x: LengthPercentage::ZERO, y: LengthPercentage::ZERO };
             let plain = BackgroundRepeat { x: RepeatAxis::Repeat, y: RepeatAxis::Repeat };
-            if spec == BackgroundSize::Explicit(typed::SizeSide::Auto, typed::SizeSide::Auto) && pos == zero && repeat == plain {
+            if area == rect && spec == BackgroundSize::Explicit(typed::SizeSide::Auto, typed::SizeSide::Auto) && pos == zero && repeat == plain {
                 if let Some(brush) = brush_for(rect) {
                     self.items.push(DisplayItem::FillRect { rect, radii, brush });
                 }
@@ -1314,6 +1314,20 @@ mod tests {
 
     fn add(tree: &mut LayoutTree, node: NodeId, rect: Rect, parent: Option<BoxId>) -> BoxId {
         tree.push(LayoutBox { node, kind: BoxKind::Block, rect, parent, children: vec![], text: None::<TextLayout>, border: Default::default(), padding: Default::default() })
+    }
+
+    #[test]
+    fn a_gradient_is_laid_over_the_padding_box_and_tiles_under_the_border() {
+        let (doc, styles) = resolved("<html><head><style>#a{border:5px solid #000;background:repeating-linear-gradient(45deg,#fff 0 4px,transparent 4px 11px)}</style></head><body><div id=a></div></body></html>");
+        let a = doc.get_element_by_id("a").unwrap();
+        let mut tree = LayoutTree::default();
+        let r = add(&mut tree, doc.document_element().unwrap(), Rect { x: 0.0, y: 0.0, w: 200.0, h: 200.0 }, None);
+        let b = add(&mut tree, a, Rect { x: 10.0, y: 10.0, w: 110.0, h: 60.0 }, Some(r));
+        let edges = ve_layout::Edges { top: 5.0, right: 5.0, bottom: 5.0, left: 5.0 };
+        tree.boxes[b.0 as usize].border = edges;
+        let list = build_display_list(&tree, &styles, 200, 200);
+        let tiles: Vec<Rect> = list.items.iter().filter_map(|i| match i { DisplayItem::FillRect { rect, brush: crate::Brush::Linear { .. }, .. } => Some(*rect), _ => None }).collect();
+        assert!(tiles.contains(&Rect { x: 15.0, y: 15.0, w: 100.0, h: 50.0 }), "{tiles:?}");
     }
 
     #[test]
