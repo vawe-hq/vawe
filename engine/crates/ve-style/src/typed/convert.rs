@@ -45,6 +45,7 @@ pub(crate) enum Decl {
     ObjectPosition(lightningcss::values::position::Position),
     TransformOrigin3d(lightningcss::values::position::Position, lightningcss::values::length::Length),
     Numeric(NumericFeatures),
+    Variations(Vec<FontVariation>),
     UnderlineOffset(Option<CssLp>),
     Inert,
 }
@@ -328,6 +329,35 @@ fn require_initial<T: ToCss>(name: &str, items: &[T], initial: &str) -> Res<()> 
     Ok(())
 }
 
+/// `font-variation-settings`: `normal`, or a list of a quoted four-letter axis tag and a number. A tag given twice keeps its
+/// first place and its last value.
+pub fn font_variations(text: &str) -> Res<Vec<FontVariation>> {
+    let text = text.trim();
+    if text.eq_ignore_ascii_case("normal") {
+        return Ok(Vec::new());
+    }
+    let bad = || format!("font-variation-settings `{text}` is not supported");
+    let mut out: Vec<FontVariation> = Vec::new();
+    for item in text.split(',') {
+        let item = item.trim();
+        let quote = item.chars().next().filter(|c| *c == '"' || *c == '\'').ok_or_else(bad)?;
+        let end = item[1..].find(quote).ok_or_else(bad)? + 1;
+        let tag: [u8; 4] = item[1..end].as_bytes().try_into().map_err(|_| bad())?;
+        if !tag.iter().all(|b| (0x20..=0x7e).contains(b)) {
+            return Err(bad());
+        }
+        let value: f32 = item[end + 1..].trim().parse().map_err(|_| bad())?;
+        if !value.is_finite() {
+            return Err(bad());
+        }
+        match out.iter_mut().find(|v| v.tag == tag) {
+            Some(v) => v.value = value,
+            None => out.push(FontVariation { tag, value }),
+        }
+    }
+    Ok(out)
+}
+
 fn numeric_features(t: &str) -> Res<NumericFeatures> {
     let mut f = NumericFeatures::default();
     for w in t.split_whitespace() {
@@ -394,6 +424,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
+        "font-variation-settings" => font_variations(value).map(Decl::Variations),
         "text-underline-offset" => match v.as_str() {
             "auto" => Ok(Decl::UnderlineOffset(None)),
             _ => CssLp::parse_string(&v).map(|lp| Decl::UnderlineOffset(Some(lp))).map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
@@ -425,6 +456,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::ObjectPosition(v) => {
             style.object_position = Offset2 { x: origin_component(&v.x, cx.len)?, y: origin_component(&v.y, cx.len)? };
+            Ok(())
+        }
+        Decl::Variations(v) => {
+            style.font_variation_settings = v.clone();
             Ok(())
         }
         Decl::Numeric(v) => {
@@ -746,6 +781,7 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::FontVariantCaps(v) => require_initial("font-variant-caps", std::slice::from_ref(v), "normal")?,
         P::AnimationComposition(v) => require_initial("animation-composition", v, "replace")?,
         P::AnimationTimeline(v) => require_initial("animation-timeline", v, "auto")?,
+        P::Custom(v) if v.name.as_ref() == "font-variation-settings" => s.font_variation_settings = font_variations(&p.value_to_css_string(PrinterOptions::default()).map_err(|e| e.to_string())?)?,
         other => match super::noop::check(other) {
             Some(r) => r?,
             None => return Err(format!("{} is not supported", other.property_id().name())),

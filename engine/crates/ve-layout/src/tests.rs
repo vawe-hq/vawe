@@ -344,6 +344,20 @@ fn a_variable_face_takes_the_weight_clamped_to_its_range_and_is_emboldened_below
     assert!(light_asked_600.embolden > 0.0);
 }
 
+#[test]
+fn font_variation_settings_apply_after_font_weight() {
+    let coords = |p: &str| {
+        let base = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/pages/text"));
+        let html = format!("<style>@font-face{{font-family:A;src:url(Anybody.woff2);font-weight:100 900}}p{{font:400 40px A;{p}}}</style><p id=a>Wave</p>");
+        let (doc, tree) = lay_with(&html, base, VIEWPORT);
+        runs_of(&doc, &tree, "a").remove(0).normalized_coords
+    };
+    let bold = coords("font-weight:700");
+    assert_ne!(bold, coords(""));
+    assert_eq!(coords("font-weight:300;font-variation-settings:'wght' 700"), bold, "the setting wins over font-weight");
+    assert_eq!(coords("font-variation-settings:'wght' 700, 'XXXX' 3"), bold, "an axis the font lacks is ignored");
+}
+
 fn stretch_face(stretch: &str) -> Vec<u8> {
     let base = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/pages/text"));
     let html = format!(

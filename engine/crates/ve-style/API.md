@@ -33,7 +33,7 @@ syntax for taffy's parser), `grid_auto_flow()`.
 
 Text: `font_family() &[String]`, `font_size() f32`, `font_weight() f32`, `font_style()`, `letter_spacing() f32`,
 `line_height() LineHeight {Normal, Number(f32), Px(f32)}`, `white_space()`, `text_align()`, `text_transform()`,
-`word_break()`, `overflow_wrap()`, `font_variant_numeric() NumericFeatures`.
+`word_break()`, `overflow_wrap()`, `font_variant_numeric() NumericFeatures`, `font_variation_settings() &Vec<FontVariation>` (tag and value, a repeated tag keeps its last value).
 
 Paint: `color() Rgba`, `opacity() f32`, `transform() &[TransformOp]`, `translate() Option<(Lp, Lp)>`, `rotate() f32` (rad),
 `scale() (f32, f32)`, `transform_origin() Origin`, `filter() &[FilterOp]`, `box_shadow() &[Shadow]`,

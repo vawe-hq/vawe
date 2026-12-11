@@ -226,6 +226,11 @@ pub fn parse_declaration(name: &str, value: &str) -> Result<Vec<P<'static>>, Str
     if let Some(p) = no_shadow(name, value) {
         return Ok(vec![p]);
     }
+    if name == "font-variation-settings" && !is_css_wide(value) {
+        super::convert::font_variations(value)?;
+        // lightningcss has no type for it: an animation carries it as a custom property and blends its list.
+        return Ok(vec![P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))?.into_owned()]);
+    }
     if extra(name, value).is_some() {
         return Err(format!("{name} has no typed value"));
     }

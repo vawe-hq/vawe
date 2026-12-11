@@ -99,6 +99,16 @@ pub(crate) fn optical_size(size: f32) -> parley::FontVariations<'static> {
     parley::FontVariations::Source(format!("\"opsz\" {size}").into())
 }
 
+/// A text item's variations: Blink's `opsz` first, then `font-variation-settings`, which CSS Fonts 4 applies after
+/// weight, width and optical size, so its axes win.
+fn variation_source(size: f32, settings: &[css::FontVariation]) -> String {
+    let mut source = format!("\"opsz\" {size}");
+    for v in settings {
+        let _ = std::fmt::Write::write_fmt(&mut source, format_args!(", \"{}\" {}", String::from_utf8_lossy(&v.tag), v.value));
+    }
+    source
+}
+
 /// What parley needs for one text item.
 #[derive(Clone, Debug)]
 pub(crate) struct TextStyle {
@@ -115,6 +125,8 @@ pub(crate) struct TextStyle {
     pub overflow_anywhere: bool,
     /// `font-feature-settings` source for `font-variant-numeric`; empty when none applies.
     pub features: String,
+    /// `FontVariations` source: optical size and `font-variation-settings`.
+    pub variations: String,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -155,6 +167,7 @@ impl TextStyle {
                     css::OverflowWrap::Anywhere | css::OverflowWrap::BreakWord => true,
                 },
             features: numeric_features(cs.font_variant_numeric()),
+            variations: variation_source(cs.font_size(), cs.font_variation_settings()),
         }
     }
 
@@ -168,7 +181,7 @@ impl TextStyle {
         };
         let _ = write!(
             k,
-            "{}:{}:{:x}:{:x}:{}:{:x}:{:x}:{:x}:{}.{:x}:{:?}:{}:{}:{}",
+            "{}:{}:{:x}:{:x}:{}:{:x}:{:x}:{:x}:{}.{:x}:{:?}:{}:{}:{}:{}:{}",
             self.family.len(),
             self.family,
             self.size.to_bits(),
@@ -182,7 +195,9 @@ impl TextStyle {
             self.word_break,
             self.overflow_anywhere as u8,
             self.features.len(),
-            self.features
+            self.features,
+            self.variations.len(),
+            self.variations
         );
     }
 
@@ -825,7 +840,7 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             builder.push(StyleProperty::FontFamily(style.family.as_str().into()), range.clone());
             builder.push(StyleProperty::FontSize(style.size), range.clone());
             builder.push(StyleProperty::FontWeight(FontWeight::new(style.weight)), range.clone());
-            builder.push(StyleProperty::FontVariations(optical_size(style.size)), range.clone());
+            builder.push(StyleProperty::FontVariations(parley::FontVariations::Source(style.variations.clone().into())), range.clone());
             builder.push(StyleProperty::FontStyle(if style.italic { FontStyle::Italic } else { FontStyle::Normal }), range.clone());
             builder.push(StyleProperty::LetterSpacing(style.letter_spacing), range.clone());
             builder.push(StyleProperty::LineHeight(style.line_height()), range.clone());

@@ -298,6 +298,10 @@ impl ComputedStyle {
             },
             Longhand::WordSpacing => if self.word_spacing == 0.0 { "normal".into() } else { px(self.word_spacing) },
             Longhand::FontStretch => format!("{}%", num(self.font_stretch)),
+            Longhand::FontVariationSettings => match self.font_variation_settings.as_slice() {
+                [] => "normal".into(),
+                list => list.iter().map(|v| format!("\"{}\" {}", String::from_utf8_lossy(&v.tag), num(v.value))).collect::<Vec<_>>().join(", "),
+            },
             Longhand::VerticalAlign => match self.vertical_align {
                 VerticalAlign::Baseline => "baseline".into(),
                 VerticalAlign::Sub => "sub".into(),

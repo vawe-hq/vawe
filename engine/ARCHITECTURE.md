@@ -156,6 +156,7 @@ Measured against Chrome on macOS, the reference for the Chrome frames.
 - Synthesis: a face with no italic is skewed by tan 14 degrees; a face 200 or more lighter than asked for is emboldened by Skia's fake-bold width.
 - Page faces follow Blink's `@font-face` weight range: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked.
 - Width: a page face's `font-stretch` descriptor (one value or a range) takes part in font matching, and the `wdth` axis takes the asked `font-stretch` clamped to it, as Blink does. A face without the descriptor matches by its own width and its `wdth` axis takes the asked value. A font with no `wdth` axis and no wider face draws at its own width, as in Chrome.
+- `font-variation-settings` sets its axes after `font-weight`, `font-stretch` and the optical size (CSS Fonts 4), so its values win; an axis the font lacks changes nothing. Two lists that name the same axes in the same order blend axis by axis in an animation; other pairs are discrete.
 - Optical size: the `opsz` axis of a variable font is the font size in px, as Blink does for `font-optical-sizing: auto` (the only value ve-style takes).
 - `system-ui`, `-apple-system` and `BlinkMacSystemFont` are the installed system UI font (San Francisco on macOS, as in Chrome): no free font has its metrics. The page gets a warning, as for any system font; on a machine with none, the next family of the list is used.
 

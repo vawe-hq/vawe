@@ -181,6 +181,13 @@ pub enum FilterOp {
     Url(String),
 }
 
+/// One `font-variation-settings` entry: an axis tag and its value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FontVariation {
+    pub tag: [u8; 4],
+    pub value: f32,
+}
+
 /// `font-variant-numeric` features.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NumericFeatures {

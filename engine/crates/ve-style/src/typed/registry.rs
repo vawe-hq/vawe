@@ -181,6 +181,7 @@ registry! {
     FontVariantNumeric, "font-variant-numeric", font_variant_numeric, NumericFeatures, NumericFeatures::default(), copy, true, Text;
     WordSpacing, "word-spacing", word_spacing, f32, 0.0, copy, true, Text;
     FontStretch, "font-stretch", font_stretch, f32, 100.0, copy, true, Text;
+    FontVariationSettings, "font-variation-settings", font_variation_settings, Vec<FontVariation>, Vec::new(), ref, true, Text;
     VerticalAlign, "vertical-align", vertical_align, VerticalAlign, VerticalAlign::Baseline, copy, false, Text;
     TextDecorationLine, "text-decoration-line", text_decoration_line, TextDecorationLine, TextDecorationLine::default(), copy, false, Paint;
     TextDecorationStyle, "text-decoration-style", text_decoration_style, TextDecorationStyle, TextDecorationStyle::Solid, copy, false, Paint;
