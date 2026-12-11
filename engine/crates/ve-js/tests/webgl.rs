@@ -119,3 +119,12 @@ fn bench_calls() {
     p.eval_json("(() => { for (let i = 0; i < 20000; i++) window.draw(i / 20000); gl.finish(); })()").unwrap();
     eprintln!("20000 uniform + draw pairs: {:?}", t.elapsed());
 }
+
+#[test]
+fn a_2d_draw_image_of_a_webgl_canvas_copies_its_drawing_buffer() {
+    let Some(mut p) = open("copy", FIELD) else { return };
+    let js = "(() => { window.draw(0.5); const c = document.createElement('canvas'); c.width = 4; c.height = 2; const g = c.getContext('2d'); g.drawImage(canvas, 0, 0); return Array.from(g.getImageData(0, 0, 1, 1).data); })()";
+    let px: Vec<u8> = serde_json::from_str(&p.eval_json(js).unwrap()).unwrap();
+    assert_eq!(p.errors(), Vec::<String>::new());
+    assert_eq!(px, [32, 128, 191, 255], "the top-left pixel of the drawing buffer");
+}

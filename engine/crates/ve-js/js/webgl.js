@@ -218,6 +218,10 @@ WEBGL_stencil_texturing:[{DEPTH_STENCIL_TEXTURE_MODE_WEBGL:37098,STENCIL_INDEX_W
       this._dirty = false;
       ops.op_ve_gl_present(this._c);
     }
+    _snapshot() {
+      this._resize();
+      return ops.op_ve_gl_snapshot(this._c);
+    }
 
     get canvas() { return this._canvas; }
     get drawingBufferWidth() { return Math.max(1, this._canvas.width); }

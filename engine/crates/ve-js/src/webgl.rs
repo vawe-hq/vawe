@@ -10,7 +10,7 @@ use libloading::Library;
 use std::cell::Cell;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 use ve_dom::NodeId;
 
@@ -1223,6 +1223,19 @@ fn op_ve_gl_present(state: &mut OpState, ctx: u32) -> Result<(), JsErrorBox> {
     Ok(())
 }
 
+/// Puts the drawing buffer of context `ctx` in the page's image cache under the returned url, for a 2d `drawImage`.
+#[op2]
+#[string]
+fn op_ve_gl_snapshot(state: &mut OpState, ctx: u32) -> Result<String, JsErrorBox> {
+    let (_lock, a, c) = current(state, ctx)?;
+    let rgba = c.read_back(&a.gl);
+    let mut bitmap = ve_canvas::Bitmap::new(c.width.max(1) as u32, c.height.max(1) as u32).ok_or_else(|| JsErrorBox::generic("the drawing buffer is too large"))?;
+    bitmap.data_mut().copy_from_slice(&rgba);
+    let url = format!("ve-gl:{ctx}");
+    state.borrow_mut::<PageState>().images.insert(url.clone(), Some(Arc::new(bitmap)));
+    Ok(url)
+}
+
 /// Stages the straight RGBA pixels of a DOM source for `op_ve_gl_tex_staged`: `kind` 0 a 2d canvas (`id`, `w` x `h`),
 /// 1 an image `url`, 2 a WebGL canvas (context `id`), 3 ImageData `bytes` of `w` x `h`. Returns `[width, height]`, or
 /// `[]` when the source has no pixels.
@@ -1353,7 +1366,7 @@ deno_core::extension!(
     ve_webgl,
     ops = [
         op_ve_gl_create, op_ve_gl_default_fb, op_ve_gl_resolve, op_ve_gl_resize, op_ve_gl_names, op_ve_gl, op_ve_gl_data, op_ve_gl_object, op_ve_gl_shader_source,
-        op_ve_gl_info_log, op_ve_gl_named, op_ve_gl_active, op_ve_gl_get, op_ve_gl_string, op_ve_gl_param, op_ve_gl_extension, op_ve_gl_buffer_read, op_ve_gl_present,
+        op_ve_gl_info_log, op_ve_gl_named, op_ve_gl_active, op_ve_gl_get, op_ve_gl_string, op_ve_gl_param, op_ve_gl_extension, op_ve_gl_buffer_read, op_ve_gl_present, op_ve_gl_snapshot,
         op_ve_gl_source, op_ve_gl_tex_staged,
     ]
 );

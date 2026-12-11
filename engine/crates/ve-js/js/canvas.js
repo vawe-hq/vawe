@@ -20,6 +20,7 @@
   }
   const sourceRef = (src) => {
     if (src && src._canvasId !== undefined) return { c: src._canvasId };
+    if (src && src._webgl) return { u: src._webgl._snapshot() };
     if (src && src._src) return sourceRef(src._src);
     if (src && src.tagName === 'CANVAS') { src.getContext('2d'); src._ctx2d?._flush(); return { c: src._id }; }
     if (src && src.tagName === 'IMG') return { u: src.src };
@@ -160,6 +161,7 @@
       if (a.length !== 2 && a.length !== 4 && a.length !== 8) throw new TypeError('drawImage: bad argument count');
       this._sync();
       this._push(['drawImage', ref, ...a]);
+      if (ref.u?.startsWith('ve-gl:')) this._flush();
     }
     fill(a, b) { this._sync(); if (a instanceof Path2D) this._push(['fillPath', a._c, b || 'nonzero']); else this._push(['fill', a || 'nonzero']); }
     stroke(p) { this._sync(); if (p instanceof Path2D) this._push(['strokePath', p._c]); else this._push(['stroke']); }
