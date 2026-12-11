@@ -265,9 +265,9 @@ mod tests {
     }
 
     #[test]
-    fn every_null_fallback_api_and_webgl_fail_the_check() {
+    fn every_null_fallback_api_fails_the_check_and_webgl_passes() {
         let r = check_source(&page("<script>c.getContext('webgl')</script>"));
-        assert_eq!(r.unsupported_dom, vec!["getContext(webgl)"]);
+        assert!(r.unsupported_dom.is_empty(), "{:?}", r.unsupported_dom);
         for api in NULL_FALLBACK_APIS {
             let r = check_source(&page(&format!("<div>x</div><script>x.{api}(1)</script>")));
             assert!(r.unsupported_dom.contains(&api.to_string()), "{api}");

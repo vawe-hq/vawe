@@ -709,6 +709,14 @@ impl ve_canvas::Env for CanvasEnv<'_> {
     }
 }
 
+/// The decoded image at `url` (a `data:` url or a file of the page), cached per page.
+#[cfg_attr(not(feature = "webgl"), allow(dead_code))]
+pub(crate) fn load_bitmap(s: &mut PageState, url: &str) -> Option<std::sync::Arc<ve_canvas::Bitmap>> {
+    let PageState { host, canvases, images, env, .. } = s;
+    let mut cenv = CanvasEnv { host: &mut **host, canvases, images, base_dir: &env.base_dir, root_dir: &env.root_dir };
+    ve_canvas::Env::image(&mut cenv, &ve_canvas::ImageRef::Url(url.to_string()))
+}
+
 fn canvas_for(s: &mut PageState, id: u32, w: u32, h: u32) -> ve_canvas::Canvas {
     match s.canvases.remove(&id) {
         Some(c) => c,

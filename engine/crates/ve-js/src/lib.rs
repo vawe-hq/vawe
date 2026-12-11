@@ -13,6 +13,8 @@ mod state;
 pub mod video;
 #[cfg(feature = "webgpu")]
 mod webgpu;
+#[cfg(feature = "webgl")]
+mod webgl;
 
 pub use host::{BasicHost, FontFaceDecl, PageHost, Rect, animation_nodes, font_decls, keyframe_inputs, style_base, style_property};
 pub use state::{CanvasFrame, PageEnv, PageState};
@@ -110,8 +112,18 @@ struct PageFacts {
     duration: Option<f64>,
 }
 
-const BOOTSTRAP: [(&str, &str); 5] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js")), ("ve:webgpu", include_str!("../js/webgpu.js"))];
+const BOOTSTRAP: [(&str, &str); 6] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js")), ("ve:webgpu", include_str!("../js/webgpu.js")), ("ve:webgl", include_str!("../js/webgl.js"))];
 const CONTRACT_SCRIPTS: [&str; 2] = ["page-clock.js", "page-seek.js"];
+
+/// Ends the thread's WebGL session when a JS turn ends, so another worker's page can draw.
+struct GlTurn;
+
+impl Drop for GlTurn {
+    fn drop(&mut self) {
+        #[cfg(feature = "webgl")]
+        webgl::release();
+    }
+}
 
 fn script_error(name: &str, e: impl std::fmt::Display) -> JsError {
     JsError::Script { name: name.to_string(), message: e.to_string() }
@@ -145,6 +157,8 @@ impl JsPage {
             let mut extensions = Vec::new();
             #[cfg(feature = "webgpu")]
             extensions.extend(webgpu::extensions());
+            #[cfg(feature = "webgl")]
+            extensions.push(webgl::ve_webgl::init());
             extensions.push(ops::ve_page::init());
             JsRuntime::new(RuntimeOptions { extensions, module_loader: Some(loader), create_params: Some(create_params), ..Default::default() })
         };
@@ -324,6 +338,7 @@ impl JsPage {
     }
 
     fn run_module(&mut self, spec: &ModuleSpecifier, code: Option<String>) {
+        let _gl = GlTurn;
         let limit = self.limits.script_timeout;
         let _dog = self.arm(limit);
         let name = spec.to_string();
@@ -354,6 +369,7 @@ impl JsPage {
 
     /// Runs timers, promises and image loads to quiet.
     fn pump(&mut self, what: &str) {
+        let _gl = GlTurn;
         let limit = self.limits.script_timeout;
         let _dog = self.arm(limit);
         if let Err(e) = self.rt.block_on(self.runtime.run_event_loop(PollEventLoopOptions::default())) {
@@ -363,6 +379,7 @@ impl JsPage {
 
     pub fn run_script(&mut self, name: &str, source: &str) -> Result<(), JsError> {
         let name: &'static str = Box::leak(name.to_string().into_boxed_str());
+        let _gl = GlTurn;
         let _entered = self.rt.enter();
         let limit = self.limits.script_timeout;
         let _dog = self.arm(limit);
@@ -371,6 +388,7 @@ impl JsPage {
     }
 
     fn run_async(&mut self, name: &str, code: String, limit: Duration) -> Result<(), JsError> {
+        let _gl = GlTurn;
         let _entered = self.rt.enter();
         let _dog = self.arm(limit);
         let result = self.run_async_inner(code);

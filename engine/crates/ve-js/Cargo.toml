@@ -5,7 +5,8 @@ edition.workspace = true
 publish.workspace = true
 
 [features]
-default = ["webgpu"]
+default = ["webgpu", "webgl"]
+webgl = ["dep:libloading"]
 webgpu = ["dep:deno_webgpu", "dep:deno_webidl", "dep:deno_web", "dep:deno_image"]
 
 [dependencies]
@@ -21,6 +22,7 @@ deno_webgpu = { workspace = true, optional = true }
 deno_webidl = { workspace = true, optional = true }
 deno_web = { workspace = true, optional = true }
 deno_image = { workspace = true, optional = true }
+libloading = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json = "=1.0.157"

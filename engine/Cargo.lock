@@ -3861,6 +3861,7 @@ dependencies = [
  "deno_web",
  "deno_webgpu",
  "deno_webidl",
+ "libloading",
  "serde_json",
  "thiserror",
  "tokio",

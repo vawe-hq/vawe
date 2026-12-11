@@ -38,7 +38,7 @@ Dependency order (an arrow means "depends on"): `ve-cli` -> everything; `ve-layo
 | ve-comp | GPU and CPU compositors, readback, blur | `Compositor::render(&DisplayList) -> Frame`, `Shutter::sample_times`, `accumulate(&[Frame])`, `blur::{gaussian, box_windows}`, `warp::resample`; feature `gpu` (`GpuCompositor`), feature `cpu` (`CpuCompositor`: same display lists, no GPU, byte-identical on every machine) |
 | ve-image | image decode and per-worker cache | `ImageCache::{new, without_files, load, fit, svg_options, decode_blob}`, `Image::{Raster, Svg}`, `RasterImage`, `svg_at_size`; feature `svg-sink`: `sink::append_tree` (raster `<image>` callback and pattern fills over `vello_svg::RenderSink`) |
 | ve-canvas | canvas 2d on tiny-skia: pixels, state, paths, gradients, text outlines, filters | `Canvas::{new, reset, exec (one json command), get_image_data, put_image_data, pixmap, version}`, `Env` (`image`, `TextShaper::shape`), `FontSpec`, `ShapedText`, `parse_font`, `decode_image` |
-| ve-js | deno_core isolate and ops (feature `webgpu` adds `navigator.gpu` and `getContext('webgpu')`, frames in `PageState::canvas_frames`; page import maps) | `JsPage::{new, run_script, seek, with_state}`, `PageHost` (selectors, computed values, keyframes, fonts, boxes; `BasicHost` answers from the typed cascade), `PageState { document, timeline, video_times }`, `video::{probe, VideoInfo}` (ffprobe), `js/bootstrap.js` |
+| ve-js | deno_core isolate and ops (feature `webgpu` adds `navigator.gpu` and `getContext('webgpu')`, feature `webgl` adds `getContext('webgl'\|'webgl2')` over ANGLE; both put frames in `PageState::canvas_frames`; page import maps) | `JsPage::{new, run_script, seek, with_state}`, `PageHost` (selectors, computed values, keyframes, fonts, boxes; `BasicHost` answers from the typed cascade), `PageState { document, timeline, video_times }`, `video::{probe, VideoInfo}` (ffprobe), `js/bootstrap.js` |
 | ve-encode | frames out | `Frame`, `PixelFormat`, `FrameSink` (`write_frame`, `finish`), `FfmpegSink`, `NullSink`, `MemorySink`, `write_png`, `Frame::mean_abs_diff` |
 | ve-cli | binary `vawe-engine` | `render` (`--motion <json>`: `tools::motion::{MotionAnalyzer, MotionSink}` measure the final frames in the ordered sink), `still`, `check`, `conformance`, `bench`; `FrameRenderer::frame_at(t_ms)`; `exit::ExitCode` |
 
@@ -72,7 +72,7 @@ A page lays out at the canvas of its `<meta name="aspect">` (1920x1080 for 16:9,
 
 ## MVP subset
 
-DOM APIs (`ve_dom::api::SUPPORTED_DOM_APIS`): `.animate`, `.style`, `querySelector`, `querySelectorAll`, `document.fonts` and `fonts.ready`, `getBoundingClientRect`, `createElement`, `textContent`, `setAttribute`, `getElementById`, `appendChild`, `getContext('2d')` (real: `js/canvas.js` records the calls, `ve-canvas` draws, `DisplayItem::Image` puts the pixels in the page; webgl and webgpu return null), `innerHTML`, `classList`, `children`, `parentElement`, `documentElement`, `getAnimations`. Companions the list implies: `getAttribute`, `hasAttribute`, `removeAttribute`, `removeChild`, `createTextNode`.
+DOM APIs (`ve_dom::api::SUPPORTED_DOM_APIS`): `.animate`, `.style`, `querySelector`, `querySelectorAll`, `document.fonts` and `fonts.ready`, `getBoundingClientRect`, `createElement`, `textContent`, `setAttribute`, `getElementById`, `appendChild`, `getContext('2d')` (real: `js/canvas.js` records the calls, `ve-canvas` draws, `DisplayItem::Image` puts the pixels in the page; `webgl`, `webgl2` and `webgpu` are real too, see below), `innerHTML`, `classList`, `children`, `parentElement`, `documentElement`, `getAnimations`. Companions the list implies: `getAttribute`, `hasAttribute`, `removeAttribute`, `removeChild`, `createTextNode`.
 
 CSS (`ve_style::Property`): background (colour, linear and radial gradient), position, inset, top, left, right, bottom, width, height, min-height, margin, padding, box-sizing, display (block, flex, grid, inline, none), gap, align-items, justify-*, place-*, flex, font-family, font-size, font-weight, font-style, letter-spacing, line-height, white-space, color, opacity, transform, transform-origin, border, border-radius, overflow, z-index, isolation, clip-path, box-shadow, mix-blend-mode, filter (blur, drop-shadow), stroke, fill, stroke-width, stroke-linecap, stroke-linejoin, custom properties with `var()`.
 
@@ -101,6 +101,7 @@ Checked on crates.io and docs.rs on 2026-12-09. Pins are exact in the root `Carg
 | vello_cpu | 0.5.0 | `CpuCompositor` (feature `cpu`), with its `multithreading` feature so the thread count can be tested |
 | fearless_simd | 1.3.0 | the exact version vello_cpu 0.5.0 uses; feature `force_support_fallback` gives the scalar level that `CpuCompositor` runs at |
 | kurbo, peniko | 0.13.1, 0.6.1 | shared by vello, vello_svg, parley |
+| libloading | 0.8.9 | loads ANGLE at run time (ve-js feature `webgl`); the version wgpu-hal already pulls |
 | clap 4.6.10, regex 1.13.2, png 0.18.1, thiserror 2.0.21 | | tooling |
 
 `cargo check -p ve-comp --features gpu -p ve-layout --features engine` passes with these pins (vello, vello_svg, usvg, wgpu, taffy, parley compile together).
@@ -178,7 +179,18 @@ A render never writes a wrong film and exits 0. A stage that meets input it cann
 - `navigator.gpu` is Deno's WebGPU (`ve-js/src/webgpu.rs`, `js/webgpu.js`; deno_webgpu 0.228.0 pins wgpu-core 29, vello uses wgpu 30, so two copies live in the process and share no textures). `canvas.getContext('webgpu')` renders into an offscreen texture; at the end of each seek the frame is copied to `PageState::canvas_frames` and drawn as `DisplayItem::Image`.
 - Bare imports resolve through the page's `<script type="importmap">` (`examples/three-webgpu`).
 - three.js falls back to WebGL2 when it finds no adapter: check `renderer.backend.isWebGPUBackend` (class names are minified).
-- `getContext('webgl*')` reports a page error and returns null. `check` follows local module imports and fails a page that names WebGL, so vawe renders it with Chrome.
+
+## WebGL pages (shaders, three.js `WebGLRenderer`)
+
+Why ANGLE: `docs/webgl-approach.md`.
+
+- `getContext('webgl'|'experimental-webgl'|'webgl2')` gives each canvas an ANGLE context (OpenGL ES 2 or 3 on Metal) created in WebGL compatibility mode with robust resource init, as Chrome's passthrough decoder does. ANGLE validates and translates the page's GLSL, so shaders compile as in Chrome.
+- ANGLE is `dlopen`ed at the first WebGL context from `VE_ANGLE_DIR`, the binary's folder, then `~/.cache/vawe-engine/angle` (libEGL and libGLESv2 that `scripts/build-angle.sh` builds from the ANGLE revision of the pinned Chrome). With none, `getContext` reports a page error (exit 3).
+- `js/webgl.js` owns the WebGL objects, overloads, `pixelStorei` WebGL state, size checks of client buffers and the extension objects (constants and methods as Chrome 156 lists them). `src/webgl.rs` holds the GL entry points and the drawing buffer.
+- Drawing buffer: an FBO stands for the default framebuffer, as Blink's `DrawingBuffer`: RGBA8 or RGB8 (`alpha: false`), depth and stencil, 4 MSAA samples with `antialias` resolved by a blit. At the end of every seek a canvas drawn since the last one is read back, flipped and premultiplied into `canvas_frames`; without `preserveDrawingBuffer` it is then cleared.
+- Texture sources: a 2d or WebGL canvas, an `<img>`, `ImageData` and `createImageBitmap` of those, with `UNPACK_FLIP_Y_WEBGL` and `UNPACK_PREMULTIPLY_ALPHA_WEBGL`, to `RGBA`, `RGB`, `RED`, `RG`, `ALPHA`, `LUMINANCE` and `LUMINANCE_ALPHA` bytes.
+- Threads: ANGLE's Metal backend draws black when contexts are current on two threads at once. A worker takes a process lock at its first GL call of a JS turn and releases its context at the end of the turn (`GlTurn` in `lib.rs`), so the workers' GL work runs one at a time, like Chrome's one GPU thread.
+- Refused with a page error (exit 3): queries, transform feedback, `getUniform`, `toDataURL` of a WebGL canvas, a `<video>` texture source, a DOM source at another size than its own, `UNPACK_FLIP_Y_WEBGL` or premultiply with an `ArrayBufferView`, and every extension method not listed in `EXT_IMPL`.
 
 ## Exit codes
 

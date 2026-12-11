@@ -209,9 +209,9 @@ fn vawe_fixture_pages_run() {
             Err(e) => report.push((rel, vec![e.to_string()])),
         }
     }
-    // Pages that must fail: a negative fixture, one that needs WebGL (no GPU here), a missing module, a bare `three` import, or
-    // one that measures glyph boxes (BasicHost lays nothing out).
-    let expected_to_fail = ["invariant-script-bad", "invariant-throw-bad", "legacy-three-timeline", "lens-html-changing", "lens.html", "lens-grain", "shader-field", "split-kerning"];
+    // Pages that must fail: a negative fixture, one that renders html into an svg image (the lens), a missing module, a bare
+    // `three` import, or one that measures glyph boxes (BasicHost lays nothing out).
+    let expected_to_fail = ["invariant-script-bad", "invariant-throw-bad", "lens-html-changing", "lens.html", "lens-grain", "split-kerning"];
     let mut unexpected = Vec::new();
     for (f, errors) in &report {
         let allowed = expected_to_fail.iter().any(|n| f.contains(n));

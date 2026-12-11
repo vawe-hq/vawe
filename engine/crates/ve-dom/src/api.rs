@@ -38,7 +38,7 @@ pub const SUPPORTED_DOM_APIS: &[&str] = &[
     "fetch",
 ];
 
-/// APIs the engine answers with null so that the page takes its fallback path (`getContext('2d')` is real now; webgl is in the unsupported list).
+/// APIs the engine answers with null so that the page takes its fallback path (`getContext('2d')` and the WebGL contexts are real).
 pub const NULL_FALLBACK_APIS: &[&str] = &[];
 
 /// (regex, label): APIs found in real pages that the engine does not provide yet.
@@ -48,8 +48,6 @@ pub const UNSUPPORTED_DOM_APIS: &[(&str, &str)] = &[
     (r"\bMutationObserver\b", "MutationObserver"),
     (r"\bcustomElements\b", "customElements"),
     (r"\battachShadow\b", "attachShadow"),
-    (r#"\bgetContext\(\s*['"](?:webgl2?|experimental-webgl)['"]"#, "getContext(webgl)"),
-    (r"\bWebGLRenderer\b", "WebGLRenderer (render with Chrome; three's WebGPURenderer runs in the engine)"),
     (r"\bXMLHttpRequest\b", "XMLHttpRequest"),
     (r"\bnew\s+Worker\b", "Worker"),
     (r"\bWebSocket\b", "WebSocket"),
