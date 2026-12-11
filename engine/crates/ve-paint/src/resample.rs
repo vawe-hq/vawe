@@ -57,9 +57,9 @@ fn pass_horizontal(src: &[u8], sw: usize, sh: usize, dw: usize) -> Vec<u8> {
     let all: Vec<Taps> = (0..dw).map(|i| taps(dw, sw, i)).collect();
     let mut out = vec![0u8; dw * sh * 4];
     for (row, out_row) in src.chunks_exact(sw * 4).zip(out.chunks_exact_mut(dw * 4)) {
-        for (t, o) in all.iter().zip(out_row.chunks_exact_mut(4)) {
+        for (t, o) in all.iter().zip(out_row.as_chunks_mut::<4>().0) {
             let mut acc = [0i32; 4];
-            for (w, p) in t.weights.iter().zip(row[t.first * 4..].chunks_exact(4)) {
+            for (w, p) in t.weights.iter().zip(row[t.first * 4..].as_chunks::<4>().0) {
                 for c in 0..4 {
                     acc[c] += w * p[c] as i32;
                 }
