@@ -97,3 +97,15 @@ fn a_first_frame_at_t_matches_the_frame_at_t_after_earlier_frames() {
     assert!(alone.data == after.data, "a still at 1 s draws the animation at 1 s, not at its start");
     assert_ne!(pixel(&alone.data, 480, 60, 100), [0xff, 0, 0], "the box has moved off its start");
 }
+
+#[test]
+fn offset_left_and_top_are_from_the_offset_parent_padding_edge() {
+    let html = r#"<!DOCTYPE html><html><head><style>body{margin:0;padding-left:8px} #a{position:absolute;left:100px;top:50px;border:5px solid}
+    #b{margin-left:20px} #c{position:relative;margin-left:7px} #d{display:inline-block;width:0;height:0} #hidden{display:none}</style></head>
+    <body><div id="a"><div id="b">x <span id="c">y<i id="d"></i></span></div></div><div id="s">z</div><div id="hidden"><p id="h"></p></div></body></html>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("offsets.html"), (1920, 1080)).unwrap();
+    let got = r
+        .eval_json("(() => { const $ = (id) => document.getElementById(id); return [$('a').offsetLeft, $('a').offsetTop, $('a').offsetParent.tagName, $('b').offsetLeft, $('b').offsetTop, $('b').offsetParent.id, $('c').offsetParent.id, $('d').offsetParent.id, $('d').offsetLeft > 0, $('s').offsetLeft, $('s').offsetParent.tagName, $('h').offsetParent, document.body.offsetParent]; })()")
+        .unwrap();
+    assert_eq!(got, r#"[100,50,"BODY",20,0,"a","a","c",true,8,"BODY",null,null]"#);
+}

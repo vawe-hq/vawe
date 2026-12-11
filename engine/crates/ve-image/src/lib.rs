@@ -2,6 +2,7 @@
 //! and keep the decoded result per worker. Layout reads sizes, paint reads pixels.
 
 mod data_url;
+pub mod mip;
 #[cfg(feature = "svg-sink")]
 pub mod sink;
 
@@ -158,10 +159,11 @@ impl ImageCache {
         blobs.entry(key).or_insert_with(|| (data.clone(), decode_raster(data).map(Arc::new))).1.clone()
     }
 
-    /// The image sized for `w` x `h` device pixels: a big raster is scaled down once so the compositor samples it near 1:1.
-    pub fn fit(&self, image: &Arc<RasterImage>, w: u32, h: u32) -> Arc<RasterImage> {
-        let (w, h) = (w.max(1), h.max(1));
-        if (image.width as u64) < 2 * w as u64 || (image.height as u64) < 2 * h as u64 {
+    /// The image for a draw at `w` x `h` device pixels: the mip level Chrome draws it from, which the compositor then
+    /// samples bilinearly.
+    pub fn mip(&self, image: &Arc<RasterImage>, w: f32, h: f32) -> Arc<RasterImage> {
+        let level = mip::level_for((image.width, image.height), (w, h));
+        if level == 0 {
             return image.clone();
         }
         let Ok(mut scaled) = self.scaled.lock() else { return image.clone() };
@@ -169,11 +171,13 @@ impl ImageCache {
             scaled.clear();
         }
         scaled
-            .entry((image.id, w, h))
+            .entry((image.id, level, 1))
             .or_insert_with(|| {
-                let src = image::RgbaImage::from_raw(image.width, image.height, image.rgba.to_vec()).expect("buffer matches size");
-                let out = image::imageops::resize(&src, w, h, image::imageops::FilterType::CatmullRom);
-                Arc::new(RasterImage { id: next_id(), width: w, height: h, rgba: Arc::new(out.into_raw()) })
+                let mut rgba = image.rgba.to_vec();
+                mip::premultiply(&mut rgba);
+                let (mut out, width, height) = mip::level(&rgba, image.width, image.height, level);
+                mip::unpremultiply(&mut out);
+                Arc::new(RasterImage { id: next_id(), width, height, rgba: Arc::new(out) })
             })
             .clone()
     }

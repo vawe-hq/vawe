@@ -107,7 +107,8 @@ impl TaffyLayout {
             return Err(LayoutError::Failed(b.errors.join("; ")));
         }
         let device_scale = if viewport.scale > 0.0 { viewport.scale } else { 1.0 };
-        let mut walk = Walk { b: &mut b, tree: &mut tree, device_scale };
+        let containing_block = b.built.iter().flat_map(|x| b.taffy.hoisted_children(x.t).unwrap_or(&[]).iter().map(move |&h| (h, x.t))).collect();
+        let mut walk = Walk { b: &mut b, tree: &mut tree, device_scale, containing_block, corners: HashMap::new() };
         walk.built(top, (0.0, 0.0), None, false);
         if !b.errors.is_empty() {
             return Err(LayoutError::Failed(b.errors.join("; ")));
@@ -138,6 +139,9 @@ struct Walk<'w, 'a> {
     tree: &'w mut LayoutTree,
     /// Device pixels per layout pixel.
     device_scale: f32,
+    /// Taffy gives an absolutely positioned box its location from its containing block, not from its parent.
+    containing_block: HashMap<taffy::NodeId, taffy::NodeId>,
+    corners: HashMap<taffy::NodeId, (f32, f32)>,
 }
 
 struct IfcOut {
@@ -165,7 +169,9 @@ impl Walk<'_, '_> {
             (bt.t, bt.dom, bt.kind, bt.ifc)
         };
         let lay = *crate::build::keep(&mut self.b.errors, self.b.taffy.layout(t), "box layout")?;
-        let (x, y) = if abs { origin } else { (origin.0 + lay.location.x, origin.1 + lay.location.y) };
+        let base = self.containing_block.get(&t).and_then(|cb| self.corners.get(cb)).copied().unwrap_or(origin);
+        let (x, y) = if abs { origin } else { (base.0 + lay.location.x, base.1 + lay.location.y) };
+        self.corners.insert(t, (x, y));
         if is_ifc {
             self.ifc(bi, (x, y), lay.size.width, parent);
             return None;

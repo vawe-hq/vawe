@@ -132,8 +132,9 @@ enum Command {
         /// Seconds to render, comma separated; default 0, 25%, 50%, 75% and the last frame
         #[arg(long)]
         at: Option<String>,
-        #[arg(long, default_value = "480x270")]
-        size: String,
+        /// Frame size; default the page's <meta name="verify-size">, else 480x270
+        #[arg(long)]
+        size: Option<String>,
         #[arg(long, default_value_t = 0.98)]
         min_ssim: f64,
         /// Folder for the side-by-side pngs and index.html of failing frames
@@ -198,7 +199,7 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             } else {
                 (tools::verify::discover(&paths)?, None)
             };
-            let opts = tools::verify::VerifyOpts { size: render::parse_size(&size)?, at: at.map(|a| tools::verify::parse_times(&a)).transpose()?, min_ssim, out, chrome: !no_chrome, timings, root: core_root };
+            let opts = tools::verify::VerifyOpts { size: size.as_deref().map(render::parse_size).transpose()?, at: at.map(|a| tools::verify::parse_times(&a)).transpose()?, min_ssim, out, chrome: !no_chrome, timings, root: core_root };
             let refs = tools::refs::ChromeRefs { cache: refs_cache.unwrap_or_else(tools::refs::default_cache), vawe_repo: repo, jobs: chrome_jobs };
             tools::verify::run_verify(&pages, root.as_deref(), &opts, &refs)
         }

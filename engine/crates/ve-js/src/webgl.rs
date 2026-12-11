@@ -432,8 +432,8 @@ fn load_angle() -> Result<Angle, String> {
     let dir = dirs.iter().find(|d| d.join(lib_name("GLESv2")).is_file() && d.join(lib_name("EGL")).is_file()).ok_or_else(|| {
         format!("no ANGLE build (libEGL and libGLESv2) in {}", dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", "))
     })?;
-    let revision = std::fs::read_to_string(dir.join("REVISION")).unwrap_or_default();
-    if !revision.split_whitespace().any(|w| w == ANGLE_REVISION) {
+    let revision = std::fs::read_to_string(dir.join("REVISION"));
+    if !revision.is_ok_and(|r| r.split_whitespace().any(|w| w == ANGLE_REVISION)) {
         return Err(format!("the ANGLE in {} is not revision {ANGLE_REVISION} (its REVISION file is missing or names another)", dir.display()));
     }
     // SAFETY: loading ANGLE runs only its static initialisers.

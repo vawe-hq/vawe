@@ -32,11 +32,14 @@ pub fn build_display_list_with_images(doc: &Document, layout: &LayoutTree, style
     b.run()
 }
 
-/// As `build_display_list_with_images`, and the files of the page too (`<img>`, `background-image: url()`, svg `<image>`).
-pub fn build_display_list_with_files(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, canvases: &HashMap<NodeId, Arc<RasterImage>>, files: Arc<ImageCache>) -> DisplayList {
+/// As `build_display_list_with_images`, and the files of the page too (`<img>`, `background-image: url()`, svg `<image>`),
+/// for an output of `device_scale` device pixels per page pixel.
+#[allow(clippy::too_many_arguments)]
+pub fn build_display_list_with_files(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, canvases: &HashMap<NodeId, Arc<RasterImage>>, files: Arc<ImageCache>, device_scale: f32) -> DisplayList {
     let mut b = Builder::new(Some(doc), layout, styles, width, height);
     b.images = Some(canvases);
     b.files = files;
+    b.device_scale = device_scale;
     b.run()
 }
 
@@ -49,6 +52,7 @@ struct Builder<'a> {
     items: Vec<DisplayItem>,
     canvas_source: Option<BoxId>,
     files: Arc<ImageCache>,
+    device_scale: f32,
     layers: RefCell<HashMap<BoxId, Option<LayerParams>>>,
     blends: RefCell<HashMap<BoxId, bool>>,
     images: Option<&'a HashMap<NodeId, Arc<RasterImage>>>,
@@ -73,7 +77,7 @@ struct Gathered {
 
 impl<'a> Builder<'a> {
     fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32) -> Self {
-        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files(), layers: Default::default(), blends: Default::default(), overrides: Default::default(), members: HashSet::new(), emitting: None }
+        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files(), device_scale: 1.0, layers: Default::default(), blends: Default::default(), overrides: Default::default(), members: HashSet::new(), emitting: None }
     }
 
     /// The style of an element box. A text box has none: its element owns the style.
@@ -646,7 +650,7 @@ impl<'a> Builder<'a> {
         let (ox, oy) = geo::tile_origin(area, tile, pos);
         match &img {
             Image::Raster(r) => {
-                let image = self.files.fit(r, (tile.0 * 1.5).ceil() as u32, (tile.1 * 1.5).ceil() as u32);
+                let image = self.files.mip(r, tile.0 * self.device_scale, tile.1 * self.device_scale);
                 self.items.push(DisplayItem::Picture { clip: rect, radii, image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: repeats_on(repeat.x), repeat_y: repeats_on(repeat.y) });
             }
             Image::Svg(svg) => {
@@ -715,7 +719,7 @@ impl<'a> Builder<'a> {
         };
         match &img {
             Image::Raster(r) => {
-                let image = self.files.fit(r, (dest.w * 1.5).ceil() as u32, (dest.h * 1.5).ceil() as u32);
+                let image = self.files.mip(r, dest.w * self.device_scale, dest.h * self.device_scale);
                 self.items.push(DisplayItem::Picture { clip: content, radii: clip_radii, image, dest, repeat_x: false, repeat_y: false });
             }
             Image::Svg(svg) => {

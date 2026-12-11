@@ -126,28 +126,28 @@ pub(crate) fn decode_sfnt(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
     }
 }
 
-fn read_source(url: &str, base_dir: &Path) -> Result<Vec<u8>, String> {
+fn read_source(url: &str, base_dir: &Path, root: &Path) -> Result<Vec<u8>, String> {
     if url.starts_with("data:") {
         return Err("data: urls are not read".into());
     }
     if url.contains("://") {
         return Err("remote urls are not fetched".into());
     }
-    let path = ve_dom::contain::resolve_contained(base_dir, base_dir, url).map_err(|e| e.to_string())?;
+    let path = ve_dom::contain::resolve_contained(root, base_dir, url).or_else(|_| ve_dom::contain::resolve_contained(base_dir, base_dir, url)).map_err(|e| e.to_string())?;
     let bytes = std::fs::read(&path).map_err(|_| "cannot read the file".to_string())?;
     decode_sfnt(bytes)
 }
 
-/// Reads every `@font-face` source that exists on disk (relative to `base_dir`, first usable source wins).
-/// A face with no usable source is skipped; the returned list holds its family and the reason each source was skipped.
-pub fn load_font_registry(faces: &[FontFaceRule], base_dir: &Path) -> (FontRegistry, Vec<String>) {
+/// Reads every `@font-face` source that exists on disk (relative to `base_dir`, inside `root` or the page folder, first
+/// usable source wins). A face with no usable source is skipped; the returned list holds its family and the reason each source was skipped.
+pub fn load_font_registry(faces: &[FontFaceRule], base_dir: &Path, root: &Path) -> (FontRegistry, Vec<String>) {
     let mut reg = FontRegistry::default();
     let mut missing = Vec::new();
     for face in faces {
         let mut reasons = Vec::new();
         let mut loaded = None;
         for src in &face.sources {
-            match read_source(&src.url, base_dir) {
+            match read_source(&src.url, base_dir, root) {
                 Ok(data) => {
                     loaded = Some(data);
                     break;

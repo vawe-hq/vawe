@@ -336,9 +336,27 @@
     get clientHeight() { return Math.round(this.getBoundingClientRect().height); }
     get offsetWidth() { return this.clientWidth; }
     get offsetHeight() { return this.clientHeight; }
-    get offsetLeft() { return Math.round(this.getBoundingClientRect().x); }
-    get offsetTop() { return Math.round(this.getBoundingClientRect().y); }
-    get offsetParent() { return this.parentElement; }
+    get offsetLeft() { return this._offsetFrom(0); }
+    get offsetTop() { return this._offsetFrom(1); }
+    // CSSOM View: the border edge from the offsetParent's padding edge, or from the page when the parent is null or body.
+    _offsetFrom(axis) {
+      const own = this.getBoundingClientRect()[axis ? 'y' : 'x'];
+      const p = this.offsetParent;
+      if (!p || p.tagName === 'BODY') return Math.round(own);
+      const edge = p.getBoundingClientRect()[axis ? 'y' : 'x'] + (parseFloat(computedStyle(p._id)[axis ? 'borderTopWidth' : 'borderLeftWidth']) || 0);
+      return Math.round(own - edge);
+    }
+    get offsetParent() {
+      if (!this.isConnected || /^(HTML|BODY)$/.test(this.tagName)) return null;
+      for (let e = this; e; e = e.parentElement) if (computedStyle(e._id).display === 'none') return null;
+      const position = computedStyle(this._id).position;
+      if (position === 'fixed') return null;
+      for (let p = this.parentElement; p; p = p.parentElement) {
+        if (p.tagName === 'BODY' || computedStyle(p._id).position !== 'static') return p;
+        if (position === 'static' && /^(TD|TH|TABLE)$/.test(p.tagName)) return p;
+      }
+      return null;
+    }
     get scrollWidth() { return this.clientWidth; }
     get scrollHeight() { return this.clientHeight; }
     get clientLeft() { return 0; }

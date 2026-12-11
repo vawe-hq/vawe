@@ -9,7 +9,7 @@ use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::typed::{self as css, ComputedStyle, StyleMap};
 
-use crate::map::{Basis, Inner, display_of, taffy_style, taffy_style_in, uses_pct_calc};
+use crate::map::{Basis, Inner, display_of, intrinsic_widths, taffy_style, taffy_style_in, uses_pct_calc};
 use crate::{BoxKind, FontRegistry};
 
 pub(crate) type TNode = taffy::NodeId;
@@ -413,6 +413,7 @@ impl<'a> Builder<'a> {
         let style = taffy_style(cs, inner, None);
         let tids: Vec<TNode> = children.iter().map(|&c| self.built[c].t).collect();
         let t = keep(&mut self.errors, self.taffy.new_with_children(style, &tids), "element box")?;
+        self.fit_intrinsic_width(t, cs);
         let kind = match inner {
             Inner::Block => BoxKind::Block,
             Inner::Flex => BoxKind::Flex,
@@ -607,6 +608,38 @@ impl<'a> Builder<'a> {
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false }))
     }
 
+    /// Taffy has no `min-content` or `max-content` width, so the box is laid out alone under that available space and the
+    /// keyword becomes the measured length, in the box's own `box-sizing`.
+    fn fit_intrinsic_width(&mut self, t: TNode, cs: &ComputedStyle) {
+        let wanted = intrinsic_widths(cs);
+        if wanted.iter().all(Option::is_none) {
+            return;
+        }
+        let Ok(style) = self.taffy.style(t).cloned() else { return };
+        let mut fitted = style.clone();
+        let content_box = style.box_sizing == taffy::BoxSizing::ContentBox;
+        for (i, space) in wanted.into_iter().enumerate() {
+            let Some(space) = space else { continue };
+            let mut alone = style.clone();
+            alone.size.width = TaffyAuto::AUTO;
+            alone.min_size.width = TaffyAuto::AUTO;
+            alone.max_size.width = TaffyAuto::AUTO;
+            keep(&mut self.errors, self.taffy.set_style(t, alone), "intrinsic width");
+            let env = &mut *self.env;
+            let r = self.taffy.compute_layout_with_measure(t, Size { width: space, height: AvailableSpace::MaxContent }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
+            keep(&mut self.errors, r, "intrinsic width");
+            let Some(lay) = keep(&mut self.errors, self.taffy.layout(t), "intrinsic width").copied() else { return };
+            let edges = if content_box { lay.padding.left + lay.padding.right + lay.border.left + lay.border.right } else { 0.0 };
+            let w = lay.size.width - edges;
+            match i {
+                0 => fitted.size.width = length(w),
+                1 => fitted.min_size.width = length(w),
+                _ => fitted.max_size.width = length(w),
+            }
+        }
+        keep(&mut self.errors, self.taffy.set_style(t, fitted), "intrinsic width");
+    }
+
     /// Lays out the whole tree at the viewport size.
     pub fn compute_root(&mut self, t: TNode, width: f32, height: f32) {
         let env = &mut *self.env;
@@ -650,6 +683,7 @@ impl<'a> Builder<'a> {
                 if self.taffy.style(tn).is_ok_and(|old| *old != style) {
                     let r = self.taffy.set_style(tn, style);
                     keep(&mut self.errors, r, "calc() restyle");
+                    self.fit_intrinsic_width(tn, cs);
                     changed = true;
                 }
             }
@@ -686,7 +720,7 @@ impl<'a> Builder<'a> {
                 _ => return false,
             };
             let Some(cs) = styles.get(*n) else { return false };
-            if in_atomic || uses_pct_calc(cs) {
+            if in_atomic || uses_pct_calc(cs) || intrinsic_widths(cs).iter().any(Option::is_some) {
                 return false;
             }
             let style = taffy_style(cs, inner, None);

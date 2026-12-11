@@ -14,12 +14,12 @@ fn list(html: &str) -> DisplayList {
     let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     engine.set_viewport(400.0, 300.0);
     let styles = engine.resolve(&doc);
-    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."), Path::new("."));
     let images = ImageCache::without_files();
     let mut layout = TaffyLayout::new();
     layout.set_images(images.clone());
     let tree = layout.layout(&doc, &styles, &fonts, Viewport { width: 400.0, height: 300.0, scale: 1.0 }).unwrap();
-    build_display_list_with_files(&doc, &tree, &styles, 400, 300, &Default::default(), images)
+    build_display_list_with_files(&doc, &tree, &styles, 400, 300, &Default::default(), images, 1.0)
 }
 
 #[test]
@@ -80,4 +80,17 @@ fn gradient_over_url_keeps_both_layers() {
     let image_at = l.items.iter().position(|i| matches!(i, DisplayItem::Picture { .. })).expect("image");
     let grad_at = l.items.iter().position(|i| matches!(i, DisplayItem::FillRect { brush: Brush::Linear { .. }, .. })).expect("gradient");
     assert!(image_at < grad_at, "the first layer paints last");
+}
+
+#[test]
+fn a_minified_background_image_is_drawn_from_its_mip_level() {
+    const PNG_4X4: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGP4z8DwHxkzkC4AADxAH+HggXe0AAAAAElFTkSuQmCC";
+    let size = |css: &str| {
+        let l = list(&format!("<style>body{{margin:0}}div{{width:40px;height:40px;background:url({PNG_4X4});{css}}}</style><div></div>"));
+        l.items.iter().find_map(|i| match i { DisplayItem::Picture { image, .. } => Some((image.width, image.height)), _ => None }).unwrap()
+    };
+    assert_eq!(size("background-size:1px 1px"), (1, 1));
+    assert_eq!(size("background-size:2px 2px"), (2, 2));
+    assert_eq!(size("background-size:2px 3px"), (4, 4), "the level must stay at least the target in both axes");
+    assert_eq!(size("background-size:4px 4px"), (4, 4));
 }

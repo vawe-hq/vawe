@@ -20,8 +20,11 @@ const LAST_FRAME_S: f64 = 1.0 / 60.0;
 /// The fps `bin/vawe frame` assumes for a page with no `<meta name="fps">` (vawe `harness/media/still.mjs`).
 const CHROME_STILL_FPS: f64 = 30.0;
 
+pub const DEFAULT_SIZE: (u32, u32) = (480, 270);
+
 pub struct VerifyOpts {
-    pub size: (u32, u32),
+    /// `--size`; when `None`, the page's `<meta name="verify-size">`, else `DEFAULT_SIZE`.
+    pub size: Option<(u32, u32)>,
     pub at: Option<Vec<f64>>,
     pub min_ssim: f64,
     pub out: PathBuf,
@@ -160,10 +163,20 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
             }
         },
     };
+    let size = match opts.size {
+        Some(s) => s,
+        None => match source.doc.meta_content("verify-size").map(|s| crate::render::parse_size(s.trim())).transpose() {
+            Ok(s) => s.unwrap_or(DEFAULT_SIZE),
+            Err(e) => {
+                r.problems.push(format!("<meta name=\"verify-size\">: {}", e.error));
+                return r;
+            }
+        },
+    };
     r.frames = times.len();
     let duration = source.meta_duration().ok();
     let seeks: Vec<f64> = times.iter().map(|t| chrome_seek(*t, duration, page_fps(&source))).collect();
-    let renders = match render_all(path, opts.root.as_deref(), opts.size, &seeks) {
+    let renders = match render_all(path, opts.root.as_deref(), size, &seeks) {
         Ok(x) => x,
         Err(e) => {
             r.problems.push(format!("render failed: {}", e.error));
@@ -185,13 +198,14 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
         r.problems.push(format!("determinism: frames differ at {}", unstable.join(", ")));
     }
     if opts.chrome {
-        compare_with_chrome(path, label, opts, refs, &times, &renders.first.frames, &mut r);
+        compare_with_chrome(path, label, size, opts, refs, &times, &renders.first.frames, &mut r);
     }
     r
 }
 
-fn compare_with_chrome(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRefs, times: &[f64], ours: &[Frame], r: &mut PageResult) {
-    let made = refs.ensure(path, opts.size, times);
+#[allow(clippy::too_many_arguments)]
+fn compare_with_chrome(path: &Path, label: &str, size: (u32, u32), opts: &VerifyOpts, refs: &ChromeRefs, times: &[f64], ours: &[Frame], r: &mut PageResult) {
+    let made = refs.ensure(path, size, times);
     let mut below: Vec<String> = Vec::new();
     let mut blank: Vec<String> = Vec::new();
     let stem: String = label.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
@@ -367,7 +381,7 @@ mod tests {
     }
 
     fn opts(dir: &Path, chrome: bool) -> VerifyOpts {
-        VerifyOpts { size: (16, 16), at: None, min_ssim: 0.98, out: dir.join("out"), chrome, timings: true, root: None }
+        VerifyOpts { size: Some((16, 16)), at: None, min_ssim: 0.98, out: dir.join("out"), chrome, timings: true, root: None }
     }
 
     fn refs(dir: &Path) -> ChromeRefs {
@@ -408,6 +422,20 @@ mod tests {
         seed(&r, &page, &default_times(0.5), [0x33, 0x66, 0x99, 255]);
         let res = verify_page(&page, "p", &o, &r);
         assert!(res.passed(), "{:?}", res.problems);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_page_without_size_flag_renders_at_its_verify_size_meta() {
+        let (dir, page) = setup("meta-size");
+        std::fs::write(&page, format!("<meta name=verify-size content=16x16>{PAGE}")).unwrap();
+        let r = refs(&dir);
+        seed(&r, &page, &default_times(0.5), [0x33, 0x66, 0x99, 255]);
+        let res = verify_page(&page, "p", &VerifyOpts { size: None, ..opts(&dir, true) }, &r);
+        assert!(res.passed(), "{:?}", res.problems);
+        std::fs::write(&page, format!("<meta name=verify-size content=big>{PAGE}")).unwrap();
+        let res = verify_page(&page, "p", &VerifyOpts { size: None, ..opts(&dir, false) }, &r);
+        assert!(res.problems.iter().any(|p| p.contains("verify-size")), "{:?}", res.problems);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -17,7 +17,7 @@ fn lay_with(html: &str, base: &Path, vp: Viewport) -> (Document, LayoutTree) {
         inline::set_property(&mut doc, root, "--vh", &format!("{}px", vp.height));
     }
     let styles = engine.resolve(&doc);
-    let (fonts, _missing) = load_font_registry(engine.font_faces(), base);
+    let (fonts, _missing) = load_font_registry(engine.font_faces(), base, base);
     let tree = TaffyLayout::new().layout(&doc, &styles, &fonts, vp).unwrap();
     (doc, tree)
 }
@@ -190,7 +190,7 @@ fn fixture_pages_lay_out_without_error() {
 
 #[test]
 fn empty_registry_and_missing_fonts_are_fine() {
-    let (reg, missing) = load_font_registry(&[], Path::new("."));
+    let (reg, missing) = load_font_registry(&[], Path::new("."), Path::new("."));
     assert!(reg.faces().is_empty() && missing.is_empty());
     let _ = FontRegistry::default();
 }
@@ -204,7 +204,7 @@ fn img_size_comes_from_the_file_then_attributes_and_css() {
     let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     engine.set_viewport(1000.0, 600.0);
     let styles = engine.resolve(&doc);
-    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."), Path::new("."));
     let mut layout = TaffyLayout::new();
     layout.set_images(ve_image::ImageCache::without_files());
     let tree = layout.layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
@@ -227,7 +227,7 @@ fn skipped_font_sources_are_reported_with_the_reason() {
     let src = |url: &str| ve_style::FontSource { url: url.into(), format: None };
     let face = |family: &str, urls: &[&str]| ve_style::FontFaceRule { family: family.into(), sources: urls.iter().map(|u| src(u)).collect(), weight_min: 400, weight_max: 400, italic: false, stretch: None };
     let faces = [face("A", &["data:font/woff2;base64,AAAA", "https://x.test/a.woff2", "gone.ttf"]), face("B", &["bad.woff2"]), face("C", &[])];
-    let (reg, missing) = load_font_registry(&faces, &dir);
+    let (reg, missing) = load_font_registry(&faces, &dir, &dir);
     assert!(reg.faces().is_empty());
     assert_eq!(missing.len(), 3);
     assert!(missing[0].starts_with("A: ") && missing[0].contains("data: urls") && missing[0].contains("remote urls") && missing[0].contains("gone.ttf"), "{}", missing[0]);
@@ -453,11 +453,11 @@ fn grid_lines_and_spans_place_items() {
 }
 
 #[test]
-fn intrinsic_size_keywords_are_recorded_as_unsupported() {
+fn intrinsic_size_keywords_taffy_cannot_measure_are_recorded_as_unsupported() {
     let _ = ve_dom::diag::take();
-    let _ = lay("<style>#a{width:min-content}</style><body><div id=a>x</div>");
-    let found = ve_dom::diag::take();
-    assert!(found.iter().any(|u| u.property == "width"), "{found:?}");
+    let _ = lay("<style>#a{width:fit-content;min-height:max-content} #b{width:min-content;height:max-content}</style><body><div id=a>x</div><div id=b>x</div>");
+    let found: Vec<_> = ve_dom::diag::take().into_iter().map(|u| u.property).collect();
+    assert_eq!(found, ["width", "min-height"]);
 }
 
 fn lay_video(html: &str) -> (Document, LayoutTree) {
@@ -469,7 +469,7 @@ fn lay_video(html: &str) -> (Document, LayoutTree) {
     }
     let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     let styles = engine.resolve(&doc);
-    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."));
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."), Path::new("."));
     let tree = TaffyLayout::new().layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
     (doc, tree)
 }
@@ -642,3 +642,58 @@ fn restyled_layout_equals_a_fresh_one() {
     let _ = w;
 }
 
+
+#[test]
+fn min_and_max_content_widths_are_the_shrink_to_fit_widths() {
+    let (doc, tree) = lay(
+        "<style>body{margin:0;font:20px sans-serif} .w{width:100px} #max{width:max-content;padding:0 7px} #min{width:min-content;border:3px solid;box-sizing:border-box} \
+         #floor{min-width:max-content;width:10px} #cap{max-width:min-content} span{display:inline-block}</style><body>\
+         <div class=w><div id=max>aa bbb cccc</div><div id=min>aa bbb cccc</div><div id=floor>aa bbb</div><div id=cap>aa bbb</div></div>\
+         <span id=line>aa bbb cccc</span><br><span id=word>cccc</span><br><span id=two>aa bbb</span><br><span id=bbb>bbb</span>",
+    );
+    let (line, word) = (rect(&doc, &tree, "line").w, rect(&doc, &tree, "word").w);
+    assert!(line > 100.0, "the line is wider than its 100px parent: {line}");
+    assert!(close(rect(&doc, &tree, "max").w, line + 14.0), "max-content plus padding");
+    assert!(close(rect(&doc, &tree, "min").w, word + 6.0), "min-content: the longest word plus the border");
+    assert!(close(rect(&doc, &tree, "floor").w, rect(&doc, &tree, "two").w), "min-width: max-content wins over width");
+    assert!(close(rect(&doc, &tree, "cap").w, rect(&doc, &tree, "bbb").w), "max-width: min-content caps the block");
+}
+
+#[test]
+fn a_font_file_loads_from_inside_the_root_and_not_from_outside() {
+    let top = std::env::temp_dir().join(format!("ve-font-root-{}", std::process::id()));
+    let (root, page) = (top.join("repo"), top.join("repo/films/a"));
+    std::fs::create_dir_all(&page).unwrap();
+    std::fs::create_dir_all(root.join("assets")).unwrap();
+    std::fs::write(root.join("assets/f.ttf"), crate::fonts::BUNDLED[0].data).unwrap();
+    std::fs::write(top.join("outside.ttf"), crate::fonts::BUNDLED[0].data).unwrap();
+    let face = |url: &str| ve_style::FontFaceRule { family: "F".into(), sources: vec![ve_style::FontSource { url: url.into(), format: None }], weight_min: 400, weight_max: 400, italic: false, stretch: None };
+    let (reg, missing) = load_font_registry(&[face("../../assets/f.ttf")], &page, &root);
+    assert_eq!((reg.faces().len(), missing.len()), (1, 0), "{missing:?}");
+    let (reg, missing) = load_font_registry(&[face("../../../outside.ttf")], &page, &root);
+    assert!(reg.faces().is_empty() && missing[0].contains("outside"), "{missing:?}");
+    let (reg, _) = load_font_registry(&[face("../../assets/f.ttf")], &page, &page);
+    assert!(reg.faces().is_empty(), "with the page folder as root, the repo font is outside");
+    std::fs::copy(root.join("assets/f.ttf"), page.join("f.ttf")).unwrap();
+    let (reg, _) = load_font_registry(&[face("f.ttf")], &page, &top.join("elsewhere"));
+    assert_eq!(reg.faces().len(), 1, "a font in the page folder loads whatever the root");
+    std::fs::remove_dir_all(&top).unwrap();
+}
+
+#[test]
+fn an_absolute_box_is_placed_against_its_css_containing_block() {
+    let (doc, tree) = lay(
+        "<style>body{margin:8px} #wrap{margin:30px;padding:5px} #a{position:absolute;left:100px;top:50px;width:10px;height:10px} \
+         #b{position:absolute;right:0;bottom:0;width:10px;height:10px} #rel{position:relative;margin:40px;border:3px solid} #c{position:absolute;left:10px;top:10px;width:5px;height:5px} \
+         #inner{margin:20px} #d{position:absolute;left:1px;top:2px;width:5px;height:5px} #s{position:absolute;width:5px;height:5px}</style>\
+         <body><div id=wrap><div id=a></div><div id=b></div><span id=s></span></div><div id=rel><div id=c></div><div id=inner><div id=d></div></div></div>",
+    );
+    let r = |id| rect(&doc, &tree, id);
+    assert_eq!((r("a").x, r("a").y), (100.0, 50.0), "no positioned ancestor: the viewport");
+    assert_eq!((r("b").x, r("b").y), (990.0, 590.0), "right and bottom against the viewport");
+    let rel = r("rel");
+    assert_eq!((r("c").x, r("c").y), (rel.x + 3.0 + 10.0, rel.y + 3.0 + 10.0), "the positioned parent's padding box");
+    assert_eq!((r("d").x, r("d").y), (rel.x + 3.0 + 1.0, rel.y + 3.0 + 2.0), "the positioned grandparent, not the static parent");
+    let wrap = r("wrap");
+    assert_eq!((r("s").x, r("s").y), (wrap.x + 5.0, wrap.y + 5.0), "auto insets keep the static position");
+}

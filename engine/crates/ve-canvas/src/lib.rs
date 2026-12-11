@@ -71,6 +71,8 @@ pub(crate) struct State {
     pub baseline: Baseline,
     pub smoothing: bool,
     pub quality: FilterQuality,
+    /// `imageSmoothingQuality` medium or high: Chrome draws a minified image from a mip level, bilinearly.
+    pub mipmaps: bool,
     pub filter: Vec<filter::Filter>,
     pub clip: Option<Arc<Mask>>,
 }
@@ -98,6 +100,7 @@ impl Default for State {
             baseline: Baseline::Alphabetic,
             smoothing: true,
             quality: FilterQuality::Bilinear,
+            mipmaps: false,
             filter: Vec::new(),
             clip: None,
         }
@@ -380,10 +383,28 @@ impl Canvas {
         let Some(p) = Self::rect_path(d[0], d[1], d[2], d[3]) else { return };
         let (dx, dw) = if d[2] < 0.0 { (d[0] + d[2], -d[2]) } else { (d[0], d[2]) };
         let (dy, dh) = if d[3] < 0.0 { (d[1] + d[3], -d[3]) } else { (d[1], d[3]) };
+        let (mut img, mut s) = (img.clone(), s);
+        let saved = self.state.quality;
+        let c = self.state.ctm.as_coeffs();
+        let to_device = (c[0].hypot(c[1]) as f32 * dw / s[2].abs(), c[2].hypot(c[3]) as f32 * dh / s[3].abs());
+        if self.state.mipmaps && to_device.0.max(to_device.1) < 1.0 {
+            self.state.quality = FilterQuality::Bilinear;
+            let (w, h) = (img.width(), img.height());
+            let level = ve_image::mip::level_for((w, h), (w as f32 * to_device.0, h as f32 * to_device.1));
+            if level > 0 {
+                let (rgba, lw, lh) = ve_image::mip::level(img.data(), w, h, level);
+                if let Some(p) = tiny_skia::IntSize::from_wh(lw, lh).and_then(|size| Pixmap::from_vec(rgba, size)) {
+                    let (kx, ky) = (lw as f32 / w as f32, lh as f32 / h as f32);
+                    s = [s[0] * kx, s[1] * ky, s[2] * kx, s[3] * ky];
+                    img = Arc::new(p);
+                }
+            }
+        }
         let m = Transform::from_translate(dx, dy).pre_scale(dw / s[2].abs(), dh / s[3].abs()).pre_translate(-s[0], -s[1]);
-        let src = Source::Pattern { image: img.clone(), repeat_x: false, repeat_y: false };
+        let src = Source::Pattern { image: img, repeat_x: false, repeat_y: false };
         let view = ImageView { src, map: m };
         self.draw_view(&p, view);
+        self.state.quality = saved;
     }
 
     pub fn put_image_data(&mut self, data: &[u8], w: u32, h: u32, dx: i32, dy: i32) {
