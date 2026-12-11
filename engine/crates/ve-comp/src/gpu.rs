@@ -207,7 +207,7 @@ fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u
         }
         buffer.unmap();
     }
-    crate::fx::apply(&op.filter.filter, op.to_texture, &mut px, wz, hz).map_err(CompError::Render)?;
+    crate::fx::apply(&op.filter, op.to_texture, &mut px, wz, hz).map_err(CompError::Render)?;
     queue.write_texture(
         wgpu::TexelCopyTextureInfo { texture: &pt.tex[dst as usize], mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
         &px,

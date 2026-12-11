@@ -47,24 +47,36 @@ pub fn kernel(sigma: f32) -> Vec<f32> {
 
 /// Blurs `buf` (`w * h * 4` floats) in place. `scratch` is resized as needed.
 pub fn gaussian(buf: &mut Vec<f32>, scratch: &mut Vec<f32>, w: usize, h: usize, sigma: f32) {
-    if w == 0 || h == 0 || sigma <= 0.0 {
+    gaussian_xy(buf, scratch, w, h, sigma, sigma);
+}
+
+/// Blurs `buf` in place with deviation `sx` along x and `sy` along y; an axis whose deviation is zero keeps its pixels.
+pub fn gaussian_xy(buf: &mut Vec<f32>, scratch: &mut Vec<f32>, w: usize, h: usize, sx: f32, sy: f32) {
+    if w == 0 || h == 0 {
         return;
     }
     scratch.resize(buf.len(), 0.0);
-    if sigma < BOX_MIN_SIGMA {
-        let k = kernel(sigma);
-        conv_h(buf, scratch, w, h, &k);
-        conv_v(scratch, buf, w, h, &k);
-        return;
+    if sx > 0.0 {
+        if sx < BOX_MIN_SIGMA {
+            conv_h(buf, scratch, w, h, &kernel(sx));
+            std::mem::swap(buf, scratch);
+        } else {
+            for b in box_windows(sx) {
+                box_h(buf, scratch, w, h, b);
+                std::mem::swap(buf, scratch);
+            }
+        }
     }
-    let boxes = box_windows(sigma);
-    for b in boxes {
-        box_h(buf, scratch, w, h, b);
-        std::mem::swap(buf, scratch);
-    }
-    for b in boxes {
-        box_v(buf, scratch, w, h, b);
-        std::mem::swap(buf, scratch);
+    if sy > 0.0 {
+        if sy < BOX_MIN_SIGMA {
+            conv_v(buf, scratch, w, h, &kernel(sy));
+            std::mem::swap(buf, scratch);
+        } else {
+            for b in box_windows(sy) {
+                box_v(buf, scratch, w, h, b);
+                std::mem::swap(buf, scratch);
+            }
+        }
     }
 }
 

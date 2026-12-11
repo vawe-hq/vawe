@@ -6,11 +6,23 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use usvg::filter::Kind;
+use usvg::filter::{Input, Kind};
+
+/// What Blink reads from the markup of one primitive where usvg resolves it another way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Facts {
+    /// The subregion as Blink sets it: a missing `x`, `y`, `width` or `height` comes from the union of the inputs' subregions
+    /// (the filter region for feTile and for a primitive with no input), where usvg takes the filter region.
+    pub subregion: usvg::NonZeroRect,
+    /// feMorphology axes whose radius is zero or missing: Blink leaves that axis as it is, usvg makes the radius 1.
+    pub flat: (bool, bool),
+}
 
 #[derive(Clone)]
 pub struct SvgFilter {
     pub filter: Arc<usvg::filter::Filter>,
+    /// One per primitive of `filter`.
+    pub facts: Arc<[Facts]>,
     /// Filter user space to the layer's coordinates (page pixels), row-major `[a b c d e f]` as `Affine`.
     pub to_layer: [f64; 6],
     /// Names the markup and the map: two filters with one key are the same filter.
@@ -32,27 +44,31 @@ impl std::fmt::Debug for SvgFilter {
 /// The primitives the compositors run. Anything else is refused when the display list is built.
 pub fn check(filter: &usvg::filter::Filter) -> Result<(), String> {
     for p in filter.primitives() {
-        match p.kind() {
-            Kind::GaussianBlur(b) if b.std_dev_x().get() != b.std_dev_y().get() => return Err("feGaussianBlur with different x and y deviations is not supported".into()),
-            Kind::Blend(b) if matches!(b.mode(), usvg::BlendMode::Hue | usvg::BlendMode::Saturation | usvg::BlendMode::Color | usvg::BlendMode::Luminosity) => return Err("feBlend with a non-separable mode is not supported".into()),
-            _ => {}
-        }
         let name = match p.kind() {
-            Kind::Blend(_) | Kind::ColorMatrix(_) | Kind::ComponentTransfer(_) | Kind::Composite(_) | Kind::DisplacementMap(_) | Kind::Flood(_) | Kind::GaussianBlur(_) | Kind::Merge(_) | Kind::Offset(_) | Kind::Turbulence(_) => continue,
-            Kind::ConvolveMatrix(_) => "feConvolveMatrix",
-            Kind::DiffuseLighting(_) => "feDiffuseLighting",
-            Kind::DropShadow(_) => "feDropShadow",
+            Kind::Blend(_)
+            | Kind::ColorMatrix(_)
+            | Kind::ComponentTransfer(_)
+            | Kind::Composite(_)
+            | Kind::ConvolveMatrix(_)
+            | Kind::DisplacementMap(_)
+            | Kind::DropShadow(_)
+            | Kind::Flood(_)
+            | Kind::GaussianBlur(_)
+            | Kind::Merge(_)
+            | Kind::Morphology(_)
+            | Kind::Offset(_)
+            | Kind::Tile(_)
+            | Kind::Turbulence(_)
+            | Kind::DiffuseLighting(_)
+            | Kind::SpecularLighting(_) => continue,
             Kind::Image(_) => "feImage",
-            Kind::Morphology(_) => "feMorphology",
-            Kind::SpecularLighting(_) => "feSpecularLighting",
-            Kind::Tile(_) => "feTile",
         };
         return Err(format!("{name} is not supported"));
     }
     Ok(())
 }
 
-type Parsed = Result<(Arc<usvg::filter::Filter>, [f64; 6], f32), String>;
+type Parsed = Result<(Arc<usvg::filter::Filter>, Arc<[Facts]>, [f64; 6], f32), String>;
 
 thread_local! {
     static PARSED: RefCell<HashMap<u64, Parsed>> = RefCell::new(HashMap::new());
@@ -195,16 +211,91 @@ fn parse_uncached(markup: &str) -> Parsed {
     let g = find(tree.root()).ok_or_else(|| "the filter reference matches no filter element".to_string())?;
     let f = g.filters().first().ok_or_else(|| "no filter".to_string())?.clone();
     check(&f)?;
+    let facts = facts(&markup, &f)?;
     let t = g.abs_transform();
-    Ok((f, [t.sx as f64, t.ky as f64, t.kx as f64, t.sy as f64, t.tx as f64, t.ty as f64], g.opacity().get()))
+    Ok((f, facts.into(), [t.sx as f64, t.ky as f64, t.kx as f64, t.sy as f64, t.tx as f64, t.ty as f64], g.opacity().get()))
+}
+
+/// The inputs a primitive reads.
+pub fn inputs(k: &Kind) -> Vec<&Input> {
+    match k {
+        Kind::Blend(b) => vec![b.input1(), b.input2()],
+        Kind::ColorMatrix(m) => vec![m.input()],
+        Kind::ComponentTransfer(t) => vec![t.input()],
+        Kind::Composite(c) => vec![c.input1(), c.input2()],
+        Kind::ConvolveMatrix(m) => vec![m.input()],
+        Kind::DiffuseLighting(l) => vec![l.input()],
+        Kind::DisplacementMap(d) => vec![d.input1(), d.input2()],
+        Kind::DropShadow(d) => vec![d.input()],
+        Kind::GaussianBlur(b) => vec![b.input()],
+        Kind::Merge(m) => m.inputs().iter().collect(),
+        Kind::Morphology(m) => vec![m.input()],
+        Kind::Offset(o) => vec![o.input()],
+        Kind::SpecularLighting(l) => vec![l.input()],
+        Kind::Tile(t) => vec![t.input()],
+        Kind::Flood(_) | Kind::Image(_) | Kind::Turbulence(_) => vec![],
+    }
+}
+
+fn union(a: usvg::NonZeroRect, b: usvg::NonZeroRect) -> usvg::NonZeroRect {
+    usvg::NonZeroRect::from_ltrb(a.left().min(b.left()), a.top().min(b.top()), a.right().max(b.right()), a.bottom().max(b.bottom())).unwrap_or(a)
+}
+
+const PRIMITIVES: [&str; 17] = [
+    "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDropShadow", "feFlood",
+    "feGaussianBlur", "feImage", "feMerge", "feMorphology", "feOffset", "feSpecularLighting", "feTile", "feTurbulence",
+];
+
+/// The facts of each primitive of `f`, read from the `<filter>` element of `markup` that usvg made it from.
+fn facts(markup: &str, f: &usvg::filter::Filter) -> Result<Vec<Facts>, String> {
+    let doc = usvg::roxmltree::Document::parse(markup).map_err(|e| format!("the filter markup does not parse: {e}"))?;
+    let el = doc.descendants().find(|n| n.has_tag_name("filter") && n.attribute("id") == Some(f.id())).ok_or("the filter element is not in the markup")?;
+    let raw: Vec<_> = el.children().filter(|n| n.is_element() && PRIMITIVES.contains(&n.tag_name().name())).collect();
+    if raw.len() != f.primitives().len() {
+        return Err("the primitives of this filter cannot be matched to its markup (a filter that inherits primitives by href is not supported)".into());
+    }
+    let region = f.rect();
+    let mut out: Vec<Facts> = Vec::with_capacity(raw.len());
+    for (i, (p, n)) in f.primitives().iter().zip(&raw).enumerate() {
+        let subregion_of = |input: &Input| match input {
+            Input::SourceGraphic | Input::SourceAlpha => region,
+            Input::Reference(name) => f.primitives()[..i].iter().rposition(|q| q.result() == name).map_or(region, |j| out[j].subregion),
+        };
+        let ins = inputs(p.kind());
+        let default = if ins.is_empty() || matches!(p.kind(), Kind::Tile(_)) {
+            region
+        } else {
+            ins.iter().map(|i| subregion_of(i)).reduce(union).unwrap_or(region)
+        };
+        let r = p.rect();
+        let pick = |name: &str, given: f32, fallback: f32| if n.has_attribute(name) { given } else { fallback };
+        let (x, y) = (pick("x", r.x(), default.x()), pick("y", r.y(), default.y()));
+        let (w, h) = (pick("width", r.width(), default.width()), pick("height", r.height(), default.height()));
+        let subregion = usvg::NonZeroRect::from_xywh(x, y, w, h).ok_or("a filter primitive has an empty subregion")?;
+        let mut flat = (false, false);
+        if matches!(p.kind(), Kind::Morphology(_)) {
+            let radii: Vec<f32> = n.attribute("radius").unwrap_or("0").split(|c: char| c.is_whitespace() || c == ',').filter(|t| !t.is_empty()).filter_map(|t| t.parse().ok()).collect();
+            let (rx, ry) = match radii[..] {
+                [r] => (r, r),
+                [rx, ry] => (rx, ry),
+                _ => (0.0, 0.0),
+            };
+            if rx < 0.0 || ry < 0.0 {
+                return Err("feMorphology with a negative radius is not supported".into());
+            }
+            flat = (rx == 0.0, ry == 0.0);
+        }
+        out.push(Facts { subregion, flat });
+    }
+    Ok(out)
 }
 
 /// A filter built from `markup` whose map to the layer is `origin` (page pixels) after the svg's own map.
 pub fn resolve(markup: &str, origin: (f32, f32)) -> Result<(SvgFilter, f32), String> {
     let (key, parsed) = parse(markup);
-    let (filter, m, opacity) = parsed?;
+    let (filter, facts, m, opacity) = parsed?;
     let to_layer = [m[0], m[1], m[2], m[3], m[4] + origin.0 as f64, m[5] + origin.1 as f64];
-    Ok((SvgFilter { filter, to_layer, key }, opacity))
+    Ok((SvgFilter { filter, facts, to_layer, key }, opacity))
 }
 
 /// An svg picture (`<img>` or a background) whose markup filters one element, as vello_svg draws no filters: the markup with the

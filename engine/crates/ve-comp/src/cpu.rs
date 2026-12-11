@@ -41,7 +41,7 @@ struct State {
 enum Op {
     Blur { sigma: f32 },
     DropShadow { dx: i32, dy: i32, sigma: f32, color: [f32; 4] },
-    Svg { filter: Arc<usvg::filter::Filter>, to_canvas: [f64; 6] },
+    Svg { filter: ve_paint::svgfilter::SvgFilter, to_canvas: [f64; 6] },
 }
 
 pub struct CpuCompositor {
@@ -641,7 +641,7 @@ impl CpuCompositor {
                     let (x0, y0) = (clampf((r.x() as f64 * ta + te).floor(), cw), clampf((r.y() as f64 * td + tf_).floor(), ch));
                     let (x1, y1) = (clampf(((r.x() + r.width()) as f64 * ta + te).ceil(), cw), clampf(((r.y() + r.height()) as f64 * td + tf_).ceil(), ch));
                     svg_region = Some(svg_region.map_or((x0, y0, x1, y1), |a| (a.0.min(x0), a.1.min(y0), a.2.max(x1), a.3.max(y1))));
-                    ops.push(Op::Svg { filter: svg.filter.clone(), to_canvas });
+                    ops.push(Op::Svg { filter: svg.clone(), to_canvas });
                 }
                 Filter::Blur(r) => {
                     let sigma = (*r as f64 * scale) as f32;
