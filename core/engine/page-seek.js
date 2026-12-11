@@ -38,7 +38,13 @@ export async function seekTo(t, win = window, layout = false) {
     if (win.__pageFonts) await win.__pageFonts();
     if (win.__pageClock) win.__pageClock.set(t);
     await seekVideos();
-    if (typeof win.seek === 'function') await settle(win.seek(t));
+    // Chrome requests a face only when text first uses it, so a call that did that measured the fallback: run it again once the face is in.
+    const startsFonts = async (run) => {
+      const unloaded = [...(win.document.fonts || [])].filter((f) => f.status === 'unloaded');
+      await run();
+      if (unloaded.some((f) => f.status !== 'unloaded') && win.__pageFonts) { await win.__pageFonts(); await run(); }
+    };
+    await startsFonts(async () => { if (typeof win.seek === 'function') await settle(win.seek(t)); });
     if (win.__pageFonts) await win.__pageFonts();
     const seen = win.__seekAnimations || (win.__seekAnimations = new Set());
     // getAnimations() drops a finished fill:none animation, so a later seek back would miss it.
@@ -50,7 +56,7 @@ export async function seekTo(t, win = window, layout = false) {
     win.document.querySelectorAll('svg').forEach((svg) => {
       if (typeof svg.pauseAnimations === 'function') { try { svg.pauseAnimations(); svg.setCurrentTime(t); } catch { /* best-effort */ } }
     });
-    for (const fn of win.__vaweFrameHooks || []) await settle(fn(t));
+    await startsFonts(async () => { for (const fn of win.__vaweFrameHooks || []) await settle(fn(t)); });
   } finally { win.__layoutSeek = false; }
 }
 

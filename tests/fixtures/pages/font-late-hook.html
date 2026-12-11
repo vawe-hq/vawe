@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+@font-face { font-family: "Anybody"; src: url("../../../assets/fonts/Anybody.woff2") format("woff2"); font-weight: 100 900; }
+html,body{margin:0;background:#000;color:#fff;overflow:hidden}
+#word{position:absolute;left:100px;top:100px;font:800 120px Anybody, monospace;white-space:pre}
+</style></head><body><div id="word"></div>
+<script type="module">
+await document.fonts.ready;
+const word = document.getElementById('word');
+window.vawe.onFrame((t) => {
+  word.innerHTML = `<span>t=${t.toFixed(1)}</span>`;
+  word.dataset.width = String(word.firstChild.offsetWidth);
+});
+</script></body></html>
