@@ -204,7 +204,7 @@ export async function gotoLoaded(page, url, pagePath = url) {
 
 export async function openPage(pagePath, frame, { warm = false, final = true, lane = null, measure = false } = {}) {
   const layerKey = frame.layer ? `#${createHash('sha1').update(frame.layer.css).digest('hex').slice(0, 8)}` : '';
-  const opened = lane ? await openLanePage(lane, pagePath, frame) : await openPreview(pagePath, { width: frame.width, height: frame.height, scale: frame.scale, final, warm, frameKey: `${frame.aspect}@${frame.width}x${frame.height}${layerKey}` });
+  const opened = lane ? await openLanePage(lane, pagePath, frame) : await openPreview(pagePath, { width: frame.width, height: frame.height, scale: frame.scale, final: final && !usesWebGpu(pagePath), warm, frameKey: `${frame.aspect}@${frame.width}x${frame.height}${layerKey}` });
   if (opened.reused) return opened;
   // The tab that holds browser focus rasterizes edges differently from the others (sub-pixel text and
   // shape edges, SSIM 0.9994), so which slice was frontmost changed the pixels with --workers.
@@ -247,6 +247,9 @@ export function pageSourceMatches(pagePath, pattern, seen = new Set()) {
 }
 
 export const usesSvgFilter = (pagePath) => pageSourceMatches(pagePath, SVG_FILTER);
+
+// Software compositing presents no WebGPU canvas, so a page that draws with WebGPU captures blank without GPU compositing.
+export const usesWebGpu = (pagePath) => pageSourceMatches(pagePath, /\bnavigator\.gpu\b/);
 
 async function openLanePage(lane, pagePath, frame) {
   const page = await lane.browser.newPage();
@@ -435,7 +438,7 @@ class StallError extends Error {}
 
 async function runShards(pagePath, frame, frames, workers, work, run) {
   const { stallMs = STALL_MS, resume = null, fault = null, final, sliceFrames } = run;
-  const software = final || usesSvgFilter(pagePath);
+  const software = (final || usesSvgFilter(pagePath)) && !usesWebGpu(pagePath);
   const slices = [];
   for (let lo = 0; lo < frames; lo += sliceFrames) slices.push([lo, Math.min(frames, lo + sliceFrames)]);
   const restarted = [];

@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="1">
+<style>html,body{margin:0;background:#000;overflow:hidden} canvas{display:block;width:100vw;height:100vh}</style>
+</head><body><canvas id="c" width="320" height="180"></canvas>
+<script type="module">
+const adapter = await navigator.gpu?.requestAdapter();
+const device = await adapter?.requestDevice();
+if (device) {
+  const ctx = document.getElementById('c').getContext('webgpu');
+  ctx.configure({ device, format: navigator.gpu.getPreferredCanvasFormat(), alphaMode: 'opaque' });
+  window.vawe.onFrame(() => {
+    const enc = device.createCommandEncoder();
+    enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0.8, b: 0, a: 1 } }] }).end();
+    device.queue.submit([enc.finish()]);
+    return device.queue.onSubmittedWorkDone();
+  });
+}
+window.hasWebGpu = Boolean(device);
+</script></body></html>
