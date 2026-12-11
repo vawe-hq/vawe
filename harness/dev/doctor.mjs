@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { engineStatus } from '../cli/engine.mjs';
 import { CHROME_FIX } from '../lib/doctor-hint.mjs';
 import { drawtextFont } from '../lib/scratch.mjs';
 import { missingHooks, hookAdvice, pluginInstalled, PLUGIN_INSTALL } from '../lib/hook-check.mjs';
@@ -72,6 +73,7 @@ const TOOLS = [
   { id: 'ffprobe', name: 'ffprobe', required: true, probe: () => probeBinary('ffprobe'), pkg: { brew: 'ffmpeg', apt: 'ffmpeg', dnf: 'ffmpeg', pacman: 'ffmpeg', apk: 'ffmpeg', zypper: 'ffmpeg', winget: 'Gyan.FFmpeg', choco: 'ffmpeg' } },
   { id: 'tesseract', name: 'tesseract (optional, OCR for see --spec and check coverage --text)', required: false, probe: () => probeBinary('tesseract', '--version'), pkg: { brew: 'tesseract', apt: 'tesseract-ocr', dnf: 'tesseract', pacman: 'tesseract tesseract-data-eng', apk: 'tesseract-ocr', zypper: 'tesseract-ocr', winget: 'UB-Mannheim.TesseractOCR (then add C:\\Program Files\\Tesseract-OCR to PATH)', choco: 'tesseract' } },
   { id: 'chrome', name: 'puppeteer Chrome', required: true, probe: probeChrome, fix: CHROME_FIX },
+  { id: 'engine', name: 'vawe-engine (optional, native renderer)', required: false, probe: probeEngine, fix: 'clone vawe-hq/vawe-engine next to this folder and follow its SETUP.md (access by invite)' },
   { id: 'fonts', name: 'assets/fonts', required: true, probe: probeFile('assets/fonts', true), fix: 'git checkout -- assets/fonts, or node generators/media/fonts.mjs' },
 ];
 
@@ -104,6 +106,11 @@ function installLine(tool, os) {
   return `${MANAGERS[os.manager].cmd} ${tool.pkg[os.manager]}`;
 }
 
+function probeEngine() {
+  const e = engineStatus();
+  return e.found ? found(`${e.version} (${e.source}: ${e.bin}), WebGL ${e.webgl ? 'ready' : 'not ready: scripts/build-angle.sh in vawe-engine'}`) : lacks('vawe-engine not found (private beta; optional, only for --engine native)');
+}
+
 const os = detectOs();
 const results = [];
 for (const tool of TOOLS) results.push({ tool, ...(await tool.probe()) });
@@ -122,6 +129,8 @@ else {
     console.log(`${tool.required ? 'MISSING ' : 'optional'} ${tool.name}: ${why}`);
     console.log(`         fix: ${installLine(tool, os)}`);
   }
+  const engine = results.find((r) => r.tool.id === 'engine');
+  if (!quiet && engine.ok) console.log(`engine: ${engine.version}`);
   if (!quiet && !blocked.length) console.log(`ok, ${results.length} checks (${os.label})`);
   if (!quiet) {
     const pluginActive = pluginInstalled({ root: ROOT });

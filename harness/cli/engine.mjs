@@ -65,6 +65,21 @@ export function engineAvailable(env = process.env) {
   return { available, bin, source: available ? source : source === 'path' ? 'none' : source };
 }
 
+/** The folder that holds ANGLE for WebGL: VE_ANGLE_DIR alone when set, else the binary's folder, else the cache. Null when none has both libraries. */
+export function angleDir(bin, env = process.env, exists = fs.existsSync) {
+  const has = (d) => exists(path.join(d, 'libEGL.dylib')) && exists(path.join(d, 'libGLESv2.dylib'));
+  const candidates = env.VE_ANGLE_DIR ? [env.VE_ANGLE_DIR] : [path.dirname(bin), path.join(os.homedir(), '.cache', 'vawe-engine', 'angle')];
+  return candidates.find(has) ?? null;
+}
+
+/** What `vawe-dev doctor` reports about the native engine: { found, bin, source, version, webgl }. `run(bin, args)` returns stdout or null. */
+export function engineStatus(env = process.env, run = (bin, args) => { const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 3000 }); return r.error || r.status !== 0 ? null : r.stdout; }, exists = fs.existsSync) {
+  const { bin, source } = locateEngine(env);
+  const out = run(bin, ['--version']);
+  if (out === null) return { found: false, bin, source: 'none', version: null, webgl: false };
+  return { found: true, bin, source, version: out.trim(), webgl: angleDir(bin, env, exists) !== null };
+}
+
 export const pageHasMedia = (page) => /<(audio|video)[\s>]/i.test(fs.readFileSync(page, 'utf8'));
 
 /** The unsupported features `vawe-engine check` printed, as "css translate" and "dom ResizeObserver". Pure. */

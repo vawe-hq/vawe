@@ -249,3 +249,15 @@ test('renderNative writes .live.json telemetry on success and error', () => {
   assert.match(errLive.reason, /exited 4/);
   fs.rmSync(work, { recursive: true, force: true });
 });
+
+test('engineStatus reports the binary, its version and whether ANGLE is present', async () => {
+  const { engineStatus, angleDir } = await import('../../harness/cli/engine.mjs');
+  const run = (bin, args) => (bin === '/e/vawe-engine' && args[0] === '--version' ? 'vawe-engine 0.0.1\n' : null);
+  const env = { VAWE_ENGINE_BIN: '/e/vawe-engine' };
+  const both = (d) => new Set([`${d}/libEGL.dylib`, `${d}/libGLESv2.dylib`]);
+  const withAngle = engineStatus({ ...env, VE_ANGLE_DIR: '/a' }, run, (p) => both('/a').has(p));
+  assert.deepEqual(withAngle, { found: true, bin: '/e/vawe-engine', source: 'env', version: 'vawe-engine 0.0.1', webgl: true });
+  assert.equal(engineStatus({ ...env, VE_ANGLE_DIR: '/a' }, run, () => false).webgl, false);
+  assert.equal(angleDir('/e/vawe-engine', {}, (p) => both('/e').has(p)), '/e');
+  assert.equal(engineStatus({ VAWE_ENGINE_BIN: '/none' }, run).found, false);
+});
