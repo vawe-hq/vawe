@@ -679,3 +679,21 @@ fn a_font_file_loads_from_inside_the_root_and_not_from_outside() {
     assert_eq!(reg.faces().len(), 1, "a font in the page folder loads whatever the root");
     std::fs::remove_dir_all(&top).unwrap();
 }
+
+#[test]
+fn an_absolute_box_is_placed_against_its_css_containing_block() {
+    let (doc, tree) = lay(
+        "<style>body{margin:8px} #wrap{margin:30px;padding:5px} #a{position:absolute;left:100px;top:50px;width:10px;height:10px} \
+         #b{position:absolute;right:0;bottom:0;width:10px;height:10px} #rel{position:relative;margin:40px;border:3px solid} #c{position:absolute;left:10px;top:10px;width:5px;height:5px} \
+         #inner{margin:20px} #d{position:absolute;left:1px;top:2px;width:5px;height:5px} #s{position:absolute;width:5px;height:5px}</style>\
+         <body><div id=wrap><div id=a></div><div id=b></div><span id=s></span></div><div id=rel><div id=c></div><div id=inner><div id=d></div></div></div>",
+    );
+    let r = |id| rect(&doc, &tree, id);
+    assert_eq!((r("a").x, r("a").y), (100.0, 50.0), "no positioned ancestor: the viewport");
+    assert_eq!((r("b").x, r("b").y), (990.0, 590.0), "right and bottom against the viewport");
+    let rel = r("rel");
+    assert_eq!((r("c").x, r("c").y), (rel.x + 3.0 + 10.0, rel.y + 3.0 + 10.0), "the positioned parent's padding box");
+    assert_eq!((r("d").x, r("d").y), (rel.x + 3.0 + 1.0, rel.y + 3.0 + 2.0), "the positioned grandparent, not the static parent");
+    let wrap = r("wrap");
+    assert_eq!((r("s").x, r("s").y), (wrap.x + 5.0, wrap.y + 5.0), "auto insets keep the static position");
+}
