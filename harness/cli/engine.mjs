@@ -2,29 +2,15 @@
 // chrome is the default pipeline. native runs the vawe-engine binary with the same arguments and outputs where the engine CLI can.
 // auto asks `vawe-engine check <page>` and adapts: native when it passes, chrome (with one line saying why) when it does not.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
 import { UsageError } from './parse.mjs';
 import { ASPECTS } from '../../core/layout/aspects.js';
 import { DataError, dataValue, paramsFilm } from '../lib/page-params.mjs';
 import { motionPath } from '../lib/pixel-motion.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const siblingBins = () => {
-  const dirs = [];
-  let cur = ROOT;
-  for (let i = 0; i < 4; i++) {
-    const parent = path.dirname(cur);
-    if (parent === cur) break;
-    dirs.push(path.join(parent, 'vawe-engine', 'target', 'release', 'vawe-engine'));
-    cur = parent;
-  }
-  return dirs;
-};
-const localBin = () => path.join(os.homedir(), '.local', 'bin', 'vawe-engine');
+import { enginePackage, locateEngine, engineBin, angleDir, engineStatus } from '../lib/engine-locate.mjs';
+export { enginePackage, engineBin, angleDir, engineStatus };
 
 export const ENGINES = ['chrome', 'native', 'auto'];
 export const engineFlag = (fallback) => ({
@@ -39,45 +25,12 @@ export function parseEngine(raw, fallback = 'chrome') {
   return raw;
 }
 
-export const enginePackage = (platform = process.platform, arch = process.arch) => `@vawe/engine-${platform}-${arch}`;
-
-function locateEngine(env = process.env, resolve = (id) => createRequire(import.meta.url).resolve(id), exists = fs.existsSync) {
-  if (env.VAWE_ENGINE_BIN) return { bin: env.VAWE_ENGINE_BIN, source: 'env' };
-  try { return { bin: resolve(`${enginePackage()}/bin/vawe-engine`), source: 'package' }; } catch { /* not installed */ }
-  for (const candidate of siblingBins()) {
-    if (exists(candidate)) return { bin: candidate, source: 'sibling' };
-  }
-  const local = localBin();
-  if (exists(local)) return { bin: local, source: 'local' };
-  return { bin: 'vawe-engine', source: 'path' };
-}
-
-// The binary: VAWE_ENGINE_BIN, then the platform package, then a sibling Rust build or ~/.local/bin, then vawe-engine on PATH.
-export function engineBin(env = process.env, resolve = (id) => createRequire(import.meta.url).resolve(id), exists = fs.existsSync) {
-  return locateEngine(env, resolve, exists).bin;
-}
-
 /** Checks whether the vawe-engine binary resolves to an executable binary. */
 export function engineAvailable(env = process.env) {
   const { bin, source } = locateEngine(env);
   const probe = spawnSync(bin, ['--help'], { encoding: 'utf8', stdio: 'ignore', timeout: 3000 });
   const available = !probe.error;
   return { available, bin, source: available ? source : source === 'path' ? 'none' : source };
-}
-
-/** The folder that holds ANGLE for WebGL: VE_ANGLE_DIR alone when set, else the binary's folder, else the cache. Null when none has both libraries. */
-export function angleDir(bin, env = process.env, exists = fs.existsSync) {
-  const has = (d) => exists(path.join(d, 'libEGL.dylib')) && exists(path.join(d, 'libGLESv2.dylib'));
-  const candidates = env.VE_ANGLE_DIR ? [env.VE_ANGLE_DIR] : [path.dirname(bin), path.join(os.homedir(), '.cache', 'vawe-engine', 'angle')];
-  return candidates.find(has) ?? null;
-}
-
-/** What `vawe-dev doctor` reports about the native engine: { found, bin, source, version, webgl }. `run(bin, args)` returns stdout or null. */
-export function engineStatus(env = process.env, run = (bin, args) => { const r = spawnSync(bin, args, { encoding: 'utf8', timeout: 3000 }); return r.error || r.status !== 0 ? null : r.stdout; }, exists = fs.existsSync) {
-  const { bin, source } = locateEngine(env);
-  const out = run(bin, ['--version']);
-  if (out === null) return { found: false, bin, source: 'none', version: null, webgl: false };
-  return { found: true, bin, source, version: out.trim(), webgl: angleDir(bin, env, exists) !== null };
 }
 
 export const pageHasMedia = (page) => /<(audio|video)[\s>]/i.test(fs.readFileSync(page, 'utf8'));

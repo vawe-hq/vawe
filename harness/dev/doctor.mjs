@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { engineStatus } from '../cli/engine.mjs';
+import { engineStatus } from '../lib/engine-locate.mjs';
 import { CHROME_FIX } from '../lib/doctor-hint.mjs';
 import { drawtextFont } from '../lib/scratch.mjs';
 import { missingHooks, hookAdvice, pluginInstalled, PLUGIN_INSTALL } from '../lib/hook-check.mjs';
