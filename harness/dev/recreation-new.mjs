@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { specToFiles } from '../media/spec-to-page.mjs';
 import { isMain } from '../lib/is-main.mjs';
 import { mediaDuration } from '../lib/ffprobe.mjs';
+import { buildReferenceStudy } from '../media/ref-study.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const die = (msg) => { console.error(`✗ ${msg}`); process.exit(2); };
@@ -79,10 +80,14 @@ async function main() {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'harness/media/see.mjs'), refAbs, path.join(outDir, 'see')], { stdio: 'inherit', cwd: ROOT });
   if (r.status) die(`see.mjs failed on ${ref}`);
 
+  const study = buildReferenceStudy(refAbs, { outDir: path.join(outDir, 'study') });
+  console.log(`✓ study pack (${study.overviewSheets.length} overview @ ${study.rates.overviewFps} fps, ${study.seams.length} seams @ ${study.rates.seamFps} fps) -> ${path.relative(ROOT, study.manifest)}`);
+
   const pagePath = path.join(outDir, 'page.html');
   if (env.SCORE && !env.NO_ROUND_TRIP) await roundTrip(pagePath, refAbs, outDir);
   const relPage = path.relative(ROOT, pagePath);
-  console.log(`\nGUIDE: ${path.relative(ROOT, path.join(outDir, 'GUIDE.md'))}; SPEC: ${path.relative(ROOT, path.join(outDir, 'SPEC.md'))} (edit its KEEP/CHANGE block)`);
+  console.log(`\nSTUDY: ${path.relative(ROOT, study.manifest)} (fill every Transition Ledger row before vawe dev)`);
+  console.log(`GUIDE: ${path.relative(ROOT, path.join(outDir, 'GUIDE.md'))}; SPEC: ${path.relative(ROOT, path.join(outDir, 'SPEC.md'))} (edit its KEEP/CHANGE block)`);
   console.log(`${env.SCORE ? '' : 'score the starter: '}vawe critique ${relPage} --ref ${ref}`);
   return 0;
 }

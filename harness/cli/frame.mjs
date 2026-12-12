@@ -30,6 +30,26 @@ function versus(v, input) {
   return [{ script: 'harness/media/compare-frames.mjs', args: [...(page ? ['--page', input] : [input]), '--ref', v.vs, '--at', at, ...opt('--from', v.from), ...opt('--out', v.out)] }];
 }
 
+const SEAM_SPAN = 0.8;
+const SEAM_FRAMES = 5;
+
+/** Five evenly spaced non-negative timestamps across a cut seam at `at` over `span` seconds, as a comma string. Pure. */
+export function seamTimes(at, span = SEAM_SPAN) {
+  const t = Number(at);
+  const w = Number(span);
+  if (!Number.isFinite(t) || t < 0) throw new UsageError(`--seam needs a non-negative second, got "${at}"`);
+  if (!Number.isFinite(w) || w <= 0) throw new UsageError(`--span needs positive seconds, got "${span}"`);
+  const half = w / 2;
+  const step = w / (SEAM_FRAMES - 1);
+  const seen = new Set();
+  const pts = [];
+  for (let i = 0; i < SEAM_FRAMES; i++) {
+    const s = Math.max(0, Number((t - half + i * step).toFixed(3)));
+    if (!seen.has(s)) { seen.add(s); pts.push(String(s)); }
+  }
+  return pts.join(',');
+}
+
 export const STEPS = {
   still(v, input) {
     const problem = stillProblem({ source: input, at: v.at, size: v.size });
@@ -41,6 +61,10 @@ export const STEPS = {
     needsPage(v, input, 'frame');
     if (v.vs) return versus(v, input);
     return [{ script: 'harness/media/sheet.mjs', args: [input, ...opt('--at', v.at), ...opt('--from', v.from), ...(v.labels ? ['--labels'] : []), ...opt('--cols', v.cols), ...opt('--out', v.out)] }];
+  },
+  seam(v, input) {
+    const at = seamTimes(v.seam, v.span ?? SEAM_SPAN);
+    return STEPS.sheet({ ...v, at, labels: true, cols: v.cols ?? SEAM_FRAMES }, input);
   },
   world(v, page) {
     return [{ script: 'harness/media/frames.mjs', args: [page, ...(v.full ? ['--full'] : []), ...(v.zoom ? ['--zoom'] : []), ...(v.world ?? []).flatMap((w) => ['--world', w])] }];
@@ -82,28 +106,32 @@ export const STEPS = {
     if (!input.endsWith('.html')) throw new UsageError('--directions reads a page: usage: vawe frame <page> --directions [--out file.html]');
     return [{ script: 'harness/media/directions-board.mjs', args: [input, ...opt('--out', v.out)] }];
   },
+  study(v, input) {
+    if (input.endsWith('.html')) throw new UsageError('--study reads a video mp4 (not an HTML page): usage: vawe frame <ref.mp4> --study [--fps 5] [--out dir]');
+    return [{ script: 'harness/media/ref-study.mjs', args: [input, ...opt('--fps', v.fps), ...opt('--out', v.out)] }];
+  },
 };
 
-const MODES = ['world', 'cuts', 'moment', 'looks', 'board', 'directions', 'crop'];
-const MODE_FLAGS = '--world, --cuts, --moment, --looks, --board, --directions, --box';
-const NAME = { still: '--at <one second>', sheet: '--at s,s,s', world: '--world', cuts: '--cuts', moment: '--moment', looks: '--looks', board: '--board', directions: '--directions', crop: '--box or --auto' };
+const MODES = ['world', 'cuts', 'moment', 'seam', 'study', 'looks', 'board', 'directions', 'crop'];
+const MODE_FLAGS = '--world, --cuts, --moment, --seam, --study, --looks, --board, --directions, --box';
+const NAME = { still: '--at <one second>', sheet: '--at s,s,s', world: '--world', cuts: '--cuts', moment: '--moment', seam: '--seam', study: '--study', looks: '--looks', board: '--board', directions: '--directions', crop: '--box or --auto' };
 const ONLY = {
-  labels: ['sheet'], cols: ['sheet'], from: ['sheet'], sheet: ['sheet'],
+  labels: ['sheet', 'seam'], cols: ['sheet', 'seam'], from: ['sheet'], sheet: ['sheet'],
   size: ['still'],
-  aspect: ['still', 'sheet'], param: ['still', 'sheet'], data: ['still', 'sheet'],
-  span: ['moment', 'cuts'], fps: ['moment', 'cuts'], limit: ['cuts'],
+  aspect: ['still', 'sheet', 'seam'], param: ['still', 'sheet', 'seam'], data: ['still', 'sheet'],
+  span: ['moment', 'cuts', 'seam'], fps: ['moment', 'cuts', 'study'], limit: ['cuts'],
   onion: ['moment'], velocity: ['moment'],
   full: ['world'], sharp: ['world'],
   scale: ['crop'], only: ['looks'], page: ['board'], all: ['board'],
   vs: ['sheet', 'crop'], 'at-b': ['crop'],
   at: ['still', 'sheet', 'crop', 'looks'],
-  out: ['still', 'sheet', 'cuts', 'moment', 'crop', 'looks', 'board', 'directions'],
+  out: ['still', 'sheet', 'seam', 'study', 'cuts', 'moment', 'crop', 'looks', 'board', 'directions'],
 };
 const oneSecond = (at) => /^\s*\d+(\.\d+)?\s*$/.test(String(at));
 
-/** The mode a call asks for: world, cuts, moment, looks, board, directions, crop (box or auto), still (one frame) or sheet. Pure; throws a UsageError for two modes. */
+/** The mode a call asks for: world, cuts, moment, seam, study, looks, board, directions, crop (box or auto), still (one frame) or sheet. Pure; throws a UsageError for two modes. */
 export function modeOf(v) {
-  const given = [['world', v.world?.length > 0], ['cuts', v.cuts], ['moment', v.moment !== undefined], ['looks', v.looks], ['board', v.board], ['directions', v.directions], ['crop', v.box !== undefined || v.auto]]
+  const given = [['world', v.world?.length > 0], ['cuts', v.cuts], ['moment', v.moment !== undefined], ['seam', v.seam !== undefined], ['study', v.study], ['looks', v.looks], ['board', v.board], ['directions', v.directions], ['crop', v.box !== undefined || v.auto]]
     .filter(([, on]) => on).map(([mode]) => mode);
   if (given.length > 1) throw new UsageError(`give one of ${MODE_FLAGS}, not ${given.map((m) => NAME[m]).join(' and ')}`);
   if (given.length) return given[0];
@@ -132,6 +160,7 @@ function modifierProblem(v) {
   if ((v.sel !== undefined || v.ids !== undefined) && !v.velocity) return '--sel and --ids need --velocity';
   if (v['at-b'] !== undefined && !v.vs) return '--at-b needs --vs';
   if (v.moment !== undefined && v.at !== undefined) return '--moment takes its own second: drop --at';
+  if (v.seam !== undefined && v.at !== undefined) return '--seam takes its own second: drop --at';
   return null;
 }
 
@@ -149,7 +178,7 @@ function requireFiles(v0, [input]) {
 function stepsOf(v0, [input]) {
   const v = withVs(v0);
   const mode = modeOf(v);
-  const problem = modifierProblem(v) ?? outsideMode(v, mode) ?? (['board', 'directions'].includes(mode) ? null : outProblem(v.out));
+  const problem = modifierProblem(v) ?? outsideMode(v, mode) ?? (['board', 'directions', 'study'].includes(mode) ? null : outProblem(v.out));
   if (problem) throw new UsageError(problem);
   if (mode === 'moment') return STEPS.strip({ ...v, at: v.moment }, input);
   if (mode === 'cuts') return STEPS.strip(v, input);
@@ -161,6 +190,8 @@ function stepsOf(v0, [input]) {
 const FRAME_NEXT = {
   still: say`Read the PNG at full size; ${bare('frame', '<page|mp4>', '--at', '<s>', '--box', 'x,y,w,h')} enlarges one region`,
   sheet: say`Read the PNG at full size; ${bare('frame', '<page>', '--moment', '<s>')} shows the frames through one moment`,
+  seam: 'Read the 5-frame seam strip at full size: check that incoming and outgoing motion connect cleanly without a dead stop or opacity pop',
+  study: 'Open study.md: read every adaptive overview sheet and seam strip, fill every Transition Ledger row (required before vawe dev), then verify with vawe frame <page> --vs <ref.mp4>',
   looks: 'Read each grid at full size, pick a look by sight, then put `look: \'<name>\'` in the lens options of the page (prompts/moves/lens.md lists the numbers); the page options still win over the look',
   crop: say`Read the PNG at full size: left is a, right is b; name the pixel pattern you see (colour fringes, a stripe mask, halo width) and then ${bare('see', '<film>')} for the numbers`,
 };
@@ -193,7 +224,9 @@ one frame or a sheet (no mode flag):
   --vs ref.mp4 --at 2.5,3   the reference left, yours right, same seconds
 key states and cuts:
   --world all | s3,s5       a still of each world's key state. --full full size, --sharp
-  --cuts                    one grid per cut, then pops (one-frame jumps; blind to canvas, clip-path and mask; waive pops@a-b). --limit n keeps n cuts spread over the film
+  --cuts                    one grid per cut, then pops (waive pops@a-b). --limit n spreads n cuts
+  --seam 10.6               5-frame cut strip (--span ${SEAM_SPAN} s)
+  --study                   adaptive study pack + study.md (--fps overrides)
 a move (a page needs a draft: run vawe dev first):
   --moment 8.4              frames through that second. --span (default ${STRIP_SPAN} s), --fps (default ${STRIP_FPS}: 30/60 by pacing, or native)
   --moment 8.4 --onion      one blended image of the path. --span default ${ONION_SPAN} s, --n
@@ -211,7 +244,7 @@ example: vawe frame films/my-launch/page.html --world all   |   vawe frame films
 
 const FLAGS = [
   { name: 'at', type: 'string' }, { name: 'sheet', type: 'bool' }, { name: 'vs', type: 'string' }, { name: 'ref', type: 'string' }, { name: 'at-b', type: 'string' },
-  { name: 'world', type: 'string', repeat: true }, { name: 'cuts', type: 'bool' }, { name: 'moment', type: 'string' },
+  { name: 'world', type: 'string', repeat: true }, { name: 'cuts', type: 'bool' }, { name: 'moment', type: 'string' }, { name: 'seam', type: 'string' }, { name: 'study', type: 'bool' },
   { name: 'onion', type: 'bool' }, { name: 'velocity', type: 'bool' }, { name: 'box', type: 'string' }, { name: 'auto', type: 'bool' },
   { name: 'looks', type: 'bool' }, { name: 'board', type: 'bool' }, { name: 'directions', type: 'bool' },
   { name: 'out', type: 'path' }, { name: 'aspect', type: 'string' }, { name: 'param', type: 'string', repeat: true }, { name: 'data', type: 'path' }, { name: 'size', type: 'string' },

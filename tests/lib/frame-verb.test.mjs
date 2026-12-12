@@ -46,7 +46,7 @@ test('frame --box and --auto build the zoom step, --looks the looks step, --boar
 });
 
 test('frame: two modes are refused in one line that lists the modes', () => {
-  refusedWith(/give one of --world, --cuts, --moment, --looks, --board, --directions, --box/, '--cuts', '--world', 'all');
+  refusedWith(/give one of --world, --cuts, --moment, --seam, --study, --looks, --board, --directions, --box/, '--cuts', '--world', 'all');
   refusedWith(/give one of/, '--moment', '2', '--box', '1,2,3,4');
   refusedWith(/give one of/, '--board', '--directions');
 });

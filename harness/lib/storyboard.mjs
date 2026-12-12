@@ -19,6 +19,12 @@ const NOTE_CHARS = 280;
 const clip = (text) => (text.length <= NOTE_CHARS ? text : `${text.slice(0, NOTE_CHARS).replace(/\s+\S*$/, '')}...`);
 const CURVE_POINTS = 24;
 
+/** Opening (0.0 s) and closing (duration - 0.1 s) poster timestamps so frame 0 and the end hold are always inspected. Pure. */
+export function posterSeconds(duration) {
+  const close = Math.max(0, round((duration ?? 0) - 0.1));
+  return { open: 0, close };
+}
+
 /** `m:ss.ss` of a second count. Pure. */
 export function timecode(s) {
   const t = Math.max(0, round(s));
@@ -160,9 +166,14 @@ export function storyboardOf({ film, read, brief = null }) {
   });
   const notes = motionNotes(brief, shots);
   for (const s of shots) s.note = notes.byShot[s.id] ?? null;
+  const { open, close } = posterSeconds(duration);
+  const posters = [
+    { id: 'poster-open', label: 'Opening poster (0.0 s)', at: open },
+    { id: 'poster-close', label: `Closing poster (${close} s)`, at: close },
+  ];
   return {
     film, duration, message: read.message ?? null, hasBrief: Boolean(brief),
     spectacle: spectacle === null ? null : { at: spectacle, world: spectacleShot(shots, spectacle) },
-    shots, transitions, bed: cues.filter((c) => c.role === 'music'), cues: cues.filter((c) => c.role !== 'music'), motionPass: notes.prose,
+    shots, posters, transitions, bed: cues.filter((c) => c.role === 'music'), cues: cues.filter((c) => c.role !== 'music'), motionPass: notes.prose,
   };
 }

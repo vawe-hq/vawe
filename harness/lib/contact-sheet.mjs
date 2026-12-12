@@ -67,3 +67,25 @@ export function keyFrameFiles(video, dur, dir, { words = [], shots = [], count =
     return { t, file };
   }).filter((k) => fs.existsSync(k.file));
 }
+
+const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/**
+ * Pure HTML builder for a side-by-side reference and option comparison contact sheet (renderable with `vawe-engine still`).
+ * `items`: [{ src, label, kind?: 'ref' | 'mid' | 'pick' | '' }].
+ */
+export function compareSheetHtml({ title, items, cols = 4, tileW = 460, tileH = 288 }) {
+  const rows = Math.max(1, Math.ceil(items.length / cols));
+  const width = cols * tileW + (cols + 1) * 16;
+  const height = 56 + rows * (tileH + 38) + 16;
+  const cells = items.map((it) => `  <figure class="${escHtml(it.kind || '')}"><img src="${escHtml(it.src)}"><figcaption>${escHtml(it.label)}</figcaption></figure>`).join('\n');
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="duration" content="1"><style>
+html,body{margin:0;background:#111;color:#ddd;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+body{width:${width}px;height:${height}px}
+h1{margin:0;padding:14px 16px 0;height:42px;font-size:20px;font-weight:600;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(${cols},${tileW}px);gap:12px 16px;padding:0 16px}
+figure{margin:0;width:${tileW}px}img{display:block;width:${tileW}px;height:${tileH}px;object-fit:cover}
+figcaption{font-size:13px;line-height:17px;height:22px;padding-top:4px;color:#e0e0e0}
+.ref figcaption{color:#8fa0b8}.mid figcaption,.pick figcaption{color:#f0a070}
+</style></head><body><h1>${escHtml(title)}</h1><div class="grid">\n${cells}\n</div></body></html>`;
+}

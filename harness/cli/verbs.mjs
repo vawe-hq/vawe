@@ -123,7 +123,7 @@ function newSteps(v, [name]) {
 }
 
 /** Step scripts bin/vawe calls in-process: each exports `run` (harness/lib/step.mjs). A script is listed here, never probed, because importing a script that has no `run` would start it. */
-export const IN_PROCESS = new Set(['harness/live/ship-approval.mjs']);
+export const IN_PROCESS = new Set(['harness/live/ship-approval.mjs', 'harness/live/study-gate.mjs']);
 
 export const VERBS = [
   {
@@ -246,6 +246,7 @@ export const VERBS = [
       if (mode) return mode;
       const advice = planAdvice(path.resolve(page), { root: ROOT });
       return [
+      { script: 'harness/live/study-gate.mjs', args: [page] },
       { script: 'harness/live/dev-warn.mjs', args: [page] },
       renderStep({
         engine: parseEngine(v.engine, 'auto'), kind: 'dev', v, page, name: pageName(page),
@@ -371,6 +372,9 @@ export const VERBS = [
       { name: 'sfx', type: 'bool', help: 'instead of reading: trim, pitch, fade and level the <input> effect file into the film\'s assets/sfx/ as mp3 and print the <audio> line to paste; needs --film' },
       { name: 'film', type: 'string', help: 'with --sfx: the page or film name that gets the file in its assets/sfx/' },
       { name: 'trim', type: 'string', help: 'with --sfx: a,b in seconds of the source, for example 0.1,0.6' },
+      { name: 'dur', type: 'number', help: 'with --sfx: target beat duration in seconds (pitch-preserving time-stretch)' },
+      { name: 'hp', type: 'number', help: 'with --sfx: highpass cutoff in Hz after stretching (e.g. 60)' },
+      { name: 'lp', type: 'number', help: 'with --sfx: lowpass cutoff in Hz after stretching (e.g. 12000)' },
       { name: 'fade-in', type: 'number', help: 'with --sfx: seconds of fade in' },
       { name: 'fade-out', type: 'number', help: 'with --sfx: seconds of fade out' },
       { name: 'pitch', type: 'number', help: 'with --sfx: semitones, 12 is an octave up; the speed moves with the pitch' },
@@ -386,11 +390,11 @@ export const VERBS = [
       if (v.lab) return [{ script: 'harness/dev/sound-lab.mjs', args: [] }];
       if (v.measure && !v.index) throw new UsageError('--measure needs --index: usage: vawe sound --index --measure');
       if (v.index) return [{ script: 'harness/lib/sound-index.mjs', args: [...(input ? [input] : []), ...(v.measure ? ['--measure'] : [])] }];
-      const sfxFlag = ['film', 'trim', 'fade-in', 'fade-out', 'pitch', 'gain', 'peak', 'name'].find((f) => v[f] !== undefined);
+      const sfxFlag = ['film', 'trim', 'dur', 'hp', 'lp', 'fade-in', 'fade-out', 'pitch', 'gain', 'peak', 'name'].find((f) => v[f] !== undefined);
       if (v.sfx) {
-        if (!input) throw new UsageError('missing <input>; usage: vawe sound <file> --sfx --film films/my-launch/page.html [--trim a,b] [--fade-in s] [--fade-out s] [--pitch st] [--gain dB | --peak dB]');
-        if (!v.film) throw new UsageError('missing --film <page|name>; usage: vawe sound <file> --sfx --film films/my-launch/page.html [--trim a,b] [--fade-in s] [--fade-out s] [--pitch st] [--gain dB | --peak dB]');
-        return [{ script: 'harness/media/sfx.mjs', args: [input, '--film', v.film, ...opt('--trim', v.trim), ...opt('--fade-in', v['fade-in']), ...opt('--fade-out', v['fade-out']), ...opt('--pitch', v.pitch), ...opt('--gain', v.gain), ...opt('--peak', v.peak), ...opt('--name', v.name)] }];
+        if (!input) throw new UsageError('missing <input>; usage: vawe sound <file> --sfx --film films/my-launch/page.html [--trim a,b] [--dur s] [--hp Hz] [--lp Hz] [--fade-in s] [--fade-out s] [--pitch st] [--gain dB | --peak dB]');
+        if (!v.film) throw new UsageError('missing --film <page|name>; usage: vawe sound <file> --sfx --film films/my-launch/page.html [--trim a,b] [--dur s] [--hp Hz] [--lp Hz] [--fade-in s] [--fade-out s] [--pitch st] [--gain dB | --peak dB]');
+        return [{ script: 'harness/media/sfx.mjs', args: [input, '--film', v.film, ...opt('--trim', v.trim), ...opt('--dur', v.dur), ...opt('--hp', v.hp), ...opt('--lp', v.lp), ...opt('--fade-in', v['fade-in']), ...opt('--fade-out', v['fade-out']), ...opt('--pitch', v.pitch), ...opt('--gain', v.gain), ...opt('--peak', v.peak), ...opt('--name', v.name)] }];
       }
       if (sfxFlag) throw new UsageError(`--${sfxFlag} needs --sfx`);
       const view = Boolean(v.at || v.waveform);

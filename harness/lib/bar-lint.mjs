@@ -198,7 +198,8 @@ const n1 = (x) => +x.toFixed(1);
  * sampled over: a spectacle second outside them is not measured. `scales` is boxMotion's too: a speed ramp is a scale change, and it counts as a
  * move beside the translations.
  */
-export function spectacleWeak(peaks, spectacle, span, scales = []) {
+export function spectacleWeak(peaks, spectacle, span, scales = [], { canvasDriven = false } = {}) {
+  if (canvasDriven) return [];
   const moves = [...(peaks ?? []), ...scales];
   if (spectacle == null || !moves.length || (span && (spectacle < span[0] || spectacle > span[1]))) return [];
   const fastest = (list) => list.reduce((best, p) => (!best || p.speed > best.speed ? p : best), null);
@@ -411,7 +412,7 @@ export function constantCamera(records, film, spectacle = null) {
 }
 
 /** Every bar finding in time order. `camera` is the camera: line of DESIGN.md (still turns the constant-camera finding on; a camera that eases once per shot is the default and is never flagged). `boxes` is boxMotion of the sampled element boxes, or null when they were not sampled; `text` is { samples, ctx } or null for a window draft. */
-export function barLint({ records, boxes, text, spectacle = null, film = null, camera = null }) {
-  return [...(camera === 'still' ? constantCamera(records, film, spectacle) : []), ...speedCeiling(boxes?.peaks), ...spectacleWeak(boxes?.peaks, spectacle, boxes?.span, boxes?.scales), ...deadStop(boxes?.stops), ...staging(boxes?.runs), ...anticipation(boxes?.runs, spectacle, boxes?.span, records), ...overshootShare(records, boxes?.arrivals), ...(text ? [...textBreathing(text.samples, text.ctx), ...textLingers(text.samples, text.ctx)] : [])]
+export function barLint({ records, boxes, text, spectacle = null, film = null, camera = null, canvasDriven = false }) {
+  return [...(camera === 'still' ? constantCamera(records, film, spectacle) : []), ...speedCeiling(boxes?.peaks), ...spectacleWeak(boxes?.peaks, spectacle, boxes?.span, boxes?.scales, { canvasDriven }), ...deadStop(boxes?.stops), ...staging(boxes?.runs), ...anticipation(boxes?.runs, spectacle, boxes?.span, records), ...overshootShare(records, boxes?.arrivals), ...(text ? [...textBreathing(text.samples, text.ctx), ...textLingers(text.samples, text.ctx)] : [])]
     .sort((a, b) => a.at - b.at);
 }

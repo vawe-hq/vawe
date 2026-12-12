@@ -26,7 +26,7 @@ such as soundeffect-lab or Kenney); with none that fits, no cue; the short synth
 used only when the user provides one (`<audio loop src=...>`). A page that writes `data-synth="bed"`
 is refused: "synth beds are banned: use a real music file (<audio loop src=...>) or no bed".
 
-Fit a recorded effect with `bin/vawe sound <file> --sfx --film <page> [--trim a,b] [--fade-out s] [--pitch st] [--peak dB]`: it writes `assets/sfx/<name>.mp3` and prints the `<audio>` line.
+Fit and beat-stretch a recorded effect with `bin/vawe sound <file> --sfx --film <page> [--trim a,b] [--dur s] [--hp Hz] [--lp Hz] [--fade-out s] [--pitch st] [--peak dB]`: it writes `assets/sfx/<name>.mp3`, reports spectral centroid before and after stretching, and prints the `<audio>` line. Full sourcing and tuning guide: `harness/sfx.md`.
 
 Sound is the default, not silence. A film must still read with the sound off (feed autoplay is muted),
 but a film that works silent and has sound beats the same film mute. Silence is a device: say why in the
@@ -57,8 +57,8 @@ Audio is `<audio>` tags in the page, never played live, mixed offline by `harnes
 - `data-on="start:<sel>"`, `land:<sel>` or `leave:<sel>` puts the cue on that element's move (start, first contact with its rest pose,
   start of its last move) and follows it when the motion is retimed; `data-at` is then an offset. `world:<id>` counts from a scene's first frame.
 - A cue is heard at its second: the mixer skips the silence a recorded file opens with, so do not trim it by hand.
-- Attributes: `data-at` (s), `data-gain` (dB), `data-fade-in`, `data-fade-out`, `data-trim`
-  and `data-trim-end` (play seconds trim to trim-end of the file; an 8 ms fade at each cut),  `data-duck` (dB), `data-role`. An unknown voice or a missing file fails the render with the list.
+- Attributes: `data-at` (s), `data-dur` (target beat duration in s, pitch-preserving stretch by default) or `data-to` (end second), `data-hp` / `data-lp` (post-stretch frequency band in Hz), `data-gain` (dB), `data-fade-in`, `data-fade-out`, `data-trim`
+  and `data-trim-end` (play seconds trim to trim-end of the file; an 8 ms fade at each cut), `data-duck` (dB), `data-role`. An unknown voice or a missing file fails the render with the list.
 - `data-gain` is absolute dB and replaces the voice default: leave it off unless you move one cue on purpose.
   `data-synth="<voice>"` picks a short effect voice; `loop` marks the music track; `data-role="vo"` ducks it.
 - `bin/vawe sound` lists the voices; the brief's Design system section lists the fonts. `bin/vawe sound <page> --at s` or

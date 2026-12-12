@@ -17,6 +17,7 @@ import { lockedSpectacle, spectacleOf } from '../lib/board.mjs';
 import { metaOf } from '../lib/page-meta.mjs';
 import { filmKeyOf } from '../lib/runlog.mjs';
 import { storyboardOf } from '../lib/storyboard.mjs';
+import { mickeyMouseWarning, collidingCues } from '../lib/cue-balance.mjs';
 import { readPlanFindings, loadOpened } from './plan-read.mjs';
 import { planLines } from '../lib/plan-findings.mjs';
 import { storyboardHtml } from '../lib/storyboard-html.mjs';
@@ -86,6 +87,35 @@ function groundOfImage(file) {
   return r.status === 0 && r.stdout.length >= 3 ? `rgb(${r.stdout[0]}, ${r.stdout[1]}, ${r.stdout[2]})` : null;
 }
 
+// Grey-level spread (std dev 0..128) of a 64x36 frame: under 3 means a near-blank/solid poster frame.
+function frameSpread(file) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'scale=64:36,format=gray', '-f', 'rawvideo', '-'], { encoding: 'buffer' });
+  if (r.status !== 0 || !r.stdout.length) return 10;
+  const buf = r.stdout;
+  let mean = 0;
+  for (let i = 0; i < buf.length; i++) mean += buf[i];
+  mean /= buf.length;
+  let sq = 0;
+  for (let i = 0; i < buf.length; i++) sq += (buf[i] - mean) ** 2;
+  return Math.sqrt(sq / buf.length);
+}
+
+async function shootPosters(page, source, posters, dir) {
+  const issues = [];
+  for (const p of posters) {
+    const out = path.join(dir, `${p.id}.jpg`);
+    if (source.endsWith('.html')) {
+      await seekAll(page, p.at * 1000);
+      await page.screenshot({ path: out, type: 'jpeg', quality: 90 });
+    } else {
+      videoStill(source, p.at, out);
+    }
+    const spread = frameSpread(out);
+    if (spread < 3) issues.push(`poster: ${p.label} is nearly blank (spread ${spread.toFixed(1)}); give frame ${p.at} s a real image instead of solid ground`);
+  }
+  return issues;
+}
+
 function sourcePage(source, pageFlag) {
   if (source.endsWith('.html')) return path.resolve(source);
   const found = pageFlag ?? pageOfFilm(filmKeyOf(source));
@@ -121,6 +151,14 @@ async function main(argv) {
     const docLines = planLines(plan.findings, ROOT);
     board.plan = [...docLines, ...plan.advice];
     const images = source.endsWith('.html') ? await shootShots(opened.page, board.shots, dir) : mp4Frames(source, board.shots, dir);
+    const posterIssues = await shootPosters(opened.page, source, board.posters, dir);
+    const cutTimes = board.shots.slice(1).map((s) => s.start);
+    const sfxCues = board.cues.map((c) => ({ name: c.voice, at: c.at, peakDb: -6 }));
+    const sfxIssues = [
+      ...collidingCues(sfxCues).map(([a, b]) => `sound: "${a.name}" (${a.at} s) and "${b.name}" (${b.at} s) collide within ${Math.round((b.at - a.at) * 1000)} ms`),
+      ...(mickeyMouseWarning(sfxCues, cutTimes) ? [`sound: ${mickeyMouseWarning(sfxCues, cutTimes)}`] : []),
+    ];
+    board.plan = [...board.plan, ...posterIssues, ...sfxIssues];
     for (const shot of board.shots) shot.ground = groundOfImage(path.join(dir, images[shot.id])) ?? shot.ground;
     const relative = Object.fromEntries(Object.entries(images).map(([id, f]) => [id, `${path.basename(dir)}/${f}`]));
     fs.writeFileSync(html, storyboardHtml(board, { images: relative, fontCss: fontFaceCss() }));

@@ -155,15 +155,6 @@ export function sliceFramesFor(frames, workers, final) {
   return Math.max(MIN_DRAFT_SLICE_FRAMES, Math.ceil(perLane / Math.ceil(perLane / SLICE_FRAMES)));
 }
 
-// A final captures lossless PNG. A draft captures JPEG at quality 92 (about 73 KB a frame on colour-sting).
-const DRAFT_JPEG_QUALITY = 92;
-export const frameFormat = (final, alpha = false) => {
-  if (alpha) return { ext: 'png', label: 'layer: png with alpha, software', shot: { type: 'png', optimizeForSpeed: true, omitBackground: true } };
-  return final
-    ? { ext: 'png', label: 'final: png, software', shot: { type: 'png', optimizeForSpeed: true } }
-    : { ext: 'jpg', label: 'draft: jpeg, gpu', shot: { type: 'jpeg', quality: DRAFT_JPEG_QUALITY, optimizeForSpeed: true } };
-};
-
 // page.screenshot must keep its browser-wide lock: parallel Page.captureScreenshot calls on several tabs
 // returned 1200x818 frames (measured). Only its result decode is slow (a per-character Uint8Array.from,
 // about 70 ms a 1 MB PNG on the one node thread), so take the base64 string and decode it with Buffer.
@@ -600,6 +591,15 @@ function pinnedSliceFrames(dir, wanted) {
   return wanted;
 }
 
+// A final captures lossless PNG. A draft captures JPEG at quality 92 (about 73 KB a frame on colour-sting).
+const DRAFT_JPEG_QUALITY = 92;
+export const frameFormat = (final, alpha = false) => {
+  if (alpha) return { ext: 'png', label: 'layer: png with alpha, software', shot: { type: 'png', optimizeForSpeed: true, omitBackground: true } };
+  return final
+    ? { ext: 'png', label: 'final: png, software', shot: { type: 'png', optimizeForSpeed: true } }
+    : { ext: 'jpg', label: 'draft: jpeg, gpu', shot: { type: 'jpeg', quality: DRAFT_JPEG_QUALITY, optimizeForSpeed: true } };
+};
+
 // ffmpeg's RGB to YUV default is the BT.601 matrix with no tag, and players read untagged HD as BT.709: on the flat
 // patches of tests/media/render-colour.test.mjs that default is off by green 38, red 25, blue 15, brand #3b82f6 7 levels.
 const toBt709 = (format, ...onYuv) => [`scale=out_color_matrix=bt709:out_range=tv,format=${format}`, ...onYuv,
@@ -705,7 +705,6 @@ export function ffmpegWebFromMaster(masterPath, webOut) {
 export function ffmpegWebEncode(tmpDir, fps, kArr, subframeStart, webOut, size = null) {
   return blendEncode(tmpDir, fps, kArr, subframeStart, true, chain(resizeTo(size), toBt709('yuv420p', DITHER, 'format=yuv420p10le')), WEB_ARGS, webOut);
 }
-
 // The cost table `--profile` prints. Subframes and screenshots per film second are a pure function of the
 // page and the settings; capture seconds are the measured total shared out by screenshots.
 export function costLines({ kArr, reused, fps, from, prepassMs, captureMs, encodeMs }) {
@@ -1144,7 +1143,7 @@ function pixelFindings(pagePath, motion, probe, taken) {
 }
 
 function barFindings(pagePath, motion, probe) {
-  const bar = barLint({ records: motionRecords(motion), boxes: probe.speed, text: probe.whole ? { samples: probe.samples, ctx: probe } : null, spectacle: lockedSpectacle(readBrief(pagePath), spectacleOf(fs.readFileSync(pagePath, 'utf8'))), film: { dur: probe.length, worlds: probe.worlds }, camera: readDecls(pagePath).camera });
+  const bar = barLint({ records: motionRecords(motion), boxes: probe.speed, text: probe.whole ? { samples: probe.samples, ctx: probe } : null, spectacle: lockedSpectacle(readBrief(pagePath), spectacleOf(fs.readFileSync(pagePath, 'utf8'))), film: { dur: probe.length, worlds: probe.worlds }, camera: readDecls(pagePath).camera, canvasDriven: Boolean(motion?.boxes?.canvas) });
   const taken = new Set([...bar, ...motionFindings(pagePath, motion)].map((f) => f.code));
   const all = [...bar, ...pixelFindings(pagePath, motion, probe, taken)].sort((a, b) => a.at - b.at);
   return findingsFor(readBrief(pagePath), unwaived(all, pageAuthoring(pagePath)));
