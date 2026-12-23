@@ -6,7 +6,7 @@ import path from 'node:path';
 import { detectProviders, saveSnapshot, restoreLatestSnapshot } from '../../studio/ai-providers.mjs';
 
 function makeFakeBin(dir, name) {
-  const file = path.join(dir, name);
+  const file = path.join(dir, process.platform === 'win32' ? `${name}.CMD` : name);
   fs.writeFileSync(file, '#!/bin/sh\necho ok\n', { mode: 0o755 });
   return file;
 }
@@ -41,7 +41,7 @@ test('detectProviders selects first available CLI in order claude -> codex -> ge
     makeFakeBin(binDir, 'claude');
     const withClaude = detectProviders({ PATH: binDir });
     assert.equal(withClaude.active, 'claude');
-    assert.ok(withClaude.providers.find((p) => p.id === 'claude').bin.endsWith('claude'));
+    assert.ok(withClaude.providers.find((p) => p.id === 'claude').bin.includes('claude'));
   } finally {
     fs.rmSync(binDir, { recursive: true, force: true });
   }

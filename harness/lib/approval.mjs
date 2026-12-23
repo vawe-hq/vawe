@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { filmKeyOf, agentId, namedAgent, appendRun } from './runlog.mjs';
 import { approveEvent } from './run-events.mjs';
 import { paramsFilm } from './page-params.mjs';
+import { posixPath } from './posix-path.mjs';
 import { sectionOf } from './board.mjs';
 import { parseDirections } from './directions.mjs';
 import { renderState } from './render-meta.mjs';
@@ -110,7 +111,7 @@ export const shipProblem = asText(shipProblemStep);
 /** The reason the plan cannot be approved as a step, or null: it needs a Directions section (with a picked line) or a Board. */
 export function planProblemStep(pagePath) {
   const brief = readBrief(pagePath);
-  const briefDoc = docAt(path.relative('.', briefPath(pagePath)), 'write');
+  const briefDoc = docAt(posixPath(path.relative('.', briefPath(pagePath))), 'write');
   if (planDigest(pagePath) === null) return say`no plan to approve: write the Directions and the Board in ${briefDoc}`;
   const directions = parseDirections(brief);
   return directions.found && !directions.picked?.id ? say`the plan has no picked direction: show the directions board, ask the person to pick one, write the picked line in ${briefDoc}` : null;
@@ -129,7 +130,7 @@ export function approveProblem(pagePath, { root = '.' } = {}) {
 export function writeApproval(pagePath, { root = '.', now = new Date() } = {}) {
   const draft = fullDraftPath(pagePath, root);
   const stat = fs.statSync(draft);
-  const record = { page: pageDigest(pagePath), draft: path.relative(root, draft), draftBytes: stat.size, by: agentId(), at: now.toISOString() };
+  const record = { page: pageDigest(pagePath), draft: posixPath(path.relative(root, draft)), draftBytes: stat.size, by: agentId(), at: now.toISOString() };
   fs.mkdirSync(path.dirname(approvalPath(pagePath, root)), { recursive: true });
   fs.writeFileSync(approvalPath(pagePath, root), `${JSON.stringify(record, null, 2)}\n`);
   return record;
@@ -147,7 +148,7 @@ export function writePlanApproval(pagePath, { root = '.', now = new Date() } = {
 export function draftStamp(pagePath, { root = '.' } = {}) {
   const draft = fullDraftPath(pagePath, root);
   if (!fs.existsSync(draft)) return { draft: null, draftMtime: null };
-  return { draft: path.relative(root, draft), draftMtime: fs.statSync(draft).mtime.toISOString() };
+  return { draft: posixPath(path.relative(root, draft)), draftMtime: fs.statSync(draft).mtime.toISOString() };
 }
 
 /** Records the owner's verdict in the run log. A reject also removes both approvals, so the film cannot ship until the person approves again. */

@@ -15,7 +15,7 @@ test('resultOf turns printed text into data: next, absolute images and files', (
   const r = resultOf({ verb: 'dev', code: 0, reason: 'ignored on success', text, work: '/w' });
   assert.deepEqual(r, {
     ok: true, verb: 'dev', reason: null, next: 'bin/vawe frame films/a',
-    images: ['/abs/x.png', '/w/out/y.png'], files: ['/w/out/a-draft.mp4'], exitCode: 0,
+    images: ['/abs/x.png', path.join('/w', 'out/y.png')], files: [path.join('/w', 'out/a-draft.mp4')], exitCode: 0,
   });
 });
 

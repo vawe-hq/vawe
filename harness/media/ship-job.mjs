@@ -32,6 +32,7 @@ import { shipEvent } from '../lib/run-events.mjs';
 import { EXIT, fail } from '../lib/exit-codes.mjs';
 import { finalAcceptance, lastPageFacts } from './acceptance-run.mjs';
 import { transition, isTerminal, runnerLost } from '../lib/job-state.mjs';
+import { killTree } from '../lib/kill-tree.mjs';
 
 // A tool call over 120 s moves to the background, where the agent cannot read it: the wait stays under that.
 const WAIT_CAP_MS = Number(process.env.VAWE_SHIP_WAIT_MS) || WAIT_CAP_DEFAULT_MS;
@@ -62,7 +63,7 @@ const jobFilm = (page) => path.basename(defaultOut(page, { aspect: '16:9', final
 function cancelRunning(page) {
   for (const old of allJobs()) {
     if (!['starting', 'running'].includes(old.status) || !sameRender(old, page, jobFilm(page))) continue;
-    if (old.pid && pidAlive(old.pid)) process.kill(-old.pid, 'SIGTERM');
+    if (old.pid && pidAlive(old.pid)) killTree(old.pid);
     const cancelled = transition(old, 'cancelled', { endedAt: Date.now() });
     if (cancelled) writeJob(cancelled);
     console.log(`cancelled the running job ${old.id} for the same render`);

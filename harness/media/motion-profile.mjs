@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // harness/media/motion-profile.mjs: fast 30/60 fps motion velocity curve extractor and comparator.
 //   node harness/media/motion-profile.mjs <video.mp4> [--fps 30] [--vs <ref.mp4>]
+import { isMain } from '../lib/is-main.mjs';
 import { spawnSync } from 'node:child_process';
 import { probeDuration } from '../lib/media-probe.mjs';
 import { analyzeMotionProfile, compareMotionProfiles } from '../lib/motion-curve.mjs';
@@ -27,7 +28,7 @@ export function extractMotionCurve(video, { fps = 30 } = {}) {
   return samples;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const valued = new Set(['--fps', '--vs']);

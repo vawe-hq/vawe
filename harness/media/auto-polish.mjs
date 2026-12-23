@@ -2,6 +2,7 @@
 // harness/media/auto-polish.mjs: autonomous parity -> windowed tune -> focused worst-shot report loop.
 // Never stops at Pass 1 when worst-shot SSIM or motion parity is below the target floor; caps rounds cleanly.
 //   node harness/media/auto-polish.mjs <page.html> --vs <ref.mp4> --engine <bin> [--min-worst-ssim 0.55] [--min-motion 0.45] [--max-rounds 2]
+import { isMain } from '../lib/is-main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -31,7 +32,7 @@ export function paramsNearTimestamp(params, t, padS = 1.1) {
     .map(([k, v]) => ({ key: k, val: v }));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const valued = new Set(['--vs', '--engine', '--min-worst-ssim', '--min-motion', '--max-rounds', '--root']);

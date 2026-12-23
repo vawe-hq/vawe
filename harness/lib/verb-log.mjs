@@ -6,7 +6,7 @@ import { EXIT, EXIT_CAUSE, BROWSER_LOST } from './exit-codes.mjs';
 import { step as stepOf, shellNext } from './next-step.mjs';
 
 export const UNFILED = '_unfiled';
-const pathsOf = (ext) => new RegExp(`(?:^|[\\s(\`"'=])((?:~\\/|\\/|\\.\\/|[\\w.-]+\\/)[^\\s\`"')|]*\\.(?:${ext}))(?=$|[\\s)\`"'|,;:])`, 'gi');
+const pathsOf = (ext) => new RegExp(`(?:^|[\\s(\`"'=])((?:~\\/|\\/|[a-z]:[\\\\/]|\\.[\\\\/]|[\\w.-]+[\\\\/])[^\\s\`"')|]*\\.(?:${ext}))(?=$|[\\s)\`"'|,;:])`, 'gi');
 const IMAGE = pathsOf('png|jpe?g|webp');
 const FILE = pathsOf('mp4|webm|html|md|json');
 const MAX_IMAGES = 20;

@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { reapOrphanBrowsers, unownedChromePids } from '../../harness/lib/render-harness.mjs';
+import { killTree } from '../../harness/lib/kill-tree.mjs';
 
 const fakeChrome = () => spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)', 'puppeteer_dev_chrome_profile-test'], { stdio: 'ignore', detached: true });
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -22,7 +23,7 @@ test('reapOrphanBrowsers kills the Chrome of a dead owner and keeps the Chrome o
   assert.ok(await gone(orphan.pid));
   assert.ok(alive(kept.pid));
   assert.deepEqual(fs.readdirSync(dir), [String(kept.pid)]);
-  process.kill(-kept.pid, 'SIGKILL');
+  killTree(kept.pid, 'SIGKILL');
   fs.rmSync(dir, { recursive: true });
 });
 

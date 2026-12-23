@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { storyboardOf, timecode, settledSecond, splitMove, boardEase, transitionOf } from '../../harness/lib/storyboard.mjs';
 import { storyboardHtml, curvePath } from '../../harness/lib/storyboard-html.mjs';
 import { easeSamples } from '../../harness/lib/ease-curve.mjs';
@@ -185,7 +186,7 @@ test('text from a brief is escaped in the page', () => {
 });
 
 test('a draft finds its page by the film name', () => {
-  assert.ok(pageOfFilm('colour-sting').endsWith('films/examples/colour-sting/page.html'));
+  assert.ok(pageOfFilm('colour-sting').endsWith(path.join('films/examples/colour-sting/page.html')));
   assert.equal(pageOfFilm('no-such-film'), null);
 });
 

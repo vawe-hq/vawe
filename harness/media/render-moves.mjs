@@ -19,6 +19,7 @@ import { clipHash } from '../lib/clip-hash.mjs';
 import { nextLine } from '../lib/verb-log.mjs';
 import { chooseCrf, RENDER_CRF, CLIP_BUDGET_BYTES } from '../lib/clip-budget.mjs';
 import { isMain } from '../lib/is-main.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MOVES = path.join(ROOT, 'prompts', 'moves');
@@ -133,7 +134,7 @@ export function sourceHash(name, theme = null, moves = MOVES) {
   const files = [demo, path.join(moves, 'demo', 'demo.css'), ...ownAssets(name, moves), ...[...importedFiles(demo)].filter((f) => f !== demo).sort()];
   const h = crypto.createHash('sha256').update(`${CLIP_WIDTH}w ${CLIP_FPS}fps`);
   if (theme) h.update(theme);
-  for (const f of files) h.update(path.relative(ROOT, f)).update(fs.readFileSync(f));
+  for (const f of files) h.update(posixPath(path.relative(ROOT, f))).update(fs.readFileSync(f));
   return h.digest('hex').slice(0, 16);
 }
 

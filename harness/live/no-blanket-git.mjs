@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isMain } from '../lib/is-main.mjs';
 import path from 'node:path';
 const BANNED = [
   [/^git\s+add\s+(?:(?:-A|--all)(?:\s+\.(?=\s|$))?|\.(?=\s|$))\s*(?:[12]?>.*)?$/, 'a blanket stage of the whole tree',
@@ -77,4 +78,4 @@ function main() {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();

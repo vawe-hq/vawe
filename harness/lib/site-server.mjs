@@ -7,6 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { REPO_ROOT } from './render-harness.mjs';
 import { scratch } from './scratch.mjs';
 import { withFileLock } from './file-lock.mjs';
+import { killTree } from './kill-tree.mjs';
 
 const VENDOR_ASSETS = path.join('scripts', 'site', 'vendor-assets.mjs');
 const SERVER_START_MS = 180000;
@@ -40,7 +41,7 @@ async function startSite(base) {
   const next = path.join(dir, 'site', 'node_modules', 'next', 'dist', 'bin', 'next');
   if (!fs.existsSync(next)) throw new Error('next is not installed in the site checkout: run npm ci in its site/ folder');
   const child = spawn('node', [next, 'dev', '-p', port], { cwd: path.join(dir, 'site'), detached: true, windowsHide: true, stdio: ['ignore', log, log] });
-  const stop = () => { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ } };
+  const stop = () => killTree(child.pid);
   process.on('exit', stop);
   const t0 = Date.now();
   while (Date.now() - t0 < SERVER_START_MS && child.exitCode === null) {

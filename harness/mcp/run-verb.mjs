@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ENGINE, WORK } from '../lib/workspace.mjs';
+import { killTree } from '../lib/kill-tree.mjs';
 
 const MAX_OUTPUT = 3000;
 const LIMIT_MS = 30 * 60 * 1000;
@@ -11,7 +12,7 @@ const running = new Set();
 
 // A verb runs child scripts (see.mjs, ffmpeg); killing bin/vawe alone leaves them running and slowing every later call.
 function killGroup(child) {
-  try { process.kill(-child.pid, 'SIGTERM'); } catch { /* the group already exited */ }
+  killTree(child.pid);
 }
 
 /** Ends every verb still running, with its child scripts: for the server's exit. */

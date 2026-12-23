@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { recordClips, clipsOf, sourceHash, staleReason, assertOwnAssets, demoProblems, demoWarnings, assertDemo, writeClipSheet } from '../../harness/media/render-moves.mjs';
@@ -10,10 +11,10 @@ import { filmKeyOf } from '../../harness/lib/runlog.mjs';
 import { filmOfCall } from '../../harness/lib/verb-log.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'moves-test-'));
-const MODULE = path.resolve('harness/media/render-moves.mjs');
+const MODULE = new URL('../../harness/media/render-moves.mjs', import.meta.url).href;
 
 const writer = (lockFile, name) => new Promise((resolve, reject) => {
-  const code = `import('${MODULE}').then((m) => m.recordClips({ '${name}': { hash: 'h-${name}', crf: 20 } }, '${lockFile}'))`;
+  const code = `import('${MODULE}').then((m) => m.recordClips({ '${name}': { hash: 'h-${name}', crf: 20 } }, ${JSON.stringify(lockFile)}))`;
   const child = spawn(process.execPath, ['-e', code], { stdio: 'inherit' });
   child.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`writer ${name} exited ${c}`))));
 });
@@ -83,6 +84,14 @@ test('sourceHash: swapped footage in the demo assets folder changes it, credits.
   assert.equal(sourceHash('walk', null, moves), before);
   fs.writeFileSync(path.join(dir, 'a.source.mp4'), 'two');
   assert.notEqual(sourceHash('walk', null, moves), before);
+});
+
+test('sourceHash: the committed lock is read on every OS, so a file is hashed under its forward-slash path', () => {
+  const moves = tmp();
+  demoIn(moves, 'walk', '<p>x</p>');
+  const h = crypto.createHash('sha256').update('1280w 60fps');
+  for (const f of ['walk.html', 'demo.css'].map((n) => path.join(moves, 'demo', n))) h.update(path.relative(process.cwd(), f).split(path.sep).join('/')).update(fs.readFileSync(f));
+  assert.equal(sourceHash('walk', null, moves), h.digest('hex').slice(0, 16));
 });
 
 test('assertOwnAssets: a missing footage file is named with the credits.json that says where to get it', () => {

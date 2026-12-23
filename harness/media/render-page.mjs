@@ -124,6 +124,7 @@ import { noteVerb } from '../lib/verb-log.mjs';
 import { createPhaseTimer } from '../lib/phase-timer.mjs';
 import { machineLanes } from '../lib/lane-budget.mjs';
 import { isMain } from '../lib/is-main.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 // A laptop running two renders at 4 workers each overheats and throttles; the second render starts cool.
 const COOL_WORKERS = 2;
@@ -1220,7 +1221,7 @@ export function probeAdvice(pagePath, { probe, motion }) {
 export function pageAdvice(pagePath, { probe, motion }) {
   const authoring = pageAuthoring(pagePath);
   const brief = readBrief(pagePath);
-  const dir = path.relative(process.cwd(), path.dirname(path.resolve(pagePath)));
+  const dir = posixPath(path.relative(process.cwd(), path.dirname(path.resolve(pagePath))));
   const directions = directionsLines(brief, dir).filter((l) => !(l.startsWith('attractor:') && isWaived(authoring, 'attractor', /^attractor: direction (\w+)/.exec(l)?.[1] ?? null)));
   const textCtx = { ...probe, rules: rulesWith(readDecls(pagePath), RULES) };
   const board = boardFindings(brief, spectacleOf(fs.readFileSync(pagePath, 'utf8')));
@@ -1339,7 +1340,7 @@ export const resumeLine = (framesDir, page) => `frames kept in ${framesDir}; bin
 
 // The ship job reads the failed line back from this render's log and logs the ship event itself (--job).
 function reportFailedFinal(pagePath, e, byJob) {
-  const page = path.relative(process.cwd(), path.resolve(pagePath));
+  const page = posixPath(path.relative(process.cwd(), path.resolve(pagePath)));
   const failure = { pct: Math.floor(100 * (e.progress ?? 0)), reason: `${e.stage ? `${e.stage}: ` : ''}${String((e.problems || [e.message])[0]).split('\n')[0]}`, page };
   if (e.framesDir) console.error(resumeLine(e.framesDir, page));
   console.error(finalFailedLine(failure.pct, failure.reason));

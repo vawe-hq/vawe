@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './is-main.mjs';
 import { measureEffect } from './sound-measure.mjs';
 
 export const ACTIONS = ['tap', 'click', 'pour', 'whoosh', 'pop', 'type', 'swell', 'chime', 'drop', 'impact', 'tick'];
@@ -82,7 +84,7 @@ export function audioLine(effect, at) {
   return `<audio data-at="${at}" src="assets/sfx/${path.basename(effect.file)}"></audio>`;
 }
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EMPTY = 'no recorded effects yet: add CC0 files with bin/vawe check assets --kind audio --get <id> --film sounds-pack, then list them in sounds/index.json';
 
 export function indexReport(index, dir, action) {
@@ -95,7 +97,7 @@ export function indexReport(index, dir, action) {
   return [`${effect.file}  ${effect.licence.toUpperCase()}${length}`, audioLine(effect, '<s>'), `copy it first: cp ${effect.file} films/<name>/assets/sfx/`, ...bad].join('\n');
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const action = args.find((a) => !a.startsWith('--'));
   const index = loadIndex(ROOT);

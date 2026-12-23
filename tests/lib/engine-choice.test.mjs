@@ -4,9 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { parseArgs, UsageError } from '../../harness/cli/parse.mjs';
 import { parseEngine, engineBin, engineAvailable, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { angleLibs, engineFile } from '../../harness/lib/engine-locate.mjs';
 import { readLiveState } from '../../harness/lib/live-preview.mjs';
 
 const verb = (name) => VERBS.find((x) => x.name === name);
@@ -18,7 +20,15 @@ const stub = (body) => {
   fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
   return file;
 };
-const runDispatcher = (plan, bin) => spawnSync(process.execPath, ['harness/media/engine-render.mjs', JSON.stringify(plan)], { encoding: 'utf8', env: { ...process.env, VAWE_ENGINE_BIN: bin } });
+const WINDOWS = process.platform === 'win32';
+const PRELOAD = pathToFileURL(path.resolve('tests/fixtures/engine-stub-preload.mjs')).href;
+/** The environment that makes `bin` the engine; on Windows a stub runs through node (tests/fixtures/engine-stub-preload.mjs). */
+const engineEnv = (bin) => (WINDOWS && fs.existsSync(bin)
+  ? { VAWE_ENGINE_BIN: process.execPath, VAWE_ENGINE_STUB: bin, NODE_OPTIONS: `--import=${PRELOAD}` }
+  : { VAWE_ENGINE_BIN: bin });
+/** A path inside a sh body: sh reads a backslash as an escape. */
+const sh = (file) => file.split(path.sep).join('/');
+const runDispatcher = (plan, bin, env = {}) => spawnSync(process.execPath, ['harness/media/engine-render.mjs', JSON.stringify(plan)], { encoding: 'utf8', env: { ...process.env, ...env, ...engineEnv(bin) } });
 
 test('--engine parses on dev and ship, defaults to chrome, and rejects a bad value', () => {
   for (const name of ['dev', 'ship']) {
@@ -38,10 +48,20 @@ test('dev defaults to auto, ship to chrome', () => {
 test('the binary is VAWE_ENGINE_BIN, else package, sibling/local build, or vawe-engine on PATH', () => {
   assert.equal(engineBin({ VAWE_ENGINE_BIN: '/x/ve' }), '/x/ve');
   assert.equal(engineBin({}, () => { throw new Error('absent'); }, () => false), 'vawe-engine');
-  assert.equal(engineBin({}, (id) => `/n/${id}`), `/n/@vawe/engine-${process.platform}-${process.arch}/bin/vawe-engine`);
+  assert.equal(engineBin({}, (id) => `/n/${id}`), `/n/@vawe/engine-${process.platform}-${process.arch}/bin/${engineFile()}`);
   assert.equal(engineBin({ VAWE_ENGINE_BIN: '/x/ve' }, () => '/never'), '/x/ve');
-  const sibling = engineBin({}, () => { throw new Error('absent'); }, (p) => p.endsWith('vawe-engine/target/release/vawe-engine'));
-  assert.ok(sibling.endsWith('vawe-engine/target/release/vawe-engine'));
+  const built = path.join('vawe-engine', 'target', 'release', engineFile());
+  const sibling = engineBin({}, () => { throw new Error('absent'); }, (p) => p.endsWith(built));
+  assert.ok(sibling.endsWith(built));
+});
+
+test('the engine and its ANGLE libraries have the file names of the platform', () => {
+  assert.equal(engineFile('win32'), 'vawe-engine.exe');
+  assert.equal(engineFile('darwin'), 'vawe-engine');
+  assert.equal(engineFile('linux'), 'vawe-engine');
+  assert.deepEqual(angleLibs('win32'), ['libEGL.dll', 'libGLESv2.dll']);
+  assert.deepEqual(angleLibs('darwin'), ['libEGL.dylib', 'libGLESv2.dylib']);
+  assert.deepEqual(angleLibs('linux'), ['libEGL.so', 'libGLESv2.so']);
 });
 
 test('chrome keeps the Chrome step untouched', () => {
@@ -126,7 +146,7 @@ test('the dispatcher runs a stub binary: native on check ok, chrome on check fai
 
 test('every native call names the vawe checkout as --root, so /core/ pages find the page clock', () => {
   const log = path.join(dir, 'args.log');
-  const bin = stub(`echo "$@" >> ${log}\nexit 0`);
+  const bin = stub(`echo "$@" >> ${sh(log)}\nexit 0`);
   const plan = { mode: 'native', blockers: [], page, sound: false, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render', page, '--out', path.join(dir, 'r.mp4')], out: path.join(dir, 'r.mp4') }] };
   assert.equal(runDispatcher(plan, bin).status, 0);
   const root = path.resolve('.');
@@ -140,13 +160,13 @@ test('a draft passes --motion only to an engine whose help names it, and prints 
   const frames = Array.from({ length: 60 }, (_, i) => ({ t: i / 30, camera: { tx: 0, ty: 0, scale: 0, rot: 0 }, known_share: 0.9, groups: [] }));
   fs.writeFileSync(path.join(dir, 'motion.json.src'), JSON.stringify({ v: 1, fps: 30, w: 64, h: 36, grid: [4, 2], frames }));
   const plan = { mode: 'native', blockers: [], page, sound: false, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render', page, '--out', out], out, motion }] };
-  const knows = stub(`case "$*" in *--help*) echo "  --motion <path>"; exit 0;; esac\necho "$@" >> ${log}\n[ "$1" = render ] && cp ${path.join(dir, 'motion.json.src')} ${motion}\nexit 0`);
+  const knows = stub(`case "$*" in *--help*) echo "  --motion <path>"; exit 0;; esac\necho "$@" >> ${sh(log)}\n[ "$1" = render ] && cp ${sh(path.join(dir, 'motion.json.src'))} ${sh(motion)}\nexit 0`);
   const r = runDispatcher(plan, knows);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(fs.readFileSync(log, 'utf8'), new RegExp(`--out ${out} --motion ${motion} --root`));
+  assert.ok(fs.readFileSync(log, 'utf8').includes(`--out ${out} --motion ${motion} --root`));
   assert.match(r.stdout, /advice: rule live-hold @0\.\d+s dead-hold: nothing moves/);
   fs.rmSync(log, { force: true });
-  const old = stub(`case "$*" in *--help*) echo "usage: render <page>"; exit 0;; esac\necho "$@" >> ${log}\nexit 0`);
+  const old = stub(`case "$*" in *--help*) echo "usage: render <page>"; exit 0;; esac\necho "$@" >> ${sh(log)}\nexit 0`);
   assert.equal(runDispatcher(plan, old).status, 0);
   assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /--motion/);
 });
@@ -166,7 +186,7 @@ test('native and auto add the page sound to the silent mp4 the engine wrote', ()
   const tone = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.5', path.join(film, 'tone.wav')]);
   assert.equal(tone.status, 0);
   const out = path.join(film, 'out.mp4');
-  const engine = stub(`[ "$1" = check ] && exit 0\nffmpeg -y -loglevel error -f lavfi -i color=c=black:s=64x64:r=30:d=1 -c:v libx264 -pix_fmt yuv420p "${out}"`);
+  const engine = stub(`[ "$1" = check ] && exit 0\nffmpeg -y -loglevel error -f lavfi -i color=c=black:s=64x64:r=30:d=1 -c:v libx264 -pix_fmt yuv420p "${sh(out)}"`);
   const hasAudio = () => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', out], { encoding: 'utf8' }).stdout.trim();
   for (const mode of ['native', 'auto']) {
     fs.rmSync(out, { force: true });
@@ -188,10 +208,10 @@ test('native --data renders a sibling copy of the page that sets window.VAWE_DAT
   fs.writeFileSync(path.join(film, 'page.html'), html);
   const seen = path.join(film, 'seen.html');
   const out = path.join(film, 'out.mp4');
-  const engine = stub(`[ "$1" = check ] && exit 0\ncp "$2" "${seen}"\nffmpeg -y -loglevel error -f lavfi -i color=c=black:s=64x64:r=30:d=1 -c:v libx264 -pix_fmt yuv420p "${out}"`);
+  const engine = stub(`[ "$1" = check ] && exit 0\ncp "$2" "${sh(seen)}"\nffmpeg -y -loglevel error -f lavfi -i color=c=black:s=64x64:r=30:d=1 -c:v libx264 -pix_fmt yuv420p "${sh(out)}"`);
   const page = path.join(film, 'page.html');
   const plan = { mode: 'native', blockers: [], page, sound: false, small: true, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render', page, '--out', out], out }] };
-  const r = spawnSync(process.execPath, ['harness/media/engine-render.mjs', JSON.stringify(plan)], { encoding: 'utf8', env: { ...process.env, VAWE_ENGINE_BIN: engine, VAWE_DATA: '{"a":"</script>"}' } });
+  const r = runDispatcher(plan, engine, { VAWE_DATA: '{"a":"</script>"}' });
   assert.equal(r.status, 0, r.stderr);
   assert.match(fs.readFileSync(seen, 'utf8'), /^<script>window\.VAWE_DATA = \{"a":"\\u003c\/script>"\};<\/script>\n<meta name="duration"/);
   assert.deepEqual(fs.readdirSync(film).filter((f) => f.startsWith('.vawe-data')), []);
@@ -210,7 +230,7 @@ test('native --lock-length writes the stated length back as the meta says, and s
 });
 
 test('engineAvailable reports availability, bin, and source', () => {
-  const okBin = stub('exit 0');
+  const okBin = WINDOWS ? process.execPath : stub('exit 0');
   assert.deepEqual(engineAvailable({ VAWE_ENGINE_BIN: okBin }), { available: true, bin: okBin, source: 'env' });
   const badBin = path.join(dir, 'missing-ve');
   assert.deepEqual(engineAvailable({ VAWE_ENGINE_BIN: badBin }), { available: false, bin: badBin, source: 'env' });
@@ -228,20 +248,14 @@ test('renderNative writes .live.json telemetry on success and error', () => {
   fs.writeFileSync(filmPage, '<meta name="duration" content="1"><section data-world="a"></section>');
   const out = path.join(work, 'out', 'demo-draft.mp4');
   const okPlan = { mode: 'native', blockers: [], page: filmPage, sound: false, chrome: { script: 'tests/fixtures/engine-chrome-stub.mjs', args: [] }, runs: [{ native: ['render', filmPage, '--out', out], out }] };
-  const okRes = spawnSync(process.execPath, ['harness/media/engine-render.mjs', JSON.stringify(okPlan)], {
-    encoding: 'utf8',
-    env: { ...process.env, VAWE_WORK: work, VAWE_ENGINE_BIN: stub('[ "$1" = check ] && exit 0\nexit 0') },
-  });
+  const okRes = runDispatcher(okPlan, stub('[ "$1" = check ] && exit 0\nexit 0'), { VAWE_WORK: work });
   assert.equal(okRes.status, 0, okRes.stderr);
   const doneLive = readLiveState('demo', work);
   assert.equal(doneLive.state, 'done');
   assert.equal(doneLive.engine, 'native');
   assert.equal(doneLive.outPath, out);
 
-  const errRes = spawnSync(process.execPath, ['harness/media/engine-render.mjs', JSON.stringify(okPlan)], {
-    encoding: 'utf8',
-    env: { ...process.env, VAWE_WORK: work, VAWE_ENGINE_BIN: stub('[ "$1" = check ] && exit 0\nexit 4') },
-  });
+  const errRes = runDispatcher(okPlan, stub('[ "$1" = check ] && exit 0\nexit 4'), { VAWE_WORK: work });
   assert.equal(errRes.status, 4);
   const errLive = readLiveState('demo', work);
   assert.equal(errLive.state, 'error');
@@ -254,7 +268,7 @@ test('engineStatus reports the binary, its version and whether ANGLE is present'
   const { engineStatus, angleDir } = await import('../../harness/cli/engine.mjs');
   const run = (bin, args) => (bin === '/e/vawe-engine' && args[0] === '--version' ? 'vawe-engine 0.0.1\n' : null);
   const env = { VAWE_ENGINE_BIN: '/e/vawe-engine' };
-  const both = (d) => new Set([`${d}/libEGL.dylib`, `${d}/libGLESv2.dylib`]);
+  const both = (d) => new Set(angleLibs().map((lib) => path.join(d, lib)));
   const withAngle = engineStatus({ ...env, VE_ANGLE_DIR: '/a' }, run, (p) => both('/a').has(p));
   assert.deepEqual(withAngle, { found: true, bin: '/e/vawe-engine', source: 'env', version: 'vawe-engine 0.0.1', webgl: true });
   assert.equal(engineStatus({ ...env, VE_ANGLE_DIR: '/a' }, run, () => false).webgl, false);

@@ -65,7 +65,8 @@ const devLines = (cwd) => {
   return fs.readFileSync(path.join(dir, file), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 };
 
-test('a draft killed while it waits for a render slot logs a failed dev line', async () => {
+// Windows ends a process on SIGTERM without telling it, so there is no moment to write the line.
+test('a draft killed while it waits for a render slot logs a failed dev line', { skip: process.platform === 'win32' && 'no SIGTERM handler on Windows' }, async () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-robust-'));
   const slots = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-robust-slots-'));
   fs.writeFileSync(path.join(slots, 'slot-0.json'), JSON.stringify({ pid: process.pid, start: new Date().toISOString(), kind: 'draft', who: 'holder' }));

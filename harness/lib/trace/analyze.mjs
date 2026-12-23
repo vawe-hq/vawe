@@ -148,7 +148,7 @@ export function analyze(fold, file, readRuns = () => []) {
   const first = stageFirstUse(calls, events, startMs);
   const rounds = roundsOf(fold, events, judges);
   return {
-    file, kind: file.includes('/subagents/') ? 'sub' : 'main',
+    file, kind: /[\\/]subagents[\\/]/.test(file) ? 'sub' : 'main',
     session: meta.session ?? null, agent: meta.agent ?? null, label: calls.find((c) => c.label)?.label ?? null,
     model: [...meta.models].join(',') || null, cwd: meta.cwd ?? null, branch: meta.branch ?? null,
     start: meta.startMs ? new Date(meta.startMs).toISOString() : null, end: meta.endMs ? new Date(meta.endMs).toISOString() : null,

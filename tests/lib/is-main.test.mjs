@@ -42,3 +42,11 @@ test('isMain compares the file URL of a path, never the raw path', () => {
   assert.equal(isMain(`file://${file}`, file), process.platform !== 'win32' && !file.includes(' '));
   assert.equal(isMain(pathToFileURL(file).href, undefined), false);
 });
+
+test('no script reads import.meta.url as a string or a URL pathname to find itself: neither is a path on Windows, so such a CLI does nothing there and exits 0', () => {
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const scripts = ['bin', 'core', 'generators', 'harness', 'quality'].flatMap((d) => fs.readdirSync(path.join(root, d), { recursive: true }).map((f) => path.join(d, f)))
+    .filter((f) => /\.m?js$/.test(f) && !f.includes('node_modules'));
+  const raw = scripts.filter((f) => /import\.meta\.url(?:\s*===?\s*`file:|\.endsWith\(|\)\.pathname)/.test(fs.readFileSync(path.join(root, f), 'utf8')));
+  assert.deepEqual(raw, [], 'use isMain(import.meta.url) from harness/lib/is-main.mjs');
+});

@@ -30,6 +30,6 @@ test('tileGrid names the ffmpeg reason when an input is missing', () => {
   try {
     const list = tiles(2, dir);
     fs.rmSync(list[1]);
-    assert.throws(() => tileGrid(list, { cols: 2, tw: 600, th: 338, out: path.join(dir, 'o.png') }), /ffmpeg failed \(.*t1\.png/);
+    assert.throws(() => tileGrid(list, { cols: 2, tw: 600, th: 338, out: path.join(dir, 'o.png') }), /ffmpeg failed \([\s\S]*t1\.png/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

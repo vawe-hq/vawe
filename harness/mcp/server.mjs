@@ -12,6 +12,7 @@ import { ideaFindings } from '../lib/ideas.mjs';
 import { boardVerify } from '../lib/board-verify.mjs';
 import { writeFileAtomic } from '../lib/atomic-write.mjs';
 import { ENGINE, WORK } from '../lib/workspace.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 import { checkInstall } from '../lib/install-check.mjs';
 import { ensureStudio } from '../lib/studio-daemon.mjs';
 import { isRunning } from '../lib/running-work.mjs';
@@ -220,7 +221,7 @@ function editDoc({ film, file, old, new: replacement }, work, sent) {
 
 function kitLines(p) {
   const kitDir = path.join(p.dir, 'kit');
-  const parts = fs.existsSync(kitDir) ? fs.readdirSync(kitDir, { recursive: true }).filter((f) => fs.statSync(path.join(kitDir, f)).isFile()).sort() : [];
+  const parts = fs.existsSync(kitDir) ? fs.readdirSync(kitDir, { recursive: true }).filter((f) => fs.statSync(path.join(kitDir, f)).isFile()).map((f) => posixPath(f)).sort() : [];
   return [
     ...(parts.length ? parts.map((f) => `kit part: films/${path.basename(p.dir)}/kit/${f}`) : [`no kit yet: write films/${path.basename(p.dir)}/kit/ with vawe_write_doc (DESIGN.md first)`]),
     'moves, picked by job: prompts/moves/README.md (copy the snippet; every curve is an EASE name)',
