@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { kindOfFile, parseSize, slotListProblem, parseSlotArgs, planSlots, placeholderLines } from '../../harness/lib/template-slots.mjs';
 
 const image = { key: 'screen-1', label: 'Main app screen', kind: 'image', size: '1600x1000', file: 'assets/slots/screen-1.png', where: 'the laptop' };
@@ -51,8 +52,8 @@ test('a bad slot list names the slot and the field', () => {
 test('parseSlotArgs splits at the first = and expands ~/', () => {
   assert.deepEqual(parseSlotArgs(['screen-1=/a/b.png', 'clip-1=~/c d/e=f.mp4', 'x=~'], '/home/me'), [
     { key: 'screen-1', path: '/a/b.png' },
-    { key: 'clip-1', path: '/home/me/c d/e=f.mp4' },
-    { key: 'x', path: '/home/me' },
+    { key: 'clip-1', path: path.join('/home/me', 'c d/e=f.mp4') },
+    { key: 'x', path: path.normalize('/home/me') },
   ]);
 });
 

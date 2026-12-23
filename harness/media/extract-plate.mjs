@@ -2,6 +2,7 @@
 // harness/media/extract-plate.mjs: extracts a clean upscaled background plate from a reference video at `--at <s>`.
 // Optionally inpaints a foreground box via ffmpeg `delogo` (`--clean-box x,y,w,h` in normalized 0..1 coords).
 //   node harness/media/extract-plate.mjs <ref.mp4> --at 0.45 --out plate.jpg [--size 1920x1080]
+import { isMain } from '../lib/is-main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -25,7 +26,7 @@ export function extractPlate(video, { at = 0.5, out, size = '1920x1080', cleanBo
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const valued = new Set(['--at', '--out', '--size', '--clean-box']);

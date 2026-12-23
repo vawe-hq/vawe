@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { transition, runnerLost } from '../../harness/lib/job-state.mjs';
+import { killTree } from '../../harness/lib/kill-tree.mjs';
 
 const SHIP_JOB = path.resolve('harness/media/ship-job.mjs');
 const PAGE = 'films/demo/page.html';
@@ -23,9 +25,10 @@ function cleanup(cwd) {
   const dir = path.join(cwd, 'out', 'ship-jobs');
   for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json'))) {
     const { pid } = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-    if (pid) { try { process.kill(-pid, 'SIGKILL'); } catch { /* already gone */ } }
+    if (pid) killTree(pid, 'SIGKILL');
   }
-  fs.rmSync(cwd, { recursive: true, force: true });
+  // Windows keeps the folder a while after the process that ran in it ended.
+  fs.rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 const jobFile = (cwd, id) => path.join(cwd, 'out', 'ship-jobs', `${id}.json`);
 const writeJob = (cwd, job) => fs.writeFileSync(jobFile(cwd, 'demo-1'), JSON.stringify({ id: 'demo-1', page: PAGE, film: 'demo', args: [], query: '', log: path.join(cwd, 'out', 'ship-jobs', 'demo-1.log'), startedAt: Date.now(), ...job }));
@@ -72,12 +75,12 @@ test('start records the runner pid, so a starting job can be cancelled', () => {
     const out = ship(cwd, ['start', PAGE]).stdout;
     const id = /^job (\S+) started/m.exec(out)[1];
     assert.equal(typeof readJob(cwd, id).pid, 'number');
-    process.kill(-readJob(cwd, id).pid, 'SIGKILL');
+    killTree(readJob(cwd, id).pid, 'SIGKILL');
   } finally { cleanup(cwd); }
 });
 
 test('a new start kills the runner of a starting job it cancels', async () => {
-  const sleeper = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' });
+  const sleeper = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { detached: true, stdio: 'ignore' });
   const exited = new Promise((r) => sleeper.once('exit', r));
   const cwd = workdir({ status: 'starting', pid: sleeper.pid });
   try {
@@ -107,9 +110,9 @@ test('a state file is never written in place: every write goes to a temp file an
   const preload = path.join(cwd, 'preload.mjs');
   fs.writeFileSync(preload, `import fs from 'node:fs';\nconst w = fs.writeFileSync;\nfs.writeFileSync = (f, ...a) => { const fd = fs.openSync(${JSON.stringify(log)}, 'a'); fs.writeSync(fd, String(f) + '\\n'); fs.closeSync(fd); return w(f, ...a); };\n`);
   try {
-    const out = ship(cwd, ['start', PAGE], {}, ['--import', preload]).stdout;
+    const out = ship(cwd, ['start', PAGE], {}, ['--import', pathToFileURL(preload).href]).stdout;
     const id = /^job (\S+) started/m.exec(out)[1];
-    process.kill(-readJob(cwd, id).pid, 'SIGKILL');
+    killTree(readJob(cwd, id).pid, 'SIGKILL');
     const writes = fs.readFileSync(log, 'utf8').split('\n').filter((f) => f.includes('ship-jobs'));
     assert.ok(writes.length > 0);
     for (const f of writes) assert.doesNotMatch(f, /\.json$/, f);

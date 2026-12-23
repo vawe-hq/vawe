@@ -65,7 +65,7 @@ test("stillArgs puts -ss before -i for a URL and after it for a local file", () 
 });
 
 test("stillPath names a URL by its file, without the query", () => {
-  assert.match(stillPath("https://x.test/d/clip.mp4?sig=1", "2"), /out\/still\/clip-2s\.png$/);
+  assert.match(stillPath("https://x.test/d/clip.mp4?sig=1", "2"), /out[\\/]still[\\/]clip-2s\.png$/);
 });
 
 test('still --at 0 of a page with no duration is one frame; a later --at still refuses', () => {

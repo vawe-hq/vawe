@@ -10,6 +10,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const REPO_BUILD = path.join(ROOT, 'engine', 'target', 'release', 'vawe-engine');
 const INSTALLER = path.join(ROOT, 'harness', 'lib', 'engine-install.mjs');
 const resolvePackage = (id) => createRequire(import.meta.url).resolve(id);
+const LIB_EXT = { win32: 'dll', darwin: 'dylib' };
+/** The file names of the two ANGLE libraries on a platform, as the engine's webgl.rs loads them. Pure. */
+export const angleLibs = (platform = process.platform) => ['libEGL', 'libGLESv2'].map((lib) => `${lib}.${LIB_EXT[platform] ?? 'so'}`);
 
 export const enginePackage = (platform = process.platform, arch = process.arch) => `@vawe/engine-${platform}-${arch}`;
 export const vaweVersion = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
@@ -37,7 +40,7 @@ export function engineBin(env = process.env) {
 
 /** The folder that holds ANGLE for WebGL: VE_ANGLE_DIR alone when set, else the binary's folder, else the cache. Null when none has both libraries. */
 export function angleDir(bin, env = process.env, exists = fs.existsSync) {
-  const has = (d) => exists(path.join(d, 'libEGL.dylib')) && exists(path.join(d, 'libGLESv2.dylib'));
+  const has = (d) => angleLibs().every((lib) => exists(path.join(d, lib)));
   const candidates = env.VE_ANGLE_DIR ? [env.VE_ANGLE_DIR] : [path.dirname(bin), path.join(os.homedir(), '.cache', 'vawe-engine', 'angle')];
   return candidates.find(has) ?? null;
 }

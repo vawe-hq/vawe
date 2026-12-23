@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { probeEntries } from './ffprobe.mjs';
 
 const clampBox = (box, W, H) => {
   const x = Math.max(0, Math.min(W - 2, Math.round(box.x)));
@@ -45,8 +46,7 @@ export function probeSize(video) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
     'stream=width,height', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1', video],
     { encoding: 'utf8' });
-  const fields = Object.fromEntries(String(r.stdout).trim().split('\n').filter(Boolean)
-    .map((l) => l.split('=')).map(([k, v]) => [k, v]));
+  const fields = Object.fromEntries(probeEntries(r.stdout));
   return { width: +fields.width || 0, height: +fields.height || 0, duration: +fields.duration || 0 };
 }
 

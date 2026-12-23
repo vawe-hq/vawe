@@ -54,7 +54,7 @@ export function lostIgnored(wt, main, rel, stores = linkedStores()) {
   if (st.isSymbolicLink()) return stores.includes(bare) ? [] : [bare];
   if (st.isDirectory() && stores.includes(bare)) return [bare];
   if (!st.isDirectory()) return sameFile(at, path.join(main, bare)) ? [] : [bare];
-  return fs.readdirSync(at).flatMap((name) => lostIgnored(wt, main, path.join(bare, name), stores));
+  return fs.readdirSync(at).flatMap((name) => lostIgnored(wt, main, `${bare}/${name}`, stores));
 }
 
 const inside =(cwd, dir) => cwd === dir || cwd.startsWith(dir + path.sep);
@@ -63,7 +63,8 @@ const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
 /** One entry per worktree: its facts and `keep`, the reason it stays ('' when it can be removed). */
 export function planPrune(cwd, now = Date.now()) {
   const here = real(cwd);
-  const trees = parseWorktrees(run(cwd, ['worktree', 'list', '--porcelain']));
+  // git prints C:/x on Windows: resolve gives the path every caller compares with.
+  const trees = parseWorktrees(run(cwd, ['worktree', 'list', '--porcelain'])).map((w) => ({ ...w, path: path.resolve(w.path) }));
   const mainPath = trees[0].path;
   return trees.map((w, i) => {
     const present = fs.existsSync(w.path);

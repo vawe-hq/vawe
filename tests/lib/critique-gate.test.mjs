@@ -62,7 +62,7 @@ test('a fresh judge verdict on the current page passes; one on an older page ref
   assert.equal(gate(f, [dev, judged({ pageHash: f.digest })]), null);
   const old = gate(f, [dev, judged({ pageHash: 'old' })]);
   assert.match(old, /no fresh review of the current page/);
-  assert.match(old, new RegExp(`run bin/vawe critique ${f.page} --fresh `));
+  assert.ok(old.includes(`run bin/vawe critique ${f.page} --fresh `), old);
   assert.doesNotMatch(old, /judge/);
   assert.match(old, /exit 2 means the claude CLI is missing/);
   assert.match(gate(f, [dev, judged()]), /no fresh review/);

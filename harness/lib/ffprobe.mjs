@@ -1,5 +1,8 @@
 import { spawnSync } from 'node:child_process';
 
+/** The [key, value] pairs of `ffprobe -of default=noprint_wrappers=1`, in order. ffprobe ends each line with CRLF on Windows. Pure. */
+export const probeEntries = (stdout) => String(stdout).trim().split(/\r?\n/).filter(Boolean).map((l) => l.split('='));
+
 /** Reads media duration in seconds via ffprobe, or returns `fallback` when missing or unreadable. */
 export function mediaDuration(file, fallback = null) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });

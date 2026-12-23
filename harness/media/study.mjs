@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { drawtext, ffmpegOrDie, drawtextFont } from '../lib/scratch.mjs';
-import { hasAudioStream } from '../lib/ffprobe.mjs';
+import { hasAudioStream, probeEntries } from '../lib/ffprobe.mjs';
 import { measureSpan } from './content.mjs';
 import { clusterCuts, detectCuts, detectSeams, detectPans, detectCrossfades, frameSeries, mergeJoints, motionDeltaSeries } from './shot-detect.mjs';
 
@@ -107,8 +107,7 @@ if (argv.includes('--content-only')) {
 const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
   'stream=width,height,r_frame_rate,avg_frame_rate,nb_frames', '-show_entries', 'format=duration',
   '-of', 'default=noprint_wrappers=1', VIDEO], { encoding: 'utf8' });
-const fields = Object.fromEntries(String(probe.stdout).trim().split('\n').filter(Boolean)
-  .map((l) => l.split('=')).map(([k, v]) => [k, v]));
+const fields = Object.fromEntries(probeEntries(probe.stdout));
 const width = +fields.width, height = +fields.height;
 const duration = +fields.duration;
 const rate = (v) => { const m = /^(\d+)(?:\/(\d+))?$/.exec(String(v || '')); return m ? +m[1] / (m[2] ? +m[2] : 1) : 0; };

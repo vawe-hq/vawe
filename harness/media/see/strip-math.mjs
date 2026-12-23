@@ -140,7 +140,7 @@ export function energyLines(energy, from, to, { compact = false } = {}) {
 }
 
 /** The film name a mp4 of out/ belongs to: `out/<name>.mp4`, `<name>-draft.mp4` or `<name>.web.mp4` give <name>. Pure. */
-export const filmNameOf = (file) => file.split('/').pop().replace(/\.(web\.)?mp4$/, '').replace(/-draft$/, '');
+export const filmNameOf = (file) => file.split(/[\\/]/).pop().replace(/\.(web\.)?mp4$/, '').replace(/-draft$/, '');
 
 const bucketOf = (t) => Math.floor(t / SAMPLE_S + 1e-9) * SAMPLE_S;
 

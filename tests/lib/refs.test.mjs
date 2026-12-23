@@ -8,8 +8,9 @@ import { addPlan, positionals, ytDlpArgs, downscaleFilter, parseVerified, filmTy
 
 test('the frame manifest numbers each frame and holds its absolute path; frameLines prints it', () => {
   const m = frameManifest('a', [{ t: 0.14, file: '/r/frames/a/key-1-0.1s.png' }, { t: 3.62, file: '/r/frames/a/key-2-3.6s.png' }]);
-  assert.deepEqual(m, { id: 'a', frames: [{ n: 1, t: 0.1, file: '/r/frames/a/key-1-0.1s.png' }, { n: 2, t: 3.6, file: '/r/frames/a/key-2-3.6s.png' }] });
-  assert.deepEqual(frameLines(m), ['  1  0.1 s  /r/frames/a/key-1-0.1s.png', '  2  3.6 s  /r/frames/a/key-2-3.6s.png']);
+  const [one, two] = ['/r/frames/a/key-1-0.1s.png', '/r/frames/a/key-2-3.6s.png'].map((f) => path.resolve(f));
+  assert.deepEqual(m, { id: 'a', frames: [{ n: 1, t: 0.1, file: one }, { n: 2, t: 3.6, file: two }] });
+  assert.deepEqual(frameLines(m), [`  1  0.1 s  ${one}`, `  2  3.6 s  ${two}`]);
 });
 
 test('readFrameManifest reads frames/<id>/frames.json and is null when it is absent', () => {
@@ -83,7 +84,7 @@ test('pickRefs takes the two closest lengths of the type, ties by id, and skips 
 
 test('refsDir prefers VAWE_REFS_DIR', () => {
   assert.equal(refsDir({ VAWE_REFS_DIR: '/r' }, '/h'), '/r');
-  assert.equal(refsDir({}, '/h'), '/h/.vawe/refs');
+  assert.equal(refsDir({}, '/h'), path.join('/h', '.vawe/refs'));
 });
 
 test('chooseRefs gives the picked sheets, or one line saying why none', () => {
@@ -109,7 +110,7 @@ test('the yt-dlp argv ends with the url, for a YouTube and an X url', () => {
     const args = ytDlpArgs(url, '/r');
     assert.equal(args.at(-1), url);
     assert.equal(args.filter((a) => a === url).length, 1);
-    assert.equal(args[args.indexOf('-o') + 1], '/r/%(id)s.%(ext)s');
+    assert.equal(args[args.indexOf('-o') + 1], path.join('/r', '%(id)s.%(ext)s'));
   }
 });
 
