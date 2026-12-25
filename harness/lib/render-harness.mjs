@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { pidAlive } from './pid-alive.mjs';
-import { killTree } from './kill-tree.mjs';
+import { killTree, system32 } from './kill-tree.mjs';
 import { createRequire } from 'node:module';
 import { Browser, computeExecutablePath, install } from '@puppeteer/browsers';
 
@@ -125,7 +125,7 @@ export function unownedChromePids(psText) {
 
 /** The command line of a pid, '' when it is gone: a pid the OS gave to another program must not be killed. */
 const commandOf = (pid) => String((process.platform === 'win32'
-  ? spawnSync('powershell.exe', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`], { encoding: 'utf8', windowsHide: true })
+  ? spawnSync(system32('WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`], { encoding: 'utf8', windowsHide: true })
   : spawnSync('ps', ['-p', pid, '-o', 'command='], { encoding: 'utf8' })).stdout ?? '');
 
 export function reapOrphanBrowsers(dir = CHROME_DIR, psText = spawnSync('ps', ['-axww', '-o', 'pid=,ppid=,command='], { encoding: 'utf8' }).stdout || '') {

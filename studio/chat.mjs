@@ -1,6 +1,6 @@
 // studio/chat.mjs: the studio's chat sidebar backend. One prompt in, a headless `claude -p` run's output
 // out as Server-Sent Events; --resume keeps one conversation until `reset`. One run at a time.
-import { spawn } from 'node:child_process';
+import { spawnCli } from '../harness/lib/cli-spawn.mjs';
 
 const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
 
@@ -23,12 +23,12 @@ export function chatRoutes({ cwd, tools, context }) {
       if (!prompt) return json(res, 400, { ok: false, error: 'empty prompt' });
       if (job) return json(res, 409, { ok: false, error: 'a chat run is already going' });
       const allowed = typeof tools === 'function' ? tools() : tools;
-      const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', 'sonnet',
-        '--allowedTools', allowed, '--append-system-prompt', context(prompt)];
+      const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'sonnet',
+        '--allowedTools', allowed, { flag: '--append-system-prompt', text: context(prompt) }];
       if (sessionId) args.push('--resume', sessionId);
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-      const child = spawn('claude', args, { cwd });
+      const child = spawnCli('claude', args, { cwd, input: prompt });
       job = child;
       let buf = '', stderr = '';
       child.stdout.on('data', (chunk) => {

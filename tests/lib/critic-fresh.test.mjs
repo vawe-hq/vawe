@@ -102,7 +102,7 @@ function run(page, env) {
   return spawnSync(process.execPath, [path.join(REPO, 'harness/media/critic-fresh.mjs'), page, '--since', '0', ...(env.MODEL ? ['--model', env.MODEL] : [])], { cwd: env.CWD, encoding: 'utf8', env: { ...process.env, ...env, VAWE_VERB_NOTES: env.NOTES } });
 }
 
-// The stub is an sh script named claude. Windows starts only claude.exe, so there these tests would run the person's real CLI.
+// The stub is an sh script named claude, which Windows cannot start, so there these tests would run the person's real CLI.
 const NEEDS_STUB = { skip: process.platform === 'win32' && 'needs an sh script as claude on PATH' };
 
 test('critic-fresh writes the next critique file, prints the verdict, notes fresh; no claude CLI exits 2', NEEDS_STUB, () => {

@@ -3,7 +3,7 @@
 // the files vawe already writes. `node harness/dev/harness-bench.mjs --help` lists the flags.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { foldRows } from '../lib/trace/fold.mjs';
@@ -11,6 +11,7 @@ import { verbEvents } from '../lib/trace/verbs.mjs';
 import { stageFirstUse, stageOrder } from '../lib/trace/stages.mjs';
 import { readRuns, runsDir } from '../lib/runlog.mjs';
 import { isMain } from '../lib/is-main.mjs';
+import { spawnCli } from '../lib/cli-spawn.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const BASELINE = path.join(ROOT, 'quality/baselines/harness-bench.json');
@@ -182,15 +183,15 @@ export const filmNameFor = (prompt, stamp = Date.now()) => `bench-${prompt.id}-$
 
 export const agentPrompt = (prompt, film) => `Make this film with vawe, in a film called ${film}: ${prompt.request} Stop after the first draft.`;
 
-/** The `claude` argv of one session. The plugin variant adds the plugin folder (--plugin-dir) or the MCP config (--mcp-config). */
-export function claudeArgs({ prompt, film, variant, plugin, mcpConfig, model }) {
+/** The `claude` argv of one session, whose prompt goes on stdin. The plugin variant adds the plugin folder (--plugin-dir) or the MCP config (--mcp-config). */
+export function claudeArgs({ variant, plugin, mcpConfig, model }) {
   const allowed = ['Bash', 'Read', 'Write', 'Edit', 'MultiEdit', 'Glob', 'Grep', 'Skill', 'Agent'];
   if (variant === 'plugin') {
     if (!plugin && !mcpConfig) throw new Error('--variant plugin needs --plugin <dir> or --mcp-config <file>');
     // A headless session denies an MCP tool that --allowedTools does not name; a plugin server's tools are mcp__plugin_<plugin>_<server>__*.
     allowed.push(plugin ? 'mcp__plugin_vawe-agent_vawe' : 'mcp__vawe');
   }
-  const args = ['-p', agentPrompt(prompt, film), '--output-format', 'stream-json', '--verbose',
+  const args = ['-p', '--output-format', 'stream-json', '--verbose',
     '--permission-mode', 'acceptEdits', '--allowedTools', allowed.join(',')];
   if (model) args.push('--model', model);
   if (plugin && variant === 'plugin') args.push('--plugin-dir', plugin);
@@ -198,9 +199,9 @@ export function claudeArgs({ prompt, film, variant, plugin, mcpConfig, model }) 
   return args;
 }
 
-function runClaude(args, { cwd, env }) {
+function runClaude(args, { cwd, env, input }) {
   return new Promise((resolve, reject) => {
-    const child = spawn('claude', args, { cwd, env, stdio: ['ignore', 'pipe', 'inherit'] });
+    const child = spawnCli('claude', args, { cwd, env, input, stdio: ['pipe', 'pipe', 'inherit'] });
     let out = '';
     const timer = setTimeout(() => child.kill('SIGTERM'), SESSION_LIMIT_MS);
     child.stdout.on('data', (d) => { out += d; });
@@ -216,7 +217,7 @@ export async function runOne(prompt, { variant, plugin, mcpConfig, model, pitchD
   const film = filmNameFor(prompt);
   const startMs = Date.now();
   const env = { ...process.env, VAWE_AGENT: film, VAWE_MODEL: model ?? process.env.VAWE_MODEL ?? '', ...(pitchDir ? { VAWE_PITCH_DIR: path.resolve(pitchDir) } : {}) };
-  const text = await runClaude(claudeArgs({ prompt, film, variant, plugin, mcpConfig, model }), { cwd: root, env });
+  const text = await runClaude(claudeArgs({ variant, plugin, mcpConfig, model }), { cwd: root, env, input: agentPrompt(prompt, film) });
   fs.mkdirSync(path.join(root, 'out'), { recursive: true });
   fs.writeFileSync(path.join(root, 'out', `${film}.bench-stream.jsonl`), text);
   const counts = await countFirstDraft({
@@ -324,7 +325,8 @@ async function main(argv) {
   if (!prompts.length) throw new Error(`no prompt "${v.only}"`);
   const opts = { variant: v.variant, plugin: v.plugin, mcpConfig: v['mcp-config'], model: v.model, pitchDir: v['pitch-dir'] };
   if (v['dry-run']) {
-    for (const p of prompts) console.log(['claude', ...claudeArgs({ prompt: p, film: filmNameFor(p), ...opts })].map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(' '));
+    const [print, ...flags] = claudeArgs(opts);
+    for (const p of prompts) console.log(['claude', print, agentPrompt(p, filmNameFor(p)), ...flags].map((a) => (/\s/.test(a) ? JSON.stringify(a) : a)).join(' '));
     return;
   }
   const runs = [];
