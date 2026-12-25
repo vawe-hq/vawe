@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const SCRIPT = path.resolve('harness/media/pitch.mjs');
-// The stub is an sh script named claude. Windows starts only claude.exe, so there these tests would run the person's real CLI.
+// The stub is an sh script named claude, which Windows cannot start, so there these tests would run the person's real CLI.
 const NEEDS_STUB = { skip: process.platform === 'win32' && 'needs an sh script as claude on PATH' };
 
 function sandbox(reply) {

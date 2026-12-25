@@ -1,6 +1,6 @@
 // studio/chat.mjs: the studio's chat backend for Claude Code. One prompt in, a headless `claude -p` run's output
 // out as Server-Sent Events; --resume keeps one conversation until `reset`. One run at a time.
-import { spawn } from 'node:child_process';
+import { spawnCli } from '../harness/lib/cli-spawn.mjs';
 
 export function eventStream(res) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
@@ -12,13 +12,13 @@ const DENIED_READS = 'Read(**/.env*),Read(**/*.key),Read(**/*.pem)';
 
 // Pasted material reaches the agent, so it gets no shell, no MCP server, no user settings, the web only on linked hosts,
 // and (--restricted) no file outside the film folder it runs in and readDirs.
-export function claudeArgs({ prompt, context, page, hosts, readDirs, sessionId }) {
+export function claudeArgs({ context, page, hosts, readDirs, sessionId }) {
   const web = hosts.length ? ['WebFetch'] : [];
   const tools = ['Read', 'Glob', 'Grep', 'Edit', ...web];
   const allowed = ['Read', 'Glob', 'Grep', `Edit(${page})`, ...hosts.map((host) => `WebFetch(domain:${host})`)];
-  const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', 'sonnet',
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'sonnet',
     '--restricted', '--strict-mcp-config', '--tools', tools.join(','), '--allowedTools', allowed.join(','),
-    '--disallowedTools', DENIED_READS, '--append-system-prompt', context, ...readDirs.flatMap((dir) => ['--add-dir', dir])];
+    '--disallowedTools', DENIED_READS, { flag: '--append-system-prompt', text: context }, ...readDirs.flatMap((dir) => ['--add-dir', dir])];
   if (sessionId) args.push('--resume', sessionId);
   return args;
 }
@@ -56,7 +56,7 @@ export function claudeChat() {
     const send = eventStream(res);
     if (job) { send('done', { error: 'a chat run is already going', ...finish() }); return res.end(); }
     if (cwd !== sessionDir) { reset(); sessionDir = cwd; }
-    const child = spawn('claude', claudeArgs({ ...message, sessionId }), { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnCli('claude', claudeArgs({ ...message, sessionId }), { cwd, input: message.prompt });
     job = child;
     let stderr = '';
     let ended = false;
