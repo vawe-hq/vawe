@@ -90,7 +90,8 @@ test('every cell of a 30 fps grid shows its own frame', () => {
 test('--out is a file for a .png path and a folder for any other path, in every mode', () => {
   const { dir, refs } = makeRefs();
   const file = path.join(dir, 'm01.png');
-  const m = run(refs, [ID, '--moment', '1', '--out', file], dir);
+  // 0.2 s is one grid: a longer span is a set, and a set is m01-01.png, m01-02.png.
+  const m = run(refs, [ID, '--moment', '1', '--span', '0.2', '--out', file], dir);
   assert.equal(m.status, 0, m.stderr + m.stdout);
   assert.ok(fs.statSync(file).isFile(), 'm01.png is a file, not a folder');
   const folder = path.join(dir, 'grids');

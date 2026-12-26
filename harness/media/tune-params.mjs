@@ -3,6 +3,7 @@
 // Tunes literal numeric parameters (`--param k=v` or `const PARAMS = { ... }`) against a reference video's
 // motion curve + SSIM using fast native vawe-engine probes.
 //   node harness/media/tune-params.mjs <page.html> --vs <ref.mp4> --spec <tune.json> [--engine <bin>] [--rounds 2]
+import { isMain } from '../lib/is-main.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -69,7 +70,7 @@ export function writePageParams(html, params) {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const valued = new Set(['--vs', '--spec', '--engine', '--rounds', '--root']);

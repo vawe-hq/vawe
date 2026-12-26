@@ -211,7 +211,7 @@ test('approve and reject append an owner record with note, draft and page hash; 
   recordOwnerVerdict(page, { verdict: 'reject', note: 'too slow', root });
   assert.equal(fs.existsSync(approvalPath(page, root)), false);
   const [a, r] = readRuns('f', root);
-  assert.deepEqual([a.cmd, a.verdict, a.note, a.draft, a.pageHash], ['approve', 'approve', 'good', path.join('out', 'f-draft.mp4'), pageDigest(page)]);
+  assert.deepEqual([a.cmd, a.verdict, a.note, a.draft, a.pageHash], ['approve', 'approve', 'good', 'out/f-draft.mp4', pageDigest(page)]);
   assert.deepEqual([r.verdict, r.note], ['reject', 'too slow']);
   assert.match(a.draftMtime, /^\d{4}-\d\d-\d\dT/);
 });

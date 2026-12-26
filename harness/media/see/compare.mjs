@@ -381,7 +381,8 @@ export async function writeSheets(result, mp4, refPath, outDirRoot, lastT) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [i, d] of result.deltas.filter((d) => d.confidence === 'low').slice(0, SHEET_LIMIT).entries()) {
     const times = [...new Set([d.refT, d.t].map((t) => Math.round(Math.min(Math.max(t, 0), lastT) * 100) / 100))];
-    d.sheet = path.relative(process.cwd(), await compareFrames({ ours: mp4, ref: refPath, times, out: path.join(dir, `delta-${i + 1}.png`) }));
+    const { out } = await compareFrames({ ours: mp4, ref: refPath, times, out: path.join(dir, `delta-${i + 1}.png`) });
+    d.sheet = path.relative(process.cwd(), out);
   }
 }
 

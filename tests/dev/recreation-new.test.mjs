@@ -6,6 +6,7 @@
 // prints exactly one next step, against the repo's own prompts/moves/clips/overwhelm-collapse.mp4 clip.
 import fs from 'node:fs';
 import path from 'node:path';
+import { posixPath } from '../../harness/lib/posix-path.mjs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -22,7 +23,7 @@ try {
     encoding: 'utf8',
     env: { ...process.env, TYPE: 'recreation', NAME, REF, NO_ROUND_TRIP: '1' },
   });
-  assert(new RegExp(`vawe critique films/recreations/${NAME}/page.html --ref ${REF}`).test(stdout),
+  assert(stdout.includes(`vawe critique films/recreations/${NAME}/page.html --ref ${posixPath(REF)}`),
     `expected the one next-step line: ${stdout}`);
 
   const pagePath = path.join(outDir, 'page.html');

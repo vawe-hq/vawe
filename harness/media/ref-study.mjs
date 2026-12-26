@@ -2,11 +2,13 @@
 // harness/media/ref-study.mjs: generate an adaptive reference study pack (5 fps full-film overview sheets,
 // 10 fps transition seam strips, and study.md with Track A/B instructions + Transition Ledger).
 //   node harness/media/ref-study.mjs <video.mp4> [--fps 5] [--out <dir>]
+import { isMain } from '../lib/is-main.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { probeDuration } from '../lib/media-probe.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 import { OVERVIEW_FPS, SEAM_FPS, SEAM_FRAMES, adaptiveRates, overviewChunks, paginateSeams, pickScenePeaks, seamWindows, shotMidpoints, studyManifestMd } from '../lib/study-plan.mjs';
 import { analyzeMotionProfile } from '../lib/motion-curve.mjs';
 import { extractMotionCurve } from './motion-profile.mjs';
@@ -232,6 +234,7 @@ export function buildReferenceStudy(video, { fps = null, outDir } = {}) {
   const duration = probeDuration(abs);
   if (!(duration > 0)) throw new Error(`could not read duration of ${video}`);
   const sourceFps = probeFps(abs);
+  const shown = posixPath(path.relative(process.cwd(), abs));
   const name = path.basename(abs, path.extname(abs));
   const dir = path.resolve(outDir || path.join('out', 'study', name));
   fs.mkdirSync(dir, { recursive: true });
@@ -261,10 +264,10 @@ export function buildReferenceStudy(video, { fps = null, outDir } = {}) {
   const motionProfile = analyzeMotionProfile(motionSamples, seams);
   fs.writeFileSync(path.join(dir, 'motion-curves.json'), JSON.stringify({ duration, fps: 30, ...motionProfile, samples: motionSamples }, null, 2));
   const uiBlueprint = extractUiBlueprint(abs, shots);
-  if (uiBlueprint) fs.writeFileSync(path.join(dir, 'ui-blueprint.json'), JSON.stringify({ video: path.relative(process.cwd(), abs), shots: uiBlueprint }, null, 2));
+  if (uiBlueprint) fs.writeFileSync(path.join(dir, 'ui-blueprint.json'), JSON.stringify({ video: shown, shots: uiBlueprint }, null, 2));
 
   const md = studyManifestMd({
-    video: path.relative(process.cwd(), abs),
+    video: shown,
     duration,
     overviewSheets,
     seamSheet,
@@ -295,4 +298,4 @@ function main(argv) {
   if (res.heroSheet) console.log(`  hero:     ${path.relative(process.cwd(), path.join(res.dir, res.heroSheet))}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main(process.argv.slice(2));
+if (isMain(import.meta.url)) main(process.argv.slice(2));

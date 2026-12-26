@@ -3,9 +3,11 @@
 // When `<filmDir>/study/study.md` exists and still has `[fill]` rows in its Transition Ledger,
 // refuses to render so no agent can skip studying the reference transitions.
 //   node harness/live/study-gate.mjs <page.html>
+import { isMain } from '../lib/is-main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { checkStudyLedger } from '../lib/study-plan.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 import { WORK } from '../lib/workspace.mjs';
 
 export function checkStudyGate(pagePath, root = WORK) {
@@ -15,7 +17,7 @@ export function checkStudyGate(pagePath, root = WORK) {
   if (!fs.existsSync(studyMd)) return { ok: true };
   const check = checkStudyLedger(fs.readFileSync(studyMd, 'utf8'));
   if (check.ok) return { ok: true, studyMd, ...check };
-  const rel = path.relative(root, studyMd);
+  const rel = posixPath(path.relative(root, studyMd));
   const parts = [];
   if (check.transitions?.unfilled) parts.push(`Transition Ledger ${check.transitions.unfilled}/${check.transitions.total}`);
   if (check.shots?.unfilled) parts.push(`Per-Shot Craft ${check.shots.unfilled}/${check.shots.total}`);
@@ -37,4 +39,4 @@ export function run(args = []) {
   return 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exit(run(process.argv.slice(2)));
+if (isMain(import.meta.url)) process.exit(run(process.argv.slice(2)));

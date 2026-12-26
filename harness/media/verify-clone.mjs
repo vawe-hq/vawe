@@ -7,6 +7,7 @@
 //   4) Audio-Visual Beat Sync (ms offset between visual velocity peaks and ref audio onset hits)
 //   5) Typography Parity (OCR word overlap when tesseract is installed)
 // Usage: node harness/media/verify-clone.mjs <ours.mp4> --vs <ref.mp4> [--out verify.json]
+import { isMain } from '../lib/is-main.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -157,7 +158,7 @@ export async function verifyClone(ours, ref) {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const argv = process.argv.slice(2);
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const valued = new Set(['--vs', '--out']);

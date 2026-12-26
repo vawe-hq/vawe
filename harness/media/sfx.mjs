@@ -9,6 +9,7 @@ import { sfxFilter, spectralCentroidHz } from '../lib/sfx-chain.mjs';
 import { decodeMono } from '../lib/audio-onsets.mjs';
 import { leadOf } from './page-audio.mjs';
 import { probeDuration } from '../lib/media-probe.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 const die = (m) => { console.error(`error: ${m}`); process.exit(2); };
 const run = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 24 });
@@ -63,7 +64,7 @@ function main(argv) {
   if (r.status !== 0) die(`ffmpeg failed: ${r.stderr.trim().split('\n').slice(-2).join(' ')}`);
   const made = durationOf(out);
   const postHz = centroidOf(out);
-  const rel = path.relative(film, out);
+  const rel = posixPath(path.relative(film, out));
   const leadNote = autoLead > 0.005 ? `, trimmed lead ${autoLead.toFixed(2)} s` : '';
   const tone = preHz > 0 && postHz > 0 ? `, centroid ${preHz} Hz -> ${postHz} Hz` : '';
   console.log(`✓ ${out}: ${made.toFixed(2)} s, peak ${peakOf(out, 'anull').toFixed(1)} dBFS${leadNote}${tone}, filter ${filter}`);

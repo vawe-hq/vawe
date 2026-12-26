@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { ffmpegOrDie } from '../lib/scratch.mjs';
 import { measureFile } from '../lib/loudness.mjs';
 import { detectCuts } from './shot-detect.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 import { measureKind } from './footage-kind.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -147,7 +148,7 @@ function transcribe(proxy, model, wordsFile) {
 }
 
 function whisperReady() {
-  if (spawnSync('which', ['whisper-cli']).status !== 0) return { problem: 'transcripts need whisper-cli: `brew install whisper-cpp`' };
+  if (spawnSync('whisper-cli', ['--help']).error) return { problem: 'transcripts need whisper-cli: `brew install whisper-cpp`' };
   if (!findWhisperModel()) return { problem: `transcripts need a whisper model: \`mkdir -p ~/.vawe/models && curl -L -o ~/.vawe/models/ggml-base.en.bin ${MODEL_URL}\` (148 MB; or set VAWE_WHISPER_MODEL to a ggml file)` };
   return { model: findWhisperModel() };
 }
@@ -176,7 +177,7 @@ function clipSection(filmDir, c, whisper) {
   const lines = [`## ${c.slug}`, ''];
   lines.push(`Shots (hard cuts only): ${shotRows(c.file, c.seconds).join('; ')}`, '');
   const sheet = contactSheet(filmDir, c.slug, c.file, c.seconds);
-  lines.push(sheet ? `Contact sheet: ${path.relative(ROOT, sheet)}` : 'Contact sheet: not made', '');
+  lines.push(sheet ? `Contact sheet: ${posixPath(path.relative(ROOT, sheet))}` : 'Contact sheet: not made', '');
   if (c.hasAudio) {
     if (!whisper.model) lines.push(`Transcript: ${whisper.problem}`);
     else {

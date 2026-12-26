@@ -16,6 +16,7 @@ import { outProblem } from '../lib/out-target.mjs';
 import { looksProblem } from '../lib/looks.mjs';
 import { STEP, nextStep } from '../live/stage-say.mjs';
 import { say, vawe, bare, asText } from '../lib/next-step.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 import { WORK } from '../lib/workspace.mjs';
 const ROOT = WORK;
@@ -207,7 +208,7 @@ function nextStepOf(v, [input]) {
     return say`Read each grid path above at full size: frames run left to right, top to bottom, and the motion line gives the seconds the move starts and settles; then ${vawe('frame', '<page|mp4>', '--vs', '<ref.mp4>', '--at', '<s>')} to put the reference beside yours`;
   }
   if (mode === 'cuts') return say`Read each grid path above at full size: frames run left to right, top to bottom, and the motion line gives the seconds the move starts and settles; compare how the outgoing and incoming parts overlap at each cut${input.endsWith('.html') ? say`; ${STEP.motionRows(pageName(input))}, then ${STEP.critique(pageName(input), input)}` : '; then name 3 moves in "Taken from" (ref id, cut second) and the pattern of taste/craft/film-structure.md (The motion grammar) the ref uses'}`;
-  if (mode === 'directions') return `Read the board, ask the person to pick one direction, then write \`picked: <A, B or C>, because <reason>\` in ${path.join(path.dirname(input), 'brief.md')}`;
+  if (mode === 'directions') return `Read the board, ask the person to pick one direction, then write \`picked: <A, B or C>, because <reason>\` in ${posixPath(path.join(path.dirname(input), 'brief.md'))}`;
   return say`read the plan advice (${vawe('frame', input, '--board', '--all')}, or the board) and fix it or keep it on purpose; open the HTML from disk to present or review the board; the Board and Motion pass in brief.md fill the move, handoff and note fields`;
 }
 

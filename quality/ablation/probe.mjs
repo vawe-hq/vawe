@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { isMain } from '../../harness/lib/is-main.mjs';
 
 // A flat PNG of one colour compresses to a few hundred bytes.
 const FLAT_PNG_BYTES = 6000;
@@ -92,7 +93,7 @@ export function probe(dir, film, words, streamFile) {
   return { film, score: SCORE_PARTS.reduce((s, k) => s + parts[k], 0), max: MAX, pageCheckRaw: pc, parts };
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (isMain(import.meta.url)) {
   const [dir, film, words = '', stream] = process.argv.slice(2);
   console.log(JSON.stringify(probe(path.resolve(dir), film, words.split(',').filter(Boolean), stream)));
 }

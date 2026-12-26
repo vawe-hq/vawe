@@ -6,6 +6,7 @@
 import { readBrief } from '../lib/brief-tables.mjs';
 import { pitchCard, CARD_KEYS } from '../lib/pitch-card.mjs';
 import { ideaRows } from '../lib/ideas.mjs';
+import { isMain } from '../lib/is-main.mjs';
 import { readPlan } from '../media/plan-read.mjs';
 
 const PARTS = ['message', 'hook', 'turn', 'peak and end'];
@@ -21,7 +22,7 @@ export function scoreFilm(brief, findings) {
   return { ...parts, total: Number(filled === PARTS.length) + Number(parts.peak) + Number(parts.ending) + Number(ideas) };
 }
 
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').slice(-2).join('/'))) {
+if (isMain(import.meta.url)) {
   const page = process.argv[2];
   if (!page || page.startsWith('--')) { console.error('usage: anatomy-score.mjs <page.html> [--json]'); process.exit(2); }
   const { findings } = await readPlan(page);

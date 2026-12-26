@@ -1,7 +1,7 @@
 // studio/ai-providers.mjs: BYO AI subscription CLI router and page.html snapshot manager.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { findCli, spawnCli } from '../harness/lib/cli-spawn.mjs';
 
 const PROVIDER_SPECS = [
   { id: 'claude', name: 'Claude Code', subtitle: 'Claude Pro / Max subscription', cmd: 'claude' },
@@ -17,32 +17,6 @@ const DEFAULT_TIMEOUT_MS = 120000;
 const DEFAULT_OLLAMA_URL = 'http://localhost:11434/v1';
 let snapshotSeq = 0;
 
-function isExecutableFile(filePath) {
-  try {
-    if (!fs.statSync(filePath).isFile()) return false;
-    fs.accessSync(filePath, fs.constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function findBin(cmd, env = process.env) {
-  const pathEnv = env?.PATH || env?.Path || '';
-  if (!pathEnv) return null;
-  const exts = process.platform === 'win32'
-    ? (env?.PATHEXT || '.EXE;.CMD;.BAT').split(';').filter(Boolean)
-    : [''];
-  for (const dir of pathEnv.split(path.delimiter)) {
-    if (!dir) continue;
-    for (const ext of exts) {
-      const candidate = path.join(dir, `${cmd}${ext}`);
-      if (isExecutableFile(candidate)) return candidate;
-    }
-  }
-  return null;
-}
-
 const DETECT_TTL_MS = 30000;
 let detectCache = null;
 
@@ -55,7 +29,7 @@ export function detectProviders(env) {
     return detectCache.value;
   }
   const providers = PROVIDER_SPECS.map((spec) => {
-    const bin = findBin(spec.cmd, targetEnv);
+    const bin = findCli(spec.cmd, targetEnv);
     return {
       id: spec.id,
       name: spec.name,
@@ -73,16 +47,12 @@ export function detectProviders(env) {
   return result;
 }
 
-function cliSpec(provider, fullPrompt) {
-  if (provider === 'claude') return { cmd: 'claude', args: ['-p', fullPrompt] };
-  if (provider === 'codex') return { cmd: 'codex', args: ['exec', fullPrompt] };
-  if (provider === 'gemini') return { cmd: 'gemini', args: ['-p', fullPrompt] };
-  return null;
-}
+// Each reads its prompt from stdin with these arguments; gemini runs headless whenever stdin is not a terminal.
+const CLI_ARGS = { claude: ['-p'], codex: ['exec', '-'], gemini: [] };
 
 function runCliProvider({ provider, fullPrompt, cwd, timeoutMs }) {
-  const spec = cliSpec(provider, fullPrompt);
-  if (!spec) {
+  const args = CLI_ARGS[provider];
+  if (!args) {
     return Promise.resolve({ ok: false, provider, reply: '', error: `unknown AI provider: ${provider}` });
   }
   return new Promise((resolve) => {
@@ -95,7 +65,7 @@ function runCliProvider({ provider, fullPrompt, cwd, timeoutMs }) {
       clearTimeout(timer);
       resolve(result);
     };
-    const child = spawn(spec.cmd, spec.args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnCli(provider, args, { cwd, input: fullPrompt });
     const timer = setTimeout(() => {
       try { child.kill('SIGTERM'); } catch { /* already gone */ }
       finish({ ok: false, provider, reply: stdout.trim(), error: `${provider} timed out after ${timeoutMs}ms` });

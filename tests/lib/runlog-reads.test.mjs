@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { posixPath } from '../../harness/lib/posix-path.mjs';
 import { appendRun, looksSince, isStripRun, isBoardRun, readHookSeen, lastDraft } from '../../harness/lib/runlog.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-reads-'));
@@ -25,8 +26,8 @@ test('looksSince: printed strips minus the images Read since, across every film 
     { cmd: 'read', image: path.join(root, 'out/strip/f/b.png'), at: iso(-9000) },
   ]);
   const r = looksSince('f', T, root);
-  assert.deepEqual(r.printed.map((p) => path.relative(root, p)), ['out/strip/f/a.png', 'out/strip/f/b.png']);
-  assert.deepEqual(r.unread.map((p) => path.relative(root, p)), ['out/strip/f/b.png']);
+  assert.deepEqual(r.printed.map((p) => posixPath(path.relative(root, p))), ['out/strip/f/a.png', 'out/strip/f/b.png']);
+  assert.deepEqual(r.unread.map((p) => posixPath(path.relative(root, p))), ['out/strip/f/b.png']);
 });
 
 test('readHookSeen: a read event in any log or a settings file naming the hook; else false', () => {

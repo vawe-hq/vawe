@@ -12,7 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const SERIAL_TESTS = ['tests/media/check-budget.test.mjs'];
 
 const testFiles = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
-  .flatMap((e) => (e.isDirectory() ? testFiles(path.join(dir, e.name)) : e.name.endsWith('.test.mjs') ? [path.join(dir, e.name)] : []));
+  .flatMap((e) => (e.isDirectory() ? testFiles(`${dir}/${e.name}`) : e.name.endsWith('.test.mjs') ? [`${dir}/${e.name}`] : []));
 
 /** The two node --test runs of `vawe-dev test`: every test file in parallel except the serial ones, then the serial ones alone. */
 export const testSteps = () => [{ node: ['--test', ...testFiles('tests').filter((f) => !SERIAL_TESTS.includes(f)).sort()] }, { node: ['--test', ...SERIAL_TESTS] }];

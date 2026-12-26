@@ -16,6 +16,7 @@ import { FAMILIES, FIELDS, brandAdvice } from '../lib/directions.mjs';
 import { adviceBlock } from '../lib/advice.mjs';
 import { STEP } from '../live/stage-say.mjs';
 import { say, shellNext } from '../lib/next-step.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 import { nextLine } from '../lib/verb-log.mjs';
 import { measuredSections, DEFAULT_LENGTH, GUESS, GIVEN_KEYS, answeredDetails, unansweredDetails, questionCalls, PLACEHOLDER, STARTER_LINE } from '../lib/measured-brief.mjs';
 import { dialRanges, signatureSection } from '../lib/signature.mjs';
@@ -252,7 +253,7 @@ export async function gatherFootage(root, name, inputs) {
   const clips = await media.addFootage(dir, inputs.map((i) => path.resolve(i)));
   if (!clips.length) throw new UsageError(`--footage: no video clips in ${inputs.join(', ')}`);
   const { path: log } = await media.logFootage(dir);
-  return { clips, log: path.relative(root, log) };
+  return { clips, log: posixPath(path.relative(root, log)) };
 }
 
 /** The edit film's worlds: s1 the title card, then one world per clip, each as long as the clip or its share of `length`: { beats, clips: [{ slug, seconds, hasAudio, id, start, end }], length }. */
@@ -675,7 +676,7 @@ export function newFilm(name, { from, fromUrl, siteWhere, footage, root, work = 
   const sections = parseSections(markdown);
   const measured = measuredSections({ name, request, title, length: pageLength, beats, face, reference: sections.some((s) => s.name === 'swap'), study: studyNamedBy(request), details, answered });
   const variety = varietyFor(recentFromDisk(work, name), namesBrandKit([request, title, ...Object.values(details)].join(' ')));
-  fs.writeFileSync(path.join(dir, 'brief.md'), briefText(name, path.relative(root, template), questions, sections, answers, measured, route?.recipe, variety, edit, card, details));
+  fs.writeFileSync(path.join(dir, 'brief.md'), briefText(name, posixPath(path.relative(root, template)), questions, sections, answers, measured, route?.recipe, variety, edit, card, details));
   fs.writeFileSync(path.join(dir, 'page.html'), html);
-  return { variety, page: `films/${name}/page.html`, route, title, ranges: dialRanges(), guesses: measured.guesses, defaulted: defaults ? open.map((d) => d.key) : [], template: path.relative(root, template), length: pageLength, answered: [...answered] };
+  return { variety, page: `films/${name}/page.html`, route, title, ranges: dialRanges(), guesses: measured.guesses, defaulted: defaults ? open.map((d) => d.key) : [], template: posixPath(path.relative(root, template)), length: pageLength, answered: [...answered] };
 }

@@ -65,7 +65,9 @@ effect choice is in [selection.md](selection.md). Restraint by film type is belo
 
 ### Connected secondary motion across modules
 
-Isolated secondary motion keeps one card from feeling dead; connected secondary motion turns a sequence of modules into one film. Design each module's secondary energy, momentum or residue so it becomes the catalyst for the next module: a cooling heat field expands into the next scene's ground, a rising chart draw head curves continuously into the next scene's hero line, a launched streak accelerates the next scene's internal pulses, or a bottom-centre glow locks in place as the next scene's anchor. When secondary motion hands off across cuts, it is narrative continuity rather than per-card decoration.
+Isolated secondary motion keeps one card from feeling dead; connected secondary motion turns a sequence of modules into one film. Design each module's secondary energy, momentum or residue so it becomes the catalyst for the next module. When secondary motion hands off across cuts, it is narrative continuity rather than per-card decoration.
+
+Four hand-offs that work: a cooling heat field expands into the next scene's ground, a rising chart draw head curves continuously into the next scene's hero line, a launched streak accelerates the next scene's internal pulses, or a bottom-centre glow locks in place as the next scene's anchor.
 
 Time them by offset, not simultaneity: motions sharing a beat start at different moments, in
 hierarchy order. Material's own number ("no more than 20 ms apart") answers how long a person waits for

@@ -30,7 +30,7 @@ function changedFiles(ranges) {
 }
 
 const testFiles = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
-  .flatMap((e) => (e.isDirectory() ? testFiles(path.join(dir, e.name)) : e.name.endsWith('.test.mjs') ? [path.join(dir, e.name)] : []));
+  .flatMap((e) => (e.isDirectory() ? testFiles(`${dir}/${e.name}`) : e.name.endsWith('.test.mjs') ? [`${dir}/${e.name}`] : []));
 
 function guards() {
   const emdash = node(['harness/dev/no-emdash.mjs'], { stdio: 'inherit' });

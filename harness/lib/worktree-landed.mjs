@@ -14,7 +14,7 @@ export function liveWorktrees(root) {
     .map((block) => {
       const p = /^worktree (.+)$/m.exec(block)?.[1];
       const b = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] || null;
-      return p && p !== root ? { path: p, branch: b } : null;
+      return p && path.resolve(p) !== path.resolve(root) ? { path: path.resolve(p), branch: b } : null;
     }).filter(Boolean);
 }
 

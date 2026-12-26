@@ -119,6 +119,7 @@ test('filmNameOf: draft and web suffixes name the same film', () => {
   assert.equal(filmNameOf('out/s11a-loomline.mp4'), 's11a-loomline');
   assert.equal(filmNameOf('/x/out/s11a-loomline-draft.mp4'), 's11a-loomline');
   assert.equal(filmNameOf('out/a.web.mp4'), 'a');
+  assert.equal(filmNameOf('D:\\w\\out\\s11a-loomline-draft.mp4'), 's11a-loomline');
 });
 
 test('compareProblem accepts --at cuts', () => {

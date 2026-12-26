@@ -1,5 +1,6 @@
 // Runs one render on the engine that --engine picked. argv[2] is the plan built by harness/cli/engine.mjs `renderStep`.
 // Exit codes pass through: the vawe-engine binary uses the numbers of harness/lib/exit-codes.mjs.
+import { isMain } from '../lib/is-main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -117,4 +118,4 @@ async function main() {
   process.exit(spawnSync(process.execPath, [path.join(ROOT, plan.chrome.script), ...plan.chrome.args], { stdio: 'inherit' }).status ?? EXIT.ERROR);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();

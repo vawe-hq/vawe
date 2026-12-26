@@ -36,7 +36,7 @@ const read = (root, rel) => {
  *  otherwise, which is what lets a test point this at a bare fixture tree with no .git of its own. */
 function skills(root) {
   if (fs.existsSync(path.join(root, '.git'))) {
-    const ls = cp.execSync("git ls-files 'skills/*/SKILL.md'", { cwd: root }).toString().trim();
+    const ls = cp.execFileSync('git', ['ls-files', 'skills/*/SKILL.md'], { cwd: root }).toString().trim();
     return (ls ? ls.split('\n') : []).map((file) => ({ dir: file.split('/')[1], file }));
   }
   const dirs = fs.existsSync(path.join(root, 'skills')) ? fs.readdirSync(path.join(root, 'skills')) : [];

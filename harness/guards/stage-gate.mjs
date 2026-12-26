@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nextStep, STEP, takenFromCount, TAKEN_FROM_MIN } from '../live/stage-say.mjs';
 import { shellNext } from '../lib/next-step.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 import { sectionWaived } from '../lib/waivers.mjs';
 import { boardFilled } from '../lib/board.mjs';
 import { ideasFilled } from '../lib/ideas.mjs';
@@ -104,12 +105,12 @@ function gateStage(step, dir) {
 export function stageGate(filmDir, tool, { mode = null, root = rootOf(filmDir), env = process.env } = {}) {
   const dir = path.resolve(filmDir);
   const page = path.join(dir, 'page.html');
-  if (tool === 'vawe_new_film') return verdict(!fs.existsSync(dir), `${path.relative(root, dir)} exists`, 'pick another name, or work on the film that exists');
-  if (!fs.existsSync(dir)) return refuse(`no film folder ${path.relative(root, dir)}`, 'vawe_new_film', 'brief');
+  if (tool === 'vawe_new_film') return verdict(!fs.existsSync(dir), `${posixPath(path.relative(root, dir))} exists`, 'pick another name, or work on the film that exists');
+  if (!fs.existsSync(dir)) return refuse(`no film folder ${posixPath(path.relative(root, dir))}`, 'vawe_new_film', 'brief');
   const step = nextStep(page, root);
   if (ALWAYS.has(tool)) return allow(step);
   const rule = RULES[tool];
   if (!rule) return refuse(`unknown tool ${tool}`, step, step.stage);
   const brief = readText(path.join(dir, 'brief.md'));
-  return rule({ dir, name: path.basename(dir), rel: path.relative(root, page), page, hasPage: fs.existsSync(page), brief, stage: gateStage(step, dir), step, mode, root, env });
+  return rule({ dir, name: path.basename(dir), rel: posixPath(path.relative(root, page)), page, hasPage: fs.existsSync(page), brief, stage: gateStage(step, dir), step, mode, root, env });
 }

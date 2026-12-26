@@ -111,11 +111,10 @@ test('acceptanceOf reads the summary line, else the table, else null', () => {
 });
 
 test('the plugin variant needs a plugin folder or an MCP config; base takes neither', () => {
-  const p = loadPrompts()[0];
-  assert.throws(() => claudeArgs({ prompt: p, film: 'f', variant: 'plugin' }), /--plugin/);
-  const args = claudeArgs({ prompt: p, film: 'f', variant: 'plugin', plugin: '/p', mcpConfig: '/m.json' });
+  assert.throws(() => claudeArgs({ variant: 'plugin' }), /--plugin/);
+  const args = claudeArgs({ variant: 'plugin', plugin: '/p', mcpConfig: '/m.json' });
   assert.ok(args.includes('--plugin-dir') && args.includes('--mcp-config'));
-  assert.ok(!claudeArgs({ prompt: p, film: 'f', variant: 'base' }).includes('--plugin-dir'));
+  assert.ok(!claudeArgs({ variant: 'base' }).includes('--plugin-dir'));
   assert.equal(args[args.indexOf('--output-format') + 1], 'stream-json');
 });
 

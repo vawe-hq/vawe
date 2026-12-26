@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // SessionStart hook of the vawe plugin: sets zsh nonomatch, checks vawe installation health,
 // and injects vawe's lifecycle, craft rules, pacing frame reading, and active film stage into Claude.
+import { isMain } from '../lib/is-main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { addNoMatch } from './shell-env.mjs';
@@ -60,4 +61,4 @@ function main() {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();

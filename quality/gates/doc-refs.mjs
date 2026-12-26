@@ -53,7 +53,7 @@ const EXCLUDED = [
 // `--others --exclude-standard` puts UNTRACKED work in scope. A plain `git ls-files` checks only what
 // is already committed, so a doc written this session is judged one commit too late, which is the one
 // moment the author could still fix it cheaply.
-const listed = (glob) => cp.execSync(`git ls-files --cached --others --exclude-standard '${glob}'`, { cwd: ROOT })
+const listed = (glob) => cp.execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', glob], { cwd: ROOT })
   .toString().trim().split('\n').filter(Boolean).filter((f) => !EXCLUDED.some(([p]) => f.startsWith(p)));
 
 const ONLY = process.argv.slice(2).filter((a) => a.endsWith('.md'));

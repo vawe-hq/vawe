@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { pidAlive } from './pid-alive.mjs';
+import { killTree, system32 } from './kill-tree.mjs';
 import { createRequire } from 'node:module';
 import { Browser, computeExecutablePath, install } from '@puppeteer/browsers';
 
@@ -112,7 +113,7 @@ let handlersInstalled = false;
 // (file name = Chrome pid, content = owner pid); the next render to start kills the Chromes whose owner is dead.
 const CHROME_DIR = path.join(os.tmpdir(), 'vawe-chrome');
 const CLOSE_GRACE_MS = 5000;
-const killGroup = (pid) => { try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } } };
+const killGroup = (pid) => { if (killTree(pid, 'SIGKILL')) return; try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } };
 
 // A Chrome launched by code that never registered it (an older checkout, a bare puppeteer.launch) is
 // adopted by init (ppid 1) when its node process dies; puppeteer's own Chrome always has a node parent.
@@ -121,6 +122,11 @@ export function unownedChromePids(psText) {
     .filter(([, , ppid, command]) => ppid === '1' && /puppeteer_dev_chrome_profile/.test(command) && !/--type=/.test(command))
     .map(([, pid]) => Number(pid));
 }
+
+/** The command line of a pid, '' when it is gone: a pid the OS gave to another program must not be killed. */
+const commandOf = (pid) => String((process.platform === 'win32'
+  ? spawnSync(system32('WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`], { encoding: 'utf8', windowsHide: true })
+  : spawnSync('ps', ['-p', pid, '-o', 'command='], { encoding: 'utf8' })).stdout ?? '');
 
 export function reapOrphanBrowsers(dir = CHROME_DIR, psText = spawnSync('ps', ['-axww', '-o', 'pid=,ppid=,command='], { encoding: 'utf8' }).stdout || '') {
   let reaped = 0;
@@ -132,8 +138,7 @@ export function reapOrphanBrowsers(dir = CHROME_DIR, psText = spawnSync('ps', ['
     let owner;
     try { owner = Number(fs.readFileSync(file, 'utf8')); } catch { continue; }
     if (!owner || pidAlive(owner)) continue;
-    const command = spawnSync('ps', ['-p', name, '-o', 'command='], { encoding: 'utf8' }).stdout;
-    if (/puppeteer_dev_chrome_profile/.test(command)) { killGroup(Number(name)); reaped++; }
+    if (/puppeteer_dev_chrome_profile/.test(commandOf(name))) { killGroup(Number(name)); reaped++; }
     fs.rmSync(file, { force: true });
   }
   return reaped;

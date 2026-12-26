@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { posixPath } from '../../harness/lib/posix-path.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mergeLock } from '../../harness/dev/merge-lock.mjs';
 import { ensureHooks, gitAt } from '../../harness/lib/git-hooks.mjs';
@@ -50,7 +51,7 @@ test('git merges two branches that each render a different clip, with no conflic
   git('config', 'user.name', 't');
   git('config', 'commit.gpgsign', 'false');
   ensureHooks(gitAt(dir));
-  git('config', 'merge.vawe-lock.driver', `node ${DRIVER} %O %A %B`);
+  git('config', 'merge.vawe-lock.driver', `node "${posixPath(DRIVER)}" %O %A %B`);
   fs.writeFileSync(path.join(dir, '.gitattributes'), 'clips.lock.json merge=vawe-lock\n');
   const lock = (o) => fs.writeFileSync(path.join(dir, 'clips.lock.json'), `${JSON.stringify(o, null, 2)}\n`);
   lock({ a: entry('a0') });
