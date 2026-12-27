@@ -201,17 +201,26 @@ export const VERBS = [
   FRAME,
   {
     tier: 'core',
-    name: 'footage', summary: 'use when the film holds your own clips: add makes seekable proxies in films/<film>/footage/, log writes footage.md (shots, contact sheet, transcript)',
-    positional: [{ name: 'action', required: true, help: 'add (clips or folders into proxies) or log (footage.md)' }, { name: 'film', required: true, help: 'film name or films/<name> folder' }],
+    name: 'footage', summary: 'use when the film holds your own clips: add makes seekable proxies in films/<film>/footage/, log writes footage.md (shots, sheet, transcript), captions times words',
+    positional: [{ name: 'action', required: true, help: 'add (clips or folders into proxies), log (footage.md) or captions (captions.json, .srt, .vtt)' }, { name: 'film', required: true, help: 'film name or films/<name> folder' }],
     rest: true,
-    flags: [{ name: 'full', type: 'bool', help: 'with add: keep up to 3840 wide (2160 high for a portrait clip) instead of 1920 by 1080. A screen recording (UI, text) gets this and a 4:4:4 proxy without the flag' }],
-    example: 'vawe footage add my-film ~/Movies/trip/   |   vawe footage log my-film',
+    flags: [
+      { name: 'full', type: 'bool', help: 'with add: keep up to 3840 wide (2160 high for a portrait clip) instead of 1920 by 1080. A screen recording (UI, text) gets this and a 4:4:4 proxy without the flag' },
+      { name: 'from', type: 'path', default: 'the transcripts of the clips the page plays', help: 'with captions: an .srt or .vtt file, its times in film seconds (with --clip, in that clip\'s source seconds)', kind: 'file' },
+      { name: 'clip', type: 'string', help: 'with captions: only the clip footage/<clip>.mp4, mapped through its data-at, data-trim, data-trim-end and data-rate' },
+      { name: 'aspect', type: 'string', default: 'the page meta, else 16:9', help: 'with captions: the frame the lines are cut for' },
+      { name: 'max-chars', type: 'number', default: '42 wide, 32 square, 22 portrait', help: 'with captions: characters a line, two lines at most' },
+    ],
+    example: 'vawe footage add my-film ~/Movies/trip/   |   vawe footage log my-film   |   vawe footage captions my-film',
     build: (v, [action, film, ...clips]) => {
-      if (!['add', 'log'].includes(action)) throw new UsageError(`unknown action "${action}": add or log`);
+      if (!['add', 'log', 'captions'].includes(action)) throw new UsageError(`unknown action "${action}": add, log or captions`);
       if (v.full && action !== 'add') throw new UsageError('--full goes with add');
-      return [{ script: 'harness/media/footage-cli.mjs', args: [action, film, ...clips, ...(v.full ? ['--full'] : [])] }];
+      const captionFlags = ['from', 'clip', 'aspect', 'max-chars'].filter((f) => v[f] !== undefined);
+      if (captionFlags.length && action !== 'captions') throw new UsageError(`--${captionFlags[0]} goes with captions`);
+      if (action === 'captions' && clips.length) throw new UsageError(`unexpected argument "${clips[0]}": a subtitle file goes in --from, a clip in --clip`);
+      return [{ script: 'harness/media/footage-cli.mjs', args: [action, film, ...clips, ...(v.full ? ['--full'] : []), ...captionFlags.flatMap((f) => [`--${f}`, String(v[f])])] }];
     },
-    next: asText((v, [action, film]) => (action === 'add' ? vawe('footage', 'log', film) : say`fill the brief's "Cut list" in ${doc(film, 'brief.md', 'edit')} from footage.md, then point each <video src="footage/<slug>.mp4"> at it`)),
+    next: asText((v, [action, film]) => (action === 'add' ? vawe('footage', 'log', film) : action === 'captions' ? say`mountCaptions() from core/text/captions.js in page.html (films/examples/captions/page.html shows it), then ${vawe('dev', `${film.includes('/') ? film : `films/${film}`}/page.html`)}` : say`fill the brief's "Cut list" in ${doc(film, 'brief.md', 'edit')} from footage.md, then point each <video src="footage/<slug>.mp4"> at it; ${vawe('footage', 'captions', film)} captions the speech`)),
   },
   {
     tier: 'core',
