@@ -121,6 +121,10 @@ impl Shared {
 
     /// The typed cascade of the document. What layout and text cannot hold, and a transform paint cannot draw, is recorded as unsupported.
     fn base_styles(&mut self, doc: &Document) -> Rc<typed::StyleMap> {
+        // `ch` and `ex` are read from the fonts in hand, so those are settled before the cascade, not by the last layout.
+        if self.layout.hold_families(self.held_families()) {
+            self.styles = None;
+        }
         if let Some((v, s)) = &self.styles
             && *v == doc.version()
         {
@@ -145,10 +149,14 @@ impl Shared {
         s
     }
 
+    fn held_families(&self) -> std::collections::HashSet<String> {
+        self.web_fonts.iter().filter(|(_, s)| **s != WebFont::Loaded).map(|(f, _)| f.clone()).collect()
+    }
+
     /// `changed`: the properties whose value in `styles` differs from the computed style of the document, by node.
     fn layout_for(&mut self, doc: &Document, styles: &typed::StyleMap, signature: &str, changed: &[(NodeId, String)]) -> Option<Rc<LayoutTree>> {
         self.request_web_fonts(doc, styles);
-        let held: std::collections::HashSet<String> = self.web_fonts.iter().filter(|(_, s)| **s != WebFont::Loaded).map(|(f, _)| f.clone()).collect();
+        let held = self.held_families();
         let key = format!("{}|{}|{}|{}", doc.version(), self.fonts.faces().len(), held.len(), signature);
         if self.layout.hold_families(held) {
             self.styles = None;
@@ -210,6 +218,7 @@ impl Shared {
     pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let base = self.base_styles(doc);
         self.settle_web_fonts(doc, &base, None);
+        let base = self.base_styles(doc);
         if samples.is_empty() {
             return self.list_with(doc, &base, &base, "", &[], images);
         }
