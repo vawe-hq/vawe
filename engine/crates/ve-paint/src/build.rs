@@ -399,9 +399,23 @@ impl<'a> Builder<'a> {
         Rect { x: r.x - m, y: r.y - m, w: r.w + 2.0 * m, h: r.h + 2.0 * m }
     }
 
-    /// How far a text shadow in this subtree can draw outside its glyphs.
+    /// How far a shadow or filter in this subtree can draw outside its boxes and glyphs.
     fn shadow_reach(&self, id: BoxId) -> f32 {
-        let own = self.owner_style(id).map_or(0.0, |s| s.text_shadow().iter().fold(0.0f32, |m, sh| m.max(sh.dx.abs().max(sh.dy.abs()) + 1.5 * sh.blur)) + 2.0 * s.text_stroke_width());
+        let reach = |dx: f32, dy: f32, blur: f32| dx.abs().max(dy.abs()) + 1.5 * blur;
+        let text = self.owner_style(id).map_or(0.0, |s| s.text_shadow().iter().fold(0.0f32, |m, sh| m.max(reach(sh.dx, sh.dy, sh.blur))) + 2.0 * s.text_stroke_width());
+        let own = self.style(id).map_or(text, |s| {
+            let boxed = s.box_shadow().iter().filter(|sh| !sh.inset).fold(text, |m, sh| m.max(reach(sh.dx, sh.dy, sh.blur) + sh.spread));
+            let filtered: f32 = s
+                .filter()
+                .iter()
+                .map(|f| match *f {
+                    typed::FilterOp::Blur(r) => 3.0 * r,
+                    typed::FilterOp::DropShadow { dx, dy, blur, .. } => reach(dx, dy, blur),
+                    typed::FilterOp::Color { .. } | typed::FilterOp::Url(_) => 0.0,
+                })
+                .sum();
+            boxed + filtered
+        });
         self.layout.get(id).children.iter().fold(own, |m, c| m.max(self.shadow_reach(*c)))
     }
 

@@ -262,3 +262,11 @@ fn what_is_off_the_frame_still_blurs_into_it() {
     let frame = r.frame_at(0.0).unwrap();
     assert_eq!(pixel(&frame.data, 1920, 0, 0), [0, 0, 0]);
 }
+
+#[test]
+fn a_shadow_under_a_tilted_box_is_not_cut_at_the_layer_edge() {
+    let html = r#"<!DOCTYPE html><style>*{margin:0}body{background:#fff}div{position:absolute;left:760px;top:240px;width:400px;height:200px;background:#fff;transform:perspective(2000px) rotateX(30deg);box-shadow:0 300px 80px #000}</style><div></div>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("tilt.html"), (1920, 1080)).unwrap();
+    let frame = r.frame_at(0.0).unwrap();
+    assert!(pixel(&frame.data, 1920, 960, 600)[0] < 40);
+}
