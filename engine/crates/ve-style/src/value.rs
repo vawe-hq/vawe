@@ -12,11 +12,28 @@ pub struct LengthCtx {
     pub root_font_size: f32,
     pub vw: f32,
     pub vh: f32,
+    /// The font-relative units of the element's own font, in px.
+    pub font: FontUnits,
+}
+
+/// `ch` (the advance of "0"), `ex` (x-height) and `cap` (cap height) in px.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FontUnits {
+    pub ch: f32,
+    pub ex: f32,
+    pub cap: f32,
+}
+
+impl FontUnits {
+    /// The css fallbacks for a font that lacks a metric, and for a cascade run without fonts.
+    pub fn fallback(font_size: f32) -> Self {
+        FontUnits { ch: font_size * 0.5, ex: font_size * 0.5, cap: font_size * 0.7 }
+    }
 }
 
 impl Default for LengthCtx {
     fn default() -> Self {
-        LengthCtx { font_size: 16.0, root_font_size: 16.0, vw: 1920.0, vh: 1080.0 }
+        LengthCtx { font_size: 16.0, root_font_size: 16.0, vw: 1920.0, vh: 1080.0, font: FontUnits::fallback(16.0) }
     }
 }
 

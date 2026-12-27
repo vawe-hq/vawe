@@ -16,7 +16,7 @@ pub use color::Rgba;
 pub use selector::{SelectorList, matches_in_scope, query_selector, query_selector_all};
 pub use sheet::{CssomRule, FontFaceRule, FontSource, KeyframeBlock, KeyframesRule, ParsedSheet, PseudoElement, cssom_rules, parse_sheet};
 pub use text::{RawDecl, parse_declarations};
-pub use value::{LengthCtx, parse_color};
+pub use value::{FontUnits, LengthCtx, parse_color};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StyleError {

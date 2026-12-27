@@ -28,6 +28,9 @@ pub(crate) struct Env {
     pub shaped: HashMap<String, parley::Layout<u32>>,
     /// `VE_NO_SHAPE_CACHE` set: shape every frame again.
     no_shape_cache: bool,
+    /// `ch` and friends by font, cleared when a face registers or is held.
+    pub units: HashMap<String, ve_style::FontUnits>,
+    pub measuring: bool,
     /// Lowercase `@font-face` families whose file Chrome would not have loaded yet: text falls back past them.
     held: std::collections::HashSet<String>,
     pub images: Option<Arc<ve_image::ImageCache>>,
@@ -35,7 +38,7 @@ pub(crate) struct Env {
 
 impl Env {
     pub fn new() -> Self {
-        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), no_shape_cache: std::env::var_os("VE_NO_SHAPE_CACHE").is_some(), held: Default::default(), images: None };
+        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), no_shape_cache: std::env::var_os("VE_NO_SHAPE_CACHE").is_some(), held: Default::default(), images: None, units: HashMap::new(), measuring: false };
         for face in &crate::fonts::BUNDLED {
             let data = Arc::new(face.sfnt());
             let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
@@ -53,6 +56,7 @@ impl Env {
         }
         self.held = held;
         self.shaped.clear();
+        self.units.clear();
         true
     }
 
@@ -94,6 +98,7 @@ impl Env {
         if self.registered != fonts.faces().len() {
             self.shaped.clear();
             self.checked.clear();
+            self.units.clear();
         }
         for face in &fonts.faces()[self.registered.min(fonts.faces().len())..] {
             let blob = parley::fontique::Blob::new(face.data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
@@ -939,10 +944,12 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
         if let Item::Text { style, range, .. } = it
             && !range.is_empty()
         {
-            env.note_family(&style.family);
+            if !env.measuring {
+                env.note_family(&style.family);
+            }
         }
     }
-    let key = (atomics.is_empty() && !env.no_shape_cache).then(|| shape_key(ifc, &text));
+    let key = (atomics.is_empty() && !env.no_shape_cache && !env.measuring).then(|| shape_key(ifc, &text));
     if let Some(hit) = key.as_ref().and_then(|k| env.shaped.get(k)) {
         ifc.layout = Some(hit.clone());
         ifc.text = text;

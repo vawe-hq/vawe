@@ -15,7 +15,10 @@ use super::unsupported::Unsupported;
 use crate::cascade::{Candidate, Origin, PRESENTATION, RankedRule, UA_CSS, rank, resolve_custom};
 use crate::sheet::{FontFaceRule, KeyframesRule, PseudoElement, parse_opts, parse_sheet};
 use crate::text::{RawDecl, parse_declarations};
-use crate::{LengthCtx, Rgba, StyleSources, substitute_vars};
+use crate::{FontUnits, LengthCtx, Rgba, StyleSources, substitute_vars};
+
+/// The font-relative units of a computed style's font.
+pub type Measure<'a> = &'a mut dyn FnMut(&ComputedStyle) -> FontUnits;
 
 #[derive(Clone, Copy, Debug)]
 enum Wide {
@@ -294,6 +297,7 @@ pub struct StyleEngine {
     keyframes: Arc<Vec<KeyframesRule>>,
     unsupported: Arc<Vec<Unsupported>>,
     cache: Arc<Mutex<HashMap<(String, String), Parsed>>>,
+
     viewport: (f32, f32),
 }
 
@@ -396,7 +400,7 @@ impl StyleEngine {
 
     fn cx_for(&self, style: &ComputedStyle, parent: Option<&ComputedStyle>, root_fs: f32) -> Cx {
         Cx {
-            len: LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 },
+            len: LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1, font: FontUnits::fallback(style.font_size) },
             parent_color: parent.map_or(Rgba::BLACK, |p| p.color),
             parent_weight: parent.map_or(400.0, |p| p.font_weight),
         }
@@ -428,21 +432,26 @@ impl StyleEngine {
         Ok(())
     }
 
-    /// The cascade for the whole document.
+    /// The cascade for the whole document, with the css fallbacks for `ch`, `ex` and `cap`.
     pub fn resolve(&self, doc: &Document) -> StyleMap {
+        self.resolve_with(doc, &mut |s| FontUnits::fallback(s.font_size))
+    }
+
+    /// `resolve`, with `measure` giving the units of a style's font.
+    pub fn resolve_with(&self, doc: &Document, measure: Measure) -> StyleMap {
         let mut map = StyleMap::with_len(doc.len());
         if let Some(root) = doc.document_element() {
-            self.resolve_into(doc, &mut map, root, 16.0);
+            self.resolve_into(doc, &mut map, root, 16.0, measure);
             resolve_quotes(doc, &mut map, root);
         }
         map
     }
 
     /// The cascade for an iframe's document (its document node is `document`) into `map`, with this engine's sheets.
-    pub fn resolve_document(&self, doc: &Document, map: &mut StyleMap, document: NodeId) {
+    pub fn resolve_document(&self, doc: &Document, map: &mut StyleMap, document: NodeId, measure: Measure) {
         map.grow_to(doc.len());
         if let Some(root) = doc.document_element_of(document) {
-            self.resolve_into(doc, map, root, 16.0);
+            self.resolve_into(doc, map, root, 16.0, measure);
             resolve_quotes(doc, map, root);
         }
     }
@@ -451,10 +460,10 @@ impl StyleEngine {
     pub fn resolve_subtree(&self, doc: &Document, map: &mut StyleMap, node: NodeId) {
         map.grow_to(doc.len());
         let root_fs = doc.document_element().and_then(|r| map.get(r)).map_or(16.0, ComputedStyle::font_size);
-        self.resolve_into(doc, map, node, root_fs);
+        self.resolve_into(doc, map, node, root_fs, &mut |s| FontUnits::fallback(s.font_size));
     }
 
-    fn resolve_into(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32) {
+    fn resolve_into(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32, measure: Measure) {
         let mut root_fs = root_fs;
         let mut stack = vec![start];
         while let Some(n) = stack.pop() {
@@ -462,7 +471,7 @@ impl StyleEngine {
                 continue;
             }
             let parent_style = doc.parent(n).filter(|p| doc.element(*p).is_some()).and_then(|p| map.get(p)).cloned();
-            let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs);
+            let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs, measure);
             if n == start && doc.parent(n).is_some_and(|p| matches!(doc.node(p).kind, ve_dom::NodeKind::Document)) {
                 root_fs = style.font_size;
             }
@@ -473,7 +482,7 @@ impl StyleEngine {
         }
     }
 
-    fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32) -> ComputedStyle {
+    fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32, measure: Measure) -> ComputedStyle {
         // A pseudo-element matches through its originating element.
         let of = doc.is_pseudo(node).then(|| doc.parent(node)).flatten();
         let wanted = of.map(|_| if doc.tag(node) == Some("::before") { PseudoElement::Before } else { PseudoElement::After });
@@ -543,12 +552,19 @@ impl StyleEngine {
         }
 
         let default = ComputedStyle::default();
-        let first = |i: &Item| matches!(i.longhand, Some(Longhand::FontSize | Longhand::Color));
+        // These come first: the other lengths are read in the font they make.
+        let first = |i: &Item| matches!(i.longhand, Some(Longhand::FontSize | Longhand::FontFamily | Longhand::FontWeight | Longhand::FontStyle | Longhand::FontStretch | Longhand::Color));
         let parent_fs = parent.map_or(16.0, |p| p.font_size);
         for pass_one in [true, false] {
             let font_size = if pass_one { parent_fs } else { style.font_size };
+            // `font-size` itself reads the parent's font.
+            let font = match (pass_one, parent) {
+                (false, _) => measure(&style),
+                (true, Some(p)) => measure(p),
+                (true, None) => FontUnits::fallback(font_size),
+            };
             let cx = Cx {
-                len: LengthCtx { font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 },
+                len: LengthCtx { font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1, font },
                 parent_color: parent.map_or(Rgba::BLACK, |p| p.color),
                 parent_weight: parent.map_or(400.0, |p| p.font_weight),
             };
@@ -565,7 +581,8 @@ impl StyleEngine {
                 }
             }
         }
-        style.ctx = LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 };
+        let font = measure(&style);
+        style.ctx = LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1, font };
         zero_hidden_borders(&mut style);
         blockify(&mut style, parent);
         if let Content::Items(items) = &mut style.content {

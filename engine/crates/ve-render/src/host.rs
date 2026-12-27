@@ -125,10 +125,11 @@ impl Shared {
             return s.clone();
         }
         let t = Instant::now();
-        let mut map = self.style.resolve(doc);
+        let (layout, fonts) = (&mut self.layout, &self.fonts);
+        let mut map = self.style.resolve_with(doc, &mut |s| layout.font_units(fonts, s));
         for (iframe, document) in doc.frame_documents() {
             if crate::connected(doc, iframe) {
-                typed::StyleEngine::new(ve_style::collect_style_sources_in(doc, document, &self.dirs.0)).resolve_document(doc, &mut map, document);
+                typed::StyleEngine::new(ve_style::collect_style_sources_in(doc, document, &self.dirs.0)).resolve_document(doc, &mut map, document, &mut |s| ve_style::FontUnits::fallback(s.font_size()));
             }
         }
         for u in self.style.unsupported().iter().cloned().chain(map.unsupported()) {
@@ -147,7 +148,9 @@ impl Shared {
         self.request_web_fonts(doc, styles);
         let held: std::collections::HashSet<String> = self.web_fonts.iter().filter(|(_, s)| **s != WebFont::Loaded).map(|(f, _)| f.clone()).collect();
         let key = format!("{}|{}|{}|{}", doc.version(), self.fonts.faces().len(), held.len(), signature);
-        self.layout.hold_families(held);
+        if self.layout.hold_families(held) {
+            self.styles = None;
+        }
         if let Some((_, t)) = self.trees.iter().find(|(k, _)| *k == key) {
             return Some(t.clone());
         }

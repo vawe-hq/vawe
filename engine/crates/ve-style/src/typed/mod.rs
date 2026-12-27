@@ -11,7 +11,7 @@ mod serialize;
 mod types;
 mod unsupported;
 
-pub use cascade::{StyleEngine, StyleMap, parse_declaration, svg_transform};
+pub use cascade::{Measure, StyleEngine, StyleMap, parse_declaration, svg_transform};
 pub use convert::{font_stretch_percent, font_variations, polygon_points, resolve_css_color, resolve_position};
 pub use length::{resolve_length, resolve_lp};
 pub use serialize::rgba_text;

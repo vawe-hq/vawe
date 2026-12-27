@@ -4,9 +4,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use parley::{PositionedLayoutItem, VerticalAlign};
+use skrifa::instance::{LocationRef, Size};
+use skrifa::raw::types::F2Dot14;
 use taffy::TaffyTree;
 use ve_dom::{Document, NodeId};
-use ve_style::typed::StyleMap;
+use ve_style::FontUnits;
+use ve_style::typed::{ComputedStyle, StyleMap};
 
 use crate::build::{Built, Builder, Ctx, Env, Ifc, Item, TextStyle, ensure_layout};
 use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextFragment, TextLayout, Viewport};
@@ -60,16 +63,24 @@ impl TaffyLayout {
         TaffyLayout { env: Env::new(), kept: None }
     }
 
+    /// `ch`, `ex` and `cap` of the font that `style` draws text in, for the cascade to resolve those units.
+    pub fn font_units(&mut self, fonts: &FontRegistry, style: &ComputedStyle) -> FontUnits {
+        self.env.sync_fonts(fonts);
+        font_units(&mut self.env, style)
+    }
+
     /// Where `<img src>` files load from and what is already decoded. Without it every image is 0 by 0.
     pub fn set_images(&mut self, images: Arc<ve_image::ImageCache>) {
         self.env.images = Some(images);
     }
 
     /// The lowercase `@font-face` families text must fall back past, as Chrome does while their files load.
-    pub fn hold_families(&mut self, held: std::collections::HashSet<String>) {
-        if self.env.hold(held) {
+    pub fn hold_families(&mut self, held: std::collections::HashSet<String>) -> bool {
+        let changed = self.env.hold(held);
+        if changed {
             self.kept = None;
         }
+        changed
     }
 
     /// Lays out `doc` with `styles`, the computed styles of the document with the values in `changed` laid over them.
@@ -340,6 +351,33 @@ impl Walk<'_, '_> {
 /// U+2026 shaped alone in the block's own style, which is what draws it.
 fn ellipsis_layout(env: &mut Env, owner: NodeId, block: TextStyle) -> Ifc {
     one_line(env, owner, "\u{2026}", block)
+}
+
+/// `ch`, `ex` and `cap` of the font `cs` draws text in.
+fn font_units(env: &mut Env, cs: &ComputedStyle) -> FontUnits {
+    let style = TextStyle::of(cs);
+    let size = style.size;
+    let key = format!("{}|{size}|{}|{}|{}|{}", style.family, style.weight, style.italic, style.font_stretch, style.variations);
+    if let Some(units) = env.units.get(&key) {
+        return *units;
+    }
+    let mut units = FontUnits::fallback(size);
+    // Most elements hold no text in their own font, so measuring one is not a use of its family.
+    env.measuring = true;
+    let ifc = one_line(env, NodeId(0), "0", style);
+    env.measuring = false;
+    if let Some(PositionedLayoutItem::GlyphRun(gr)) = ifc.layout.as_ref().and_then(|l| l.lines().next()).and_then(|l| l.items().next()) {
+        units.ch = gr.advance();
+        let font = gr.run().font();
+        let coords: Vec<F2Dot14> = gr.run().normalized_coords().iter().map(|c| F2Dot14::from_bits(c.to_bits())).collect();
+        if let Ok(face) = skrifa::FontRef::from_index(font.data.as_ref(), font.index) {
+            let metrics = skrifa::MetadataProvider::metrics(&face, Size::new(size), LocationRef::new(&coords));
+            units.ex = metrics.x_height.unwrap_or(units.ex);
+            units.cap = metrics.cap_height.unwrap_or(units.cap);
+        }
+    }
+    env.units.insert(key, units);
+    units
 }
 
 /// The ascent and descent of the font's content area in `style`, each rounded as Blink's inline box is.

@@ -749,3 +749,17 @@ fn a_pseudo_element_lays_out_as_the_first_or_last_child() {
     assert_eq!((rect(before).w, rect(after).x, rect(after).w), (50.0, 140.0, 60.0));
     assert_eq!(rect(id("n")).h, 0.0);
 }
+
+#[test]
+fn ch_ex_and_cap_come_from_the_font_metrics() {
+    let mut doc = Document::parse(r#"<style>div{font:100px monospace;width:10ch;height:2ex;padding-left:1cap}</style><div id=d></div>"#);
+    let mut engine = StyleEngine::new(collect_style_sources(&doc, std::path::Path::new("/")));
+    engine.prepare(&mut doc);
+    let (mut layout, fonts) = (TaffyLayout::new(), FontRegistry::default());
+    let styles = engine.resolve_with(&doc, &mut |s| layout.font_units(&fonts, s));
+    let tree = layout.layout(&doc, &styles, &fonts, Viewport { width: 2000.0, height: 1000.0, scale: 1.0 }).unwrap();
+    let r = tree.bounding_rect(doc.get_element_by_id("d").unwrap()).unwrap();
+    // DejaVu Sans Mono: "0" advances 1233, x-height 1120 and cap height 1493 units of 2048.
+    assert!((r.w - 602.0 - 72.9).abs() < 1.0, "{r:?}");
+    assert!((r.h - 109.4).abs() < 1.0, "{r:?}");
+}
