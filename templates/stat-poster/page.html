@@ -120,6 +120,7 @@ const land = easeFn('land'), glide = easeFn('glide'), launch = easeFn('launch');
 const prog = (t, at, dur) => clamp((t - at) / dur);
 const root = document.documentElement;
 const px = (name) => parseFloat(getComputedStyle(root).getPropertyValue(name));
+const uPx = () => px('--vh') / 100;   // --u is a calc(), which reads back as text
 
 // literals the studio edits: seconds and numbers
 const COUNT = { at: 0.45, k: 55, d: 8 };   // count-up spring: starts, stiffness, damping (a small overshoot, then settle)
@@ -209,11 +210,11 @@ const show = (el, t, at, dur, { y = 0.5, x = 0, blur = 0.6, ease = land } = {}) 
   const k = ease(prog(t, at, dur));
   el.style.opacity = String(clamp(k * 1.6));
   el.style.translate = `${(1 - k) * x}em ${(1 - k) * y}em`;
-  el.style.filter = blur && k < 1 ? `blur(${((1 - k) * blur * px('--u')).toFixed(2)}px)` : 'none';
+  el.style.filter = blur && k < 1 ? `blur(${((1 - k) * blur * uPx()).toFixed(2)}px)` : 'none';
 };
 
 vawe.onFrame((t) => {
-  const u = px('--u');
+  const u = uPx();
   const vw = px('--vw'), vh = px('--vh');
   const first = t < CUT;
   w1.style.visibility = first ? 'visible' : 'hidden';
