@@ -110,6 +110,39 @@ pub fn uses_pct_calc(cs: &ComputedStyle) -> bool {
         || [cs.padding_top(), cs.padding_right(), cs.padding_bottom(), cs.padding_left(), cs.row_gap(), cs.column_gap()].into_iter().any(mixed)
 }
 
+pub fn uses_pct_size(cs: &ComputedStyle) -> bool {
+    [cs.width(), cs.height(), cs.min_width(), cs.min_height(), cs.max_width(), cs.max_height()].into_iter().any(|s| matches!(s, css::Size::Lp(l) if l.percent != 0.0))
+}
+
+/// Writes the percentage sizes of `cs` into `style` as px: a box laid out alone has nothing for Taffy to take them of. A
+/// percentage of an indefinite height is `auto`.
+pub fn resolve_pct_size(style: &mut Style, cs: &ComputedStyle, cb: Basis) {
+    let px = |v: css::Size, basis: Option<f32>| match v {
+        css::Size::Lp(l) if l.percent != 0.0 => Some(basis.map(|b| l.resolve(b))),
+        _ => None,
+    };
+    let dim = |v: Option<f32>| v.map_or_else(auto, length);
+    let limit = |v: Option<f32>| v.map_or_else(auto, length);
+    if let Some(v) = px(cs.width(), Some(cb.width)) {
+        style.size.width = dim(v);
+    }
+    if let Some(v) = px(cs.height(), cb.height) {
+        style.size.height = dim(v);
+    }
+    if let Some(v) = px(cs.min_width(), Some(cb.width)) {
+        style.min_size.width = limit(v);
+    }
+    if let Some(v) = px(cs.min_height(), cb.height) {
+        style.min_size.height = limit(v);
+    }
+    if let Some(v) = px(cs.max_width(), Some(cb.width)) {
+        style.max_size.width = limit(v);
+    }
+    if let Some(v) = px(cs.max_height(), cb.height) {
+        style.max_size.height = limit(v);
+    }
+}
+
 fn align_items(a: css::Align, what: &str) -> AlignItems {
     match a {
         css::Align::Normal | css::Align::Auto => AlignItems::NORMAL,
