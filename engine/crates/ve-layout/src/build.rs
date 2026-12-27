@@ -281,6 +281,8 @@ fn feature_source(cs: &ComputedStyle) -> String {
 pub(crate) enum Item {
     Text { node: NodeId, owners: Vec<NodeId>, raw: String, style: TextStyle, collapse: bool, range: std::ops::Range<usize>, align: VerticalAlign },
     Atomic { built: usize, owners: Vec<NodeId>, width: f32, height: f32, baseline: Option<f32>, margin_left: f32, margin_top: f32, align: VerticalAlign },
+    /// The margin, border and padding at one side of an inline box: room in the line. `size` is border plus padding.
+    Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool, ascent: f32, descent: f32, align: VerticalAlign },
 }
 
 /// One inline formatting context: its items, the string handed to parley, and the shaped layout once built.
@@ -315,6 +317,8 @@ enum Flow {
     Text { node: NodeId, owners: Vec<NodeId> },
     Br { node: NodeId, owners: Vec<NodeId> },
     Atomic(NodeId, Vec<NodeId>),
+    /// The start or end of an inline box that takes room in its line.
+    Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool },
     Block(NodeId),
     Oof(NodeId),
 }
@@ -496,7 +500,7 @@ impl<'a> Builder<'a> {
         if inner != Inner::Block {
             out.sort_by_key(|f| match f {
                 Flow::Block(c) | Flow::Oof(c) | Flow::Atomic(c, _) => self.style_of(*c).map_or(0, |s| s.order()),
-                Flow::Text { .. } | Flow::Br { .. } => 0,
+                Flow::Text { .. } | Flow::Br { .. } | Flow::Edge { .. } => 0,
             });
         }
         out
@@ -528,7 +532,12 @@ impl<'a> Builder<'a> {
                     let plain_inline = inline_level && cs.display() == css::Display::Inline && !is_replaced(self.doc, c);
                     if plain_inline {
                         owners.push(c);
+                        let [start, end] = inline_edges(cs);
+                        let edge = |(margin, size): (f32, f32), start| (margin != 0.0 || size != 0.0).then(|| Flow::Edge { owners: owners.clone(), margin, size, start });
+                        let close = edge(end, false);
+                        out.extend(edge(start, true));
                         self.flatten_into(c, container_inner, owners, out);
+                        out.extend(close);
                         owners.pop();
                     } else if inline_level {
                         out.push(Flow::Atomic(c, owners.clone()));
@@ -547,7 +556,7 @@ impl<'a> Builder<'a> {
         let anonymous = inner != Inner::Block;
         for f in flow {
             match f {
-                Flow::Text { .. } | Flow::Br { .. } | Flow::Atomic(..) if !anonymous => run.push(f),
+                Flow::Text { .. } | Flow::Br { .. } | Flow::Atomic(..) | Flow::Edge { .. } if !anonymous => run.push(f),
                 Flow::Text { node: tn, owners } => {
                     let ws = self.doc.text_content(tn);
                     if ws.trim().is_empty() {
@@ -556,7 +565,7 @@ impl<'a> Builder<'a> {
                     let leaf = self.build_ifc(node, cs, vec![Flow::Text { node: tn, owners }]);
                     children.extend(leaf);
                 }
-                Flow::Br { .. } => {}
+                Flow::Br { .. } | Flow::Edge { .. } => {}
                 Flow::Atomic(c, _) | Flow::Block(c) => {
                     self.flush_run(node, cs, &mut run, &mut children);
                     if let Some(b) = self.build_element(c) {
@@ -603,6 +612,16 @@ impl<'a> Builder<'a> {
                     let pcs = self.style_of(parent).unwrap_or(bcs);
                     items.push(Item::Text { node, owners, raw: "\n".to_string(), style: TextStyle::of(pcs), collapse: false, range: 0..0, align: VerticalAlign::BASELINE });
                 }
+                Flow::Edge { owners, margin, size, start } => {
+                    let owner = *owners.last()?;
+                    let style = TextStyle::of(self.style_of(owner).unwrap_or(bcs));
+                    let align = self.inline_vertical_align(&owners);
+                    let (ascent, descent) = crate::engine::content_area(self.env, owner, style);
+                    if margin + size < 0.0 {
+                        ve_dom::diag::unsupported("margin", "negative", "a negative margin on an inline box is not drawn");
+                    }
+                    items.push(Item::Edge { owners, margin, size, start, ascent, descent, align });
+                }
                 Flow::Atomic(c, owners) => {
                     self.atomic_depth += 1;
                     let b = self.build_element(c);
@@ -630,7 +649,7 @@ impl<'a> Builder<'a> {
         finish_collapse(&mut items);
         let has_content = items.iter().any(|i| match i {
             Item::Text { raw, .. } => !raw.is_empty(),
-            Item::Atomic { .. } => true,
+            Item::Atomic { .. } | Item::Edge { .. } => true,
         });
         if !has_content {
             return None;
@@ -776,7 +795,7 @@ impl<'a> Builder<'a> {
             let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(t) else { continue };
             let text_parent = |it: &Item| match it {
                 Item::Text { node, .. } => doc.parent(*node),
-                Item::Atomic { .. } => None,
+                Item::Atomic { .. } | Item::Edge { .. } => None,
             };
             if !nodes.contains(&ifc.owner) && !ifc.items.iter().any(|it| text_parent(it).is_some_and(|p| nodes.contains(&p))) {
                 continue;
@@ -835,6 +854,21 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// `(margin, border plus padding)` at the left and at the right of an inline box.
+fn inline_edges(cs: &ComputedStyle) -> [(f32, f32); 2] {
+    let fixed = |l: css::LengthPercentage| {
+        if l.percent != 0.0 {
+            ve_dom::diag::unsupported("padding", "%", "a percentage padding or margin on an inline box is not drawn");
+        }
+        l.px
+    };
+    let margin = |m: css::LengthPercentageAuto| if let css::LengthPercentageAuto::Lp(l) = m { fixed(l) } else { 0.0 };
+    [
+        (margin(cs.margin_left()), cs.border_left_width() + fixed(cs.padding_left())),
+        (margin(cs.margin_right()), cs.border_right_width() + fixed(cs.padding_right())),
+    ]
+}
+
 /// Drops a collapsible space at the start of the run, after another space and at the end.
 fn finish_collapse(items: &mut [Item]) {
     let mut at_line_start = true;
@@ -854,6 +888,8 @@ fn finish_collapse(items: &mut [Item]) {
                 at_line_start = false;
                 last_text = None;
             }
+            // Spaces collapse through the edge of an inline box.
+            Item::Edge { .. } => {}
         }
     }
     if let Some(i) = last_text
@@ -880,6 +916,10 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             }
             Item::Atomic { width, height, baseline, align, .. } => {
                 atomics.push((text.len(), *width, *height, *baseline, idx as u64, *align));
+                text.push('\u{FFFC}');
+            }
+            Item::Edge { margin, size, align, .. } => {
+                atomics.push((text.len(), (*margin + *size).max(0.0), 0.0, None, idx as u64, *align));
                 text.push('\u{FFFC}');
             }
         }

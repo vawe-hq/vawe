@@ -233,6 +233,11 @@ impl Walk<'_, '_> {
                     contributions.push((owners, rect));
                     self.tree.push(LayoutBox { node, kind: BoxKind::Text, rect, parent: parent_box, children: vec![], text: Some(tl.clone()), border: Edges::default(), padding: Edges::default() });
                 }
+                ItemInfo::Edge { margin, size, start, ascent, descent, .. } => {
+                    let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
+                    let rect = Rect { x: origin.0 + ax + if start { margin } else { 0.0 }, y: origin.1 + ay - ascent, w: size, h: ascent + descent };
+                    contributions.push((owners, rect));
+                }
                 ItemInfo::Atomic { built, margin_left, margin_top, .. } => {
                     let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
                     let id = self.built(built, (origin.0 + ax + margin_left, origin.1 + ay + margin_top), parent_box, true);
@@ -256,6 +261,18 @@ impl Walk<'_, '_> {
                 }
             }
         }
+        // Vertical border and padding paint outside the content area and move no line.
+        for (node, id) in owner_boxes {
+            let Some(cs) = self.b.styles.get(node) else { continue };
+            let b = &mut self.tree.boxes[id.0 as usize];
+            if b.rect.h == 0.0 {
+                continue;
+            }
+            let top = cs.border_top_width() + cs.padding_top().px;
+            let bottom = cs.border_bottom_width() + cs.padding_bottom().px;
+            b.rect.y -= top;
+            b.rect.h += top + bottom;
+        }
     }
 
     /// Breaks the lines at the final width and reads glyph runs and atomic positions out of parley.
@@ -276,6 +293,17 @@ impl Walk<'_, '_> {
             let overflows = dots.is_some() && m.advance - m.hanging_advance > width + 0.01;
             let limit = overflows.then(|| width - dots.as_ref().map_or(0.0, |d| d.full_width()));
             let mut end = m.offset;
+            let edge = |item: &PositionedLayoutItem<'_, u32>| match item {
+                PositionedLayoutItem::InlineBox(ib) => match ifc.items.get(ib.id as usize) {
+                    Some(Item::Edge { start, .. }) => Some(*start),
+                    _ => None,
+                },
+                PositionedLayoutItem::GlyphRun(_) => None,
+            };
+            let split = line.items().next().as_ref().and_then(edge) == Some(false) || line.items().last().as_ref().and_then(edge) == Some(true);
+            if split {
+                ve_dom::diag::unsupported("padding", "inline", "a line breaks between an inline box's edge and its text");
+            }
             for item in line.items() {
                 match item {
                     PositionedLayoutItem::GlyphRun(gr) => {
@@ -287,7 +315,7 @@ impl Walk<'_, '_> {
                         }
                     }
                     PositionedLayoutItem::InlineBox(ib) => {
-                        if limit.is_some_and(|l| ib.x + ib.width > l + 0.01) {
+                        if edge(&PositionedLayoutItem::InlineBox(ib.clone())).is_none() && limit.is_some_and(|l| ib.x + ib.width > l + 0.01) {
                             ve_dom::diag::unsupported("text-overflow", "ellipsis", "an inline block, image or canvas cannot be cut by an ellipsis");
                         }
                         out.atomics.insert(ib.id as usize, (ib.x, ib.y));
@@ -311,7 +339,18 @@ impl Walk<'_, '_> {
 
 /// U+2026 shaped alone in the block's own style, which is what draws it.
 fn ellipsis_layout(env: &mut Env, owner: NodeId, block: TextStyle) -> Ifc {
-    let text = Item::Text { node: owner, owners: vec![], raw: "\u{2026}".into(), style: block.clone(), collapse: false, range: 0..0, align: VerticalAlign::BASELINE };
+    one_line(env, owner, "\u{2026}", block)
+}
+
+/// The ascent and descent of the font's content area in `style`, each rounded as Blink's inline box is.
+pub(crate) fn content_area(env: &mut Env, owner: NodeId, style: TextStyle) -> (f32, f32) {
+    let ifc = one_line(env, owner, "x", style);
+    let run = ifc.layout.as_ref().and_then(|l| l.lines().next()).and_then(|line| line.items().find_map(|i| if let PositionedLayoutItem::GlyphRun(g) = i { Some((g.span_metrics().ascent.round(), g.span_metrics().descent.round())) } else { None }));
+    run.unwrap_or_default()
+}
+
+fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
+    let text = Item::Text { node: owner, owners: vec![], raw: raw.into(), style: block.clone(), collapse: false, range: 0..0, align: VerticalAlign::BASELINE };
     let mut ifc = Ifc { owner, items: vec![text], text: String::new(), block, nowrap: true, ellipsis: false, align: parley::Alignment::Left, layout: None };
     ensure_layout(env, &mut ifc);
     if let Some(l) = &mut ifc.layout {
@@ -381,6 +420,7 @@ fn snap(v: f32, per_px: f32) -> f32 {
 enum ItemInfo {
     Text { node: NodeId, owners: Vec<NodeId>, is_br: bool },
     Atomic { built: usize, owners: Vec<NodeId>, margin_left: f32, margin_top: f32 },
+    Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool, ascent: f32, descent: f32 },
 }
 
 impl ItemInfo {
@@ -388,12 +428,13 @@ impl ItemInfo {
         match it {
             Item::Text { node, owners, raw, collapse, .. } => ItemInfo::Text { node: *node, owners: owners.clone(), is_br: raw == "\n" && !*collapse },
             Item::Atomic { built, owners, margin_left, margin_top, .. } => ItemInfo::Atomic { built: *built, owners: owners.clone(), margin_left: *margin_left, margin_top: *margin_top },
+            Item::Edge { owners, margin, size, start, ascent, descent, .. } => ItemInfo::Edge { owners: owners.clone(), margin: *margin, size: *size, start: *start, ascent: *ascent, descent: *descent },
         }
     }
 
     fn owners(&self) -> &[NodeId] {
         match self {
-            ItemInfo::Text { owners, .. } | ItemInfo::Atomic { owners, .. } => owners,
+            ItemInfo::Text { owners, .. } | ItemInfo::Atomic { owners, .. } | ItemInfo::Edge { owners, .. } => owners,
         }
     }
 }

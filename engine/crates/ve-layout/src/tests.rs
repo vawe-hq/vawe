@@ -723,3 +723,14 @@ fn an_ellipsis_cuts_the_line_and_is_its_own_text_box() {
     assert!(cut.iter().any(|(n, _)| *n == 1) && right <= 100.01 && right > 80.0, "{cut:?}");
     assert_eq!(glyphs("b").iter().map(|(n, _)| *n).collect::<Vec<_>>(), [26], "a visible overflow is not cut");
 }
+
+#[test]
+fn the_sides_of_an_inline_box_take_room_in_the_line() {
+    let (doc, tree) = lay(r#"<style>body{margin:0;font:20px/20px sans-serif}span{margin:0 5px;padding:3px 10px;border-left:2px solid}</style>
+        <div><span id=e></span><span id=t>x</span></div>"#);
+    let rect = |n: &str| tree.bounding_rect(doc.get_element_by_id(n).unwrap()).unwrap();
+    let (empty, text) = (rect("e"), rect("t"));
+    assert_eq!((empty.x, empty.w), (5.0, 22.0));
+    assert_eq!(text.x, 37.0);
+    assert!(text.w > 22.0 && empty.h == text.h);
+}
