@@ -132,6 +132,18 @@ test('writeCaptions --from takes film seconds, and clip seconds with --clip', ()
   assert.equal(writeCaptions(dir, { from: srt, clip: 'talk' }).groups[0].start, 1);
 });
 
+test('writeCaptions never writes over the file it reads', () => {
+  const dir = filmWith(PAGE);
+  const vtt = path.join(dir, 'captions.vtt');
+  const text = 'WEBVTT\n\nNOTE keep me\n\n00:02.000 --> 00:03.000\nHello\n';
+  fs.writeFileSync(vtt, text);
+  const link = path.join(dir, 'talk.vtt');
+  fs.symlinkSync(vtt, link);
+  for (const from of [vtt, link]) assert.throws(() => writeCaptions(dir, { from }), (e) => /would overwrite/.test(e.message) && /--from/.test(e.fix));
+  assert.equal(fs.readFileSync(vtt, 'utf8'), text);
+  assert.equal(fs.existsSync(path.join(dir, 'captions.json')), false);
+});
+
 test('the CLI fails with error, fix and an exit code that names the cause', () => {
   const run = (dir, ...args) => spawnSync(process.execPath, ['bin/vawe', 'footage', 'captions', dir, ...args], { encoding: 'utf8' });
   const noTranscript = filmWith(PAGE);

@@ -170,10 +170,24 @@ function frameOf(html, aspect) {
   return { aspect: name, maxChars: LINE_CHARS[w > h ? 'wide' : w === h ? 'square' : 'tall'] };
 }
 
+const OUTPUTS = ['json', 'srt', 'vtt'];
+const captionsFile = (filmDir, ext) => path.join(filmDir, `captions.${ext}`);
+
+function refuseOverwrite(filmDir, from) {
+  if (!from || !fs.existsSync(from)) return;
+  const source = fs.statSync(from);
+  const same = OUTPUTS.map((ext) => captionsFile(filmDir, ext)).find((file) => {
+    const target = fs.statSync(file, { throwIfNoEntry: false });
+    return target?.ino === source.ino && target?.dev === source.dev;
+  });
+  if (same) throw new CaptionsError(`--from ${from} would overwrite itself: this command writes ${same}`, 'rename the source, for example talk.vtt, and pass that to --from');
+}
+
 /** Writes captions.json, captions.srt and captions.vtt in the film folder; returns { files, groups, overlaps, silent: clips with no transcript }. */
 export function writeCaptions(filmDir, { from, clip, aspect, maxChars } = {}) {
   if (!fs.existsSync(filmDir)) throw new CaptionsError(`no film folder ${filmDir}`, 'check the film name, or run bin/vawe new <name>', EXIT.IO);
   if (maxChars !== undefined && !(Number.isInteger(maxChars) && maxChars >= 8)) throw new CaptionsError(`--max-chars needs a whole number from 8, got ${maxChars}`, 'pass for example --max-chars 32');
+  refuseOverwrite(filmDir, from);
   const html = pageOf(filmDir);
   const frame = frameOf(html, aspect);
   const chars = maxChars ?? frame.maxChars;
@@ -182,7 +196,7 @@ export function writeCaptions(filmDir, { from, clip, aspect, maxChars } = {}) {
   if (!groups.length) throw new CaptionsError('no words to caption inside the trims of the clips', 'check data-trim and data-trim-end, and the transcript in footage.md', EXIT.CONTRACT);
   const outputs = { json: `${JSON.stringify({ aspect: frame.aspect, maxChars: chars, groups })}\n`, srt: toSrt(groups), vtt: toVtt(groups) };
   const files = Object.entries(outputs).map(([ext, text]) => {
-    const file = path.join(filmDir, `captions.${ext}`);
+    const file = captionsFile(filmDir, ext);
     fs.writeFileSync(file, text);
     return file;
   });
