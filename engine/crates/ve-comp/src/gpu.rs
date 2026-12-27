@@ -573,7 +573,7 @@ impl GpuCompositor {
         let [rx, ry, rw, rh] = pass.warp.region;
         let straight = matches!(pass.source, WarpSource::Scene(_));
         let u = words(&[
-            f(m[0]), f(m[1]), f(m[2]), f(if straight { 1.0 } else { 0.0 }), f(m[3]), f(m[4]), f(m[5]), 0, f(m[6]), f(m[7]), f(m[8]), 0,
+            f(m[0]), f(m[1]), f(m[2]), f(if straight { 1.0 } else { 0.0 }), f(m[3]), f(m[4]), f(m[5]), pass.nearest as u32, f(m[6]), f(m[7]), f(m[8]), 0,
             rx, ry, rw, rh, sw, sh, pass.repeat.0 as u32, pass.repeat.1 as u32,
         ]);
         if !source_changed && t.warped.as_ref() == Some(&u) {

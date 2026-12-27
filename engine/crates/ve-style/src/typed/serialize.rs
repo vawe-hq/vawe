@@ -407,6 +407,7 @@ impl ComputedStyle {
             Longhand::StrokeLinejoin => self.stroke_linejoin.as_css().into(),
             Longhand::StrokeDasharray => if self.stroke_dasharray.is_empty() { "none".into() } else { list(&self.stroke_dasharray, |v| px(*v)) },
             Longhand::StrokeDashoffset => px(self.stroke_dashoffset),
+            Longhand::ImageRendering => self.image_rendering.as_css().into(),
             Longhand::ObjectFit => self.object_fit.as_css().into(),
             Longhand::AnimationName => if self.animation_name.is_empty() { "none".into() } else { self.animation_name.join(", ") },
             Longhand::AnimationDuration => list(&self.animation_duration, |v| seconds(*v)),

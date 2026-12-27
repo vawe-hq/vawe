@@ -2,7 +2,7 @@
 //! drawn over it with the destination-in operator, so each pixel of the content keeps the alpha of the mask. Inside the mask group
 //! each layer is drawn with the Porter-Duff operator of its `mask-composite`, from the bottom layer up.
 
-use super::{Builder, MAX_TILES, repeats_on, round_tile};
+use super::{Builder, MAX_TILES, pixelated, repeats_on, round_tile};
 use crate::convert::{self, record};
 use crate::image as geo;
 use crate::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, GradientStop, Image, LayerParams, Rect};
@@ -153,9 +153,10 @@ impl Builder<'_> {
         let (ox, oy) = geo::tile_origin(area, tile, pos);
         let (rx, ry) = (repeats_on(repeat.x), repeats_on(repeat.y));
         if let Some(Image::Raster(r)) = &loaded {
-            let fitted = self.files.mip(r, tile.0 * self.device_scale, tile.1 * self.device_scale);
+            let pixelated = self.style(id).is_some_and(pixelated);
+            let fitted = if pixelated { r.clone() } else { self.files.mip(r, tile.0 * self.device_scale, tile.1 * self.device_scale) };
             let image = if luminance { self.files.luminance(&fitted) } else { fitted };
-            return vec![DisplayItem::Picture { clip, radii: CornerRadii::default(), image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: rx, repeat_y: ry }];
+            return vec![DisplayItem::Picture { clip, radii: CornerRadii::default(), image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: rx, repeat_y: ry, pixelated }];
         }
         let xs = geo::axis_starts(ox, tile.0, clip.x, clip.x + clip.w, rx);
         let ys = geo::axis_starts(oy, tile.1, clip.y, clip.y + clip.h, ry);

@@ -96,6 +96,8 @@ pub struct WarpPass {
     /// `region` is quantised; `image` has its size.
     pub warp: Warp,
     pub repeat: (bool, bool),
+    /// Nearest texel in place of bilinear.
+    pub nearest: bool,
     /// Premultiplied; the compositor binds its texture to it.
     pub image: ImageData,
 }
@@ -398,7 +400,7 @@ impl State<'_> {
         match item {
             DisplayItem::PushLayer(p) => self.push(p),
             DisplayItem::PopLayer => self.pop(),
-            DisplayItem::Image { rect, image, .. } => {
+            DisplayItem::Image { rect, image, pixelated, .. } => {
                 let r = rect_of(*rect);
                 if image.width == 0 || image.height == 0 || r.width() <= 0.0 || r.height() <= 0.0 {
                     return;
@@ -406,7 +408,7 @@ impl State<'_> {
                 self.note(r);
                 let bt = kurbo::Affine::translate((r.x0, r.y0)) * kurbo::Affine::scale_non_uniform(r.width() / image.width as f64, r.height() / image.height as f64);
                 let src = [0.0, 0.0, image.width as f64, image.height as f64];
-                self.draw_warped(WarpSource::Canvas(image.clone()), (image.width, image.height), bt, src, (false, false), &[RRect::Round(RoundedRect::from_rect(r, 0.0))]);
+                self.draw_warped(WarpSource::Canvas(image.clone()), (image.width, image.height), bt, src, (false, false), *pixelated, &[RRect::Round(RoundedRect::from_rect(r, 0.0))]);
             }
             DisplayItem::FillRect { rect, radii, brush } => {
                 let r = rect_of(*rect);
@@ -443,7 +445,7 @@ impl State<'_> {
                     self.b.svg_cache.clear();
                 }
             }
-            DisplayItem::Picture { clip, radii, image, dest, repeat_x, repeat_y } => self.picture(*clip, *radii, image, *dest, *repeat_x, *repeat_y),
+            DisplayItem::Picture { clip, radii, image, dest, repeat_x, repeat_y, pixelated } => self.picture(*clip, *radii, image, *dest, (*repeat_x, *repeat_y), *pixelated),
         }
     }
 
@@ -592,7 +594,7 @@ impl State<'_> {
 
     /// Queues a warp of `source` and returns its image and where it lands, in target pixels. The region is widened to whole
     /// `QUANT` blocks so a moving source reuses a few texture sizes.
-    fn add_warp(&mut self, source: WarpSource, source_size: (u32, u32), mut w: Warp, repeat: (bool, bool)) -> (ImageData, Rect) {
+    fn add_warp(&mut self, source: WarpSource, source_size: (u32, u32), mut w: Warp, repeat: (bool, bool), nearest: bool) -> (ImageData, Rect) {
         let t = self.target();
         let [x, y, rw, rh] = w.region.map(f64::from);
         let x0 = (x / QUANT).floor() * QUANT;
@@ -602,17 +604,18 @@ impl State<'_> {
         w.region = [x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32];
         let slot = self.passes.len();
         let image = self.b.warp_image_for(slot, w.region[2], w.region[3]);
-        self.passes.push(Pass::Warp(WarpPass { source, source_size, warp: w, repeat, image: image.clone() }));
+        self.passes.push(Pass::Warp(WarpPass { source, source_size, warp: w, repeat, nearest, image: image.clone() }));
         (image, Rect::new(x0, y0, x1, y1))
     }
 
     /// Draws `source` (`bt` maps its pixels to the current space) over `src`, its pixels to cover, inside the `clips`.
-    fn draw_warped(&mut self, source: WarpSource, size: (u32, u32), bt: kurbo::Affine, src: [f64; 4], repeat: (bool, bool), clips: &[RRect]) {
+    #[allow(clippy::too_many_arguments)]
+    fn draw_warped(&mut self, source: WarpSource, size: (u32, u32), bt: kurbo::Affine, src: [f64; 4], repeat: (bool, bool), nearest: bool, clips: &[RRect]) {
         let tf = self.tf();
         let t = self.target();
         let map = Homography::from_affine((tf * bt).as_coeffs());
         let Some(w) = warp(&map, src, [t.x0, t.y0, t.x1, t.y1]) else { return };
-        let (image, at) = self.add_warp(source, size, w, repeat);
+        let (image, at) = self.add_warp(source, size, w, repeat, nearest);
         let scene = self.scene();
         for c in clips {
             scene.push_clip_layer(Fill::NonZero, tf, c);
@@ -624,7 +627,7 @@ impl State<'_> {
     }
 
     fn finish_project(&mut self, p: &LayerParams, plan: LayerRaster, sub: Scene) -> Option<Rect> {
-        let (image, at) = self.add_warp(WarpSource::Scene(Box::new(sub)), plan.size, plan.warp, (false, false));
+        let (image, at) = self.add_warp(WarpSource::Scene(Box::new(sub)), plan.size, plan.warp, (false, false), false);
         let grouped = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate;
         if grouped {
             push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &at, Some((blend(p.blend), p.opacity)));
@@ -708,7 +711,7 @@ impl State<'_> {
         }
     }
 
-    fn picture(&mut self, clip: ve_layout::Rect, radii: CornerRadii, image: &Arc<ve_image::RasterImage>, dest: ve_layout::Rect, repeat_x: bool, repeat_y: bool) {
+    fn picture(&mut self, clip: ve_layout::Rect, radii: CornerRadii, image: &Arc<ve_image::RasterImage>, dest: ve_layout::Rect, (repeat_x, repeat_y): (bool, bool), pixelated: bool) {
         let (c, d) = (rect_of(clip), rect_of(dest));
         if d.width() <= 0.0 || d.height() <= 0.0 {
             return;
@@ -730,7 +733,7 @@ impl State<'_> {
         if !radii.is_square() {
             clips.push(rrect(c, radii));
         }
-        self.draw_warped(WarpSource::Picture(image.clone()), (image.width, image.height), bt, src, (repeat_x, repeat_y), &clips);
+        self.draw_warped(WarpSource::Picture(image.clone()), (image.width, image.height), bt, src, (repeat_x, repeat_y), pixelated, &clips);
     }
 
     fn svg(&mut self, rect: ve_layout::Rect, markup: &Arc<str>) {

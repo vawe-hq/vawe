@@ -479,7 +479,7 @@ impl CpuCompositor {
                     let pm = pixmap_of(pictures, &raster);
                     let size = img.size();
                     let at = at * KAffine::scale_non_uniform(size.width() as f64 / raster.width as f64, size.height() as f64 / raster.height as f64);
-                    draw_picture(sink.ctx, at, pm, &Rect::new(0.0, 0.0, raster.width as f64, raster.height as f64), KAffine::IDENTITY, false, false);
+                    draw_picture(sink.ctx, at, pm, &Rect::new(0.0, 0.0, raster.width as f64, raster.height as f64), KAffine::IDENTITY, (false, false), false);
                 });
                 if sink.image_paint {
                     self.problems.push("an inline svg paints with an image it cannot draw".into());
@@ -491,7 +491,7 @@ impl CpuCompositor {
                     self.svgs.clear();
                 }
             }
-            DisplayItem::Picture { clip, radii, image, dest, repeat_x, repeat_y } => {
+            DisplayItem::Picture { clip, radii, image, dest, repeat_x, repeat_y, pixelated } => {
                 let (c, d) = (rect(*clip), rect(*dest));
                 if d.width() <= 0.0 || d.height() <= 0.0 {
                     return;
@@ -509,12 +509,12 @@ impl CpuCompositor {
                 if rounded {
                     ctx.push_clip_layer(&rrect(c, *radii).to_path(0.1));
                 }
-                draw_picture(ctx, tf, pm, &Rect::new(x0, y0, x1, y1), bt, *repeat_x, *repeat_y);
+                draw_picture(ctx, tf, pm, &Rect::new(x0, y0, x1, y1), bt, (*repeat_x, *repeat_y), *pixelated);
                 if rounded {
                     ctx.pop_layer();
                 }
             }
-            DisplayItem::Image { rect: r, image, .. } => {
+            DisplayItem::Image { rect: r, image, pixelated, .. } => {
                 if image.width == 0 || image.height == 0 || image.width > u16::MAX as u32 || image.height > u16::MAX as u32 {
                     return;
                 }
@@ -528,7 +528,7 @@ impl CpuCompositor {
                 });
                 let pm = pm.clone();
                 let (sx, sy) = (r.w as f64 / image.width as f64, r.h as f64 / image.height as f64);
-                let quality = if (sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6 { ImageQuality::Low } else { ImageQuality::Medium };
+                let quality = if *pixelated || ((sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6) { ImageQuality::Low } else { ImageQuality::Medium };
                 let ctx = &mut self.cur().ctx;
                 ctx.reset_paint_transform();
                 ctx.set_transform(tf * KAffine::translate((r.x as f64, r.y as f64)) * KAffine::scale_non_uniform(sx, sy));
@@ -849,9 +849,9 @@ fn pixmap_of(cache: &mut HashMap<u64, Arc<Pixmap>>, image: &ve_image::RasterImag
 }
 
 /// Fills `area` with `pm`; `paint_tf` maps picture pixels to user space.
-fn draw_picture(ctx: &mut RenderContext, tf: KAffine, pm: Arc<Pixmap>, area: &Rect, paint_tf: KAffine, repeat_x: bool, repeat_y: bool) {
+fn draw_picture(ctx: &mut RenderContext, tf: KAffine, pm: Arc<Pixmap>, area: &Rect, paint_tf: KAffine, (repeat_x, repeat_y): (bool, bool), pixelated: bool) {
     let ext = |on: bool| if on { Extend::Repeat } else { Extend::Pad };
-    let sampler = ImageSampler { x_extend: ext(repeat_x), y_extend: ext(repeat_y), quality: ImageQuality::Medium, ..Default::default() };
+    let sampler = ImageSampler { x_extend: ext(repeat_x), y_extend: ext(repeat_y), quality: if pixelated { ImageQuality::Low } else { ImageQuality::Medium }, ..Default::default() };
     ctx.set_transform(tf);
     ctx.set_paint_transform(paint_tf);
     ctx.set_paint(Image { image: ImageSource::Pixmap(pm), sampler });

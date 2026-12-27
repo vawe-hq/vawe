@@ -43,6 +43,7 @@ pub(crate) enum Decl {
     Isolation(Isolation),
     TransformStyle(TransformStyle),
     ObjectFit(ObjectFit),
+    ImageRendering(ImageRendering),
     ObjectPosition(lightningcss::values::position::Position),
     TransformOrigin3d(lightningcss::values::position::Position, lightningcss::values::length::Length),
     Numeric(NumericFeatures),
@@ -433,6 +434,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             }
             origin_with_z(&parts)
         }
+        "image-rendering" => keyword(|t| ImageRendering::from_css(t).map(Decl::ImageRendering)),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
@@ -460,6 +462,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::TransformOrigin3d(xy, z) => {
             style.transform_origin = Origin { x: origin_component(&xy.x, cx.len)?, y: origin_component(&xy.y, cx.len)?, z: resolve_length(z, cx.len)? };
+            Ok(())
+        }
+        Decl::ImageRendering(v) => {
+            style.image_rendering = *v;
             Ok(())
         }
         Decl::ObjectFit(v) => {

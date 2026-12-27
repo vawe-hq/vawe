@@ -138,7 +138,7 @@ fn cpu_draws_pictures_tiled_clipped_and_in_svg() {
     let rgba = vec![255, 0, 0, 255, 0, 0, 255, 255];
     let image = std::sync::Arc::new(ve_image::RasterImage { id: 9001, width: 2, height: 1, rgba: std::sync::Arc::new(rgba) });
     let mut c = CpuCompositor::new();
-    let item = |repeat_x| DisplayItem::Picture { clip: rect(0.0, 0.0, 100.0, 40.0), radii: CornerRadii::default(), image: image.clone(), dest: rect(10.0, 10.0, 20.0, 10.0), repeat_x, repeat_y: false };
+    let item = |repeat_x| DisplayItem::Picture { clip: rect(0.0, 0.0, 100.0, 40.0), radii: CornerRadii::default(), image: image.clone(), dest: rect(10.0, 10.0, 20.0, 10.0), repeat_x, repeat_y: false, pixelated: false };
     let f = c.render(&list(vec![item(false)])).unwrap();
     assert_eq!(px(&f, 12, 15), [255, 0, 0, 255], "left half red");
     assert_eq!(px(&f, 28, 15), [0, 0, 255, 255], "right half blue");

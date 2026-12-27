@@ -298,6 +298,8 @@ keywords! {
     TextDecorationSkipInk { Auto = "auto", None = "none", All = "all" }
     StrokeLinecap { Butt = "butt", Round = "round", Square = "square" }
     StrokeLinejoin { Miter = "miter", Round = "round", Bevel = "bevel", MiterClip = "miter-clip", Arcs = "arcs" }
+    /// `crisp-edges` and `pixelated` draw alike in Chrome: nearest neighbour.
+    ImageRendering { Auto = "auto", Pixelated = "pixelated", CrispEdges = "crisp-edges" }
     ObjectFit { Fill = "fill", Contain = "contain", Cover = "cover", None = "none", ScaleDown = "scale-down" }
     AnimationDirection { Normal = "normal", Reverse = "reverse", Alternate = "alternate", AlternateReverse = "alternate-reverse" }
     AnimationFillMode { None = "none", Forwards = "forwards", Backwards = "backwards", Both = "both" }

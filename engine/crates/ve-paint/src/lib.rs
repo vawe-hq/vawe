@@ -214,11 +214,12 @@ pub enum DisplayItem {
     /// An inline `<svg>`: drawn through usvg and vello_svg.
     Svg { node: NodeId, rect: Rect, markup: Arc<str> },
     /// A raster picture of `dest` size at `dest`, repeated along the axes that ask, clipped to `clip` with `radii`.
-    Picture { clip: Rect, radii: CornerRadii, image: Arc<ve_image::RasterImage>, dest: Rect, repeat_x: bool, repeat_y: bool },
+    /// `pixelated` samples the nearest texel (`image-rendering`), here and in `Image`.
+    Picture { clip: Rect, radii: CornerRadii, image: Arc<ve_image::RasterImage>, dest: Rect, repeat_x: bool, repeat_y: bool, pixelated: bool },
     /// Where the page's files are: an inline `<svg>` that holds an `<image href>` loads it from here. First item of a list.
     Resources(Arc<ImageCache>),
     /// Pixels a script drew on a `<canvas>`, stretched over its content box.
-    Image { node: NodeId, rect: Rect, image: Arc<RasterImage> },
+    Image { node: NodeId, rect: Rect, image: Arc<RasterImage>, pixelated: bool },
     PushLayer(LayerParams),
     PopLayer,
 }

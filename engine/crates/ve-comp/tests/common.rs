@@ -130,7 +130,8 @@ pub fn parity_cases() -> Vec<(&'static str, Vec<DisplayItem>)> {
         ("inline svg", vec![DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(40.0, 40.0, 120.0, 120.0), markup: SVG.into() }]),
         ("perspective card", card(40.0, 1.0, Affine::IDENTITY)),
         ("perspective card behind the eye", card(75.0, 0.6, Affine([0.9, 0.2, -0.2, 0.9, 20.0, -10.0]))),
-        ("rotated canvas pixels", vec![layer(LayerParams { transform: Affine([0.8, 0.5, -0.5, 0.8, 110.0, -20.0]), ..Default::default() }), DisplayItem::Image { node: ve_dom::NodeId(0), rect: rect(30.0, 40.0, 150.0, 100.0), image: checker() }, DisplayItem::PopLayer]),
+        ("rotated canvas pixels", vec![layer(LayerParams { transform: Affine([0.8, 0.5, -0.5, 0.8, 110.0, -20.0]), ..Default::default() }), DisplayItem::Image { node: ve_dom::NodeId(0), rect: rect(30.0, 40.0, 150.0, 100.0), image: checker(), pixelated: false }, DisplayItem::PopLayer]),
+        ("pixelated canvas", vec![DisplayItem::Image { node: ve_dom::NodeId(0), rect: rect(10.0, 10.0, 224.0, 216.0), image: checker(), pixelated: true }]),
     ]
 }
 

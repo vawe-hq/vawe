@@ -243,6 +243,7 @@ registry! {
     StrokeLinejoin, "stroke-linejoin", stroke_linejoin, StrokeLinejoin, StrokeLinejoin::Miter, copy, true, Paint;
     StrokeDasharray, "stroke-dasharray", stroke_dasharray, Vec<f32>, Vec::new(), ref, true, Paint;
     StrokeDashoffset, "stroke-dashoffset", stroke_dashoffset, f32, 0.0, copy, true, Paint;
+    ImageRendering, "image-rendering", image_rendering, ImageRendering, ImageRendering::Auto, copy, true, Paint;
     ObjectFit, "object-fit", object_fit, ObjectFit, ObjectFit::Fill, copy, false, Images;
     AnimationName, "animation-name", animation_name, Vec<String>, Vec::new(), ref, false, Anim;
     AnimationDuration, "animation-duration", animation_duration, Vec<f32>, vec![0.0], ref, false, Anim;

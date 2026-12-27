@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="1">
+<meta name="verify-size" content="960x540">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #14161c; }
+.p { position: absolute; }
+.px { image-rendering: pixelated; }
+.ce { image-rendering: crisp-edges; }
+</style></head><body>
+<img class="p px" src="texels.png" style="left:40px;top:40px;width:448px;height:448px">
+<img class="p ce" src="texels.png" style="left:520px;top:40px;width:400px;height:432px">
+<img class="p" src="texels.png" style="left:960px;top:40px;width:448px;height:448px;image-rendering:auto">
+<img class="p px" src="texels.png" style="left:1440px;top:40px;width:300px;height:220px;border-radius:40px;object-fit:cover">
+<div class="p px" style="left:40px;top:540px;width:448px;height:448px;background:url(texels.png) 0 0 / 112px 112px"></div>
+<canvas class="p px" id="c" width="16" height="16" style="left:520px;top:540px;width:448px;height:448px"></canvas>
+<div class="p px" style="left:1000px;top:540px;width:448px;height:448px"><img src="texels.png" style="width:448px;height:448px"></div>
+<img class="p px" id="m" src="texels.png" style="left:1500px;top:600px;width:320px;height:320px;rotate:12deg">
+<script>
+const x = document.getElementById('c').getContext('2d');
+for (let i = 0; i < 256; i++) { x.fillStyle = `rgb(${(i * 37) % 256} ${(i * 91) % 256} ${(i * 13) % 256})`; x.fillRect(i % 16, Math.floor(i / 16), 1, 1); }
+</script>
+</body></html>

@@ -559,6 +559,9 @@ impl<'a> Builder<'a> {
             self.items.extend(svg_item.drain(..));
             return;
         }
+        if pixelated(s) && svg_item.iter().any(|i| matches!(i, DisplayItem::Svg { markup, .. } if markup.contains("<image"))) {
+            record("image-rendering", s.image_rendering().as_css(), "an <image> inside an inline svg is drawn smooth only");
+        }
         let radii = self.radii(id, s);
         let shadows = s.box_shadow();
         for sh in shadows.iter().filter(|x| !x.inset) {
@@ -587,16 +590,17 @@ impl<'a> Builder<'a> {
                 let dest = snap(geo::object_rect(s.object_fit(), content, (image.width as f32, image.height as f32), s.object_position()));
                 let content = snap(content);
                 let iframe = self.doc.is_some_and(|d| d.tag(node) == Some("iframe"));
-                let image = &if iframe { image.clone() } else { crate::resample::resized(image, dest.w as u32, dest.h as u32) };
+                let pixelated = pixelated(s);
+                let image = &if iframe || pixelated { image.clone() } else { crate::resample::resized(image, dest.w as u32, dest.h as u32) };
                 let spills = dest != content;
                 if spills || radii != CornerRadii::default() {
                     let inner = (bd.left.max(bd.right).max(bd.top).max(bd.bottom)).max(0.0);
                     let radii = radii.shrunk(inner);
                     self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: content, radii }), ..LayerParams::default() }));
-                    self.items.push(DisplayItem::Image { node, rect: dest, image: image.clone() });
+                    self.items.push(DisplayItem::Image { node, rect: dest, image: image.clone(), pixelated });
                     self.items.push(DisplayItem::PopLayer);
                 } else {
-                    self.items.push(DisplayItem::Image { node, rect: content, image: image.clone() });
+                    self.items.push(DisplayItem::Image { node, rect: content, image: image.clone(), pixelated });
                 }
             }
         }
@@ -624,7 +628,7 @@ impl<'a> Builder<'a> {
             let g = match layer {
                 css::Image::None => continue,
                 css::Image::Url(u) => {
-                    self.paint_url_layer(id, rect, radii, area, &u.url, spec, pos, repeat);
+                    self.paint_url_layer(id, rect, radii, area, &u.url, spec, pos, repeat, pixelated(s));
                     continue;
                 }
                 css::Image::Gradient(g) => g,
@@ -672,7 +676,7 @@ impl<'a> Builder<'a> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn paint_url_layer(&mut self, id: BoxId, rect: Rect, radii: CornerRadii, area: Rect, url: &str, spec: BackgroundSize, pos: Offset2, repeat: BackgroundRepeat) {
+    fn paint_url_layer(&mut self, id: BoxId, rect: Rect, radii: CornerRadii, area: Rect, url: &str, spec: BackgroundSize, pos: Offset2, repeat: BackgroundRepeat, pixelated: bool) {
         let Some(img) = self.files.load(url) else { return };
         let tile = round_tile(geo::tile_size(spec, Some(img.size()), (area.w, area.h)), &area, repeat);
         if tile.0 <= 0.0 || tile.1 <= 0.0 {
@@ -681,8 +685,8 @@ impl<'a> Builder<'a> {
         let (ox, oy) = geo::tile_origin(area, tile, pos);
         match &img {
             Image::Raster(r) => {
-                let image = self.files.mip(r, tile.0 * self.device_scale, tile.1 * self.device_scale);
-                self.items.push(DisplayItem::Picture { clip: rect, radii, image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: repeats_on(repeat.x), repeat_y: repeats_on(repeat.y) });
+                let image = if pixelated { r.clone() } else { self.files.mip(r, tile.0 * self.device_scale, tile.1 * self.device_scale) };
+                self.items.push(DisplayItem::Picture { clip: rect, radii, image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: repeats_on(repeat.x), repeat_y: repeats_on(repeat.y), pixelated });
             }
             Image::Svg(svg) => {
                 let xs = geo::axis_starts(ox, tile.0, rect.x, rect.x + rect.w, repeats_on(repeat.x));
@@ -750,8 +754,9 @@ impl<'a> Builder<'a> {
         };
         match &img {
             Image::Raster(r) => {
-                let image = self.files.mip(r, dest.w * self.device_scale, dest.h * self.device_scale);
-                self.items.push(DisplayItem::Picture { clip: content, radii: clip_radii, image, dest, repeat_x: false, repeat_y: false });
+                let pixelated = pixelated(s);
+                let image = if pixelated { r.clone() } else { self.files.mip(r, dest.w * self.device_scale, dest.h * self.device_scale) };
+                self.items.push(DisplayItem::Picture { clip: content, radii: clip_radii, image, dest, repeat_x: false, repeat_y: false, pixelated });
             }
             Image::Svg(svg) => {
                 let markup = ve_image::svg_at_size(svg, dest.w, dest.h);
@@ -995,6 +1000,11 @@ fn is_definition(doc: &Document, node: NodeId) -> bool {
 }
 
 const MAX_TILES: usize = 2048;
+
+/// `image-rendering` of a box asks for nearest sampling.
+fn pixelated(s: &ComputedStyle) -> bool {
+    s.image_rendering() != typed::ImageRendering::Auto
+}
 
 fn repeats_on(a: RepeatAxis) -> bool {
     a != RepeatAxis::NoRepeat
