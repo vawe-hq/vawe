@@ -759,7 +759,7 @@ fn ch_ex_and_cap_come_from_the_font_metrics() {
     let styles = engine.resolve_with(&doc, &mut |s| layout.font_units(&fonts, s));
     let tree = layout.layout(&doc, &styles, &fonts, Viewport { width: 2000.0, height: 1000.0, scale: 1.0 }).unwrap();
     let r = tree.bounding_rect(doc.get_element_by_id("d").unwrap()).unwrap();
-    // DejaVu Sans Mono: "0" advances 1233, x-height 1120 and cap height 1493 units of 2048.
+    // DejaVu Sans Mono: "0" advances 1233, "x" tops out at 1120 and "H" at 1493 units of 2048.
     assert!((r.w - 602.0 - 72.9).abs() < 1.0, "{r:?}");
     assert!((r.h - 109.4).abs() < 1.0, "{r:?}");
 }

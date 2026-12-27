@@ -357,6 +357,7 @@ fn ellipsis_layout(env: &mut Env, owner: NodeId, block: TextStyle) -> Ifc {
 fn font_units(env: &mut Env, cs: &ComputedStyle) -> FontUnits {
     let style = TextStyle::of(cs);
     let size = style.size;
+    let (bold, italic) = (style.weight >= 600.0, style.italic);
     let key = format!("{}|{size}|{}|{}|{}|{}", style.family, style.weight, style.italic, style.font_stretch, style.variations);
     if let Some(units) = env.units.get(&key) {
         return *units;
@@ -372,8 +373,27 @@ fn font_units(env: &mut Env, cs: &ComputedStyle) -> FontUnits {
         let coords: Vec<F2Dot14> = gr.run().normalized_coords().iter().map(|c| F2Dot14::from_bits(c.to_bits())).collect();
         if let Ok(face) = skrifa::FontRef::from_index(font.data.as_ref(), font.index) {
             let metrics = skrifa::MetadataProvider::metrics(&face, Size::new(size), LocationRef::new(&coords));
-            units.ex = metrics.x_height.unwrap_or(units.ex);
-            units.cap = metrics.cap_height.unwrap_or(units.cap);
+            // An old `OS/2` table has neither height: Chrome then takes the top of the glyph.
+            let top = |c: char| {
+                let glyph = skrifa::MetadataProvider::charmap(&face).map(c)?;
+                Some(skrifa::MetadataProvider::glyph_metrics(&face, Size::new(size), LocationRef::new(&coords)).bounds(glyph)?.y_max)
+            };
+            units.ex = metrics.x_height.or_else(|| top('x')).unwrap_or(units.ex);
+            units.cap = metrics.cap_height.or_else(|| top('H')).unwrap_or(units.cap);
+            // Chrome on macOS reads these from Helvetica and Times, which the pinned stand-ins do not share.
+            let family = skrifa::MetadataProvider::localized_strings(&face, skrifa::string::StringId::FAMILY_NAME).english_or_first().map(|n| n.to_string());
+            // Read from Chrome's boxes; the bold italic faces take the bold numbers.
+            let real = match (family.as_deref(), bold, italic) {
+                (Some("Helvetica"), false, _) => Some((1071.0, 1469.0)),
+                (Some("Helvetica"), true, _) => Some((1088.0, 1474.0)),
+                (Some("Times"), false, false) => Some((916.0, 1356.0)),
+                (Some("Times"), false, true) => Some((910.0, 1336.0)),
+                (Some("Times"), true, _) => Some((943.0, 1384.0)),
+                _ => None,
+            };
+            if let Some((ex, cap)) = real {
+                (units.ex, units.cap) = (size * ex / 2048.0, size * cap / 2048.0);
+            }
         }
     }
     env.units.insert(key, units);
