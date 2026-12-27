@@ -301,3 +301,38 @@ fn quotes_takes_auto_and_none() {
     assert_eq!(of(&doc, &map, "b").computed_text("quotes").unwrap(), "none");
     assert!(!of(&doc, &map, "c").unsupported().is_empty());
 }
+
+#[test]
+fn pseudo_elements_take_the_cascade() {
+    let mut doc = Document::parse(r#"<style>:root{--c:#ff0000}p{color:#0000ff;font-size:40px}
+        p::before{content:"a" attr(data-n) "" attr(data-missing, "z");color:var(--c)}
+        p.x:after{content:"low"}#p::after{content:"high"}*{width:5px}
+        q{quotes:auto}</style><body><p class=x id=p data-n="7">t</p><q id=o><q id=i>in</q></q>"#);
+    let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    engine.prepare(&mut doc);
+    let map = engine.resolve(&doc);
+    let p = doc.get_element_by_id("p").unwrap();
+    let [before, after] = doc.pseudos(p).unwrap().map(|n| map.get(n).unwrap().clone());
+    assert_eq!(before.content().text().as_deref(), Some("a7z"));
+    assert_eq!(before.computed_text("color").unwrap(), "rgb(255, 0, 0)");
+    assert_eq!(before.computed_text("font-size").unwrap(), "40px");
+    assert_eq!(before.computed_text("width").unwrap(), "auto", "* does not match a pseudo-element");
+    assert_eq!(after.content().text().as_deref(), Some("high"));
+    let mark = |id: &str, i: usize| map.get(doc.pseudos(doc.get_element_by_id(id).unwrap()).unwrap()[i]).unwrap().content().text().unwrap();
+    assert_eq!([mark("o", 0), mark("i", 0), mark("i", 1), mark("o", 1)], ["\u{201c}", "\u{2018}", "\u{2019}", "\u{201d}"]);
+    assert!(map.unsupported().is_empty(), "{:?}", map.unsupported());
+}
+
+#[test]
+fn an_undrawn_pseudo_element_is_refused_where_it_would_paint() {
+    let refused = |css: &str| {
+        let (_, map) = resolve(&format!("<style>{css}</style><body><p>text</p><ul><li>x</li></ul>"));
+        !map.unsupported().is_empty()
+    };
+    assert!(refused("p::first-letter{color:red}"));
+    assert!(refused("li::marker{color:red}"));
+    assert!(!refused("p::selection{color:red}"));
+    assert!(!refused("::-webkit-scrollbar{display:none}"));
+    assert!(!refused("input::placeholder{color:red}"));
+    assert!(!refused("span::first-letter{color:red}"));
+}

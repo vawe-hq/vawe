@@ -49,6 +49,8 @@ pub trait PageHost {
     /// Every `@keyframes` rule of the document's style sheets.
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)>;
     fn font_faces(&mut self, doc: &Document) -> Vec<FontFaceDecl>;
+    /// Called once with the parsed page, before any script runs.
+    fn prepare(&mut self, _doc: &mut Document) {}
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect;
     /// `getBoundingClientRect()`: `bounding_rect` through the transforms of the node and its ancestors.
     fn client_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
@@ -114,7 +116,7 @@ pub fn font_decls(faces: &[FontFaceRule], base_dir: &Path, root: &Path) -> Vec<F
 
 /// The elements whose computed style names an animation.
 pub fn animation_nodes(doc: &Document, styles: &StyleMap) -> Vec<NodeId> {
-    doc.descendants(doc.root()).into_iter().filter(|&n| styles.get(n).is_some_and(|s| !s.animation_name().is_empty())).collect()
+    doc.flat_descendants(doc.root()).into_iter().filter(|&n| styles.get(n).is_some_and(|s| !s.animation_name().is_empty())).collect()
 }
 
 /// `getComputedStyle` text of one property of an element's style.
@@ -163,6 +165,10 @@ impl BasicHost {
 }
 
 impl PageHost for BasicHost {
+    fn prepare(&mut self, doc: &mut Document) {
+        StyleEngine::new(collect_style_sources(doc, &self.base_dir)).prepare(doc);
+    }
+
     fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
         let styles = self.styles(doc);
         style_property(styles.get(node).filter(|_| doc.element(node).is_some())?, name)

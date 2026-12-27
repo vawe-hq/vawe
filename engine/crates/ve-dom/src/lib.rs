@@ -52,6 +52,8 @@ pub struct Node {
     pub kind: NodeKind,
     pub parent: Option<NodeId>,
     pub children: Vec<NodeId>,
+    /// The `::before` and `::after` of an element: its children for style, layout and animation, not for the DOM.
+    pub pseudos: Option<[NodeId; 2]>,
 }
 
 #[derive(Clone, Debug)]
@@ -62,6 +64,7 @@ pub struct Document {
     intrinsic: std::collections::BTreeMap<u32, (f32, f32)>,
     /// The document node of each `<iframe>` that has one, by iframe node index. Its nodes share this arena.
     frames: std::collections::BTreeMap<u32, NodeId>,
+    generate_pseudos: bool,
 }
 
 impl Default for Document {
@@ -72,7 +75,7 @@ impl Default for Document {
 
 impl Document {
     pub fn empty() -> Self {
-        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![] }], version: 0, intrinsic: Default::default(), frames: Default::default() }
+        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![], pseudos: None }], version: 0, intrinsic: Default::default(), frames: Default::default(), generate_pseudos: false }
     }
 
     pub fn parse(html: &str) -> Document {
@@ -344,8 +347,68 @@ impl Document {
     }
 
     fn push_node(&mut self, kind: NodeKind) -> NodeId {
-        self.nodes.push(Node { kind, parent: None, children: vec![] });
+        let html = matches!(&kind, NodeKind::Element(e) if e.namespace == Namespace::Html);
+        let id = self.alloc(kind);
+        if html && self.generate_pseudos {
+            self.add_pseudos(id);
+        }
+        id
+    }
+
+    fn alloc(&mut self, kind: NodeKind) -> NodeId {
+        self.nodes.push(Node { kind, parent: None, children: vec![], pseudos: None });
         NodeId((self.nodes.len() - 1) as u32)
+    }
+
+    fn add_pseudos(&mut self, host: NodeId) {
+        let pair = ["::before", "::after"].map(|tag| {
+            let pseudo = self.alloc(NodeKind::Element(Element { tag: tag.to_string(), namespace: Namespace::Html, attrs: vec![] }));
+            let text = self.alloc(NodeKind::Text(String::new()));
+            self.nodes[pseudo.index()].parent = Some(host);
+            self.nodes[pseudo.index()].children.push(text);
+            self.nodes[text.index()].parent = Some(pseudo);
+            pseudo
+        });
+        self.nodes[host.index()].pseudos = Some(pair);
+    }
+
+    /// Gives every HTML element, now and from here on, a `::before` and an `::after` node.
+    pub fn generate_pseudo_elements(&mut self) {
+        if std::mem::replace(&mut self.generate_pseudos, true) {
+            return;
+        }
+        for i in 0..self.nodes.len() {
+            let html = matches!(&self.nodes[i].kind, NodeKind::Element(e) if e.namespace == Namespace::Html);
+            if html && self.nodes[i].pseudos.is_none() {
+                self.add_pseudos(NodeId(i as u32));
+            }
+        }
+    }
+
+    /// `[::before, ::after]` of an element.
+    pub fn pseudos(&self, id: NodeId) -> Option<[NodeId; 2]> {
+        self.node(id).pseudos
+    }
+
+    pub fn is_pseudo(&self, id: NodeId) -> bool {
+        self.tag(id).is_some_and(|t| t.starts_with("::"))
+    }
+
+    /// The children a box tree has: `::before`, the DOM children, `::after`.
+    pub fn flat_children(&self, id: NodeId) -> impl DoubleEndedIterator<Item = NodeId> + '_ {
+        let [before, after] = self.pseudos(id).map_or([None, None], |p| p.map(Some));
+        before.into_iter().chain(self.children(id).iter().copied()).chain(after)
+    }
+
+    /// `descendants` with the pseudo-elements in place.
+    pub fn flat_descendants(&self, id: NodeId) -> Vec<NodeId> {
+        let mut out = Vec::new();
+        let mut stack = vec![id];
+        while let Some(n) = stack.pop() {
+            out.push(n);
+            stack.extend(self.flat_children(n).rev());
+        }
+        out
     }
 
     fn detach(&mut self, child: NodeId) {
@@ -397,6 +460,21 @@ mod tests {
         let b = d.get_element_by_id("b").unwrap();
         assert_eq!(d.body(), Some(b));
         assert_eq!(d.text_content(b), "hi there");
+    }
+
+    #[test]
+    fn pseudo_elements_are_outside_the_dom() {
+        let mut d = Document::parse("<body><p>x</p></body>");
+        d.generate_pseudo_elements();
+        let p = d.children(d.body().unwrap())[0];
+        let [before, after] = d.pseudos(p).unwrap();
+        assert_eq!(d.parent(before), Some(p));
+        assert_eq!(d.children(p).len(), 1);
+        assert_eq!(d.flat_children(p).collect::<Vec<_>>(), [before, d.children(p)[0], after]);
+        assert!(d.descendants(d.root()).iter().all(|&n| !d.is_pseudo(n)));
+        assert_eq!(d.text_content(p), "x");
+        let made = d.create_element("i");
+        assert!(d.pseudos(made).is_some(), "an element a script creates gets them too");
     }
 
     #[test]

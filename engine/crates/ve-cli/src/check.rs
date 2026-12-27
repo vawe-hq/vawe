@@ -129,7 +129,9 @@ fn has_content(page: &PageSource) -> bool {
 pub fn check_source(page: &PageSource) -> CheckReport {
     let mut report = CheckReport::default();
     let engine = StyleEngine::new(page.styles.clone());
-    let map = engine.resolve(&page.doc);
+    let mut doc = page.doc.clone();
+    engine.prepare(&mut doc);
+    let map = engine.resolve(&doc);
     for u in engine.unsupported().iter().cloned().chain(map.unsupported()) {
         push_unique(&mut report.unsupported_css, if u.property.is_empty() { u.reason } else { u.property });
     }

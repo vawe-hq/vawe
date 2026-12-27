@@ -10,10 +10,10 @@ use ve_dom::{Document, NodeId};
 
 use super::convert::{Cx, Decl, apply, extra};
 use super::registry::{ComputedStyle, Longhand};
-use super::types::{BorderStyle, Display, Position};
+use super::types::{BorderStyle, Content, ContentItem, Display, Position, QuoteMark, Quotes};
 use super::unsupported::Unsupported;
 use crate::cascade::{Candidate, Origin, PRESENTATION, RankedRule, UA_CSS, rank, resolve_custom};
-use crate::sheet::{FontFaceRule, KeyframesRule, parse_opts, parse_sheet};
+use crate::sheet::{FontFaceRule, KeyframesRule, PseudoElement, parse_opts, parse_sheet};
 use crate::text::{RawDecl, parse_declarations};
 use crate::{LengthCtx, Rgba, StyleSources, substitute_vars};
 
@@ -332,7 +332,7 @@ impl StyleEngine {
     fn scan_rules(&self) -> Vec<Unsupported> {
         let mut out: Vec<Unsupported> = Vec::new();
         let cx = self.cx_for(&ComputedStyle::default(), None, 16.0);
-        for rr in self.rules.iter().filter(|r| r.origin == Origin::Author) {
+        for rr in self.rules.iter().filter(|r| r.origin == Origin::Author && !matches!(r.rule.pseudo, Some(PseudoElement::Undrawn(_)))) {
             for d in rr.rule.decls.iter().filter(|d| !d.name.starts_with("--") && !d.value.contains("var(")) {
                 let mut scratch = ComputedStyle::default();
                 if let Err(reason) = self.apply_text(&mut scratch, &d.name, &d.value, &cx) {
@@ -344,6 +344,18 @@ impl StyleEngine {
             }
         }
         out
+    }
+
+    /// Whether a sheet of the page has a `::before` or `::after` rule.
+    pub fn uses_pseudo_elements(&self) -> bool {
+        self.rules.iter().any(|r| r.origin == Origin::Author && matches!(r.rule.pseudo, Some(PseudoElement::Before | PseudoElement::After)))
+    }
+
+    /// Gives `doc` its pseudo-element nodes when its sheets or a `<q>` call for them: before the first `resolve`.
+    pub fn prepare(&self, doc: &mut Document) {
+        if self.uses_pseudo_elements() || doc.descendants(doc.root()).into_iter().any(|n| doc.tag(n) == Some("q")) {
+            doc.generate_pseudo_elements();
+        }
     }
 
     /// The viewport that `vw`, `vh`, `vmin` and `vmax` resolve against. Default 1920x1080.
@@ -421,6 +433,7 @@ impl StyleEngine {
         let mut map = StyleMap::with_len(doc.len());
         if let Some(root) = doc.document_element() {
             self.resolve_into(doc, &mut map, root, 16.0);
+            resolve_quotes(doc, &mut map, root);
         }
         map
     }
@@ -430,6 +443,7 @@ impl StyleEngine {
         map.grow_to(doc.len());
         if let Some(root) = doc.document_element_of(document) {
             self.resolve_into(doc, map, root, 16.0);
+            resolve_quotes(doc, map, root);
         }
     }
 
@@ -455,11 +469,15 @@ impl StyleEngine {
             if let Some(slot) = map.get_mut(n) {
                 *slot = style;
             }
-            stack.extend(doc.children(n).iter().rev());
+            stack.extend(doc.flat_children(n).rev());
         }
     }
 
     fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32) -> ComputedStyle {
+        // A pseudo-element matches through its originating element.
+        let of = doc.is_pseudo(node).then(|| doc.parent(node)).flatten();
+        let wanted = of.map(|_| if doc.tag(node) == Some("::before") { PseudoElement::Before } else { PseudoElement::After });
+        let subject = of.unwrap_or(node);
         let inline: Vec<RawDecl> = doc.get_attribute(node, "style").map(parse_declarations).unwrap_or_default();
         let presentation: Vec<RawDecl> = PRESENTATION
             .iter()
@@ -472,8 +490,22 @@ impl StyleEngine {
         for (i, d) in presentation.iter().enumerate() {
             cands.push(Candidate { key: (0, 0, 0, i as u32), decl: d });
         }
+        let mut undrawn: Vec<(&str, &str)> = Vec::new();
         for (ri, rr) in self.rules.iter().enumerate() {
-            let Some(spec) = rr.rule.selectors.match_specificity(doc, node, None) else { continue };
+            let missing = match (&rr.rule.pseudo, &wanted) {
+                (None, None) => None,
+                (Some(a), Some(b)) if a == b => None,
+                (Some(PseudoElement::Undrawn(name)), None) => Some(name.as_str()),
+                (Some(pseudo), None) if doc.pseudos(node).is_none() => Some(if *pseudo == PseudoElement::Before { "before" } else { "after" }),
+                _ => continue,
+            };
+            let Some(spec) = rr.rule.selectors.match_specificity(doc, subject, None) else { continue };
+            if let Some(name) = missing {
+                if paints(doc, node, name, &rr.rule.decls) {
+                    undrawn.push((name, &rr.rule.selectors.text));
+                }
+                continue;
+            }
             for (di, d) in rr.rule.decls.iter().enumerate() {
                 cands.push(Candidate { key: (rank(rr.origin, d.important), spec, ri as u32, di as u32), decl: d });
             }
@@ -482,6 +514,9 @@ impl StyleEngine {
             cands.push(Candidate { key: (rank(Origin::Author, d.important), u32::MAX, u32::MAX, i as u32), decl: d });
         }
         cands.sort_by_key(|c| c.key);
+        if wanted.is_some() && cands.is_empty() {
+            return ComputedStyle::default();
+        }
 
         let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands);
         let mut style = ComputedStyle::default();
@@ -490,7 +525,11 @@ impl StyleEngine {
         }
         style.custom = custom.clone();
 
-        let label = element_label(doc, node);
+        let label = element_label(doc, subject) + wanted.as_ref().map_or("", |_| doc.tag(node).unwrap_or(""));
+        for (name, selector) in undrawn {
+            let found = RawDecl { name: format!("::{name}"), value: selector.to_string(), important: false };
+            record(&mut style, &label, &found, "this pseudo-element is not drawn".to_string());
+        }
         let mut work: Vec<(&RawDecl, Item)> = Vec::new();
         for c in &cands {
             if c.decl.name.starts_with("--") {
@@ -529,7 +568,63 @@ impl StyleEngine {
         style.ctx = LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1 };
         zero_hidden_borders(&mut style);
         blockify(&mut style, parent);
+        if let Content::Items(items) = &mut style.content {
+            for item in items {
+                if let ContentItem::Attr(name, fallback) = item {
+                    *item = ContentItem::Text(doc.get_attribute(subject, name).map_or_else(|| fallback.clone(), str::to_string));
+                }
+            }
+        }
         style
+    }
+}
+
+/// Whether Chrome would put ink on the page for a pseudo-element rule that no box is made for. A still frame has no
+/// selection and no scrollbar; a placeholder needs the attribute and a marker a list item.
+fn paints(doc: &Document, node: NodeId, name: &str, decls: &[RawDecl]) -> bool {
+    match name {
+        "selection" | "backdrop" => false,
+        "placeholder" => doc.get_attribute(node, "placeholder").is_some(),
+        "marker" => matches!(doc.tag(node), Some("li" | "summary")),
+        "before" | "after" => decls.iter().any(|d| d.name == "content"),
+        n => !n.starts_with("-webkit-scrollbar") && !n.starts_with("-webkit-resizer"),
+    }
+}
+
+/// `open-quote` and `close-quote` as the marks of their depth, counted in document order (the English marks of `quotes: auto`).
+fn resolve_quotes(doc: &Document, map: &mut StyleMap, root: NodeId) {
+    let mut depth = 0usize;
+    for n in doc.flat_descendants(root) {
+        if !doc.is_pseudo(n) {
+            continue;
+        }
+        let Some(style) = map.get_mut(n) else { continue };
+        let auto = style.quotes == Quotes::Auto;
+        let Content::Items(items) = &mut style.content else { continue };
+        if !items.iter().any(|i| matches!(i, ContentItem::Quote(_))) {
+            continue;
+        }
+        let foreign = std::iter::successors(Some(n), |&a| doc.parent(a)).find_map(|a| doc.get_attribute(a, "lang")).filter(|l| !l.is_empty() && !l.to_ascii_lowercase().starts_with("en"));
+        for item in items {
+            let ContentItem::Quote(mark) = *item else { continue };
+            let glyph = match mark {
+                QuoteMark::Open | QuoteMark::NoOpen => {
+                    let g = if depth == 0 { "\u{201c}" } else { "\u{2018}" };
+                    depth += 1;
+                    (mark == QuoteMark::Open).then_some(g)
+                }
+                QuoteMark::Close | QuoteMark::NoClose if depth > 0 => {
+                    depth -= 1;
+                    (mark == QuoteMark::Close).then_some(if depth == 0 { "\u{201d}" } else { "\u{2019}" })
+                }
+                QuoteMark::Close | QuoteMark::NoClose => None,
+            };
+            let glyph = glyph.filter(|_| auto);
+            if let (Some(_), Some(lang)) = (glyph, foreign) {
+                ve_dom::diag::unsupported("quotes", lang, "only the English quote marks are drawn");
+            }
+            *item = ContentItem::Text(glyph.unwrap_or("").to_string());
+        }
     }
 }
 

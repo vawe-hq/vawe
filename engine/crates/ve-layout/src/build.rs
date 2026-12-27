@@ -412,6 +412,14 @@ impl<'a> Builder<'a> {
         self.styles.get(n)
     }
 
+    /// The data of a text node; under a pseudo-element, its `content`.
+    fn text_of(&self, node: NodeId) -> String {
+        match self.doc.parent(node).filter(|&p| self.doc.is_pseudo(p)) {
+            Some(p) => self.style_of(p).and_then(|s| s.content().text()).unwrap_or_default(),
+            None => self.doc.text_content(node),
+        }
+    }
+
     /// The `vertical-align` of a text run: the nearest inline ancestor that shifts it.
     fn inline_vertical_align(&self, owners: &[NodeId]) -> VerticalAlign {
         owners.iter().rev().filter_map(|o| self.style_of(*o)).map(parley_vertical_align)
@@ -507,13 +515,16 @@ impl<'a> Builder<'a> {
     }
 
     fn flatten_into(&self, node: NodeId, container_inner: Inner, owners: &mut Vec<NodeId>, out: &mut Vec<Flow>) {
-        for &c in self.doc.children(node) {
+        for c in self.doc.flat_children(node) {
             match &self.doc.node(c).kind {
                 NodeKind::Text(_) => out.push(Flow::Text { node: c, owners: owners.clone() }),
                 NodeKind::Element(e) => {
                     let Some(cs) = self.style_of(c) else { continue };
                     let Some((_, inline_level)) = display_of(cs) else { continue };
-                    if e.tag == "q" && cs.quotes() == css::Quotes::Auto {
+                    if self.doc.is_pseudo(c) && cs.content().text().is_none() {
+                        continue;
+                    }
+                    if e.tag == "q" && cs.quotes() == css::Quotes::Auto && self.doc.pseudos(c).is_none() {
                         // Chrome puts quote marks around a `<q>`; there is no generated content here.
                         ve_dom::diag::unsupported("quotes", "auto", "the quote marks of a <q> are not drawn: set `quotes: none` and write them in the text");
                     }
@@ -558,7 +569,7 @@ impl<'a> Builder<'a> {
             match f {
                 Flow::Text { .. } | Flow::Br { .. } | Flow::Atomic(..) | Flow::Edge { .. } if !anonymous => run.push(f),
                 Flow::Text { node: tn, owners } => {
-                    let ws = self.doc.text_content(tn);
+                    let ws = self.text_of(tn);
                     if ws.trim().is_empty() {
                         continue;
                     }
@@ -601,7 +612,7 @@ impl<'a> Builder<'a> {
                     let pcs = self.style_of(parent).unwrap_or(bcs);
                     let ws = pcs.white_space();
                     let preserve = matches!(ws, css::WhiteSpace::Pre | css::WhiteSpace::PreWrap | css::WhiteSpace::BreakSpaces);
-                    let raw = transform_text(&self.doc.text_content(node), pcs.text_transform());
+                    let raw = transform_text(&self.text_of(node), pcs.text_transform());
                     let collapse_keep_nl = ws == css::WhiteSpace::PreLine;
                     let raw = if preserve { raw } else { collapse_ws(&raw, collapse_keep_nl) };
                     let align = self.inline_vertical_align(&owners);

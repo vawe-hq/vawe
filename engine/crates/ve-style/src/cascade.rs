@@ -56,6 +56,8 @@ h5 { font-size: .83em; margin-top: 1.67em; margin-bottom: 1.67em; font-weight: b
 h6 { font-size: .67em; margin-top: 2.33em; margin-bottom: 2.33em; font-weight: bold }
 b, strong, th { font-weight: bold }
 i, em, cite, var, dfn, address { font-style: italic }
+q::before { content: open-quote }
+q::after { content: close-quote }
 pre, code, kbd, samp, tt { font-family: monospace }
 pre { white-space: pre }
 small { font-size: smaller }

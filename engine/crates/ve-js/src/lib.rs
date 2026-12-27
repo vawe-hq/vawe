@@ -204,7 +204,10 @@ impl JsPage {
         let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, search: options.search.clone(), width: options.width, height: options.height, device_scale: options.device_scale };
         let host = options.host.unwrap_or_else(|| Box::new(BasicHost::new(&base_dir, (options.width as f64, options.height as f64))));
         let facts = PageFacts { aspect: options.aspect, width: options.width, height: options.height, duration: options.duration, render_fps: options.render_fps };
-        let mut page = JsPage::with_document(Document::parse(html), host, env, facts, options.limits)?;
+        let mut host = host;
+        let mut document = Document::parse(html);
+        host.prepare(&mut document);
+        let mut page = JsPage::with_document(document, host, env, facts, options.limits)?;
         page.run_page()?;
         Ok(page)
     }

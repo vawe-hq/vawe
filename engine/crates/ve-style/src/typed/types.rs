@@ -287,6 +287,7 @@ macro_rules! keywords {
 }
 
 keywords! {
+    QuoteMark { Open = "open-quote", Close = "close-quote", NoOpen = "no-open-quote", NoClose = "no-close-quote" }
     Quotes { Auto = "auto", None = "none" }
     TextOverflow { Clip = "clip", Ellipsis = "ellipsis" }
     PaintOrder { Normal = "normal", Stroke = "stroke" }
@@ -324,4 +325,30 @@ keywords! {
     MaskComposite { Add = "add", Subtract = "subtract", Intersect = "intersect", Exclude = "exclude" }
     /// A geometry box of `mask-clip` and `mask-origin`; `NoClip` is `mask-clip` only.
     MaskBox { BorderBox = "border-box", PaddingBox = "padding-box", ContentBox = "content-box", MarginBox = "margin-box", FillBox = "fill-box", StrokeBox = "stroke-box", ViewBox = "view-box", NoClip = "no-clip" }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Content {
+    #[default]
+    Normal,
+    None,
+    Items(Vec<ContentItem>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ContentItem {
+    Text(String),
+    /// `attr(name, "fallback")`, resolved to `Text` by the cascade.
+    Attr(String, String),
+    Quote(QuoteMark),
+}
+
+impl Content {
+    /// The text of a generated box; `None` when the pseudo-element makes no box.
+    pub fn text(&self) -> Option<String> {
+        match self {
+            Content::Items(items) => Some(items.iter().filter_map(|i| if let ContentItem::Text(t) = i { Some(t.as_str()) } else { None }).collect()),
+            Content::Normal | Content::None => None,
+        }
+    }
 }

@@ -767,11 +767,14 @@
   hide('Image', function Image(w, h) { const i = document.createElement('img'); if (w !== undefined) i.width = w; if (h !== undefined) i.height = h; return i; });
   hide('Audio', function Audio(src) { const a = document.createElement('audio'); if (src) a.src = src; return a; });
   hide('Option', function Option(text) { const o = document.createElement('option'); o.textContent = text ?? ''; return o; });
-  // The engine draws no ::before or ::after boxes, so their style answers as Chrome's does for a pseudo-element with no content.
+  // A pseudo-element with no box answers as Chrome's does for one with no content.
   const NO_PSEUDO = new CSSStyleDeclaration((n) => (n === 'content' ? 'none' : ''), null, () => ['content']);
   hide('getComputedStyle', (el, pseudo) => {
     const id = idOf(el);
     if (!pseudo) return computedStyle(id);
+    const generated = /^::?(before|after)$/i.exec(String(pseudo));
+    const node = generated ? ops.op_ve_pseudo(id, generated[1].toLowerCase() === 'after') : 0;
+    if (node && !['', 'normal', 'none'].includes(ops.op_ve_computed_get(node, 'content'))) return computedStyle(node);
     if (/^::?(before|after|marker|placeholder|selection|first-line|first-letter|backdrop)$/i.test(String(pseudo))) return styleProxy(NO_PSEUDO);
     return computedStyle(id);
   });

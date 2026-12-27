@@ -20,6 +20,9 @@ pub struct Pixels {
 pub fn render_document(doc: &Document, base_dir: &Path, root: &Path, viewport: (f32, f32), scale: f32) -> Result<Pixels, String> {
     let mut style = StyleEngine::new(ve_style::collect_style_sources(doc, base_dir));
     style.set_viewport(viewport.0, viewport.1);
+    let mut doc = doc.clone();
+    style.prepare(&mut doc);
+    let doc = &doc;
     let styles = style.resolve(doc);
     let (fonts, _) = load_font_registry(style.font_faces(), base_dir, root);
     let files = ImageCache::new(base_dir);

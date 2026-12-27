@@ -169,7 +169,7 @@ impl Shared {
         let text = |n: NodeId| base.get(n).map(|s| s.longhand_text(longhand));
         let from = text(node);
         let mut heirs = Vec::new();
-        for d in doc.descendants(node) {
+        for d in doc.flat_descendants(node) {
             if d == node || text(d) != from {
                 continue;
             }
@@ -262,7 +262,8 @@ impl Shared {
             if doc.element(n).is_none() || cs.display() == typed::Display::None {
                 continue;
             }
-            let has_text = doc.children(n).iter().any(|&c| matches!(&doc.node(c).kind, ve_dom::NodeKind::Text(t) if !t.trim().is_empty()));
+            let generated = doc.is_pseudo(n) && cs.content().text().is_some_and(|t| !t.trim().is_empty());
+            let has_text = generated || doc.children(n).iter().any(|&c| matches!(&doc.node(c).kind, ve_dom::NodeKind::Text(t) if !t.trim().is_empty()));
             if has_text {
                 for family in cs.font_family() {
                     match self.web_fonts.get_mut(&family.to_ascii_lowercase()) {
@@ -275,7 +276,7 @@ impl Shared {
                     }
                 }
             }
-            stack.extend(doc.children(n).iter().copied());
+            stack.extend(doc.flat_children(n));
         }
     }
 
@@ -361,6 +362,10 @@ impl EngineHost {
 }
 
 impl PageHost for EngineHost {
+    fn prepare(&mut self, doc: &mut Document) {
+        self.shared.borrow().style.prepare(doc);
+    }
+
     fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
         self.with_style(doc, node, |s| style_property(s, name)).flatten()
     }

@@ -16,6 +16,7 @@ fn lay_with(html: &str, base: &Path, vp: Viewport) -> (Document, LayoutTree) {
         inline::set_property(&mut doc, root, "--vw", &format!("{}px", vp.width));
         inline::set_property(&mut doc, root, "--vh", &format!("{}px", vp.height));
     }
+    engine.prepare(&mut doc);
     let styles = engine.resolve(&doc);
     let (fonts, _missing) = load_font_registry(engine.font_faces(), base, base);
     let tree = TaffyLayout::new().layout(&doc, &styles, &fonts, vp).unwrap();
@@ -733,4 +734,18 @@ fn the_sides_of_an_inline_box_take_room_in_the_line() {
     assert_eq!((empty.x, empty.w), (5.0, 22.0));
     assert_eq!(text.x, 37.0);
     assert!(text.w > 22.0 && empty.h == text.h);
+}
+
+#[test]
+fn a_pseudo_element_lays_out_as_the_first_or_last_child() {
+    let (doc, tree) = lay(r#"<style>body{margin:0;font:20px/20px sans-serif}div{width:200px;counter-reset:none}
+        #a::before{content:"";display:block;height:30px}#a::after{content:"";display:block;height:40px}
+        #f{display:flex;height:10px}#f::before{content:"";width:50px}#f::after{content:"";width:60px;margin-left:auto}
+        #n::before{content:none;display:block;height:99px}</style><div id=a></div><div id=f></div><div id=n></div>"#);
+    let id = |n: &str| doc.get_element_by_id(n).unwrap();
+    let rect = |n| tree.bounding_rect(n).unwrap();
+    assert_eq!(rect(id("a")).h, 70.0);
+    let [before, after] = doc.pseudos(id("f")).unwrap();
+    assert_eq!((rect(before).w, rect(after).x, rect(after).w), (50.0, 140.0, 60.0));
+    assert_eq!(rect(id("n")).h, 0.0);
 }

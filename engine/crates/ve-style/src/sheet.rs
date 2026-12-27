@@ -33,8 +33,35 @@ pub(crate) fn decl_of(p: &LProp, important: bool) -> Option<RawDecl> {
 /// A style rule: one selector list and its declarations in source order.
 #[derive(Clone, Debug)]
 pub struct Rule {
+    /// The originating elements when `pseudo` is set.
     pub selectors: SelectorList,
+    pub pseudo: Option<PseudoElement>,
     pub decls: Vec<RawDecl>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PseudoElement {
+    Before,
+    After,
+    /// One that no box is made for, by its name without colons.
+    Undrawn(String),
+}
+
+/// A selector without its pseudo-element: `div > ::before` is `before` of `div > *`.
+fn split_pseudo(selector: &str) -> (String, Option<PseudoElement>) {
+    let lower = selector.to_ascii_lowercase();
+    let cut = lower.find("::").or_else(|| [":before", ":after", ":first-line", ":first-letter"].iter().find_map(|s| lower.ends_with(s).then(|| lower.len() - s.len())));
+    let Some(at) = cut else { return (selector.to_string(), None) };
+    let pseudo = match lower[at..].trim_start_matches(':') {
+        "before" => PseudoElement::Before,
+        "after" => PseudoElement::After,
+        other => PseudoElement::Undrawn(other.to_string()),
+    };
+    let mut base = selector[..at].to_string();
+    if base.is_empty() || base.ends_with([' ', '>', '+', '~']) {
+        base.push('*');
+    }
+    (base, Some(pseudo))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,10 +156,22 @@ fn keyframes_of(k: &CssKeyframes<'_>) -> KeyframesRule {
 
 fn push_style(css: &str, s: &StyleRule, out: &mut ParsedSheet) {
     let Ok(text) = s.selectors.to_css_string(printer()) else { return };
-    let Ok(selectors) = SelectorList::parse(&text) else { return };
     let decls = style_decls(css, s);
-    if !decls.is_empty() {
-        out.rules.push(Rule { selectors, decls });
+    if decls.is_empty() {
+        return;
+    }
+    let mut groups: Vec<(Option<PseudoElement>, Vec<String>)> = Vec::new();
+    for part in split_top(&text, ',') {
+        let (base, pseudo) = split_pseudo(part.trim());
+        match groups.iter_mut().find(|(p, _)| *p == pseudo) {
+            Some((_, bases)) => bases.push(base),
+            None => groups.push((pseudo, vec![base])),
+        }
+    }
+    for (pseudo, bases) in groups {
+        if let Ok(selectors) = SelectorList::parse(&bases.join(", ")) {
+            out.rules.push(Rule { selectors, pseudo, decls: decls.clone() });
+        }
     }
 }
 
@@ -358,6 +397,13 @@ mod tests {
         assert_eq!((r[1].prelude.as_str(), r[1].decls[0].important), (".a > b, i", true));
         assert_eq!((r[2].prelude.as_str(), r[2].rules[0].prelude.as_str()), ("(width >= 100px)", ".c"), "lightningcss prints the range form");
         assert_eq!((r[3].prelude.as_str(), r[3].rules[0].kind, r[3].rules[0].prelude.as_str()), ("k", 8, "from"));
+    }
+
+    #[test]
+    fn a_pseudo_element_is_split_from_its_selector() {
+        let s = parse_sheet("a, b::before, c > :after, ::-webkit-scrollbar { color: red }");
+        let got: Vec<_> = s.rules.iter().map(|r| (r.selectors.text.as_str(), r.pseudo.clone())).collect();
+        assert_eq!(got, [("a", None), ("b", Some(PseudoElement::Before)), ("c > *", Some(PseudoElement::After)), ("*", Some(PseudoElement::Undrawn("-webkit-scrollbar".into())))]);
     }
 
     #[test]

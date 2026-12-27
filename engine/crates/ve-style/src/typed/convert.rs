@@ -55,6 +55,7 @@ pub(crate) enum Decl {
     Ligatures(Ligatures),
     Features(Vec<FontFeature>),
     Quotes(Quotes),
+    Content(Content),
     Inert,
 }
 
@@ -532,6 +533,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             _ => CssLp::parse_string(&v).map(|lp| Decl::UnderlineOffset(Some(lp))).map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
         },
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
+        "content" => content(value.trim()).map(Decl::Content),
         "quotes" => keyword(|t| Quotes::from_css(t).map(Decl::Quotes)),
         "font-variant-ligatures" => ligatures(&v).map(Decl::Ligatures),
         // Tags are case-sensitive, so this one reads the value as written.
@@ -539,6 +541,37 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "font-optical-sizing" | "text-underline-position" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
         _ => return None,
     })
+}
+
+/// `normal`, `none`, or a list of strings, `attr()` and quote marks. Text after `/` is spoken, not drawn.
+fn content(value: &str) -> Res<Content> {
+    let refuse = || format!("content `{value}` is not supported (strings, attr() and quote marks only)");
+    let mut p = cssparser::Parser::new(value);
+    let mut items = Vec::new();
+    loop {
+        let Ok(token) = p.next().cloned() else { break };
+        match token {
+            cssparser::Token::QuotedString(s) => items.push(ContentItem::Text(s.to_string())),
+            cssparser::Token::Ident(word) => match word.to_ascii_lowercase().as_str() {
+                "normal" if items.is_empty() && p.is_exhausted() => return Ok(Content::Normal),
+                "none" if items.is_empty() && p.is_exhausted() => return Ok(Content::None),
+                word => items.push(ContentItem::Quote(QuoteMark::from_css(word).ok_or_else(refuse)?)),
+            },
+            cssparser::Token::Delim('/') => break,
+            cssparser::Token::Function(f) if f.eq_ignore_ascii_case("attr") => {
+                let (name, fallback) = p
+                    .parse_nested_block(|p| {
+                        let name = p.expect_ident()?.to_string();
+                        let fallback = if p.try_parse(|p| p.expect_comma()).is_ok() { p.expect_string()?.to_string() } else { String::new() };
+                        Ok::<_, cssparser::ParseError<()>>((name, fallback))
+                    })
+                    .map_err(|_| refuse())?;
+                items.push(ContentItem::Attr(name, fallback));
+            }
+            _ => return Err(refuse()),
+        }
+    }
+    if items.is_empty() { Err(refuse()) } else { Ok(Content::Items(items)) }
 }
 
 pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
@@ -598,6 +631,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::Features(v) => {
             style.font_feature_settings = v.clone();
+            Ok(())
+        }
+        Decl::Content(v) => {
+            style.content = v.clone();
             Ok(())
         }
         Decl::Quotes(v) => {

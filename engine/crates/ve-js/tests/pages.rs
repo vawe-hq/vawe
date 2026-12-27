@@ -424,3 +424,24 @@ fn text_and_comment_nodes_have_before_after_and_replace_with() {
     </script></body>"#);
     assert_eq!(value(&mut p, "window.out"), r#""aB<i></i>""#);
 }
+
+#[test]
+fn a_pseudo_element_is_read_through_computed_style_and_is_not_in_the_dom() {
+    let page = temp_page(
+        "pseudo",
+        &[(
+            "page.html",
+            r#"<style>p::before { content: "a" attr(id); color: rgb(1, 2, 3) }</style><body><p id="p">t</p><script>
+            const p = document.getElementById('p');
+            const made = document.body.appendChild(document.createElement('p'));
+            made.id = 'q';
+            const read = (el, pseudo) => getComputedStyle(el, pseudo).content;
+            window.out = [read(p, '::before'), getComputedStyle(p, ':before').color, read(made, '::before'), read(p, '::after'),
+              p.childNodes.length, p.textContent, p.firstChild.nodeType, document.querySelectorAll('p *').length];
+            </script></body>"#,
+        )],
+    );
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"["\"a\" \"p\"","rgb(1, 2, 3)","\"a\" \"q\"","none",1,"t",3,0]"#);
+}

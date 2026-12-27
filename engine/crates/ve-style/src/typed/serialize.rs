@@ -393,6 +393,22 @@ impl ComputedStyle {
             Longhand::Isolation => self.isolation.as_css().into(),
             Longhand::ZIndex => self.z_index.map_or_else(|| "auto".into(), |z| z.to_string()),
             Longhand::Visibility => self.visibility.as_css().into(),
+            Longhand::Content => match &self.content {
+                Content::Normal => "normal".into(),
+                Content::None => "none".into(),
+                Content::Items(items) => {
+                    let part = |i: &ContentItem| match i {
+                        ContentItem::Text(t) => {
+                            let mut s = String::new();
+                            let _ = cssparser::serialize_string(t, &mut s);
+                            s
+                        }
+                        ContentItem::Attr(name, _) => format!("attr({name})"),
+                        ContentItem::Quote(q) => q.as_css().into(),
+                    };
+                    items.iter().map(part).collect::<Vec<_>>().join(" ")
+                }
+            },
             Longhand::Quotes => self.quotes.as_css().into(),
             Longhand::TextOverflow => self.text_overflow.as_css().into(),
             Longhand::BackgroundClip => list(&self.background_clip, |v| v.as_css().into()),
