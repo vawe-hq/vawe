@@ -221,6 +221,37 @@ fn img_size_comes_from_the_file_then_attributes_and_css() {
 }
 
 #[test]
+fn an_inline_box_takes_its_percentage_size_from_the_block_around_its_line() {
+    let img = |id: &str, w: u32, h: u32, style: &str| format!("<img id={id} style=\"{style}\" src=\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}'></svg>\">");
+    let boxed = |inner: String| format!("<div class=box>{inner}</div>");
+    let html = [
+        "<style>body{margin:0}.box{width:320px;height:220px}.auto{width:320px}span{display:inline-block;height:10px}</style><body>".to_string(),
+        boxed(img("both", 120, 80, "width:100%;height:100%")),
+        boxed(img("wide", 120, 80, "width:100%")),
+        boxed(img("tall", 120, 80, "height:100%")),
+        boxed(img("half", 120, 80, "width:50%;height:50%")),
+        boxed(img("max", 640, 320, "max-width:100%")),
+        boxed(img("maxblock", 640, 320, "max-width:100%;display:block")),
+        boxed(img("maxheight", 320, 640, "max-height:100%;display:block")),
+        boxed("<span id=span style=width:50%></span>".to_string()),
+        format!("<div class=auto>{}</div>", img("indefinite", 120, 80, "width:100%;height:100%")),
+    ]
+    .concat();
+    let doc = Document::parse(&html);
+    let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    engine.set_viewport(VIEWPORT.width, VIEWPORT.height);
+    let styles = engine.resolve(&doc);
+    let (fonts, _) = load_font_registry(engine.font_faces(), Path::new("."), Path::new("."));
+    let mut layout = TaffyLayout::new();
+    layout.set_images(ve_image::ImageCache::without_files());
+    let tree = layout.layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
+    for (id, w, h) in [("both", 320.0, 220.0), ("wide", 320.0, 213.33), ("tall", 330.0, 220.0), ("half", 160.0, 110.0), ("max", 320.0, 160.0), ("maxblock", 320.0, 160.0), ("maxheight", 110.0, 220.0), ("span", 160.0, 10.0), ("indefinite", 320.0, 213.33)] {
+        let r = rect(&doc, &tree, id);
+        assert!(close(r.w, w) && close(r.h, h), "{id}: {}x{}, want {w}x{h}", r.w, r.h);
+    }
+}
+
+#[test]
 fn skipped_font_sources_are_reported_with_the_reason() {
     let dir = std::env::temp_dir().join(format!("ve-fonts-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -264,11 +295,23 @@ fn calc_in_padding_margin_inset_gap_and_max_width() {
 }
 
 #[test]
-fn calc_with_percent_on_an_inline_block_is_recorded_not_guessed() {
-    let _ = ve_dom::diag::take_problems();
-    let _ = calc_page("#c{display:inline-block;width:calc(100% - 10px);height:5px}");
-    let problems = ve_dom::diag::take_problems();
-    assert!(problems.iter().any(|p| p.contains("inline-block")), "{problems:?}");
+fn calc_with_percent_on_an_inline_block_resolves_against_the_parent() {
+    let (doc, tree) = calc_page("#c{display:inline-block;width:calc(100% - 10px);height:5px}");
+    assert_eq!(rect(&doc, &tree, "c").w, 390.0);
+    let (doc, tree) = calc_page("#c{display:inline-block;width:10px;height:5px;margin-left:10%;padding-left:calc(10% + 5px)}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.x, r.w), (40.0, 55.0));
+}
+
+#[test]
+fn calc_against_a_height_that_insets_give() {
+    let page = |style: &str| lay(&format!("<style>html,body{{margin:0}}#p{{position:absolute;inset:0}}#c{{width:10px;{style}}}</style><div id=p><div id=c></div></div>"));
+    let (doc, tree) = page("position:absolute;top:calc(50% + 54px);height:10px");
+    assert_eq!(rect(&doc, &tree, "c").y, 354.0);
+    let (doc, tree) = page("height:calc(50% + 10px)");
+    assert_eq!(rect(&doc, &tree, "c").h, 310.0);
+    let (doc, tree) = lay("<style>html,body{margin:0}#p{position:relative;width:400px;padding:20px}#f{height:100px}#c{position:absolute;top:calc(100% - 10px);width:10px;height:10px}</style><div id=p><div id=f></div><div id=c></div></div>");
+    assert_eq!(rect(&doc, &tree, "c").y, 130.0);
 }
 
 #[test]
@@ -778,7 +821,7 @@ fn a_pseudo_element_lays_out_as_the_first_or_last_child() {
 #[test]
 fn ch_ex_and_cap_come_from_the_font_metrics() {
     let mut doc = Document::parse(r#"<style>div{font:100px monospace;width:10ch;height:2ex;padding-left:1cap}</style><div id=d></div>"#);
-    let mut engine = StyleEngine::new(collect_style_sources(&doc, std::path::Path::new("/")));
+    let engine = StyleEngine::new(collect_style_sources(&doc, std::path::Path::new("/")));
     engine.prepare(&mut doc);
     let (mut layout, fonts) = (TaffyLayout::new(), FontRegistry::default());
     let styles = engine.resolve_with(&doc, &mut |s| layout.font_units(&fonts, s));

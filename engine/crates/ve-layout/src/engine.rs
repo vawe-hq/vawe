@@ -101,11 +101,11 @@ impl TaffyLayout {
                 (b.taffy, b.built, b.errors) = (TaffyTree::new(), Vec::new(), Vec::new());
             }
         }
-        let (top, boxes) = match reused {
+        let (top, boxes, keepable) = match reused {
             Some((top, boxes)) => {
                 let t = b.built[top].t;
                 b.compute_root(t, viewport.width, viewport.height);
-                (top, boxes)
+                (top, boxes, true)
             }
             None => {
                 b.taffy.disable_rounding();
@@ -116,8 +116,9 @@ impl TaffyLayout {
                 let Some(top) = top else { return Ok(tree) };
                 let t = b.built[top].t;
                 b.compute_root(t, viewport.width, viewport.height);
+                let keepable = !b.resolve_percentages(top, viewport.width, viewport.height);
                 let boxes = b.built.iter().enumerate().filter_map(|(i, x)| x.dom.map(|n| (n, i))).collect();
-                (top, boxes)
+                (top, boxes, keepable)
             }
         };
         if !b.errors.is_empty() {
@@ -135,7 +136,9 @@ impl TaffyLayout {
                 tree.font_data.insert(*id, bytes.clone());
             }
         }
-        self.kept = Some(Kept { key, taffy: b.taffy, built: b.built, top, boxes, changed: changed.to_vec() });
+        if keepable {
+            self.kept = Some(Kept { key, taffy: b.taffy, built: b.built, top, boxes, changed: changed.to_vec() });
+        }
         Ok(tree)
     }
 }

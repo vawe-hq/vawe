@@ -174,6 +174,7 @@
     getElementById(id) { return queryOne(this._id, `#${id}`); }
     append(...n) { appendAll(this, n); }
     prepend(...n) { prependAll(this, n); }
+    replaceChildren(...n) { this.textContent = ''; appendAll(this, n); }
   }
 
   const queryAll = (scope, selector) => {
@@ -613,7 +614,8 @@
     return frameWindows.get(doc._id);
   };
   for (const p of ['src', 'srcdoc', 'name', 'allow', 'loading']) reflect(HTMLIFrameElement.prototype, p);
-  Object.assign(CLASS_BY_TAG, { iframe: HTMLIFrameElement, img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, meta: HTMLMetaElement, a: HTMLAnchorElement, input: HTMLInputElement });
+  class HTMLTemplateElement extends HTMLElement { get content() { return wrap(ops.op_ve_template_content(this._id)); } }
+  Object.assign(CLASS_BY_TAG, { template: HTMLTemplateElement, iframe: HTMLIFrameElement, img: HTMLImageElement, canvas: HTMLCanvasElement, video: HTMLVideoElement, audio: HTMLAudioElement, style: HTMLStyleElement, script: HTMLScriptElement, link: HTMLLinkElement, meta: HTMLMetaElement, a: HTMLAnchorElement, input: HTMLInputElement });
 
   // ---- document ----
   class Document extends Node {
@@ -711,7 +713,7 @@
 
   const classes = {
     EventTarget, Event, CustomEvent, UIEvent, MouseEvent, KeyboardEvent, ErrorEvent, Node, NodeList, HTMLCollection, CharacterData, Text, Comment, DocumentFragment, Element,
-    HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLIFrameElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
+    HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLIFrameElement, HTMLTemplateElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
     HTMLStyleElement, HTMLScriptElement, HTMLLinkElement, HTMLMetaElement, HTMLAnchorElement, HTMLInputElement, HTMLDivElement: HTMLElement, HTMLSpanElement: HTMLElement,
     Document, HTMLDocument, Range, DOMRect, DOMRectReadOnly, CSSStyleDeclaration, DOMTokenList,
     CSSRule, CSSRuleList, CSSStyleRule, CSSFontFaceRule, CSSKeyframeRule, CSSKeyframesRule, CSSGroupingRule, CSSMediaRule, CSSSupportsRule, CSSStyleSheet, StyleSheet: CSSStyleSheet, StyleSheetList,

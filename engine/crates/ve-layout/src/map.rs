@@ -95,14 +95,69 @@ pub fn intrinsic_widths(cs: &ComputedStyle) -> [Option<taffy::AvailableSpace>; 3
     [space(cs.width()), space(cs.min_width()), space(cs.max_width())]
 }
 
-/// True when a length of the box is `calc()` mixing `%` and a fixed part.
-pub fn uses_pct_calc(cs: &ComputedStyle) -> bool {
-    let mixed = |l: css::LengthPercentage| l.px != 0.0 && l.percent != 0.0;
-    let mixed_auto = |l: css::LengthPercentageAuto| matches!(l, css::LengthPercentageAuto::Lp(l) if mixed(l));
-    let mixed_size = |s: css::Size| matches!(s, css::Size::Lp(l) if mixed(l));
-    [cs.top(), cs.right(), cs.bottom(), cs.left(), cs.margin_top(), cs.margin_right(), cs.margin_bottom(), cs.margin_left()].into_iter().any(mixed_auto)
-        || [cs.width(), cs.height(), cs.min_width(), cs.min_height(), cs.max_width(), cs.max_height(), cs.flex_basis()].into_iter().any(mixed_size)
-        || [cs.padding_top(), cs.padding_right(), cs.padding_bottom(), cs.padding_left(), cs.row_gap(), cs.column_gap()].into_iter().any(mixed)
+pub fn uses_pct_size(cs: &ComputedStyle) -> bool {
+    [cs.width(), cs.height(), cs.min_width(), cs.min_height(), cs.max_width(), cs.max_height()].into_iter().any(|s| matches!(s, css::Size::Lp(l) if l.percent != 0.0))
+}
+
+/// True when a size, a margin or a padding of the box has a percentage.
+pub fn uses_pct(cs: &ComputedStyle) -> bool {
+    uses_pct_size(cs)
+        || [cs.margin_top(), cs.margin_right(), cs.margin_bottom(), cs.margin_left()].into_iter().any(|m| matches!(m, css::LengthPercentageAuto::Lp(l) if l.percent != 0.0))
+        || [cs.padding_top(), cs.padding_right(), cs.padding_bottom(), cs.padding_left()].into_iter().any(|l| l.percent != 0.0)
+}
+
+/// What a percentage resolves against: the width of the containing block, and its height when that is definite.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Basis {
+    pub width: f32,
+    pub height: Option<f32>,
+}
+
+/// Writes the percentages of `cs` into `style` as px: a box laid out alone has nothing for Taffy to take them of. A
+/// percentage of an indefinite height is `auto`.
+pub fn resolve_pct(style: &mut Style, cs: &ComputedStyle, cb: Basis) {
+    let (width, height) = (Some(cb.width), cb.height);
+    let size = |v: css::Size, basis: Option<f32>| match v {
+        css::Size::Lp(l) if l.percent != 0.0 => Some(basis.map(|b| l.resolve(b).max(0.0))),
+        _ => None,
+    };
+    let sizes = [(&mut style.size.width, cs.width(), width), (&mut style.size.height, cs.height(), height)];
+    for (to, v, basis) in sizes {
+        if let Some(v) = size(v, basis) {
+            *to = v.map_or_else(auto, length);
+        }
+    }
+    let limits = [
+        (&mut style.min_size.width, cs.min_width(), width),
+        (&mut style.min_size.height, cs.min_height(), height),
+        (&mut style.max_size.width, cs.max_width(), width),
+        (&mut style.max_size.height, cs.max_height(), height),
+    ];
+    for (to, v, basis) in limits {
+        if let Some(v) = size(v, basis) {
+            *to = v.map_or_else(auto, length);
+        }
+    }
+    let margins = [
+        (&mut style.margin.left, cs.margin_left()),
+        (&mut style.margin.right, cs.margin_right()),
+        (&mut style.margin.top, cs.margin_top()),
+        (&mut style.margin.bottom, cs.margin_bottom()),
+    ];
+    for (to, v) in margins {
+        if let css::LengthPercentageAuto::Lp(l) = v {
+            *to = length(l.resolve(cb.width));
+        }
+    }
+    let paddings = [
+        (&mut style.padding.left, cs.padding_left()),
+        (&mut style.padding.right, cs.padding_right()),
+        (&mut style.padding.top, cs.padding_top()),
+        (&mut style.padding.bottom, cs.padding_bottom()),
+    ];
+    for (to, l) in paddings {
+        *to = length(l.resolve(cb.width).max(0.0));
+    }
 }
 
 fn align_items(a: css::Align, what: &str) -> AlignItems {

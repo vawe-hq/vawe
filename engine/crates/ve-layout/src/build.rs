@@ -9,7 +9,7 @@ use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::typed::{self as css, ComputedStyle, StyleMap};
 
-use crate::map::{Inner, display_of, intrinsic_widths, taffy_style, uses_pct_calc};
+use crate::map::{Basis, Inner, display_of, intrinsic_widths, resolve_pct, taffy_style, uses_pct, uses_pct_size};
 use crate::{BoxKind, FontRegistry};
 
 pub(crate) type TNode = taffy::NodeId;
@@ -357,15 +357,31 @@ fn is_replaced(doc: &Document, n: NodeId) -> bool {
 }
 
 /// The size of a replaced box: what the attributes and css give, else the natural size; the other side follows the aspect ratio.
-fn natural_size(cs: &ComputedStyle, w: Option<f32>, h: Option<f32>, natural: Option<(f32, f32)>, missing: (f32, f32)) -> (Size<Option<f32>>, Option<f32>) {
+fn natural_size(cs: &ComputedStyle, w: Option<f32>, h: Option<f32>, natural: Option<(f32, f32)>, missing: (f32, f32), auto_height: bool) -> (Size<Option<f32>>, Option<f32>) {
     let Some((iw, ih)) = natural.filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0) else { return (Size { width: Some(w.unwrap_or(missing.0)), height: Some(h.unwrap_or(missing.1)) }, None) };
     let ratio = Some(iw / ih);
-    let (css_w, css_h) = (matches!(cs.width(), css::Size::Lp(_)), matches!(cs.height(), css::Size::Lp(_)));
+    let (css_w, css_h) = (matches!(cs.width(), css::Size::Lp(_)), !auto_height && matches!(cs.height(), css::Size::Lp(_)));
     if w.is_none() && h.is_none() && !css_w && !css_h {
-        return (Size { width: Some(iw), height: Some(ih) }, None);
+        let px = |s: css::Size| match s {
+            css::Size::Lp(l) if l.percent == 0.0 => Some(l.px),
+            _ => None,
+        };
+        let (w, h) = fit_max((iw, ih), px(cs.max_width()), px(cs.max_height()));
+        return (Size { width: Some(w), height: Some(h) }, None);
     }
     let (has_w, has_h) = (w.is_some() || css_w, h.is_some() || css_h);
     (Size { width: w, height: h }, ratio.filter(|_| has_w != has_h))
+}
+
+/// `natural` shrunk into the `max-*` limits with its ratio kept, which Taffy does not do: it clamps each side alone.
+fn fit_max((w, h): (f32, f32), max_w: Option<f32>, max_h: Option<f32>) -> (f32, f32) {
+    let scale = [max_w.map(|m| m / w), max_h.map(|m| m / h)].into_iter().flatten().fold(1.0, f32::min);
+    (w * scale, h * scale)
+}
+
+/// A replaced box whose natural size a percentage `max-*` can shrink.
+fn auto_sized_under_pct_max(cs: &ComputedStyle) -> bool {
+    !matches!(cs.width(), css::Size::Lp(_)) && !matches!(cs.height(), css::Size::Lp(_)) && uses_pct_size(cs)
 }
 
 fn collapse_ws(s: &str, keep_newlines: bool) -> String {
@@ -452,7 +468,7 @@ impl<'a> Builder<'a> {
         let (inner, _) = display_of(cs)?;
         let replaced = is_replaced(self.doc, node);
         if replaced {
-            let (size, ratio) = self.replaced_size(node, cs);
+            let (size, ratio) = self.replaced_size(node, cs, false);
             let mut style = taffy_style(cs, Inner::Block, Some(size));
             style.aspect_ratio = style.aspect_ratio.or(ratio);
             let t = keep(&mut self.errors, self.taffy.new_leaf(style), "replaced box")?;
@@ -473,7 +489,8 @@ impl<'a> Builder<'a> {
         Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false, in_atomic: false }))
     }
 
-    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle) -> (Size<Option<f32>>, Option<f32>) {
+    /// `auto_height`: the css height is a percentage of an indefinite height, so the natural ratio gives it.
+    fn replaced_size(&self, node: NodeId, cs: &ComputedStyle, auto_height: bool) -> (Size<Option<f32>>, Option<f32>) {
         let attr = |name: &str| self.doc.get_attribute(node, name).and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok());
         let (mut w, mut h) = (attr("width"), attr("height"));
         if self.doc.tag(node) == Some("svg") && (w.is_none() || h.is_none()) {
@@ -496,11 +513,11 @@ impl<'a> Builder<'a> {
         if tag == "img" {
             (w, h) = (None, None);
             let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size());
-            return natural_size(cs, w, h, intrinsic, (0.0, 0.0));
+            return natural_size(cs, w, h, intrinsic, (0.0, 0.0), auto_height);
         }
         if tag == "video" {
             (w, h) = (None, None);
-            return natural_size(cs, w, h, self.doc.intrinsic_size(node), (300.0, 150.0));
+            return natural_size(cs, w, h, self.doc.intrinsic_size(node), (300.0, 150.0), auto_height);
         }
         (Size { width: Some(w.unwrap_or(300.0)), height: Some(h.unwrap_or(150.0)) }, None)
     }
@@ -648,9 +665,6 @@ impl<'a> Builder<'a> {
                     self.atomic_depth -= 1;
                     let Some(b) = b else { continue };
                     let t = self.built[b].t;
-                    if self.style_of(c).is_some_and(uses_pct_calc) {
-                        ve_dom::diag::problem("calc() with a percentage on an inline-block or inline-flex box is not supported");
-                    }
                     self.compute_subtree(t);
                     let lay = *keep(&mut self.errors, self.taffy.layout(t), "atomic inline layout")?;
                     let baseline = self.atomic_baseline(b);
@@ -728,6 +742,136 @@ impl<'a> Builder<'a> {
         let env = &mut *self.env;
         let r = self.taffy.compute_layout_with_measure(t, Size { width: AvailableSpace::Definite(width), height: AvailableSpace::Definite(height) }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
         keep(&mut self.errors, r, "layout");
+    }
+
+    /// Taffy cannot resolve a percentage of an atomic inline, which is laid out alone, nor keep the ratio of an image under a
+    /// percentage `max-*`. Those boxes are laid out once without it, then restyled with the value resolved against the
+    /// containing block, until no box changes. True when a box has one.
+    pub fn resolve_percentages(&mut self, top: usize, width: f32, height: f32) -> bool {
+        let mut atomics: HashMap<usize, usize> = HashMap::new();
+        for (i, b) in self.built.iter().enumerate().filter(|(_, b)| b.ifc) {
+            let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context(b.t) else { continue };
+            atomics.extend(ifc.items.iter().filter_map(|it| match it {
+                Item::Atomic { built, .. } => Some((*built, i)),
+                Item::Text { .. } | Item::Edge { .. } => None,
+            }));
+        }
+        let pending: Vec<usize> = (0..self.built.len())
+            .filter(|&i| {
+                let replaced = matches!(self.built[i].kind, BoxKind::Replaced);
+                let needs = |cs: &ComputedStyle| (atomics.contains_key(&i) && uses_pct(cs)) || (replaced && auto_sized_under_pct_max(cs));
+                self.built[i].dom.and_then(|n| self.style_of(n)).is_some_and(needs)
+            })
+            .collect();
+        if pending.is_empty() {
+            return false;
+        }
+        let mut parent: Vec<Option<usize>> = vec![None; self.built.len()];
+        for (i, b) in self.built.iter().enumerate() {
+            for &c in &b.children {
+                parent[c] = Some(i);
+            }
+        }
+        let t = self.built[top].t;
+        let mut atomic_restyles: HashMap<usize, u32> = HashMap::new();
+        for _ in 0..8 {
+            let mut changed = false;
+            for &i in &pending {
+                let Some(node) = self.built[i].dom else { continue };
+                let Some(cs) = self.style_of(node) else { continue };
+                let line = atomics.get(&i).copied();
+                // An atomic inline in a shrink-to-fit block takes its percentage of the width it first gave that block, as in Chrome.
+                if line.is_some() && atomic_restyles.get(&i).is_some_and(|n| *n >= 2) {
+                    continue;
+                }
+                let Some(p) = line.map_or(parent[i], |l| parent[l]) else {
+                    ve_dom::diag::problem("a percentage on an inline-block inside another inline-block is not supported");
+                    continue;
+                };
+                let out_of_flow = matches!(cs.position(), css::Position::Absolute | css::Position::Fixed);
+                let Some(basis) = self.basis_of(p, out_of_flow) else { continue };
+                let inner = match self.built[i].kind {
+                    BoxKind::Flex => Inner::Flex,
+                    BoxKind::Grid => Inner::Grid,
+                    _ => Inner::Block,
+                };
+                let auto_height = line.is_some() && basis.height.is_none() && matches!(cs.height(), css::Size::Lp(l) if l.percent != 0.0);
+                let replaced = matches!(self.built[i].kind, BoxKind::Replaced | BoxKind::Svg).then(|| self.replaced_size(node, cs, auto_height));
+                let mut style = taffy_style(cs, inner, replaced.map(|r| r.0));
+                style.aspect_ratio = style.aspect_ratio.or(replaced.and_then(|r| r.1));
+                if line.is_some() {
+                    resolve_pct(&mut style, cs, basis);
+                }
+                if let Some((Size { width: Some(w), height: Some(h) }, _)) = replaced.filter(|_| auto_sized_under_pct_max(cs)) {
+                    let max = |s: css::Size, basis: Option<f32>| match s {
+                        css::Size::Lp(l) => basis.map(|b| l.resolve(b)),
+                        _ => None,
+                    };
+                    let (w, h) = fit_max((w, h), max(cs.max_width(), Some(basis.width)), max(cs.max_height(), basis.height));
+                    style.size = Size { width: length(w), height: length(h) };
+                }
+                let tn = self.built[i].t;
+                if self.taffy.style(tn).is_ok_and(|old| *old != style) {
+                    let r = self.taffy.set_style(tn, style);
+                    keep(&mut self.errors, r, "percentage restyle");
+                    self.fit_intrinsic_width(tn, cs);
+                    if let Some(l) = line {
+                        *atomic_restyles.entry(i).or_default() += 1;
+                        self.resize_atomic(l, i);
+                    }
+                    changed = true;
+                }
+            }
+            if !changed {
+                return true;
+            }
+            self.compute_root(t, width, height);
+        }
+        ve_dom::diag::problem("a percentage does not settle after 8 layout passes");
+        true
+    }
+
+    /// Lays atomic box `b` out again and gives its new size to the text box `line` that holds it.
+    fn resize_atomic(&mut self, line: usize, b: usize) {
+        let t = self.built[b].t;
+        self.compute_subtree(t);
+        let Some(lay) = keep(&mut self.errors, self.taffy.layout(t), "atomic inline layout").copied() else { return };
+        let new_baseline = self.atomic_baseline(b).map(|bl| bl + lay.margin.top);
+        let line_t = self.built[line].t;
+        if let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(line_t) {
+            for it in &mut ifc.items {
+                if let Item::Atomic { built, width, height, baseline, margin_left, margin_top, .. } = it
+                    && *built == b
+                {
+                    *width = lay.size.width + lay.margin.left + lay.margin.right;
+                    *height = lay.size.height + lay.margin.top + lay.margin.bottom;
+                    *baseline = new_baseline;
+                    (*margin_left, *margin_top) = (lay.margin.left, lay.margin.top);
+                }
+            }
+            ifc.layout = None;
+        }
+        self.dirty_up(line_t);
+    }
+
+    /// What a percentage on a child of built box `p` resolves against: the padding box for an absolutely positioned child,
+    /// else the content box, whose height counts only when the css or the insets give it.
+    fn basis_of(&mut self, p: usize, out_of_flow: bool) -> Option<Basis> {
+        let tn = self.built[p].t;
+        let lay = *keep(&mut self.errors, self.taffy.layout(tn), "containing block layout")?;
+        let inner_width = lay.size.width - lay.border.left - lay.border.right;
+        let inner_height = lay.size.height - lay.border.top - lay.border.bottom;
+        if out_of_flow {
+            return Some(Basis { width: inner_width, height: Some(inner_height) });
+        }
+        let definite_height = self.built[p].dom.is_none()
+            || self.taffy.style(tn).is_ok_and(|s| {
+                let inset = s.position == taffy::Position::Absolute && !s.inset.top.is_auto() && !s.inset.bottom.is_auto();
+                s.size.height != taffy::Dimension::AUTO || inset
+            });
+        let width = inner_width - lay.padding.left - lay.padding.right;
+        let height = definite_height.then_some(inner_height - lay.padding.top - lay.padding.bottom);
+        Some(Basis { width, height })
     }
 
     /// Gives the boxes and text of `nodes` their style in `self.styles`, in a tree built from other styles that differ only

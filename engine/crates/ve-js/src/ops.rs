@@ -211,10 +211,16 @@ pub fn serialize(d: &Document, id: NodeId, out: &mut String) {
             if e.namespace == Namespace::Html && VOID.contains(&e.tag.as_str()) {
                 return;
             }
-            d.children(id).iter().for_each(|&c| serialize(d, c, out));
+            d.children(d.template_content(id).unwrap_or(id)).iter().for_each(|&c| serialize(d, c, out));
             out.push_str(&format!("</{}>", e.tag));
         }
     }
+}
+
+/// The `content` fragment of a `<template>`, or -1 for any other element.
+#[op2(fast)]
+fn op_ve_template_content(state: &mut OpState, id: u32) -> i32 {
+    ps(state).document.ensure_template_content(node(id)).map_or(-1, |n| n.0 as i32)
 }
 
 #[op2]
@@ -225,7 +231,8 @@ fn op_ve_serialize(state: &mut OpState, id: u32, outer: bool) -> String {
     if outer {
         serialize(d, node(id), &mut out);
     } else {
-        d.children(node(id)).iter().for_each(|&c| serialize(d, c, &mut out));
+        let of = d.template_content(node(id)).unwrap_or(node(id));
+        d.children(of).iter().for_each(|&c| serialize(d, c, &mut out));
     }
     out
 }
@@ -252,6 +259,12 @@ fn clone_subtree(d: &mut Document, id: NodeId, deep: bool) -> NodeId {
         for c in d.children(id).to_vec() {
             let cc = clone_subtree(d, c, true);
             d.append_child(copy, cc);
+        }
+        if let Some((from, to)) = d.template_content(id).zip(d.ensure_template_content(copy)) {
+            for c in d.children(from).to_vec() {
+                let cc = clone_subtree(d, c, true);
+                d.append_child(to, cc);
+            }
         }
     }
     copy
@@ -901,7 +914,7 @@ deno_core::extension!(
     ve_page,
     ops = [
         op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_owner_document, op_ve_frame_document, op_ve_document_version, op_ve_fonts_settle, op_ve_client_rect, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
-        op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
+        op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_template_content, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_pseudo, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
         op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_image_prepare, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
