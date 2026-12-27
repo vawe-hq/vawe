@@ -68,3 +68,15 @@ fn gpu_and_cpu_agree() {
     println!("{:<28} {max:>8} {psnr:>10.2}", "motion blur 4 subframes");
     assert!(max <= 2, "motion blur max diff {max}");
 }
+
+/// The backdrop's pass samples no changed image id when only the pixels below it change, or when it returns after a gap.
+#[test]
+fn a_backdrop_follows_what_is_under_it() {
+    let Ok(mut reused) = GpuCompositor::new() else { return };
+    let nested = |c| list([backdrop(c, 1.0), backdrop(c, 1.0)].concat());
+    let frames = [nested(RED), list(backdrop(Rgba::new(0, 0, 255, 255), 1.0)), nested(Rgba::new(0, 0, 255, 255)), nested(RED)];
+    for (i, f) in frames.iter().enumerate() {
+        let fresh = ve_comp::Compositor::render(&mut GpuCompositor::new().expect("an adapter was found above"), f).unwrap();
+        assert_eq!(ve_comp::Compositor::render(&mut reused, f).unwrap().data, fresh.data, "frame {i}");
+    }
+}

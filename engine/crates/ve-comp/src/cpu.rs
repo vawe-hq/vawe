@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use ve_encode::{Frame, PixelFormat};
 use ve_paint::transform3d::{LayerRaster, plan_layer};
-use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
+use ve_paint::{Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use ve_style::{Rgba, apply_color_matrix};
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
@@ -31,6 +31,9 @@ enum Kind {
     Filter(LayerParams),
     Project(LayerParams, Option<LayerRaster>),
 }
+
+/// An open backdrop root: the item that pushed it and the frame depth inside it.
+type Root = (usize, usize);
 
 struct State {
     tf: KAffine,
@@ -61,6 +64,10 @@ pub struct CpuCompositor {
     surfaces: Vec<Surface>,
     spare: Vec<Surface>,
     frames: Vec<State>,
+    background: Rgba,
+    roots: Vec<Root>,
+    /// The filtered backdrop of the layer pushed by an item of this frame.
+    backdrops: HashMap<usize, Arc<Pixmap>>,
     buf: Vec<f32>,
     scratch: Vec<f32>,
     shadow: Vec<f32>,
@@ -284,6 +291,9 @@ impl CpuCompositor {
             surfaces: Vec::new(),
             spare: Vec::new(),
             frames: Vec::new(),
+            background: Rgba::new(0, 0, 0, 0),
+            roots: Vec::new(),
+            backdrops: HashMap::new(),
             buf: Vec::new(),
             scratch: Vec::new(),
             shadow: Vec::new(),
@@ -356,8 +366,11 @@ impl CpuCompositor {
         ctx.set_paint(color(list.background));
         ctx.fill_rect(&canvas);
         self.frames.push(State { tf: KAffine::IDENTITY, kind: Kind::Neutral });
-        for item in &list.items {
-            self.item(item);
+        self.background = list.background;
+        self.roots.clear();
+        self.backdrops.clear();
+        for i in 0..list.items.len() {
+            self.item(&list.items, i);
         }
         while self.frames.len() > 1 {
             self.pop();
@@ -433,10 +446,18 @@ impl CpuCompositor {
         Ok(())
     }
 
-    fn item(&mut self, item: &DisplayItem) {
+    fn item(&mut self, items: &[DisplayItem], i: usize) {
         let tf = self.tf();
-        match item {
-            DisplayItem::PushLayer(p) => self.push(p),
+        match &items[i] {
+            DisplayItem::PushLayer(p) => {
+                self.push(p);
+                if let Some(b) = &p.backdrop {
+                    self.backdrop(items, i, b);
+                }
+                if p.backdrop_root {
+                    self.roots.push((i, self.frames.len()));
+                }
+            }
             DisplayItem::PopLayer => self.pop(),
             DisplayItem::Text { run, brush, .. } => {
                 let Some(font) = self.fonts.get(&run.font.blob_id).cloned() else {
@@ -593,6 +614,9 @@ impl CpuCompositor {
         if self.frames.len() <= 1 {
             return;
         }
+        if self.roots.last().is_some_and(|r| r.1 == self.frames.len()) {
+            self.roots.pop();
+        }
         let f = self.frames.pop().expect("checked above");
         match f.kind {
             Kind::Neutral => {}
@@ -678,6 +702,102 @@ impl CpuCompositor {
             self.paint_image(image, (rx0, ry0), tf, p);
         }
         self.recycle(s);
+    }
+
+    /// Draws what was painted between the backdrop root and item `at`, filtered, inside the border box of the layer that
+    /// item pushed.
+    fn backdrop(&mut self, items: &[DisplayItem], at: usize, b: &Backdrop) {
+        let tf = self.tf();
+        let r = rect(b.rect);
+        let bounds = tf.transform_rect_bbox(r).intersect(self.canvas());
+        let (x0, y0, x1, y1) = (bounds.x0.floor(), bounds.y0.floor(), bounds.x1.ceil(), bounds.y1.ceil());
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        if !self.backdrops.contains_key(&at) {
+            let image = self.filtered_backdrop(items, at, b, (x0 as usize, y0 as usize), ((x1 - x0) as usize, (y1 - y0) as usize));
+            self.backdrops.insert(at, Arc::new(image));
+        }
+        let image = self.backdrops[&at].clone();
+        let ctx = &mut self.cur().ctx;
+        ctx.set_transform(tf);
+        ctx.push_clip_layer(&rrect(r, b.radii).to_path(0.1));
+        ctx.reset_paint_transform();
+        ctx.set_transform(KAffine::translate((x0, y0)));
+        let area = Rect::new(0.0, 0.0, image.width() as f64, image.height() as f64);
+        ctx.set_paint(Image { image: ImageSource::Pixmap(image), sampler: ImageSampler { quality: ImageQuality::Low, ..Default::default() } });
+        ctx.fill_rect(&area);
+        ctx.pop_layer();
+    }
+
+    fn filtered_backdrop(&mut self, items: &[DisplayItem], at: usize, b: &Backdrop, origin: (usize, usize), (w, h): (usize, usize)) -> Pixmap {
+        let root = self.roots.last().copied();
+        let (start, root_tf) = root.map_or((0, KAffine::IDENTITY), |(at, depth)| (at + 1, self.frames[depth - 1].tf));
+        let [a, sb, c, d, ..] = self.tf().as_coeffs();
+        let scale = (a * d - sb * c).abs().sqrt();
+        self.new_surface();
+        if root.is_none() {
+            let (canvas, background) = (self.canvas(), color(self.background));
+            let ctx = &mut self.cur().ctx;
+            ctx.set_transform(KAffine::IDENTITY);
+            ctx.set_paint(background);
+            ctx.fill_rect(&canvas);
+        }
+        self.frames.push(State { tf: root_tf, kind: Kind::Neutral });
+        let depth = self.frames.len();
+        for i in start..at {
+            self.item(items, i);
+        }
+        while self.frames.len() > depth {
+            self.pop();
+        }
+        self.frames.pop();
+        let mut below = self.surfaces.pop().expect("backdrop surface");
+        below.rasterize(&mut self.resources);
+        let mut ops = Vec::new();
+        let mut pad = 0;
+        for f in &b.filters {
+            match f {
+                Filter::Matrix(m) => ops.push(Op::Matrix(*m)),
+                Filter::Blur(radius) => {
+                    let sigma = (*radius as f64 * scale) as f32;
+                    pad += blur::reach(sigma) as usize;
+                    ops.push(Op::Blur { sigma });
+                }
+                Filter::Svg(_) | Filter::DropShadow { .. } => self.problems.push("backdrop-filter draws blur and colour functions only".into()),
+            }
+        }
+        let (pw, ph) = (w + 2 * pad, h + 2 * pad);
+        self.load_mirrored(&below.pixmap, origin, (w, h), pad);
+        self.recycle(below);
+        for op in &ops {
+            if let Err(e) = self.apply(op, (0, 0), pw, ph) {
+                self.problems.push(e);
+            }
+        }
+        for y in 0..h {
+            let from = ((y + pad) * pw + pad) * 4;
+            self.buf.copy_within(from..from + w * 4, y * w * 4);
+        }
+        self.store_region(w, h)
+    }
+
+    /// The `w` x `h` region at `origin` with `pad` pixels around it that mirror it.
+    fn load_mirrored(&mut self, pm: &Pixmap, (x0, y0): (usize, usize), (w, h): (usize, usize), pad: usize) {
+        let fold = |i: usize, n: usize| {
+            let k = (i as isize - pad as isize).rem_euclid(2 * n as isize) as usize;
+            if k < n { k } else { 2 * n - 1 - k }
+        };
+        self.buf.clear();
+        let bytes = pm.data_as_u8_slice();
+        let stride = pm.width() as usize * 4;
+        for y in 0..h + 2 * pad {
+            let row = (y0 + fold(y, h)) * stride;
+            for x in 0..w + 2 * pad {
+                let i = row + (x0 + fold(x, w)) * 4;
+                self.buf.extend(bytes[i..i + 4].iter().map(|v| *v as f32 / 255.0));
+            }
+        }
     }
 
     fn load_region(&mut self, pm: &Pixmap, (x0, y0): (usize, usize), (w, h): (usize, usize)) {

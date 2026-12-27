@@ -6,6 +6,7 @@ use lightningcss::printer::PrinterOptions;
 use lightningcss::properties::Property as P;
 use crate::ColorFunction;
 use lightningcss::properties::effects::{Filter, FilterList};
+use lightningcss::vendor_prefix::VendorPrefix;
 use lightningcss::properties::font::{FontFamily, FontSize, FontStretch, FontStretchKeyword, FontWeight, LineHeight as CssLineHeight, VerticalAlign as CssVerticalAlign, VerticalAlignKeyword};
 use lightningcss::properties::masking::ClipPath as CssClipPath;
 use lightningcss::properties::position::ZIndex;
@@ -237,6 +238,14 @@ fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
         });
     }
     Ok(out)
+}
+
+fn backdrop_filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
+    let ops = filters(list, c)?;
+    if ops.iter().any(|f| matches!(f, FilterOp::DropShadow { .. } | FilterOp::Url(_))) {
+        return Err("backdrop-filter draws blur and colour functions only".into());
+    }
+    Ok(ops)
 }
 
 fn color_function(function: ColorFunction, v: &NumberOrPercentage) -> Res<FilterOp> {
@@ -719,6 +728,9 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::BackfaceVisibility(v, _) => s.backface_visibility = key(v, BackfaceVisibility::from_css, "backface-visibility")?,
         P::TransformOrigin(v, _) => s.transform_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)?, z: 0.0 },
         P::Filter(v, _) => s.filter = filters(v, c)?,
+        // Chrome knows no `-webkit-backdrop-filter`: it draws nothing for it.
+        P::BackdropFilter(v, prefix) if prefix.contains(VendorPrefix::None) => s.backdrop_filter = backdrop_filters(v, c)?,
+        P::BackdropFilter(..) => {}
         P::BoxShadow(v, _) => {
             let mut out = Vec::new();
             for b in v {

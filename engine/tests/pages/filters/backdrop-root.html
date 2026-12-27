@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2"><meta name="verify-size" content="1920x1080">
+<style>html,body{margin:0;width:1920px;height:1080px;background:#123;overflow:hidden}div,i{position:absolute;display:block}
+i{width:40px;height:1080px;top:0;background:#fd0}
+.w{width:440px;height:400px}
+.in{left:40px;top:40px;width:120px;height:320px;background:#e36}
+.g{left:100px;top:100px;width:300px;height:240px;backdrop-filter:blur(20px);background:rgb(255 255 255/.1)}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes slide{from{transform:translateX(0)}to{transform:translateX(40px)}}
+</style></head><body>
+<i style="left:200px"></i><i style="left:330px"></i><i style="left:700px"></i><i style="left:830px"></i><i style="left:1200px"></i><i style="left:1330px"></i><i style="left:1650px"></i>
+<div class="w" style="left:20px;top:60px;animation:fade .5s both"><div class="in"></div><div class="g"></div></div>
+<div class="w" style="left:500px;top:60px;clip-path:inset(0)"><div class="in"></div><div class="g"></div></div>
+<div class="w" style="left:980px;top:60px;filter:brightness(1)"><div class="in"></div><div class="g"></div></div>
+<div class="w" style="left:1460px;top:60px;animation:slide 1s both"><div class="in"></div><div class="g"></div></div>
+<div class="w" style="left:20px;top:560px;isolation:isolate"><div class="in"></div><div class="g"></div></div>
+<div class="w" style="left:500px;top:560px;overflow:hidden;border-radius:50px"><div class="in"></div><div class="g"></div></div>
+<div class="w" style="left:980px;top:560px;z-index:1"><div class="in"></div><div class="g" style="opacity:.5"></div></div>
+<div class="w" style="left:1460px;top:560px;mask-image:linear-gradient(#000,#000)"><div class="in"></div><div class="g"></div></div>
+</body></html>

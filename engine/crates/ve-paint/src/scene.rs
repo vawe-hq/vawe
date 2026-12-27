@@ -3,7 +3,7 @@
 //! and the main scene draws the result back as an image at the layer's place in paint order.
 
 use crate::transform3d::{Homography, LayerRaster, Warp, plan_layer, warp};
-use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
+use crate::{Affine, Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use kurbo::{BezPath, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
 use std::collections::HashMap;
@@ -57,6 +57,8 @@ pub enum FilterOp {
     Matrix(ve_style::ColorMatrix),
     DropShadow { dx: f32, dy: f32, sigma: f32, color: [f32; 4] },
     Svg(SvgOp),
+    /// Fill the whole texture with the `[x, y, w, h]` part of it, mirrored at that part's bounds.
+    Mirror([u32; 4]),
 }
 
 /// An svg filter on a pass: the compositor runs its primitives on the pass's pixels.
@@ -326,9 +328,12 @@ impl SceneBuilder {
             passes: Vec::new(),
             missing_fonts: 0,
             problems: Vec::new(),
+            background: list.background,
+            roots: Vec::new(),
+            backdrops: HashMap::new(),
         };
-        for item in &list.items {
-            st.item(item);
+        for i in 0..list.items.len() {
+            st.item(&list.items, i);
         }
         while st.frames.len() > 1 {
             st.pop();
@@ -374,6 +379,11 @@ struct State<'a> {
     passes: Vec<Pass>,
     missing_fonts: u32,
     problems: Vec<String>,
+    background: ve_style::Rgba,
+    /// The open backdrop roots: the item that pushed each and the frame depth inside it.
+    roots: Vec<(usize, usize)>,
+    /// The filtered backdrop of the layer pushed by an item: a later backdrop draws the same image again.
+    backdrops: HashMap<usize, (ImageData, kurbo::Affine)>,
 }
 
 impl State<'_> {
@@ -396,9 +406,17 @@ impl State<'_> {
         }
     }
 
-    fn item(&mut self, item: &DisplayItem) {
-        match item {
-            DisplayItem::PushLayer(p) => self.push(p),
+    fn item(&mut self, items: &[DisplayItem], i: usize) {
+        match &items[i] {
+            DisplayItem::PushLayer(p) => {
+                self.push(p);
+                if let Some(b) = &p.backdrop {
+                    self.backdrop(items, i, b);
+                }
+                if p.backdrop_root {
+                    self.roots.push((i, self.frames.len()));
+                }
+            }
             DisplayItem::PopLayer => self.pop(),
             DisplayItem::Image { rect, image, pixelated, .. } => {
                 let r = rect_of(*rect);
@@ -485,6 +503,9 @@ impl State<'_> {
         if self.frames.len() <= 1 {
             return;
         }
+        if self.roots.last().is_some_and(|r| r.1 == self.frames.len()) {
+            self.roots.pop();
+        }
         let f = self.frames.pop().expect("checked above");
         let mut bbox = f.bbox;
         match f.kind {
@@ -506,6 +527,73 @@ impl State<'_> {
         if let (Some(b), Some(parent)) = (bbox, self.frames.last_mut()) {
             parent.bbox = union(parent.bbox, b);
         }
+    }
+
+    /// A scene of everything painted between the backdrop root and item `end`, in target pixels.
+    fn prefix(&mut self, items: &[DisplayItem], end: usize) -> Scene {
+        let root = self.roots.last().copied();
+        let (start, tf) = root.map_or((0, kurbo::Affine::IDENTITY), |(at, depth)| (at + 1, self.frames[depth - 1].tf));
+        let mut scene = Scene::new();
+        if root.is_none() {
+            scene.fill(Fill::NonZero, kurbo::Affine::IDENTITY, color(self.background, 1.0), None, &self.target());
+        }
+        self.scenes.push(scene);
+        self.frames.push(Frame { tf, kind: Kind::Neutral, bbox: None });
+        let depth = self.frames.len();
+        for i in start..end {
+            self.item(items, i);
+        }
+        while self.frames.len() > depth {
+            self.pop();
+        }
+        self.frames.pop();
+        #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
+        self.scenes.pop().unwrap_or_default()
+    }
+
+    /// Draws the filtered backdrop of the layer that item `at` pushed, inside the layer's border box.
+    fn backdrop(&mut self, items: &[DisplayItem], at: usize, b: &Backdrop) {
+        let tf = self.tf();
+        let r = rect_of(b.rect);
+        let bounds = tf.transform_rect_bbox(r).intersect(self.target());
+        let (x0, y0, x1, y1) = (bounds.x0.floor(), bounds.y0.floor(), bounds.x1.ceil(), bounds.y1.ceil());
+        if x1 <= x0 || y1 <= y0 {
+            return;
+        }
+        if !self.backdrops.contains_key(&at) {
+            let [a, bb, c, d, ..] = tf.as_coeffs();
+            let scale = (a * d - bb * c).abs().sqrt();
+            let mut ops = Vec::new();
+            let mut pad = 0.0f64;
+            for f in &b.filters {
+                match f {
+                    Filter::Matrix(m) => ops.push(FilterOp::Matrix(*m)),
+                    Filter::Blur(radius) => {
+                        let sigma = *radius as f64 * scale;
+                        pad += (3.0 * sigma).ceil() + 3.0;
+                        ops.push(FilterOp::Blur { sigma: sigma as f32 });
+                    }
+                    Filter::Svg(_) | Filter::DropShadow { .. } => self.problems.push("backdrop-filter draws blur and colour functions only".into()),
+                }
+            }
+            let (w, h) = ((x1 - x0) as u32, (y1 - y0) as u32);
+            ops.insert(0, FilterOp::Mirror([pad as u32, pad as u32, w, h]));
+            let quantise = |v: u32| (v + 2 * pad as u32).div_ceil(QUANT as u32) * QUANT as u32;
+            let (tw, th) = (quantise(w), quantise(h));
+            let place = kurbo::Affine::translate((x0 - pad, y0 - pad));
+            let below = self.prefix(items, at);
+            let mut scene = Scene::new();
+            scene.append(&below, Some(place.inverse()));
+            let image = self.b.image_for(self.passes.len(), tw, th);
+            self.passes.push(Pass::Filter(Box::new(FilterPass { scene, width: tw, height: th, origin: (x0 as u32, y0 as u32), ops, image: image.clone() })));
+            self.backdrops.insert(at, (image, place));
+        }
+        let (image, place) = self.backdrops[&at].clone();
+        self.note(r);
+        let scene = self.scene();
+        scene.push_clip_layer(Fill::NonZero, tf, &rrect(r, b.radii));
+        scene.draw_image(&image, place);
+        scene.pop_layer();
     }
 
     fn finish_filter(&mut self, tf: kurbo::Affine, p: LayerParams, sub: Scene, bbox: Option<Rect>) -> Option<Rect> {

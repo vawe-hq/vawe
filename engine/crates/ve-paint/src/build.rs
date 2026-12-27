@@ -7,7 +7,7 @@ use crate::convert::{self, record};
 use crate::decoration::{self, Decoration, Layer};
 use crate::image as geo;
 use crate::transform3d::{Homography, Mat4};
-use crate::{Affine, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Filter, Image, ImageCache, LayerParams, Projection, RasterImage, svgfilter};
+use crate::{Affine, Backdrop, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Filter, Image, ImageCache, LayerParams, Projection, RasterImage, svgfilter};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -261,10 +261,37 @@ impl<'a> Builder<'a> {
             l.isolate = true;
             any = true;
         }
+        any |= s.animates_opacity;
+        l.backdrop = self.backdrop(id, s, &l);
+        any |= l.backdrop.is_some();
+        l.backdrop_root = l.opacity < 1.0 || s.animates_opacity || !l.filters.is_empty() || s.clip_path().is_some() || l.blend != BlendMode::Normal || l.backdrop.is_some();
         if any && l.clip.is_none() && l.filters.is_empty() && (l.opacity < 1.0 || l.blend != BlendMode::Normal || l.isolate) && s.box_shadow().is_empty() {
             l.clip = Some(Clip::Rect { rect: self.ink_bounds(id), radii: CornerRadii::default() });
         }
         any.then_some(l)
+    }
+
+    fn backdrop(&self, id: BoxId, s: &ComputedStyle, l: &LayerParams) -> Option<Backdrop> {
+        let rect = self.rect_of(id);
+        if s.backdrop_filter().is_empty() || s.visibility() != Visibility::Visible || rect.w <= 0.0 || rect.h <= 0.0 {
+            return None;
+        }
+        let refusal = if !l.filters.is_empty() {
+            Some("on an element with filter")
+        } else if l.blend != BlendMode::Normal {
+            Some("on an element with mix-blend-mode")
+        } else if s.mask_image().iter().any(|i| !matches!(i, css::Image::None)) {
+            Some("on an element with a mask")
+        } else if !upright(&self.screen_of(Some(id))) || l.projection.is_some() {
+            Some("on a rotated, skewed, mirrored or 3D transformed element")
+        } else {
+            None
+        };
+        if let Some(where_) = refusal {
+            record("backdrop-filter", "", &format!("backdrop-filter {where_} is not supported"));
+            return None;
+        }
+        Some(Backdrop { filters: convert::filter_list(s, s.backdrop_filter(), &|_| Err("backdrop-filter has no url()".into())), rect, radii: self.radii(id, s) })
     }
 
     /// The 3D map of the element's plane to its parent's: the parent's `perspective`, then `transform` about its origin.
@@ -285,6 +312,7 @@ impl<'a> Builder<'a> {
         s.transform_style() == TransformStyle::Preserve3d
             && s.opacity() >= 1.0
             && s.filter().is_empty()
+            && s.backdrop_filter().is_empty()
             && s.mask_image().iter().all(|i| matches!(i, css::Image::None))
             && s.clip_path().is_none()
             && s.mix_blend_mode() == typed::BlendMode::Normal
@@ -417,7 +445,7 @@ impl<'a> Builder<'a> {
             self.items.push(DisplayItem::PushLayer(l.clone()));
         }
         if let Some(m) = &mask {
-            self.items.push(DisplayItem::PushLayer(LayerParams { isolate: true, clip: Some(Clip::Rect { rect: m.clip, radii: CornerRadii::default() }), ..LayerParams::default() }));
+            self.items.push(DisplayItem::PushLayer(LayerParams { isolate: true, backdrop_root: true, clip: Some(Clip::Rect { rect: m.clip, radii: CornerRadii::default() }), ..LayerParams::default() }));
         }
         if let Some(l) = &inner {
             self.items.push(DisplayItem::PushLayer(l.clone()));
@@ -483,7 +511,7 @@ impl<'a> Builder<'a> {
     /// An absolutely positioned child of a box that is not its own containing block is not clipped by that box's overflow.
     fn is_containing_block(&self, id: BoxId) -> bool {
         self.style(id).is_some_and(|s| {
-            s.position() != Position::Static || !s.transform().is_empty() || !s.filter().is_empty()
+            s.position() != Position::Static || !s.transform().is_empty() || !s.filter().is_empty() || !s.backdrop_filter().is_empty()
         })
     }
 
@@ -1647,5 +1675,24 @@ mod tests {
         let svgs: Vec<&str> = list.items.iter().filter_map(|i| if let DisplayItem::Svg { markup, .. } = i { Some(&**markup) } else { None }).collect();
         assert!(svgs.len() == 2 && svgs.iter().all(|m| !m.contains("url(#n)")), "{svgs:?}");
         assert!(ve_dom::diag::take_problems().is_empty());
+    }
+
+    #[test]
+    fn a_backdrop_filter_marks_its_layer_and_its_roots_and_refuses_what_it_cannot_draw() {
+        let _ = ve_dom::diag::take_problems();
+        let (doc, styles) = resolved("<html><body><div id=a style='opacity:.5'></div><div id=b style='backdrop-filter:blur(4px) saturate(2)'></div><div id=c style='backdrop-filter:blur(4px);rotate:10deg'></div><div id=d style='-webkit-backdrop-filter:blur(4px)'></div></body></html>");
+        let mut tree = LayoutTree::default();
+        let area = Rect { x: 0.0, y: 0.0, w: 40.0, h: 30.0 };
+        let root = add(&mut tree, doc.get_element_by_id("a").unwrap(), area, None);
+        for id in ["b", "c", "d"] {
+            add(&mut tree, doc.get_element_by_id(id).unwrap(), area, Some(root));
+        }
+        let list = build_display_list(&tree, &styles, 100, 100);
+        let layers: Vec<&LayerParams> = list.items.iter().filter_map(|i| if let DisplayItem::PushLayer(l) = i { Some(l) } else { None }).collect();
+        assert!(layers.iter().any(|l| l.opacity == 0.5 && l.backdrop_root && l.backdrop.is_none()));
+        let filtered: Vec<&Backdrop> = layers.iter().filter_map(|l| l.backdrop.as_ref()).collect();
+        assert_eq!(filtered.len(), 1);
+        assert_eq!((filtered[0].rect, filtered[0].filters.len()), (area, 2));
+        assert!(ve_dom::diag::take_problems().join("\n").contains("rotated"));
     }
 }

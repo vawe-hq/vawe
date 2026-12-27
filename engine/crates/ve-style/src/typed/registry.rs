@@ -74,11 +74,13 @@ macro_rules! registry {
             pub(crate) custom: Arc<BTreeMap<String, String>>,
             pub(crate) unsupported: Vec<Unsupported>,
             pub(crate) ctx: LengthCtx,
+            /// An animation writes this element's opacity now: Chrome makes it a backdrop root, also at opacity 1.
+            pub animates_opacity: bool,
         }
 
         impl Clone for ComputedStyle {
             fn clone(&self) -> Self {
-                ComputedStyle { $($f: self.$f.clone(),)* custom: self.custom.clone(), unsupported: self.unsupported.clone(), ctx: self.ctx }
+                ComputedStyle { $($f: self.$f.clone(),)* custom: self.custom.clone(), unsupported: self.unsupported.clone(), ctx: self.ctx, animates_opacity: self.animates_opacity }
             }
 
             /// Field by field, so a field's heap buffer is reused: a frame's animated styles are put back this way.
@@ -87,6 +89,7 @@ macro_rules! registry {
                 self.custom.clone_from(&from.custom);
                 self.unsupported.clone_from(&from.unsupported);
                 self.ctx = from.ctx;
+                self.animates_opacity = from.animates_opacity;
             }
         }
 
@@ -97,6 +100,7 @@ macro_rules! registry {
                     custom: Arc::default(),
                     unsupported: Vec::new(),
                     ctx: LengthCtx::default(),
+                    animates_opacity: false,
                 }
             }
         }
@@ -214,6 +218,7 @@ registry! {
     PerspectiveOrigin, "perspective-origin", perspective_origin, Origin, Origin { x: LengthPercentage::percent(50.0), y: LengthPercentage::percent(50.0), z: 0.0 }, copy, false, Paint;
     TransformStyle, "transform-style", transform_style, TransformStyle, TransformStyle::Flat, copy, false, Paint;
     BackfaceVisibility, "backface-visibility", backface_visibility, BackfaceVisibility, BackfaceVisibility::Visible, copy, false, Paint;
+    BackdropFilter, "backdrop-filter", backdrop_filter, Vec<FilterOp>, Vec::new(), ref, false, Paint;
     Filter, "filter", filter, Vec<FilterOp>, Vec::new(), ref, false, Paint;
     BoxShadow, "box-shadow", box_shadow, Vec<Shadow>, Vec::new(), ref, false, Paint;
     ClipPath, "clip-path", clip_path, Option<CssClipPath<'static>>, None, ref, false, Paint;

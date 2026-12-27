@@ -220,7 +220,7 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
     prefixed!(a, b; TransformOrigin => |x, y| lerp_origin(x, y, t)?);
     prefixed!(a, b; MaskPosition => |x, y| mask_positions(x, y, t)?.into_iter().collect());
     prefixed!(a, b; MaskSize => |x, y| mask_sizes(x, y, t)?.into_iter().collect());
-    prefixed!(a, b; Filter => |x, y| lerp_filters(x, y, t, cur)?);
+    prefixed!(a, b; Filter | BackdropFilter => |x, y| lerp_filters(x, y, t, cur)?);
     prefixed!(a, b; BoxShadow => |x, y| lerp_shadows(x, y, t, cur)?.into_iter().collect());
     prefixed!(a, b; ClipPath => |x, y| clip(x, y, t)?);
     match (a, b) {
@@ -461,11 +461,11 @@ mod tests {
     fn what_the_engine_cannot_hold_is_recorded_not_defaulted() {
         let _ = ve_dom::diag::take_problems();
         assert!(sample("0", "1", "--progress", 0.5).is_empty());
-        assert!(sample("0px", "10px", "backdrop-filter", 0.5).is_empty());
+        assert!(sample("0px", "10px", "offset-distance", 0.5).is_empty());
         assert_eq!(sample("wide", "10px", "width", 0.5), vec![("width".to_string(), "10px".to_string())]);
         assert_eq!(sample("block", "inherit", "display", 0.5), vec![("display".to_string(), "block".to_string())]);
         let problems = ve_dom::diag::take_problems().join("\n");
-        for want in ["--progress", "backdrop-filter", "wide", "inherit"] {
+        for want in ["--progress", "offset-distance", "wide", "inherit"] {
             assert!(problems.contains(want), "{want} missing in {problems}");
         }
     }

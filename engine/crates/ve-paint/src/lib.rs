@@ -188,6 +188,19 @@ pub struct LayerParams {
     /// A 3D transform that is not affine. The compositor draws the layer's content into its own texture, then maps the texture
     /// onto the parent plane through `matrix`; `transform` is identity and `clip` and `filters` are empty then.
     pub projection: Option<Projection>,
+    /// `backdrop-filter`: what was painted under this layer, filtered and drawn as its first content.
+    pub backdrop: Option<Backdrop>,
+    /// A backdrop inside this layer reads no further down than the layer's own content.
+    pub backdrop_root: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Backdrop {
+    /// `Blur` and `Matrix` only.
+    pub filters: Vec<Filter>,
+    /// The border box in the layer's coordinates: the result shows inside it and its blur mirrors at its bounds.
+    pub rect: Rect,
+    pub radii: CornerRadii,
 }
 
 /// A layer drawn flat and mapped with perspective, as Chrome draws an element with a 3D transform and no `preserve-3d`.
@@ -201,7 +214,7 @@ pub struct Projection {
 
 impl Default for LayerParams {
     fn default() -> Self {
-        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false, projection: None }
+        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false, projection: None, backdrop: None, backdrop_root: false }
     }
 }
 

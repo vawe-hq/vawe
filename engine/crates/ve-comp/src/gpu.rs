@@ -2,7 +2,7 @@
 //! and a resolve pass packs the result (or the running motion-blur sum) into a tight RGBA buffer that is read back once.
 
 use crate::{blur, CompError, Compositor};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
@@ -53,6 +53,7 @@ enum Stage {
     Unpremul(u8),
     Premul(u8, u8),
     Matrix { src: u8, dst: u8, m: ColorMatrix },
+    Mirror { src: u8, dst: u8, rect: [u32; 4] },
     /// An svg filter: the pixels of texture `src` go to the CPU, the result comes back in `dst`.
     Svg { src: u8, dst: u8, op: SvgOp },
 }
@@ -76,8 +77,8 @@ struct PassTextures {
     tex: [Texture; 4],
     views: [TextureView; 4],
     groups: HashMap<(u8, u8, u8), BindGroup>,
-    /// The scene and stage uniforms the image texture holds the result of.
-    drawn: Option<(Encoding, Vec<u8>)>,
+    /// The scene and stage uniforms the image texture holds the result of, and the frame that drew it.
+    drawn: Option<(Encoding, Vec<u8>, u64)>,
 }
 
 /// The textures of one warp output: the source it samples and the result vello draws.
@@ -90,8 +91,8 @@ struct WarpTextures {
     group: BindGroup,
     image: vello::peniko::ImageData,
     uploaded: Option<(u8, u64)>,
-    /// The scene in `src` when it came from a scene.
-    drawn_scene: Option<Encoding>,
+    /// The scene in `src` when it came from a scene, and the frame that drew it.
+    drawn_scene: Option<(Encoding, u64)>,
     /// The uniform of the last warp into the result texture.
     warped: Option<Vec<u8>>,
 }
@@ -109,6 +110,7 @@ struct Pipes {
     unpremul: ComputePipeline,
     premul: ComputePipeline,
     matrix: ComputePipeline,
+    mirror: ComputePipeline,
     resolve_layout: BindGroupLayout,
     accumulate: ComputePipeline,
     resolve_acc: ComputePipeline,
@@ -151,8 +153,9 @@ pub struct GpuCompositor {
     warps: HashMap<u64, WarpTextures>,
     targets: Option<Targets>,
     builder: SceneBuilder,
-    /// Pass images drawn again in the current `draw`; a pass that samples one of them is drawn again too.
-    redrawn: HashSet<u64>,
+    /// The frame each pass image was last drawn in; a pass that samples a newer one is drawn again.
+    redrawn: HashMap<u64, u64>,
+    frame: u64,
     /// Frames submitted and not yet collected, oldest first.
     in_flight: std::collections::VecDeque<InFlight>,
     pub adapter_name: String,
@@ -251,7 +254,7 @@ impl GpuCompositor {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        Ok(GpuCompositor { device, queue, renderer, pipes, filter_uniform, passes: HashMap::new(), warps: HashMap::new(), targets: None, builder: SceneBuilder::new(), redrawn: HashSet::new(), in_flight: Default::default(), adapter_name, last_split: Default::default() })
+        Ok(GpuCompositor { device, queue, renderer, pipes, filter_uniform, passes: HashMap::new(), warps: HashMap::new(), targets: None, builder: SceneBuilder::new(), redrawn: HashMap::new(), frame: 0, in_flight: Default::default(), adapter_name, last_split: Default::default() })
     }
 
     pub fn builder_mut(&mut self) -> &mut SceneBuilder {
@@ -296,7 +299,7 @@ impl GpuCompositor {
         if plan.missing_fonts > 0 {
             return Err(CompError::Render(format!("{} text runs use a font that was never loaded", plan.missing_fonts)));
         }
-        self.redrawn.clear();
+        self.frame += 1;
         for pass in &plan.passes {
             match pass {
                 Pass::Filter(f) => self.run_pass(f)?,
@@ -350,6 +353,10 @@ impl GpuCompositor {
                     stages.push(Stage::Matrix { src: cur, dst: t, m });
                     cur = t;
                 }
+                FilterOp::Mirror(rect) => {
+                    stages.push(Stage::Mirror { src: cur, dst: t, rect });
+                    cur = t;
+                }
                 FilterOp::Blur { sigma } => {
                     blur_stages(&mut stages, cur, t, d, sigma);
                     cur = d;
@@ -372,6 +379,7 @@ impl GpuCompositor {
                 Stage::Box { dir, left, right, .. } => words(&[w, h, *dir, 0, 0, f(*left as f32), f(*right as f32), 0, 0, 0, 0, 0]),
                 Stage::Combine { dx, dy, color, .. } => words(&[w, h, 0, 1, 0, f(*dx), f(*dy), 0, f(color[0]), f(color[1]), f(color[2]), f(color[3])]),
                 Stage::Unpremul(_) | Stage::Premul(..) => words(&[w, h, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
+                Stage::Mirror { rect, .. } => words(&[[w, h, 0, 0, 0, 0, 0, 0].as_slice(), &rect.map(|v| f(v as f32))].concat()),
                 Stage::Matrix { m, .. } => {
                     // the offset goes in `color`, the four columns of the factors in `matrix`
                     let column = |j: usize| [0, 1, 2, 3].map(|row| f(m[row * 5 + j]));
@@ -389,6 +397,7 @@ impl GpuCompositor {
                 Stage::Premul(a, b) => [4, *a, *b, 0],
                 Stage::Matrix { src, dst, .. } => [5, *src, *dst, 0],
                 Stage::Svg { src, dst, .. } => [3, *src, *dst, 0],
+                Stage::Mirror { src, dst, .. } => [6, *src, *dst, 0],
             });
         }
         for s in &stages {
@@ -399,7 +408,7 @@ impl GpuCompositor {
                 }
             }
         }
-        let same = self.passes[&key].drawn.as_ref().is_some_and(|(scene, p)| *p == params && crate::reuse::same_scene(scene, pass.scene.encoding(), &self.redrawn));
+        let same = self.passes[&key].drawn.as_ref().is_some_and(|(scene, p, at)| *p == params && crate::reuse::same_scene(scene, pass.scene.encoding(), &self.redrawn, *at));
         if same {
             self.renderer.mark_override_image_dirty(&pass.image);
             return Ok(());
@@ -423,7 +432,7 @@ impl GpuCompositor {
         let mut groups_needed = Vec::new();
         for s in &stages {
             groups_needed.push(match s {
-                Stage::Blur(src, dst, ..) | Stage::Box { src, dst, .. } | Stage::Premul(src, dst) | Stage::Matrix { src, dst, .. } => (*src, *src, *dst),
+                Stage::Blur(src, dst, ..) | Stage::Box { src, dst, .. } | Stage::Premul(src, dst) | Stage::Matrix { src, dst, .. } | Stage::Mirror { src, dst, .. } => (*src, *src, *dst),
                 Stage::Combine { src, orig, dst, .. } => (*src, *orig, *dst),
                 Stage::Unpremul(src) => (*src, *src, 3),
                 Stage::Svg { src, dst, .. } => (*src, *src, *dst),
@@ -467,6 +476,7 @@ impl GpuCompositor {
                     Stage::Unpremul(_) => &self.pipes.unpremul,
                     Stage::Premul(..) => &self.pipes.premul,
                     Stage::Matrix { .. } => &self.pipes.matrix,
+                    Stage::Mirror { .. } => &self.pipes.mirror,
                     Stage::Svg { .. } => break,
                 };
                 cp.set_pipeline(pipe);
@@ -480,8 +490,8 @@ impl GpuCompositor {
         }
         self.queue.submit([enc.finish()]);
         self.renderer.mark_override_image_dirty(&pass.image);
-        pt.drawn = Some((pass.scene.encoding().clone(), params));
-        self.redrawn.insert(key);
+        pt.drawn = Some((pass.scene.encoding().clone(), params, self.frame));
+        self.redrawn.insert(key, self.frame);
         Ok(())
     }
 
@@ -543,14 +553,14 @@ impl GpuCompositor {
         let (sw, sh) = pass.source_size;
         let mut source_changed = true;
         match &pass.source {
-            WarpSource::Scene(scene) if t.drawn_scene.as_ref().is_some_and(|d| crate::reuse::same_scene(d, scene.encoding(), &self.redrawn)) => source_changed = false,
+            WarpSource::Scene(scene) if t.drawn_scene.as_ref().is_some_and(|(d, at)| crate::reuse::same_scene(d, scene.encoding(), &self.redrawn, *at)) => source_changed = false,
             WarpSource::Scene(scene) => {
                 t.drawn_scene = None;
                 self.renderer
                     .render_to_texture(&self.device, &self.queue, scene, &t.src_view, &RenderParams { base_color: Color::TRANSPARENT, width: sw, height: sh, antialiasing_method: AA })
                     .map_err(|e| CompError::Render(e.to_string()))?;
                 t.uploaded = None;
-                t.drawn_scene = Some(scene.encoding().clone());
+                t.drawn_scene = Some((scene.encoding().clone(), self.frame));
             }
             WarpSource::Canvas(image) if t.uploaded == Some((1, image.serial)) => source_changed = false,
             WarpSource::Picture(image) if t.uploaded == Some((2, image.id)) => source_changed = false,
@@ -591,7 +601,7 @@ impl GpuCompositor {
         self.queue.submit([enc.finish()]);
         self.renderer.mark_override_image_dirty(&pass.image);
         t.warped = Some(u);
-        self.redrawn.insert(key);
+        self.redrawn.insert(key, self.frame);
         Ok(())
     }
 
@@ -815,6 +825,7 @@ impl Pipes {
             unpremul: pipe(&filter_layout, &filter_mod, "unpremul"),
             premul: pipe(&filter_layout, &filter_mod, "premul"),
             matrix: pipe(&filter_layout, &filter_mod, "color_matrix"),
+            mirror: pipe(&filter_layout, &filter_mod, "mirror"),
             accumulate: pipe(&resolve_layout, &resolve_mod, "accumulate"),
             resolve_acc: pipe(&resolve_layout, &resolve_mod, "resolve_acc"),
             resolve_tex: pipe(&resolve_layout, &resolve_mod, "resolve_tex"),

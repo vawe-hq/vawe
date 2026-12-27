@@ -104,3 +104,20 @@ fn box_blur(@builtin(global_invocation_id) id: vec3<u32>) {
         if (i >= l) { acc -= textureLoad(src_t, select(vec2<i32>(line, i - l), vec2<i32>(i - l, line), horizontal), 0); }
     }
 }
+
+// Index `i` folded into [lo, lo + n) by mirroring at both ends.
+fn reflect(i: i32, lo: i32, n: i32) -> i32 {
+    var k = (i - lo) % (2 * n);
+    if (k < 0) { k += 2 * n; }
+    if (k >= n) { k = 2 * n - 1 - k; }
+    return lo + k;
+}
+
+// The rect is in `color`.
+@compute @workgroup_size(8, 8)
+fn mirror(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (id.x >= p.dims.x || id.y >= p.dims.y) { return; }
+    let c = vec2<i32>(id.xy);
+    let r = vec4<i32>(p.color);
+    textureStore(dst_t, c, textureLoad(src_t, vec2<i32>(reflect(c.x, r.x, r.z), reflect(c.y, r.y, r.w)), 0));
+}

@@ -182,10 +182,11 @@ impl Shared {
 
     /// Lays an animated value over the typed style that paint reads. A value the typed style cannot hold fails the render.
     fn override_paint(&self, painted: &mut Overlay, node: NodeId, property: &str, value: &AnimValue) {
-        if let Some(cs) = painted.get_mut(node)
-            && let Err(why) = self.style.apply_property(cs, value.property())
-        {
-            ve_dom::diag::unsupported(property, &value.css(), &why);
+        if let Some(cs) = painted.get_mut(node) {
+            cs.animates_opacity |= property == "opacity";
+            if let Err(why) = self.style.apply_property(cs, value.property()) {
+                ve_dom::diag::unsupported(property, &value.css(), &why);
+            }
         }
     }
 

@@ -371,6 +371,7 @@ impl ComputedStyle {
                 o => format!("{} {}", lp(o.x), lp(o.y)),
             },
             Longhand::Filter => filters(&self.filter, cx),
+            Longhand::BackdropFilter => filters(&self.backdrop_filter, cx),
             Longhand::BoxShadow => if self.box_shadow.is_empty() { "none".into() } else { list(&self.box_shadow, |s| shadow(s, cx)) },
             Longhand::ClipPath => self.clip_path.as_ref().map_or_else(|| "none".into(), css),
             Longhand::MixBlendMode => self.mix_blend_mode.as_css().into(),

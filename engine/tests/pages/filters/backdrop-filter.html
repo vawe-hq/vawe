@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<meta name="verify-size" content="1920x1080">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #1a2030; overflow: hidden; }
+div, i { position: absolute; display: block; }
+.s { width: 60px; height: 1200px; top: -60px; rotate: 24deg; }
+.g { border-radius: 36px; background: rgb(255 255 255 / .12); }
+h1 { position: absolute; margin: 0; left: 40px; top: 150px; font: 700 150px sans-serif; color: #fff; }
+@keyframes blur { from { backdrop-filter: blur(0px) saturate(1); } to { backdrop-filter: blur(30px) saturate(2); } }
+@keyframes move { from { transform: translateX(0); opacity: 1; } to { transform: translateX(300px); opacity: .7; } }
+</style></head><body>
+<i class="s" style="left:120px;background:#ff3b6b"></i><i class="s" style="left:420px;background:#2be0a8"></i>
+<i class="s" style="left:760px;background:#ffd23b"></i><i class="s" style="left:1100px;background:#3b8bff"></i>
+<i class="s" style="left:1440px;background:#ff7a1a"></i><i class="s" style="left:1760px;background:#b06bff"></i>
+<h1>Backdrop filter</h1>
+<div class="g" style="left:60px;top:60px;width:520px;height:300px;backdrop-filter:blur(18px)"></div>
+<div class="g" style="left:620px;top:60px;width:520px;height:300px;backdrop-filter:blur(6px) saturate(1.8) brightness(1.2);-webkit-backdrop-filter:invert(1)"></div>
+<div class="g" style="left:1180px;top:60px;width:300px;height:300px;backdrop-filter:grayscale(1) invert(.3)"></div>
+<div class="g" style="left:1520px;top:-40px;width:520px;height:300px;backdrop-filter:blur(40px)"></div>
+<div class="g" style="left:60px;top:420px;width:400px;height:260px;animation:move 2s linear both;backdrop-filter:blur(14px)"></div>
+<div class="g" style="left:860px;top:420px;width:400px;height:260px;animation:blur 2s linear both"></div>
+<div style="left:1320px;top:400px;width:520px;height:320px;opacity:.85">
+  <i style="left:40px;top:40px;width:200px;height:200px;background:#ff3b6b"></i>
+  <div class="g" style="left:100px;top:80px;width:380px;height:220px;backdrop-filter:blur(16px)"></div>
+</div>
+<div style="left:60px;top:740px;width:900px;height:280px;overflow:hidden;border-radius:60px">
+  <i style="left:80px;top:40px;width:160px;height:160px;border-radius:80px;background:#fff"></i>
+  <div class="g" style="left:140px;top:100px;width:900px;height:300px;backdrop-filter:blur(12px) hue-rotate(90deg)"></div>
+</div>
+<div class="g" style="left:1040px;top:760px;width:560px;height:260px;backdrop-filter:blur(10px);scale:1.1">
+  <div class="g" style="left:220px;top:60px;width:300px;height:150px;backdrop-filter:blur(8px) sepia(1)"></div>
+</div>
+</body></html>
