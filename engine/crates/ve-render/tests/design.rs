@@ -214,3 +214,14 @@ fn a_rect_read_sees_the_transform_an_animation_holds_at_that_time() {
         .unwrap();
     assert_eq!(got, "[200,7,100]");
 }
+
+#[test]
+fn ch_is_measured_in_the_web_font_once_it_is_in_hand() {
+    let html = r#"<!DOCTYPE html><html><head><style>@font-face{font-family:W;src:url("Archivo.woff2")}*{margin:0}body{font:200px W}
+    #a{width:4ch}span{font-variant-ligatures:none}</style></head><body><div id="a"></div><span id="z">0000</span><script>document.getElementById("a").offsetWidth</script></body></html>"#;
+    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/text/ch-web-font.html");
+    let mut r = PageRenderer::from_html(html, &page, (1920, 1080)).unwrap();
+    r.frame_at(0.5).unwrap();
+    let got = r.eval_json("Math.abs(document.getElementById('a').offsetWidth - document.getElementById('z').offsetWidth)").unwrap();
+    assert!(got.parse::<f64>().unwrap() <= 1.0, "{got}");
+}
