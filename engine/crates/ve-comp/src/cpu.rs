@@ -7,6 +7,7 @@
 //! so the thread count does not change a byte). A filter layer draws into its own canvas-sized surface; the surface is
 //! blurred in f32 on its alpha bounding box and drawn back as an image at a pixel-aligned origin.
 
+use ve_paint::shadow::{Blurred, ShadowCache};
 use crate::blur;
 use crate::{CompError, Compositor};
 use fearless_simd::Level;
@@ -60,6 +61,7 @@ pub struct CpuCompositor {
     problems: Vec<String>,
     /// Premultiplied pixels of decoded pictures by `ve_image::RasterImage::id`.
     pictures: HashMap<u64, Arc<Pixmap>>,
+    shadows: ShadowCache,
     page: Arc<ve_image::ImageCache>,
     surfaces: Vec<Surface>,
     spare: Vec<Surface>,
@@ -292,6 +294,7 @@ impl CpuCompositor {
             rasters: HashMap::new(),
             problems: Vec::new(),
             pictures: HashMap::new(),
+            shadows: ShadowCache::default(),
             page: ve_image::ImageCache::without_files(),
             surfaces: Vec::new(),
             spare: Vec::new(),
@@ -586,9 +589,11 @@ impl CpuCompositor {
                 ctx.stroke_path(&rrect(rect(*r).inflate(-half, -half), rr).to_path(0.1));
             }
             DisplayItem::BoxShadow { rect: r, radii, dx, dy, blur, spread, color: c, inset } => {
+                let (mut shadows, mut pictures) = (std::mem::take(&mut self.shadows), std::mem::take(&mut self.pictures));
                 let ctx = &mut self.cur().ctx;
                 ctx.set_transform(tf);
-                shadow(ctx, rect(*r), *radii, (*dx, *dy), *blur, *spread, *c, *inset);
+                shadow(ctx, tf, (&mut shadows, &mut pictures), rect(*r), *radii, (*dx, *dy), *blur, *spread, *c, *inset);
+                (self.shadows, self.pictures) = (shadows, pictures);
             }
         }
     }
@@ -923,7 +928,7 @@ fn straight_mean(s: [u32; 4], n: u32) -> [u8; 4] {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn shadow(ctx: &mut RenderContext, boxr: Rect, radii: CornerRadii, (dx, dy): (f32, f32), blur: f32, spread: f32, c: Rgba, inset: bool) {
+fn shadow(ctx: &mut RenderContext, tf: KAffine, (shadows, pictures): (&mut ShadowCache, &mut HashMap<u64, Arc<Pixmap>>), boxr: Rect, radii: CornerRadii, (dx, dy): (f32, f32), blur: f32, spread: f32, c: Rgba, inset: bool) {
     let sigma = (blur / 2.0).max(0.0) as f64;
     let sp = spread as f64;
     let max_r = radii.max_radius() as f64;
@@ -941,7 +946,7 @@ fn shadow(ctx: &mut RenderContext, boxr: Rect, radii: CornerRadii, (dx, dy): (f3
             ctx.fill_path(&path);
             ctx.set_fill_rule(Fill::NonZero);
         } else {
-            ctx.fill_blurred_rounded_rect_in(&boxr.to_path(0.1), &shrunk, radius as f32, sigma as f32, true);
+            blurred(ctx, tf, (shadows, pictures), (shrunk, boxr), radius, sigma, c, true);
         }
         ctx.pop_layer();
         return;
@@ -957,9 +962,18 @@ fn shadow(ctx: &mut RenderContext, boxr: Rect, radii: CornerRadii, (dx, dy): (f3
     if sigma < 0.01 {
         ctx.fill_path(&RoundedRect::from_rect(sh, radius).to_path(0.1));
     } else {
-        ctx.fill_blurred_rounded_rect(&sh, radius as f32, sigma as f32);
+        blurred(ctx, tf, (shadows, pictures), (sh, sh), radius, sigma, c, false);
     }
     ctx.pop_layer();
+}
+
+#[allow(clippy::too_many_arguments)]
+fn blurred(ctx: &mut RenderContext, tf: KAffine, (shadows, pictures): (&mut ShadowCache, &mut HashMap<u64, Arc<Pixmap>>), (shape, cover): (Rect, Rect), radius: f64, sigma: f64, c: Rgba, invert: bool) {
+    let scale = tf.determinant().abs().sqrt();
+    let spec = Blurred { shape: [shape.x0, shape.y0, shape.x1, shape.y1], cover: [cover.x0, cover.y0, cover.x1, cover.y1], radius, sigma, scale, color: [c.r, c.g, c.b, c.a], invert };
+    let (image, [x0, y0, x1, y1]) = shadows.mask(&spec);
+    let bt = KAffine::translate((x0, y0)) * KAffine::scale_non_uniform((x1 - x0) / f64::from(image.width), (y1 - y0) / f64::from(image.height));
+    draw_picture(ctx, tf, pixmap_of(pictures, &image), &Rect::new(x0, y0, x1, y1), bt, (false, false), false);
 }
 
 fn pixmap_of(cache: &mut HashMap<u64, Arc<Pixmap>>, image: &ve_image::RasterImage) -> Arc<Pixmap> {

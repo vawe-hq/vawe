@@ -5,6 +5,7 @@
 use crate::transform3d::{Homography, LayerRaster, Warp, plan_layer, warp};
 use crate::{Affine, Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use kurbo::{BezPath, Join, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
+use crate::shadow::Blurred;
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -146,6 +147,7 @@ pub struct SceneBuilder {
     warp_images: HashMap<(usize, u32, u32), ImageData>,
     resources: Arc<ve_image::ImageCache>,
     glyphs: crate::outline::GlyphCache,
+    shadows: crate::shadow::ShadowCache,
 }
 
 impl Default for SceneBuilder {
@@ -320,7 +322,7 @@ fn push_clip(scene: &mut Scene, tf: kurbo::Affine, clip: &Clip, canvas: Rect, pa
 
 impl SceneBuilder {
     pub fn new() -> Self {
-        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), warp_images: HashMap::new(), resources: ve_image::ImageCache::without_files(), glyphs: Default::default() }
+        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), warp_images: HashMap::new(), resources: ve_image::ImageCache::without_files(), glyphs: Default::default(), shadows: Default::default() }
     }
 
     pub fn build(&mut self, list: &DisplayList) -> ScenePlan {
@@ -753,9 +755,9 @@ impl State<'_> {
                 path.extend(hole.path_elements(0.1));
                 scene.fill(Fill::EvenOdd, tf, col, None, &path);
             } else {
-                scene.draw_blurred_rounded_rect_in(&boxr, tf, shrunk, col, radius, sigma, true);
+                self.blurred(shrunk, boxr, radius, sigma, c, true);
             }
-            scene.pop_layer();
+            self.scene().pop_layer();
             return;
         }
         let sp = spread as f64;
@@ -772,9 +774,19 @@ impl State<'_> {
         if sigma < 0.01 {
             scene.fill(Fill::NonZero, tf, col, None, &RoundedRect::from_rect(shadow, radius));
         } else {
-            scene.draw_blurred_rounded_rect(tf, shadow, col, radius, sigma);
+            self.blurred(shadow, shadow, radius, sigma, c, false);
         }
-        scene.pop_layer();
+        self.scene().pop_layer();
+    }
+
+    fn blurred(&mut self, shape: Rect, cover: Rect, radius: f64, sigma: f64, c: ve_style::Rgba, invert: bool) {
+        let scale = self.tf().determinant().abs().sqrt();
+        let spec = Blurred { shape: [shape.x0, shape.y0, shape.x1, shape.y1], cover: [cover.x0, cover.y0, cover.x1, cover.y1], radius, sigma, scale, color: [c.r, c.g, c.b, c.a], invert };
+        let (image, [x0, y0, x1, y1]) = self.b.shadows.mask(&spec);
+        let (w, h) = (image.width, image.height);
+        let bt = kurbo::Affine::translate((x0, y0)) * kurbo::Affine::scale_non_uniform((x1 - x0) / f64::from(w), (y1 - y0) / f64::from(h));
+        let clips = [RRect::Round(RoundedRect::from_rect(Rect::new(x0, y0, x1, y1), 0.0))];
+        self.draw_warped(WarpSource::Picture(image), (w, h), bt, [0.0, 0.0, f64::from(w), f64::from(h)], (false, false), false, &clips);
     }
 
     fn text(&mut self, run: &ve_layout::GlyphRun, brush: &Brush, stroke: Option<f32>) {

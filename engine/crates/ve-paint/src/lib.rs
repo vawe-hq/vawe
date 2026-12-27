@@ -6,6 +6,7 @@ mod convert;
 mod dash;
 mod decoration;
 mod resample;
+pub mod shadow;
 pub mod svgfilter;
 pub mod transform3d;
 pub mod image;
