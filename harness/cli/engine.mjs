@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { UsageError } from './parse.mjs';
 import { ASPECTS } from '../../core/layout/aspects.js';
-import { DataError, dataValue, paramsFilm } from '../lib/page-params.mjs';
+import { DataError, dataValue, paramsFilm, paramsQuery } from '../lib/page-params.mjs';
 import { motionPath } from '../lib/pixel-motion.mjs';
 
 import { enginePackage, locateEngine, engineBin, angleDir, engineStatus } from '../lib/engine-locate.mjs';
@@ -74,7 +74,7 @@ export function dataJson(v) {
 /** The default output of the Chrome pipeline, which the native call must write to as well. `aspect` is the ratio of this render. Pure. */
 export function defaultOut(kind, name, v, aspect = v.aspect) {
   const ratio = aspect && aspect !== 'all' ? aspect : '';
-  const env = { VAWE_DATA: dataJson(v), VAWE_ASPECT: v.aspect === 'all' ? '' : ratio };
+  const env = { VAWE_PARAMS: paramsQuery(v.param), VAWE_DATA: dataJson(v), VAWE_ASPECT: v.aspect === 'all' ? '' : ratio };
   const base = `${paramsFilm(name, env)}${aspect && v.aspect === 'all' ? `-${aspect.replace(':', 'x')}` : ''}`;
   if (kind === 'ship') return `out/${base}.mp4`;
   const range = v.from !== undefined || v.to !== undefined ? `-${v.from ?? 0}-${v.to ?? 'end'}` : '';

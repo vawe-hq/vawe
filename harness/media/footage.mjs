@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ffmpegOrDie } from '../lib/scratch.mjs';
+import { WORK } from '../lib/workspace.mjs';
 import { measureFile } from '../lib/loudness.mjs';
 import { detectCuts } from './shot-detect.mjs';
 import { measureKind } from './footage-kind.mjs';
@@ -20,7 +21,7 @@ const MODEL_NAMES = ['ggml-base.en.bin', 'ggml-small.en.bin', 'ggml-base.bin', '
 const MODEL_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin';
 const SHEET_TILES = 8;
 
-export const filmDirOf = (film) => (fs.existsSync(film) && fs.statSync(film).isDirectory() ? path.resolve(film) : path.join(ROOT, 'films', film));
+export const filmDirOf = (film) => (fs.existsSync(film) && fs.statSync(film).isDirectory() ? path.resolve(film) : path.join(WORK, 'films', film));
 const footageDir = (filmDir) => path.join(filmDir, 'footage');
 
 export function slugOf(file, taken) {
@@ -153,7 +154,7 @@ function whisperReady() {
 }
 
 function contactSheet(filmDir, slug, proxy, seconds) {
-  const out = path.join(ROOT, 'out', `${path.basename(filmDir)}-footage-${slug}.png`);
+  const out = path.join(WORK, 'out', `${path.basename(filmDir)}-footage-${slug}.png`);
   const at = Array.from({ length: SHEET_TILES }, (_, i) => +((i + 0.5) * seconds / SHEET_TILES).toFixed(2)).join(',');
   const r = spawnSync(process.execPath, [path.join(ROOT, 'harness/media/sheet.mjs'), proxy, '--at', at, '--out', out], { encoding: 'utf8', cwd: ROOT });
   return r.status === 0 && fs.existsSync(out) ? out : null;
@@ -176,7 +177,7 @@ function clipSection(filmDir, c, whisper) {
   const lines = [`## ${c.slug}`, ''];
   lines.push(`Shots (hard cuts only): ${shotRows(c.file, c.seconds).join('; ')}`, '');
   const sheet = contactSheet(filmDir, c.slug, c.file, c.seconds);
-  lines.push(sheet ? `Contact sheet: ${path.relative(ROOT, sheet)}` : 'Contact sheet: not made', '');
+  lines.push(sheet ? `Contact sheet: ${path.relative(WORK, sheet)}` : 'Contact sheet: not made', '');
   if (c.hasAudio) {
     if (!whisper.model) lines.push(`Transcript: ${whisper.problem}`);
     else {

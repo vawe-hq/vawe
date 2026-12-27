@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { parseArgs, UsageError } from '../../harness/cli/parse.mjs';
 import { parseEngine, engineBin, engineAvailable, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { paramsFilm, renderEnv } from '../../harness/lib/page-params.mjs';
 import { readLiveState } from '../../harness/lib/live-preview.mjs';
 
 const verb = (name) => VERBS.find((x) => x.name === name);
@@ -57,6 +58,8 @@ test('chrome keeps the Chrome step untouched', () => {
 test('native arguments for ship and the default output names follow the Chrome pipeline', () => {
   assert.deepEqual(nativeArgs('ship', { aspect: '9:16' }, 'p.html', 'x'), ['render', 'p.html', '--final', '--fps', '60', '--blur', '16', '--aspect', '9:16', '--out', 'out/x-9x16.mp4']);
   assert.equal(defaultOut('dev', 'x', {}), 'out/x-draft.mp4');
+  assert.notEqual(defaultOut('dev', 'x', { param: ['style=pop'] }), defaultOut('dev', 'x', {}));
+  assert.equal(defaultOut('dev', 'x', { param: ['style=pop'] }), `out/${paramsFilm('x', renderEnv({ param: ['style=pop'] }))}-draft.mp4`);
   assert.equal(nativeArgs('dev', { out: 'o.mp4' }, 'p.html', 'x').at(-1), 'o.mp4');
 });
 

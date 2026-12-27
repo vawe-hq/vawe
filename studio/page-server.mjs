@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { openFile } from '../harness/lib/open-file.mjs';
+import { WORK as WORK_ROOT } from '../harness/lib/workspace.mjs';
 import { serveRepo, REPO_ROOT, insideRoot } from '../harness/lib/render-harness.mjs';
 import { resolveLength } from '../harness/media/page-duration.mjs';
 import { readLiveState } from '../harness/lib/live-preview.mjs';
@@ -27,7 +28,6 @@ const args = process.argv.slice(2);
 const WATCH = args.includes('--watch');
 const pageArg = process.env.PAGE || args.find((a) => !a.startsWith('--'));
 const FALLBACK_PAGE = path.join(REPO_ROOT, 'films/examples/colour-sting/page.html');
-const WORK_ROOT = process.env.VAWE_WORK ? path.resolve(process.env.VAWE_WORK) : REPO_ROOT;
 
 function newestIn(dir, skip = new Set()) {
   let best = null, bestMs = 0;

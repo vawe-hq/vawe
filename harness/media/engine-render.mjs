@@ -10,6 +10,7 @@ import { readTimeline } from './timeline.mjs';
 import { mixAndMux } from './page-audio.mjs';
 import { lockPageLength, resolveLength } from './page-duration.mjs';
 import { dataScript } from '../lib/page-params.mjs';
+import { WORK } from '../lib/workspace.mjs';
 import { writeLiveState } from '../lib/live-preview.mjs';
 import { filmKeyOf } from '../lib/runlog.mjs';
 import { pixelLint } from '../lib/pixel-motion.mjs';
@@ -73,10 +74,9 @@ export function pixelAdvice(page, file, since) {
 
 async function renderNative(plan, bin) {
   const film = filmKeyOf(plan.page);
-  const workRoot = process.env.VAWE_WORK ? path.resolve(process.env.VAWE_WORK) : ROOT;
   const startedAt = Date.now();
   const baseLive = { state: 'capturing', engine: 'native', pid: process.pid, film, page: plan.page, startedAt };
-  writeLiveState(film, workRoot, { ...baseLive, pct: 0 });
+  writeLiveState(film, WORK, { ...baseLive, pct: 0 });
   try {
     if (plan.lockLength) console.log(lockPageLength(plan.page, await resolveLength(plan.page)));
     const knowsMotion = plan.runs.some((r) => r.motion) && engineKnowsMotion(bin);
@@ -84,22 +84,22 @@ async function renderNative(plan, bin) {
       const motionArgs = knowsMotion && motion ? ['--motion', motion] : [];
       const run = withData(plan.page, (page) => spawnSync(bin, [...native.map((a) => (a === plan.page ? page : a)), ...motionArgs, '--root', ROOT], { stdio: 'inherit' }));
       if (run.status !== 0) {
-        writeLiveState(film, workRoot, { ...baseLive, state: 'error', reason: `vawe-engine exited ${run.status ?? 'error'}`, finishedAt: Date.now() });
+        writeLiveState(film, WORK, { ...baseLive, state: 'error', reason: `vawe-engine exited ${run.status ?? 'error'}`, finishedAt: Date.now() });
         return run.status ?? EXIT.ERROR;
       }
       const failed = await finish(plan, out);
       if (failed) {
-        writeLiveState(film, workRoot, { ...baseLive, state: 'error', reason: failed, finishedAt: Date.now() });
+        writeLiveState(film, WORK, { ...baseLive, state: 'error', reason: failed, finishedAt: Date.now() });
         console.error(`vawe: the engine wrote the picture, but the ${plan.small ? 'small copy or ' : ''}sound failed: ${failed}`);
         return EXIT.ERROR;
       }
       const advice = motionArgs.length ? pixelAdvice(plan.page, motion, startedAt) : [];
       if (advice.length) console.log(adviceBlock(advice).join('\n'));
     }
-    writeLiveState(film, workRoot, { ...baseLive, state: 'done', pct: 100, outPath: plan.runs.at(-1)?.out ?? null, finishedAt: Date.now() });
+    writeLiveState(film, WORK, { ...baseLive, state: 'done', pct: 100, outPath: plan.runs.at(-1)?.out ?? null, finishedAt: Date.now() });
     return 0;
   } catch (e) {
-    writeLiveState(film, workRoot, { ...baseLive, state: 'error', reason: e.message, finishedAt: Date.now() });
+    writeLiveState(film, WORK, { ...baseLive, state: 'error', reason: e.message, finishedAt: Date.now() });
     throw e;
   }
 }

@@ -171,3 +171,13 @@ test('the type shrinks to fit the longest line and portrait keeps clear of the b
   const long = captionLayout(1080, 1920, 42);
   assert.ok(long.size * 42 * 0.6 <= 1080 - 2 * long.side);
 });
+
+test('footage captions writes in the films folder of the workspace, not of the vawe package', () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-work-'));
+  fs.mkdirSync(path.join(work, 'films/talk'), { recursive: true });
+  const srt = path.join(work, 'talk.srt');
+  fs.writeFileSync(srt, '1\n00:00:01,000 --> 00:00:02,000\nHello\n');
+  const r = spawnSync(process.execPath, ['harness/media/footage-cli.mjs', 'captions', 'talk', '--from', srt], { encoding: 'utf8', env: { ...process.env, VAWE_WORK: work } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(path.join(work, 'films/talk/captions.json')));
+});

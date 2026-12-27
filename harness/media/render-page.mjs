@@ -59,6 +59,7 @@ import { finalFailedLine, lastFailedShip, failedShipLine } from '../lib/ship-sta
 import { devEvent, devFailedEvent, shipEvent } from '../lib/run-events.mjs';
 import { REPO_ROOT, serveRepo, trackBrowser, pageArgs, insideRoot, PROTOCOL_TIMEOUT_MS, loadPuppeteer } from '../lib/render-harness.mjs';
 import { openPreview, treeSignature } from './preview-server.mjs';
+import { WORK } from '../lib/workspace.mjs';
 import { dataScript, pageQuery, paramsFilm, paramsFlags, aspectOverride, aspectProblem, aspectSlug } from '../lib/page-params.mjs';
 import { writeDraftSheet, draftSheetPath } from './draft-sheet.mjs';
 import { createLiveTracker } from '../lib/live-preview.mjs';
@@ -1059,11 +1060,10 @@ export async function renderPage(pagePath, outPath, opts = {}) {
 
 function startLiveTracker({ layer, pagePath, fps, from, dur, frames, totalSub, tmpDir, final, subframeStart }) {
   if (layer) return null;
-  const root = process.env.VAWE_WORK ? path.resolve(process.env.VAWE_WORK) : REPO_ROOT;
   const tracker = createLiveTracker({
     film: filmKeyOf(pagePath),
-    page: path.relative(root, path.resolve(pagePath)).split(path.sep).join('/'),
-    root,
+    page: path.relative(WORK, path.resolve(pagePath)).split(path.sep).join('/'),
+    root: WORK,
     fps, from, dur, totalFrames: frames, totalSub, tmpDir,
     ext: frameFormat(final, false).ext, subframeStart,
   });
