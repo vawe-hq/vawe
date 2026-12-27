@@ -56,7 +56,7 @@ NOOPEN=1 PORT=8799 node studio/page-server.mjs films/examples/colour-sting/page.
 
 ## Distribution Plan Agreed
 
-- Keep `vawe` public, `vawe-engine` private.
+- Superseded once the owner approves: the engine goes public under Apache-2.0, because a private engine keeps new users on the slow path. Branch `release-prep` in `vawe-engine` holds the licence, notices and npm packaging.
 - Distribute compiled `vawe-engine` binaries via `@vawe/engine-<platform>-<arch>` optional npm packages + bundled inside a signed macOS `.dmg` for `Vawe Studio.app`.
 
 ## Repo Rules Reminder
