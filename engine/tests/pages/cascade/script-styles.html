@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<meta name="duration" content="1">
+<meta name="verify-size" content="960x540">
+<style>body { margin: 0; background: #fff; font: 32px/1.4 sans-serif; } div.b { margin: 20px; width: 300px; height: 60px; background: #ced4da; } #late { display: none; }</style>
+<div class="b" id="a"></div>
+<div class="b" id="c"></div>
+<div class="b" id="d"></div>
+<div class="b" id="e"></div>
+<div id="f"></div>
+<div class="b" id="g"></div>
+<script>
+  const add = (css) => { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); return s; };
+  add('#a { background: #1c7ed6; width: 500px; } #a::after { content: "after from a script"; color: #fff; padding-left: 12px; }');
+  const later = add('');
+  later.append('@keyframes slide { from { width: 100px; } to { width: 800px; } } #c { animation: slide 1s linear both; background: #e8590c; }');
+  document.getElementById('f').innerHTML = '<style>#d { background: #2b8a3e; }</style>';
+  const ruled = add('#e { background: #862e9c; } #e { height: 20px; }');
+  ruled.sheet.insertRule('#e { width: 700px; }', ruled.sheet.cssRules.length);
+  ruled.sheet.deleteRule(1);
+  const changing = add('#g { background: #111; }');
+  window.seek = (t) => { changing.textContent = t < 0.5 ? '#g { background: #111; }' : '#g { background: #c92a2a; width: 600px; } #g::before { content: "second half"; color: #fff; }'; };
+</script>

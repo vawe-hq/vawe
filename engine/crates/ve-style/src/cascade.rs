@@ -17,12 +17,24 @@ pub fn collect_style_sources(doc: &Document, base_dir: &Path) -> StyleSources {
     collect_style_sources_in(doc, doc.root(), base_dir)
 }
 
+/// What `collect_style_sources` would read, without reading a file: a new value means the sheets changed.
+pub fn sheet_signature(doc: &Document) -> Vec<String> {
+    doc.descendants(doc.root())
+        .into_iter()
+        .filter_map(|n| match doc.tag(n) {
+            Some("style") => Some(doc.sheet_text(n)),
+            Some("link") if doc.get_attribute(n, "rel") == Some("stylesheet") => doc.get_attribute(n, "href").map(|h| format!("\0{h}")),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The sheets of the document whose document node is `document` (the main one or an iframe's).
 pub fn collect_style_sources_in(doc: &Document, document: NodeId, base_dir: &Path) -> StyleSources {
     let mut sheets = Vec::new();
     for n in doc.descendants(document) {
         match doc.tag(n) {
-            Some("style") => sheets.push(doc.text_content(n)),
+            Some("style") => sheets.push(doc.sheet_text(n)),
             Some("link") if doc.get_attribute(n, "rel") == Some("stylesheet") => {
                 let Some(href) = doc.get_attribute(n, "href") else { continue };
                 if href.contains("://") {
@@ -101,14 +113,23 @@ pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, can
     let mut merged: BTreeMap<String, String> = parent.map(|p| (**p).clone()).unwrap_or_default();
     let mut names: Vec<String> = Vec::new();
     for d in own {
-        merged.insert(d.name.clone(), d.value.trim().to_string());
+        let value = d.value.trim();
+        let kept = match value.to_ascii_lowercase().as_str() {
+            "initial" => None,
+            "inherit" | "unset" => parent.and_then(|p| p.get(&d.name)).cloned(),
+            _ => Some(value.to_string()),
+        };
+        match kept {
+            Some(v) => merged.insert(d.name.clone(), v),
+            None => merged.remove(&d.name),
+        };
         if !names.contains(&d.name) {
             names.push(d.name.clone());
         }
     }
     for _ in 0..4 {
         for n in &names {
-            let text = merged[n].clone();
+            let Some(text) = merged.get(n).cloned() else { continue };
             if text.contains("var(")
                 && let Some(r) = substitute_vars(&text, &merged)
             {
@@ -117,7 +138,7 @@ pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, can
         }
     }
     for n in &names {
-        if merged[n].contains("var(") {
+        if merged.get(n).is_some_and(|v| v.contains("var(")) {
             merged.remove(n);
         }
     }

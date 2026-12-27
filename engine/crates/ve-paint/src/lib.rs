@@ -4,8 +4,24 @@
 mod build;
 mod convert;
 mod dash;
+
+/// How far past the target's edges a filtered layer has to be drawn: what is off screen still blurs into the frame.
+/// A multiple of 16, so that the buffers keep their sizes while a radius animates.
+pub fn filter_margin(filters: &[Filter], [a, b, c, d, ..]: [f64; 6]) -> u32 {
+    let scale = (a * d - b * c).abs().sqrt();
+    let reach: f64 = filters
+        .iter()
+        .map(|f| match f {
+            Filter::Blur(r) => 3.0 * f64::from(*r) * scale,
+            Filter::DropShadow { dx, dy, blur, .. } => 1.5 * f64::from(*blur) * scale + scale * f64::from(dx.abs().max(dy.abs())),
+            Filter::Matrix(_) | Filter::Svg(_) => 0.0,
+        })
+        .sum();
+    ((reach / 16.0).ceil() * 16.0).min(1024.0) as u32
+}
 mod decoration;
 mod resample;
+pub mod shadow;
 pub mod svgfilter;
 pub mod transform3d;
 pub mod image;

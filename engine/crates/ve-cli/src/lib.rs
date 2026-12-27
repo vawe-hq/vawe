@@ -100,7 +100,7 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
-    /// List the unsupported CSS properties and DOM APIs a page uses; exits 3 if any
+    /// Say whether `render` would refuse a page: unsupported CSS and DOM APIs, else what drawing its start, middle and end reports; exits 3
     Check {
         page: PathBuf,
         /// The vawe checkout that /core/... urls resolve against; default $VAWE_ROOT, else the page folder

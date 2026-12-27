@@ -41,7 +41,7 @@ fn get_computed_style_answers_in_the_values_chrome_gives() {
     let got = r
         .eval_json("(() => { const s = getComputedStyle(document.querySelector('.row')); return [s.columnGap, s.fontSize, s.color, s.letterSpacing, s.getPropertyValue('font-weight'), s.font, getComputedStyle(document.documentElement).getPropertyValue('--beat-1')]; })()")
         .unwrap();
-    assert_eq!(got, r#"["10px","20px","rgb(12, 26, 20)","-2px","700","700 20px sans-serif","1.5s"]"#);
+    assert_eq!(got, r#"["10px","20px","rgb(12, 26, 20)","-2px","700","700 20px serif","1.5s"]"#);
 }
 
 #[test]
@@ -251,4 +251,42 @@ fn a_canvas_draws_every_image_format_an_img_does_and_names_one_it_cannot_read() 
     let mut bad = PageRenderer::from_html(&page("data:image/avif;base64,AAAA"), Path::new("bad.html"), (480, 270)).unwrap();
     assert_eq!(bad.eval_json("px()").unwrap(), "[0,0,0,0]");
     assert!(bad.problems().iter().any(|p| p.contains("drawImage: cannot read the image data:image/avif")), "{:?}", bad.problems());
+}
+
+#[test]
+fn a_style_sheet_a_script_writes_is_drawn() {
+    let html = r#"<!DOCTYPE html><html><head><style>*{margin:0}body{background:#fff}#a,#b{width:100px;height:100px}</style></head><body><div id="a"></div><div id="b"></div>
+    <script>const s = document.createElement('style'); s.textContent = '#a{background:#f00}'; document.head.appendChild(s);
+    s.sheet.insertRule('@keyframes k{from{width:100px}to{width:300px}}', 1); s.sheet.insertRule('#b{background:#00f;animation:k 1s linear both}', 2);
+    s.sheet.insertRule('#a::after{content:"";display:block;width:10px;height:10px;margin-left:200px;background:#0f0}', 3);</script></body></html>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("ss.html"), (1920, 1080)).unwrap();
+    let frame = r.frame_at(500.0).unwrap();
+    assert_eq!(pixel(&frame.data, 1920, 50, 50), [0xff, 0, 0]);
+    assert_eq!(pixel(&frame.data, 1920, 205, 5), [0, 0xff, 0]);
+    assert_eq!(pixel(&frame.data, 1920, 195, 150), [0, 0, 0xff]);
+    assert_eq!(r.eval_json("(() => { const s = document.querySelectorAll('style')[1].sheet; s.deleteRule(0); return [s.cssRules.length, getComputedStyle(document.getElementById('a')).backgroundColor]; })()").unwrap(), r#"[3,"rgba(0, 0, 0, 0)"]"#);
+}
+
+#[test]
+fn what_is_off_the_frame_still_blurs_into_it() {
+    let html = r#"<!DOCTYPE html><style>*{margin:0}body{background:#fff}div{position:absolute;left:-200px;top:-200px;width:600px;height:600px;background:#000;filter:blur(30px)}</style><div></div>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("edge.html"), (1920, 1080)).unwrap();
+    let frame = r.frame_at(0.0).unwrap();
+    assert_eq!(pixel(&frame.data, 1920, 0, 0), [0, 0, 0]);
+}
+
+#[test]
+fn a_shadow_under_a_tilted_box_is_not_cut_at_the_layer_edge() {
+    let html = r#"<!DOCTYPE html><style>*{margin:0}body{background:#fff}div{position:absolute;left:760px;top:240px;width:400px;height:200px;background:#fff;transform:perspective(2000px) rotateX(30deg);box-shadow:0 300px 80px #000}</style><div></div>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("tilt.html"), (1920, 1080)).unwrap();
+    let frame = r.frame_at(0.0).unwrap();
+    assert!(pixel(&frame.data, 1920, 960, 600)[0] < 40);
+}
+
+#[test]
+fn a_box_scaled_to_nothing_draws_no_outer_or_inset_shadow() {
+    let html = r#"<!DOCTYPE html><style>*{margin:0}body{background:#fff}div{position:absolute;left:860px;top:440px;width:200px;height:200px;transform:scale(0);box-shadow:0 0 40px #000, inset 0 0 40px #000}</style><div></div>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("zero.html"), (1920, 1080)).unwrap();
+    let frame = r.frame_at(0.0).unwrap();
+    assert_eq!(pixel(&frame.data, 1920, 960, 540), [0xff, 0xff, 0xff]);
 }

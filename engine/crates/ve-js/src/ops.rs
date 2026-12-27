@@ -324,6 +324,7 @@ fn op_ve_style_names(state: &mut OpState, id: u32) -> Vec<String> {
 /// The node of `::before` (`after`: `::after`), 0 when the page makes none.
 #[op2(fast)]
 fn op_ve_pseudo(state: &mut OpState, id: u32, after: bool) -> u32 {
+    ps(state).prepare_styles();
     ps(state).document.pseudos(node(id)).map_or(0, |p| p[usize::from(after)].0)
 }
 
@@ -379,6 +380,7 @@ fn op_ve_document_version(state: &mut OpState) -> f64 {
 #[op2]
 #[serde]
 fn op_ve_computed_names(state: &mut OpState, id: u32) -> Vec<String> {
+    ps(state).sync_css_animations();
     let PageState { document, host, .. } = ps(state);
     host.computed_names(document, node(id))
 }
@@ -386,6 +388,7 @@ fn op_ve_computed_names(state: &mut OpState, id: u32) -> Vec<String> {
 #[op2]
 #[serde]
 fn op_ve_rect(state: &mut OpState, id: u32) -> Vec<f64> {
+    ps(state).sync_css_animations();
     let PageState { document, host, .. } = ps(state);
     let r = host.bounding_rect(document, node(id));
     vec![r.x, r.y, r.width, r.height]
@@ -672,7 +675,7 @@ fn op_ve_style_sheets(state: &mut OpState) -> String {
     let mut out = Vec::new();
     for n in d.descendants(d.root()) {
         let (text, href) = match d.tag(n) {
-            Some("style") => (d.text_content(n), None),
+            Some("style") => (d.sheet_text(n), None),
             Some("link") if d.get_attribute(n, "rel").is_some_and(|r| r.split_ascii_whitespace().any(|w| w.eq_ignore_ascii_case("stylesheet"))) => {
                 let Some(href) = d.get_attribute(n, "href") else { continue };
                 let Some(text) = resolve_path(&s.env.base_dir, &s.env.root_dir, href).ok().and_then(|p| std::fs::read_to_string(p).ok()) else { continue };
@@ -683,6 +686,16 @@ fn op_ve_style_sheets(state: &mut OpState) -> String {
         out.push(json!({ "owner": n.0, "href": href, "rules": cssom_json(&ve_style::cssom_rules(&text)) }));
     }
     Value::Array(out).to_string()
+}
+
+/// `insertRule` and `deleteRule`: the sheet of `id` is now `rules`. Each must be one rule.
+#[op2]
+fn op_ve_set_sheet(state: &mut OpState, id: u32, #[serde] rules: Vec<String>) -> Result<(), JsErrorBox> {
+    if rules.iter().any(|r| ve_style::cssom_rules(r).len() != 1) {
+        return Err(JsErrorBox::generic("SyntaxError: that is not one css rule"));
+    }
+    ps(state).document.set_sheet_text(node(id), rules.join("\n"));
+    Ok(())
 }
 
 #[op2]
@@ -915,7 +928,7 @@ deno_core::extension!(
     ops = [
         op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_owner_document, op_ve_frame_document, op_ve_document_version, op_ve_fonts_settle, op_ve_client_rect, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_template_content, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
-        op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_pseudo, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
+        op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_set_sheet, op_ve_pseudo, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
         op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_image_prepare, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
         op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,

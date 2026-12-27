@@ -5,6 +5,7 @@
 use crate::transform3d::{Homography, LayerRaster, Warp, plan_layer, warp};
 use crate::{Affine, Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use kurbo::{BezPath, Join, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
+use crate::shadow::Blurred;
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -129,7 +130,7 @@ const QUANT: f64 = 64.0;
 enum Kind {
     Neutral,
     Layer,
-    Filter { params: LayerParams },
+    Filter { params: LayerParams, margin: f64 },
     Project { params: LayerParams, plan: Option<LayerRaster> },
 }
 
@@ -146,6 +147,7 @@ pub struct SceneBuilder {
     warp_images: HashMap<(usize, u32, u32), ImageData>,
     resources: Arc<ve_image::ImageCache>,
     glyphs: crate::outline::GlyphCache,
+    shadows: crate::shadow::ShadowCache,
 }
 
 impl Default for SceneBuilder {
@@ -320,7 +322,7 @@ fn push_clip(scene: &mut Scene, tf: kurbo::Affine, clip: &Clip, canvas: Rect, pa
 
 impl SceneBuilder {
     pub fn new() -> Self {
-        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), warp_images: HashMap::new(), resources: ve_image::ImageCache::without_files(), glyphs: Default::default() }
+        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), warp_images: HashMap::new(), resources: ve_image::ImageCache::without_files(), glyphs: Default::default(), shadows: Default::default() }
     }
 
     pub fn build(&mut self, list: &DisplayList) -> ScenePlan {
@@ -486,8 +488,11 @@ impl State<'_> {
             return;
         }
         if !p.filters.is_empty() {
+            let margin = f64::from(crate::filter_margin(&p.filters, tf.as_coeffs()));
+            let canvas = self.target();
+            self.targets.push(Rect::new(0.0, 0.0, canvas.x1 + 2.0 * margin, canvas.y1 + 2.0 * margin));
             self.scenes.push(Scene::new());
-            self.frames.push(Frame { tf, kind: Kind::Filter { params: p.clone() }, bbox: None });
+            self.frames.push(Frame { tf: kurbo::Affine::translate((margin, margin)) * tf, kind: Kind::Filter { params: p.clone(), margin }, bbox: None });
             return;
         }
         let needs = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate || p.clip.is_some();
@@ -516,10 +521,10 @@ impl State<'_> {
         match f.kind {
             Kind::Neutral => {}
             Kind::Layer => self.scene().pop_layer(),
-            Kind::Filter { params } => {
+            Kind::Filter { params, margin } => {
                 #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
                 let sub = self.scenes.pop().unwrap_or_default();
-                bbox = self.finish_filter(f.tf, params, sub, f.bbox);
+                bbox = self.finish_filter(f.tf, params, sub, f.bbox, margin);
             }
             Kind::Project { params, plan } => {
                 #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
@@ -601,7 +606,7 @@ impl State<'_> {
         scene.pop_layer();
     }
 
-    fn finish_filter(&mut self, tf: kurbo::Affine, p: LayerParams, sub: Scene, bbox: Option<Rect>) -> Option<Rect> {
+    fn finish_filter(&mut self, tf: kurbo::Affine, p: LayerParams, sub: Scene, bbox: Option<Rect>, margin: f64) -> Option<Rect> {
         let [a, b, c, d, ..] = tf.as_coeffs();
         let scale = (a * d - b * c).abs().sqrt();
         let mut ops = Vec::new();
@@ -645,12 +650,16 @@ impl State<'_> {
             (Some(b), Some(r)) => b.union(r),
             (Some(b), None) => b,
             (None, Some(r)) => r,
-            (None, None) => return None,
+            (None, None) => {
+                self.targets.pop();
+                return None;
+            }
         };
         let wanted = Rect::new(content.x0 - reach - shift.0, content.y0 - reach - shift.1, content.x1 + reach + shift.0, content.y1 + reach + shift.1);
         let canvas = self.target();
         let clamped = wanted.intersect(canvas);
         if clamped.width() <= 0.0 || clamped.height() <= 0.0 {
+            self.targets.pop();
             return None;
         }
         let x0 = ((clamped.x0 / QUANT).floor() * QUANT).max(0.0);
@@ -669,6 +678,10 @@ impl State<'_> {
         let image = self.b.image_for(slot, w, h);
         self.passes.push(Pass::Filter(Box::new(FilterPass { scene: local, width: w, height: h, origin: (x0 as u32, y0 as u32), ops, image: image.clone() })));
 
+        // The content was drawn `margin` pixels in from the edges of a larger canvas.
+        self.targets.pop();
+        let back = kurbo::Affine::translate((-margin, -margin));
+        let tf = back * tf;
         let layered = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate || p.clip.is_some();
         if layered {
             let params = (p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate).then(|| (blend(p.blend), p.opacity));
@@ -678,11 +691,11 @@ impl State<'_> {
                 None => push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &canvas, params),
             }
         }
-        self.scene().draw_image(&image, kurbo::Affine::translate((x0, y0)));
+        self.scene().draw_image(&image, back * kurbo::Affine::translate((x0, y0)));
         if layered {
             self.scene().pop_layer();
         }
-        Some(Rect::new(x0, y0, x1, y1))
+        Some(back.transform_rect_bbox(Rect::new(x0, y0, x1, y1)).intersect(self.target()))
     }
 
     /// Queues a warp of `source` and returns its image and where it lands, in target pixels. The region is widened to whole
@@ -753,9 +766,9 @@ impl State<'_> {
                 path.extend(hole.path_elements(0.1));
                 scene.fill(Fill::EvenOdd, tf, col, None, &path);
             } else {
-                scene.draw_blurred_rounded_rect_in(&boxr, tf, shrunk, col, radius, sigma, true);
+                self.blurred(shrunk, boxr, radius, sigma, c, true);
             }
-            scene.pop_layer();
+            self.scene().pop_layer();
             return;
         }
         let sp = spread as f64;
@@ -772,9 +785,19 @@ impl State<'_> {
         if sigma < 0.01 {
             scene.fill(Fill::NonZero, tf, col, None, &RoundedRect::from_rect(shadow, radius));
         } else {
-            scene.draw_blurred_rounded_rect(tf, shadow, col, radius, sigma);
+            self.blurred(shadow, shadow, radius, sigma, c, false);
         }
-        scene.pop_layer();
+        self.scene().pop_layer();
+    }
+
+    fn blurred(&mut self, shape: Rect, cover: Rect, radius: f64, sigma: f64, c: ve_style::Rgba, invert: bool) {
+        let scale = self.tf().determinant().abs().sqrt();
+        let spec = Blurred { shape: [shape.x0, shape.y0, shape.x1, shape.y1], cover: [cover.x0, cover.y0, cover.x1, cover.y1], radius, sigma, scale, color: [c.r, c.g, c.b, c.a], invert };
+        let (image, [x0, y0, x1, y1]) = self.b.shadows.mask(&spec);
+        let (w, h) = (image.width, image.height);
+        let bt = kurbo::Affine::translate((x0, y0)) * kurbo::Affine::scale_non_uniform((x1 - x0) / f64::from(w), (y1 - y0) / f64::from(h));
+        let clips = [RRect::Round(RoundedRect::from_rect(Rect::new(x0, y0, x1, y1), 0.0))];
+        self.draw_warped(WarpSource::Picture(image), (w, h), bt, [0.0, 0.0, f64::from(w), f64::from(h)], (false, false), false, &clips);
     }
 
     fn text(&mut self, run: &ve_layout::GlyphRun, brush: &Brush, stroke: Option<f32>) {

@@ -66,6 +66,24 @@ fn longhand_names(id: &PropertyId<'_>, out: &mut Vec<String>) {
     }
 }
 
+/// The shorthand also resets these, which lightningcss does not list among its longhands.
+const FONT_RESETS: [Longhand; 4] = [Longhand::FontVariantNumeric, Longhand::FontVariantLigatures, Longhand::FontFeatureSettings, Longhand::FontVariationSettings];
+
+/// The longhands `inherit`, `initial` and `unset` on `name` write.
+pub fn wide_longhands(name: &str) -> Vec<String> {
+    if name.eq_ignore_ascii_case("all") {
+        return Longhand::ALL.iter().map(|l| l.name().to_string()).collect();
+    }
+    let mut names = Vec::new();
+    longhand_names(&PropertyId::from(name), &mut names);
+    names
+}
+
+/// A property css knows that is not the logical twin of another one, which would share its value.
+fn is_physical_property(name: &str) -> bool {
+    !matches!(PropertyId::from(name), PropertyId::Custom(_)) && !name.split('-').any(|w| matches!(w, "inline" | "block"))
+}
+
 /// lightningcss has no parser for `-webkit-mask-composite`: its four values are `mask-composite` values under other names.
 fn unprefix_mask_composite(name: &str, value: &str) -> Option<(&'static str, String)> {
     if !name.eq_ignore_ascii_case("-webkit-mask-composite") {
@@ -108,17 +126,21 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
         let kind = match value.trim().to_ascii_lowercase().as_str() {
             "inherit" => Wide::Inherit,
             "initial" => Wide::Initial,
-            _ => Wide::Unset,
+            "unset" => Wide::Unset,
+            other => return Err(format!("{other} is not supported")),
         };
-        let mut names = Vec::new();
-        longhand_names(&PropertyId::from(name), &mut names);
+        let names = wide_longhands(name);
         let mut items = Vec::new();
         for n in names {
             match Longhand::from_name(&n) {
                 Some(l) => items.push(Item { longhand: Some(l), action: Action::Wide(kind, l) }),
-                None if super::noop::NAMES.contains(&n.as_str()) || super::registry::INERT.contains(&n.as_str()) => items.push(Item { longhand: None, action: Action::Set(Decl::Inert) }),
+                // A property the engine cannot set holds its initial value everywhere, so there is nothing to carry over.
+                None if super::noop::NAMES.contains(&n.as_str()) || is_physical_property(&n) => items.push(Item { longhand: None, action: Action::Set(Decl::Inert) }),
                 None => return Err(format!("{n} is not supported")),
             }
+        }
+        if name == "font" {
+            items.extend(FONT_RESETS.map(|l| Item { longhand: Some(l), action: Action::Wide(kind, l) }));
         }
         return Ok(Arc::new(items));
     }
@@ -142,8 +164,7 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
             let mut items: Vec<Item> = props.into_iter().map(|p| Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }).collect();
             if name == "font" {
                 // The shorthand also resets these, which lightningcss does not list among its longhands.
-                let reset = [Longhand::FontVariantNumeric, Longhand::FontVariantLigatures, Longhand::FontFeatureSettings, Longhand::FontVariationSettings];
-                items.extend(reset.map(|l| Item { longhand: Some(l), action: Action::Wide(Wide::Initial, l) }));
+                items.extend(FONT_RESETS.map(|l| Item { longhand: Some(l), action: Action::Wide(Wide::Initial, l) }));
             }
             Ok(Arc::new(items))
         }
@@ -549,6 +570,9 @@ impl StyleEngine {
         let mut work: Vec<(&RawDecl, Item)> = Vec::new();
         for c in &cands {
             if c.decl.name.starts_with("--") {
+                if c.decl.value.trim().to_ascii_lowercase().starts_with("revert") {
+                    record(&mut style, &label, c.decl, "revert is not supported".to_string());
+                }
                 continue;
             }
             let Some(text) = substitute_vars(&c.decl.value, &custom) else { continue };

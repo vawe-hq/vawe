@@ -482,9 +482,9 @@ mod tests {
         assert!(sample("0", "1", "--progress", 0.5).is_empty());
         assert!(sample("0px", "10px", "offset-distance", 0.5).is_empty());
         assert_eq!(sample("wide", "10px", "width", 0.5), vec![("width".to_string(), "10px".to_string())]);
-        assert_eq!(sample("block", "inherit", "display", 0.5), vec![("display".to_string(), "block".to_string())]);
+        assert_eq!(sample("block", "revert", "display", 0.5), vec![("display".to_string(), "block".to_string())]);
         let problems = ve_dom::diag::take_problems().join("\n");
-        for want in ["--progress", "offset-distance", "wide", "inherit"] {
+        for want in ["--progress", "offset-distance", "wide", "revert"] {
             assert!(problems.contains(want), "{want} missing in {problems}");
         }
     }

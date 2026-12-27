@@ -350,7 +350,7 @@ fn style_sheets_are_readable_and_computed_style_indexes() {
                 const face = link.cssRules[0];
                 const cs = getComputedStyle(document.getElementById('p'));
                 let names = 0; for (let i = 0; i < cs.length; i++) if (cs[i] === cs.item(i) && cs[i]) names++;
-                let refused = ''; try { inline.insertRule('a{}'); } catch (e) { refused = e.name; }
+                let refused = ''; try { link.insertRule('a{}'); } catch (e) { refused = e.name; }
                 window.out = [document.styleSheets.length, link.href.endsWith('/css/site.css'), inline.href, face.type === CSSRule.FONT_FACE_RULE,
                   face.style.getPropertyValue('font-family'), face.style.getPropertyValue('font-weight'), link.cssRules[1].selectorText,
                   link.cssRules[1].style.color, inline.cssRules[0].cssRules[0].selectorText, document.querySelector('style').sheet === null,

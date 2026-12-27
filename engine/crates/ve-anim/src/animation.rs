@@ -248,6 +248,30 @@ impl AnimationTimeline {
         self.version += 1;
     }
 
+    /// Every `@keyframes` of the sheets, the last of a name winning. Animations of a rewritten rule take its frames and
+    /// keep their times; those of a removed rule end.
+    pub fn set_css_keyframes(&mut self, rules: Vec<(String, Vec<KeyframeInput>)>) {
+        let next: BTreeMap<String, Vec<KeyframeInput>> = rules.into_iter().collect();
+        if next == self.css_keyframes {
+            return;
+        }
+        let last = std::mem::replace(&mut self.css_keyframes, next);
+        for a in self.animations.iter_mut().filter(|a| !a.css_dead) {
+            let AnimationSource::Css { name, .. } = &a.source else { continue };
+            match self.css_keyframes.get(name) {
+                Some(frames) if last.get(name) != Some(frames) => {
+                    let _ = a.effect.set_keyframes(frames);
+                }
+                Some(_) => {}
+                None => {
+                    a.cancel();
+                    a.css_dead = true;
+                }
+            }
+        }
+        self.version += 1;
+    }
+
     pub fn css_keyframes(&self, name: &str) -> Option<&[KeyframeInput]> {
         self.css_keyframes.get(name).map(Vec::as_slice)
     }

@@ -30,6 +30,12 @@ pub struct RasterImage {
     pub rgba: Arc<Vec<u8>>,
 }
 
+impl RasterImage {
+    pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Self {
+        RasterImage { id: next_id(), width, height, rgba: Arc::new(rgba) }
+    }
+}
+
 impl PartialEq for RasterImage {
     fn eq(&self, other: &Self) -> bool {
         self.id == other.id
