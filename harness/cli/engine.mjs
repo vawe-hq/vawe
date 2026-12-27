@@ -44,8 +44,21 @@ export function unsupportedFeatures(output) {
   return found;
 }
 
+const linesAfter = (output, label) => String(output).split('\n').filter((l) => l.startsWith(label)).map((l) => l.slice(label.length).trim());
+
+/** Why native cannot draw the page, from one failed `vawe-engine check`. Pure. */
+function refusalReason({ status, output, failure }) {
+  if (failure) return `vawe-engine check failed: ${failure}`;
+  const features = unsupportedFeatures(output);
+  if (features.length) return `native lacks ${features.join(', ')}`;
+  const problems = linesAfter(output, 'page problem: ');
+  if (problems.length) return `native cannot draw this page: ${problems[0]}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`;
+  const [error] = linesAfter(output, 'error: ');
+  return `vawe-engine check exited ${status}${error ? `: ${error}` : ''}`;
+}
+
 /**
- * { use: 'native' | 'chrome' | 'refuse', line }. `probe()` returns { missing, status, output } for `vawe-engine check <page>`
+ * { use: 'native' | 'chrome' | 'refuse', line }. `probe()` returns { missing, status, output, failure } for `vawe-engine check <page>`
  * and is called only when the decision needs it. Pure given the probe.
  */
 export function decideEngine({ mode, blockers, probe }) {
@@ -60,9 +73,7 @@ export function decideEngine({ mode, blockers, probe }) {
   const result = probe();
   if (result.missing) return { use: 'chrome', line: `engine auto: using chrome. ${missing}` };
   if (result.status === 0) return { use: 'native', line: 'engine auto: using native' };
-  const features = unsupportedFeatures(result.output);
-  const why = features.length ? `native lacks ${features.join(', ')}` : `vawe-engine check exited ${result.status}`;
-  return { use: 'chrome', line: `engine auto: using chrome, ${why}` };
+  return { use: 'chrome', line: `engine auto: using chrome, ${refusalReason(result)}` };
 }
 
 /** The canonical JSON of the --data file, as the Chrome pipeline keys its file names with it. Throws a UsageError for a bad file. */

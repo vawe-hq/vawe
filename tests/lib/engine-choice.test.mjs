@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { parseArgs, UsageError } from '../../harness/cli/parse.mjs';
 import { parseEngine, engineBin, engineAvailable, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { probeEngine } from '../../harness/media/engine-render.mjs';
 import { paramsFilm, renderEnv } from '../../harness/lib/page-params.mjs';
 import { readLiveState } from '../../harness/lib/live-preview.mjs';
 
@@ -90,6 +91,12 @@ test('--param and --master prores reach the engine, and sound is wanted only whe
   assert.equal(wantsSound('dev', {}, page), false);
 });
 
+test('probeEngine names the signal that ended the check', () => {
+  assert.equal(probeEngine(stub('kill -SEGV $$'), page).failure, 'killed by SIGSEGV');
+  assert.equal(probeEngine(stub('exit 3'), page).failure, undefined);
+  assert.equal(probeEngine(path.join(dir, 'none'), page).missing, true);
+});
+
 test('unsupportedFeatures reads the check output', () => {
   const out = 'note: x\nunsupported css property: translate\nunsupported dom api: ResizeObserver\n';
   assert.deepEqual(unsupportedFeatures(out), ['css translate', 'dom ResizeObserver']);
@@ -101,6 +108,14 @@ test('auto: native when check passes, chrome naming the features when it fails, 
   assert.equal(ok.use, 'native');
   const bad = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: 3, output: 'unsupported css property: mask-image\n' }) });
   assert.deepEqual([bad.use, bad.line], ['chrome', 'engine auto: using chrome, native lacks css mask-image']);
+  const problem = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: 3, output: 'note: x\npage problem: cannot read module ../a.js: file is missing\nerror: p.html has 1 page problem(s)\nfix: y\n' }) });
+  assert.deepEqual([problem.use, problem.line], ['chrome', 'engine auto: using chrome, native cannot draw this page: cannot read module ../a.js: file is missing']);
+  const several = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: 3, output: 'page problem: cannot read module a.js\npage problem: cannot read module b.js\n' }) });
+  assert.equal(several.line, 'engine auto: using chrome, native cannot draw this page: cannot read module a.js (and 1 more)');
+  const other = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: 6, output: 'error: cannot read p.html\nfix: y\n' }) });
+  assert.equal(other.line, 'engine auto: using chrome, vawe-engine check exited 6: cannot read p.html');
+  const crashed = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: null, output: '', failure: 'killed by SIGSEGV' }) });
+  assert.deepEqual([crashed.use, crashed.line], ['chrome', 'engine auto: using chrome, vawe-engine check failed: killed by SIGSEGV']);
   const gone = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: true }) });
   assert.equal(gone.use, 'chrome');
   assert.match(gone.line, /VAWE_ENGINE_BIN/);

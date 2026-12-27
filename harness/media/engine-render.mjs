@@ -24,7 +24,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 export function probeEngine(bin, page) {
   const r = spawnSync(bin, ['check', page, '--root', ROOT], { encoding: 'utf8' });
   if (r.error?.code === 'ENOENT') return { missing: true, status: null, output: '' };
-  return { missing: false, status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}` };
+  const failure = r.error?.message ?? (r.signal ? `killed by ${r.signal}` : undefined);
+  return { missing: false, status: r.status, output: `${r.stdout ?? ''}${r.stderr ?? ''}`, failure };
 }
 
 // The engine writes a silent mp4; the sound is the Chrome pipeline's own: the page's <audio> tags read with their timing, mixed, loudnorm, muxed.
