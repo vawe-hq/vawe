@@ -5,7 +5,7 @@ use ve_dom::api::{NULL_FALLBACK_APIS, UNSUPPORTED_DOM_APIS};
 use ve_style::typed::StyleEngine;
 
 use crate::exit::{CliError, ExitCode};
-use crate::render::PageSource;
+use crate::render::{FrameRenderer, MAX_DURATION_SECS, PageSource};
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct CheckReport {
@@ -156,8 +156,37 @@ pub fn check_source(page: &PageSource) -> CheckReport {
     report
 }
 
+/// Opens the page as `render` does and draws its start, middle and end: what only running it can tell.
+fn run_problems(page: &PageSource) -> Result<Option<String>, CliError> {
+    let found = |e: CliError| match e.code {
+        ExitCode::Contract => Ok(Some(e.error)),
+        _ => Err(e),
+    };
+    let duration = match page.meta_duration() {
+        Ok(d) => d.min(MAX_DURATION_SECS),
+        Err(e) => return found(e),
+    };
+    let mut renderer = match FrameRenderer::new(page, (1920, 1080)) {
+        Ok(r) => r,
+        Err(e) => return found(e),
+    };
+    let last = (duration - 1.0 / page.render_fps).max(0.0);
+    for t in [0.0, last / 2.0, last] {
+        if let Err(e) = renderer.frame_at(t * 1000.0) {
+            return found(e);
+        }
+    }
+    Ok(None)
+}
+
+/// The static check `render` makes first, then, for a page that passes it, what drawing it reports.
 pub fn check_page(path: &Path, root: Option<&Path>) -> Result<CheckReport, CliError> {
-    Ok(check_source(&PageSource::load(path)?.with_root(root)))
+    let page = PageSource::load(path)?.with_root(root).with_fps(60.0);
+    let mut report = check_source(&page);
+    if report.is_clean() {
+        report.page_problems.extend(run_problems(&page)?);
+    }
+    Ok(report)
 }
 
 pub fn run_check(path: &Path, root: Option<&Path>) -> Result<(), CliError> {
@@ -312,5 +341,28 @@ mod tests {
             let r = check_source(&page(&format!("<div>x</div><script>x.{api}(1)</script>")));
             assert!(r.unsupported_dom.contains(&api.to_string()), "{api}");
         }
+    }
+
+    #[test]
+    fn a_page_that_only_fails_while_it_runs_fails_the_check() {
+        let dir = std::env::temp_dir().join(format!("ve-check-run-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, body: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, format!("<meta name=duration content=1>{body}")).unwrap();
+            path
+        };
+        let clean = write("clean.html", "<p>words</p>");
+        assert!(check_page(&clean, None).unwrap().is_clean());
+        for (name, body) in [
+            ("late.html", "<p>words</p><script>window.seek = (t) => { if (t > 0.9) document.body.style.zoom = 2; }</script>"),
+            ("throws.html", "<p>words</p><script>window.seek = (t) => { if (t > 0.4) missing(); }</script>"),
+        ] {
+            let path = write(name, body);
+            assert!(check_source(&PageSource::load(&path).unwrap()).is_clean(), "{name}");
+            let report = check_page(&path, None).unwrap();
+            assert_eq!(report.page_problems.len(), 1, "{name}: {report:?}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
