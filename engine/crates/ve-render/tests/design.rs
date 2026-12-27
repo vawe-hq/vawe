@@ -225,3 +225,18 @@ fn ch_is_measured_in_the_web_font_once_it_is_in_hand() {
     let got = r.eval_json("Math.abs(document.getElementById('a').offsetWidth - document.getElementById('z').offsetWidth)").unwrap();
     assert!(got.parse::<f64>().unwrap() <= 1.0, "{got}");
 }
+
+#[test]
+fn an_animation_in_ch_draws_the_same_on_a_workers_first_frame() {
+    let html = r#"<!DOCTYPE html><html><head><style>@font-face{font-family:W;src:url("Archivo.woff2")}*{margin:0}body{background:#fff;font:200px W}
+    @keyframes grow{to{width:12ch}}#a{width:4ch;height:100px;background:#000;animation:grow 1s linear both}p{font-size:40px}</style></head><body><div id="a"></div><p>x</p></body></html>"#;
+    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/text/ch-anim.html");
+    let draw = |before: &[f64]| {
+        let mut r = PageRenderer::from_html(html, &page, (1920, 1080)).unwrap();
+        for t in before {
+            r.frame_at(*t).unwrap();
+        }
+        r.frame_at(0.25).unwrap().data
+    };
+    assert!(draw(&[]) == draw(&[0.0]));
+}

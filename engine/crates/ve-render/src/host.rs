@@ -121,7 +121,7 @@ impl Shared {
 
     /// The typed cascade of the document. What layout and text cannot hold, and a transform paint cannot draw, is recorded as unsupported.
     fn base_styles(&mut self, doc: &Document) -> Rc<typed::StyleMap> {
-        // `ch` and `ex` are read from the fonts in hand, so those are settled before the cascade, not by the last layout.
+        // `ch` and `ex` are read from the fonts in hand, so those are settled before the styles are handed out.
         if self.layout.hold_families(self.held_families()) {
             self.styles = None;
         }
@@ -144,6 +144,10 @@ impl Shared {
             }
         }
         self.timings.style += t.elapsed();
+        self.request_web_fonts(doc, &map);
+        if self.layout.hold_families(self.held_families()) {
+            return self.base_styles(doc);
+        }
         let s = Rc::new(map);
         self.styles = Some((doc.version(), s.clone()));
         s
