@@ -130,6 +130,14 @@ A person's clip is `<video src="footage/<slug>.mp4" data-at="2" data-trim="5.2" 
 - The footage verbs (`footage add` writes the proxies in `films/<film>/footage/`, `footage log` writes `footage.md`: length, shots, loudness, contact sheet, transcript with word times). Read it before the cut list. `bin/vawe new <name> --footage <folder>` runs both and starts the page.
 - Mistakes: playing the video live (`play()`, `autoplay`, a timer); seeking `currentTime` yourself; hiding a clip by removing it from the DOM (hide its world or set opacity).
 
+## Captions
+
+`bin/vawe footage captions <film>` writes `captions.json`, `.srt` and `.vtt` in the film folder: word-timed, two lines at most, in film seconds.
+- Source: the transcripts of the unmuted `<video>` clips on the page (`footage log` makes them), mapped through `data-at`, `data-trim`, `data-trim-end` and `data-rate`. Or `--from talk.srt|.vtt`, times in film seconds (with `--clip <slug>`, in that clip's source seconds). WebVTT inline `<00:01.500>` stamps give word times; without them a cue's time is shared by word length.
+- Run it again after you change a trim, and with `--aspect 9:16` for a portrait render (`--max-chars` overrides 42, 32 square, 22 portrait).
+- Draw them: `import { mountCaptions } from '../../core/text/captions.js'; mountCaptions({ style: 'box' });` in a module script (`'pop'` is the other style; example `films/examples/captions/page.html`). The type is the page's font. Colours: `--caption-ink`, `--caption-ground`, `--caption-accent`, `--caption-on-accent`, `--caption-dim`.
+- A transcript is a guess: read `captions.srt`, fix a wrong word in `footage/<slug>.words.json` and run it again.
+
 ## Waivers
 
 A rule broken for cause is declared in the page with its reason, nowhere else. Checks advise; only determinism, banned items

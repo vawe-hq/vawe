@@ -1,0 +1,27 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="8">
+<meta name="aspect" content="16:9">
+<title>Captions</title>
+<!-- captions.json comes from: bin/vawe footage captions films/examples/captions --from films/examples/captions/talk.vtt --max-chars 26
+  (26 characters a line reads in 16:9 and in 9:16). --param style=pop shows the other style. -->
+<style>
+  @font-face { font-family: "Unbounded"; src: url("../../../assets/fonts/Unbounded.woff2") format("woff2"); font-weight: 200 900; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2c4a63; font-family: "Unbounded", sans-serif; }
+  .sun, .hill { position: absolute; border-radius: 50%; }
+  .sun { width: calc(var(--vh) * 0.5); height: calc(var(--vh) * 0.5); left: 12%; top: 14%; background: #f4e3b5; animation: drift 8s linear both; }
+  .hill { width: 140%; height: 60%; left: -20%; bottom: -22%; background: #d9d3c4; }
+  @keyframes drift { to { translate: calc(var(--vw) * 0.5) 0; } }
+</style>
+<script type="module">
+import { mountCaptions } from '../../../core/text/captions.js';
+await document.fonts.load('700 1em "Unbounded"');
+mountCaptions({ style: new URLSearchParams(location.search).get('style') ?? 'box' });
+</script>
+</head>
+<body>
+<div data-world="s1"><div class="sun"></div><div class="hill"></div></div>
+</body>
+</html>
