@@ -76,6 +76,10 @@ impl SampleContext for Ctx<'_> {
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String> {
         self.host.borrow_mut().animation_base(self.doc, node, prop)
     }
+
+    fn parent(&self, node: NodeId) -> Option<NodeId> {
+        self.doc.parent(node).filter(|&p| self.doc.element(p).is_some())
+    }
 }
 
 impl PageState {

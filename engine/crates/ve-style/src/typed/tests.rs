@@ -367,3 +367,40 @@ fn b_and_strong_are_bolder_than_their_parent() {
     let weight = |id: &str| of(&doc, &map, id).computed_text("font-weight").unwrap();
     assert_eq!([weight("a"), weight("b"), weight("c")], ["700", "400", "900"]);
 }
+
+#[test]
+fn inherit_initial_and_unset_work_on_every_property_and_shorthand() {
+    let (doc, map) = resolve(
+        r#"<style>#p{font:italic 700 30px/2 serif;color:red;background:blue;border:2px solid red;animation:a 2s linear;margin:4px;display:flex}
+        div div{font-size:10px;color:green;margin:9px}
+        #i{font:inherit;color:inherit;background:inherit;animation:inherit;border:inherit;margin:inherit;display:inherit}
+        #n{font:initial;color:initial;background:initial;animation:initial;background-attachment:initial}
+        #u{all:unset}#ai{all:inherit}#an{all:initial}</style>
+        <div id=p><div id=i></div><div id=n></div><div id=u></div><div id=ai></div><div id=an></div></div>"#,
+    );
+    let (p, i, n) = (of(&doc, &map, "p"), of(&doc, &map, "i"), of(&doc, &map, "n"));
+    for l in [Longhand::FontSize, Longhand::FontWeight, Longhand::FontStyle, Longhand::LineHeight, Longhand::Color, Longhand::BackgroundColor, Longhand::AnimationName, Longhand::BorderTopWidth, Longhand::MarginTop, Longhand::Display] {
+        assert_eq!(i.longhand_text(l), p.longhand_text(l), "inherit {}", l.name());
+        assert_eq!(of(&doc, &map, "ai").longhand_text(l), p.longhand_text(l), "all: inherit {}", l.name());
+    }
+    assert_eq!(n.longhand_text(Longhand::FontSize), "16px");
+    assert_eq!(n.longhand_text(Longhand::Color), "rgb(0, 0, 0)");
+    assert_eq!(n.longhand_text(Longhand::AnimationName), "none");
+    let (u, an) = (of(&doc, &map, "u"), of(&doc, &map, "an"));
+    assert_eq!((u.longhand_text(Longhand::Color), u.longhand_text(Longhand::Display), u.longhand_text(Longhand::MarginTop)), (p.longhand_text(Longhand::Color), "block".into(), "0px".into()));
+    assert_eq!((an.longhand_text(Longhand::Color), an.longhand_text(Longhand::FontSize)), ("rgb(0, 0, 0)".into(), "16px".into()));
+    for id in ["i", "n", "u", "ai", "an"] {
+        assert_eq!(of(&doc, &map, id).unsupported, [], "{id}");
+    }
+}
+
+#[test]
+fn wide_keywords_on_custom_properties_and_revert() {
+    let (doc, map) = resolve(
+        r#"<style>#p{--a:10px;--b:20px;--c:30px}#c{--a:initial;--b:inherit;--c:unset;width:var(--a,1px);height:var(--b);top:var(--c)}
+        #r{color:revert}</style><div id=p><div id=c></div></div><div id=r></div>"#,
+    );
+    let c = of(&doc, &map, "c");
+    assert_eq!([Longhand::Width, Longhand::Height, Longhand::Top].map(|l| c.longhand_text(l)), ["1px", "20px", "30px"]);
+    assert_eq!(of(&doc, &map, "r").unsupported.len(), 1);
+}

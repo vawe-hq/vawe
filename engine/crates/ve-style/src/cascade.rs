@@ -101,14 +101,23 @@ pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, can
     let mut merged: BTreeMap<String, String> = parent.map(|p| (**p).clone()).unwrap_or_default();
     let mut names: Vec<String> = Vec::new();
     for d in own {
-        merged.insert(d.name.clone(), d.value.trim().to_string());
+        let value = d.value.trim();
+        let kept = match value.to_ascii_lowercase().as_str() {
+            "initial" => None,
+            "inherit" | "unset" => parent.and_then(|p| p.get(&d.name)).cloned(),
+            _ => Some(value.to_string()),
+        };
+        match kept {
+            Some(v) => merged.insert(d.name.clone(), v),
+            None => merged.remove(&d.name),
+        };
         if !names.contains(&d.name) {
             names.push(d.name.clone());
         }
     }
     for _ in 0..4 {
         for n in &names {
-            let text = merged[n].clone();
+            let Some(text) = merged.get(n).cloned() else { continue };
             if text.contains("var(")
                 && let Some(r) = substitute_vars(&text, &merged)
             {
@@ -117,7 +126,7 @@ pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, can
         }
     }
     for n in &names {
-        if merged[n].contains("var(") {
+        if merged.get(n).is_some_and(|v| v.contains("var(")) {
             merged.remove(n);
         }
     }

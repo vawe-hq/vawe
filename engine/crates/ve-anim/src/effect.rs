@@ -8,7 +8,7 @@ use lightningcss::properties::{Property as P, PropertyId};
 use lightningcss::values::color::RGBA;
 use std::collections::BTreeSet;
 use ve_dom::NodeId;
-use ve_style::typed::{Longhand, parse_declaration};
+use ve_style::typed::{ComputedStyle, Longhand, parse_declaration, wide_longhands};
 
 /// What the effect needs from the style system while it samples.
 pub trait SampleContext {
@@ -16,6 +16,10 @@ pub trait SampleContext {
     fn custom_property(&self, node: NodeId, name: &str) -> Option<String>;
     /// The value of `prop` on `node` without animations: the implicit 0% and 100% keyframe of a track that lacks them.
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String>;
+    /// The element `inherit` reads from.
+    fn parent(&self, _node: NodeId) -> Option<NodeId> {
+        None
+    }
 }
 
 pub struct NoContext;
@@ -48,7 +52,7 @@ pub struct Keyframe {
     pub props: Vec<(String, String)>,
 }
 
-/// A keyframe value of one longhand. A value with `var()` is parsed per sample, and again only when its text changes.
+/// A keyframe value of one longhand. A value with `var()`, `inherit`, `initial` or `unset` is parsed per sample, and again only when its text changes.
 #[derive(Clone, Debug)]
 enum FrameValue {
     Parsed(P<'static>),
@@ -257,6 +261,16 @@ fn keyframe_values(props: &[(String, String)]) -> Vec<(String, FrameValue)> {
         if name == "offset" || name == "easing" || name == "composite" {
             continue;
         }
+        if is_wide(text) {
+            let longhands: Vec<String> = wide_longhands(name).into_iter().filter(|n| Longhand::from_name(n).is_some()).collect();
+            if longhands.is_empty() {
+                ve_dom::diag::unsupported(name, text, "not an animatable property");
+            }
+            for l in longhands {
+                set(l, FrameValue::Var { text: text.trim().to_ascii_lowercase(), last: None });
+            }
+            continue;
+        }
         if text.contains("var(") {
             if PropertyId::from(name.as_str()).longhands().is_some() {
                 ve_dom::diag::unsupported(name, text, "var() inside a shorthand keyframe value");
@@ -336,6 +350,7 @@ fn sample_track(track: &Track, underlying: Option<&str>, default_easing: &Easing
 fn resolve_vars(f: &mut TrackFrame, prop: &str, target: Option<NodeId>, ctx: &dyn SampleContext) -> bool {
     let FrameValue::Var { text, last } = &mut f.value else { return false };
     let resolved = match target {
+        _ if is_wide(text) => wide_value(text, prop, target, ctx),
         Some(node) => substitute_vars(text, &|name| ctx.custom_property(node, name)),
         None => text.clone(),
     };
@@ -345,6 +360,18 @@ fn resolve_vars(f: &mut TrackFrame, prop: &str, target: Option<NodeId>, ctx: &dy
     let value = parse_longhand(prop, &resolved);
     *last = Some((resolved, value));
     true
+}
+
+fn is_wide(text: &str) -> bool {
+    matches!(text.trim().to_ascii_lowercase().as_str(), "inherit" | "initial" | "unset")
+}
+
+/// The value `keyword` stands for on `target`: its parent's, or the initial one.
+fn wide_value(keyword: &str, prop: &str, target: Option<NodeId>, ctx: &dyn SampleContext) -> String {
+    let Some(longhand) = Longhand::from_name(prop) else { return keyword.to_string() };
+    let inherits = keyword == "inherit" || (keyword == "unset" && longhand.inherited());
+    let parent = if inherits { target.and_then(|n| ctx.parent(n)) } else { None };
+    parent.and_then(|p| ctx.underlying(p, prop)).unwrap_or_else(|| ComputedStyle::default().longhand_text(longhand))
 }
 
 /// The value of a frame; `resolve_vars` ran on it in this sample.
@@ -483,6 +510,29 @@ mod tests {
         out.clear();
         e.sample(1.5, &NoContext, &mut out);
         assert_eq!(out[0].1.css(), "1.5");
+    }
+
+    #[test]
+    fn inherit_and_initial_keyframes_read_the_parent_and_the_initial_value() {
+        struct Tree;
+        impl SampleContext for Tree {
+            fn custom_property(&self, _: NodeId, _: &str) -> Option<String> {
+                None
+            }
+            fn underlying(&self, n: NodeId, _: &str) -> Option<String> {
+                (n == NodeId(1)).then(|| "rgb(200, 0, 0)".to_string())
+            }
+            fn parent(&self, _: NodeId) -> Option<NodeId> {
+                Some(NodeId(1))
+            }
+        }
+        for (from, to, want) in [("inherit", "rgb(0, 0, 200)", "#c80000"), ("initial", "rgb(0, 0, 200)", "#000")] {
+            let frames = [kf(Some(0.0), &[("color", from)]), kf(Some(1.0), &[("color", to)])];
+            let mut e = Effect::new(Some(NodeId(3)), &frames, Timing { fill: FillMode::Both, ..Timing::default() }, Easing::Linear).unwrap();
+            let mut out = Vec::new();
+            e.sample(0.0, &Tree, &mut out);
+            assert_eq!(out[0].1.css(), want);
+        }
     }
 
     #[test]
