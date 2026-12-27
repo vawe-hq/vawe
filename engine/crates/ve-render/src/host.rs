@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use ve_anim::{AnimValue, AnimatedValue, CssAnimationSpec, KeyframeInput, specs_from_style};
 use ve_dom::{Document, NodeId};
 use ve_js::{FontFaceDecl, PageHost, Rect, animation_nodes, font_decls, keyframe_inputs, style_base, style_property};
-use ve_layout::{FontFace, FontRegistry, LayoutTree, LineShaper, TaffyLayout, Viewport, to_sfnt};
+use ve_layout::{FontFace, FontRegistry, LayoutTree, LineShaper, TaffyLayout, Viewport, load_font_registry, to_sfnt};
 use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files};
 use ve_style::typed::{self, Consumer, Longhand};
 
@@ -79,6 +79,8 @@ pub struct Shared {
     device_scale: f32,
     files: Arc<ImageCache>,
     styles: Option<(u64, Rc<typed::StyleMap>)>,
+    /// The sheets `style` was built from, and the document version they were last compared at.
+    sheets: Option<(u64, Vec<String>)>,
     trees: Vec<(String, Rc<LayoutTree>)>,
     laid: Overlay,
     painted: Overlay,
@@ -111,7 +113,7 @@ impl Shared {
         let mut layout = TaffyLayout::new();
         layout.set_images(files.clone());
         let web_fonts = style.font_faces().iter().map(|f| (f.family.to_ascii_lowercase(), WebFont::Unrequested)).collect();
-        Rc::new(RefCell::new(Shared { web_fonts, loading_lazily: true, style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), measured: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
+        Rc::new(RefCell::new(Shared { web_fonts, loading_lazily: true, style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, sheets: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), measured: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
     }
 
     pub fn set_device_scale(&mut self, scale: f32) {
@@ -119,8 +121,38 @@ impl Shared {
         self.trees.clear();
     }
 
+    /// Rebuilds the cascade when a script added, removed or rewrote a style sheet, and loads the faces it added.
+    fn follow_sheets(&mut self, doc: &Document) {
+        if self.sheets.as_ref().is_some_and(|(v, _)| *v == doc.version()) {
+            return;
+        }
+        let signature = ve_style::sheet_signature(doc);
+        let Some((_, last)) = self.sheets.replace((doc.version(), signature.clone())) else { return };
+        if last == signature {
+            return;
+        }
+        let (base, root) = self.dirs.clone();
+        let mut style = typed::StyleEngine::new(ve_style::collect_style_sources(doc, &base));
+        style.set_viewport(self.viewport.0 as f32, self.viewport.1 as f32);
+        if let Some(added) = style.font_faces().strip_prefix(self.style.font_faces()) {
+            let (faces, missing) = load_font_registry(added, &base, &root);
+            faces.faces().iter().for_each(|f| self.fonts.register(f.clone()));
+            missing.into_iter().for_each(ve_dom::diag::problem);
+            for f in added {
+                self.web_fonts.entry(f.family.to_ascii_lowercase()).or_insert(WebFont::Unrequested);
+            }
+        } else {
+            let reason = "a script removed or changed an @font-face rule".to_string();
+            ve_dom::diag::record(typed::Unsupported { element: "style".into(), property: "@font-face".into(), value: String::new(), reason, warning: false });
+        }
+        self.style = style;
+        self.styles = None;
+        self.trees.clear();
+    }
+
     /// The typed cascade of the document. What layout and text cannot hold, and a transform paint cannot draw, is recorded as unsupported.
     fn base_styles(&mut self, doc: &Document) -> Rc<typed::StyleMap> {
+        self.follow_sheets(doc);
         // `ch` and `ex` are read from the fonts in hand, so those are settled before the styles are handed out.
         if self.layout.hold_families(self.held_families()) {
             self.styles = None;
@@ -382,7 +414,9 @@ impl EngineHost {
 
 impl PageHost for EngineHost {
     fn prepare(&mut self, doc: &mut Document) {
-        self.shared.borrow().style.prepare(doc);
+        let mut shared = self.shared.borrow_mut();
+        shared.follow_sheets(doc);
+        shared.style.prepare(doc);
     }
 
     fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
@@ -401,7 +435,8 @@ impl PageHost for EngineHost {
         self.with_style(doc, node, |s| style_base(s, name)).flatten()
     }
 
-    fn keyframes(&mut self, _doc: &Document) -> Vec<(String, Vec<KeyframeInput>)> {
+    fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)> {
+        self.shared.borrow_mut().follow_sheets(doc);
         keyframe_inputs(self.shared.borrow().style.keyframes())
     }
 

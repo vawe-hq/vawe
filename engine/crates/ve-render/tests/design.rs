@@ -240,3 +240,17 @@ fn an_animation_in_ch_draws_the_same_on_a_workers_first_frame() {
     };
     assert!(draw(&[]) == draw(&[0.0]));
 }
+
+#[test]
+fn a_style_sheet_a_script_writes_is_drawn() {
+    let html = r#"<!DOCTYPE html><html><head><style>*{margin:0}body{background:#fff}#a,#b{width:100px;height:100px}</style></head><body><div id="a"></div><div id="b"></div>
+    <script>const s = document.createElement('style'); s.textContent = '#a{background:#f00}'; document.head.appendChild(s);
+    s.sheet.insertRule('@keyframes k{from{width:100px}to{width:300px}}', 1); s.sheet.insertRule('#b{background:#00f;animation:k 1s linear both}', 2);
+    s.sheet.insertRule('#a::after{content:"";display:block;width:10px;height:10px;margin-left:200px;background:#0f0}', 3);</script></body></html>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("ss.html"), (1920, 1080)).unwrap();
+    let frame = r.frame_at(500.0).unwrap();
+    assert_eq!(pixel(&frame.data, 1920, 50, 50), [0xff, 0, 0]);
+    assert_eq!(pixel(&frame.data, 1920, 205, 5), [0, 0xff, 0]);
+    assert_eq!(pixel(&frame.data, 1920, 195, 150), [0, 0, 0xff]);
+    assert_eq!(r.eval_json("(() => { const s = document.querySelectorAll('style')[1].sheet; s.deleteRule(0); return [s.cssRules.length, getComputedStyle(document.getElementById('a')).backgroundColor]; })()").unwrap(), r#"[3,"rgba(0, 0, 0, 0)"]"#);
+}

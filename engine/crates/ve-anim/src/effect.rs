@@ -34,7 +34,7 @@ impl SampleContext for NoContext {
 }
 
 /// One keyframe as the caller wrote it. Property names may be camelCase.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct KeyframeInput {
     pub offset: Option<f64>,
     pub easing: Option<String>,

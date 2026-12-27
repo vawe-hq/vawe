@@ -59,6 +59,7 @@ pub struct PageState {
     pub video_times: BTreeMap<u32, f64>,
     video_probes: HashMap<PathBuf, Result<Arc<VideoInfo>, String>>,
     css_synced: Option<u64>,
+    styles_prepared: Option<u64>,
     css_nodes: BTreeSet<NodeId>,
     sample_cache: Option<SampleCache>,
 }
@@ -100,6 +101,7 @@ impl PageState {
             video_times: BTreeMap::new(),
             video_probes: HashMap::new(),
             css_synced: None,
+            styles_prepared: None,
             css_nodes: BTreeSet::new(),
             sample_cache: None,
         }
@@ -142,15 +144,22 @@ impl PageState {
         self.video_probes.entry(path.clone()).or_insert_with(|| crate::video::probe(&path).map(Arc::new).map_err(|e| format!("{}: {e}", path.display()))).clone()
     }
 
+    /// Lets the host take in style sheets a script wrote, which can call for new pseudo-element nodes.
+    pub fn prepare_styles(&mut self) {
+        if self.styles_prepared != Some(self.document.version()) {
+            self.host.prepare(&mut self.document);
+            self.styles_prepared = Some(self.document.version());
+        }
+    }
+
     /// Starts, retimes and cancels the CSS animations the style sheets and inline styles ask for.
     pub fn sync_css_animations(&mut self) {
+        self.prepare_styles();
         if self.css_synced == Some(self.document.version()) {
             return;
         }
         let PageState { document, timeline, host, css_nodes, .. } = self;
-        for (name, frames) in host.keyframes(document) {
-            timeline.register_css_keyframes(&name, frames);
-        }
+        timeline.set_css_keyframes(host.keyframes(document));
         let mut nodes: BTreeSet<NodeId> = host.css_animation_nodes(document).into_iter().collect();
         nodes.extend(css_nodes.iter().copied());
         css_nodes.clear();

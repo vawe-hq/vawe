@@ -17,12 +17,24 @@ pub fn collect_style_sources(doc: &Document, base_dir: &Path) -> StyleSources {
     collect_style_sources_in(doc, doc.root(), base_dir)
 }
 
+/// What `collect_style_sources` would read, without reading a file: a new value means the sheets changed.
+pub fn sheet_signature(doc: &Document) -> Vec<String> {
+    doc.descendants(doc.root())
+        .into_iter()
+        .filter_map(|n| match doc.tag(n) {
+            Some("style") => Some(doc.sheet_text(n)),
+            Some("link") if doc.get_attribute(n, "rel") == Some("stylesheet") => doc.get_attribute(n, "href").map(|h| format!("\0{h}")),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The sheets of the document whose document node is `document` (the main one or an iframe's).
 pub fn collect_style_sources_in(doc: &Document, document: NodeId, base_dir: &Path) -> StyleSources {
     let mut sheets = Vec::new();
     for n in doc.descendants(document) {
         match doc.tag(n) {
-            Some("style") => sheets.push(doc.text_content(n)),
+            Some("style") => sheets.push(doc.sheet_text(n)),
             Some("link") if doc.get_attribute(n, "rel") == Some("stylesheet") => {
                 let Some(href) = doc.get_attribute(n, "href") else { continue };
                 if href.contains("://") {

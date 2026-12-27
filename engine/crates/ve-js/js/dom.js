@@ -269,13 +269,34 @@
   const ruleOf = (raw, sheet, parent) => new (RULE_CLASS[raw.t] || CSSRule)(raw, sheet, parent);
   class CSSStyleSheet {
     constructor(raw) {
-      Object.assign(this, { type: 'text/css', disabled: false, ownerNode: wrap(raw.owner), parentStyleSheet: null, title: null, href: raw.href === null ? null : new URL(raw.href, location.href).href });
+      Object.assign(this, { type: 'text/css', ownerNode: wrap(raw.owner), parentStyleSheet: null, title: null, href: raw.href === null ? null : new URL(raw.href, location.href).href });
       this.cssRules = rulesOf(raw.rules, this, null);
       this.media = Object.assign([], { mediaText: '' });
     }
     get rules() { return this.cssRules; }
-    insertRule() { readOnly('insertRule')(); }
-    deleteRule() { readOnly('deleteRule')(); }
+    #rewrite(what, edit) {
+      if (this.href !== null) readOnly(what)();
+      const now = styleSheets().find((s) => s.ownerNode === this.ownerNode);
+      const texts = now.cssRules.map((r) => r.cssText);
+      edit(texts);
+      ops.op_ve_set_sheet(this.ownerNode._id, texts);
+      this.cssRules = styleSheets().find((s) => s.ownerNode === this.ownerNode).cssRules;
+    }
+    insertRule(rule, index = 0) {
+      this.#rewrite('insertRule', (texts) => {
+        if (index < 0 || index > texts.length) throw new DOMException('the index is past the end of the sheet', 'IndexSizeError');
+        texts.splice(index, 0, String(rule));
+      });
+      return index;
+    }
+    deleteRule(index) {
+      this.#rewrite('deleteRule', (texts) => {
+        if (!(index >= 0 && index < texts.length)) throw new DOMException('no rule at that index', 'IndexSizeError');
+        texts.splice(index, 1);
+      });
+    }
+    get disabled() { return false; }
+    set disabled(v) { if (v) readOnly('disabled')(); }
     replace() { return Promise.reject(new DOMException('replace is not supported by vawe-engine: its style sheets are read only', 'NotSupportedError')); }
     replaceSync() { readOnly('replaceSync')(); }
   }
@@ -632,6 +653,7 @@
     get scripts() { return HTMLCollection.from(queryAll(this._id, 'script')); }
     get styleSheets() { return styleSheets(); }
     get adoptedStyleSheets() { return []; }
+    set adoptedStyleSheets(v) { if (v.length) readOnly('adoptedStyleSheets')(); }
     get characterSet() { return 'UTF-8'; }
     get contentType() { return 'text/html'; }
     get compatMode() { return 'CSS1Compat'; }

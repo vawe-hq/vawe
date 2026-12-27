@@ -60,6 +60,8 @@ pub struct Node {
 pub struct Document {
     nodes: Vec<Node>,
     version: u64,
+    /// `<style>` elements rewritten through the CSSOM: the text they had then, and the sheet now.
+    sheet_rules: std::collections::BTreeMap<u32, (String, String)>,
     /// Natural size of replaced elements the renderer measured (a `<video>` stream), by node index.
     intrinsic: std::collections::BTreeMap<u32, (f32, f32)>,
     /// The document node of each `<iframe>` that has one, by iframe node index. Its nodes share this arena.
@@ -75,7 +77,7 @@ impl Default for Document {
 
 impl Document {
     pub fn empty() -> Self {
-        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![], pseudos: None }], version: 0, intrinsic: Default::default(), frames: Default::default(), generate_pseudos: false }
+        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![], pseudos: None }], version: 0, sheet_rules: Default::default(), intrinsic: Default::default(), frames: Default::default(), generate_pseudos: false }
     }
 
     pub fn parse(html: &str) -> Document {
@@ -94,6 +96,20 @@ impl Document {
 
     pub fn version(&self) -> u64 {
         self.version
+    }
+
+    /// The css of a `<style>` element: its text, or what `insertRule` and `deleteRule` made of it since the text last changed.
+    pub fn sheet_text(&self, id: NodeId) -> String {
+        let text = self.text_content(id);
+        match self.sheet_rules.get(&id.0) {
+            Some((of, rules)) if *of == text => rules.clone(),
+            _ => text,
+        }
+    }
+
+    pub fn set_sheet_text(&mut self, id: NodeId, css: String) {
+        self.sheet_rules.insert(id.0, (self.text_content(id), css));
+        self.changed(id);
     }
 
     pub fn intrinsic_size(&self, id: NodeId) -> Option<(f32, f32)> {
