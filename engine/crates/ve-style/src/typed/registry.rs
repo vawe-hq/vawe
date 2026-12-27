@@ -206,6 +206,7 @@ registry! {
     TextUnderlineOffset, "text-underline-offset", text_underline_offset, UnderlineOffset, UnderlineOffset::Auto, copy, true, Paint;
     TextDecorationSkipInk, "text-decoration-skip-ink", text_decoration_skip_ink, TextDecorationSkipInk, TextDecorationSkipInk::Auto, copy, true, Paint;
     Color, "color", color, Rgba, Rgba::BLACK, copy, true, Paint;
+    Quotes, "quotes", quotes, Quotes, Quotes::Auto, copy, true, Layout;
     TextOverflow, "text-overflow", text_overflow, TextOverflow, TextOverflow::Clip, copy, false, Layout;
     BackgroundClip, "background-clip", background_clip, Vec<BackgroundClip>, vec![BackgroundClip::BorderBox], ref, false, Paint;
     TextFillColor, "-webkit-text-fill-color", text_fill_color, ColorValue, ColorValue::Current, copy, true, Paint;

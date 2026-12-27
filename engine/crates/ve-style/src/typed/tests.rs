@@ -284,3 +284,10 @@ fn font_features_and_ligatures_inherit_and_the_font_shorthand_resets_them() {
     assert_eq!(["font-feature-settings", "font-variant-ligatures", "font-variant-numeric"].map(|p| text("c", p)), ["normal", "normal", "normal"]);
     assert_eq!(text("d", "font-variant-ligatures"), "no-common-ligatures contextual");
 }
+
+#[test]
+fn quotes_takes_auto_and_none() {
+    let (doc, map) = resolve("<style>#a{quotes:none}#c{quotes:\"<\" \">\"}</style><body><div id=a><q id=b></q></div><div id=c>");
+    assert_eq!(of(&doc, &map, "b").computed_text("quotes").unwrap(), "none");
+    assert!(!of(&doc, &map, "c").unsupported().is_empty());
+}

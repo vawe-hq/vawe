@@ -54,6 +54,7 @@ pub(crate) enum Decl {
     TextFillColor(CssColor),
     Ligatures(Ligatures),
     Features(Vec<FontFeature>),
+    Quotes(Quotes),
     Inert,
 }
 
@@ -531,6 +532,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             _ => CssLp::parse_string(&v).map(|lp| Decl::UnderlineOffset(Some(lp))).map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
         },
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
+        "quotes" => keyword(|t| Quotes::from_css(t).map(Decl::Quotes)),
         "font-variant-ligatures" => ligatures(&v).map(Decl::Ligatures),
         // Tags are case-sensitive, so this one reads the value as written.
         "font-feature-settings" => font_features(value.trim()).map(Decl::Features),
@@ -596,6 +598,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::Features(v) => {
             style.font_feature_settings = v.clone();
+            Ok(())
+        }
+        Decl::Quotes(v) => {
+            style.quotes = *v;
             Ok(())
         }
         Decl::Inert => Ok(()),

@@ -287,6 +287,7 @@ macro_rules! keywords {
 }
 
 keywords! {
+    Quotes { Auto = "auto", None = "none" }
     TextOverflow { Clip = "clip", Ellipsis = "ellipsis" }
     PaintOrder { Normal = "normal", Stroke = "stroke" }
     BackgroundClip { BorderBox = "border-box", PaddingBox = "padding-box", ContentBox = "content-box", Text = "text" }

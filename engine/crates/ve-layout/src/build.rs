@@ -509,6 +509,10 @@ impl<'a> Builder<'a> {
                 NodeKind::Element(e) => {
                     let Some(cs) = self.style_of(c) else { continue };
                     let Some((_, inline_level)) = display_of(cs) else { continue };
+                    if e.tag == "q" && cs.quotes() == css::Quotes::Auto {
+                        // Chrome puts quote marks around a `<q>`; there is no generated content here.
+                        ve_dom::diag::unsupported("quotes", "auto", "the quote marks of a <q> are not drawn: set `quotes: none` and write them in the text");
+                    }
                     if matches!(cs.position(), css::Position::Absolute | css::Position::Fixed) {
                         out.push(Flow::Oof(c));
                         continue;
