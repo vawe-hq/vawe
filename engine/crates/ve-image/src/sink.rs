@@ -3,7 +3,7 @@
 
 use usvg::Node;
 use vello_svg::kurbo::{Affine, Rect, Shape, Stroke};
-use vello_svg::peniko::{BlendMode, Brush, Fill, Mix};
+use vello_svg::peniko::{BlendMode, Brush, Fill, InterpolationAlphaSpace, Mix};
 use vello_svg::{RenderSink, util};
 
 const MAX_TILES: i64 = 4096;
@@ -26,11 +26,11 @@ impl<S: RenderSink> RenderSink for Based<'_, '_, S> {
     }
 
     fn fill(&mut self, fill: Fill, transform: Affine, brush: &Brush, brush_transform: Affine, shape: &impl Shape) {
-        self.sink.fill(fill, self.base * transform, brush, brush_transform, shape);
+        self.sink.fill(fill, self.base * transform, &as_chrome(brush), brush_transform, shape);
     }
 
     fn stroke(&mut self, stroke: &Stroke, transform: Affine, brush: &Brush, brush_transform: Affine, shape: &impl Shape) {
-        self.sink.stroke(stroke, self.base * transform, brush, brush_transform, shape);
+        self.sink.stroke(stroke, self.base * transform, &as_chrome(brush), brush_transform, shape);
     }
 
     fn draw_image(&mut self, image: &usvg::Image, transform: Affine) {
@@ -44,6 +44,15 @@ impl<S: RenderSink> RenderSink for Based<'_, '_, S> {
     fn end_group(&mut self) {
         self.sink.end_group();
     }
+}
+
+/// Chrome blends svg gradient stops before premultiplying, unlike css gradients and the peniko default.
+fn as_chrome(brush: &Brush) -> Brush {
+    let mut brush = brush.clone();
+    if let Brush::Gradient(g) = &mut brush {
+        g.interpolation_alpha_space = InterpolationAlphaSpace::Unpremultiplied;
+    }
+    brush
 }
 
 /// Draws `tree` at `base`. `on_image` draws a raster `<image>` at the given transform, in the image's own size.

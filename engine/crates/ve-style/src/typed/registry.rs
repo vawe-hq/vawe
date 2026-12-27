@@ -250,6 +250,12 @@ registry! {
     Fill, "fill", fill, Paint, Paint::Color(ColorValue::Rgba(Rgba::BLACK)), ref, true, Paint;
     Stroke, "stroke", stroke, Paint, Paint::None, ref, true, Paint;
     StrokeWidth, "stroke-width", stroke_width, f32, 1.0, copy, true, Paint;
+    FillOpacity, "fill-opacity", fill_opacity, f32, 1.0, copy, true, Paint;
+    FillRule, "fill-rule", fill_rule, FillRule, FillRule::Nonzero, copy, true, Paint;
+    StrokeOpacity, "stroke-opacity", stroke_opacity, f32, 1.0, copy, true, Paint;
+    StrokeMiterlimit, "stroke-miterlimit", stroke_miterlimit, f32, 4.0, copy, true, Paint;
+    StopColor, "stop-color", stop_color, ColorValue, ColorValue::Rgba(Rgba::BLACK), copy, false, Paint;
+    StopOpacity, "stop-opacity", stop_opacity, f32, 1.0, copy, false, Paint;
     StrokeLinecap, "stroke-linecap", stroke_linecap, StrokeLinecap, StrokeLinecap::Butt, copy, true, Paint;
     StrokeLinejoin, "stroke-linejoin", stroke_linejoin, StrokeLinejoin, StrokeLinejoin::Miter, copy, true, Paint;
     StrokeDasharray, "stroke-dasharray", stroke_dasharray, Vec<f32>, Vec::new(), ref, true, Paint;

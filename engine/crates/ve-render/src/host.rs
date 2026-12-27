@@ -27,14 +27,14 @@ pub struct Timings {
 fn paint_only(name: &str) -> bool {
     matches!(
         name,
-        "opacity" | "transform" | "translate" | "rotate" | "scale" | "transform-origin" | "filter" | "color" | "background-color" | "background" | "background-image" | "box-shadow" | "clip-path" | "mix-blend-mode" | "border-radius" | "visibility" | "fill" | "stroke" | "stroke-width" | "stroke-dasharray" | "stroke-dashoffset" | "isolation"
+        "opacity" | "transform" | "translate" | "rotate" | "scale" | "transform-origin" | "filter" | "color" | "background-color" | "background" | "background-image" | "box-shadow" | "clip-path" | "mix-blend-mode" | "border-radius" | "visibility" | "fill" | "stroke" | "stroke-width" | "stroke-dasharray" | "stroke-dashoffset" | "isolation" | "fill-opacity" | "fill-rule" | "stroke-opacity" | "stroke-miterlimit" | "stop-color" | "stop-opacity"
     )
 }
 
 /// The document layout that script rect reads ask for and the animated layout of the frame live side by side.
 const LAYOUT_SLOTS: usize = 2;
 
-const INHERITED: [Longhand; 7] = [Longhand::Visibility, Longhand::Color, Longhand::LetterSpacing, Longhand::LineHeight, Longhand::Fill, Longhand::Stroke, Longhand::StrokeWidth];
+const INHERITED: [Longhand; 11] = [Longhand::FillOpacity, Longhand::FillRule, Longhand::StrokeOpacity, Longhand::StrokeMiterlimit, Longhand::Visibility, Longhand::Color, Longhand::LetterSpacing, Longhand::LineHeight, Longhand::Fill, Longhand::Stroke, Longhand::StrokeWidth];
 
 /// The base styles with one frame's animated values laid over them. The next frame copies back only the nodes this one changed,
 /// so a frame costs the animated nodes, not the whole document.

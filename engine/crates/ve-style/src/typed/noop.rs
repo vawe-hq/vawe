@@ -7,7 +7,6 @@ use lightningcss::properties::list::ListStyleType;
 use lightningcss::properties::masking::MaskType;
 use lightningcss::properties::transform::TransformBox;
 use lightningcss::values::image::Image;
-use lightningcss::values::shape::FillRule;
 
 type Res<T> = Result<T, String>;
 
@@ -24,10 +23,6 @@ pub(crate) fn check(p: &P<'static>) -> Option<Res<()>> {
         P::ListStyleType(v) => only("list-style-type", matches!(v, ListStyleType::None), "with a marker (the engine draws none)"),
         P::ListStyleImage(v) => only("list-style-image", matches!(v, Image::None), "other than none"),
         P::ListStylePosition(_) => Ok(()),
-        P::FillRule(v) => only("fill-rule", *v == FillRule::Nonzero, "other than nonzero"),
-        P::FillOpacity(v) => only("fill-opacity", v.0 == 1.0, "other than 1"),
-        P::StrokeOpacity(v) => only("stroke-opacity", v.0 == 1.0, "other than 1"),
-        P::StrokeMiterlimit(v) => only("stroke-miterlimit", *v == 4.0, "other than 4"),
         _ => return None,
     })
 }
@@ -35,8 +30,7 @@ pub(crate) fn check(p: &P<'static>) -> Option<Res<()>> {
 /// Every property name `check` or `extra` accepts at its initial value: `inherit`, `initial` and `unset` of these change nothing.
 pub(crate) const NAMES: &[&str] = &[
     "mask-type",
-    "transform-box", "list-style-type", "list-style-image", "list-style-position", "fill-rule", "fill-opacity", "stroke-opacity",
-    "stroke-miterlimit", "font-optical-sizing", "text-underline-position",
+    "transform-box", "list-style-type", "list-style-image", "list-style-position", "font-optical-sizing", "text-underline-position",
 ];
 
 /// `font-optical-sizing` and `text-underline-position`: lightningcss has no type for them. Only `auto` passes.

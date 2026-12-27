@@ -187,7 +187,7 @@ fn border_style_alone_is_medium_wide() {
 #[test]
 fn initial_values_of_undrawn_properties_are_not_refused() {
     let css = "mask-image:none;mask:none;-webkit-mask-image:none;mask-size:auto;mask-repeat:repeat;mask-position:0% 0%;mask-composite:add;mask-type:luminance;transform-box:view-box;\
-               list-style:none;fill-rule:nonzero;fill-opacity:1;stroke-opacity:1;stroke-miterlimit:4;font-optical-sizing:auto;font-feature-settings:normal;\
+               list-style:none;font-optical-sizing:auto;font-feature-settings:normal;\
                text-decoration:none;font-stretch:100%;word-spacing:normal;vertical-align:baseline;stroke-dasharray:none;stroke-dashoffset:0";
     let (doc, map) = resolve(&format!("<style>#a{{{css}}}#b{{mask-image:initial;font-feature-settings:unset;mask-size:inherit}}</style><body><div id=a></div><div id=b>"));
     for id in ["a", "b"] {
@@ -197,7 +197,7 @@ fn initial_values_of_undrawn_properties_are_not_refused() {
 
 #[test]
 fn other_values_of_undrawn_properties_are_refused() {
-    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:disc", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none", "fill-opacity:.5"] {
+    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:disc", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none"] {
         let (doc, map) = resolve(&format!("<style>#a{{{decl}}}</style><body><div id=a>"));
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }
@@ -335,4 +335,20 @@ fn an_undrawn_pseudo_element_is_refused_where_it_would_paint() {
     assert!(!refused("::-webkit-scrollbar{display:none}"));
     assert!(!refused("input::placeholder{color:red}"));
     assert!(!refused("span::first-letter{color:red}"));
+}
+
+#[test]
+fn svg_paint_properties_cascade_from_attribute_class_and_style() {
+    let (doc, map) = resolve(r#"<style>.c{fill-opacity:50%;stroke-miterlimit:8}#s{stop-color:currentColor;color:#ff0000}</style><body>
+        <svg><g fill-rule="evenodd" stroke-opacity="0.25" style="stop-opacity:0.5"><path id=p class=c fill-opacity="0.9"/>
+        <linearGradient><stop id=s stop-opacity="40%"/></linearGradient></g></svg>"#);
+    let text = |id: &str, name: &str| of(&doc, &map, id).computed_text(name).unwrap();
+    assert_eq!(text("p", "fill-opacity"), "0.5", "a class beats the attribute");
+    assert_eq!(text("p", "fill-rule"), "evenodd");
+    assert_eq!(text("p", "stroke-opacity"), "0.25");
+    assert_eq!(text("p", "stroke-miterlimit"), "8");
+    assert_eq!(text("p", "stop-opacity"), "1", "stop properties do not inherit");
+    assert_eq!(text("s", "stop-color"), "rgb(255, 0, 0)");
+    assert_eq!(text("s", "stop-opacity"), "0.4");
+    assert!(map.unsupported().is_empty(), "{:?}", map.unsupported());
 }

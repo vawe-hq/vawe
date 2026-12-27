@@ -50,6 +50,8 @@ pub(crate) enum Decl {
     UnderlineOffset(Option<CssLp>),
     StrokeWidth(lightningcss::values::length::Length),
     StrokeColor(CssColor),
+    StopColor(CssColor),
+    StopOpacity(f32),
     PaintOrder(PaintOrder),
     TextFillColor(CssColor),
     Ligatures(Ligatures),
@@ -523,6 +525,11 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "-webkit-text-stroke-width" => stroke_width(&v).map(Decl::StrokeWidth),
         "-webkit-text-stroke-color" => CssColor::parse_string(&v).map(Decl::StrokeColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
         "-webkit-text-fill-color" => CssColor::parse_string(&v).map(Decl::TextFillColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
+        "stop-color" => CssColor::parse_string(&v).map(Decl::StopColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
+        "stop-opacity" => {
+            let number = v.strip_suffix('%').map_or_else(|| v.parse::<f32>().ok(), |p| p.parse::<f32>().ok().map(|n| n / 100.0));
+            number.map(|n| Decl::StopOpacity(n.clamp(0.0, 1.0))).ok_or_else(|| format!("{name} `{v}` is not supported"))
+        }
         "paint-order" => paint_order(&v).map(Decl::PaintOrder),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
@@ -615,6 +622,14 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::StrokeColor(v) => {
             style.text_stroke_color = color(v)?;
+            Ok(())
+        }
+        Decl::StopColor(v) => {
+            style.stop_color = color(v)?;
+            Ok(())
+        }
+        Decl::StopOpacity(v) => {
+            style.stop_opacity = *v;
             Ok(())
         }
         Decl::PaintOrder(v) => {
@@ -922,6 +937,11 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
             }
             s.stroke_width = lp.px;
         }
+        P::FillOpacity(v) => s.fill_opacity = v.0.clamp(0.0, 1.0),
+        P::StrokeOpacity(v) => s.stroke_opacity = v.0.clamp(0.0, 1.0),
+        P::FillRule(v) => s.fill_rule = key(v, FillRule::from_css, "fill-rule")?,
+        P::StrokeMiterlimit(v) if *v >= 1.0 => s.stroke_miterlimit = *v,
+        P::StrokeMiterlimit(v) => return Err(format!("stroke-miterlimit {v} is below 1")),
         P::StrokeLinecap(v) => s.stroke_linecap = key(v, StrokeLinecap::from_css, "stroke-linecap")?,
         P::StrokeLinejoin(v) => s.stroke_linejoin = key(v, StrokeLinejoin::from_css, "stroke-linejoin")?,
         P::AnimationName(v, _) => {
@@ -963,6 +983,15 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::AnimationComposition(v) => require_initial("animation-composition", v, "replace")?,
         P::AnimationTimeline(v) => require_initial("animation-timeline", v, "auto")?,
         P::Custom(v) if v.name.as_ref() == "font-variation-settings" => s.font_variation_settings = font_variations(&p.value_to_css_string(PrinterOptions::default()).map_err(|e| e.to_string())?)?,
+        P::Custom(v) if matches!(v.name.as_ref(), "stop-color" | "stop-opacity") => {
+            let text = p.value_to_css_string(PrinterOptions::default()).map_err(|e| e.to_string())?;
+            match extra(v.name.as_ref(), &text) {
+                Some(Ok(Decl::StopColor(c))) => s.stop_color = color(&c)?,
+                Some(Ok(Decl::StopOpacity(n))) => s.stop_opacity = n,
+                Some(Err(why)) => return Err(why),
+                _ => return Err(format!("{} `{text}` is not supported", v.name.as_ref())),
+            }
+        }
         other => match super::noop::check(other) {
             Some(r) => r?,
             None => return Err(format!("{} is not supported", other.property_id().name())),

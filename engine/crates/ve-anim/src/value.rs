@@ -198,7 +198,8 @@ macro_rules! prefixed {
 }
 
 fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<'static>> {
-    same!(a, b; Opacity => |x, y| AlphaValue(lerp(x.0, y.0, t)));
+    same!(a, b; Opacity | FillOpacity | StrokeOpacity => |x, y| AlphaValue(lerp(x.0, y.0, t)));
+    same!(a, b; StrokeMiterlimit => |x, y| lerp(*x, *y, t));
     prefixed!(a, b; FlexGrow | FlexShrink => |x, y| lerp(*x, *y, t));
     prefixed!(a, b; Order => |x, y| lerp(*x as f32, *y as f32, t).round() as i32);
     same!(a, b; Top | Right | Bottom | Left | MarginTop | MarginRight | MarginBottom | MarginLeft | PaddingTop | PaddingRight | PaddingBottom | PaddingLeft => |x, y| lpa(x, y, t)?);
@@ -239,8 +240,22 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
         (P::FontStretch(x), P::FontStretch(y)) => Some(P::FontStretch(FontStretch::Percentage(Percentage(lerp(font_stretch_percent(x) / 100.0, font_stretch_percent(y) / 100.0, t))))),
         (P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(x)), P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(y))) => Some(P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(lerp_lp(x, y, t)?))),
         (P::Custom(x), P::Custom(y)) if x.name.as_ref() == "font-variation-settings" && y.name.as_ref() == "font-variation-settings" => variations(a, b, t),
+        (P::Custom(x), P::Custom(y)) if x.name == y.name && x.name.as_ref().starts_with("stop-") => stop(x.name.as_ref(), a, b, t, cur),
         _ => None,
     }
+}
+
+fn stop(name: &str, a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<'static>> {
+    let text = |p: &P<'static>| p.value_to_css_string(PrinterOptions::default()).ok();
+    let (x, y) = (text(a)?, text(b)?);
+    let mixed = if name == "stop-color" {
+        let colour = |v: &str| <lightningcss::values::color::CssColor as lightningcss::traits::Parse>::parse_string(v).ok();
+        lightningcss::traits::ToCss::to_css_string(&lerp_color(&colour(&x)?, &colour(&y)?, t, cur)?, PrinterOptions::default()).ok()?
+    } else {
+        let number = |v: &str| v.strip_suffix('%').map_or_else(|| v.parse::<f32>().ok(), |p| p.parse::<f32>().ok().map(|n| n / 100.0));
+        lerp(number(&x)?, number(&y)?, t).to_string()
+    };
+    ve_style::typed::parse_declaration(name, &mixed).ok()?.pop()
 }
 
 /// Blink blends `font-variation-settings` axis by axis when both lists name the same axes in the same order.
@@ -342,6 +357,9 @@ mod tests {
 
     #[test]
     fn numbers_integers_and_weights() {
+        assert_eq!(at("stop-color", "#000000", "#ffffff", 0.5), "gray");
+        assert_eq!(at("stop-opacity", "0", "100%", 0.25), "0.25");
+        assert_eq!(at("fill-opacity", "0", "1", 0.25), "0.25");
         assert_eq!(at("opacity", "0", "1", 0.25), "0.25");
         assert_eq!(at("opacity", "0", "100%", 0.5), "0.5");
         assert_eq!(at("flex-grow", "1", "3", 0.5), "2");

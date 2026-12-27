@@ -1162,12 +1162,20 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
             ("fill", Some(paint_attr(s, s.fill()))),
             ("stroke", Some(paint_attr(s, s.stroke()))),
             ("stroke-width", Some(s.stroke_width().to_string())),
+            ("fill-opacity", Some(s.fill_opacity().to_string())),
+            ("fill-rule", Some(s.fill_rule().as_css().to_string())),
+            ("stroke-opacity", Some(s.stroke_opacity().to_string())),
+            ("stroke-miterlimit", Some(s.stroke_miterlimit().to_string())),
             ("paint-order", (s.paint_order() == PaintOrder::Stroke).then(|| "stroke".to_string())),
             ("stroke-linecap", Some(s.stroke_linecap().as_css().to_string())),
             ("stroke-linejoin", Some(s.stroke_linejoin().as_css().to_string())),
             (dasharray.0, Some(dasharray.1)),
             (dashoffset.0, Some(dashoffset.1)),
         ];
+        if el.tag == "stop" {
+            list.push(("stop-color", Some(paint_attr(s, &Paint::Color(s.stop_color())))));
+            list.push(("stop-opacity", Some(s.stop_opacity().to_string())));
+        }
         if !root && s.visibility() != Visibility::Visible {
             list.push(("visibility", Some("hidden".into())));
         }
@@ -1637,7 +1645,7 @@ mod tests {
             assert!(kept.contains(attr), "{attr} in {kept}");
         }
         let off = svg_markup(&format!("<html><head><style>#r{{opacity:1;transform:none;clip-path:none}}</style></head><body>{body}</body></html>"));
-        for attr in ["opacity=", "transform=", "clip-path="] {
+        for attr in [" opacity=", "transform=", "clip-path="] {
             assert!(!off.contains(attr), "{attr} in {off}");
         }
         let replaced = svg_markup(&format!("<html><head><style>#r{{opacity:.25;transform:translate(3px,4px)}}</style></head><body>{body}</body></html>"));
