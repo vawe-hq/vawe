@@ -185,7 +185,7 @@ registry! {
     GridRowEnd, "grid-row-end", grid_row_end, String, String::new(), ref, false, Layout;
     GridColumnStart, "grid-column-start", grid_column_start, String, String::new(), ref, false, Layout;
     GridColumnEnd, "grid-column-end", grid_column_end, String, String::new(), ref, false, Layout;
-    FontFamily, "font-family", font_family, Vec<String>, vec!["sans-serif".to_string()], ref, true, Text;
+    FontFamily, "font-family", font_family, Vec<String>, vec!["serif".to_string()], ref, true, Text;
     FontSize, "font-size", font_size, f32, 16.0, copy, true, Text;
     FontWeight, "font-weight", font_weight, f32, 400.0, copy, true, Text;
     FontStyle, "font-style", font_style, FontStyle, FontStyle::Normal, copy, true, Text;

@@ -41,7 +41,7 @@ fn get_computed_style_answers_in_the_values_chrome_gives() {
     let got = r
         .eval_json("(() => { const s = getComputedStyle(document.querySelector('.row')); return [s.columnGap, s.fontSize, s.color, s.letterSpacing, s.getPropertyValue('font-weight'), s.font, getComputedStyle(document.documentElement).getPropertyValue('--beat-1')]; })()")
         .unwrap();
-    assert_eq!(got, r#"["10px","20px","rgb(12, 26, 20)","-2px","700","700 20px sans-serif","1.5s"]"#);
+    assert_eq!(got, r#"["10px","20px","rgb(12, 26, 20)","-2px","700","700 20px serif","1.5s"]"#);
 }
 
 #[test]
