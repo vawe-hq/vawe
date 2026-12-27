@@ -1,0 +1,28 @@
+vawe-engine
+Copyright 2026 Vandit Singh
+
+Licensed under the Apache License, Version 2.0. The full text is in LICENSE.
+
+===============================================================================
+Third-party notices
+
+Each item below stays under its own license.
+
+In this repository:
+
+- parley_engine and fontique (vendor/), with changes named in Cargo.toml. Apache-2.0 OR MIT.
+  License texts: vendor/parley_engine and vendor/fontique.
+- Liberation fonts (crates/ve-layout/fonts). License text: LICENSE-Liberation.txt there.
+- DejaVu fonts (crates/ve-layout/fonts). License text: LICENSE-DejaVu.txt there.
+- three.js (examples/three-webgpu/vendor). MIT. License text: three.LICENSE there.
+
+In the compiled binary:
+
+- V8 and the Rust crates in Cargo.lock. The npm package lists each crate, its version, its
+  license and its source in THIRD-PARTY.md.
+- The crates under MPL-2.0 are unmodified. Their source is at the crates.io link beside each one.
+
+In the macOS arm64 npm package:
+
+- ANGLE (libEGL.dylib, libGLESv2.dylib), built from the revision in the REVISION file with
+  scripts/build-angle.sh. Its license is in LICENSE-ANGLE.

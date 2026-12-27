@@ -13,6 +13,7 @@ use lightningcss::properties::position::ZIndex;
 use lightningcss::properties::size::{MaxSize, Size as CssSize};
 use lightningcss::properties::svg::{SVGPaint, StrokeDasharray};
 use lightningcss::properties::text::TextDecorationLine as CssDecorationLine;
+use lightningcss::values::length::Length;
 use lightningcss::values::length::LengthPercentage as CssLp;
 use lightningcss::properties::transform::{Rotate, Scale, Transform, Translate};
 use lightningcss::values::angle::Angle;
@@ -50,6 +51,13 @@ pub(crate) enum Decl {
     Numeric(NumericFeatures),
     Variations(Vec<FontVariation>),
     UnderlineOffset(Option<CssLp>),
+    StrokeWidth(lightningcss::values::length::Length),
+    StrokeColor(CssColor),
+    PaintOrder(PaintOrder),
+    TextFillColor(CssColor),
+    Ligatures(Ligatures),
+    Features(Vec<FontFeature>),
+    Quotes(Quotes),
     Inert,
 }
 
@@ -397,6 +405,96 @@ fn numeric_features(t: &str) -> Res<NumericFeatures> {
 }
 
 /// The words of a value split on spaces outside parentheses.
+fn ligatures(v: &str) -> Res<Ligatures> {
+    let refused = || format!("font-variant-ligatures `{v}` is not supported");
+    let mut l = Ligatures::default();
+    match v {
+        "normal" => return Ok(l),
+        "none" => return Ok(Ligatures { common: Some(false), discretionary: Some(false), historical: Some(false), contextual: Some(false) }),
+        _ => {}
+    }
+    for w in v.split_ascii_whitespace() {
+        let (kind, on) = match w {
+            "common-ligatures" => (&mut l.common, true),
+            "no-common-ligatures" => (&mut l.common, false),
+            "discretionary-ligatures" => (&mut l.discretionary, true),
+            "no-discretionary-ligatures" => (&mut l.discretionary, false),
+            "historical-ligatures" => (&mut l.historical, true),
+            "no-historical-ligatures" => (&mut l.historical, false),
+            "contextual" => (&mut l.contextual, true),
+            "no-contextual" => (&mut l.contextual, false),
+            _ => return Err(refused()),
+        };
+        if kind.replace(on).is_some() {
+            return Err(refused());
+        }
+    }
+    if l == Ligatures::default() { Err(refused()) } else { Ok(l) }
+}
+
+fn font_features(v: &str) -> Res<Vec<FontFeature>> {
+    if v.eq_ignore_ascii_case("normal") {
+        return Ok(Vec::new());
+    }
+    let refused = || format!("font-feature-settings `{v}` is not supported");
+    v.split(',')
+        .map(|entry| {
+            let entry = entry.trim();
+            let quote = entry.chars().next().filter(|c| matches!(c, '"' | '\'')).ok_or_else(refused)?;
+            let (tag, rest) = entry[1..].split_once(quote).ok_or_else(refused)?;
+            let tag: [u8; 4] = tag.as_bytes().try_into().map_err(|_| refused())?;
+            if !tag.iter().all(|b| b.is_ascii_alphanumeric()) {
+                return Err(refused());
+            }
+            let value = match rest.trim().to_ascii_lowercase().as_str() {
+                "" | "on" => 1,
+                "off" => 0,
+                n => n.parse().map_err(|_| refused())?,
+            };
+            Ok(FontFeature { tag, value })
+        })
+        .collect()
+}
+
+/// Blink reads the keywords as 1, 3 and 5 forty-eighths of an em, not as pixels.
+fn stroke_width(v: &str) -> Res<Length> {
+    let v = match v {
+        "thin" => "0.020833333em",
+        "medium" => "0.0625em",
+        "thick" => "0.104166667em",
+        other => other,
+    };
+    Length::parse_string(v).map_err(|e| format!("-webkit-text-stroke-width `{v}` is not supported ({})", e.kind))
+}
+
+/// Text only asks whether the stroke is painted under the fill; markers do not exist there.
+fn paint_order(v: &str) -> Res<PaintOrder> {
+    let words: Vec<&str> = v.split_ascii_whitespace().collect();
+    if words == ["normal"] {
+        return Ok(PaintOrder::Normal);
+    }
+    let known = !words.is_empty() && words.iter().enumerate().all(|(i, w)| ["fill", "stroke", "markers"].contains(w) && !words[..i].contains(w));
+    if !known {
+        return Err(format!("paint-order `{v}` is not supported"));
+    }
+    let stroke_first = words.iter().find(|w| **w != "markers") == Some(&"stroke");
+    Ok(if stroke_first { PaintOrder::Stroke } else { PaintOrder::Normal })
+}
+
+/// `-webkit-text-stroke` as its width and colour longhands, a missing one at its initial value.
+pub(crate) fn text_stroke(value: &str) -> Res<[(&'static str, String); 2]> {
+    let lower = value.trim().to_ascii_lowercase();
+    let words = top_level_words(&lower);
+    let is_width = |w: &&str| stroke_width(w).is_ok();
+    let widths: Vec<&str> = words.iter().copied().filter(is_width).collect();
+    let colors: Vec<&str> = words.iter().copied().filter(|w| !is_width(w)).collect();
+    if words.is_empty() || widths.len() > 1 || colors.len() > 1 {
+        return Err(format!("-webkit-text-stroke `{lower}` is not supported"));
+    }
+    let pick = |v: &[&str], initial: &str| v.first().map_or(initial, |w| w).to_string();
+    Ok([("-webkit-text-stroke-width", pick(&widths, "0px")), ("-webkit-text-stroke-color", pick(&colors, "currentcolor"))])
+}
+
 fn top_level_words(v: &str) -> Vec<&str> {
     let (mut out, mut depth, mut start) = (Vec::new(), 0i32, None);
     for (i, ch) in v.char_indices() {
@@ -444,6 +542,10 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             origin_with_z(&parts)
         }
         "image-rendering" => keyword(|t| ImageRendering::from_css(t).map(Decl::ImageRendering)),
+        "-webkit-text-stroke-width" => stroke_width(&v).map(Decl::StrokeWidth),
+        "-webkit-text-stroke-color" => CssColor::parse_string(&v).map(Decl::StrokeColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
+        "-webkit-text-fill-color" => CssColor::parse_string(&v).map(Decl::TextFillColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
+        "paint-order" => paint_order(&v).map(Decl::PaintOrder),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
@@ -453,7 +555,11 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             _ => CssLp::parse_string(&v).map(|lp| Decl::UnderlineOffset(Some(lp))).map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
         },
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
-        "font-optical-sizing" | "font-feature-settings" | "text-underline-position" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
+        "quotes" => keyword(|t| Quotes::from_css(t).map(Decl::Quotes)),
+        "font-variant-ligatures" => ligatures(&v).map(Decl::Ligatures),
+        // Tags are case-sensitive, so this one reads the value as written.
+        "font-feature-settings" => font_features(value.trim()).map(Decl::Features),
+        "font-optical-sizing" | "text-underline-position" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
         _ => return None,
     })
 }
@@ -495,6 +601,34 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::UnderlineOffset(v) => {
             s_offset(style, v, cx)?;
+            Ok(())
+        }
+        Decl::StrokeWidth(v) => {
+            style.text_stroke_width = resolve_length(v, cx.len)?.max(0.0);
+            Ok(())
+        }
+        Decl::StrokeColor(v) => {
+            style.text_stroke_color = color(v)?;
+            Ok(())
+        }
+        Decl::PaintOrder(v) => {
+            style.paint_order = *v;
+            Ok(())
+        }
+        Decl::TextFillColor(v) => {
+            style.text_fill_color = color(v)?;
+            Ok(())
+        }
+        Decl::Ligatures(v) => {
+            style.font_variant_ligatures = *v;
+            Ok(())
+        }
+        Decl::Features(v) => {
+            style.font_feature_settings = v.clone();
+            Ok(())
+        }
+        Decl::Quotes(v) => {
+            style.quotes = *v;
             Ok(())
         }
         Decl::Inert => Ok(()),
@@ -738,6 +872,16 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
             }
             s.box_shadow = out;
         }
+        P::TextShadow(v) => {
+            let mut out = Vec::new();
+            for t in v {
+                if resolve_length(&t.spread, c)? != 0.0 {
+                    return Err("text-shadow takes no spread".into());
+                }
+                out.push(Shadow { dx: resolve_length(&t.x_offset, c)?, dy: resolve_length(&t.y_offset, c)?, blur: resolve_length(&t.blur, c)?, spread: 0.0, color: color(&t.color)?, inset: false });
+            }
+            s.text_shadow = out;
+        }
         P::ClipPath(v, _) => {
             s.clip_path = match v {
                 CssClipPath::None => None,
@@ -805,7 +949,8 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::BackgroundSize(v) => s.background_size = v.iter().map(|b| background_size(b, c)).collect::<Res<_>>()?,
         P::BackgroundRepeat(v) => s.background_repeat = v.iter().map(background_repeat).collect::<Res<_>>()?,
         P::BackgroundAttachment(v) => require_initial("background-attachment", v, "scroll")?,
-        P::BackgroundClip(v, _) => require_initial("background-clip", v, "border-box")?,
+        P::TextOverflow(v, _) => s.text_overflow = key(v, TextOverflow::from_css, "text-overflow")?,
+        P::BackgroundClip(v, _) => s.background_clip = v.iter().map(|b| key(b, BackgroundClip::from_css, "background-clip")).collect::<Res<_>>()?,
         P::BackgroundOrigin(v) => require_initial("background-origin", v, "padding-box")?,
         P::FontVariantCaps(v) => require_initial("font-variant-caps", std::slice::from_ref(v), "normal")?,
         P::AnimationComposition(v) => require_initial("animation-composition", v, "replace")?,

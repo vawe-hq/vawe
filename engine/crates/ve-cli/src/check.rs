@@ -38,7 +38,7 @@ fn static_imports(source: &str) -> Vec<String> {
     re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../") || (spec.starts_with('/') && !spec.starts_with("//"))) && !spec.contains("://")).collect()
 }
 
-fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
+fn read_module_tree(root: &Path, page_dir: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
     let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     // Vendored libraries are not the page's own code: three's WebGPU build also names the WebGL context.
     if seen.contains(&key) || key.components().any(|c| c.as_os_str() == "vendor") {
@@ -53,8 +53,8 @@ fn read_module_tree(root: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>
         }
     };
     for spec in static_imports(&text) {
-        match ve_js::module_path(root, path, &spec) {
-            Ok(next) => read_module_tree(root, &next, seen, out, problems),
+        match ve_js::module_path(root, page_dir, path, &spec) {
+            Ok(next) => read_module_tree(root, page_dir, &next, seen, out, problems),
             Err(e) => push_unique(problems, format!("cannot read module {spec}: {e}")),
         }
     }
@@ -69,6 +69,7 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
     let page_file = page.base_dir.join("page.html");
     let page_file = if page.path.as_os_str().is_empty() { page_file } else { page.path.clone() };
     let page_file = page_file.canonicalize().or_else(|_| std::path::absolute(&page_file)).unwrap_or(page_file);
+    let page_dir = page_file.parent().unwrap_or(Path::new("/")).to_path_buf();
     let (mut out, mut problems, mut seen) = (Vec::new(), Vec::new(), Vec::new());
     for n in doc.descendants(doc.root()) {
         if doc.tag(n) != Some("script") {
@@ -82,13 +83,13 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
         match doc.get_attribute(n, "src") {
             Some(src) if !src.contains("://") && module => {
                 let relative = if src.starts_with('/') || src.starts_with("./") || src.starts_with("../") { src.to_string() } else { format!("./{src}") };
-                match ve_js::module_path(&root, &page_file, &relative) {
-                    Ok(path) => read_module_tree(&root, &path, &mut seen, &mut out, &mut problems),
+                match ve_js::module_path(&root, &page_dir, &page_file, &relative) {
+                    Ok(path) => read_module_tree(&root, &page_dir, &path, &mut seen, &mut out, &mut problems),
                     Err(e) => push_unique(&mut problems, format!("cannot read module {src}: {e}")),
                 }
             }
             Some(src) if !src.contains("://") => {
-                match ve_dom::contain::resolve_contained(&root, &page.base_dir, src) {
+                match ve_dom::contain::resolve_page_file(&root, &page.base_dir, src) {
                     Ok(path) => match std::fs::read_to_string(&path) {
                         Ok(text) => out.push(text),
                         Err(_) => push_unique(&mut problems, format!("cannot read script {src}")),
@@ -101,8 +102,8 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
                 let text = doc.text_content(n);
                 if module {
                     for spec in static_imports(&text) {
-                        match ve_js::module_path(&root, &page_file, &spec) {
-                            Ok(path) => read_module_tree(&root, &path, &mut seen, &mut out, &mut problems),
+                        match ve_js::module_path(&root, &page_dir, &page_file, &spec) {
+                            Ok(path) => read_module_tree(&root, &page_dir, &path, &mut seen, &mut out, &mut problems),
                             Err(e) => push_unique(&mut problems, format!("cannot read module {spec}: {e}")),
                         }
                     }

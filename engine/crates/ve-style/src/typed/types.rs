@@ -200,6 +200,22 @@ pub struct NumericFeatures {
     pub slashed_zero: bool,
 }
 
+/// `font-variant-ligatures`: each kind on or off, or `None` when the font's default decides.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ligatures {
+    pub common: Option<bool>,
+    pub discretionary: Option<bool>,
+    pub historical: Option<bool>,
+    pub contextual: Option<bool>,
+}
+
+/// One `font-feature-settings` entry: an OpenType tag and its value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FontFeature {
+    pub tag: [u8; 4],
+    pub value: u32,
+}
+
 /// `text-decoration-line`: which lines are drawn (`blink`, `spelling-error` and `grammar-error` are Unsupported).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextDecorationLine {
@@ -273,6 +289,10 @@ macro_rules! keywords {
 }
 
 keywords! {
+    Quotes { Auto = "auto", None = "none" }
+    TextOverflow { Clip = "clip", Ellipsis = "ellipsis" }
+    PaintOrder { Normal = "normal", Stroke = "stroke" }
+    BackgroundClip { BorderBox = "border-box", PaddingBox = "padding-box", ContentBox = "content-box", Text = "text" }
     Display { Inline = "inline", None = "none", Contents = "contents", Block = "block", Flex = "flex", Grid = "grid", InlineBlock = "inline-block", InlineFlex = "inline-flex", InlineGrid = "inline-grid", ListItem = "list-item", FlowRoot = "flow-root", Table = "table", InlineTable = "inline-table", TableRow = "table-row", TableCell = "table-cell" }
     Position { Static = "static", Relative = "relative", Absolute = "absolute", Fixed = "fixed", Sticky = "sticky" }
     BoxSizing { ContentBox = "content-box", BorderBox = "border-box" }

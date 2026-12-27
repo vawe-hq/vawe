@@ -57,6 +57,26 @@ fn script_src_and_module_import_cannot_leave_the_folder() {
 }
 
 #[test]
+fn a_page_outside_the_root_loads_core_by_relative_path_as_one_module() {
+    let html = r#"<body><script type="module">
+        import { count } from '../../core/counter.js';
+        import { own } from './kit/own.js';
+        import { count as again } from '/core/counter.js';
+        window.seen = [count(), again(), own];
+    </script></body>"#;
+    let (top, page) = site("overlay", html, &[]);
+    let dir = page.parent().unwrap();
+    std::fs::create_dir_all(dir.join("kit")).unwrap();
+    std::fs::write(dir.join("kit/own.js"), "import { count } from '../../../core/counter.js'; export const own = count();").unwrap();
+    let root = top.join("package");
+    std::fs::create_dir_all(root.join("core")).unwrap();
+    std::fs::write(root.join("core/counter.js"), "let n = 0; export const count = () => ++n;").unwrap();
+    let mut p = JsPage::open(&page, PageOptions { root_dir: Some(root), ..Default::default() }).unwrap();
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(p.eval_json("window.seen").unwrap(), "[2,3,1]");
+}
+
+#[test]
 fn linked_stylesheet_outside_the_folder_is_not_read() {
     let html = r#"<head><link rel="stylesheet" href="../secret.txt"></head><body><div id="a"></div></body>"#;
     let (_t, page) = site("css", html, &[]);

@@ -3,12 +3,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use parley::PositionedLayoutItem;
+use parley::{PositionedLayoutItem, VerticalAlign};
 use taffy::TaffyTree;
 use ve_dom::{Document, NodeId};
 use ve_style::typed::StyleMap;
 
-use crate::build::{Built, Builder, Ctx, Env, Item, ensure_layout};
+use crate::build::{Built, Builder, Ctx, Env, Ifc, Item, TextStyle, ensure_layout};
 use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextFragment, TextLayout, Viewport};
 
 /// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
@@ -154,6 +154,8 @@ struct Walk<'w, 'a> {
 struct IfcOut {
     text: HashMap<usize, TextLayout>,
     atomics: HashMap<usize, (f32, f32)>,
+    /// The U+2026 of every cut line.
+    ellipsis: Option<TextLayout>,
 }
 
 fn union(a: Rect, b: Rect) -> Rect {
@@ -240,6 +242,12 @@ impl Walk<'_, '_> {
                 }
             }
         }
+        if let Some(tl) = out.ellipsis
+            && let Some(Ctx::Ifc(ifc)) = self.b.taffy.get_node_context(t)
+        {
+            let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO);
+            self.tree.push(LayoutBox { node: ifc.owner, kind: BoxKind::Text, rect, parent, children: vec![], text: Some(tl), border: Edges::default(), padding: Edges::default() });
+        }
         for (owners, rect) in contributions {
             for o in owners {
                 if let Some(&id) = owner_boxes.get(&o) {
@@ -260,55 +268,108 @@ impl Walk<'_, '_> {
         let layout = ifc.layout.as_mut()?;
         layout.set_alignment(align, parley::AlignmentOptions::default());
         layout.break_all_lines(Some(width));
-        let mut out = IfcOut { text: HashMap::new(), atomics: HashMap::new() };
+        let mut out = IfcOut { text: HashMap::new(), atomics: HashMap::new(), ellipsis: None };
+        let mut ellipsis = ifc.ellipsis.then(|| ellipsis_layout(env, ifc.owner, ifc.block.clone()));
+        let dots = ellipsis.as_mut().and_then(|e| e.layout.as_mut());
         for line in layout.lines() {
+            let m = line.metrics();
+            let overflows = dots.is_some() && m.advance - m.hanging_advance > width + 0.01;
+            let limit = overflows.then(|| width - dots.as_ref().map_or(0.0, |d| d.full_width()));
+            let mut end = m.offset;
             for item in line.items() {
                 match item {
                     PositionedLayoutItem::GlyphRun(gr) => {
-                        let idx = gr.style().brush as usize;
-                        let run = gr.run();
-                        let font = run.font();
-                        let blob_id = font.data.id();
-                        env.font_bytes.entry(blob_id).or_insert_with(|| Arc::new(font.data.as_ref().to_vec()));
-                        let glyphs: Vec<PositionedGlyph> = gr.positioned_glyphs().map(|g| PositionedGlyph { id: g.id, x: snap(origin.0 + g.x, scale * 4.0), y: snap(origin.1 + g.y, scale) }).collect();
-                        let mut r = GlyphRun::new(FontRef { blob_id, index: font.index }, run.font_size(), glyphs);
-                        r.normalized_coords = run.normalized_coords().iter().map(|c| c.to_bits()).collect();
-                        let synth = run.synthesis();
-                        (r.skew, r.embolden) = crate::outline::synthesis(synth.skew(), synth.embolden(), run.font_size());
-                        let tl = out.text.entry(idx).or_default();
-                        tl.runs.push(r);
-                        let (fm, sm) = (run.font_metrics(), gr.span_metrics());
-                        let piece = TextFragment {
-                            x: origin.0 + gr.offset(),
-                            w: gr.advance(),
-                            baseline: snap(origin.1 + gr.baseline(), scale),
-                            ascent: sm.ascent,
-                            descent: sm.descent,
-                            underline_offset: fm.underline_offset,
-                            underline_size: fm.underline_size,
-                            strikethrough_offset: fm.strikethrough_offset,
-                            strikethrough_size: fm.strikethrough_size,
-                        };
-                        match tl.fragments.last_mut() {
-                            Some(last) if (last.baseline - piece.baseline).abs() < 0.01 => last.w = piece.x + piece.w - last.x,
-                            _ => tl.fragments.push(piece),
-                        }
-                        // Blink's inline box is the font's content area, its ascent and descent each rounded, not the line box.
-                        let (ascent, descent) = (sm.ascent.round(), sm.descent.round());
-                        let frag = Rect { x: origin.0 + gr.offset(), y: origin.1 + gr.baseline() - ascent, w: gr.advance(), h: ascent + descent };
-                        match tl.line_rects.last_mut() {
-                            Some(last) if (last.y - frag.y).abs() < 0.01 => *last = union(*last, frag),
-                            _ => tl.line_rects.push(frag),
+                        let tl = out.text.entry(gr.style().brush as usize).or_default();
+                        // The first character of a line stays even when it does not fit.
+                        let keep = |x: f32, advance: f32| limit.is_none_or(|l| x + advance <= l + 0.01 || x <= m.offset + 0.01);
+                        if let Some(right) = push_run(&mut env.font_bytes, tl, &gr, origin, scale, keep) {
+                            end = end.max(right);
                         }
                     }
                     PositionedLayoutItem::InlineBox(ib) => {
+                        if limit.is_some_and(|l| ib.x + ib.width > l + 0.01) {
+                            ve_dom::diag::unsupported("text-overflow", "ellipsis", "an inline block, image or canvas cannot be cut by an ellipsis");
+                        }
                         out.atomics.insert(ib.id as usize, (ib.x, ib.y));
+                    }
+                }
+            }
+            if overflows && let Some(dots) = &dots {
+                for dot_line in dots.lines() {
+                    let at = (origin.0 + end, origin.1 + m.baseline - dot_line.metrics().baseline);
+                    for item in dot_line.items() {
+                        if let PositionedLayoutItem::GlyphRun(gr) = item {
+                            push_run(&mut env.font_bytes, out.ellipsis.get_or_insert_default(), &gr, at, scale, |_, _| true);
+                        }
                     }
                 }
             }
         }
         Some(out)
     }
+}
+
+/// U+2026 shaped alone in the block's own style, which is what draws it.
+fn ellipsis_layout(env: &mut Env, owner: NodeId, block: TextStyle) -> Ifc {
+    let text = Item::Text { node: owner, owners: vec![], raw: "\u{2026}".into(), style: block.clone(), collapse: false, range: 0..0, align: VerticalAlign::BASELINE };
+    let mut ifc = Ifc { owner, items: vec![text], text: String::new(), block, nowrap: true, ellipsis: false, align: parley::Alignment::Left, layout: None };
+    ensure_layout(env, &mut ifc);
+    if let Some(l) = &mut ifc.layout {
+        l.break_all_lines(None);
+    }
+    ifc
+}
+
+/// Adds the glyphs of one run that `keep(x, advance)` accepts, at `origin`. Returns their right edge within the line.
+fn push_run(font_bytes: &mut HashMap<u64, Arc<Vec<u8>>>, tl: &mut TextLayout, gr: &parley::layout::GlyphRun<'_, u32>, origin: (f32, f32), scale: f32, keep: impl Fn(f32, f32) -> bool) -> Option<f32> {
+    let run = gr.run();
+    let font = run.font();
+    let blob_id = font.data.id();
+    font_bytes.entry(blob_id).or_insert_with(|| Arc::new(font.data.as_ref().to_vec()));
+    let mut right = None;
+    let mut cut = false;
+    let glyphs: Vec<PositionedGlyph> = gr
+        .positioned_glyphs()
+        .filter(|g| {
+            let kept = keep(g.x, g.advance);
+            cut |= !kept;
+            if kept {
+                right = Some(g.x + g.advance);
+            }
+            kept
+        })
+        .map(|g| PositionedGlyph { id: g.id, x: snap(origin.0 + g.x, scale * 4.0), y: snap(origin.1 + g.y, scale) })
+        .collect();
+    let width = if cut { right? - gr.offset() } else { gr.advance() };
+    let mut r = GlyphRun::new(FontRef { blob_id, index: font.index }, run.font_size(), glyphs);
+    r.normalized_coords = run.normalized_coords().iter().map(|c| c.to_bits()).collect();
+    let synth = run.synthesis();
+    (r.skew, r.embolden) = crate::outline::synthesis(synth.skew(), synth.embolden(), run.font_size());
+    tl.runs.push(r);
+    let (fm, sm) = (run.font_metrics(), gr.span_metrics());
+    let piece = TextFragment {
+        x: origin.0 + gr.offset(),
+        w: width,
+        baseline: snap(origin.1 + gr.baseline(), scale),
+        ascent: sm.ascent,
+        descent: sm.descent,
+        underline_offset: fm.underline_offset,
+        underline_size: fm.underline_size,
+        strikethrough_offset: fm.strikethrough_offset,
+        strikethrough_size: fm.strikethrough_size,
+    };
+    match tl.fragments.last_mut() {
+        Some(last) if (last.baseline - piece.baseline).abs() < 0.01 => last.w = piece.x + piece.w - last.x,
+        _ => tl.fragments.push(piece),
+    }
+    // Blink's inline box is the font's content area, its ascent and descent each rounded, not the line box.
+    let (ascent, descent) = (sm.ascent.round(), sm.descent.round());
+    let frag = Rect { x: origin.0 + gr.offset(), y: origin.1 + gr.baseline() - ascent, w: width, h: ascent + descent };
+    match tl.line_rects.last_mut() {
+        Some(last) if (last.y - frag.y).abs() < 0.01 => *last = union(*last, frag),
+        _ => tl.line_rects.push(frag),
+    }
+    right
 }
 
 /// `v` on a grid of `per_px` steps per layout pixel. Skia places an unrotated glyph on a whole device pixel vertically

@@ -3,6 +3,7 @@
 use lightningcss::properties::border_radius::BorderRadius;
 use lightningcss::properties::box_shadow::BoxShadow;
 use lightningcss::properties::effects::{DropShadow, Filter, FilterList};
+use lightningcss::properties::text::TextShadow;
 use lightningcss::properties::masking::ClipPath;
 use lightningcss::values::angle::Angle;
 use lightningcss::values::color::{CssColor, RGBA};
@@ -58,6 +59,15 @@ pub(crate) fn lerp_shadows(a: &[BoxShadow], b: &[BoxShadow], t: f64, cur: Curren
             (None, None) => None,
         })
         .collect()
+}
+
+// ---- text-shadow ---------------------------------------------------------------------------------------------------
+
+/// A text shadow is a box shadow without spread or inset, so it is blended as one.
+pub(crate) fn lerp_text_shadows(a: &[TextShadow], b: &[TextShadow], t: f64, cur: Current) -> Option<Vec<TextShadow>> {
+    let boxed = |s: &TextShadow| BoxShadow { color: s.color.clone(), x_offset: s.x_offset.clone(), y_offset: s.y_offset.clone(), blur: s.blur.clone(), spread: s.spread.clone(), inset: false };
+    let (a, b): (Vec<_>, Vec<_>) = (a.iter().map(boxed).collect(), b.iter().map(boxed).collect());
+    Some(lerp_shadows(&a, &b, t, cur)?.into_iter().map(|s| TextShadow { color: s.color, x_offset: s.x_offset, y_offset: s.y_offset, blur: s.blur, spread: s.spread }).collect())
 }
 
 // ---- filter --------------------------------------------------------------------------------------------------------

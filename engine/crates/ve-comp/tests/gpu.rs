@@ -142,7 +142,7 @@ fn text_draws_ink() {
     let Some(font) = font_bytes() else { return };
     g.builder_mut().fonts.insert(7, font.clone(), 0);
     let run = glyph_run(&font, "Hello", 20.0, 120.0, 80.0, 7);
-    let dl = list(vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }]);
+    let dl = list(vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)), stroke: None }]);
     let mut out = Frame::solid(1, 1, [0; 4]);
     g.render_into(&dl, &mut out).expect("render");
     let ink = out.data.chunks(4).filter(|p| p[0] < 128).count();

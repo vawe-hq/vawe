@@ -16,7 +16,7 @@ use ve_encode::{Frame, PixelFormat};
 use ve_paint::transform3d::{LayerRaster, plan_layer};
 use ve_paint::{Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use ve_style::{Rgba, apply_color_matrix};
-use vello_cpu::kurbo::{Affine as KAffine, BezPath, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
+use vello_cpu::kurbo::{Affine as KAffine, BezPath, Join, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
 
@@ -72,6 +72,11 @@ pub struct CpuCompositor {
     scratch: Vec<f32>,
     shadow: Vec<f32>,
     warped: Vec<u8>,
+}
+
+/// The stroke of `-webkit-text-stroke`: centred, mitred like Skia's default.
+fn text_outline(width: f32) -> Stroke {
+    Stroke::new(width as f64).with_join(Join::Miter).with_miter_limit(4.0)
 }
 
 fn glyph_bez(path: &[ve_paint::outline::PathEl], x: f64, y: f64) -> BezPath {
@@ -459,19 +464,28 @@ impl CpuCompositor {
                 }
             }
             DisplayItem::PopLayer => self.pop(),
-            DisplayItem::Text { run, brush, .. } => {
+            DisplayItem::Text { run, brush, stroke, .. } => {
                 let Some(font) = self.fonts.get(&run.font.blob_id).cloned() else {
                     self.problems.push(format!("a text run uses font {} which was never loaded", run.font.blob_id));
                     return;
                 };
-                let paths = self.glyphs.run_paths(font.data.data(), run, tf.determinant().abs().sqrt() as f32);
+                // Font smoothing widens filled glyphs only, so a stroke follows the bare outline (scale 0).
+                let device_scale = if stroke.is_some() { 0.0 } else { tf.determinant().abs().sqrt() as f32 };
+                let paths = self.glyphs.run_paths(font.data.data(), run, device_scale);
                 let s = self.surfaces.last_mut().expect("a surface is open while drawing");
                 s.ctx.set_transform(tf);
                 set_brush(&mut s.ctx, brush);
                 s.ctx.set_fill_rule(Fill::NonZero);
                 for (g, path) in run.glyphs.iter().zip(paths) {
                     if let Some(path) = path {
-                        s.ctx.fill_path(&glyph_bez(&path, g.x as f64, g.y as f64));
+                        let bez = glyph_bez(&path, g.x as f64, g.y as f64);
+                        match stroke {
+                            Some(w) => {
+                                s.ctx.set_stroke(text_outline(*w));
+                                s.ctx.stroke_path(&bez);
+                            }
+                            None => s.ctx.fill_path(&bez),
+                        }
                     }
                 }
             }

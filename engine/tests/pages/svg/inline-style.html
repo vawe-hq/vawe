@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1">
+<style>
+:root { --ink: #1E8E5A; --w: 20px }
+body { margin: 0; background: #f4efe6 }
+svg { position: absolute; left: 0; top: 0 }
+@keyframes warm { from { fill: #2040c0 } to { fill: #d04020 } }
+.warm { animation: warm 1s linear both }
+.forced { fill: #7a30b0 !important }
+</style>
+</head>
+<body>
+<svg width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs><linearGradient id="g"><stop offset="0" stop-color="#1E8E5A"/><stop offset="1" stop-color="#ffcc00"/></linearGradient></defs>
+  <path d="M100 100H400V400H100z" style="fill: var(--ink)"/>
+  <path d="M500 100H800V400H500z" style="fill: none; stroke: var(--ink); stroke-width: 24"/>
+  <path d="M900 100H1200V400H900z" style="fill: var(--missing, #c03060)"/>
+  <path d="M1300 100H1600V400H1300z" style="fill: none; stroke: #203040; stroke-dasharray: 40; stroke-width: var(--w)"/>
+  <path class="warm" d="M100 600H400V900H100z" style="fill: #000"/>
+  <path class="forced" d="M500 600H800V900H500z" style="fill: #000"/>
+  <rect x="900" y="600" width="300" height="300" style="fill: url(#g)"/>
+  <rect x="1300" y="600" width="300" height="300" style="fill: #1E8E5A; transform: translate(60px, 20px)"/>
+</svg>
+</body>
+</html>

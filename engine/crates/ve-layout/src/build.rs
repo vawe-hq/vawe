@@ -144,7 +144,7 @@ pub(crate) struct TextStyle {
     pub line_height: LineHeightSpec,
     pub word_break: parley::WordBreak,
     pub overflow_anywhere: bool,
-    /// `font-feature-settings` source for `font-variant-numeric`; empty when none applies.
+    /// `font-feature-settings` source; empty when none applies.
     pub features: String,
     /// `FontVariations` source: optical size and `font-variation-settings`.
     pub variations: String,
@@ -187,7 +187,7 @@ impl TextStyle {
                     css::OverflowWrap::Normal => false,
                     css::OverflowWrap::Anywhere | css::OverflowWrap::BreakWord => true,
                 },
-            features: numeric_features(cs.font_variant_numeric()),
+            features: feature_source(cs),
             variations: variation_source(cs.font_size(), cs.font_variation_settings()),
         }
     }
@@ -262,9 +262,20 @@ fn parley_vertical_align(cs: &ComputedStyle) -> VerticalAlign {
     }
 }
 
-fn numeric_features(n: css::NumericFeatures) -> String {
-    let tags = [(n.tabular, "tnum"), (n.proportional, "pnum"), (n.lining, "lnum"), (n.oldstyle, "onum"), (n.slashed_zero, "zero")];
-    tags.iter().filter(|(on, _)| *on).map(|(_, tag)| format!("\"{tag}\" 1")).collect::<Vec<_>>().join(", ")
+/// The `font-variant-*` features, then `font-feature-settings`, which wins because it comes last.
+fn feature_source(cs: &ComputedStyle) -> String {
+    let n = cs.font_variant_numeric();
+    let numeric = [(n.tabular, "tnum"), (n.proportional, "pnum"), (n.lining, "lnum"), (n.oldstyle, "onum"), (n.slashed_zero, "zero")];
+    let mut tags: Vec<(&[u8], u32)> = numeric.iter().filter(|(on, _)| *on).map(|(_, tag)| (tag.as_bytes(), 1)).collect();
+    let l = cs.font_variant_ligatures();
+    let ligatures: [(Option<bool>, &[&str]); 4] = [(l.common, &["liga", "clig"]), (l.discretionary, &["dlig"]), (l.historical, &["hlig"]), (l.contextual, &["calt"])];
+    for (on, names) in ligatures {
+        if let Some(on) = on {
+            tags.extend(names.iter().map(|tag| (tag.as_bytes(), u32::from(on))));
+        }
+    }
+    tags.extend(cs.font_feature_settings().iter().map(|f| (&f.tag[..], f.value)));
+    tags.iter().map(|(tag, value)| format!("\"{}\" {value}", String::from_utf8_lossy(tag))).collect::<Vec<_>>().join(", ")
 }
 
 pub(crate) enum Item {
@@ -280,6 +291,8 @@ pub(crate) struct Ifc {
     pub text: String,
     pub block: TextStyle,
     pub nowrap: bool,
+    /// Lines that overflow are cut and end in U+2026.
+    pub ellipsis: bool,
     pub align: parley::Alignment,
     pub layout: Option<parley::Layout<u32>>,
 }
@@ -496,6 +509,10 @@ impl<'a> Builder<'a> {
                 NodeKind::Element(e) => {
                     let Some(cs) = self.style_of(c) else { continue };
                     let Some((_, inline_level)) = display_of(cs) else { continue };
+                    if e.tag == "q" && cs.quotes() == css::Quotes::Auto {
+                        // Chrome puts quote marks around a `<q>`; there is no generated content here.
+                        ve_dom::diag::unsupported("quotes", "auto", "the quote marks of a <q> are not drawn: set `quotes: none` and write them in the text");
+                    }
                     if matches!(cs.position(), css::Position::Absolute | css::Position::Fixed) {
                         out.push(Flow::Oof(c));
                         continue;
@@ -624,7 +641,10 @@ impl<'a> Builder<'a> {
             css::TextAlign::Justify => parley::Alignment::Justify,
             css::TextAlign::Start | css::TextAlign::Left | css::TextAlign::MatchParent => parley::Alignment::Left,
         };
-        let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(bcs.white_space(), css::WhiteSpace::NoWrap | css::WhiteSpace::Pre), align, layout: None };
+        // A flex or grid container's text sits in an anonymous item, which does not inherit `text-overflow`.
+        let flex_or_grid = matches!(bcs.display(), css::Display::Flex | css::Display::InlineFlex | css::Display::Grid | css::Display::InlineGrid);
+        let ellipsis = bcs.text_overflow() == css::TextOverflow::Ellipsis && bcs.overflow_x() != css::Overflow::Visible && !flex_or_grid;
+        let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(bcs.white_space(), css::WhiteSpace::NoWrap | css::WhiteSpace::Pre), ellipsis, align, layout: None };
         let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false }))
     }

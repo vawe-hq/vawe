@@ -69,7 +69,7 @@ pub fn bench_scene(shift: f32, with_filter: bool, font: Option<&[u8]>) -> Displa
     if let Some(font) = font {
         for line in 0..20 {
             let run = glyph_run(font, "The quick brown fox jumps over the lazy dog", 80.0, 100.0 + line as f32 * 48.0, 28.0, 1);
-            items.push(DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(10, 10, 10, 255)) });
+            items.push(DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(10, 10, 10, 255)), stroke: None });
         }
     }
     if with_filter {

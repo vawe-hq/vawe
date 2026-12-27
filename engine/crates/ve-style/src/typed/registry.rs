@@ -199,6 +199,8 @@ registry! {
     FontVariantNumeric, "font-variant-numeric", font_variant_numeric, NumericFeatures, NumericFeatures::default(), copy, true, Text;
     WordSpacing, "word-spacing", word_spacing, f32, 0.0, copy, true, Text;
     FontStretch, "font-stretch", font_stretch, f32, 100.0, copy, true, Text;
+    FontVariantLigatures, "font-variant-ligatures", font_variant_ligatures, Ligatures, Ligatures::default(), copy, true, Text;
+    FontFeatureSettings, "font-feature-settings", font_feature_settings, Vec<FontFeature>, Vec::new(), ref, true, Text;
     FontVariationSettings, "font-variation-settings", font_variation_settings, Vec<FontVariation>, Vec::new(), ref, true, Text;
     VerticalAlign, "vertical-align", vertical_align, VerticalAlign, VerticalAlign::Baseline, copy, false, Text;
     TextDecorationLine, "text-decoration-line", text_decoration_line, TextDecorationLine, TextDecorationLine::default(), copy, false, Paint;
@@ -208,6 +210,14 @@ registry! {
     TextUnderlineOffset, "text-underline-offset", text_underline_offset, UnderlineOffset, UnderlineOffset::Auto, copy, true, Paint;
     TextDecorationSkipInk, "text-decoration-skip-ink", text_decoration_skip_ink, TextDecorationSkipInk, TextDecorationSkipInk::Auto, copy, true, Paint;
     Color, "color", color, Rgba, Rgba::BLACK, copy, true, Paint;
+    Quotes, "quotes", quotes, Quotes, Quotes::Auto, copy, true, Layout;
+    TextOverflow, "text-overflow", text_overflow, TextOverflow, TextOverflow::Clip, copy, false, Layout;
+    BackgroundClip, "background-clip", background_clip, Vec<BackgroundClip>, vec![BackgroundClip::BorderBox], ref, false, Paint;
+    TextFillColor, "-webkit-text-fill-color", text_fill_color, ColorValue, ColorValue::Current, copy, true, Paint;
+    TextStrokeWidth, "-webkit-text-stroke-width", text_stroke_width, f32, 0.0, copy, true, Paint;
+    TextStrokeColor, "-webkit-text-stroke-color", text_stroke_color, ColorValue, ColorValue::Current, copy, true, Paint;
+    PaintOrder, "paint-order", paint_order, PaintOrder, PaintOrder::Normal, copy, true, Paint;
+    TextShadow, "text-shadow", text_shadow, Vec<Shadow>, Vec::new(), ref, true, Paint;
     Opacity, "opacity", opacity, f32, 1.0, copy, false, Paint;
     Transform, "transform", transform, Vec<TransformOp>, Vec::new(), ref, false, Paint;
     Translate, "translate", translate, Option<(LengthPercentage, LengthPercentage, f32)>, None, copy, false, Paint;

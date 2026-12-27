@@ -93,6 +93,16 @@ fn custom_properties_and_vh_units() {
 }
 
 #[test]
+fn a_custom_property_keeps_the_text_the_author_wrote() {
+    let (doc, map) = resolve("<style>/* é😀 { */ @media screen { .\u{1F600}x{} #a { --hex: #FFFFFF; /* a; b */ --num:  0.50 ; color: var(--hex); --s: 'a;}b' } }\n#b{--imp:#ffcc00 !important;--imp:#112233}#c{--n:#ffffff;&:hover{--n:red}}</style><body><div id=a></div><div id=b></div><div id=c>");
+    let a = of(&doc, &map, "a");
+    assert_eq!([a.custom("--hex"), a.custom("--num"), a.custom("--s")], [Some("#FFFFFF"), Some("0.50"), Some("'a;}b'")]);
+    assert_eq!(a.color(), Rgba::new(255, 255, 255, 255));
+    assert_eq!(of(&doc, &map, "b").custom("--imp"), Some("#ffcc00"));
+    assert_eq!(of(&doc, &map, "c").custom("--n"), Some("#fff"), "a block with nested rules keeps the printed text");
+}
+
+#[test]
 fn transform_properties_are_typed() {
     let (doc, map) = resolve("<style>#a{font-size:10px;transform:translate(-50%, 1em) rotate(90deg) scale(2);translate:5px 6px;rotate:10deg}</style><body><div id=a>");
     let s = of(&doc, &map, "a");
@@ -187,7 +197,7 @@ fn initial_values_of_undrawn_properties_are_not_refused() {
 
 #[test]
 fn other_values_of_undrawn_properties_are_refused() {
-    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:disc", "font-feature-settings:\"tnum\" 1", "font-optical-sizing:none", "fill-opacity:.5"] {
+    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:disc", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none", "fill-opacity:.5"] {
         let (doc, map) = resolve(&format!("<style>#a{{{decl}}}</style><body><div id=a>"));
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }
@@ -255,4 +265,47 @@ fn filter_colour_functions_are_typed_and_print_as_numbers() {
     let s = of(&doc, &map, "a");
     assert_eq!(s.computed_text("filter").as_deref(), Some("saturate(2.3) blur(2px) hue-rotate(180deg) invert(1)"));
     assert!(map.unsupported().is_empty());
+}
+
+#[test]
+fn text_shadow_is_inherited_and_takes_no_spread() {
+    let (doc, map) = resolve("<style>#a{color:#00ff00;font-size:10px;text-shadow:1em 2px 3px, 0 0 red}#c{text-shadow:none}#d{text-shadow:1px 1px 0 2px}</style><body><div id=a><span id=b></span><span id=c></span></div><div id=d>");
+    assert_eq!(of(&doc, &map, "b").computed_text("text-shadow").unwrap(), "rgb(0, 255, 0) 10px 2px 3px, rgb(255, 0, 0) 0px 0px 0px");
+    assert_eq!(of(&doc, &map, "c").computed_text("text-shadow").unwrap(), "none");
+    assert!(!of(&doc, &map, "d").unsupported().is_empty());
+}
+
+#[test]
+fn text_stroke_shorthand_longhands_and_paint_order() {
+    let (doc, map) = resolve("<style>#a{font-size:96px;color:#ff0000;-webkit-text-stroke:2px #00f}#c{-webkit-text-stroke:thick;paint-order:markers stroke}#d{-webkit-text-stroke:1px 2px}</style><body><div id=a><span id=b></span></div><div id=c></div><div id=d>");
+    let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
+    assert_eq!((text("b", "-webkit-text-stroke-width"), text("b", "-webkit-text-stroke-color")), ("2px".to_string(), "rgb(0, 0, 255)".to_string()));
+    assert_eq!((text("c", "-webkit-text-stroke-width"), text("c", "paint-order")), ("1.66667px".to_string(), "stroke".to_string()));
+    assert!(!of(&doc, &map, "d").unsupported().is_empty());
+}
+
+#[test]
+fn background_clip_and_text_fill_colour() {
+    let (doc, map) = resolve("<style>#a{color:#ff0000;background-clip:text;-webkit-text-fill-color:transparent}#c{-webkit-background-clip:padding-box}#d{background-clip:border-area}</style><body><div id=a><span id=b></span></div><div id=c></div><div id=d>");
+    let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
+    assert_eq!((text("a", "background-clip"), text("b", "background-clip")), ("text".to_string(), "border-box".to_string()));
+    assert_eq!((text("b", "-webkit-text-fill-color"), text("c", "background-clip")), ("rgba(0, 0, 0, 0)".to_string(), "padding-box".to_string()));
+    assert!(!of(&doc, &map, "d").unsupported().is_empty());
+}
+
+#[test]
+fn font_features_and_ligatures_inherit_and_the_font_shorthand_resets_them() {
+    let (doc, map) = resolve("<style>#a{font-feature-settings:\"tnum\" 1, 'ss01', \"liga\" off;font-variant-ligatures:none;font-variant-numeric:tabular-nums}#c{font:20px serif}#d{font-variant-ligatures:no-common-ligatures contextual}</style><body><div id=a><span id=b></span><span id=c></span></div><div id=d>");
+    let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
+    assert_eq!(text("b", "font-feature-settings"), "\"tnum\" 1, \"ss01\" 1, \"liga\" 0");
+    assert_eq!(text("b", "font-variant-ligatures"), "none");
+    assert_eq!(["font-feature-settings", "font-variant-ligatures", "font-variant-numeric"].map(|p| text("c", p)), ["normal", "normal", "normal"]);
+    assert_eq!(text("d", "font-variant-ligatures"), "no-common-ligatures contextual");
+}
+
+#[test]
+fn quotes_takes_auto_and_none() {
+    let (doc, map) = resolve("<style>#a{quotes:none}#c{quotes:\"<\" \">\"}</style><body><div id=a><q id=b></q></div><div id=c>");
+    assert_eq!(of(&doc, &map, "b").computed_text("quotes").unwrap(), "none");
+    assert!(!of(&doc, &map, "c").unsupported().is_empty());
 }

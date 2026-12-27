@@ -86,6 +86,18 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
     if let Some((name, value)) = unprefix_mask_composite(name, value) {
         return parse_decl(name, &value);
     }
+    if name == "-webkit-text-stroke" {
+        let parts = if is_css_wide(value) {
+            ["-webkit-text-stroke-width", "-webkit-text-stroke-color"].map(|n| (n, value.to_string()))
+        } else {
+            super::convert::text_stroke(value)?
+        };
+        let mut items = Vec::new();
+        for (n, v) in parts {
+            items.extend(parse_decl(n, &v)?.iter().cloned());
+        }
+        return Ok(Arc::new(items));
+    }
     if let Some(p) = no_shadow(name, value) {
         return Ok(Arc::new(vec![Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }]));
     }
@@ -124,7 +136,13 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
         other => {
             let mut props = Vec::new();
             expand(other, &mut props);
-            Ok(Arc::new(props.into_iter().map(|p| Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }).collect()))
+            let mut items: Vec<Item> = props.into_iter().map(|p| Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }).collect();
+            if name == "font" {
+                // The shorthand also resets these, which lightningcss does not list among its longhands.
+                let reset = [Longhand::FontVariantNumeric, Longhand::FontVariantLigatures, Longhand::FontFeatureSettings, Longhand::FontVariationSettings];
+                items.extend(reset.map(|l| Item { longhand: Some(l), action: Action::Wide(Wide::Initial, l) }));
+            }
+            Ok(Arc::new(items))
         }
     }
 }
@@ -215,9 +233,16 @@ fn fix_conic_zero(value: &str) -> Option<String> {
     changed.then_some(out)
 }
 
-/// lightningcss rejects `box-shadow: none`, so it is the empty shadow list here.
+/// lightningcss rejects `box-shadow: none` and `text-shadow: none`, so each is the empty shadow list here.
 fn no_shadow(name: &str, value: &str) -> Option<P<'static>> {
-    (name == "box-shadow" && value.trim().eq_ignore_ascii_case("none")).then(|| P::BoxShadow(Default::default(), lightningcss::vendor_prefix::VendorPrefix::None))
+    if !value.trim().eq_ignore_ascii_case("none") {
+        return None;
+    }
+    match name {
+        "box-shadow" => Some(P::BoxShadow(Default::default(), lightningcss::vendor_prefix::VendorPrefix::None)),
+        "text-shadow" => Some(P::TextShadow(Default::default())),
+        _ => None,
+    }
 }
 
 /// One declaration as typed longhands, shorthands expanded: what `apply_property` takes. Keyword properties lightningcss has

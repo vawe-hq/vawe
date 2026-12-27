@@ -21,7 +21,7 @@ fn cpu_draws_fill_opacity_and_text() {
     let Some(font) = font_bytes() else { return };
     c.insert_font(3, font.clone(), 0);
     let run = glyph_run(&font, "Hi", 10.0, 80.0, 60.0, 3);
-    let dl = DisplayList { width: 200, height: 100, background: WHITE, items: vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }] };
+    let dl = DisplayList { width: 200, height: 100, background: WHITE, items: vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)), stroke: None }] };
     let f = c.render(&dl).unwrap();
     assert!(f.data.chunks(4).filter(|p| p[0] < 128).count() > 200);
 }
@@ -173,7 +173,7 @@ fn cpu_fails_on_a_bad_svg_and_a_missing_font() {
     let msg = render_error(vec![svg]);
     assert!(msg.contains("svg"), "{msg}");
     let run = ve_layout::GlyphRun::new(ve_layout::FontRef { blob_id: 99, index: 0 }, 10.0, vec![ve_layout::PositionedGlyph { id: 1, x: 0.0, y: 0.0 }]);
-    let text = DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(RED) };
+    let text = DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(RED), stroke: None };
     let msg = render_error(vec![text]);
     assert!(msg.contains("font 99"), "{msg}");
 }
@@ -192,7 +192,7 @@ fn cpu_applies_variable_font_axes_to_the_outlines() {
         c.insert_font(5, font.clone(), 0);
         let mut run = glyph_run(&font, "Hi", 10.0, 80.0, 70.0, 5);
         run.normalized_coords = coords;
-        let items = vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }];
+        let items = vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)), stroke: None }];
         c.render(&DisplayList { width: 200, height: 100, background: WHITE, items }).unwrap()
     };
     let ink = |f: &ve_encode::Frame| f.data.chunks(4).filter(|p| p[0] < 128).count();

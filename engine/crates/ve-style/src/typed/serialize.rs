@@ -87,6 +87,14 @@ fn shadow(s: &Shadow, cx: Rgba) -> String {
     out
 }
 
+fn text_shadow(s: &Shadow, cx: Rgba) -> String {
+    let c = match s.color {
+        ColorValue::Current => cx,
+        ColorValue::Rgba(c) => c,
+    };
+    format!("{} {} {} {}", rgba_text(c), px(s.dx), px(s.dy), px(s.blur))
+}
+
 fn filters(ops: &[FilterOp], cx: Rgba) -> String {
     if ops.is_empty() {
         return "none".into();
@@ -179,6 +187,15 @@ fn numeric_features(f: NumericFeatures) -> String {
     let names = [(f.lining, "lining-nums"), (f.oldstyle, "oldstyle-nums"), (f.proportional, "proportional-nums"), (f.tabular, "tabular-nums"), (f.slashed_zero, "slashed-zero")];
     let on: Vec<&str> = names.iter().filter(|(set, _)| *set).map(|(_, n)| *n).collect();
     if on.is_empty() { "normal".into() } else { on.join(" ") }
+}
+
+fn ligatures(l: Ligatures) -> String {
+    let kinds = [(l.common, "common-ligatures"), (l.discretionary, "discretionary-ligatures"), (l.historical, "historical-ligatures"), (l.contextual, "contextual")];
+    if kinds.iter().all(|(on, _)| *on == Some(false)) {
+        return "none".into();
+    }
+    let set: Vec<String> = kinds.iter().filter_map(|(on, name)| on.map(|on| if on { name.to_string() } else { format!("no-{name}") })).collect();
+    if set.is_empty() { "normal".into() } else { set.join(" ") }
 }
 
 fn css<T: ToCss>(v: &T) -> String {
@@ -342,6 +359,8 @@ impl ComputedStyle {
             Longhand::WordBreak => self.word_break.as_css().into(),
             Longhand::OverflowWrap => self.overflow_wrap.as_css().into(),
             Longhand::FontVariantNumeric => numeric_features(self.font_variant_numeric),
+            Longhand::FontVariantLigatures => ligatures(self.font_variant_ligatures),
+            Longhand::FontFeatureSettings => if self.font_feature_settings.is_empty() { "normal".into() } else { list(&self.font_feature_settings, |f| format!("\"{}\" {}", String::from_utf8_lossy(&f.tag), f.value)) },
             Longhand::Color => rgba_text(self.color),
             Longhand::Opacity => num(self.opacity),
             Longhand::Transform => transform_matrix(&self.transform),
@@ -372,12 +391,20 @@ impl ComputedStyle {
             },
             Longhand::Filter => filters(&self.filter, cx),
             Longhand::BackdropFilter => filters(&self.backdrop_filter, cx),
+            Longhand::TextShadow => if self.text_shadow.is_empty() { "none".into() } else { list(&self.text_shadow, |s| text_shadow(s, cx)) },
             Longhand::BoxShadow => if self.box_shadow.is_empty() { "none".into() } else { list(&self.box_shadow, |s| shadow(s, cx)) },
             Longhand::ClipPath => self.clip_path.as_ref().map_or_else(|| "none".into(), css),
             Longhand::MixBlendMode => self.mix_blend_mode.as_css().into(),
             Longhand::Isolation => self.isolation.as_css().into(),
             Longhand::ZIndex => self.z_index.map_or_else(|| "auto".into(), |z| z.to_string()),
             Longhand::Visibility => self.visibility.as_css().into(),
+            Longhand::Quotes => self.quotes.as_css().into(),
+            Longhand::TextOverflow => self.text_overflow.as_css().into(),
+            Longhand::BackgroundClip => list(&self.background_clip, |v| v.as_css().into()),
+            Longhand::TextFillColor => rgba_text(self.resolve_color(self.text_fill_color)),
+            Longhand::TextStrokeWidth => px(self.text_stroke_width),
+            Longhand::TextStrokeColor => rgba_text(self.resolve_color(self.text_stroke_color)),
+            Longhand::PaintOrder => self.paint_order.as_css().into(),
             Longhand::BackgroundColor => rgba_text(self.resolve_color(self.background_color)),
             Longhand::BackgroundImage => if self.background_image.is_empty() { "none".into() } else { list(&self.background_image, css) },
             Longhand::BackgroundPositionX => list(&self.background_position_x, |l| lp(*l)),

@@ -21,7 +21,7 @@ use lightningcss::values::length::{Length, LengthPercentageOrAuto, LengthValue};
 
 use crate::color::lerp_color;
 use crate::length::{lerp, lerp_len, lerp_lp};
-use crate::shape::{lerp_clip, lerp_filters, lerp_origin, lerp_shadows};
+use crate::shape::{lerp_clip, lerp_filters, lerp_origin, lerp_shadows, lerp_text_shadows};
 use crate::transform::{lerp_rotate, lerp_scale, lerp_transform, lerp_translate};
 
 /// One sampled value: a typed lightningcss property.
@@ -222,6 +222,7 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
     prefixed!(a, b; MaskSize => |x, y| mask_sizes(x, y, t)?.into_iter().collect());
     prefixed!(a, b; Filter | BackdropFilter => |x, y| lerp_filters(x, y, t, cur)?);
     prefixed!(a, b; BoxShadow => |x, y| lerp_shadows(x, y, t, cur)?.into_iter().collect());
+    same!(a, b; TextShadow => |x, y| lerp_text_shadows(x, y, t, cur)?.into_iter().collect());
     prefixed!(a, b; ClipPath => |x, y| clip(x, y, t)?);
     match (a, b) {
         (P::ZIndex(ZIndex::Integer(x)), P::ZIndex(ZIndex::Integer(y))) => Some(P::ZIndex(ZIndex::Integer(lerp(*x as f32, *y as f32, t).round() as i32))),

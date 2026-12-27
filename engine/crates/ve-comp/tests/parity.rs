@@ -46,7 +46,7 @@ fn gpu_and_cpu_agree() {
     let mut cases: Vec<(String, DisplayList)> = parity_cases().into_iter().map(|(n, i)| (n.to_string(), list(i))).collect();
     if let Some(f) = &font {
         let run = glyph_run(f, "Hello, vawe", 20.0, 130.0, 44.0, 7);
-        cases.push(("text".into(), list(vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }])));
+        cases.push(("text".into(), list(vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)), stroke: None }])));
     }
     cases.push(("bench scene 1080p".into(), bench_scene(0.0, true, font.as_deref().map(|v| v.as_slice()))));
     let (mut gf, mut cf) = (Frame::solid(1, 1, [0; 4]), Frame::solid(1, 1, [0; 4]));

@@ -169,7 +169,7 @@ fn timers_run_in_virtual_time() {
 }
 
 fn repo() -> Option<PathBuf> {
-    let root = PathBuf::from(std::env::var("VAWE_REPO").unwrap_or_else(|_| "~/Developer/code/shortwave/.claude/worktrees/vawe-photo-editing-a193e4".into()));
+    let root = PathBuf::from(std::env::var_os("VAWE_REPO")?);
     root.join("core/engine/page-clock.js").is_file().then_some(root)
 }
 

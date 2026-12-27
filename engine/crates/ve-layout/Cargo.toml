@@ -3,6 +3,8 @@ name = "ve-layout"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [features]
 # taffy and parley are on by default: the layout engine is the point of this crate.

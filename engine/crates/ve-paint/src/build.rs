@@ -13,8 +13,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
-use ve_style::Rgba;
-use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, Position, RepeatAxis, StyleMap, Visibility, css};
+use ve_style::{Rgba, parse_declarations, substitute_vars};
+use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundClip, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, Visibility, css};
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 /// The 3D map of the plane of box `id` (style `s`) to its parent's: the parent's `perspective`, then `transform` about its origin.
@@ -141,6 +141,10 @@ impl<'a> Builder<'a> {
     /// inline or an out-of-flow box takes its own and passes none down), outermost first.
     fn decorations(&self, text: BoxId) -> Vec<Decoration> {
         let mut out = Vec::new();
+        // Blink draws no decoration line under an ellipsis, the one text box whose node is an element.
+        if self.doc.is_some_and(|d| d.element(self.layout.get(text).node).is_some()) {
+            return out;
+        }
         let mut cur = self.layout.get(text).parent;
         while let Some(b) = cur {
             if let Some(s) = self.style(b) {
@@ -159,7 +163,7 @@ impl<'a> Builder<'a> {
     }
 
     fn text_color(&self, id: BoxId) -> Rgba {
-        self.owner_style(id).map_or(Rgba::BLACK, ComputedStyle::color)
+        self.owner_style(id).map_or(Rgba::BLACK, |s| s.resolve_color(s.text_fill_color()))
     }
 
     fn background_color(s: &ComputedStyle) -> Rgba {
@@ -391,8 +395,14 @@ impl<'a> Builder<'a> {
             r = Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
             stack.extend(self.layout.get(c).children.iter().copied());
         }
-        let m = 2.0 * self.style(id).map_or(16.0, ComputedStyle::font_size) + 8.0;
+        let m = 2.0 * self.style(id).map_or(16.0, ComputedStyle::font_size) + 8.0 + self.shadow_reach(id);
         Rect { x: r.x - m, y: r.y - m, w: r.w + 2.0 * m, h: r.h + 2.0 * m }
+    }
+
+    /// How far a text shadow in this subtree can draw outside its glyphs.
+    fn shadow_reach(&self, id: BoxId) -> f32 {
+        let own = self.owner_style(id).map_or(0.0, |s| s.text_shadow().iter().fold(0.0f32, |m, sh| m.max(sh.dx.abs().max(sh.dy.abs()) + 1.5 * sh.blur)) + 2.0 * s.text_stroke_width());
+        self.layout.get(id).children.iter().fold(own, |m, c| m.max(self.shadow_reach(*c)))
     }
 
     fn forms_context(&self, s: &ComputedStyle, layer: &Option<LayerParams>) -> bool {
@@ -563,18 +573,7 @@ impl<'a> Builder<'a> {
         let mut svg_item = Vec::new();
         match b.kind {
             BoxKind::Text => {
-                if let Some(t) = &b.text {
-                    let color = self.text_color(id);
-                    let decorations = self.decorations(id);
-                    let font_size = self.owner_style(id).map_or(16.0, ComputedStyle::font_size);
-                    decoration::paint(&mut self.items, self.layout, t, font_size, &decorations, Layer::UnderGlyphs);
-                    if color.a > 0 {
-                        for run in &t.runs {
-                            self.items.push(DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color) });
-                        }
-                    }
-                    decoration::paint(&mut self.items, self.layout, t, font_size, &decorations, Layer::OverGlyphs);
-                }
+                self.paint_text(id);
                 return;
             }
             BoxKind::Svg => svg_item = self.svg_items(id, rect),
@@ -596,12 +595,7 @@ impl<'a> Builder<'a> {
         for sh in shadows.iter().filter(|x| !x.inset) {
             self.push_shadow(s, rect, radii, sh);
         }
-        let bg_is_canvas = self.canvas_source == Some(id);
-        let bg = Self::background_color(s);
-        if !bg_is_canvas && bg.a > 0 {
-            self.items.push(DisplayItem::FillRect { rect, radii, brush: Brush::Solid(bg) });
-        }
-        self.paint_backgrounds(id, s, rect, radii);
+        self.paint_background(id, s, rect, radii);
         for sh in shadows.iter().filter(|x| x.inset) {
             self.push_shadow(s, rect, radii, sh);
         }
@@ -633,6 +627,121 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+    }
+
+    /// The background colour and layers, within the area `background-clip` names.
+    fn paint_background(&mut self, id: BoxId, s: &ComputedStyle, rect: Rect, radii: CornerRadii) {
+        let bg_is_canvas = self.canvas_source == Some(id);
+        let bg = Self::background_color(s);
+        let color = (!bg_is_canvas && bg.a > 0).then(|| DisplayItem::FillRect { rect, radii, brush: Brush::Solid(bg) });
+        if color.is_none() && s.background_image().iter().all(|i| matches!(i, css::Image::None)) {
+            return;
+        }
+        let clips = s.background_clip();
+        let clip = clips[0];
+        if clips.iter().any(|c| *c != clip) {
+            record("background-clip", "", "background layers with different clip boxes are not supported");
+        }
+        let text = (clip == BackgroundClip::Text).then(|| self.text_mask(id));
+        if text.as_ref().is_some_and(Vec::is_empty) {
+            return;
+        }
+        if text.is_some() && bg_is_canvas {
+            record("background-clip", "text", "background-clip: text on the element that colours the canvas is not supported");
+        }
+        let lb = self.layout.get(id);
+        let area = match clip {
+            BackgroundClip::BorderBox => None,
+            BackgroundClip::Text => Some((rect, radii)),
+            BackgroundClip::PaddingBox | BackgroundClip::ContentBox => {
+                let (b, p) = (lb.border, if clip == BackgroundClip::ContentBox { lb.padding } else { Default::default() });
+                let inner = Rect { x: rect.x + b.left + p.left, y: rect.y + b.top + p.top, w: rect.w - b.left - b.right - p.left - p.right, h: rect.h - b.top - b.bottom - p.top - p.bottom };
+                Some((inner, radii.shrunk((b.left + p.left).max(b.top + p.top).max(b.right + p.right).max(b.bottom + p.bottom))))
+            }
+        };
+        if let Some((rect, radii)) = area {
+            self.items.push(DisplayItem::PushLayer(LayerParams { isolate: true, clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
+        }
+        self.items.extend(color);
+        self.paint_backgrounds(id, s, rect, radii);
+        if let Some(glyphs) = text {
+            self.items.push(DisplayItem::PushLayer(LayerParams { blend: BlendMode::DestinationIn, isolate: true, clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
+            self.items.extend(glyphs);
+            self.items.push(DisplayItem::PopLayer);
+        }
+        if area.is_some() {
+            self.items.push(DisplayItem::PopLayer);
+        }
+    }
+
+    /// Every glyph of the element's subtree in opaque black. A descendant that paints in a layer of its own is refused,
+    /// because its glyphs would not move with the mask.
+    fn text_mask(&self, id: BoxId) -> Vec<DisplayItem> {
+        let mut items = Vec::new();
+        let mut stack = self.layout.get(id).children.clone();
+        while let Some(c) = stack.pop() {
+            if let Some(s) = self.style(c)
+                && (s.position() != Position::Static || self.layer_params(c, s).is_some())
+            {
+                record("background-clip", "text", "background-clip: text over a positioned, transformed or layered descendant is not supported");
+            }
+            let b = self.layout.get(c);
+            if b.kind == BoxKind::Text && self.owner_style(c).is_none_or(|s| s.visibility() == Visibility::Visible) {
+                items.extend(self.text_items(c, Some(Rgba::BLACK)));
+            }
+            stack.extend(b.children.iter().copied());
+        }
+        items
+    }
+
+    /// A text box's shadows, last one first so that the first ends on top, then the text.
+    fn paint_text(&mut self, id: BoxId) {
+        if let Some(s) = self.owner_style(id) {
+            for sh in s.text_shadow().iter().rev() {
+                let color = s.resolve_color(sh.color);
+                if color.a == 0 {
+                    continue;
+                }
+                let filters = (sh.blur > 0.0).then(|| Filter::Blur(sh.blur / 2.0)).into_iter().collect();
+                self.items.push(DisplayItem::PushLayer(LayerParams { transform: Affine::translate(sh.dx as f64, sh.dy as f64), filters, ..LayerParams::default() }));
+                let items = self.text_items(id, Some(color));
+                self.items.extend(items);
+                self.items.push(DisplayItem::PopLayer);
+            }
+        }
+        if self.owner_style(id).is_some_and(|s| s.text_stroke_width() > 0.0) && !self.decorations(id).is_empty() {
+            record("-webkit-text-stroke", "", "a text stroke on decorated text is not supported");
+        }
+        let items = self.text_items(id, None);
+        self.items.extend(items);
+    }
+
+    /// The glyphs and decoration lines of a text box; `only` paints all of them in one colour, as a shadow or a mask.
+    fn text_items(&self, id: BoxId, only: Option<Rgba>) -> Vec<DisplayItem> {
+        let b = self.layout.get(id);
+        let mut items = Vec::new();
+        let Some(t) = &b.text else { return items };
+        let color = only.unwrap_or_else(|| self.text_color(id));
+        let mut decorations = self.decorations(id);
+        if let Some(c) = only {
+            decorations.iter_mut().for_each(|d| d.color = c);
+        }
+        let font_size = self.owner_style(id).map_or(16.0, ComputedStyle::font_size);
+        decoration::paint(&mut items, self.layout, t, font_size, &decorations, Layer::UnderGlyphs);
+        let glyphs = |color: Rgba, stroke: Option<f32>| t.runs.iter().map(move |run| DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color), stroke });
+        let fill: Vec<_> = if color.a > 0 { glyphs(color, None).collect() } else { Vec::new() };
+        let style = self.owner_style(id);
+        let outline: Vec<_> = match style {
+            Some(s) if s.text_stroke_width() > 0.0 => glyphs(only.unwrap_or_else(|| s.resolve_color(s.text_stroke_color())), Some(s.text_stroke_width())).collect(),
+            _ => Vec::new(),
+        };
+        if style.is_some_and(|s| s.paint_order() == PaintOrder::Stroke) {
+            items.extend(outline.into_iter().chain(fill));
+        } else {
+            items.extend(fill.into_iter().chain(outline));
+        }
+        decoration::paint(&mut items, self.layout, t, font_size, &decorations, Layer::OverGlyphs);
+        items
     }
 
     fn padding_box(&self, id: BoxId, rect: Rect) -> Rect {
@@ -860,6 +969,14 @@ impl<'a> Builder<'a> {
     fn svg_items(&self, id: BoxId, rect: Rect) -> Vec<DisplayItem> {
         let Some(doc) = self.doc else { return vec![] };
         let node = self.layout.get(id).node;
+        let shadowed = |n: NodeId| self.styles.get(n).is_some_and(|s| !s.text_shadow().is_empty());
+        if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && shadowed(d)) {
+            record("text-shadow", "", "a text shadow on svg text is not supported");
+        }
+        let featured = |n: NodeId| self.styles.get(n).is_some_and(|s| !s.font_feature_settings().is_empty() || s.font_variant_ligatures() != Default::default());
+        if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && featured(d)) {
+            record("font-feature-settings", "", "font features on svg text are not supported");
+        }
         let kids: Vec<NodeId> = doc.children(node).to_vec();
         let filtered: Vec<bool> = kids.iter().map(|c| self.svg_filtered(*c)).collect();
         let masks: Vec<Option<String>> = kids.iter().map(|c| self.mask_of(*c)).collect();
@@ -1084,6 +1201,7 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
             ("fill", Some(paint_attr(s, s.fill()))),
             ("stroke", Some(paint_attr(s, s.stroke()))),
             ("stroke-width", Some(s.stroke_width().to_string())),
+            ("paint-order", (s.paint_order() == PaintOrder::Stroke).then(|| "stroke".to_string())),
             ("stroke-linecap", Some(s.stroke_linecap().as_css().to_string())),
             ("stroke-linejoin", Some(s.stroke_linejoin().as_css().to_string())),
             (dasharray.0, Some(dasharray.1)),
@@ -1109,11 +1227,11 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
         if skip.contains(&lname.as_str()) {
             continue;
         }
-        if lname == "style" && !skip.is_empty() {
-            let kept: Vec<&str> = a.value.split(';').filter(|d| d.split(':').next().is_some_and(|p| !skip.contains(&p.trim().to_ascii_lowercase().as_str()))).collect();
-            if !kept.is_empty() {
+        if lname == "style" {
+            let left = leftover_style(&a.value, styles.get(node), |p| skip.contains(&p) || overrides.iter().any(|(n, _)| *n == p));
+            if !left.is_empty() {
                 out.push_str(" style=\"");
-                escape(&kept.join(";"), out);
+                escape(&left, out);
                 out.push('"');
             }
             continue;
@@ -1133,6 +1251,17 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
         escape(v, out);
         out.push('"');
     }
+}
+
+/// The inline declarations that no written attribute stands for, with `var()` resolved. In svg a `style` declaration beats the attribute.
+fn leftover_style(style: &str, computed: Option<&ComputedStyle>, written: impl Fn(&str) -> bool) -> String {
+    let vars = computed.map(ComputedStyle::custom_map).unwrap_or_default();
+    parse_declarations(style)
+        .into_iter()
+        .filter(|d| !d.name.starts_with("--") && !written(&d.name))
+        .filter_map(|d| Some(format!("{}:{}", d.name, substitute_vars(&d.value, &vars)?)))
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 /// The computed values of the svg presentation attributes that are also box properties, as the attributes usvg reads; `None`
