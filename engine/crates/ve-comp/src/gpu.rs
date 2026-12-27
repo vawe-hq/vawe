@@ -95,9 +95,11 @@ struct WarpTextures {
     drawn_scene: Option<(Encoding, u64)>,
     /// The uniform of the last warp into the result texture.
     warped: Option<Vec<u8>>,
+    /// The last frame that drew `image`.
+    used: u64,
 }
 
-/// Warp outputs kept between frames; past this the cache starts over.
+/// Warp outputs kept between frames; past this the ones the current frame has not drawn are dropped.
 const MAX_WARPS: usize = 64;
 
 struct Pipes {
@@ -504,9 +506,13 @@ impl GpuCompositor {
         }
         if !self.warps.contains_key(&key) {
             if self.warps.len() >= MAX_WARPS {
-                for (_, old) in self.warps.drain() {
-                    self.renderer.override_image(&old.image, None);
-                }
+                let (renderer, frame) = (&mut self.renderer, self.frame);
+                self.warps.retain(|_, old| {
+                    if old.used != frame {
+                        renderer.override_image(&old.image, None);
+                    }
+                    old.used == frame
+                });
             }
             let (sw, sh) = pass.source_size;
             let src = storage_texture(&self.device, sw, sh, TextureUsages::COPY_DST);
@@ -527,7 +533,7 @@ impl GpuCompositor {
                 &pass.image,
                 Some(wgpu::TexelCopyTextureInfoBase { texture: dst.clone(), mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }),
             );
-            self.warps.insert(key, WarpTextures { src, src_view, src_size: pass.source_size, _dst: dst, uniform, group, image: pass.image.clone(), uploaded: None, drawn_scene: None, warped: None });
+            self.warps.insert(key, WarpTextures { src, src_view, src_size: pass.source_size, _dst: dst, uniform, group, image: pass.image.clone(), uploaded: None, drawn_scene: None, warped: None, used: 0 });
         }
         self.warps.get_mut(&key).expect("just inserted")
     }
@@ -550,6 +556,7 @@ impl GpuCompositor {
         let key = pass.image.data.id();
         self.warp_textures(pass);
         let t = self.warps.get_mut(&key).ok_or_else(|| CompError::Render("warp textures were not created".into()))?;
+        t.used = self.frame;
         let (sw, sh) = pass.source_size;
         let mut source_changed = true;
         match &pass.source {

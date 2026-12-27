@@ -276,8 +276,9 @@ impl<'a> Builder<'a> {
         if s.backdrop_filter().is_empty() || s.visibility() != Visibility::Visible || rect.w <= 0.0 || rect.h <= 0.0 {
             return None;
         }
-        let refusal = if !l.filters.is_empty() {
-            Some("on an element with filter")
+        // Chrome filters the backdrop and the content apart under `filter`. A blur gives the same pixels either way.
+        let refusal = if l.filters.iter().any(|f| !matches!(f, Filter::Blur(_))) {
+            Some("on an element with a filter other than blur()")
         } else if l.blend != BlendMode::Normal {
             Some("on an element with mix-blend-mode")
         } else if s.mask_image().iter().any(|i| !matches!(i, css::Image::None)) {

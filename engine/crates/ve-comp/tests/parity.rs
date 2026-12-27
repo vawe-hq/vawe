@@ -80,3 +80,10 @@ fn a_backdrop_follows_what_is_under_it() {
         assert_eq!(ve_comp::Compositor::render(&mut reused, f).unwrap().data, fresh.data, "frame {i}");
     }
 }
+
+#[test]
+fn a_frame_with_more_warps_than_the_cache_holds_draws() {
+    let Ok(mut g) = GpuCompositor::new() else { return };
+    let cards = (0..65).flat_map(|i| card(20.0, 1.0, Affine::translate(f64::from(i), 0.0))).collect();
+    ve_comp::Compositor::render(&mut g, &list(cards)).unwrap();
+}

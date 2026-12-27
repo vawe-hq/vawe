@@ -8,6 +8,7 @@ div, i { position: absolute; display: block; }
 .g { border-radius: 36px; background: rgb(255 255 255 / .12); }
 h1 { position: absolute; margin: 0; left: 40px; top: 150px; font: 700 150px sans-serif; color: #fff; }
 @keyframes blur { from { backdrop-filter: blur(0px) saturate(1); } to { backdrop-filter: blur(30px) saturate(2); } }
+@keyframes enter { from { filter: blur(8px); } to { filter: blur(0px); } }
 @keyframes move { from { transform: translateX(0); opacity: 1; } to { transform: translateX(300px); opacity: .7; } }
 </style></head><body>
 <i class="s" style="left:120px;background:#ff3b6b"></i><i class="s" style="left:420px;background:#2be0a8"></i>
@@ -31,4 +32,5 @@ h1 { position: absolute; margin: 0; left: 40px; top: 150px; font: 700 150px sans
 <div class="g" style="left:1040px;top:760px;width:560px;height:260px;backdrop-filter:blur(10px);scale:1.1">
   <div class="g" style="left:220px;top:60px;width:300px;height:150px;backdrop-filter:blur(8px) sepia(1)"></div>
 </div>
+<div class="g" style="left:1640px;top:760px;width:240px;height:260px;backdrop-filter:blur(10px);animation:enter 1s linear both"></div>
 </body></html>
