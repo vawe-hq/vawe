@@ -272,6 +272,31 @@ fn calc_with_percent_on_an_inline_block_is_recorded_not_guessed() {
 }
 
 #[test]
+fn calc_resolves_against_the_size_css_gives_the_containing_block() {
+    let size = |style: &str| {
+        let (doc, tree) = lay(&format!("<style>html,body{{margin:0}}#p{{position:relative;width:400px;height:300px}}#c{{height:calc(100% - 20px)}}{style}</style><div id=p><div id=q><div id=c></div></div></div>"));
+        let r = rect(&doc, &tree, "c");
+        (r.w, r.h)
+    };
+    assert_eq!(size("#q{position:absolute;inset:0}").1, 280.0, "a box sized by its insets");
+    assert_eq!(size("#q{position:absolute;inset:10px;padding:30px}#c{position:absolute;width:calc(100% - 20px)}"), (360.0, 260.0), "the padding box, for an absolute child");
+    assert_eq!(size("#p{display:flex}#q{flex:1}").1, 280.0, "a stretched flex item");
+    assert_eq!(size("#p{display:flex;flex-direction:column}#q{flex:1}").1, 280.0, "a grown flex item");
+    assert_eq!(size("#p{display:grid;grid-template-columns:100px 300px}#q{grid-column:2}#c{width:calc(100% - 20px)}"), (280.0, 280.0), "a grid cell");
+    assert_eq!(size("#p{display:grid;grid-template-columns:100px 300px}#q{display:grid;grid-column:2;grid-template-columns:200px 100px}#c{grid-column:1;width:calc(100% - 20px)}"), (180.0, 280.0), "a cell, not its grid");
+    assert_eq!(size("#p{height:auto}").1, 0.0, "an auto height, where the percentage is auto too");
+}
+
+#[test]
+fn display_contents_drops_its_own_box_and_keeps_its_children() {
+    let (doc, tree) = lay("<style>html,body{margin:0}#p{display:grid;grid-template-columns:100px 300px;height:50px}#q{display:contents;padding:9px}</style><div id=p><div id=q><div id=a></div><div id=b></div></div></div>");
+    let (a, b) = (rect(&doc, &tree, "a"), rect(&doc, &tree, "b"));
+    assert_eq!((a.x, a.y, a.w, a.h), (0.0, 0.0, 100.0, 50.0));
+    assert_eq!((b.x, b.y, b.w, b.h), (100.0, 0.0, 300.0, 50.0));
+    assert!(tree.bounding_rect(doc.get_element_by_id("q").unwrap()).is_none());
+}
+
+#[test]
 fn calc_nested_in_two_levels_settles() {
     let (doc, tree) = lay("<style>html,body{margin:0}#a{width:calc(100% - 100px)}#b{width:calc(100% - 50px);height:5px}</style><div id=a><div id=b></div></div>");
     assert_eq!(rect(&doc, &tree, "b").w, 1000.0 - 100.0 - 50.0);
@@ -774,4 +799,11 @@ fn width_fit_content_shrinks_to_its_text_and_takes_the_room_when_the_text_wraps(
     let (doc, tree) = lay(r#"<style>body{margin:0;font:20px/20px monospace}p{width:200px;margin:0}div{width:fit-content}</style>
         <p></p><section style="width:200px"><div id=l>aaaaaaaaaa bbbbbbbbbb</div></section>"#);
     assert_eq!(tree.bounding_rect(doc.get_element_by_id("l").unwrap()).unwrap().w, 200.0);
+}
+
+#[test]
+fn a_negative_calc_is_zero_for_a_size_and_kept_for_a_margin() {
+    let (doc, tree) = calc_page("#c{width:calc(10% - 100px);height:10px;padding-left:calc(10% - 50px);margin-left:calc(10% - 50px)}");
+    let r = rect(&doc, &tree, "c");
+    assert_eq!((r.x, r.w), (-10.0, 0.0));
 }

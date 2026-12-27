@@ -89,7 +89,7 @@ Checked on crates.io and docs.rs on 2026-12-09. Pins are exact in the root `Carg
 | selectors | 0.43.0 | Servo selector matching; the `Element` impl is the style agent's job |
 | cssparser | 0.38.0 | used by selectors |
 | lightningcss | 1.0.0-alpha.72 | typed property parse, no default features |
-| taffy | 0.16.1 | block, flex, grid |
+| taffy | 0.16.1, vendored in `vendor/taffy` | block, flex, grid; one change, `px_plus_percent` in `src/tree/taffy_tree.rs`: `TaffyTree` resolves a `calc()` that mixes px and `%` (upstream answers 0). Drop the vendor copy when `TaffyTree` takes a calc resolver |
 | parley, fontique | 0.14.0 | text layout and font fallback; both need peniko 0.6 |
 | parley_engine | 0.14.0, vendored in `vendor/parley_engine` | one change, `blink_mac_ascent` in `src/shape/shaped_text.rs`: a font named Times, Helvetica or Courier gets Blink's macOS ascent (rounded ascent plus 15% of rounded ascent + descent, `FontMetrics::AscentDescentWithHacks`). The bundled sans and serif faces carry those names (`ve-layout/src/fonts.rs`). Drop the vendor copy when parley takes a metrics hook |
 | fontique | 0.14.0, vendored in `vendor/fontique` | one change, `FontInfoOverride::weight_range` in `src/font.rs`: a page `@font-face` face keeps its `font-weight` range, and `synthesis` follows Blink with it: the `wght` axis takes the asked weight clamped to the range, and a face whose range ends below 600 is emboldened when 600 or more is asked; and `FontInfoOverride::width_range`: font matching takes the asked width clamped to a face's `font-stretch` range, and so does the `wdth` axis. Drop the vendor copy when fontique takes `@font-face` ranges |

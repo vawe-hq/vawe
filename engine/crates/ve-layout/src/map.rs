@@ -30,46 +30,40 @@ pub fn display_of(cs: &ComputedStyle) -> Option<(Inner, bool)> {
     })
 }
 
-/// The size a percentage resolves against: the containing block's content width, and its height when that is definite.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Basis {
-    pub width: f32,
-    pub height: Option<f32>,
+/// A length-percentage where a negative value is 0.
+fn lp(v: css::LengthPercentage) -> LengthPercentage {
+    signed(v, false)
 }
 
-/// A length-percentage as Taffy takes it. A fixed part mixed with a percentage is a `calc()` that Taffy cannot resolve: it
-/// becomes px once the containing block is known (`Builder::resolve_calc`), and the percentage alone until then.
-fn lp(v: css::LengthPercentage, basis: Option<f32>) -> LengthPercentage {
+fn signed(v: css::LengthPercentage, allow_negative: bool) -> LengthPercentage {
     match (v.px != 0.0, v.percent != 0.0) {
         (_, false) => length(v.px),
         (false, true) => percent(v.percent / 100.0),
-        (true, true) => match basis {
-            Some(b) => length(v.resolve(b)),
-            None => percent(v.percent / 100.0),
-        },
+        (true, true) => LengthPercentage::calc(taffy::px_plus_percent(v.px, v.percent, allow_negative)),
     }
 }
 
-fn lpa(v: css::LengthPercentageAuto, basis: Option<f32>) -> LengthPercentageAuto {
+/// A margin or an inset, which may be negative.
+fn lpa(v: css::LengthPercentageAuto) -> LengthPercentageAuto {
     match v {
         css::LengthPercentageAuto::Auto => auto(),
-        css::LengthPercentageAuto::Lp(l) => lp(l, basis).into(),
+        css::LengthPercentageAuto::Lp(l) => signed(l, true).into(),
     }
 }
 
-fn dim(v: css::Size, basis: Option<f32>, what: &str) -> Dimension {
+fn dim(v: css::Size, what: &str) -> Dimension {
     match v {
         css::Size::Auto | css::Size::None => auto(),
-        css::Size::Lp(l) => lp(l, basis).into(),
+        css::Size::Lp(l) => lp(l).into(),
         css::Size::FitContent if what == "width" => Dimension::fit_content(),
         css::Size::MinContent | css::Size::MaxContent | css::Size::FitContent => intrinsic(v, what),
     }
 }
 
-fn limit(v: css::Size, basis: Option<f32>, what: &str) -> LengthPercentageAuto {
+fn limit(v: css::Size, what: &str) -> LengthPercentageAuto {
     match v {
         css::Size::Auto | css::Size::None => auto(),
-        css::Size::Lp(l) => lp(l, basis).into(),
+        css::Size::Lp(l) => lp(l).into(),
         css::Size::MinContent | css::Size::MaxContent | css::Size::FitContent => intrinsic(v, what),
     }
 }
@@ -222,12 +216,6 @@ fn grid_auto_flow(f: css::GridAutoFlow) -> GridAutoFlow {
 
 /// The Taffy style of an element box. `inner` is its layout mode after blockification.
 pub fn taffy_style(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Option<f32>>>) -> Style {
-    taffy_style_in(cs, inner, replaced, None)
-}
-
-/// As `taffy_style`, with `calc()` that mixes `%` and a fixed part resolved against the containing block `cb`.
-pub fn taffy_style_in(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Option<f32>>>, cb: Option<Basis>) -> Style {
-    let (bw, bh) = (cb.map(|c| c.width), cb.and_then(|c| c.height));
     let mut style = Style {
         display: match inner {
             Inner::Block => Display::Block,
@@ -246,12 +234,12 @@ pub fn taffy_style_in(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Op
             css::Position::Fixed => Position::Fixed,
             css::Position::Sticky => Position::Sticky,
         },
-        inset: Rect { left: lpa(cs.left(), bw), right: lpa(cs.right(), bw), top: lpa(cs.top(), bh), bottom: lpa(cs.bottom(), bh) },
-        size: Size { width: dim(cs.width(), bw, "width"), height: dim(cs.height(), bh, "height") },
-        min_size: Size { width: limit(cs.min_width(), bw, "min-width"), height: limit(cs.min_height(), bh, "min-height") },
-        max_size: Size { width: limit(cs.max_width(), bw, "max-width"), height: limit(cs.max_height(), bh, "max-height") },
-        margin: Rect { left: lpa(cs.margin_left(), bw), right: lpa(cs.margin_right(), bw), top: lpa(cs.margin_top(), bw), bottom: lpa(cs.margin_bottom(), bw) },
-        padding: Rect { left: lp(cs.padding_left(), bw), right: lp(cs.padding_right(), bw), top: lp(cs.padding_top(), bw), bottom: lp(cs.padding_bottom(), bw) },
+        inset: Rect { left: lpa(cs.left()), right: lpa(cs.right()), top: lpa(cs.top()), bottom: lpa(cs.bottom()) },
+        size: Size { width: dim(cs.width(), "width"), height: dim(cs.height(), "height") },
+        min_size: Size { width: limit(cs.min_width(), "min-width"), height: limit(cs.min_height(), "min-height") },
+        max_size: Size { width: limit(cs.max_width(), "max-width"), height: limit(cs.max_height(), "max-height") },
+        margin: Rect { left: lpa(cs.margin_left()), right: lpa(cs.margin_right()), top: lpa(cs.margin_top()), bottom: lpa(cs.margin_bottom()) },
+        padding: Rect { left: lp(cs.padding_left()), right: lp(cs.padding_right()), top: lp(cs.padding_top()), bottom: lp(cs.padding_bottom()) },
         border: Rect { left: length(cs.border_left_width()), right: length(cs.border_right_width()), top: length(cs.border_top_width()), bottom: length(cs.border_bottom_width()) },
         align_items: align_items(cs.align_items(), "align-items"),
         align_self: self_align(cs.align_self(), "align-self"),
@@ -259,7 +247,7 @@ pub fn taffy_style_in(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Op
         justify_self: self_align(cs.justify_self(), "justify-self"),
         align_content: align_content(cs.align_content(), "align-content"),
         justify_content: align_content(cs.justify_content(), "justify-content"),
-        gap: Size { width: lp(cs.column_gap(), bw), height: lp(cs.row_gap(), bh) },
+        gap: Size { width: lp(cs.column_gap()), height: lp(cs.row_gap()) },
         flex_direction: match cs.flex_direction() {
             css::FlexDirection::Row => FlexDirection::Row,
             css::FlexDirection::RowReverse => FlexDirection::RowReverse,
@@ -271,7 +259,7 @@ pub fn taffy_style_in(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Op
             css::FlexWrap::Wrap => FlexWrap::Wrap,
             css::FlexWrap::WrapReverse => FlexWrap::WrapReverse,
         },
-        flex_basis: dim(cs.flex_basis(), bw, "flex-basis"),
+        flex_basis: dim(cs.flex_basis(), "flex-basis"),
         flex_grow: cs.flex_grow(),
         flex_shrink: cs.flex_shrink(),
         aspect_ratio: cs.aspect_ratio().filter(|r| *r > 0.0),

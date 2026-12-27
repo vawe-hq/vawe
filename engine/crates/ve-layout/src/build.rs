@@ -9,7 +9,7 @@ use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::typed::{self as css, ComputedStyle, StyleMap};
 
-use crate::map::{Basis, Inner, display_of, intrinsic_widths, taffy_style, taffy_style_in, uses_pct_calc};
+use crate::map::{Inner, display_of, intrinsic_widths, taffy_style, uses_pct_calc};
 use crate::{BoxKind, FontRegistry};
 
 pub(crate) type TNode = taffy::NodeId;
@@ -525,6 +525,10 @@ impl<'a> Builder<'a> {
                 NodeKind::Text(_) => out.push(Flow::Text { node: c, owners: owners.clone() }),
                 NodeKind::Element(e) => {
                     let Some(cs) = self.style_of(c) else { continue };
+                    if cs.display() == css::Display::Contents && !is_replaced(self.doc, c) {
+                        self.flatten_into(c, container_inner, owners, out);
+                        continue;
+                    }
                     let Some((_, inline_level)) = display_of(cs) else { continue };
                     if self.doc.is_pseudo(c) && cs.content().text().is_none() {
                         continue;
@@ -644,6 +648,9 @@ impl<'a> Builder<'a> {
                     self.atomic_depth -= 1;
                     let Some(b) = b else { continue };
                     let t = self.built[b].t;
+                    if self.style_of(c).is_some_and(uses_pct_calc) {
+                        ve_dom::diag::problem("calc() with a percentage on an inline-block or inline-flex box is not supported");
+                    }
                     self.compute_subtree(t);
                     let lay = *keep(&mut self.errors, self.taffy.layout(t), "atomic inline layout")?;
                     let baseline = self.atomic_baseline(b);
@@ -723,65 +730,6 @@ impl<'a> Builder<'a> {
         keep(&mut self.errors, r, "layout");
     }
 
-    /// Taffy cannot resolve `calc()` that mixes `%` and a fixed part, so those boxes are laid out once with the `%` part
-    /// alone, then restyled with the value resolved against the containing block, until no box changes. True when a box has one.
-    pub fn resolve_calc(&mut self, top: usize, width: f32, height: f32) -> bool {
-        let pending: Vec<usize> = (0..self.built.len()).filter(|&i| self.built[i].dom.and_then(|n| self.style_of(n)).is_some_and(uses_pct_calc)).collect();
-        if pending.is_empty() {
-            return false;
-        }
-        let mut parent: Vec<Option<usize>> = vec![None; self.built.len()];
-        for (i, b) in self.built.iter().enumerate() {
-            for &c in &b.children {
-                parent[c] = Some(i);
-            }
-        }
-        let t = self.built[top].t;
-        for _ in 0..8 {
-            let mut changed = false;
-            for &i in &pending {
-                let Some(node) = self.built[i].dom else { continue };
-                let Some(cs) = self.style_of(node) else { continue };
-                let Some(p) = parent[i] else {
-                    ve_dom::diag::problem("calc() with a percentage on an inline-block or inline-flex box is not supported");
-                    continue;
-                };
-                let Some(basis) = self.basis_of(p) else { continue };
-                let inner = match self.built[i].kind {
-                    BoxKind::Flex => Inner::Flex,
-                    BoxKind::Grid => Inner::Grid,
-                    _ => Inner::Block,
-                };
-                let replaced = matches!(self.built[i].kind, BoxKind::Replaced | BoxKind::Svg).then(|| self.replaced_size(node, cs));
-                let mut style = taffy_style_in(cs, inner, replaced.map(|r| r.0), Some(basis));
-                style.aspect_ratio = style.aspect_ratio.or(replaced.and_then(|r| r.1));
-                let tn = self.built[i].t;
-                if self.taffy.style(tn).is_ok_and(|old| *old != style) {
-                    let r = self.taffy.set_style(tn, style);
-                    keep(&mut self.errors, r, "calc() restyle");
-                    self.fit_intrinsic_width(tn, cs);
-                    changed = true;
-                }
-            }
-            if !changed {
-                return true;
-            }
-            self.compute_root(t, width, height);
-        }
-        ve_dom::diag::problem("calc() with a percentage does not settle after 8 layout passes");
-        true
-    }
-
-    /// The content box of built box `p`: what a percentage on its child resolves against.
-    fn basis_of(&mut self, p: usize) -> Option<Basis> {
-        let tn = self.built[p].t;
-        let lay = *keep(&mut self.errors, self.taffy.layout(tn), "containing block layout")?;
-        let width = lay.size.width - lay.padding.left - lay.padding.right - lay.border.left - lay.border.right;
-        let definite_height = self.taffy.style(tn).is_ok_and(|s| s.size.height != taffy::Dimension::AUTO) || self.built[p].dom.is_none();
-        let height = definite_height.then_some(lay.size.height - lay.padding.top - lay.padding.bottom - lay.border.top - lay.border.bottom);
-        Some(Basis { width, height })
-    }
-
     /// Gives the boxes and text of `nodes` their style in `self.styles`, in a tree built from other styles that differ only
     /// in properties `restyles_in_place` names. False when a box of `nodes` needs the tree built again.
     pub fn restyle(&mut self, boxes: &HashMap<NodeId, usize>, nodes: &HashSet<NodeId>) -> bool {
@@ -796,7 +744,7 @@ impl<'a> Builder<'a> {
                 _ => return false,
             };
             let Some(cs) = styles.get(*n) else { return false };
-            if in_atomic || uses_pct_calc(cs) || intrinsic_widths(cs).iter().any(Option::is_some) {
+            if in_atomic || intrinsic_widths(cs).iter().any(Option::is_some) {
                 return false;
             }
             let style = taffy_style(cs, inner, None);
@@ -1026,8 +974,8 @@ fn shape_key(ifc: &Ifc, text: &str) -> String {
 /// Taffy measure callback: text leaves size themselves with parley, other leaves are empty boxes.
 pub(crate) fn measure(env: &mut Env, inputs: taffy::LayoutInput, ctx: Option<&mut Ctx>, style: &taffy::Style) -> taffy::LayoutOutput {
     match ctx {
-        Some(Ctx::Ifc(ifc)) => compute_leaf_layout(inputs, style, |_, _| 0.0, |known, avail| measure_ifc(env, ifc, known, avail)),
-        None => compute_leaf_layout(inputs, style, |_, _| 0.0, |_, _| Size::ZERO),
+        Some(Ctx::Ifc(ifc)) => compute_leaf_layout(inputs, style, taffy::px_plus_percent_value, |known, avail| measure_ifc(env, ifc, known, avail)),
+        None => compute_leaf_layout(inputs, style, taffy::px_plus_percent_value, |_, _| Size::ZERO),
     }
 }
 

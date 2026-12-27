@@ -12,6 +12,7 @@ In this repository:
 
 - parley_engine and fontique (vendor/), with changes named in Cargo.toml. Apache-2.0 OR MIT.
   License texts: vendor/parley_engine and vendor/fontique.
+- taffy (vendor/), with the change named in Cargo.toml. MIT. License text: LICENSE-MIT there.
 - Liberation fonts (crates/ve-layout/fonts). License text: LICENSE-Liberation.txt there.
 - DejaVu fonts (crates/ve-layout/fonts). License text: LICENSE-DejaVu.txt there.
 - three.js (examples/three-webgpu/vendor). MIT. License text: three.LICENSE there.

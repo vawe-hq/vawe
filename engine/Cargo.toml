@@ -73,6 +73,8 @@ codegen-units = 16
 
 # parley_engine 0.14.0 with Blink's macOS ascent rounding for Times and Helvetica: vendor/parley_engine/src/shape/shaped_text.rs, `blink_mac_ascent`.
 # fontique 0.14.0 with Blink's `@font-face` weight range: vendor/fontique/src/font.rs, `FontInfoOverride::weight_range`.
+# taffy 0.16.1 with `calc()` in its own tree: vendor/taffy/src/tree/taffy_tree.rs, `px_plus_percent`.
 [patch.crates-io]
 parley_engine = { path = "vendor/parley_engine" }
 fontique = { path = "vendor/fontique" }
+taffy = { path = "vendor/taffy" }
