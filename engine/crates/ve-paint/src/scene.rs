@@ -130,7 +130,7 @@ const QUANT: f64 = 64.0;
 enum Kind {
     Neutral,
     Layer,
-    Filter { params: LayerParams },
+    Filter { params: LayerParams, margin: f64 },
     Project { params: LayerParams, plan: Option<LayerRaster> },
 }
 
@@ -488,8 +488,11 @@ impl State<'_> {
             return;
         }
         if !p.filters.is_empty() {
+            let margin = f64::from(crate::filter_margin(&p.filters, tf.as_coeffs()));
+            let canvas = self.target();
+            self.targets.push(Rect::new(0.0, 0.0, canvas.x1 + 2.0 * margin, canvas.y1 + 2.0 * margin));
             self.scenes.push(Scene::new());
-            self.frames.push(Frame { tf, kind: Kind::Filter { params: p.clone() }, bbox: None });
+            self.frames.push(Frame { tf: kurbo::Affine::translate((margin, margin)) * tf, kind: Kind::Filter { params: p.clone(), margin }, bbox: None });
             return;
         }
         let needs = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate || p.clip.is_some();
@@ -518,10 +521,10 @@ impl State<'_> {
         match f.kind {
             Kind::Neutral => {}
             Kind::Layer => self.scene().pop_layer(),
-            Kind::Filter { params } => {
+            Kind::Filter { params, margin } => {
                 #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
                 let sub = self.scenes.pop().unwrap_or_default();
-                bbox = self.finish_filter(f.tf, params, sub, f.bbox);
+                bbox = self.finish_filter(f.tf, params, sub, f.bbox, margin);
             }
             Kind::Project { params, plan } => {
                 #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
@@ -603,7 +606,7 @@ impl State<'_> {
         scene.pop_layer();
     }
 
-    fn finish_filter(&mut self, tf: kurbo::Affine, p: LayerParams, sub: Scene, bbox: Option<Rect>) -> Option<Rect> {
+    fn finish_filter(&mut self, tf: kurbo::Affine, p: LayerParams, sub: Scene, bbox: Option<Rect>, margin: f64) -> Option<Rect> {
         let [a, b, c, d, ..] = tf.as_coeffs();
         let scale = (a * d - b * c).abs().sqrt();
         let mut ops = Vec::new();
@@ -647,12 +650,16 @@ impl State<'_> {
             (Some(b), Some(r)) => b.union(r),
             (Some(b), None) => b,
             (None, Some(r)) => r,
-            (None, None) => return None,
+            (None, None) => {
+                self.targets.pop();
+                return None;
+            }
         };
         let wanted = Rect::new(content.x0 - reach - shift.0, content.y0 - reach - shift.1, content.x1 + reach + shift.0, content.y1 + reach + shift.1);
         let canvas = self.target();
         let clamped = wanted.intersect(canvas);
         if clamped.width() <= 0.0 || clamped.height() <= 0.0 {
+            self.targets.pop();
             return None;
         }
         let x0 = ((clamped.x0 / QUANT).floor() * QUANT).max(0.0);
@@ -671,6 +678,10 @@ impl State<'_> {
         let image = self.b.image_for(slot, w, h);
         self.passes.push(Pass::Filter(Box::new(FilterPass { scene: local, width: w, height: h, origin: (x0 as u32, y0 as u32), ops, image: image.clone() })));
 
+        // The content was drawn `margin` pixels in from the edges of a larger canvas.
+        self.targets.pop();
+        let back = kurbo::Affine::translate((-margin, -margin));
+        let tf = back * tf;
         let layered = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate || p.clip.is_some();
         if layered {
             let params = (p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate).then(|| (blend(p.blend), p.opacity));
@@ -680,11 +691,11 @@ impl State<'_> {
                 None => push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &canvas, params),
             }
         }
-        self.scene().draw_image(&image, kurbo::Affine::translate((x0, y0)));
+        self.scene().draw_image(&image, back * kurbo::Affine::translate((x0, y0)));
         if layered {
             self.scene().pop_layer();
         }
-        Some(Rect::new(x0, y0, x1, y1))
+        Some(back.transform_rect_bbox(Rect::new(x0, y0, x1, y1)).intersect(self.target()))
     }
 
     /// Queues a warp of `source` and returns its image and where it lands, in target pixels. The region is widened to whole

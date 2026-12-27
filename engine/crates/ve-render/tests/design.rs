@@ -254,3 +254,11 @@ fn a_style_sheet_a_script_writes_is_drawn() {
     assert_eq!(pixel(&frame.data, 1920, 195, 150), [0, 0, 0xff]);
     assert_eq!(r.eval_json("(() => { const s = document.querySelectorAll('style')[1].sheet; s.deleteRule(0); return [s.cssRules.length, getComputedStyle(document.getElementById('a')).backgroundColor]; })()").unwrap(), r#"[3,"rgba(0, 0, 0, 0)"]"#);
 }
+
+#[test]
+fn what_is_off_the_frame_still_blurs_into_it() {
+    let html = r#"<!DOCTYPE html><style>*{margin:0}body{background:#fff}div{position:absolute;left:-200px;top:-200px;width:600px;height:600px;background:#000;filter:blur(30px)}</style><div></div>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("edge.html"), (1920, 1080)).unwrap();
+    let frame = r.frame_at(0.0).unwrap();
+    assert_eq!(pixel(&frame.data, 1920, 0, 0), [0, 0, 0]);
+}

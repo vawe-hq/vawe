@@ -29,7 +29,7 @@ struct Surface {
 enum Kind {
     Neutral,
     Layer,
-    Filter(LayerParams),
+    Filter(LayerParams, u32),
     Project(LayerParams, Option<LayerRaster>),
 }
 
@@ -615,8 +615,12 @@ impl CpuCompositor {
             return;
         }
         if !p.filters.is_empty() {
-            self.new_surface();
-            self.frames.push(State { tf, kind: Kind::Filter(p.clone()) });
+            let (w, h) = self.target();
+            let margin = ve_paint::filter_margin(&p.filters, tf.as_coeffs()).min(u32::from(u16::MAX - w.max(h)) / 2);
+            let extra = 2 * margin as u16;
+            self.new_surface_sized(w + extra, h + extra);
+            let tf = KAffine::translate((f64::from(margin), f64::from(margin))) * tf;
+            self.frames.push(State { tf, kind: Kind::Filter(p.clone(), margin) });
             return;
         }
         if p.clip.is_none() && !is_grouped(p) {
@@ -640,7 +644,7 @@ impl CpuCompositor {
         match f.kind {
             Kind::Neutral => {}
             Kind::Layer => self.cur().ctx.pop_layer(),
-            Kind::Filter(p) => self.finish_filter(f.tf, &p),
+            Kind::Filter(p, margin) => self.finish_filter(f.tf, &p, margin),
             Kind::Project(p, plan) => self.finish_project(&p, plan),
         }
     }
@@ -657,12 +661,12 @@ impl CpuCompositor {
             image.data_as_u8_slice_mut().copy_from_slice(&px);
             self.warped = px;
             let tf = self.tf();
-            self.paint_image(image, (x as usize, y as usize), tf, p);
+            self.paint_image(image, (f64::from(x), f64::from(y)), tf, p);
         }
         self.recycle(s);
     }
 
-    fn finish_filter(&mut self, tf: KAffine, p: &LayerParams) {
+    fn finish_filter(&mut self, tf: KAffine, p: &LayerParams, margin: u32) {
         let mut s = self.surfaces.pop().expect("filter surface");
         s.rasterize(&mut self.resources);
         let [a, b, c, d, ..] = tf.as_coeffs();
@@ -718,7 +722,8 @@ impl CpuCompositor {
                 }
             }
             let image = self.store_region(rw, rh);
-            self.paint_image(image, (rx0, ry0), tf, p);
+            let margin = f64::from(margin);
+            self.paint_image(image, (rx0 as f64 - margin, ry0 as f64 - margin), KAffine::translate((-margin, -margin)) * tf, p);
         }
         self.recycle(s);
     }
@@ -878,7 +883,7 @@ impl CpuCompositor {
         pm
     }
 
-    fn paint_image(&mut self, image: Pixmap, origin: (usize, usize), tf: KAffine, p: &LayerParams) {
+    fn paint_image(&mut self, image: Pixmap, origin: (f64, f64), tf: KAffine, p: &LayerParams) {
         let layered = is_grouped(p) || p.clip.is_some();
         let canvas = self.canvas();
         let ctx = &mut self.cur().ctx;
@@ -886,7 +891,7 @@ impl CpuCompositor {
         let area = Rect::new(0.0, 0.0, image.width() as f64, image.height() as f64);
         let sampler = ImageSampler { quality: ImageQuality::Low, ..Default::default() };
         ctx.reset_paint_transform();
-        ctx.set_transform(KAffine::translate((origin.0 as f64, origin.1 as f64)));
+        ctx.set_transform(KAffine::translate(origin));
         ctx.set_paint(Image { image: ImageSource::Pixmap(Arc::new(image)), sampler });
         ctx.fill_rect(&area);
         if layered {
