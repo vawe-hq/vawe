@@ -504,7 +504,7 @@ mod tests {
     #[test]
     fn unsupported_css_and_zero_pages_fail() {
         let (dir, page) = setup("check");
-        std::fs::write(&page, "<meta name=duration content=0.2><style>body{backdrop-filter:blur(2px)}</style><body>").unwrap();
+        std::fs::write(&page, "<meta name=duration content=0.2><style>body{offset-path:circle()}</style><body>").unwrap();
         let res = verify_page(&page, "p", &opts(&dir, false), &refs(&dir));
         assert!(!res.check_ok && !res.passed());
         let err = run_verify(&[], None, &opts(&dir, false), &refs(&dir)).unwrap_err();

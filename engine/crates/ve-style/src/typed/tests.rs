@@ -136,7 +136,7 @@ fn three_d_transforms_and_their_properties_are_typed() {
 
 #[test]
 fn unsupported_declarations_are_recorded_with_the_element() {
-    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:brightness(2);mask-type:alpha;display:flex}</style><body><div id=a class=k>");
+    let (doc, map) = resolve("<style>#a{zoom:2;width:bogus;filter:url(a.svg#f);mask-type:alpha;display:flex}</style><body><div id=a class=k>");
     let s = of(&doc, &map, "a");
     assert_eq!(s.display(), Display::Flex);
     let props: Vec<&str> = s.unsupported().iter().map(|u| u.property.as_str()).collect();
@@ -257,6 +257,14 @@ fn a_computed_length_has_six_significant_digits() {
     let a = of(&doc, &map, "a");
     let got = ["font-size", "letter-spacing", "width"].map(|p| a.computed_text(p).unwrap());
     assert_eq!(got, ["103.513px", "-1.03513px", "0.1px"]);
+}
+
+#[test]
+fn filter_colour_functions_are_typed_and_print_as_numbers() {
+    let (doc, map) = resolve("<style>#a{filter:saturate(230%) blur(2px) hue-rotate(.5turn) invert()}</style><body><div id=a>");
+    let s = of(&doc, &map, "a");
+    assert_eq!(s.computed_text("filter").as_deref(), Some("saturate(2.3) blur(2px) hue-rotate(180deg) invert(1)"));
+    assert!(map.unsupported().is_empty());
 }
 
 #[test]

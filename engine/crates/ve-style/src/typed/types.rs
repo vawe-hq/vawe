@@ -176,6 +176,8 @@ pub struct Shadow {
 #[derive(Clone, Debug, PartialEq)]
 pub enum FilterOp {
     Blur(f32),
+    /// `amount` is a number (1 for 100%), or degrees for `hue-rotate`.
+    Color { function: crate::ColorFunction, amount: f32 },
     DropShadow { dx: f32, dy: f32, blur: f32, color: ColorValue },
     /// `url(#id)`: the id of an svg `<filter>` element (the text after the `#`).
     Url(String),
@@ -318,6 +320,8 @@ keywords! {
     FillRule { Nonzero = "nonzero", Evenodd = "evenodd" }
     StrokeLinecap { Butt = "butt", Round = "round", Square = "square" }
     StrokeLinejoin { Miter = "miter", Round = "round", Bevel = "bevel", MiterClip = "miter-clip", Arcs = "arcs" }
+    /// `crisp-edges` and `pixelated` draw alike in Chrome: nearest neighbour.
+    ImageRendering { Auto = "auto", Pixelated = "pixelated", CrispEdges = "crisp-edges" }
     ObjectFit { Fill = "fill", Contain = "contain", Cover = "cover", None = "none", ScaleDown = "scale-down" }
     AnimationDirection { Normal = "normal", Reverse = "reverse", Alternate = "alternate", AlternateReverse = "alternate-reverse" }
     AnimationFillMode { None = "none", Forwards = "forwards", Backwards = "backwards", Both = "both" }

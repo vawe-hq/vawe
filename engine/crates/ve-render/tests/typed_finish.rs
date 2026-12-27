@@ -8,7 +8,7 @@ fn open(html: &str) -> PageRenderer {
 #[test]
 fn an_animated_value_the_typed_style_rejects_fails_the_render() {
     let html = r#"<!DOCTYPE html><html><body><div id="a" style="width:100px;height:100px;background:red"></div><script>
-    document.getElementById('a').animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2)' }], { duration: 1000, fill: 'both' });</script></body></html>"#;
+    document.getElementById('a').animate([{ backdropFilter: 'drop-shadow(0px 0px 1px red)' }, { backdropFilter: 'drop-shadow(0px 0px 4px red)' }], { duration: 1000, fill: 'both' });</script></body></html>"#;
     let mut r = open(html);
     r.frame_at(500.0).unwrap();
     let err = r.check_faithful().unwrap_err().to_string();

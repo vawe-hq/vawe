@@ -103,6 +103,10 @@ fn filters(ops: &[FilterOp], cx: Rgba) -> String {
         .iter()
         .map(|f| match *f {
             FilterOp::Blur(r) => format!("blur({})", px(r)),
+            FilterOp::Color { function, amount } => {
+                let unit = if function == crate::ColorFunction::HueRotate { "deg" } else { "" };
+                format!("{}({}{unit})", function.name(), num(amount))
+            }
             FilterOp::Url(ref id) => format!("url(\"#{id}\")"),
             FilterOp::DropShadow { dx, dy, blur, color } => {
                 let c = match color {
@@ -386,6 +390,7 @@ impl ComputedStyle {
                 o => format!("{} {}", lp(o.x), lp(o.y)),
             },
             Longhand::Filter => filters(&self.filter, cx),
+            Longhand::BackdropFilter => filters(&self.backdrop_filter, cx),
             Longhand::TextShadow => if self.text_shadow.is_empty() { "none".into() } else { list(&self.text_shadow, |s| text_shadow(s, cx)) },
             Longhand::BoxShadow => if self.box_shadow.is_empty() { "none".into() } else { list(&self.box_shadow, |s| shadow(s, cx)) },
             Longhand::ClipPath => self.clip_path.as_ref().map_or_else(|| "none".into(), css),
@@ -452,6 +457,7 @@ impl ComputedStyle {
             Longhand::StrokeLinejoin => self.stroke_linejoin.as_css().into(),
             Longhand::StrokeDasharray => if self.stroke_dasharray.is_empty() { "none".into() } else { list(&self.stroke_dasharray, |v| px(*v)) },
             Longhand::StrokeDashoffset => px(self.stroke_dashoffset),
+            Longhand::ImageRendering => self.image_rendering.as_css().into(),
             Longhand::ObjectFit => self.object_fit.as_css().into(),
             Longhand::AnimationName => if self.animation_name.is_empty() { "none".into() } else { self.animation_name.join(", ") },
             Longhand::AnimationDuration => list(&self.animation_duration, |v| seconds(*v)),

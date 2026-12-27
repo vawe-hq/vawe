@@ -1,7 +1,7 @@
 // The GPU twin of `ve_comp::warp::resample`: same pixel centres, same 8-bit fixed-point weights, integer blend.
 
 struct W {
-    // m0.w is 1 when the source is a vello render, whose alpha is straight.
+    // m0.w is 1 when the source is a vello render, whose alpha is straight. m1's w bits are 1 for nearest sampling.
     m0: vec4<f32>,
     m1: vec4<f32>,
     m2: vec4<f32>,
@@ -45,8 +45,12 @@ fn warp(@builtin(global_invocation_id) id: vec3<u32>) {
         if (w.src.w == 0u) { v = clamp(v, -4.0, f32(w.src.y) + 4.0); }
         let fu = floor(u);
         let fv = floor(v);
-        let wx = u32(floor((u - fu) * 256.0 + 0.5));
-        let wy = u32(floor((v - fv) * 256.0 + 0.5));
+        var wx = u32(floor((u - fu) * 256.0 + 0.5));
+        var wy = u32(floor((v - fv) * 256.0 + 0.5));
+        if (bitcast<u32>(w.m1.w) == 1u) {
+            wx = select(0u, 256u, u - fu >= 0.5);
+            wy = select(0u, 256u, v - fv >= 0.5);
+        }
         let x0 = i32(fu);
         let y0 = i32(fv);
         let top = texel(x0, y0) * (256u - wx) + texel(x0 + 1, y0) * wx;

@@ -74,7 +74,7 @@ For a lightningcss length inside a structured value (`background_image`, `clip_p
 pub struct Unsupported { element: String, property: String, value: String, reason: String }
 ```
 Recorded for: a property not in the registry, a value lightningcss rejects, a value the registry cannot hold (3D transform,
-`filter: brightness()`, `vertical-align: middle`, a unit we do not know, a percentage where only px is possible), and every
+`filter: url()` of a file, `vertical-align: middle`, a unit we do not know, a percentage where only px is possible), and every
 stylesheet parse warning (`element: "<stylesheet>"`). `engine.unsupported()` covers the sheets (rules without `var()`);
 `ComputedStyle::unsupported()` and `StyleMap::unsupported()` cover elements, `style=""` and `var()` values. `check` and `render`
 must fail on any entry (reuse the reliability agent's fail-render mechanism). Never default a value that failed to map.

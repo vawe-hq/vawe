@@ -56,10 +56,15 @@ pub(crate) fn matrix(s: &ComputedStyle, rect: Rect) -> Mat4 {
 
 /// The functions of `filter`; `svg` resolves a `url(#id)` to its filter, or says why it cannot.
 pub(crate) fn filters(s: &ComputedStyle, svg: &dyn Fn(&str) -> Result<Filter, String>) -> Vec<Filter> {
+    filter_list(s, s.filter(), svg)
+}
+
+pub(crate) fn filter_list(s: &ComputedStyle, list: &[FilterOp], svg: &dyn Fn(&str) -> Result<Filter, String>) -> Vec<Filter> {
     let mut out = Vec::new();
-    for f in s.filter() {
+    for f in list {
         match *f {
             FilterOp::Blur(r) => out.push(Filter::Blur(r.max(0.0))),
+            FilterOp::Color { function, amount } => out.push(Filter::Matrix(function.matrix(amount))),
             FilterOp::DropShadow { dx, dy, blur, color } => out.push(Filter::DropShadow { dx, dy, blur, color: s.resolve_color(color) }),
             FilterOp::Url(ref id) => match svg(id) {
                 Ok(f) => out.push(f),

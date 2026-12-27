@@ -160,6 +160,8 @@ pub enum BlendMode {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Filter {
     Blur(f32),
+    /// A colour function: `brightness()`, `saturate()` and the rest.
+    Matrix(ve_style::ColorMatrix),
     DropShadow { dx: f32, dy: f32, blur: f32, color: Rgba },
     /// `filter: url(#id)` or an svg `filter` attribute, resolved to its primitives.
     Svg(svgfilter::SvgFilter),
@@ -186,6 +188,19 @@ pub struct LayerParams {
     /// A 3D transform that is not affine. The compositor draws the layer's content into its own texture, then maps the texture
     /// onto the parent plane through `matrix`; `transform` is identity and `clip` and `filters` are empty then.
     pub projection: Option<Projection>,
+    /// `backdrop-filter`: what was painted under this layer, filtered and drawn as its first content.
+    pub backdrop: Option<Backdrop>,
+    /// A backdrop inside this layer reads no further down than the layer's own content.
+    pub backdrop_root: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Backdrop {
+    /// `Blur` and `Matrix` only.
+    pub filters: Vec<Filter>,
+    /// The border box in the layer's coordinates: the result shows inside it and its blur mirrors at its bounds.
+    pub rect: Rect,
+    pub radii: CornerRadii,
 }
 
 /// A layer drawn flat and mapped with perspective, as Chrome draws an element with a 3D transform and no `preserve-3d`.
@@ -199,7 +214,7 @@ pub struct Projection {
 
 impl Default for LayerParams {
     fn default() -> Self {
-        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false, projection: None }
+        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false, projection: None, backdrop: None, backdrop_root: false }
     }
 }
 
@@ -213,11 +228,12 @@ pub enum DisplayItem {
     /// An inline `<svg>`: drawn through usvg and vello_svg.
     Svg { node: NodeId, rect: Rect, markup: Arc<str> },
     /// A raster picture of `dest` size at `dest`, repeated along the axes that ask, clipped to `clip` with `radii`.
-    Picture { clip: Rect, radii: CornerRadii, image: Arc<ve_image::RasterImage>, dest: Rect, repeat_x: bool, repeat_y: bool },
+    /// `pixelated` samples the nearest texel (`image-rendering`), here and in `Image`.
+    Picture { clip: Rect, radii: CornerRadii, image: Arc<ve_image::RasterImage>, dest: Rect, repeat_x: bool, repeat_y: bool, pixelated: bool },
     /// Where the page's files are: an inline `<svg>` that holds an `<image href>` loads it from here. First item of a list.
     Resources(Arc<ImageCache>),
     /// Pixels a script drew on a `<canvas>`, stretched over its content box.
-    Image { node: NodeId, rect: Rect, image: Arc<RasterImage> },
+    Image { node: NodeId, rect: Rect, image: Arc<RasterImage>, pixelated: bool },
     PushLayer(LayerParams),
     PopLayer,
 }

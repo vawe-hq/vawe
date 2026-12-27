@@ -1,12 +1,13 @@
 //! Whether a filter or warp pass would draw the same pixels as last frame, so the GPU can keep last frame's texture.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use vello::low_level::vello_encoding::{Encoding, Patch};
 
 /// True when `a` and `b` are the same scene bit for bit and every image `b` draws holds what it held when `a` was drawn:
-/// none of them is in `redrawn`, the pass outputs drawn again this frame. A scene with glyph runs never matches.
-pub fn same_scene(a: &Encoding, b: &Encoding, redrawn: &HashSet<u64>) -> bool {
+/// none of them was drawn again after frame `since`, which `redrawn` tells per pass output. A scene with glyph runs never
+/// matches.
+pub fn same_scene(a: &Encoding, b: &Encoding, redrawn: &HashMap<u64, u64>, since: u64) -> bool {
     let bits = |t: &vello::low_level::vello_encoding::Transform| t.matrix.map(f32::to_bits).into_iter().chain(t.translation.map(f32::to_bits));
     let (ra, rb) = (&a.resources, &b.resources);
     a.n_paths == b.n_paths
@@ -30,10 +31,10 @@ pub fn same_scene(a: &Encoding, b: &Encoding, redrawn: &HashSet<u64>) -> bool {
         && rb.normalized_coords.is_empty()
         && format!("{:?}", ra.color_stops) == format!("{:?}", rb.color_stops)
         && ra.patches.len() == rb.patches.len()
-        && ra.patches.iter().zip(&rb.patches).all(|(x, y)| same_patch(x, y, redrawn))
+        && ra.patches.iter().zip(&rb.patches).all(|(x, y)| same_patch(x, y, redrawn, since))
 }
 
-fn same_patch(a: &Patch, b: &Patch, redrawn: &HashSet<u64>) -> bool {
+fn same_patch(a: &Patch, b: &Patch, redrawn: &HashMap<u64, u64>, since: u64) -> bool {
     match (a, b) {
         (Patch::Ramp { draw_data_offset: o1, stops: s1, extend: e1, interpolation_alpha_space: i1 }, Patch::Ramp { draw_data_offset: o2, stops: s2, extend: e2, interpolation_alpha_space: i2 }) => {
             o1 == o2 && s1 == s2 && format!("{e1:?}{i1:?}") == format!("{e2:?}{i2:?}")
@@ -42,7 +43,7 @@ fn same_patch(a: &Patch, b: &Patch, redrawn: &HashSet<u64>) -> bool {
         (Patch::Image { draw_data_offset: o1, image: m1 }, Patch::Image { draw_data_offset: o2, image: m2 }) => {
             o1 == o2
                 && m1.data.id() == m2.data.id()
-                && !redrawn.contains(&m2.data.id())
+                && redrawn.get(&m2.data.id()).is_none_or(|&at| at <= since)
                 && (m1.width, m1.height) == (m2.width, m2.height)
                 && format!("{:?}{:?}", m1.format, m1.alpha_type) == format!("{:?}{:?}", m2.format, m2.alpha_type)
         }

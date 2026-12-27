@@ -4,7 +4,9 @@
 
 use lightningcss::printer::PrinterOptions;
 use lightningcss::properties::Property as P;
+use crate::ColorFunction;
 use lightningcss::properties::effects::{Filter, FilterList};
+use lightningcss::vendor_prefix::VendorPrefix;
 use lightningcss::properties::font::{FontFamily, FontSize, FontStretch, FontStretchKeyword, FontWeight, LineHeight as CssLineHeight, VerticalAlign as CssVerticalAlign, VerticalAlignKeyword};
 use lightningcss::properties::masking::ClipPath as CssClipPath;
 use lightningcss::properties::position::ZIndex;
@@ -43,6 +45,7 @@ pub(crate) enum Decl {
     Isolation(Isolation),
     TransformStyle(TransformStyle),
     ObjectFit(ObjectFit),
+    ImageRendering(ImageRendering),
     ObjectPosition(lightningcss::values::position::Position),
     TransformOrigin3d(lightningcss::values::position::Position, lightningcss::values::length::Length),
     Numeric(NumericFeatures),
@@ -230,14 +233,14 @@ fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
         out.push(match f {
             Filter::Blur(l) => FilterOp::Blur(resolve_length(l, c)?),
             Filter::DropShadow(d) => FilterOp::DropShadow { dx: resolve_length(&d.x_offset, c)?, dy: resolve_length(&d.y_offset, c)?, blur: resolve_length(&d.blur, c)?, color: color(&d.color)? },
-            Filter::Brightness(_) => return Err("filter brightness() is not supported".into()),
-            Filter::Contrast(_) => return Err("filter contrast() is not supported".into()),
-            Filter::Grayscale(_) => return Err("filter grayscale() is not supported".into()),
-            Filter::HueRotate(_) => return Err("filter hue-rotate() is not supported".into()),
-            Filter::Invert(_) => return Err("filter invert() is not supported".into()),
-            Filter::Opacity(_) => return Err("filter opacity() is not supported".into()),
-            Filter::Saturate(_) => return Err("filter saturate() is not supported".into()),
-            Filter::Sepia(_) => return Err("filter sepia() is not supported".into()),
+            Filter::Brightness(v) => color_function(ColorFunction::Brightness, v)?,
+            Filter::Contrast(v) => color_function(ColorFunction::Contrast, v)?,
+            Filter::Grayscale(v) => color_function(ColorFunction::Grayscale, v)?,
+            Filter::Invert(v) => color_function(ColorFunction::Invert, v)?,
+            Filter::Opacity(v) => color_function(ColorFunction::Opacity, v)?,
+            Filter::Saturate(v) => color_function(ColorFunction::Saturate, v)?,
+            Filter::Sepia(v) => color_function(ColorFunction::Sepia, v)?,
+            Filter::HueRotate(a) => FilterOp::Color { function: ColorFunction::HueRotate, amount: a.to_degrees() },
             Filter::Url(u) => {
                 let url = u.url.to_string();
                 let Some(id) = url.strip_prefix('#') else { return Err("filter url() of a file is not supported (use `url(#id)` of an svg filter)".into()) };
@@ -246,6 +249,25 @@ fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
         });
     }
     Ok(out)
+}
+
+fn backdrop_filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
+    let ops = filters(list, c)?;
+    if ops.iter().any(|f| matches!(f, FilterOp::DropShadow { .. } | FilterOp::Url(_))) {
+        return Err("backdrop-filter draws blur and colour functions only".into());
+    }
+    Ok(ops)
+}
+
+fn color_function(function: ColorFunction, v: &NumberOrPercentage) -> Res<FilterOp> {
+    let amount = match v {
+        NumberOrPercentage::Number(n) => *n,
+        NumberOrPercentage::Percentage(p) => p.0,
+    };
+    if amount < 0.0 {
+        return Err(format!("filter {}() of a negative amount is not valid css", function.name()));
+    }
+    Ok(FilterOp::Color { function, amount })
 }
 
 fn paint(v: &SVGPaint<'static>) -> Res<Paint> {
@@ -522,6 +544,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             }
             origin_with_z(&parts)
         }
+        "image-rendering" => keyword(|t| ImageRendering::from_css(t).map(Decl::ImageRendering)),
         "-webkit-text-stroke-width" => stroke_width(&v).map(Decl::StrokeWidth),
         "-webkit-text-stroke-color" => CssColor::parse_string(&v).map(Decl::StrokeColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
         "-webkit-text-fill-color" => CssColor::parse_string(&v).map(Decl::TextFillColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
@@ -594,6 +617,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::TransformOrigin3d(xy, z) => {
             style.transform_origin = Origin { x: origin_component(&xy.x, cx.len)?, y: origin_component(&xy.y, cx.len)?, z: resolve_length(z, cx.len)? };
+            Ok(())
+        }
+        Decl::ImageRendering(v) => {
+            style.image_rendering = *v;
             Ok(())
         }
         Decl::ObjectFit(v) => {
@@ -887,6 +914,9 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::BackfaceVisibility(v, _) => s.backface_visibility = key(v, BackfaceVisibility::from_css, "backface-visibility")?,
         P::TransformOrigin(v, _) => s.transform_origin = Origin { x: origin_component(&v.x, c)?, y: origin_component(&v.y, c)?, z: 0.0 },
         P::Filter(v, _) => s.filter = filters(v, c)?,
+        // Chrome knows no `-webkit-backdrop-filter`: it draws nothing for it.
+        P::BackdropFilter(v, prefix) if prefix.contains(VendorPrefix::None) => s.backdrop_filter = backdrop_filters(v, c)?,
+        P::BackdropFilter(..) => {}
         P::BoxShadow(v, _) => {
             let mut out = Vec::new();
             for b in v {
