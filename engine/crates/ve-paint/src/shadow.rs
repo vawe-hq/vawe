@@ -7,6 +7,8 @@ use ve_image::RasterImage;
 
 /// A larger grid gets a coarser step, so one shadow never costs more than this.
 const MAX_CELLS: f64 = 4e6;
+/// Cells kept, about 4 bytes each.
+const CACHE_CELLS: usize = 20_000_000;
 
 /// Lengths are in css pixels. `shape` casts the shadow and `cover` must be painted: `[x0, y0, x1, y1]`.
 pub struct Blurred {
@@ -25,27 +27,48 @@ pub struct Blurred {
 pub type Mask = (Arc<RasterImage>, [f64; 4]);
 
 #[derive(Default)]
-pub struct ShadowCache(HashMap<[u64; 12], (Arc<RasterImage>, [f64; 4])>);
+pub struct ShadowCache {
+    masks: HashMap<[u64; 11], Mask>,
+    cells: usize,
+}
 
 impl ShadowCache {
     pub fn mask(&mut self, b: &Blurred) -> Mask {
         let [x0, y0, x1, y1] = b.shape;
         let (w, h) = (x1 - x0, y1 - y0);
         let pad = 3.0 * b.sigma;
+        let scale = bucket(b.scale);
         // Relative to the shape, so a shadow that only moves is computed once.
         let cover = [b.cover[0].min(x0 - pad) - x0, b.cover[1].min(y0 - pad) - y0, b.cover[2].max(x1 + pad) - x0, b.cover[3].max(y1 + pad) - y0];
-        let key = [w, h, cover[0], cover[1], cover[2], cover[3], b.radius, b.sigma, b.scale, u32::from_le_bytes(b.color) as f64, f64::from(u8::from(b.invert)), 0.0].map(f64::to_bits);
-        if self.0.len() > 64 {
-            self.0.clear();
-        }
-        let (image, at) = self.0.entry(key).or_insert_with(|| raster(b, (w, h), cover)).clone();
+        let key = [w, h, cover[0], cover[1], cover[2], cover[3], b.radius, b.sigma, scale, f64::from(u32::from_le_bytes(b.color)), f64::from(u8::from(b.invert))].map(f64::to_bits);
+        let (image, at) = match self.masks.get(&key) {
+            Some(mask) => mask.clone(),
+            None => {
+                let mask = raster(b, scale, (w, h), cover);
+                let cells = mask.0.rgba.len() / 4;
+                if self.cells + cells > CACHE_CELLS {
+                    self.masks.clear();
+                    self.cells = 0;
+                }
+                self.cells += cells;
+                self.masks.insert(key, mask.clone());
+                mask
+            }
+        };
         (image, [x0 + at[0], y0 + at[1], x0 + at[2], y0 + at[3]])
     }
 }
 
-fn raster(b: &Blurred, (w, h): (f64, f64), cover: [f64; 4]) -> Mask {
-    let area = (cover[2] - cover[0]) * (cover[3] - cover[1]) * b.scale * b.scale;
-    let step = (b.sigma * b.scale / 4.0).floor().max(1.0).max((area / MAX_CELLS).sqrt().ceil()) / b.scale;
+/// The power of 1.25 at or above `scale`, so that a scaling box draws one picture for a while: a function of the frame
+/// alone. The floor keeps the step finite at `scale(0)`.
+fn bucket(scale: f64) -> f64 {
+    let ratio: f64 = 1.25;
+    ratio.powi((scale.max(0.05).ln() / ratio.ln() - 1e-6).ceil() as i32)
+}
+
+fn raster(b: &Blurred, scale: f64, (w, h): (f64, f64), cover: [f64; 4]) -> Mask {
+    let area = (cover[2] - cover[0]) * (cover[3] - cover[1]) * scale * scale;
+    let step = (b.sigma * scale / 4.0).floor().max(1.0).max((area / MAX_CELLS).sqrt().ceil()) / scale;
     let (left, top) = (cover[0] - step, cover[1] - step);
     let cols = (((cover[2] + step - left) / step).ceil() as usize).max(1);
     let rows = (((cover[3] + step - top) / step).ceil() as usize).max(1);
@@ -150,5 +173,20 @@ mod tests {
         let b = cache.mask(&blurred([10.0, 20.0, 90.0, 100.0], 8.0, 4.0, false));
         assert_eq!(a.0.id, b.0.id);
         assert_eq!(b.1[0] - a.1[0], 10.0);
+    }
+
+    #[test]
+    fn nearby_scales_share_one_picture_and_scale_zero_still_has_a_size() {
+        let mut cache = ShadowCache::default();
+        let mut b = blurred([0.0, 0.0, 80.0, 80.0], 8.0, 4.0, false);
+        let mut mask = |scale: f64| {
+            b.scale = scale;
+            cache.mask(&b)
+        };
+        assert_eq!(mask(1.01).0.id, mask(1.2).0.id);
+        assert_ne!(mask(1.2).0.id, mask(1.3).0.id);
+        let (image, rect) = mask(0.0);
+        assert!(rect.iter().all(|v| v.is_finite()) && image.width > 0 && image.width < 100);
+        assert!(bucket(1.25) == 1.25 && bucket(1.0) == 1.0 && bucket(1.0001) == 1.25);
     }
 }

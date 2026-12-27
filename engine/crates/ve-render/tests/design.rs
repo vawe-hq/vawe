@@ -270,3 +270,11 @@ fn a_shadow_under_a_tilted_box_is_not_cut_at_the_layer_edge() {
     let frame = r.frame_at(0.0).unwrap();
     assert!(pixel(&frame.data, 1920, 960, 600)[0] < 40);
 }
+
+#[test]
+fn a_box_scaled_to_nothing_draws_no_outer_or_inset_shadow() {
+    let html = r#"<!DOCTYPE html><style>*{margin:0}body{background:#fff}div{position:absolute;left:860px;top:440px;width:200px;height:200px;transform:scale(0);box-shadow:0 0 40px #000, inset 0 0 40px #000}</style><div></div>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("zero.html"), (1920, 1080)).unwrap();
+    let frame = r.frame_at(0.0).unwrap();
+    assert_eq!(pixel(&frame.data, 1920, 960, 540), [0xff, 0xff, 0xff]);
+}
