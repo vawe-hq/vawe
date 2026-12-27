@@ -4,7 +4,7 @@
 
 use crate::transform3d::{Homography, LayerRaster, Warp, plan_layer, warp};
 use crate::{Affine, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
-use kurbo::{BezPath, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
+use kurbo::{BezPath, Join, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,6 +28,11 @@ impl FontTable {
 }
 
 struct ArcBytes(Arc<Vec<u8>>);
+
+/// The stroke of `-webkit-text-stroke`: centred, mitred like Skia's default.
+fn text_outline(width: f32) -> Stroke {
+    Stroke::new(width as f64).with_join(Join::Miter).with_miter_limit(4.0)
+}
 
 fn glyph_bez(path: &[crate::outline::PathEl], x: f64, y: f64) -> kurbo::BezPath {
     use crate::outline::PathEl as E;
@@ -434,7 +439,7 @@ impl State<'_> {
                 }
             }
             DisplayItem::BoxShadow { rect, radii, dx, dy, blur, spread, color: c, inset } => self.shadow(*rect, *radii, *dx, *dy, *blur, *spread, *c, *inset),
-            DisplayItem::Text { run, brush, .. } => self.text(run, brush),
+            DisplayItem::Text { run, brush, stroke, .. } => self.text(run, brush, *stroke),
             DisplayItem::Svg { rect, markup, .. } => self.svg(*rect, markup),
             DisplayItem::Resources(c) => {
                 if !Arc::ptr_eq(&self.b.resources, c) {
@@ -679,7 +684,7 @@ impl State<'_> {
         scene.pop_layer();
     }
 
-    fn text(&mut self, run: &ve_layout::GlyphRun, brush: &Brush) {
+    fn text(&mut self, run: &ve_layout::GlyphRun, brush: &Brush, stroke: Option<f32>) {
         let Some(font) = self.b.fonts.get(run.font.blob_id).cloned() else {
             self.missing_fonts += 1;
             return;
@@ -695,13 +700,20 @@ impl State<'_> {
             y0 = y0.min(g.y as f64);
             y1 = y1.max(g.y as f64);
         }
-        self.note(Rect::new(x0 - fs * 0.3, y0 - fs * 1.1, x1 + fs * 1.1, y1 + fs * 0.5));
+        let m = 2.0 * stroke.unwrap_or(0.0) as f64;
+        self.note(Rect::new(x0 - fs * 0.3 - m, y0 - fs * 1.1 - m, x1 + fs * 1.1 + m, y1 + fs * 0.5 + m));
         let (br, _) = gradient_brush(brush, 1.0);
         let tf = self.tf();
-        let paths = self.b.glyphs.run_paths(font.data.data(), run, tf.determinant().abs().sqrt() as f32);
+        // Font smoothing widens filled glyphs only, so a stroke follows the bare outline (scale 0).
+        let device_scale = if stroke.is_some() { 0.0 } else { tf.determinant().abs().sqrt() as f32 };
+        let paths = self.b.glyphs.run_paths(font.data.data(), run, device_scale);
         for (g, path) in run.glyphs.iter().zip(paths) {
             if let Some(path) = path {
-                self.scene().fill(Fill::NonZero, tf, &br, None, &glyph_bez(&path, g.x as f64, g.y as f64));
+                let bez = glyph_bez(&path, g.x as f64, g.y as f64);
+                match stroke {
+                    Some(w) => self.scene().stroke(&text_outline(w), tf, &br, None, &bez),
+                    None => self.scene().fill(Fill::NonZero, tf, &br, None, &bez),
+                }
             }
         }
     }

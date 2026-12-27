@@ -86,6 +86,18 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
     if let Some((name, value)) = unprefix_mask_composite(name, value) {
         return parse_decl(name, &value);
     }
+    if name == "-webkit-text-stroke" {
+        let parts = if is_css_wide(value) {
+            ["-webkit-text-stroke-width", "-webkit-text-stroke-color"].map(|n| (n, value.to_string()))
+        } else {
+            super::convert::text_stroke(value)?
+        };
+        let mut items = Vec::new();
+        for (n, v) in parts {
+            items.extend(parse_decl(n, &v)?.iter().cloned());
+        }
+        return Ok(Arc::new(items));
+    }
     if let Some(p) = no_shadow(name, value) {
         return Ok(Arc::new(vec![Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }]));
     }

@@ -204,6 +204,9 @@ registry! {
     TextUnderlineOffset, "text-underline-offset", text_underline_offset, UnderlineOffset, UnderlineOffset::Auto, copy, true, Paint;
     TextDecorationSkipInk, "text-decoration-skip-ink", text_decoration_skip_ink, TextDecorationSkipInk, TextDecorationSkipInk::Auto, copy, true, Paint;
     Color, "color", color, Rgba, Rgba::BLACK, copy, true, Paint;
+    TextStrokeWidth, "-webkit-text-stroke-width", text_stroke_width, f32, 0.0, copy, true, Paint;
+    TextStrokeColor, "-webkit-text-stroke-color", text_stroke_color, ColorValue, ColorValue::Current, copy, true, Paint;
+    PaintOrder, "paint-order", paint_order, PaintOrder, PaintOrder::Normal, copy, true, Paint;
     TextShadow, "text-shadow", text_shadow, Vec<Shadow>, Vec::new(), ref, true, Paint;
     Opacity, "opacity", opacity, f32, 1.0, copy, false, Paint;
     Transform, "transform", transform, Vec<TransformOp>, Vec::new(), ref, false, Paint;

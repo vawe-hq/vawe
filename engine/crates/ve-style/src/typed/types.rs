@@ -271,6 +271,7 @@ macro_rules! keywords {
 }
 
 keywords! {
+    PaintOrder { Normal = "normal", Stroke = "stroke" }
     Display { Inline = "inline", None = "none", Contents = "contents", Block = "block", Flex = "flex", Grid = "grid", InlineBlock = "inline-block", InlineFlex = "inline-flex", InlineGrid = "inline-grid", ListItem = "list-item", FlowRoot = "flow-root", Table = "table", InlineTable = "inline-table", TableRow = "table-row", TableCell = "table-cell" }
     Position { Static = "static", Relative = "relative", Absolute = "absolute", Fixed = "fixed", Sticky = "sticky" }
     BoxSizing { ContentBox = "content-box", BorderBox = "border-box" }

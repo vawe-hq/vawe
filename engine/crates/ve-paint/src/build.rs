@@ -14,7 +14,7 @@ use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
 use ve_style::Rgba;
-use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, Position, RepeatAxis, StyleMap, Visibility, css};
+use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, Visibility, css};
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 /// The 3D map of the plane of box `id` (style `s`) to its parent's: the parent's `perspective`, then `transform` about its origin.
@@ -368,7 +368,7 @@ impl<'a> Builder<'a> {
 
     /// How far a text shadow in this subtree can draw outside its glyphs.
     fn shadow_reach(&self, id: BoxId) -> f32 {
-        let own = self.owner_style(id).map_or(0.0, |s| s.text_shadow().iter().fold(0.0f32, |m, sh| m.max(sh.dx.abs().max(sh.dy.abs()) + 1.5 * sh.blur)));
+        let own = self.owner_style(id).map_or(0.0, |s| s.text_shadow().iter().fold(0.0f32, |m, sh| m.max(sh.dx.abs().max(sh.dy.abs()) + 1.5 * sh.blur)) + 2.0 * s.text_stroke_width());
         self.layout.get(id).children.iter().fold(own, |m, c| m.max(self.shadow_reach(*c)))
     }
 
@@ -612,6 +612,9 @@ impl<'a> Builder<'a> {
                 self.items.push(DisplayItem::PopLayer);
             }
         }
+        if self.owner_style(id).is_some_and(|s| s.text_stroke_width() > 0.0) && !self.decorations(id).is_empty() {
+            record("-webkit-text-stroke", "", "a text stroke on decorated text is not supported");
+        }
         let items = self.text_items(id, None);
         self.items.extend(items);
     }
@@ -628,8 +631,17 @@ impl<'a> Builder<'a> {
         }
         let font_size = self.owner_style(id).map_or(16.0, ComputedStyle::font_size);
         decoration::paint(&mut items, self.layout, t, font_size, &decorations, Layer::UnderGlyphs);
-        if color.a > 0 {
-            items.extend(t.runs.iter().map(|run| DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color) }));
+        let glyphs = |color: Rgba, stroke: Option<f32>| t.runs.iter().map(move |run| DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color), stroke });
+        let fill: Vec<_> = if color.a > 0 { glyphs(color, None).collect() } else { Vec::new() };
+        let style = self.owner_style(id);
+        let outline: Vec<_> = match style {
+            Some(s) if s.text_stroke_width() > 0.0 => glyphs(only.unwrap_or_else(|| s.resolve_color(s.text_stroke_color())), Some(s.text_stroke_width())).collect(),
+            _ => Vec::new(),
+        };
+        if style.is_some_and(|s| s.paint_order() == PaintOrder::Stroke) {
+            items.extend(outline.into_iter().chain(fill));
+        } else {
+            items.extend(fill.into_iter().chain(outline));
         }
         decoration::paint(&mut items, self.layout, t, font_size, &decorations, Layer::OverGlyphs);
         items
@@ -1082,6 +1094,7 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
             ("fill", Some(paint_attr(s, s.fill()))),
             ("stroke", Some(paint_attr(s, s.stroke()))),
             ("stroke-width", Some(s.stroke_width().to_string())),
+            ("paint-order", (s.paint_order() == PaintOrder::Stroke).then(|| "stroke".to_string())),
             ("stroke-linecap", Some(s.stroke_linecap().as_css().to_string())),
             ("stroke-linejoin", Some(s.stroke_linejoin().as_css().to_string())),
             (dasharray.0, Some(dasharray.1)),

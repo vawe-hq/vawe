@@ -256,3 +256,12 @@ fn text_shadow_is_inherited_and_takes_no_spread() {
     assert_eq!(of(&doc, &map, "c").computed_text("text-shadow").unwrap(), "none");
     assert!(!of(&doc, &map, "d").unsupported().is_empty());
 }
+
+#[test]
+fn text_stroke_shorthand_longhands_and_paint_order() {
+    let (doc, map) = resolve("<style>#a{font-size:96px;color:#ff0000;-webkit-text-stroke:2px #00f}#c{-webkit-text-stroke:thick;paint-order:markers stroke}#d{-webkit-text-stroke:1px 2px}</style><body><div id=a><span id=b></span></div><div id=c></div><div id=d>");
+    let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
+    assert_eq!((text("b", "-webkit-text-stroke-width"), text("b", "-webkit-text-stroke-color")), ("2px".to_string(), "rgb(0, 0, 255)".to_string()));
+    assert_eq!((text("c", "-webkit-text-stroke-width"), text("c", "paint-order")), ("1.66667px".to_string(), "stroke".to_string()));
+    assert!(!of(&doc, &map, "d").unsupported().is_empty());
+}

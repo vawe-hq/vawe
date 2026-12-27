@@ -208,7 +208,8 @@ pub enum DisplayItem {
     FillRect { rect: Rect, radii: CornerRadii, brush: Brush },
     StrokeRect { rect: Rect, radii: CornerRadii, width: f32, brush: Brush },
     BoxShadow { rect: Rect, radii: CornerRadii, dx: f32, dy: f32, blur: f32, spread: f32, color: Rgba, inset: bool },
-    Text { node: NodeId, run: GlyphRun, brush: Brush },
+    /// Glyphs filled with `brush`, or with `stroke` set, their outlines stroked that wide.
+    Text { node: NodeId, run: GlyphRun, brush: Brush, stroke: Option<f32> },
     /// An inline `<svg>`: drawn through usvg and vello_svg.
     Svg { node: NodeId, rect: Rect, markup: Arc<str> },
     /// A raster picture of `dest` size at `dest`, repeated along the axes that ask, clipped to `clip` with `radii`.

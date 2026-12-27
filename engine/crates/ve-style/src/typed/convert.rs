@@ -11,6 +11,7 @@ use lightningcss::properties::position::ZIndex;
 use lightningcss::properties::size::{MaxSize, Size as CssSize};
 use lightningcss::properties::svg::{SVGPaint, StrokeDasharray};
 use lightningcss::properties::text::TextDecorationLine as CssDecorationLine;
+use lightningcss::values::length::Length;
 use lightningcss::values::length::LengthPercentage as CssLp;
 use lightningcss::properties::transform::{Rotate, Scale, Transform, Translate};
 use lightningcss::values::angle::Angle;
@@ -47,6 +48,9 @@ pub(crate) enum Decl {
     Numeric(NumericFeatures),
     Variations(Vec<FontVariation>),
     UnderlineOffset(Option<CssLp>),
+    StrokeWidth(lightningcss::values::length::Length),
+    StrokeColor(CssColor),
+    PaintOrder(PaintOrder),
     Inert,
 }
 
@@ -375,6 +379,45 @@ fn numeric_features(t: &str) -> Res<NumericFeatures> {
 }
 
 /// The words of a value split on spaces outside parentheses.
+/// Blink reads the keywords as 1, 3 and 5 forty-eighths of an em, not as pixels.
+fn stroke_width(v: &str) -> Res<Length> {
+    let v = match v {
+        "thin" => "0.020833333em",
+        "medium" => "0.0625em",
+        "thick" => "0.104166667em",
+        other => other,
+    };
+    Length::parse_string(v).map_err(|e| format!("-webkit-text-stroke-width `{v}` is not supported ({})", e.kind))
+}
+
+/// Text only asks whether the stroke is painted under the fill; markers do not exist there.
+fn paint_order(v: &str) -> Res<PaintOrder> {
+    let words: Vec<&str> = v.split_ascii_whitespace().collect();
+    if words == ["normal"] {
+        return Ok(PaintOrder::Normal);
+    }
+    let known = !words.is_empty() && words.iter().enumerate().all(|(i, w)| ["fill", "stroke", "markers"].contains(w) && !words[..i].contains(w));
+    if !known {
+        return Err(format!("paint-order `{v}` is not supported"));
+    }
+    let stroke_first = words.iter().find(|w| **w != "markers") == Some(&"stroke");
+    Ok(if stroke_first { PaintOrder::Stroke } else { PaintOrder::Normal })
+}
+
+/// `-webkit-text-stroke` as its width and colour longhands, a missing one at its initial value.
+pub(crate) fn text_stroke(value: &str) -> Res<[(&'static str, String); 2]> {
+    let lower = value.trim().to_ascii_lowercase();
+    let words = top_level_words(&lower);
+    let is_width = |w: &&str| stroke_width(w).is_ok();
+    let widths: Vec<&str> = words.iter().copied().filter(is_width).collect();
+    let colors: Vec<&str> = words.iter().copied().filter(|w| !is_width(w)).collect();
+    if words.is_empty() || widths.len() > 1 || colors.len() > 1 {
+        return Err(format!("-webkit-text-stroke `{lower}` is not supported"));
+    }
+    let pick = |v: &[&str], initial: &str| v.first().map_or(initial, |w| w).to_string();
+    Ok([("-webkit-text-stroke-width", pick(&widths, "0px")), ("-webkit-text-stroke-color", pick(&colors, "currentcolor"))])
+}
+
 fn top_level_words(v: &str) -> Vec<&str> {
     let (mut out, mut depth, mut start) = (Vec::new(), 0i32, None);
     for (i, ch) in v.char_indices() {
@@ -421,6 +464,9 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             }
             origin_with_z(&parts)
         }
+        "-webkit-text-stroke-width" => stroke_width(&v).map(Decl::StrokeWidth),
+        "-webkit-text-stroke-color" => CssColor::parse_string(&v).map(Decl::StrokeColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
+        "paint-order" => paint_order(&v).map(Decl::PaintOrder),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
@@ -468,6 +514,18 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::UnderlineOffset(v) => {
             s_offset(style, v, cx)?;
+            Ok(())
+        }
+        Decl::StrokeWidth(v) => {
+            style.text_stroke_width = resolve_length(v, cx.len)?.max(0.0);
+            Ok(())
+        }
+        Decl::StrokeColor(v) => {
+            style.text_stroke_color = color(v)?;
+            Ok(())
+        }
+        Decl::PaintOrder(v) => {
+            style.paint_order = *v;
             Ok(())
         }
         Decl::Inert => Ok(()),
