@@ -424,3 +424,30 @@ fn text_and_comment_nodes_have_before_after_and_replace_with() {
     </script></body>"#);
     assert_eq!(value(&mut p, "window.out"), r#""aB<i></i>""#);
 }
+
+#[test]
+fn template_content_is_a_fragment_that_scripts_clone_and_move() {
+    let mut p = open(
+        "template",
+        r#"<body><div id="screen"></div><template id="tpl"><p class="a">one</p><p>two</p></template><script>
+          const tpl = document.getElementById('tpl');
+          const screen = document.getElementById('screen');
+          const hidden = document.querySelector('p') === null && tpl.children.length === 0;
+          screen.appendChild(tpl.content.cloneNode(true));
+          screen.appendChild(document.importNode(tpl.content, true));
+          const copied = [screen.children.length, tpl.content.children.length];
+          const deep = tpl.cloneNode(true).content.querySelector('.a').textContent;
+          const made = document.createElement('template');
+          made.innerHTML = '<b>new</b>';
+          screen.replaceChildren(made.content);
+          const moved = [screen.innerHTML, made.content.childNodes.length, made.childNodes.length];
+          const f = document.createDocumentFragment();
+          f.append('x', document.createElement('i'));
+          f.replaceChildren('y', document.createElement('u'));
+          screen.prepend(f);
+          window.out = [hidden, copied, deep, moved, screen.innerHTML, tpl.content.nodeType, tpl.innerHTML];
+        </script></body>"#,
+    );
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    assert_eq!(value(&mut p, "window.out"), r#"[true,[4,2],"one",["<b>new</b>",0,0],"y<u></u><b>new</b>",11,"<p class=\"a\">one</p><p>two</p>"]"#);
+}

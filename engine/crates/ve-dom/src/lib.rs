@@ -62,6 +62,8 @@ pub struct Document {
     intrinsic: std::collections::BTreeMap<u32, (f32, f32)>,
     /// The document node of each `<iframe>` that has one, by iframe node index. Its nodes share this arena.
     frames: std::collections::BTreeMap<u32, NodeId>,
+    /// The `content` fragment of each `<template>`, by template node index. Its nodes are in no document.
+    templates: std::collections::BTreeMap<u32, NodeId>,
 }
 
 impl Default for Document {
@@ -72,7 +74,7 @@ impl Default for Document {
 
 impl Document {
     pub fn empty() -> Self {
-        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![] }], version: 0, intrinsic: Default::default(), frames: Default::default() }
+        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![] }], version: 0, intrinsic: Default::default(), frames: Default::default(), templates: Default::default() }
     }
 
     pub fn parse(html: &str) -> Document {
@@ -185,6 +187,23 @@ impl Document {
     /// Each `(iframe, document)` pair.
     pub fn frame_documents(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
         self.frames.iter().map(|(&i, &d)| (NodeId(i), d))
+    }
+
+    pub fn template_content(&self, template: NodeId) -> Option<NodeId> {
+        self.templates.get(&template.0).copied()
+    }
+
+    /// The `content` fragment of `template`, made on first use; `None` for any other node.
+    pub fn ensure_template_content(&mut self, template: NodeId) -> Option<NodeId> {
+        if self.tag(template) != Some("template") {
+            return None;
+        }
+        if let Some(content) = self.template_content(template) {
+            return Some(content);
+        }
+        let content = self.create_element("#fragment");
+        self.templates.insert(template.0, content);
+        Some(content)
     }
 
     fn child_by_tag(&self, parent: NodeId, tag: &str) -> Option<NodeId> {
@@ -313,6 +332,7 @@ impl Document {
     /// Replaces the children of `id` with the parsed fragment (parsed with `id`'s tag as the context element).
     pub fn set_inner_html(&mut self, id: NodeId, html: &str) {
         let Some(tag) = self.tag(id).map(str::to_string) else { return };
+        let id = self.ensure_template_content(id).unwrap_or(id);
         let context = QualName::new(None, ns!(html), html5ever::LocalName::from(tag.as_str()));
         let dom = parse_fragment(RcDom::default(), ParseOpts::default(), context, vec![], false).one(html);
         for c in self.children(id).to_vec() {
@@ -355,8 +375,10 @@ impl Document {
     }
 
     fn import(&mut self, handle: &Handle, parent: NodeId) {
+        let mut template = None;
         let kind = match &handle.data {
-            NodeData::Element { name, attrs, .. } => {
+            NodeData::Element { name, attrs, template_contents, .. } => {
+                template = template_contents.borrow().clone();
                 let namespace = if name.ns == ns!(svg) {
                     Namespace::Svg
                 } else if name.ns == ns!(mathml) {
@@ -382,6 +404,11 @@ impl Document {
         self.nodes[parent.index()].children.push(id);
         for child in handle.children.borrow().iter() {
             self.import(child, id);
+        }
+        if let Some((template, content)) = template.zip(self.ensure_template_content(id)) {
+            for child in template.children.borrow().iter() {
+                self.import(child, content);
+            }
         }
     }
 }
