@@ -300,6 +300,17 @@ fn calc_with_percent_on_an_inline_block_resolves_against_the_parent() {
 }
 
 #[test]
+fn calc_against_a_height_that_insets_give() {
+    let page = |style: &str| lay(&format!("<style>html,body{{margin:0}}#p{{position:absolute;inset:0}}#c{{width:10px;{style}}}</style><div id=p><div id=c></div></div>"));
+    let (doc, tree) = page("position:absolute;top:calc(50% + 54px);height:10px");
+    assert_eq!(rect(&doc, &tree, "c").y, 354.0);
+    let (doc, tree) = page("height:calc(50% + 10px)");
+    assert_eq!(rect(&doc, &tree, "c").h, 310.0);
+    let (doc, tree) = lay("<style>html,body{margin:0}#p{position:relative;width:400px;padding:20px}#f{height:100px}#c{position:absolute;top:calc(100% - 10px);width:10px;height:10px}</style><div id=p><div id=f></div><div id=c></div></div>");
+    assert_eq!(rect(&doc, &tree, "c").y, 130.0);
+}
+
+#[test]
 fn calc_nested_in_two_levels_settles() {
     let (doc, tree) = lay("<style>html,body{margin:0}#a{width:calc(100% - 100px)}#b{width:calc(100% - 50px);height:5px}</style><div id=a><div id=b></div></div>");
     assert_eq!(rect(&doc, &tree, "b").w, 1000.0 - 100.0 - 50.0);

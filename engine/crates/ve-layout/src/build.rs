@@ -749,7 +749,8 @@ impl<'a> Builder<'a> {
                     ve_dom::diag::problem("calc() with a percentage on an inline-block or inline-flex box is not supported");
                     continue;
                 };
-                let Some(basis) = self.basis_of(p) else { continue };
+                let out_of_flow = matches!(cs.position(), css::Position::Absolute | css::Position::Fixed);
+                let Some(basis) = self.basis_of(p, out_of_flow) else { continue };
                 let inner = match self.built[i].kind {
                     BoxKind::Flex => Inner::Flex,
                     BoxKind::Grid => Inner::Grid,
@@ -814,13 +815,23 @@ impl<'a> Builder<'a> {
         self.dirty_up(line_t);
     }
 
-    /// The content box of built box `p`: what a percentage on its child resolves against.
-    fn basis_of(&mut self, p: usize) -> Option<Basis> {
+    /// What a percentage on a child of built box `p` resolves against: the padding box for an absolutely positioned child,
+    /// else the content box, whose height counts only when the css or the insets give it.
+    fn basis_of(&mut self, p: usize, out_of_flow: bool) -> Option<Basis> {
         let tn = self.built[p].t;
         let lay = *keep(&mut self.errors, self.taffy.layout(tn), "containing block layout")?;
-        let width = lay.size.width - lay.padding.left - lay.padding.right - lay.border.left - lay.border.right;
-        let definite_height = self.taffy.style(tn).is_ok_and(|s| s.size.height != taffy::Dimension::AUTO) || self.built[p].dom.is_none();
-        let height = definite_height.then_some(lay.size.height - lay.padding.top - lay.padding.bottom - lay.border.top - lay.border.bottom);
+        let inner_width = lay.size.width - lay.border.left - lay.border.right;
+        let inner_height = lay.size.height - lay.border.top - lay.border.bottom;
+        if out_of_flow {
+            return Some(Basis { width: inner_width, height: Some(inner_height) });
+        }
+        let definite_height = self.built[p].dom.is_none()
+            || self.taffy.style(tn).is_ok_and(|s| {
+                let inset = s.position == taffy::Position::Absolute && !s.inset.top.is_auto() && !s.inset.bottom.is_auto();
+                s.size.height != taffy::Dimension::AUTO || inset
+            });
+        let width = inner_width - lay.padding.left - lay.padding.right;
+        let height = definite_height.then_some(inner_height - lay.padding.top - lay.padding.bottom);
         Some(Basis { width, height })
     }
 
