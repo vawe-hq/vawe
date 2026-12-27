@@ -618,13 +618,11 @@ fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weig
     Ok(())
 }
 
-/// `url` as a file inside the contract root or inside the page's own folder.
+/// `url` as a file the page may read (`ve_dom::contain::resolve_page_file`).
 pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -> Result<PathBuf, JsErrorBox> {
     let local = url.strip_prefix("file://").map(ve_image::data_url::percent_decode_str);
     let url = local.as_deref().unwrap_or(url);
-    ve_dom::contain::resolve_contained(root, base, url)
-        .or_else(|e| ve_dom::contain::resolve_contained(base, base, url).map_err(|_| e))
-        .map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
+    ve_dom::contain::resolve_page_file(root, base, url).map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
 }
 
 fn cssom_json(rules: &[ve_style::CssomRule]) -> Value {

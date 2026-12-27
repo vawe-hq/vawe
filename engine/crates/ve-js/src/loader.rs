@@ -1,6 +1,6 @@
 //! Module loading for pages: file urls, `/absolute` urls against the repo root, no network, no bare specifiers.
 
-use deno_core::{ModuleLoadOptions, ModuleLoadReferrer, ModuleLoadResponse, ModuleLoader, ModuleSource, ModuleSourceCode, ModuleSpecifier, ModuleType, ResolutionKind};
+use deno_core::{url, ModuleLoadOptions, ModuleLoadReferrer, ModuleLoadResponse, ModuleLoader, ModuleSource, ModuleSourceCode, ModuleSpecifier, ModuleType, ResolutionKind};
 use deno_error::JsErrorBox;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -8,13 +8,14 @@ use ve_dom::contain::ContainError;
 
 pub struct FsLoader {
     root: PathBuf,
+    page_dir: PathBuf,
     page_url: Option<ModuleSpecifier>,
     imports: BTreeMap<String, String>,
 }
 
 impl FsLoader {
-    pub fn new(root: PathBuf, page_url: Option<ModuleSpecifier>, imports: BTreeMap<String, String>) -> FsLoader {
-        FsLoader { root, page_url, imports }
+    pub fn new(root: PathBuf, page_dir: PathBuf, page_url: Option<ModuleSpecifier>, imports: BTreeMap<String, String>) -> FsLoader {
+        FsLoader { root, page_dir, page_url, imports }
     }
 
     /// The import map entry for a bare specifier: an exact key, else the longest key that ends in `/`.
@@ -33,7 +34,7 @@ impl FsLoader {
             return Ok(url);
         }
         let base = self.page_url.as_ref().ok_or_else(|| JsErrorBox::type_error(format!("import map target {target} has no page to resolve against")))?;
-        base.join(target).map_err(|e| JsErrorBox::type_error(format!("bad import map target {target}: {e}")))
+        relative_url(&self.root, &self.page_dir, base, target).map_err(|e| JsErrorBox::type_error(format!("bad import map target {target}: {e}")))
     }
 }
 
@@ -51,18 +52,39 @@ pub fn import_map(scripts: &[String]) -> BTreeMap<String, String> {
 
 /// The file that an import of `specifier` from the module or page at `referrer` (an absolute path) loads, resolved as `FsLoader`
 /// resolves it: `/x` against `root`, `./` and `../` against the referrer's url, so `..` is lexical as in a browser; the file
-/// must be inside `root`. Bare specifiers are the import map's and are refused here.
-pub fn module_path(root: &Path, referrer: &Path, specifier: &str) -> Result<PathBuf, ContainError> {
+/// must be inside `root` or `page_dir`. Bare specifiers are the import map's and are refused here.
+pub fn module_path(root: &Path, page_dir: &Path, referrer: &Path, specifier: &str) -> Result<PathBuf, ContainError> {
     let url = if specifier.starts_with('/') && !specifier.starts_with("//") {
         root_url(root, specifier)
     } else if specifier.starts_with("./") || specifier.starts_with("../") {
-        ModuleSpecifier::from_file_path(referrer).map_err(|_| ContainError)?.join(specifier).map_err(|_| ContainError)?
+        relative_url(root, page_dir, &ModuleSpecifier::from_file_path(referrer).map_err(|_| ContainError)?, specifier).map_err(|_| ContainError)?
     } else {
         return Err(ContainError);
     };
     let path = url.to_file_path().map_err(|_| ContainError)?;
-    ve_dom::contain::resolve_contained(root, root, &path.to_string_lossy())?;
+    contained_module(root, page_dir, &path)?;
     Ok(path)
+}
+
+fn contained_module(root: &Path, page_dir: &Path, path: &Path) -> Result<PathBuf, ContainError> {
+    let path = path.to_string_lossy();
+    ve_dom::contain::resolve_contained(root, root, &path).or_else(|_| ve_dom::contain::resolve_contained(page_dir, page_dir, &path))
+}
+
+/// `specifier` (`./x` or `../x`) joined to `referrer`. From a module in the folder of a page outside `root`, a path that leaves
+/// that folder names the file `resolve_overlaid` gives, so `../../core/x.js` and `/core/x.js` are one module.
+pub fn relative_url(root: &Path, page_dir: &Path, referrer: &ModuleSpecifier, specifier: &str) -> Result<ModuleSpecifier, url::ParseError> {
+    let joined = referrer.join(specifier)?;
+    let overlaid = || {
+        let folder = referrer.to_file_path().ok()?.parent()?.strip_prefix(page_dir).ok()?.to_path_buf();
+        if joined.to_file_path().ok()?.starts_with(page_dir) || ve_dom::contain::is_inside(root, page_dir) {
+            return None;
+        }
+        let file = ve_dom::contain::resolve_overlaid(root, page_dir, &format!("{}/{specifier}", folder.display())).ok()?;
+        let relative = file.strip_prefix(root.canonicalize().ok()?).ok()?;
+        ModuleSpecifier::from_file_path(root.join(relative)).ok()
+    };
+    Ok(overlaid().unwrap_or(joined))
 }
 
 pub fn root_url(root: &Path, absolute: &str) -> ModuleSpecifier {
@@ -85,7 +107,7 @@ impl ModuleLoader for FsLoader {
             return Err(JsErrorBox::type_error(format!("Failed to resolve module specifier \"{specifier}\": bare specifiers need an entry in the page's import map")));
         }
         let base = ModuleSpecifier::parse(referrer).map_err(|e| JsErrorBox::type_error(format!("bad referrer {referrer}: {e}")))?;
-        base.join(specifier).map_err(|e| JsErrorBox::type_error(format!("cannot resolve {specifier} from {referrer}: {e}")))
+        relative_url(&self.root, &self.page_dir, &base, specifier).map_err(|e| JsErrorBox::type_error(format!("cannot resolve {specifier} from {referrer}: {e}")))
     }
 
     fn load(&self, spec: &ModuleSpecifier, _referrer: Option<&ModuleLoadReferrer>, _options: ModuleLoadOptions) -> ModuleLoadResponse {
@@ -95,7 +117,7 @@ impl ModuleLoader for FsLoader {
             }
             let outside = || JsErrorBox::generic("cannot load module: file is missing or outside the page folder");
             let url_path = spec.to_file_path().map_err(|_| outside())?;
-            let path = ve_dom::contain::resolve_contained(&self.root, &self.root, &url_path.to_string_lossy()).map_err(|_| outside())?;
+            let path = contained_module(&self.root, &self.page_dir, &url_path).map_err(|_| outside())?;
             let text = std::fs::read_to_string(path).map_err(|_| outside())?;
             Ok(ModuleSource::new(ModuleType::JavaScript, ModuleSourceCode::String(text.into()), spec, None))
         })();
