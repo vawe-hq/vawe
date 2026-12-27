@@ -15,7 +15,7 @@ use std::sync::Arc;
 use ve_encode::{Frame, PixelFormat};
 use ve_paint::transform3d::{LayerRaster, plan_layer};
 use ve_paint::{BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
-use ve_style::Rgba;
+use ve_style::{Rgba, apply_color_matrix};
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
@@ -40,6 +40,7 @@ struct State {
 #[derive(Clone)]
 enum Op {
     Blur { sigma: f32 },
+    Matrix(ve_style::ColorMatrix),
     DropShadow { dx: i32, dy: i32, sigma: f32, color: [f32; 4] },
     Svg { filter: ve_paint::svgfilter::SvgFilter, to_canvas: [f64; 6] },
 }
@@ -643,6 +644,7 @@ impl CpuCompositor {
                     svg_region = Some(svg_region.map_or((x0, y0, x1, y1), |a| (a.0.min(x0), a.1.min(y0), a.2.max(x1), a.3.max(y1))));
                     ops.push(Op::Svg { filter: svg.clone(), to_canvas });
                 }
+                Filter::Matrix(m) => ops.push(Op::Matrix(*m)),
                 Filter::Blur(r) => {
                     let sigma = (*r as f64 * scale) as f32;
                     reach += blur::reach(sigma);
@@ -691,6 +693,14 @@ impl CpuCompositor {
     fn apply(&mut self, op: &Op, (ox, oy): (usize, usize), w: usize, h: usize) -> Result<(), String> {
         match op {
             Op::Blur { sigma } => blur::gaussian(&mut self.buf, &mut self.scratch, w, h, *sigma),
+            Op::Matrix(m) => {
+                for p in self.buf.as_chunks_mut::<4>().0 {
+                    let [r, g, b, a] = *p;
+                    let un = |c: f32| if a > 0.0 { (c / a).min(1.0) } else { 0.0 };
+                    let [r, g, b, a] = apply_color_matrix(m, [un(r), un(g), un(b), a]);
+                    *p = [r * a, g * a, b * a, a];
+                }
+            }
             Op::Svg { filter, to_canvas } => {
                 let mut px: Vec<u8> = self.buf.iter().map(|v| (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8).collect();
                 let [a, b, c, d, e, f] = *to_canvas;

@@ -54,6 +54,7 @@ impl AsRef<[u8]> for ArcBytes {
 #[derive(Clone, Debug, PartialEq)]
 pub enum FilterOp {
     Blur { sigma: f32 },
+    Matrix(ve_style::ColorMatrix),
     DropShadow { dx: f32, dy: f32, sigma: f32, color: [f32; 4] },
     Svg(SvgOp),
 }
@@ -525,6 +526,7 @@ impl State<'_> {
                     }
                     ops.push(FilterOp::Svg(SvgOp { filter: svg.clone(), to_texture: to_canvas.as_coeffs() }));
                 }
+                Filter::Matrix(m) => ops.push(FilterOp::Matrix(*m)),
                 Filter::Blur(r) => {
                     let sigma = *r as f64 * scale;
                     reach += 3.0 * sigma;

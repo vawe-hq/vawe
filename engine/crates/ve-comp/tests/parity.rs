@@ -57,6 +57,9 @@ fn gpu_and_cpu_agree() {
         let (max, psnr) = diff(&gf, &cf);
         println!("{name:<28} {max:>8} {psnr:>10.2}");
         assert!(psnr > 28.0, "{name}: PSNR {psnr:.2} dB, max diff {max}");
+        if name.contains("translucent") {
+            assert!(max <= 3, "{name}: max diff {max}");
+        }
     }
     let frames: Vec<DisplayList> = (0..4).map(|i| list(vec![DisplayItem::FillRect { rect: rect(i as f32 * 16.0, 100.0, 64.0, 20.0), radii: CornerRadii::default(), brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }])).collect();
     g.render_blurred(&frames, &mut gf).unwrap();

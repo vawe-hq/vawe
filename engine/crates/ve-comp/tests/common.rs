@@ -2,7 +2,7 @@
 use std::sync::Arc;
 use ve_layout::{GlyphRun, PositionedGlyph, Rect};
 use ve_paint::*;
-use ve_style::Rgba;
+use ve_style::{ColorFunction, Rgba};
 
 pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect { x, y, w, h }
@@ -124,6 +124,8 @@ pub fn parity_cases() -> Vec<(&'static str, Vec<DisplayItem>)> {
         ("drop shadow", vec![layer(LayerParams { filters: vec![Filter::DropShadow { dx: 14.0, dy: 10.0, blur: 16.0, color: Rgba::new(0, 0, 0, 200) }], ..Default::default() }), DisplayItem::FillRect { rect: rect(50.0, 50.0, 110.0, 110.0), radii: round(20.0), brush: Brush::Solid(RED) }, DisplayItem::PopLayer]),
         ("outer box shadow", vec![DisplayItem::BoxShadow { rect: box_, radii: round(16.0), dx: 6.0, dy: 10.0, blur: 28.0, spread: 4.0, color: Rgba::new(0, 0, 0, 220), inset: false }, DisplayItem::FillRect { rect: box_, radii: round(16.0), brush: Brush::Solid(Rgba::new(240, 240, 240, 255)) }]),
         ("inset box shadow", vec![DisplayItem::FillRect { rect: rect(48.0, 48.0, 160.0, 160.0), radii: round(24.0), brush: Brush::Solid(Rgba::new(240, 240, 240, 255)) }, DisplayItem::BoxShadow { rect: rect(48.0, 48.0, 160.0, 160.0), radii: round(24.0), dx: 4.0, dy: 8.0, blur: 24.0, spread: 2.0, color: Rgba::new(0, 0, 0, 200), inset: true }]),
+        ("translucent blur", vec![layer(LayerParams { filters: vec![Filter::Blur(9.0)], ..Default::default() }), fillr(rect(50.0, 50.0, 150.0, 150.0), Rgba::new(40, 200, 90, 60)), DisplayItem::PopLayer]),
+        ("colour functions on translucent", vec![layer(LayerParams { filters: vec![Filter::Matrix(ColorFunction::Saturate.matrix(2.0)), Filter::Blur(6.0), Filter::Matrix(ColorFunction::Invert.matrix(1.0))], ..Default::default() }), fillr(rect(50.0, 50.0, 150.0, 150.0), Rgba::new(40, 200, 90, 120)), DisplayItem::PopLayer]),
         ("nested filter in opacity", vec![layer(LayerParams { opacity: 0.5, ..Default::default() }), layer(LayerParams { filters: vec![Filter::Blur(5.0)], clip: Some(Clip::Rect { rect: rect(0.0, 0.0, 150.0, 256.0), radii: CornerRadii::default() }), ..Default::default() }), fillr(rect(60.0, 60.0, 128.0, 128.0), RED), DisplayItem::PopLayer, DisplayItem::PopLayer]),
         ("inline svg", vec![DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(40.0, 40.0, 120.0, 120.0), markup: SVG.into() }]),
         ("perspective card", card(40.0, 1.0, Affine::IDENTITY)),

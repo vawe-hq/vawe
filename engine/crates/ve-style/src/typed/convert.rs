@@ -4,6 +4,7 @@
 
 use lightningcss::printer::PrinterOptions;
 use lightningcss::properties::Property as P;
+use crate::ColorFunction;
 use lightningcss::properties::effects::{Filter, FilterList};
 use lightningcss::properties::font::{FontFamily, FontSize, FontStretch, FontStretchKeyword, FontWeight, LineHeight as CssLineHeight, VerticalAlign as CssVerticalAlign, VerticalAlignKeyword};
 use lightningcss::properties::masking::ClipPath as CssClipPath;
@@ -219,14 +220,14 @@ fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
         out.push(match f {
             Filter::Blur(l) => FilterOp::Blur(resolve_length(l, c)?),
             Filter::DropShadow(d) => FilterOp::DropShadow { dx: resolve_length(&d.x_offset, c)?, dy: resolve_length(&d.y_offset, c)?, blur: resolve_length(&d.blur, c)?, color: color(&d.color)? },
-            Filter::Brightness(_) => return Err("filter brightness() is not supported".into()),
-            Filter::Contrast(_) => return Err("filter contrast() is not supported".into()),
-            Filter::Grayscale(_) => return Err("filter grayscale() is not supported".into()),
-            Filter::HueRotate(_) => return Err("filter hue-rotate() is not supported".into()),
-            Filter::Invert(_) => return Err("filter invert() is not supported".into()),
-            Filter::Opacity(_) => return Err("filter opacity() is not supported".into()),
-            Filter::Saturate(_) => return Err("filter saturate() is not supported".into()),
-            Filter::Sepia(_) => return Err("filter sepia() is not supported".into()),
+            Filter::Brightness(v) => color_function(ColorFunction::Brightness, v)?,
+            Filter::Contrast(v) => color_function(ColorFunction::Contrast, v)?,
+            Filter::Grayscale(v) => color_function(ColorFunction::Grayscale, v)?,
+            Filter::Invert(v) => color_function(ColorFunction::Invert, v)?,
+            Filter::Opacity(v) => color_function(ColorFunction::Opacity, v)?,
+            Filter::Saturate(v) => color_function(ColorFunction::Saturate, v)?,
+            Filter::Sepia(v) => color_function(ColorFunction::Sepia, v)?,
+            Filter::HueRotate(a) => FilterOp::Color { function: ColorFunction::HueRotate, amount: a.to_degrees() },
             Filter::Url(u) => {
                 let url = u.url.to_string();
                 let Some(id) = url.strip_prefix('#') else { return Err("filter url() of a file is not supported (use `url(#id)` of an svg filter)".into()) };
@@ -235,6 +236,17 @@ fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
         });
     }
     Ok(out)
+}
+
+fn color_function(function: ColorFunction, v: &NumberOrPercentage) -> Res<FilterOp> {
+    let amount = match v {
+        NumberOrPercentage::Number(n) => *n,
+        NumberOrPercentage::Percentage(p) => p.0,
+    };
+    if amount < 0.0 {
+        return Err(format!("filter {}() of a negative amount is not valid css", function.name()));
+    }
+    Ok(FilterOp::Color { function, amount })
 }
 
 fn paint(v: &SVGPaint<'static>) -> Res<Paint> {

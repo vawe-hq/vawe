@@ -7,6 +7,7 @@ struct P {
     dy: f32,
     pad: f32,
     color: vec4<f32>,
+    matrix: mat4x4<f32>,
 }
 
 @group(0) @binding(0) var src_t: texture_2d<f32>;
@@ -59,6 +60,25 @@ fn unpremul(@builtin(global_invocation_id) id: vec3<u32>) {
     var rgb = o.rgb;
     if (o.a > 0.0) { rgb = o.rgb / o.a; }
     textureStore(dst_t, c, vec4<f32>(rgb, o.a));
+}
+
+@compute @workgroup_size(8, 8)
+fn premul(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (id.x >= p.dims.x || id.y >= p.dims.y) { return; }
+    let c = vec2<i32>(id.xy);
+    let o = textureLoad(src_t, c, 0);
+    textureStore(dst_t, c, vec4<f32>(o.rgb * o.a, o.a));
+}
+
+@compute @workgroup_size(8, 8)
+fn color_matrix(@builtin(global_invocation_id) id: vec3<u32>) {
+    if (id.x >= p.dims.x || id.y >= p.dims.y) { return; }
+    let c = vec2<i32>(id.xy);
+    let o = textureLoad(src_t, c, 0);
+    var rgb = vec3<f32>(0.0);
+    if (o.a > 0.0) { rgb = min(o.rgb / o.a, vec3<f32>(1.0)); }
+    let n = clamp(p.matrix * vec4<f32>(rgb, o.a) + p.color, vec4<f32>(0.0), vec4<f32>(1.0));
+    textureStore(dst_t, c, vec4<f32>(n.rgb * n.a, n.a));
 }
 
 // Mean of src over [i - left, i + right] along one line (left in dx, right in dy), outside the texture counts as

@@ -60,6 +60,7 @@ pub(crate) fn filters(s: &ComputedStyle, svg: &dyn Fn(&str) -> Result<Filter, St
     for f in s.filter() {
         match *f {
             FilterOp::Blur(r) => out.push(Filter::Blur(r.max(0.0))),
+            FilterOp::Color { function, amount } => out.push(Filter::Matrix(function.matrix(amount))),
             FilterOp::DropShadow { dx, dy, blur, color } => out.push(Filter::DropShadow { dx, dy, blur, color: s.resolve_color(color) }),
             FilterOp::Url(ref id) => match svg(id) {
                 Ok(f) => out.push(f),

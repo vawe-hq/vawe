@@ -160,6 +160,8 @@ pub enum BlendMode {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Filter {
     Blur(f32),
+    /// A colour function: `brightness()`, `saturate()` and the rest.
+    Matrix(ve_style::ColorMatrix),
     DropShadow { dx: f32, dy: f32, blur: f32, color: Rgba },
     /// `filter: url(#id)` or an svg `filter` attribute, resolved to its primitives.
     Svg(svgfilter::SvgFilter),

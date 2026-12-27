@@ -176,6 +176,8 @@ pub struct Shadow {
 #[derive(Clone, Debug, PartialEq)]
 pub enum FilterOp {
     Blur(f32),
+    /// `amount` is a number (1 for 100%), or degrees for `hue-rotate`.
+    Color { function: crate::ColorFunction, amount: f32 },
     DropShadow { dx: f32, dy: f32, blur: f32, color: ColorValue },
     /// `url(#id)`: the id of an svg `<filter>` element (the text after the `#`).
     Url(String),

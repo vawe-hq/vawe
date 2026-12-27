@@ -11,6 +11,7 @@ use std::thread::Thread;
 use ve_encode::{Frame, PixelFormat};
 use ve_paint::scene::{FilterOp, FilterPass, Pass, SceneBuilder, SvgOp, WarpPass, WarpSource};
 use ve_paint::DisplayList;
+use ve_style::ColorMatrix;
 use vello::low_level::vello_encoding::Encoding;
 use vello::peniko::Color;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions};
@@ -42,12 +43,16 @@ const AA: AaConfig = AaConfig::Msaa16;
 const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const UNIFORM_STRIDE: u64 = 256;
 const MAX_STAGES: u64 = 256;
+/// The size of `P` in `filter.wgsl`.
+const FILTER_UNIFORM: u64 = 112;
 
 enum Stage {
     Blur(u8, u8, f32, u32),
     Box { src: u8, dst: u8, dir: u32, left: u32, right: u32 },
     Combine { src: u8, orig: u8, dst: u8, dx: f32, dy: f32, color: [f32; 4] },
     Unpremul(u8),
+    Premul(u8, u8),
+    Matrix { src: u8, dst: u8, m: ColorMatrix },
     /// An svg filter: the pixels of texture `src` go to the CPU, the result comes back in `dst`.
     Svg { src: u8, dst: u8, op: SvgOp },
 }
@@ -102,6 +107,8 @@ struct Pipes {
     box_blur: ComputePipeline,
     combine: ComputePipeline,
     unpremul: ComputePipeline,
+    premul: ComputePipeline,
+    matrix: ComputePipeline,
     resolve_layout: BindGroupLayout,
     accumulate: ComputePipeline,
     resolve_acc: ComputePipeline,
@@ -169,8 +176,8 @@ fn new_device() -> Result<(Device, Queue, String), CompError> {
 }
 
 /// Runs an svg filter between two textures of a pass: reads `src` back when the filter uses its pixels, runs it on the CPU and
-/// writes the result to `dst`, premultiplied. `straight` says `src` is vello's own output, which has straight alpha.
-fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u8), op: &SvgOp, (w, h): (u32, u32), straight: bool) -> Result<(), CompError> {
+/// writes the result to `dst`, premultiplied.
+fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u8), op: &SvgOp, (w, h): (u32, u32)) -> Result<(), CompError> {
     let err = |e: &dyn std::fmt::Display| CompError::Render(e.to_string());
     let (wz, hz) = (w as usize, h as usize);
     let mut px = vec![0u8; wz * hz * 4];
@@ -197,14 +204,6 @@ fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u
             }
         }
         buffer.unmap();
-        if straight {
-            for p in px.as_chunks_mut::<4>().0 {
-                let a = p[3] as u32;
-                for v in &mut p[..3] {
-                    *v = ((*v as u32 * a + 127) / 255) as u8;
-                }
-            }
-        }
     }
     crate::fx::apply(&op.filter, op.to_texture, &mut px, wz, hz).map_err(CompError::Render)?;
     queue.write_texture(
@@ -337,13 +336,18 @@ impl GpuCompositor {
         let (w, h) = (pass.width, pass.height);
         let key = pass.image.data.id();
         self.pass_textures(pass);
-        let mut stages = Vec::new();
-        let mut cur = 0u8;
+        // vello writes straight alpha; every filter works on premultiplied pixels
+        let mut stages = vec![Stage::Premul(0, 1)];
+        let mut cur = 1u8;
         for op in &pass.ops {
             let (t, d) = ((cur + 1) % 3, (cur + 2) % 3);
             match *op {
                 FilterOp::Svg(ref svg) => {
                     stages.push(Stage::Svg { src: cur, dst: t, op: svg.clone() });
+                    cur = t;
+                }
+                FilterOp::Matrix(m) => {
+                    stages.push(Stage::Matrix { src: cur, dst: t, m });
                     cur = t;
                 }
                 FilterOp::Blur { sigma } => {
@@ -367,7 +371,12 @@ impl GpuCompositor {
                 Stage::Blur(_, _, sigma, dir) => words(&[w, h, *dir, 0, f(*sigma), 0, 0, 0, 0, 0, 0, 0]),
                 Stage::Box { dir, left, right, .. } => words(&[w, h, *dir, 0, 0, f(*left as f32), f(*right as f32), 0, 0, 0, 0, 0]),
                 Stage::Combine { dx, dy, color, .. } => words(&[w, h, 0, 1, 0, f(*dx), f(*dy), 0, f(color[0]), f(color[1]), f(color[2]), f(color[3])]),
-                Stage::Unpremul(_) => words(&[w, h, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
+                Stage::Unpremul(_) | Stage::Premul(..) => words(&[w, h, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
+                Stage::Matrix { m, .. } => {
+                    // the offset goes in `color`, the four columns of the factors in `matrix`
+                    let column = |j: usize| [0, 1, 2, 3].map(|row| f(m[row * 5 + j]));
+                    words(&[[w, h, 0, 0, 0, 0, 0, 0].as_slice(), &column(4), &column(0), &column(1), &column(2), &column(3)].concat())
+                }
                 Stage::Svg { .. } => Vec::new(),
             })
             .collect();
@@ -377,6 +386,8 @@ impl GpuCompositor {
                 Stage::Blur(a, b, ..) | Stage::Box { src: a, dst: b, .. } => [0, *a, *b, 0],
                 Stage::Combine { src, orig, dst, .. } => [1, *src, *orig, *dst],
                 Stage::Unpremul(a) => [2, *a, 0, 0],
+                Stage::Premul(a, b) => [4, *a, *b, 0],
+                Stage::Matrix { src, dst, .. } => [5, *src, *dst, 0],
                 Stage::Svg { src, dst, .. } => [3, *src, *dst, 0],
             });
         }
@@ -412,7 +423,7 @@ impl GpuCompositor {
         let mut groups_needed = Vec::new();
         for s in &stages {
             groups_needed.push(match s {
-                Stage::Blur(src, dst, ..) | Stage::Box { src, dst, .. } => (*src, *src, *dst),
+                Stage::Blur(src, dst, ..) | Stage::Box { src, dst, .. } | Stage::Premul(src, dst) | Stage::Matrix { src, dst, .. } => (*src, *src, *dst),
                 Stage::Combine { src, orig, dst, .. } => (*src, *orig, *dst),
                 Stage::Unpremul(src) => (*src, *src, 3),
                 Stage::Svg { src, dst, .. } => (*src, *src, *dst),
@@ -429,7 +440,7 @@ impl GpuCompositor {
                         wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&pt.views[k.2 as usize]) },
                         wgpu::BindGroupEntry {
                             binding: 3,
-                            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: uniform, offset: 0, size: wgpu::BufferSize::new(48) }),
+                            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: uniform, offset: 0, size: wgpu::BufferSize::new(FILTER_UNIFORM) }),
                         },
                     ],
                 });
@@ -441,7 +452,7 @@ impl GpuCompositor {
         while i < stages.len() {
             if let Stage::Svg { src, dst, op } = &stages[i] {
                 self.queue.submit([enc.finish()]);
-                run_svg(device, &self.queue, pt, (*src, *dst), op, (w, h), i == 0)?;
+                run_svg(device, &self.queue, pt, (*src, *dst), op, (w, h))?;
                 enc = device.create_command_encoder(&Default::default());
                 i += 1;
                 continue;
@@ -454,6 +465,8 @@ impl GpuCompositor {
                     Stage::Box { .. } => &self.pipes.box_blur,
                     Stage::Combine { .. } => &self.pipes.combine,
                     Stage::Unpremul(_) => &self.pipes.unpremul,
+                    Stage::Premul(..) => &self.pipes.premul,
+                    Stage::Matrix { .. } => &self.pipes.matrix,
                     Stage::Svg { .. } => break,
                 };
                 cp.set_pipeline(pipe);
@@ -736,7 +749,7 @@ impl Pipes {
                 wgpu::BindGroupLayoutEntry {
                     binding: 3,
                     visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(48) },
+                    ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(FILTER_UNIFORM) },
                     count: None,
                 },
             ],
@@ -800,6 +813,8 @@ impl Pipes {
             box_blur: pipe(&filter_layout, &filter_mod, "box_blur"),
             combine: pipe(&filter_layout, &filter_mod, "combine"),
             unpremul: pipe(&filter_layout, &filter_mod, "unpremul"),
+            premul: pipe(&filter_layout, &filter_mod, "premul"),
+            matrix: pipe(&filter_layout, &filter_mod, "color_matrix"),
             accumulate: pipe(&resolve_layout, &resolve_mod, "accumulate"),
             resolve_acc: pipe(&resolve_layout, &resolve_mod, "resolve_acc"),
             resolve_tex: pipe(&resolve_layout, &resolve_mod, "resolve_tex"),

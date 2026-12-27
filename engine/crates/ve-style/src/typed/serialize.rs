@@ -95,6 +95,10 @@ fn filters(ops: &[FilterOp], cx: Rgba) -> String {
         .iter()
         .map(|f| match *f {
             FilterOp::Blur(r) => format!("blur({})", px(r)),
+            FilterOp::Color { function, amount } => {
+                let unit = if function == crate::ColorFunction::HueRotate { "deg" } else { "" };
+                format!("{}({}{unit})", function.name(), num(amount))
+            }
             FilterOp::Url(ref id) => format!("url(\"#{id}\")"),
             FilterOp::DropShadow { dx, dy, blur, color } => {
                 let c = match color {
