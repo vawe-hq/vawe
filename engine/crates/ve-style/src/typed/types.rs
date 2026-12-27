@@ -271,6 +271,7 @@ macro_rules! keywords {
 }
 
 keywords! {
+    TextOverflow { Clip = "clip", Ellipsis = "ellipsis" }
     PaintOrder { Normal = "normal", Stroke = "stroke" }
     BackgroundClip { BorderBox = "border-box", PaddingBox = "padding-box", ContentBox = "content-box", Text = "text" }
     Display { Inline = "inline", None = "none", Contents = "contents", Block = "block", Flex = "flex", Grid = "grid", InlineBlock = "inline-block", InlineFlex = "inline-flex", InlineGrid = "inline-grid", ListItem = "list-item", FlowRoot = "flow-root", Table = "table", InlineTable = "inline-table", TableRow = "table-row", TableCell = "table-cell" }

@@ -280,6 +280,8 @@ pub(crate) struct Ifc {
     pub text: String,
     pub block: TextStyle,
     pub nowrap: bool,
+    /// Lines that overflow are cut and end in U+2026.
+    pub ellipsis: bool,
     pub align: parley::Alignment,
     pub layout: Option<parley::Layout<u32>>,
 }
@@ -624,7 +626,10 @@ impl<'a> Builder<'a> {
             css::TextAlign::Justify => parley::Alignment::Justify,
             css::TextAlign::Start | css::TextAlign::Left | css::TextAlign::MatchParent => parley::Alignment::Left,
         };
-        let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(bcs.white_space(), css::WhiteSpace::NoWrap | css::WhiteSpace::Pre), align, layout: None };
+        // A flex or grid container's text sits in an anonymous item, which does not inherit `text-overflow`.
+        let flex_or_grid = matches!(bcs.display(), css::Display::Flex | css::Display::InlineFlex | css::Display::Grid | css::Display::InlineGrid);
+        let ellipsis = bcs.text_overflow() == css::TextOverflow::Ellipsis && bcs.overflow_x() != css::Overflow::Visible && !flex_or_grid;
+        let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(bcs.white_space(), css::WhiteSpace::NoWrap | css::WhiteSpace::Pre), ellipsis, align, layout: None };
         let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false }))
     }

@@ -141,6 +141,10 @@ impl<'a> Builder<'a> {
     /// inline or an out-of-flow box takes its own and passes none down), outermost first.
     fn decorations(&self, text: BoxId) -> Vec<Decoration> {
         let mut out = Vec::new();
+        // Blink draws no decoration line under an ellipsis, the one text box whose node is an element.
+        if self.doc.is_some_and(|d| d.element(self.layout.get(text).node).is_some()) {
+            return out;
+        }
         let mut cur = self.layout.get(text).parent;
         while let Some(b) = cur {
             if let Some(s) = self.style(b) {

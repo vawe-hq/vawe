@@ -708,3 +708,18 @@ fn an_inline_box_is_the_font_content_area_not_the_line_box() {
     assert!(r.h > 100.0 && r.h < 140.0, "the content area of a 100px font, not the 300px line: {r:?}");
     assert!(r.y > 80.0 && r.y + r.h < 220.0, "centred in the line by the half-leading: {r:?}");
 }
+
+#[test]
+fn an_ellipsis_cuts_the_line_and_is_its_own_text_box() {
+    let (doc, tree) = lay("<style>body{margin:0;font:20px monospace}#a,#b{width:100px;white-space:nowrap;text-overflow:ellipsis}#a{overflow:hidden}</style><body><div id=a>abcdefghijklmnopqrstuvwxyz</div><div id=b>abcdefghijklmnopqrstuvwxyz</div>");
+    let glyphs = |id: &str| {
+        let node = doc.get_element_by_id(id).unwrap();
+        let block = tree.boxes.iter().position(|b| b.node == node && b.text.is_none()).unwrap();
+        tree.boxes[block].children.iter().filter_map(|c| tree.boxes[c.0 as usize].text.as_ref()).map(|t| (t.runs.iter().map(|r| r.glyphs.len()).sum::<usize>(), t.line_rects[0].x + t.line_rects[0].w)).collect::<Vec<_>>()
+    };
+    let cut = glyphs("a");
+    assert_eq!(cut.len(), 2, "the text and the dots: {cut:?}");
+    let right = cut.iter().fold(0.0f32, |m, (_, r)| m.max(*r));
+    assert!(cut.iter().any(|(n, _)| *n == 1) && right <= 100.01 && right > 80.0, "{cut:?}");
+    assert_eq!(glyphs("b").iter().map(|(n, _)| *n).collect::<Vec<_>>(), [26], "a visible overflow is not cut");
+}

@@ -382,6 +382,7 @@ impl ComputedStyle {
             Longhand::Isolation => self.isolation.as_css().into(),
             Longhand::ZIndex => self.z_index.map_or_else(|| "auto".into(), |z| z.to_string()),
             Longhand::Visibility => self.visibility.as_css().into(),
+            Longhand::TextOverflow => self.text_overflow.as_css().into(),
             Longhand::BackgroundClip => list(&self.background_clip, |v| v.as_css().into()),
             Longhand::TextFillColor => rgba_text(self.resolve_color(self.text_fill_color)),
             Longhand::TextStrokeWidth => px(self.text_stroke_width),

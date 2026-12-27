@@ -849,6 +849,7 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::BackgroundSize(v) => s.background_size = v.iter().map(|b| background_size(b, c)).collect::<Res<_>>()?,
         P::BackgroundRepeat(v) => s.background_repeat = v.iter().map(background_repeat).collect::<Res<_>>()?,
         P::BackgroundAttachment(v) => require_initial("background-attachment", v, "scroll")?,
+        P::TextOverflow(v, _) => s.text_overflow = key(v, TextOverflow::from_css, "text-overflow")?,
         P::BackgroundClip(v, _) => s.background_clip = v.iter().map(|b| key(b, BackgroundClip::from_css, "background-clip")).collect::<Res<_>>()?,
         P::BackgroundOrigin(v) => require_initial("background-origin", v, "padding-box")?,
         P::FontVariantCaps(v) => require_initial("font-variant-caps", std::slice::from_ref(v), "normal")?,
