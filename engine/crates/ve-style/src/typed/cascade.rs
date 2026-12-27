@@ -215,9 +215,16 @@ fn fix_conic_zero(value: &str) -> Option<String> {
     changed.then_some(out)
 }
 
-/// lightningcss rejects `box-shadow: none`, so it is the empty shadow list here.
+/// lightningcss rejects `box-shadow: none` and `text-shadow: none`, so each is the empty shadow list here.
 fn no_shadow(name: &str, value: &str) -> Option<P<'static>> {
-    (name == "box-shadow" && value.trim().eq_ignore_ascii_case("none")).then(|| P::BoxShadow(Default::default(), lightningcss::vendor_prefix::VendorPrefix::None))
+    if !value.trim().eq_ignore_ascii_case("none") {
+        return None;
+    }
+    match name {
+        "box-shadow" => Some(P::BoxShadow(Default::default(), lightningcss::vendor_prefix::VendorPrefix::None)),
+        "text-shadow" => Some(P::TextShadow(Default::default())),
+        _ => None,
+    }
 }
 
 /// One declaration as typed longhands, shorthands expanded: what `apply_property` takes. Keyword properties lightningcss has

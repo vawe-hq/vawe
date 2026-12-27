@@ -248,3 +248,11 @@ fn a_computed_length_has_six_significant_digits() {
     let got = ["font-size", "letter-spacing", "width"].map(|p| a.computed_text(p).unwrap());
     assert_eq!(got, ["103.513px", "-1.03513px", "0.1px"]);
 }
+
+#[test]
+fn text_shadow_is_inherited_and_takes_no_spread() {
+    let (doc, map) = resolve("<style>#a{color:#00ff00;font-size:10px;text-shadow:1em 2px 3px, 0 0 red}#c{text-shadow:none}#d{text-shadow:1px 1px 0 2px}</style><body><div id=a><span id=b></span><span id=c></span></div><div id=d>");
+    assert_eq!(of(&doc, &map, "b").computed_text("text-shadow").unwrap(), "rgb(0, 255, 0) 10px 2px 3px, rgb(255, 0, 0) 0px 0px 0px");
+    assert_eq!(of(&doc, &map, "c").computed_text("text-shadow").unwrap(), "none");
+    assert!(!of(&doc, &map, "d").unsupported().is_empty());
+}

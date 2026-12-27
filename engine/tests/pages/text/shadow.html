@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="1">
+<style>
+@font-face { font-family: "Archivo"; src: url("Archivo.woff2") format("woff2"); font-weight: 100 900; }
+html, body { margin: 0; width: 100%; height: 100%; background: #f4f1ea; }
+:root { --u: 1vh; }
+p { margin: 0; position: absolute; left: 80px; font: 800 110px/1.2 "Archivo", sans-serif; color: #222; white-space: nowrap; }
+#a { top: 30px; text-shadow: 8px 8px 0 #e8590c; }
+#b { top: 200px; text-shadow: 0 0 calc(var(--u) * 5) rgb(214 51 108 / 0.8); }
+#c { top: 370px; text-shadow: 0 calc(var(--u) * 1.2) calc(var(--u) * 3) rgba(60, 30, 10, 0.45), -0.06em -0.06em #2b6cb0, 0.12em 0.12em 2px #2f9e44; }
+#d { top: 540px; color: transparent; text-shadow: 0 0 12px #000; }
+#e { top: 710px; color: rgb(34 34 34 / 0.25); text-shadow: 14px 10px 4px #862e9c; }
+#f { top: 880px; font-size: 60px; text-shadow: 6px 6px 3px #1971c2; text-decoration: underline; animation: s 1s linear both; }
+#f span { color: #c92a2a; }
+@keyframes s { from { text-shadow: 0 0 0 #1971c2; } to { text-shadow: 30px 20px 6px #1971c2; } }
+</style></head><body>
+<p id="a">Hard offset</p><p id="b">Glow around type</p><p id="c">Three shadows</p><p id="d">Only the shadow</p><p id="e">Faded fill</p><p id="f">Animated <span>inherited</span></p>
+</body></html>

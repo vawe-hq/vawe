@@ -708,6 +708,16 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
             }
             s.box_shadow = out;
         }
+        P::TextShadow(v) => {
+            let mut out = Vec::new();
+            for t in v {
+                if resolve_length(&t.spread, c)? != 0.0 {
+                    return Err("text-shadow takes no spread".into());
+                }
+                out.push(Shadow { dx: resolve_length(&t.x_offset, c)?, dy: resolve_length(&t.y_offset, c)?, blur: resolve_length(&t.blur, c)?, spread: 0.0, color: color(&t.color)?, inset: false });
+            }
+            s.text_shadow = out;
+        }
         P::ClipPath(v, _) => {
             s.clip_path = match v {
                 CssClipPath::None => None,

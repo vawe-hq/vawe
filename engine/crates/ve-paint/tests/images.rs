@@ -94,3 +94,18 @@ fn a_minified_background_image_is_drawn_from_its_mip_level() {
     assert_eq!(size("background-size:2px 3px"), (4, 4), "the level must stay at least the target in both axes");
     assert_eq!(size("background-size:4px 4px"), (4, 4));
 }
+
+#[test]
+fn text_shadows_paint_behind_the_glyphs_last_one_first() {
+    let l = list("<style>body{margin:0}#a{text-shadow:1px 2px #f00, 3px 4px 6px #00f}</style><div id=a>hi</div>");
+    let order: Vec<_> = l
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            DisplayItem::PushLayer(p) => Some(format!("layer {:?} {}", &p.transform.0[4..], p.filters.len())),
+            DisplayItem::Text { brush: Brush::Solid(c), .. } => Some(format!("text {} {}", c.r, c.b)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(order, ["layer [3.0, 4.0] 1", "text 0 255", "layer [1.0, 2.0] 0", "text 255 0", "text 0 0"]);
+}

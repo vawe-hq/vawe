@@ -362,8 +362,14 @@ impl<'a> Builder<'a> {
             r = Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
             stack.extend(self.layout.get(c).children.iter().copied());
         }
-        let m = 2.0 * self.style(id).map_or(16.0, ComputedStyle::font_size) + 8.0;
+        let m = 2.0 * self.style(id).map_or(16.0, ComputedStyle::font_size) + 8.0 + self.shadow_reach(id);
         Rect { x: r.x - m, y: r.y - m, w: r.w + 2.0 * m, h: r.h + 2.0 * m }
+    }
+
+    /// How far a text shadow in this subtree can draw outside its glyphs.
+    fn shadow_reach(&self, id: BoxId) -> f32 {
+        let own = self.owner_style(id).map_or(0.0, |s| s.text_shadow().iter().fold(0.0f32, |m, sh| m.max(sh.dx.abs().max(sh.dy.abs()) + 1.5 * sh.blur)));
+        self.layout.get(id).children.iter().fold(own, |m, c| m.max(self.shadow_reach(*c)))
     }
 
     fn forms_context(&self, s: &ComputedStyle, layer: &Option<LayerParams>) -> bool {
@@ -534,18 +540,7 @@ impl<'a> Builder<'a> {
         let mut svg_item = Vec::new();
         match b.kind {
             BoxKind::Text => {
-                if let Some(t) = &b.text {
-                    let color = self.text_color(id);
-                    let decorations = self.decorations(id);
-                    let font_size = self.owner_style(id).map_or(16.0, ComputedStyle::font_size);
-                    decoration::paint(&mut self.items, self.layout, t, font_size, &decorations, Layer::UnderGlyphs);
-                    if color.a > 0 {
-                        for run in &t.runs {
-                            self.items.push(DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color) });
-                        }
-                    }
-                    decoration::paint(&mut self.items, self.layout, t, font_size, &decorations, Layer::OverGlyphs);
-                }
+                self.paint_text(id);
                 return;
             }
             BoxKind::Svg => svg_item = self.svg_items(id, rect),
@@ -600,6 +595,44 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+    }
+
+    /// A text box's shadows, last one first so that the first ends on top, then the text.
+    fn paint_text(&mut self, id: BoxId) {
+        if let Some(s) = self.owner_style(id) {
+            for sh in s.text_shadow().iter().rev() {
+                let color = s.resolve_color(sh.color);
+                if color.a == 0 {
+                    continue;
+                }
+                let filters = (sh.blur > 0.0).then(|| Filter::Blur(sh.blur / 2.0)).into_iter().collect();
+                self.items.push(DisplayItem::PushLayer(LayerParams { transform: Affine::translate(sh.dx as f64, sh.dy as f64), filters, ..LayerParams::default() }));
+                let items = self.text_items(id, Some(color));
+                self.items.extend(items);
+                self.items.push(DisplayItem::PopLayer);
+            }
+        }
+        let items = self.text_items(id, None);
+        self.items.extend(items);
+    }
+
+    /// The glyphs and decoration lines of a text box; `only` paints all of them in one colour, as a shadow or a mask.
+    fn text_items(&self, id: BoxId, only: Option<Rgba>) -> Vec<DisplayItem> {
+        let b = self.layout.get(id);
+        let mut items = Vec::new();
+        let Some(t) = &b.text else { return items };
+        let color = only.unwrap_or_else(|| self.text_color(id));
+        let mut decorations = self.decorations(id);
+        if let Some(c) = only {
+            decorations.iter_mut().for_each(|d| d.color = c);
+        }
+        let font_size = self.owner_style(id).map_or(16.0, ComputedStyle::font_size);
+        decoration::paint(&mut items, self.layout, t, font_size, &decorations, Layer::UnderGlyphs);
+        if color.a > 0 {
+            items.extend(t.runs.iter().map(|run| DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color) }));
+        }
+        decoration::paint(&mut items, self.layout, t, font_size, &decorations, Layer::OverGlyphs);
+        items
     }
 
     fn padding_box(&self, id: BoxId, rect: Rect) -> Rect {
@@ -826,6 +859,10 @@ impl<'a> Builder<'a> {
     fn svg_items(&self, id: BoxId, rect: Rect) -> Vec<DisplayItem> {
         let Some(doc) = self.doc else { return vec![] };
         let node = self.layout.get(id).node;
+        let shadowed = |n: NodeId| self.styles.get(n).is_some_and(|s| !s.text_shadow().is_empty());
+        if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && shadowed(d)) {
+            record("text-shadow", "", "a text shadow on svg text is not supported");
+        }
         let kids: Vec<NodeId> = doc.children(node).to_vec();
         let filtered: Vec<bool> = kids.iter().map(|c| self.svg_filtered(*c)).collect();
         let masks: Vec<Option<String>> = kids.iter().map(|c| self.mask_of(*c)).collect();

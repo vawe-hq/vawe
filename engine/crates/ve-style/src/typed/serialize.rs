@@ -87,6 +87,14 @@ fn shadow(s: &Shadow, cx: Rgba) -> String {
     out
 }
 
+fn text_shadow(s: &Shadow, cx: Rgba) -> String {
+    let c = match s.color {
+        ColorValue::Current => cx,
+        ColorValue::Rgba(c) => c,
+    };
+    format!("{} {} {} {}", rgba_text(c), px(s.dx), px(s.dy), px(s.blur))
+}
+
 fn filters(ops: &[FilterOp], cx: Rgba) -> String {
     if ops.is_empty() {
         return "none".into();
@@ -367,6 +375,7 @@ impl ComputedStyle {
                 o => format!("{} {}", lp(o.x), lp(o.y)),
             },
             Longhand::Filter => filters(&self.filter, cx),
+            Longhand::TextShadow => if self.text_shadow.is_empty() { "none".into() } else { list(&self.text_shadow, |s| text_shadow(s, cx)) },
             Longhand::BoxShadow => if self.box_shadow.is_empty() { "none".into() } else { list(&self.box_shadow, |s| shadow(s, cx)) },
             Longhand::ClipPath => self.clip_path.as_ref().map_or_else(|| "none".into(), css),
             Longhand::MixBlendMode => self.mix_blend_mode.as_css().into(),
