@@ -81,17 +81,17 @@ fn media_applies(query: &str) -> bool {
     q.is_empty() || q == "all" || q == "screen"
 }
 
-fn collect(rules: &[CssRule], out: &mut ParsedSheet) {
+fn collect(css: &str, rules: &[CssRule], out: &mut ParsedSheet) {
     for rule in rules {
         match rule {
-            CssRule::Style(s) => push_style(s, out),
+            CssRule::Style(s) => push_style(css, s, out),
             CssRule::Media(m) => {
                 if media_applies(&m.query.to_css_string(printer()).unwrap_or_default()) {
-                    collect(&m.rules.0, out);
+                    collect(css, &m.rules.0, out);
                 }
             }
-            CssRule::Supports(m) => collect(&m.rules.0, out),
-            CssRule::LayerBlock(m) => collect(&m.rules.0, out),
+            CssRule::Supports(m) => collect(css, &m.rules.0, out),
+            CssRule::LayerBlock(m) => collect(css, &m.rules.0, out),
             CssRule::Keyframes(k) => out.keyframes.push(keyframes_of(k)),
             CssRule::FontFace(_) => {
                 if let Ok(text) = rule.to_css_string(printer())
@@ -127,26 +127,83 @@ fn keyframes_of(k: &CssKeyframes<'_>) -> KeyframesRule {
     KeyframesRule { name, frames }
 }
 
-fn push_style(s: &StyleRule, out: &mut ParsedSheet) {
+fn push_style(css: &str, s: &StyleRule, out: &mut ParsedSheet) {
     let Ok(text) = s.selectors.to_css_string(printer()) else { return };
     let Ok(selectors) = SelectorList::parse(&text) else { return };
-    let mut decls: Vec<RawDecl> = Vec::new();
-    for p in &s.declarations.declarations {
-        decls.extend(decl_of(p, false));
-    }
-    for p in &s.declarations.important_declarations {
-        decls.extend(decl_of(p, true));
-    }
+    let decls = style_decls(css, s);
     if !decls.is_empty() {
         out.rules.push(Rule { selectors, decls });
     }
+}
+
+/// The declarations of a style rule. A custom property keeps the text the author wrote, which a script can read: lightningcss prints `#ffffff` as `#fff`.
+fn style_decls(css: &str, s: &StyleRule) -> Vec<RawDecl> {
+    let is_custom = |d: &RawDecl| d.name.starts_with("--");
+    let mut decls = decls_of(&s.declarations);
+    if !decls.iter().any(is_custom) {
+        return decls;
+    }
+    let Some(block) = block_text(css, s.loc.line, s.loc.column) else { return decls };
+    let mut written: Vec<RawDecl> = parse_declarations(&block).into_iter().filter(is_custom).collect();
+    written.sort_by_key(|d| d.important);
+    let printed: Vec<&mut RawDecl> = decls.iter_mut().filter(|d| is_custom(d)).collect();
+    if printed.len() == written.len() && printed.iter().zip(&written).all(|(p, w)| p.name == w.name && p.important == w.important) {
+        printed.into_iter().zip(written).for_each(|(p, w)| p.value = w.value);
+    }
+    decls
+}
+
+/// The text between the braces of the rule that starts at `line` (from 0) and `column` (from 1, in UTF-16 units), without comments. `None` for a block with braces inside.
+fn block_text(css: &str, line: u32, column: u32) -> Option<String> {
+    let rule: usize = css.split_inclusive('\n').take(line as usize).map(str::len).sum();
+    let mut units = 0;
+    let start = css[rule..].char_indices().find(|(_, c)| {
+        let here = units + 1 >= column as usize;
+        units += c.len_utf16();
+        here
+    })?.0;
+    let mut chars = css[rule + start..].chars().peekable();
+    let mut quote = None;
+    let mut inside = false;
+    let mut out = String::new();
+    while let Some(c) = chars.next() {
+        if quote.is_none() && c == '/' && chars.peek() == Some(&'*') {
+            chars.next();
+            let mut last = ' ';
+            for n in chars.by_ref() {
+                if last == '*' && n == '/' {
+                    break;
+                }
+                last = n;
+            }
+            continue;
+        }
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '{') if inside => return None,
+            (None, '{') => {
+                inside = true;
+                continue;
+            }
+            (None, '}') => return Some(out),
+            _ => {}
+        }
+        if inside {
+            out.push(c);
+        }
+        if c == '\\' && let Some(n) = chars.next() && inside {
+            out.push(n);
+        }
+    }
+    None
 }
 
 pub fn parse_sheet(css: &str) -> ParsedSheet {
     let mut out = ParsedSheet::default();
     match StyleSheet::parse(css, parse_opts()) {
         Ok(sheet) => {
-            collect(&sheet.rules.0, &mut out);
+            collect(css, &sheet.rules.0, &mut out);
             if let Err(e) = StyleSheet::parse(css, ParserOptions { error_recovery: false, ..Default::default() }) {
                 out.warnings.push(e.to_string());
             }
@@ -173,15 +230,15 @@ fn decls_of(block: &lightningcss::declaration::DeclarationBlock<'_>) -> Vec<RawD
     decls
 }
 
-fn cssom_of(rules: &[CssRule]) -> Vec<CssomRule> {
+fn cssom_of(css: &str, rules: &[CssRule]) -> Vec<CssomRule> {
     rules
         .iter()
         .map(|rule| {
             let css_text = rule.to_css_string(printer()).unwrap_or_default();
             let body = || css_text.find('{').and_then(|a| css_text.rfind('}').map(|b| parse_declarations(&css_text[a + 1..b]))).unwrap_or_default();
             let (kind, prelude, decls, rules) = match rule {
-                CssRule::Style(s) => (1, s.selectors.to_css_string(printer()).unwrap_or_default(), decls_of(&s.declarations), vec![]),
-                CssRule::Media(m) => (4, m.query.to_css_string(printer()).unwrap_or_default(), vec![], cssom_of(&m.rules.0)),
+                CssRule::Style(s) => (1, s.selectors.to_css_string(printer()).unwrap_or_default(), style_decls(css, s), vec![]),
+                CssRule::Media(m) => (4, m.query.to_css_string(printer()).unwrap_or_default(), vec![], cssom_of(css, &m.rules.0)),
                 CssRule::FontFace(_) => (5, String::new(), body(), vec![]),
                 CssRule::Keyframes(k) => {
                     let frames = k
@@ -196,7 +253,7 @@ fn cssom_of(rules: &[CssRule]) -> Vec<CssomRule> {
                         .collect();
                     (7, keyframes_of(k).name, vec![], frames)
                 }
-                CssRule::Supports(s) => (12, s.condition.to_css_string(printer()).unwrap_or_default(), vec![], cssom_of(&s.rules.0)),
+                CssRule::Supports(s) => (12, s.condition.to_css_string(printer()).unwrap_or_default(), vec![], cssom_of(css, &s.rules.0)),
                 _ => (0, String::new(), vec![], vec![]),
             };
             CssomRule { kind, css_text, prelude, decls, rules }
@@ -206,7 +263,7 @@ fn cssom_of(rules: &[CssRule]) -> Vec<CssomRule> {
 
 /// The top-level rules of a sheet for `document.styleSheets`.
 pub fn cssom_rules(css: &str) -> Vec<CssomRule> {
-    StyleSheet::parse(css, parse_opts()).map(|s| cssom_of(&s.rules.0)).unwrap_or_default()
+    StyleSheet::parse(css, parse_opts()).map(|s| cssom_of(css, &s.rules.0)).unwrap_or_default()
 }
 
 fn unquote(s: &str) -> &str {
