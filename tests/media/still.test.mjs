@@ -80,3 +80,20 @@ test('still --at 0 of a page with no duration is one frame; a later --at still r
   assert.match(late.stderr, /no <meta name="duration">/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('still of a page whose script fails stops with the error and writes no picture', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-still-broken-'));
+  const page = path.join(dir, 'page.html');
+  const png = path.join(dir, 'p.png');
+  const write = (script) => fs.writeFileSync(page, `<!doctype html><html data-aspect="16:9"><head><meta charset="utf-8"><meta name="duration" content="2"></head><body data-world="a"><script type="module">${script}</script></body></html>`);
+  for (const [script, message] of [['const a = 1; const a = 2;', /already been declared/], ['window.seek = (t) => { if (t > 0.5) throw new Error("late failure"); };', /late failure/]]) {
+    write(script);
+    for (const attempt of ['first', 'second']) {
+      const r = run(page, '--at', '1', '--out', png);
+      assert.notEqual(r.status, 0, `${attempt}: ${r.stdout}`);
+      assert.match(r.stderr, message);
+      assert.equal(fs.existsSync(png), false);
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
