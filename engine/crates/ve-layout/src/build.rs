@@ -1043,7 +1043,13 @@ fn measure_ifc(env: &mut Env, ifc: &mut Ifc, known: Size<Option<f32>>, avail: Si
         },
     };
     layout.break_all_lines(constraint);
-    Size { width: known.width.unwrap_or_else(|| layout.width().ceil_to_64th()), height: known.height.unwrap_or_else(|| layout.height()) }
+    // Shrink-to-fit text that wraps takes all the room it was offered, not the width of its longest line.
+    let wraps = matches!(avail.width, AvailableSpace::Definite(w) if layout.calculate_content_widths().max > w);
+    let used = match avail.width {
+        AvailableSpace::Definite(w) if wraps => layout.width().max(w),
+        _ => layout.width(),
+    };
+    Size { width: known.width.unwrap_or_else(|| used.ceil_to_64th()), height: known.height.unwrap_or_else(|| layout.height()) }
 }
 
 trait Ceil64 {

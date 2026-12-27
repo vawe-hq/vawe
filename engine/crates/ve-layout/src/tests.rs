@@ -456,9 +456,9 @@ fn grid_lines_and_spans_place_items() {
 #[test]
 fn intrinsic_size_keywords_taffy_cannot_measure_are_recorded_as_unsupported() {
     let _ = ve_dom::diag::take();
-    let _ = lay("<style>#a{width:fit-content;min-height:max-content} #b{width:min-content;height:max-content}</style><body><div id=a>x</div><div id=b>x</div>");
+    let _ = lay("<style>#a{min-width:fit-content;min-height:max-content} #b{width:min-content;height:max-content}</style><body><div id=a>x</div><div id=b>x</div>");
     let found: Vec<_> = ve_dom::diag::take().into_iter().map(|u| u.property).collect();
-    assert_eq!(found, ["width", "min-height"]);
+    assert_eq!(found, ["min-width", "min-height"]);
 }
 
 fn lay_video(html: &str) -> (Document, LayoutTree) {
@@ -762,4 +762,16 @@ fn ch_ex_and_cap_come_from_the_font_metrics() {
     // DejaVu Sans Mono: "0" advances 1233, "x" tops out at 1120 and "H" at 1493 units of 2048.
     assert!((r.w - 602.0 - 72.9).abs() < 1.0, "{r:?}");
     assert!((r.h - 109.4).abs() < 1.0, "{r:?}");
+}
+
+#[test]
+fn width_fit_content_shrinks_to_its_text_and_takes_the_room_when_the_text_wraps() {
+    let (doc, tree) = lay(r#"<style>body{margin:0;font:20px/20px monospace}div{width:fit-content;padding:0 4px}p{width:200px;margin:0}</style>
+        <div id=s>ab</div><p><div id=l>aaaaaaaaaa bbbbbbbbbb cccccccccc</div></p>"#);
+    let rect = |n: &str| tree.bounding_rect(doc.get_element_by_id(n).unwrap()).unwrap();
+    assert!((rect("s").w - 32.0).abs() < 0.2, "{:?}", rect("s"));
+    assert!(rect("l").h == 20.0 && rect("l").w > 300.0, "{:?}", rect("l"));
+    let (doc, tree) = lay(r#"<style>body{margin:0;font:20px/20px monospace}p{width:200px;margin:0}div{width:fit-content}</style>
+        <p></p><section style="width:200px"><div id=l>aaaaaaaaaa bbbbbbbbbb</div></section>"#);
+    assert_eq!(tree.bounding_rect(doc.get_element_by_id("l").unwrap()).unwrap().w, 200.0);
 }

@@ -61,6 +61,7 @@ fn dim(v: css::Size, basis: Option<f32>, what: &str) -> Dimension {
     match v {
         css::Size::Auto | css::Size::None => auto(),
         css::Size::Lp(l) => lp(l, basis).into(),
+        css::Size::FitContent if what == "width" => Dimension::fit_content(),
         css::Size::MinContent | css::Size::MaxContent | css::Size::FitContent => intrinsic(v, what),
     }
 }
@@ -74,7 +75,7 @@ fn limit(v: css::Size, basis: Option<f32>, what: &str) -> LengthPercentageAuto {
 }
 
 /// `min-content` and `max-content` widths are measured by the builder (`fit_intrinsic_width`), and a `height` keyword is
-/// the automatic block size, as in Chrome; the box gets `auto` here. Every other intrinsic keyword is refused.
+/// the automatic block size, as in Chrome; the box gets `auto` here. Every other keyword but `width: fit-content` is refused.
 fn intrinsic<T: TaffyAuto>(v: css::Size, what: &str) -> T {
     let measured = matches!(what, "width" | "min-width" | "max-width") && matches!(v, css::Size::MinContent | css::Size::MaxContent);
     if measured || what == "height" {
@@ -86,7 +87,7 @@ fn intrinsic<T: TaffyAuto>(v: css::Size, what: &str) -> T {
         css::Size::FitContent => "fit-content",
         css::Size::Auto | css::Size::None | css::Size::Lp(_) => "",
     };
-    ve_dom::diag::unsupported(what, keyword, "Taffy has no intrinsic size keywords");
+    ve_dom::diag::unsupported(what, keyword, "this intrinsic size is not supported here");
     auto()
 }
 
