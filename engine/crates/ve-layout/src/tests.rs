@@ -129,7 +129,7 @@ fn center_alignment_and_display_none() {
 }
 
 fn vawe_repo() -> Option<std::path::PathBuf> {
-    let p = std::path::PathBuf::from("~/Developer/code/shortwave/.claude/worktrees/vawe-photo-editing-a193e4");
+    let p = std::path::PathBuf::from(std::env::var_os("VAWE_REPO")?);
     p.is_dir().then_some(p)
 }
 

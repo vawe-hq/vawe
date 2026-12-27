@@ -2,7 +2,7 @@
 
 This file is for a coding agent. Do each step in order. Run the command. Compare the output with the "Expect" line. If the output differs, go to "Troubleshooting" at the end.
 
-vawe-engine is a private Rust renderer. It draws a vawe `page.html` to an mp4 with no browser. The public repo `vawe` (HTML page to film) calls it with `--engine native`.
+vawe-engine is a Rust renderer. It draws a vawe `page.html` to an mp4 with no browser. The public repo `vawe` (HTML page to film) calls it with `--engine native`.
 
 Machine: macOS on Apple Silicon (arm64). The GPU path and the WebGL step need it. Other platforms: see "Other platforms" at the end.
 
@@ -46,15 +46,6 @@ Measured on an M-series Mac, fresh clones, a cold cargo cache, other jobs runnin
    ```
 
    Expect: `sccache --version` prints a version. Skip this step and skip the `export` if you do not want it.
-
-5. Get access to the private repo. A vawe-hq owner must invite you first.
-
-   ```sh
-   gh auth status
-   gh repo view vawe-hq/vawe-engine --json name -q .name
-   ```
-
-   Expect: `vawe-engine`. If `gh auth status` fails, run `gh auth login`. If the second command says "Could not resolve", you have no access yet: ask for an invite.
 
 ## 2. Clone both repos side by side
 
@@ -231,7 +222,6 @@ Measured on one M-series Mac with other builds running at the same time.
 
 | What you see | Cause and fix |
 |---|---|
-| `Could not resolve to a Repository` from gh | No access. A vawe-hq owner must invite you. |
 | `linker ... not found` or `xcrun: error` during `cargo build` | Install the command line tools (step 1). |
 | `error: font not loaded: <name>: ... file is missing` (exit 3) | Run `node generators/media/fonts.mjs` in vawe (step 5). |
 | `vawe-engine was not found` | The clones are not siblings and `VAWE_ENGINE_BIN` is not set (step 6). |

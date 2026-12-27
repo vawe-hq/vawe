@@ -133,7 +133,7 @@ fn read_source(url: &str, base_dir: &Path, root: &Path) -> Result<Vec<u8>, Strin
     if url.contains("://") {
         return Err("remote urls are not fetched".into());
     }
-    let path = ve_dom::contain::resolve_contained(root, base_dir, url).or_else(|_| ve_dom::contain::resolve_contained(base_dir, base_dir, url)).map_err(|e| e.to_string())?;
+    let path = ve_dom::contain::resolve_page_file(root, base_dir, url).map_err(|e| e.to_string())?;
     let bytes = std::fs::read(&path).map_err(|_| "cannot read the file".to_string())?;
     decode_sfnt(bytes)
 }

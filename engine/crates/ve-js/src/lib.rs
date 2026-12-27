@@ -156,7 +156,7 @@ impl JsPage {
 
     fn with_document(document: Document, host: Box<dyn PageHost>, env: PageEnv, facts: PageFacts, limits: Limits) -> Result<JsPage, JsError> {
         let maps: Vec<String> = document.descendants(document.root()).into_iter().filter(|&n| document.tag(n) == Some("script") && document.get_attribute(n, "type").is_some_and(|t| t.trim().eq_ignore_ascii_case("importmap"))).map(|n| document.text_content(n)).collect();
-        let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone(), ModuleSpecifier::parse(&env.page_url).ok(), loader::import_map(&maps)));
+        let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone(), env.base_dir.clone(), ModuleSpecifier::parse(&env.page_url).ok(), loader::import_map(&maps)));
         let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().map_err(|e| script_error("tokio", e))?;
         let runtime = {
             let _entered = rt.enter();
@@ -306,10 +306,11 @@ impl JsPage {
     }
 
     fn module_url(&mut self, page_url: &ModuleSpecifier, src: &str) -> Result<ModuleSpecifier, url_error::Error> {
+        let env = self.env();
         if src.starts_with('/') && !src.starts_with("//") {
-            return Ok(loader::root_url(&self.env().root_dir, src));
+            return Ok(loader::root_url(&env.root_dir, src));
         }
-        page_url.join(src).map_err(url_error::Error)
+        loader::relative_url(&env.root_dir, &env.base_dir, page_url, src).map_err(url_error::Error)
     }
 
     fn read_text(&mut self, src: &str) -> Result<String, String> {

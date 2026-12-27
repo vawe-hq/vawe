@@ -30,7 +30,7 @@ const FULL_H = 1080;
 const { values: opt } = parseArgs({
   options: {
     engine: { type: 'string', default: process.env.VAWE_ENGINE || path.join(repo, 'target', 'release', 'vawe-engine') },
-    vawe: { type: 'string', default: process.env.VAWE_REPO || '~/Developer/code/shortwave/.claude/worktrees/vawe-photo-editing-a193e4' },
+    vawe: { type: 'string', default: process.env.VAWE_REPO || path.join(repo, '..', 'vawe') },
     filter: { type: 'string', default: '' },
     threshold: { type: 'string', default: '0.98' },
     jobs: { type: 'string', default: '2' },

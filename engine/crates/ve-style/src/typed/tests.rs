@@ -93,6 +93,16 @@ fn custom_properties_and_vh_units() {
 }
 
 #[test]
+fn a_custom_property_keeps_the_text_the_author_wrote() {
+    let (doc, map) = resolve("<style>/* é😀 { */ @media screen { .\u{1F600}x{} #a { --hex: #FFFFFF; /* a; b */ --num:  0.50 ; color: var(--hex); --s: 'a;}b' } }\n#b{--imp:#ffcc00 !important;--imp:#112233}#c{--n:#ffffff;&:hover{--n:red}}</style><body><div id=a></div><div id=b></div><div id=c>");
+    let a = of(&doc, &map, "a");
+    assert_eq!([a.custom("--hex"), a.custom("--num"), a.custom("--s")], [Some("#FFFFFF"), Some("0.50"), Some("'a;}b'")]);
+    assert_eq!(a.color(), Rgba::new(255, 255, 255, 255));
+    assert_eq!(of(&doc, &map, "b").custom("--imp"), Some("#ffcc00"));
+    assert_eq!(of(&doc, &map, "c").custom("--n"), Some("#fff"), "a block with nested rules keeps the printed text");
+}
+
+#[test]
 fn transform_properties_are_typed() {
     let (doc, map) = resolve("<style>#a{font-size:10px;transform:translate(-50%, 1em) rotate(90deg) scale(2);translate:5px 6px;rotate:10deg}</style><body><div id=a>");
     let s = of(&doc, &map, "a");
