@@ -1,0 +1,282 @@
+{
+  "id": "one-inbox",
+  "title": "One inbox",
+  "summary": "A 12 s before and after workflow film: scattered notes, chats and files fly into one list and each becomes a row with an owner.",
+  "category": "workflow",
+  "tier": "free",
+  "length": 12,
+  "aspect": "16:9",
+  "structure": "messy scraps and alerts pile up, the ground turns, each scrap morphs into a row of one product panel, owners and statuses arrive, then the brand lockup",
+  "inputs": [
+    {
+      "key": "headline-before",
+      "label": "Headline over the mess",
+      "default": "Requests arrive everywhere.",
+      "where": "#head-before"
+    },
+    {
+      "key": "headline-after",
+      "label": "Headline over the list",
+      "default": "One list. Every one has an owner.",
+      "where": "#head-after"
+    },
+    {
+      "key": "panel-title",
+      "label": "List title",
+      "default": "Design requests",
+      "where": "#panel-title"
+    },
+    {
+      "key": "panel-count",
+      "label": "List count",
+      "default": "5 open, 0 lost",
+      "where": "#panel-count"
+    },
+    {
+      "key": "note",
+      "label": "Sticky note (three short lines)",
+      "default": "can you redo the<br>pricing page??<br>before friday!",
+      "where": "item 1, .mess p"
+    },
+    {
+      "key": "chat-from",
+      "label": "Chat sender",
+      "default": "Sam, in #random",
+      "where": "item 2, .mess small"
+    },
+    {
+      "key": "chat",
+      "label": "Chat message",
+      "default": "hey, the logo looks blurry",
+      "where": "item 2, .mess p"
+    },
+    {
+      "key": "mail-subject",
+      "label": "Mail subject",
+      "default": "Re: Re: Fwd: banners",
+      "where": "item 3, .mess small"
+    },
+    {
+      "key": "mail",
+      "label": "Mail text",
+      "default": "Any update on the sizes?",
+      "where": "item 3, .mess p"
+    },
+    {
+      "key": "sheet",
+      "label": "Spreadsheet file name",
+      "default": "tracker_v7 (copy).xlsx",
+      "where": "item 4, .mess small"
+    },
+    {
+      "key": "file-from",
+      "label": "File note",
+      "default": "Shared with you",
+      "where": "item 5, .mess small"
+    },
+    {
+      "key": "file",
+      "label": "File name",
+      "default": "brief_final_FINAL.pdf",
+      "where": "item 5, .mess p"
+    },
+    {
+      "key": "task-1",
+      "label": "List row 1 title",
+      "default": "Redo the pricing page",
+      "where": "item 1, .title"
+    },
+    {
+      "key": "owner-1",
+      "label": "List row 1 owner initials",
+      "default": "AK",
+      "where": "item 1, .owner"
+    },
+    {
+      "key": "state-1",
+      "label": "List row 1 status",
+      "default": "In review",
+      "where": "item 1, .state"
+    },
+    {
+      "key": "task-2",
+      "label": "List row 2 title",
+      "default": "Fix the blurry logo",
+      "where": "item 2, .title"
+    },
+    {
+      "key": "owner-2",
+      "label": "List row 2 owner initials",
+      "default": "JM",
+      "where": "item 2, .owner"
+    },
+    {
+      "key": "state-2",
+      "label": "List row 2 status",
+      "default": "Doing",
+      "where": "item 2, .state"
+    },
+    {
+      "key": "task-3",
+      "label": "List row 3 title",
+      "default": "Banner sizes for the campaign",
+      "where": "item 3, .title"
+    },
+    {
+      "key": "owner-3",
+      "label": "List row 3 owner initials",
+      "default": "RS",
+      "where": "item 3, .owner"
+    },
+    {
+      "key": "state-3",
+      "label": "List row 3 status",
+      "default": "Doing",
+      "where": "item 3, .state"
+    },
+    {
+      "key": "task-4",
+      "label": "List row 4 title",
+      "default": "Update the sales one-pager",
+      "where": "item 4, .title"
+    },
+    {
+      "key": "owner-4",
+      "label": "List row 4 owner initials",
+      "default": "LP",
+      "where": "item 4, .owner"
+    },
+    {
+      "key": "state-4",
+      "label": "List row 4 status",
+      "default": "Queued",
+      "where": "item 4, .state"
+    },
+    {
+      "key": "task-5",
+      "label": "List row 5 title",
+      "default": "Onboarding screens brief",
+      "where": "item 5, .title"
+    },
+    {
+      "key": "owner-5",
+      "label": "List row 5 owner initials",
+      "default": "DN",
+      "where": "item 5, .owner"
+    },
+    {
+      "key": "state-5",
+      "label": "List row 5 status",
+      "default": "Queued",
+      "where": "item 5, .state"
+    },
+    {
+      "key": "ping-1",
+      "label": "Alert 1",
+      "default": "14 unread",
+      "where": "first .ping"
+    },
+    {
+      "key": "ping-2",
+      "label": "Alert 2",
+      "default": "3 missed calls",
+      "where": "second .ping"
+    },
+    {
+      "key": "ping-3",
+      "label": "Alert 3",
+      "default": "@you: ping?",
+      "where": "third .ping"
+    },
+    {
+      "key": "brand",
+      "label": "Brand name",
+      "default": "Tidyline",
+      "where": "#brand"
+    },
+    {
+      "key": "tagline",
+      "label": "Tagline",
+      "default": "Every request in one place.",
+      "where": "#tagline"
+    },
+    {
+      "key": "closing",
+      "label": "Closing line",
+      "default": "Start with your team today.",
+      "where": "#close"
+    },
+    {
+      "key": "before",
+      "label": "Ground before",
+      "default": "#ded7c9",
+      "where": ":root --before"
+    },
+    {
+      "key": "after",
+      "label": "Ground after",
+      "default": "#2246d6",
+      "where": ":root --after"
+    },
+    {
+      "key": "ink-colour",
+      "label": "Text colour on the first ground",
+      "default": "#1d1b16",
+      "where": ":root --ink"
+    },
+    {
+      "key": "on-after",
+      "label": "Text colour on the second ground",
+      "default": "#ffffff",
+      "where": ":root --on-after"
+    },
+    {
+      "key": "muted",
+      "label": "Small label colour",
+      "default": "#62667a",
+      "where": ":root --muted"
+    },
+    {
+      "key": "ok",
+      "label": "Status chip colour",
+      "default": "#dff3e4",
+      "where": ":root --ok"
+    },
+    {
+      "key": "ok-ink",
+      "label": "Status text colour",
+      "default": "#14643a",
+      "where": ":root --ok-ink"
+    },
+    {
+      "key": "note-colour",
+      "label": "Sticky note colour",
+      "default": "#ffd95e",
+      "where": "item 1, the data-bg attribute (six digit hex)"
+    },
+    {
+      "key": "person-colours",
+      "label": "Row dot and owner colours",
+      "default": "one per row",
+      "where": "--c and .owner style in each .item"
+    }
+  ],
+  "slots": [
+    {
+      "key": "logo",
+      "label": "Brand mark, square",
+      "where": "#logo",
+      "file": "assets/logo.png",
+      "kind": "image",
+      "size": "256x256"
+    }
+  ],
+  "tags": [
+    "before-after",
+    "workflow",
+    "ui",
+    "morph",
+    "saas",
+    "launch"
+  ]
+}
