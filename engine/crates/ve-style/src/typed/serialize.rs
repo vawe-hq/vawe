@@ -185,6 +185,15 @@ fn numeric_features(f: NumericFeatures) -> String {
     if on.is_empty() { "normal".into() } else { on.join(" ") }
 }
 
+fn ligatures(l: Ligatures) -> String {
+    let kinds = [(l.common, "common-ligatures"), (l.discretionary, "discretionary-ligatures"), (l.historical, "historical-ligatures"), (l.contextual, "contextual")];
+    if kinds.iter().all(|(on, _)| *on == Some(false)) {
+        return "none".into();
+    }
+    let set: Vec<String> = kinds.iter().filter_map(|(on, name)| on.map(|on| if on { name.to_string() } else { format!("no-{name}") })).collect();
+    if set.is_empty() { "normal".into() } else { set.join(" ") }
+}
+
 fn css<T: ToCss>(v: &T) -> String {
     v.to_css_string(PrinterOptions::default()).unwrap_or_default()
 }
@@ -346,6 +355,8 @@ impl ComputedStyle {
             Longhand::WordBreak => self.word_break.as_css().into(),
             Longhand::OverflowWrap => self.overflow_wrap.as_css().into(),
             Longhand::FontVariantNumeric => numeric_features(self.font_variant_numeric),
+            Longhand::FontVariantLigatures => ligatures(self.font_variant_ligatures),
+            Longhand::FontFeatureSettings => if self.font_feature_settings.is_empty() { "normal".into() } else { list(&self.font_feature_settings, |f| format!("\"{}\" {}", String::from_utf8_lossy(&f.tag), f.value)) },
             Longhand::Color => rgba_text(self.color),
             Longhand::Opacity => num(self.opacity),
             Longhand::Transform => transform_matrix(&self.transform),

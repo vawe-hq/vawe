@@ -939,6 +939,10 @@ impl<'a> Builder<'a> {
         if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && shadowed(d)) {
             record("text-shadow", "", "a text shadow on svg text is not supported");
         }
+        let featured = |n: NodeId| self.styles.get(n).is_some_and(|s| !s.font_feature_settings().is_empty() || s.font_variant_ligatures() != Default::default());
+        if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && featured(d)) {
+            record("font-feature-settings", "", "font features on svg text are not supported");
+        }
         let kids: Vec<NodeId> = doc.children(node).to_vec();
         let filtered: Vec<bool> = kids.iter().map(|c| self.svg_filtered(*c)).collect();
         let masks: Vec<Option<String>> = kids.iter().map(|c| self.mask_of(*c)).collect();

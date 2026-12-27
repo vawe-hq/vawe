@@ -36,11 +36,10 @@ pub(crate) fn check(p: &P<'static>) -> Option<Res<()>> {
 pub(crate) const NAMES: &[&str] = &[
     "mask-type",
     "transform-box", "list-style-type", "list-style-image", "list-style-position", "fill-rule", "fill-opacity", "stroke-opacity",
-    "stroke-miterlimit", "font-optical-sizing", "font-feature-settings", "text-underline-position",
+    "stroke-miterlimit", "font-optical-sizing", "text-underline-position",
 ];
 
-/// `font-optical-sizing`, `font-feature-settings` and `text-underline-position`: lightningcss has no type for them. Only the initial keyword passes.
+/// `font-optical-sizing` and `text-underline-position`: lightningcss has no type for them. Only `auto` passes.
 pub(crate) fn untyped(name: &str, value: &str) -> Res<()> {
-    let initial = if name == "font-feature-settings" { "normal" } else { "auto" };
-    only(name, value == initial, &format!("other than {initial}"))
+    only(name, value == "auto", "other than auto")
 }

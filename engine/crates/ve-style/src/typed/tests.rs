@@ -187,7 +187,7 @@ fn initial_values_of_undrawn_properties_are_not_refused() {
 
 #[test]
 fn other_values_of_undrawn_properties_are_refused() {
-    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:disc", "font-feature-settings:\"tnum\" 1", "font-optical-sizing:none", "fill-opacity:.5"] {
+    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:disc", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none", "fill-opacity:.5"] {
         let (doc, map) = resolve(&format!("<style>#a{{{decl}}}</style><body><div id=a>"));
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }
@@ -273,4 +273,14 @@ fn background_clip_and_text_fill_colour() {
     assert_eq!((text("a", "background-clip"), text("b", "background-clip")), ("text".to_string(), "border-box".to_string()));
     assert_eq!((text("b", "-webkit-text-fill-color"), text("c", "background-clip")), ("rgba(0, 0, 0, 0)".to_string(), "padding-box".to_string()));
     assert!(!of(&doc, &map, "d").unsupported().is_empty());
+}
+
+#[test]
+fn font_features_and_ligatures_inherit_and_the_font_shorthand_resets_them() {
+    let (doc, map) = resolve("<style>#a{font-feature-settings:\"tnum\" 1, 'ss01', \"liga\" off;font-variant-ligatures:none;font-variant-numeric:tabular-nums}#c{font:20px serif}#d{font-variant-ligatures:no-common-ligatures contextual}</style><body><div id=a><span id=b></span><span id=c></span></div><div id=d>");
+    let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
+    assert_eq!(text("b", "font-feature-settings"), "\"tnum\" 1, \"ss01\" 1, \"liga\" 0");
+    assert_eq!(text("b", "font-variant-ligatures"), "none");
+    assert_eq!(["font-feature-settings", "font-variant-ligatures", "font-variant-numeric"].map(|p| text("c", p)), ["normal", "normal", "normal"]);
+    assert_eq!(text("d", "font-variant-ligatures"), "no-common-ligatures contextual");
 }

@@ -198,6 +198,22 @@ pub struct NumericFeatures {
     pub slashed_zero: bool,
 }
 
+/// `font-variant-ligatures`: each kind on or off, or `None` when the font's default decides.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ligatures {
+    pub common: Option<bool>,
+    pub discretionary: Option<bool>,
+    pub historical: Option<bool>,
+    pub contextual: Option<bool>,
+}
+
+/// One `font-feature-settings` entry: an OpenType tag and its value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FontFeature {
+    pub tag: [u8; 4],
+    pub value: u32,
+}
+
 /// `text-decoration-line`: which lines are drawn (`blink`, `spelling-error` and `grammar-error` are Unsupported).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TextDecorationLine {

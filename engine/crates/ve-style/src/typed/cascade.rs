@@ -136,7 +136,13 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
         other => {
             let mut props = Vec::new();
             expand(other, &mut props);
-            Ok(Arc::new(props.into_iter().map(|p| Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }).collect()))
+            let mut items: Vec<Item> = props.into_iter().map(|p| Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }).collect();
+            if name == "font" {
+                // The shorthand also resets these, which lightningcss does not list among its longhands.
+                let reset = [Longhand::FontVariantNumeric, Longhand::FontVariantLigatures, Longhand::FontFeatureSettings, Longhand::FontVariationSettings];
+                items.extend(reset.map(|l| Item { longhand: Some(l), action: Action::Wide(Wide::Initial, l) }));
+            }
+            Ok(Arc::new(items))
         }
     }
 }

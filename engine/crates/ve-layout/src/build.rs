@@ -144,7 +144,7 @@ pub(crate) struct TextStyle {
     pub line_height: LineHeightSpec,
     pub word_break: parley::WordBreak,
     pub overflow_anywhere: bool,
-    /// `font-feature-settings` source for `font-variant-numeric`; empty when none applies.
+    /// `font-feature-settings` source; empty when none applies.
     pub features: String,
     /// `FontVariations` source: optical size and `font-variation-settings`.
     pub variations: String,
@@ -187,7 +187,7 @@ impl TextStyle {
                     css::OverflowWrap::Normal => false,
                     css::OverflowWrap::Anywhere | css::OverflowWrap::BreakWord => true,
                 },
-            features: numeric_features(cs.font_variant_numeric()),
+            features: feature_source(cs),
             variations: variation_source(cs.font_size(), cs.font_variation_settings()),
         }
     }
@@ -262,9 +262,20 @@ fn parley_vertical_align(cs: &ComputedStyle) -> VerticalAlign {
     }
 }
 
-fn numeric_features(n: css::NumericFeatures) -> String {
-    let tags = [(n.tabular, "tnum"), (n.proportional, "pnum"), (n.lining, "lnum"), (n.oldstyle, "onum"), (n.slashed_zero, "zero")];
-    tags.iter().filter(|(on, _)| *on).map(|(_, tag)| format!("\"{tag}\" 1")).collect::<Vec<_>>().join(", ")
+/// The `font-variant-*` features, then `font-feature-settings`, which wins because it comes last.
+fn feature_source(cs: &ComputedStyle) -> String {
+    let n = cs.font_variant_numeric();
+    let numeric = [(n.tabular, "tnum"), (n.proportional, "pnum"), (n.lining, "lnum"), (n.oldstyle, "onum"), (n.slashed_zero, "zero")];
+    let mut tags: Vec<(&[u8], u32)> = numeric.iter().filter(|(on, _)| *on).map(|(_, tag)| (tag.as_bytes(), 1)).collect();
+    let l = cs.font_variant_ligatures();
+    let ligatures: [(Option<bool>, &[&str]); 4] = [(l.common, &["liga", "clig"]), (l.discretionary, &["dlig"]), (l.historical, &["hlig"]), (l.contextual, &["calt"])];
+    for (on, names) in ligatures {
+        if let Some(on) = on {
+            tags.extend(names.iter().map(|tag| (tag.as_bytes(), u32::from(on))));
+        }
+    }
+    tags.extend(cs.font_feature_settings().iter().map(|f| (&f.tag[..], f.value)));
+    tags.iter().map(|(tag, value)| format!("\"{}\" {value}", String::from_utf8_lossy(tag))).collect::<Vec<_>>().join(", ")
 }
 
 pub(crate) enum Item {

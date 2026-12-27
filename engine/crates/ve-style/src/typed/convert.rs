@@ -52,6 +52,8 @@ pub(crate) enum Decl {
     StrokeColor(CssColor),
     PaintOrder(PaintOrder),
     TextFillColor(CssColor),
+    Ligatures(Ligatures),
+    Features(Vec<FontFeature>),
     Inert,
 }
 
@@ -380,6 +382,57 @@ fn numeric_features(t: &str) -> Res<NumericFeatures> {
 }
 
 /// The words of a value split on spaces outside parentheses.
+fn ligatures(v: &str) -> Res<Ligatures> {
+    let refused = || format!("font-variant-ligatures `{v}` is not supported");
+    let mut l = Ligatures::default();
+    match v {
+        "normal" => return Ok(l),
+        "none" => return Ok(Ligatures { common: Some(false), discretionary: Some(false), historical: Some(false), contextual: Some(false) }),
+        _ => {}
+    }
+    for w in v.split_ascii_whitespace() {
+        let (kind, on) = match w {
+            "common-ligatures" => (&mut l.common, true),
+            "no-common-ligatures" => (&mut l.common, false),
+            "discretionary-ligatures" => (&mut l.discretionary, true),
+            "no-discretionary-ligatures" => (&mut l.discretionary, false),
+            "historical-ligatures" => (&mut l.historical, true),
+            "no-historical-ligatures" => (&mut l.historical, false),
+            "contextual" => (&mut l.contextual, true),
+            "no-contextual" => (&mut l.contextual, false),
+            _ => return Err(refused()),
+        };
+        if kind.replace(on).is_some() {
+            return Err(refused());
+        }
+    }
+    if l == Ligatures::default() { Err(refused()) } else { Ok(l) }
+}
+
+fn font_features(v: &str) -> Res<Vec<FontFeature>> {
+    if v.eq_ignore_ascii_case("normal") {
+        return Ok(Vec::new());
+    }
+    let refused = || format!("font-feature-settings `{v}` is not supported");
+    v.split(',')
+        .map(|entry| {
+            let entry = entry.trim();
+            let quote = entry.chars().next().filter(|c| matches!(c, '"' | '\'')).ok_or_else(refused)?;
+            let (tag, rest) = entry[1..].split_once(quote).ok_or_else(refused)?;
+            let tag: [u8; 4] = tag.as_bytes().try_into().map_err(|_| refused())?;
+            if !tag.iter().all(|b| b.is_ascii_alphanumeric()) {
+                return Err(refused());
+            }
+            let value = match rest.trim().to_ascii_lowercase().as_str() {
+                "" | "on" => 1,
+                "off" => 0,
+                n => n.parse().map_err(|_| refused())?,
+            };
+            Ok(FontFeature { tag, value })
+        })
+        .collect()
+}
+
 /// Blink reads the keywords as 1, 3 and 5 forty-eighths of an em, not as pixels.
 fn stroke_width(v: &str) -> Res<Length> {
     let v = match v {
@@ -478,7 +531,10 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             _ => CssLp::parse_string(&v).map(|lp| Decl::UnderlineOffset(Some(lp))).map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
         },
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
-        "font-optical-sizing" | "font-feature-settings" | "text-underline-position" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
+        "font-variant-ligatures" => ligatures(&v).map(Decl::Ligatures),
+        // Tags are case-sensitive, so this one reads the value as written.
+        "font-feature-settings" => font_features(value.trim()).map(Decl::Features),
+        "font-optical-sizing" | "text-underline-position" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
         _ => return None,
     })
 }
@@ -532,6 +588,14 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::TextFillColor(v) => {
             style.text_fill_color = color(v)?;
+            Ok(())
+        }
+        Decl::Ligatures(v) => {
+            style.font_variant_ligatures = *v;
+            Ok(())
+        }
+        Decl::Features(v) => {
+            style.font_feature_settings = v.clone();
             Ok(())
         }
         Decl::Inert => Ok(()),
