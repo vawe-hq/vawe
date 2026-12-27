@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
-use ve_style::Rgba;
+use ve_style::{Rgba, parse_declarations, substitute_vars};
 use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, Position, RepeatAxis, StyleMap, Visibility, css};
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
@@ -1070,11 +1070,11 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
         if skip.contains(&lname.as_str()) {
             continue;
         }
-        if lname == "style" && !skip.is_empty() {
-            let kept: Vec<&str> = a.value.split(';').filter(|d| d.split(':').next().is_some_and(|p| !skip.contains(&p.trim().to_ascii_lowercase().as_str()))).collect();
-            if !kept.is_empty() {
+        if lname == "style" {
+            let left = leftover_style(&a.value, styles.get(node), |p| skip.contains(&p) || overrides.iter().any(|(n, _)| *n == p));
+            if !left.is_empty() {
                 out.push_str(" style=\"");
-                escape(&kept.join(";"), out);
+                escape(&left, out);
                 out.push('"');
             }
             continue;
@@ -1094,6 +1094,17 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
         escape(v, out);
         out.push('"');
     }
+}
+
+/// The inline declarations that no written attribute stands for, with `var()` resolved. In svg a `style` declaration beats the attribute.
+fn leftover_style(style: &str, computed: Option<&ComputedStyle>, written: impl Fn(&str) -> bool) -> String {
+    let vars = computed.map(ComputedStyle::custom_map).unwrap_or_default();
+    parse_declarations(style)
+        .into_iter()
+        .filter(|d| !d.name.starts_with("--") && !written(&d.name))
+        .filter_map(|d| Some(format!("{}:{}", d.name, substitute_vars(&d.value, &vars)?)))
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 /// The computed values of the svg presentation attributes that are also box properties, as the attributes usvg reads; `None`
