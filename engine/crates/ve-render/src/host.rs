@@ -82,6 +82,8 @@ pub struct Shared {
     trees: Vec<(String, Rc<LayoutTree>)>,
     laid: Overlay,
     painted: Overlay,
+    /// The styles script rect reads see while something animates.
+    measured: Overlay,
     /// The page folder and the root: where an iframe document's files and fonts load from.
     dirs: (PathBuf, PathBuf),
     /// The last drawn iframe documents, by the hash of their HTML and size.
@@ -109,7 +111,7 @@ impl Shared {
         let mut layout = TaffyLayout::new();
         layout.set_images(files.clone());
         let web_fonts = style.font_faces().iter().map(|f| (f.family.to_ascii_lowercase(), WebFont::Unrequested)).collect();
-        Rc::new(RefCell::new(Shared { web_fonts, loading_lazily: true, style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
+        Rc::new(RefCell::new(Shared { web_fonts, loading_lazily: true, style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), measured: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
     }
 
     pub fn set_device_scale(&mut self, scale: f32) {
@@ -403,10 +405,24 @@ impl PageHost for EngineHost {
         }
     }
 
-    fn client_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
+    fn client_rect(&mut self, doc: &Document, node: NodeId, animated: &[(NodeId, String, String)]) -> Rect {
         let mut shared = self.shared.borrow_mut();
         let styles = shared.base_styles(doc);
-        match shared.layout_for(doc, &styles, "", &[]).and_then(|t| ve_paint::client_rect(&t, &styles, node)) {
+        let tree = shared.layout_for(doc, &styles, "", &[]);
+        let mut overlay = std::mem::take(&mut shared.measured);
+        if !animated.is_empty() {
+            overlay.reset(&styles);
+            for (n, name, value) in animated {
+                if let Some(cs) = overlay.get_mut(*n) {
+                    // The frame that draws this value reports what it cannot apply.
+                    let _ = shared.style.override_property(cs, name, value);
+                }
+            }
+        }
+        let seen = if animated.is_empty() { &*styles } else { &overlay.map };
+        let rect = tree.and_then(|t| ve_paint::client_rect(&t, seen, node));
+        shared.measured = overlay;
+        match rect {
             Some(r) => Rect { x: r.x as f64, y: r.y as f64, width: r.w as f64, height: r.h as f64 },
             None => {
                 drop(shared);

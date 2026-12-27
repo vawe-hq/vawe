@@ -334,8 +334,18 @@ fn op_ve_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> S
 #[op2]
 #[serde]
 fn op_ve_client_rect(state: &mut OpState, id: u32) -> Vec<f64> {
+    let mut animated = Vec::new();
+    let mut at = Some(node(id));
+    while let Some(n) = at {
+        for (name, value) in ps(state).animated_values(n) {
+            if matches!(name.as_str(), "transform" | "translate" | "rotate" | "scale" | "transform-origin") {
+                animated.push((n, name, value));
+            }
+        }
+        at = ps(state).document.parent(n);
+    }
     let PageState { document, host, .. } = ps(state);
-    let r = host.client_rect(document, node(id));
+    let r = host.client_rect(document, node(id), &animated);
     vec![r.x, r.y, r.width, r.height]
 }
 

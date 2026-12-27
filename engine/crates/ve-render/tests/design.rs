@@ -203,3 +203,14 @@ fn get_bounding_client_rect_maps_through_transforms_and_offset_sizes_do_not() {
     let got = r.eval_json("(() => { const b = document.getElementById('b').getBoundingClientRect(); const e = document.getElementById('b'); return [b.x, b.y, b.width, b.height, e.offsetWidth, e.offsetLeft]; })()").unwrap();
     assert_eq!(got, "[150,100,200,80,100,0]");
 }
+
+#[test]
+fn a_rect_read_sees_the_transform_an_animation_holds_at_that_time() {
+    let html = r#"<!DOCTYPE html><html><head><style>body{margin:0}@keyframes push{from{scale:2}to{scale:1}}
+    #w{width:400px;transform-origin:0 0;animation:push 1s 5s both}#a{width:100px;height:10px}</style></head><body><div id="w"><div id="a"></div></div></body></html>"#;
+    let mut r = PageRenderer::from_html(html, Path::new("rects.html"), (1920, 1080)).unwrap();
+    let got = r
+        .eval_json("(() => { const a = document.getElementById('a'); const css = a.getBoundingClientRect().width; document.getElementById('w').animate([{ translate: '7px 0' }, { translate: '0 0' }], { delay: 1000, duration: 100, fill: 'both' }); return [css, a.getBoundingClientRect().x, a.offsetWidth]; })()")
+        .unwrap();
+    assert_eq!(got, "[200,7,100]");
+}

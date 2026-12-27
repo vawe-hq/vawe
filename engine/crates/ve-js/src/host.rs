@@ -52,8 +52,9 @@ pub trait PageHost {
     /// Called once with the parsed page, before any script runs.
     fn prepare(&mut self, _doc: &mut Document) {}
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect;
-    /// `getBoundingClientRect()`: `bounding_rect` through the transforms of the node and its ancestors.
-    fn client_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
+    /// `getBoundingClientRect()`: `bounding_rect` through the transforms of the node and its ancestors, with the
+    /// `animated` transform values of the current time over the computed styles.
+    fn client_rect(&mut self, doc: &Document, node: NodeId, _animated: &[(NodeId, String, String)]) -> Rect {
         self.bounding_rect(doc, node)
     }
     /// Called when a face loads. Err names why it failed.
