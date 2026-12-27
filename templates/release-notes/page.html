@@ -1,0 +1,293 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="13">
+<meta name="aspect" content="16:9">
+<meta name="message" content="version 4.0 is out with four changes">
+<meta name="spectacle" content="1.6">
+<title>Release notes</title>
+<style>
+  @font-face { font-family: "Shoulders"; src: url("assets/BigShoulders.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Manrope"; src: url("assets/Manrope.woff2") format("woff2"); font-weight: 200 800; }
+  :root {
+    --ground: #140f1c;
+    --panel: #241b33;
+    --line: #3a2e4f;
+    --ink: #f3ede4;
+    --muted: #b3a8c4;
+    --accent: #ff5a1f;
+    --glow: rgb(255 90 31 / 0.2);
+    --tile: #2f2442;
+    --off: #574a70;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--ground); }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: var(--ground); color: var(--ink); font-family: "Manrope", sans-serif; }
+  .light { position: absolute; inset: 0; background: radial-gradient(55% 80% at 88% 100%, var(--glow), transparent 70%), radial-gradient(60% 70% at 10% 0%, rgb(120 90 200 / 0.16), transparent 70%); }
+  .big { font-family: "Shoulders", sans-serif; font-weight: 900; text-transform: uppercase; letter-spacing: -0.005em; }
+
+  #version { position: absolute; left: 0; top: 0; display: flex; transform-origin: 0 0; font-family: "Shoulders", sans-serif; font-weight: 900; font-size: 640px; line-height: 640px; height: 640px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .col { position: relative; height: 640px; overflow: hidden; width: 350px; }
+  .col div { position: absolute; left: 0; top: 0; width: 350px; text-align: center; }
+  .col i { display: block; height: 640px; font-style: normal; }
+  .dot { width: 150px; text-align: center; }
+  #intro-top { position: absolute; left: 0; width: 1920px; top: 96px; text-align: center; font-size: 96px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+  #intro-bottom { position: absolute; left: 0; width: 1920px; top: 900px; text-align: center; font-size: 56px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+
+  .wheel { position: absolute; left: 0; top: 230px; width: 1920px; height: 850px; overflow: hidden; }
+  .item { position: absolute; left: 0; top: -230px; width: 1920px; height: 1080px; }
+  .title { position: absolute; left: 130px; top: 290px; font-size: 270px; line-height: 0.9; white-space: nowrap; }
+  .title span { display: block; }
+  .title span + span { color: var(--accent); }
+  .desc { position: absolute; left: 136px; top: 816px; font-size: 48px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .demo { position: absolute; left: 1070px; top: 250px; width: 720px; height: 620px; border-radius: 44px; background: var(--panel); box-shadow: 0 0 0 2px var(--line), 0 50px 100px -30px rgb(0 0 0 / 0.6); }
+
+  .key { position: absolute; top: 60px; height: 136px; border-radius: 28px; display: grid; place-items: center; background: var(--ink); color: var(--ground); font-size: 58px; font-weight: 800; box-shadow: 0 14px 0 #8f8798; }
+  .opt { position: absolute; left: 50px; width: 620px; height: 96px; border-radius: 24px; box-sizing: border-box; padding-left: 34px; font-size: 40px; font-weight: 700; line-height: 96px; background: var(--tile); white-space: nowrap; }
+  .opt.on { background: var(--accent); color: var(--ground); }
+
+  .row { position: absolute; left: 50px; width: 620px; display: flex; justify-content: space-between; align-items: center; font-size: 46px; font-weight: 800; white-space: nowrap; }
+  .switch { position: relative; width: 170px; height: 92px; border-radius: 46px; background: var(--accent); }
+  .switch i { position: absolute; left: 8px; top: 8px; width: 76px; height: 76px; border-radius: 38px; background: var(--ink); }
+  .saved { position: absolute; left: 50px; width: 620px; height: 96px; border-radius: 24px; background: var(--tile); font-size: 40px; font-weight: 700; line-height: 96px; white-space: nowrap; }
+  .saved b { position: absolute; left: 30px; top: 31px; width: 34px; height: 34px; border-radius: 17px; background: var(--accent); }
+  .saved span { position: absolute; left: 92px; top: 0; }
+
+  .block { position: absolute; border-radius: 24px; background: var(--tile); }
+  .block i { position: absolute; left: 30px; top: 30px; height: 20px; border-radius: 10px; background: var(--muted); opacity: 0.5; }
+  .cursor { position: absolute; left: 0; top: 0; }
+  .cursor svg { display: block; width: 64px; height: 64px; }
+  .cursor span { position: absolute; left: 50px; top: 52px; padding: 8px 24px; border-radius: 30px; font-size: 36px; font-weight: 800; color: var(--ground); white-space: nowrap; }
+
+  .lap { position: absolute; left: 50px; width: 620px; }
+  .lap p { margin: 0 0 24px; display: flex; justify-content: space-between; font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lap u { display: block; height: 76px; border-radius: 20px; background: var(--tile); text-decoration: none; }
+  .lap u i { display: block; height: 76px; width: 0; border-radius: 20px; background: var(--muted); }
+  .lap.now u i { background: var(--accent); }
+
+  #recap { position: absolute; left: 130px; top: 180px; }
+  .line { position: relative; height: 180px; white-space: nowrap; font-size: 150px; line-height: 180px; }
+  #lock { position: absolute; left: 1150px; top: 610px; display: flex; align-items: center; gap: 32px; white-space: nowrap; }
+  #logo { width: 128px; height: 128px; }
+  #brand { font-size: 96px; font-weight: 800; letter-spacing: -0.035em; }
+  #available { position: absolute; left: 1150px; top: 792px; font-size: 52px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="light"></div>
+  <div id="intro-top">What's new in Brightfold</div>
+  <div id="intro-bottom">Four changes you asked for</div>
+  <div id="version" data-version="4.0"></div>
+
+  <div class="wheel">
+  <section class="item">
+    <div class="title big"><span>Command</span><span>bar</span></div>
+    <div class="desc">Jump to anything from the keyboard.</div>
+    <div class="demo" data-ui>
+      <div class="key" style="left: 160px; width: 240px">CTRL</div><div class="key" style="left: 440px; width: 136px">K</div>
+      <div class="opt on" style="top: 252px">New project</div>
+      <div class="opt" style="top: 368px">Invite a teammate</div>
+      <div class="opt" style="top: 484px">Switch workspace</div>
+    </div>
+  </section>
+  <section class="item">
+    <div class="title big"><span>Offline</span><span>mode</span></div>
+    <div class="desc">Keep working when the network drops.</div>
+    <div class="demo" data-ui>
+      <div class="row" style="top: 60px"><span id="net" data-off="Network off">Network on</span><div class="switch"><i></i></div></div>
+      <div class="saved" style="top: 236px"><b></b><span>Draft saved on device</span></div>
+      <div class="saved" style="top: 356px"><b></b><span>Comment saved on device</span></div>
+      <div class="saved" style="top: 476px"><b></b><span>Task saved on device</span></div>
+    </div>
+  </section>
+  <section class="item">
+    <div class="title big"><span>Live</span><span>cursors</span></div>
+    <div class="desc">See your team edit as it happens.</div>
+    <div class="demo" data-ui>
+      <div class="block" style="left: 50px; top: 50px; width: 360px; height: 240px"><i style="width: 220px"></i></div>
+      <div class="block" style="left: 440px; top: 50px; width: 230px; height: 240px"><i style="width: 130px"></i></div>
+      <div class="block" style="left: 50px; top: 320px; width: 620px; height: 250px"><i style="width: 300px"></i></div>
+      <div class="cursor" data-path="120,190,280,120"><svg viewBox="0 0 24 24"><path d="M3 2l8 19 2.6-7.4L21 11z" style="fill: var(--accent)"/></svg><span style="background: var(--accent)">Ana</span></div>
+      <div class="cursor" data-path="520,480,300,390"><svg viewBox="0 0 24 24"><path d="M3 2l8 19 2.6-7.4L21 11z" style="fill: var(--ink)"/></svg><span style="background: var(--ink)">Ben</span></div>
+    </div>
+  </section>
+  <section class="item">
+    <div class="title big"><span>2x faster</span><span>sync</span></div>
+    <div class="desc">Changes land before you look up.</div>
+    <div class="demo" data-ui>
+      <div class="lap" style="top: 100px"><p><span>Version 3</span><span>840 ms</span></p><u><i data-time="1.2"></i></u></div>
+      <div class="lap now" style="top: 350px"><p><span>Version 4</span><span>390 ms</span></p><u><i data-time="0.55"></i></u></div>
+    </div>
+  </section>
+
+  </div>
+
+  <div id="recap"></div>
+  <div id="lock"><img id="logo" src="assets/logo.png" alt=""><span id="brand">Brightfold</span></div>
+  <div id="available">Available to everyone today.</div>
+</div>
+<audio src="assets/bass-swell-fade-wav-b29301.mp3" data-at="0.3" data-gain="4"></audio>
+<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="2.2" data-gain="2"></audio>
+<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="4.1" data-gain="2"></audio>
+<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="6.0" data-gain="2"></audio>
+<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="7.9" data-gain="2"></audio>
+<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="9.8" data-gain="2"></audio>
+<audio src="assets/soft-ui-button-click-aa763a.mp3" data-at="2.75" data-gain="3"></audio>
+<audio src="assets/soft-ui-button-click-aa763a.mp3" data-at="4.7" data-gain="3"></audio>
+
+<script type="module">
+import { spring, track } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+await document.fonts.load('900 1em "Shoulders"');
+for (const w of [600, 700, 800]) await document.fonts.load(`${w} 1em "Manrope"`);
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const land = easeFn('land'), glide = easeFn('glide'), swap = easeFn('swap');
+const at = (t, from, dur, ease = land) => ease(clamp((t - from) / dur));
+const lerp = (a, b, u) => a + (b - a) * u;
+
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+const stage = $('#stage');
+stage.style.transform = `scale(${vh / 1080})`;
+stage.style.left = `${(innerWidth - 1920 * vh / 1080) / 2}px`;
+
+const version = $('#version');
+const columns = [];
+let versionWidth = 0;
+[...version.dataset.version].forEach((ch) => {
+  if (!/\d/.test(ch)) {
+    const dot = document.createElement('div');
+    dot.className = 'dot';
+    dot.textContent = ch;
+    version.appendChild(dot);
+    versionWidth += 150;
+    return;
+  }
+  const col = document.createElement('div');
+  col.className = 'col';
+  const strip = document.createElement('div');
+  const turns = 10 + Number(ch);
+  for (let i = 0; i <= turns; i++) {
+    const digit = document.createElement('i');
+    digit.textContent = i % 10;
+    strip.appendChild(digit);
+  }
+  col.appendChild(strip);
+  version.appendChild(col);
+  versionWidth += 350;
+  columns.push({ strip, turns });
+});
+
+const START = [2.2, 4.1, 6.0, 7.9];
+const END = 9.8;
+const items = [...document.querySelectorAll('.item')];
+items.forEach((item) => {
+  const title = item.querySelector('.title');
+  const wide = title.getBoundingClientRect().width / (vh / 1080);
+  const size = Math.min(270, 270 * 870 / wide);
+  title.style.fontSize = `${size.toFixed(1)}px`;
+  item.querySelector('.desc').style.top = `${(290 + 1.8 * size + 50).toFixed(0)}px`;
+});
+const recap = $('#recap');
+const lines = items.map((item) => {
+  const line = document.createElement('div');
+  line.className = 'line big';
+  line.textContent = [...item.querySelectorAll('.title span')].map((s) => s.textContent).join(' ');
+  recap.appendChild(line);
+  return line;
+});
+
+const keys = [...items[0].querySelectorAll('.key')];
+const opts = [...items[0].querySelectorAll('.opt')];
+const saved = [...items[1].querySelectorAll('.saved')];
+const knob = items[1].querySelector('.switch i');
+const sw = items[1].querySelector('.switch');
+const net = $('#net');
+const netOn = net.textContent;
+const cursors = [...items[2].querySelectorAll('.cursor')].map((el) => ({ el, path: el.dataset.path.split(',').map(Number) }));
+const laps = [...items[3].querySelectorAll('.lap u i')];
+
+const pop = (el, age) => {
+  el.style.opacity = clamp(age / 0.1);
+  el.style.transform = `translateY(${((1 - (age <= 0 ? 0 : spring(age, 240, 22))) * 60).toFixed(2)}px)`;
+};
+
+const demos = [
+  (age) => {
+    keys.forEach((key, i) => {
+      const down = clamp((age - 0.35 - i * 0.08) / 0.1) * (1 - clamp((age - 0.75) / 0.12));
+      key.style.transform = `translateY(${(down * 12).toFixed(2)}px)`;
+    });
+    opts.forEach((opt, i) => pop(opt, age - 0.62 - i * 0.08));
+  },
+  (age) => {
+    const off = at(age, 0.45, 0.35, swap);
+    knob.style.transform = `translateX(${(78 * (1 - off)).toFixed(2)}px)`;
+    sw.style.background = off > 0.5 ? 'var(--off)' : 'var(--accent)';
+    net.textContent = off > 0.5 ? net.dataset.off : netOn;
+    saved.forEach((row, i) => pop(row, age - 0.65 - i * 0.14));
+  },
+  (age) => {
+    cursors.forEach(({ el, path }, i) => {
+      const u = at(age, 0.1 + i * 0.15, 1.3, glide);
+      el.style.transform = `translate(${lerp(path[0], path[2], u).toFixed(2)}px, ${(lerp(path[1], path[3], u) - Math.sin(u * Math.PI) * (i ? -50 : 60)).toFixed(2)}px)`;
+    });
+  },
+  (age) => {
+    laps.forEach((bar) => { bar.style.width = `${(620 * clamp((age - 0.35) / Number(bar.dataset.time))).toFixed(2)}px`; });
+  },
+];
+
+const W = 1920, H = 1080;
+vawe.onFrame((t) => {
+  const settle = at(t, 1.75, 0.8, glide);
+  const gone = at(t, END, 0.6, swap);
+  columns.forEach(({ strip, turns }, i) => {
+    const u = at(t, 0.15 + i * 0.18, 1.25);
+    strip.style.transform = `translateY(${(-640 * turns * u).toFixed(2)}px)`;
+  });
+  const small = 0.22;
+  const big = 0.94 + 0.06 * at(t, 0.1, 1.6);
+  const bx = (W - versionWidth * big) / 2, by = 240 + (640 - 640 * big) / 2;
+  const x = lerp(lerp(bx, 120, settle), 1150, gone);
+  const y = lerp(lerp(by, 70, settle), 190, gone);
+  const s = lerp(lerp(big, small, settle), 0.56, gone);
+  version.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+
+  const intro = (el, from, dir) => {
+    el.style.opacity = clamp((t - from) / 0.25) * (1 - clamp((t - 1.7) / 0.25));
+    el.style.transform = `translateY(${((1 - at(t, from, 0.6)) * 40 - dir * at(t, 1.7, 0.4, swap) * 60).toFixed(2)}px)`;
+  };
+  intro($('#intro-top'), 0.2, 1);
+  intro($('#intro-bottom'), 0.7, -1);
+
+  items.forEach((item, i) => {
+    const next = i + 1 < items.length ? START[i + 1] : END;
+    const inn = t - START[i];
+    const y = (keys) => track(t, keys, 150, 23);
+    const shown = inn > 0 && t < next + 0.7;
+    item.style.visibility = shown ? 'visible' : 'hidden';
+    item.querySelector('.title').style.transform = `translateY(${y([[0, H], [START[i], 0], [next, -H]]).toFixed(2)}px)`;
+    item.querySelector('.desc').style.transform = `translateY(${y([[0, H], [START[i] + 0.05, 0], [next + 0.02, -H]]).toFixed(2)}px)`;
+    item.querySelector('.demo').style.transform = `translateY(${y([[0, H], [START[i] + 0.1, 0], [next + 0.05, -H]]).toFixed(2)}px)`;
+    const out = (1 - clamp((t - next) / 0.18)).toFixed(3);
+    for (const part of item.children) part.style.opacity = out;
+    demos[i](inn);
+  });
+
+  lines.forEach((line, i) => {
+    const from = END + 0.5 + i * 0.08;
+    line.style.opacity = clamp((t - from) / 0.2);
+    line.style.transform = `translateY(${((1 - at(t, from, 0.6)) * 90).toFixed(2)}px)`;
+  });
+  [[$('#lock'), END + 0.75], [$('#available'), END + 0.95]].forEach(([el, from]) => {
+    el.style.opacity = clamp((t - from) / 0.25);
+    el.style.transform = `translateY(${((1 - at(t, from, 0.7)) * 50).toFixed(2)}px)`;
+  });
+  recap.style.visibility = t >= END ? 'visible' : 'hidden';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="16:9">
+<meta name="message" content="every request lands in one list with an owner">
+<meta name="spectacle" content="7.6">
+<title>One inbox</title>
+<style>
+  @font-face { font-family: "Jakarta"; src: url("assets/PlusJakartaSans.woff2") format("woff2"); font-weight: 200 800; }
+  @font-face { font-family: "Caveat"; src: url("assets/Caveat.woff2") format("woff2"); font-weight: 400 700; }
+  :root {
+    --before: #ded7c9;
+    --after: #2246d6;
+    --ink: #1d1b16;
+    --on-after: #ffffff;
+    --muted: #62667a;
+    --ok: #dff3e4;
+    --ok-ink: #14643a;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--before); }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: var(--before); color: var(--ink); font-family: "Jakarta", sans-serif; }
+  #after { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: radial-gradient(70% 90% at 85% 10%, rgb(255 255 255 / 0.16), transparent 70%), var(--after); opacity: 0; }
+  .head { position: absolute; left: 0; width: 1920px; top: 76px; text-align: center; font-size: 100px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; white-space: nowrap; }
+  #head-after { color: var(--on-after); }
+  #panel { position: absolute; left: 360px; top: 250px; width: 1200px; height: 750px; border-radius: 40px; background: #ffffff; box-shadow: 0 40px 90px -24px rgb(6 14 60 / 0.55); }
+  #panel-head { position: absolute; left: 56px; right: 56px; top: 38px; display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
+  #panel-title { font-size: 52px; font-weight: 800; letter-spacing: -0.025em; }
+  #panel-count { font-size: 38px; font-weight: 600; color: var(--muted); }
+  .item { position: absolute; left: 0; top: 0; overflow: hidden; box-shadow: 0 18px 36px -14px rgb(40 32 12 / 0.38); transform-origin: 50% 50%; }
+  .mess, .row { position: absolute; left: 0; top: 0; }
+  .mess { padding: 30px 36px; box-sizing: border-box; width: 100%; height: 100%; }
+  .row { width: 1130px; height: 112px; }
+  .mess small { display: block; font-size: 36px; font-weight: 700; color: var(--muted); white-space: nowrap; margin-bottom: 10px; }
+  .mess p { margin: 0; font-size: 48px; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; white-space: nowrap; }
+  .mess.hand p { font-family: "Caveat", cursive; font-size: 80px; font-weight: 700; line-height: 0.96; letter-spacing: 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin: 8px -12px 0; background: #cfd6cf; border: 3px solid #cfd6cf; }
+  .grid i { height: 40px; background: #ffffff; }
+  .dot { position: absolute; left: 30px; top: 42px; width: 28px; height: 28px; border-radius: 50%; }
+  .title { position: absolute; left: 84px; top: 30px; font-size: 40px; font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; white-space: nowrap; }
+  .owner { position: absolute; left: 790px; top: 25px; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 800; color: #ffffff; }
+  .state { position: absolute; left: 882px; top: 27px; width: 220px; height: 58px; border-radius: 29px; display: grid; place-items: center; font-size: 32px; font-weight: 700; background: var(--ok); color: var(--ok-ink); white-space: nowrap; }
+  .ping { position: absolute; padding: 20px 38px; border-radius: 60px; background: var(--ink); color: #ffffff; font-size: 40px; font-weight: 700; white-space: nowrap; }
+  #end { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; color: var(--on-after); }
+  #lock { position: absolute; left: 0; width: 1920px; top: 318px; display: flex; justify-content: center; align-items: center; gap: 40px; }
+  #logo { width: 156px; height: 156px; border-radius: 36px; box-shadow: 0 0 0 4px rgb(255 255 255 / 0.55); }
+  #brand { font-size: 180px; font-weight: 800; line-height: 1.1; letter-spacing: -0.045em; white-space: nowrap; }
+  #tagline { position: absolute; left: 0; width: 1920px; top: 590px; text-align: center; font-size: 80px; font-weight: 700; letter-spacing: -0.025em; white-space: nowrap; }
+  #close { position: absolute; left: 0; width: 1920px; top: 728px; text-align: center; font-size: 56px; font-weight: 500; opacity: 0.85; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="after"></div>
+  <div class="head" id="head-before">Requests arrive everywhere.</div>
+  <div class="head" id="head-after">One list. Every one has an owner.</div>
+  <div id="panel">
+    <div id="panel-head" data-ui><span id="panel-title">Design requests</span><span id="panel-count">5 open, 0 lost</span></div>
+  </div>
+
+  <div class="item" data-mess="130,270,560,270,-7" data-bg="#ffd95e" style="--c: #e2a400">
+    <div class="mess hand" data-ui><p>can you redo the<br>pricing page??<br>before friday!</p></div>
+    <div class="row" data-ui><span class="dot" style="background: var(--c)"></span><span class="title">Redo the pricing page</span><span class="owner" style="background: #d9534f">AK</span><span class="state">In review</span></div>
+  </div>
+  <div class="item" data-mess="1150,250,650,220,5" data-bg="#ffffff" style="--c: #7a54e8">
+    <div class="mess" data-ui><small>Sam, in #random</small><p>hey, the logo looks blurry</p></div>
+    <div class="row" data-ui><span class="dot" style="background: var(--c)"></span><span class="title">Fix the blurry logo</span><span class="owner" style="background: #2e8b74">JM</span><span class="state">Doing</span></div>
+  </div>
+  <div class="item" data-mess="640,430,660,220,-3" data-bg="#ffffff" style="--c: #e2603c">
+    <div class="mess" data-ui><small>Re: Re: Fwd: banners</small><p>Any update on the sizes?</p></div>
+    <div class="row" data-ui><span class="dot" style="background: var(--c)"></span><span class="title">Banner sizes for the campaign</span><span class="owner" style="background: #7a54e8">RS</span><span class="state">Doing</span></div>
+  </div>
+  <div class="item" data-mess="160,640,620,300,4" data-bg="#ffffff" style="--c: #1f9d63">
+    <div class="mess" data-ui><small>tracker_v7 (copy).xlsx</small><div class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="row" data-ui><span class="dot" style="background: var(--c)"></span><span class="title">Update the sales one-pager</span><span class="owner" style="background: #b06c0c">LP</span><span class="state">Queued</span></div>
+  </div>
+  <div class="item" data-mess="1130,690,660,210,-5" data-bg="#ffffff" style="--c: #2246d6">
+    <div class="mess" data-ui><small>Shared with you</small><p>brief_final_FINAL.pdf</p></div>
+    <div class="row" data-ui><span class="dot" style="background: var(--c)"></span><span class="title">Onboarding screens brief</span><span class="owner" style="background: #2246d6">DN</span><span class="state">Queued</span></div>
+  </div>
+
+  <div class="ping" data-ui data-at="2.0" style="left: 800px; top: 290px">14 unread</div>
+  <div class="ping" data-ui data-at="2.35" style="left: 1360px; top: 530px">3 missed calls</div>
+  <div class="ping" data-ui data-at="2.7" style="left: 780px; top: 860px">@you: ping?</div>
+
+  <div id="end">
+    <div id="lock"><img id="logo" src="assets/logo.png" alt=""><span id="brand">Tidyline</span></div>
+    <div id="tagline">Every request in one place.</div>
+    <div id="close">Start with your team today.</div>
+  </div>
+</div>
+<audio src="assets/pop-5-6ff2d0.mp3" data-at="0.25" data-gain="1"></audio>
+<audio src="assets/pop-5-6ff2d0.mp3" data-at="0.95" data-gain="1"></audio>
+<audio src="assets/pop-5-6ff2d0.mp3" data-at="1.65" data-gain="1"></audio>
+<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="3.9" data-gain="2"></audio>
+<audio src="assets/soft-ui-button-click-aa763a.mp3" data-at="6.9" data-gain="4"></audio>
+
+<script type="module">
+import { spring } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+for (const w of [500, 600, 700, 800]) await document.fonts.load(`${w} 1em "Jakarta"`);
+await document.fonts.load('700 1em "Caveat"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const land = easeFn('land'), glide = easeFn('glide'), leave = easeFn('leave');
+const at = (t, from, dur, ease = land) => ease(clamp((t - from) / dur));
+const lerp = (a, b, u) => a + (b - a) * u;
+
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+const stage = $('#stage');
+stage.style.transform = `scale(${vh / 1080})`;
+stage.style.left = `${(innerWidth - 1920 * vh / 1080) / 2}px`;
+
+const ARRIVE = [0.25, 0.6, 0.95, 1.3, 1.65];
+const MORPH = 4.0;
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const ROW_BG = rgb('#f3f5fb');
+const pings = [...document.querySelectorAll('.ping')];
+const items = [...document.querySelectorAll('.item')].map((el, i) => {
+  const [x, y, w, h, r] = el.dataset.mess.split(',').map(Number);
+  el.style.background = el.dataset.bg;
+  return { bg: rgb(el.dataset.bg), el, x, y, w, h, r, mess: el.querySelector('.mess'), row: el.querySelector('.row'), state: el.querySelector('.state'), owner: el.querySelector('.owner'), i };
+});
+
+const show = (el, t, from, to = 99, dy = 40) => {
+  const out = clamp((t - to) / 0.25);
+  el.style.opacity = clamp((t - from) / 0.25) * (1 - out);
+  el.style.transform = `translateY(${((1 - at(t, from, 0.7)) * dy - leave(out) * 30).toFixed(2)}px)`;
+};
+
+vawe.onFrame((t) => {
+  show($('#head-before'), t, 0.15, 3.7);
+  show($('#head-after'), t, 5.0, 8.7);
+  $('#after').style.opacity = at(t, 3.8, 0.8, glide).toFixed(3);
+
+  const end = at(t, 8.8, 0.8, glide);
+  const panel = $('#panel');
+  const up = at(t, 3.9, 0.9);
+  panel.style.opacity = clamp((t - 3.9) / 0.3) * (1 - clamp((t - 9.05) / 0.3));
+  panel.style.transform = `translateY(${((1 - up) * 820 + end * 120).toFixed(2)}px) scale(${(1 - 0.12 * end).toFixed(4)})`;
+  $('#panel-head').style.opacity = clamp((t - 4.5) / 0.4);
+  $('#panel-count').style.opacity = clamp((t - 7.1) / 0.3);
+
+  items.forEach((it) => {
+    const { el, i } = it;
+    const age = t - ARRIVE[i];
+    const s = age <= 0 ? 0 : spring(age, 230, 19);
+    const m = at(t, MORPH + i * 0.13, 0.8, glide);
+    const jitter = clamp((t - 2.0) / 1.2) * (1 - m);
+    const jx = Math.sin(t * 5.3 + i * 2.1) * 9 * jitter + (i % 2 ? -1 : 1) * 18 * clamp((t - 1) / 3);
+    const jy = Math.cos(t * 4.1 + i * 1.3) * 7 * jitter;
+    let x = lerp(it.x + jx, 395, m), y = lerp(it.y + jy, 370 + i * 120, m);
+    const w = lerp(it.w, 1130, m), h = lerp(it.h, 112, m);
+    let k = lerp(0.6 + 0.4 * s, 1, m);
+    y += end * 120;
+    x += (960 - (x + w / 2)) * 0.12 * end;
+    y += (625 - (y + h / 2)) * 0.12 * end;
+    k *= 1 - 0.12 * end;
+    el.style.width = `${w.toFixed(2)}px`;
+    el.style.height = `${h.toFixed(2)}px`;
+    el.style.borderRadius = `${lerp(i === 0 ? 8 : 26, 24, m).toFixed(2)}px`;
+    el.style.opacity = age <= 0 ? 0 : clamp(age / 0.08) * (1 - clamp((t - 9.05) / 0.3));
+    el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${(it.r * (1 - m) + (1 - s) * (i % 2 ? 8 : -8)).toFixed(3)}deg) scale(${k.toFixed(4)})`;
+    el.style.background = `rgb(${it.bg.map((c, k) => Math.round(lerp(c, ROW_BG[k], clamp(m / 0.7)))).join(', ')})`;
+    el.style.boxShadow = m > 0.9 ? 'none' : '';
+    it.mess.style.opacity = (1 - clamp((m - 0.2) / 0.3)).toFixed(3);
+    it.row.style.opacity = clamp((m - 0.48) / 0.3).toFixed(3);
+    const own = t - (6.0 + i * 0.16);
+    it.owner.style.transform = `scale(${(own <= 0 ? 0 : spring(own, 320, 17)).toFixed(4)})`;
+    const st = t - (6.5 + i * 0.12);
+    it.state.style.opacity = clamp(st / 0.15);
+    it.state.style.transform = `translateX(${((1 - at(t, 6.5 + i * 0.12, 0.5)) * 30).toFixed(2)}px)`;
+  });
+
+  pings.forEach((p, i) => {
+    const age = t - Number(p.dataset.at);
+    const gone = at(t, 3.75 + i * 0.05, 0.4, leave);
+    p.style.opacity = age <= 0 ? 0 : clamp(age / 0.08) * (1 - gone);
+    p.style.transform = `translateY(${(gone * -120).toFixed(2)}px) scale(${(age <= 0 ? 0 : spring(age, 340, 17)).toFixed(4)})`;
+  });
+
+  $('#end').style.visibility = t >= 9.2 ? 'visible' : 'hidden';
+  show($('#lock'), t, 9.25, 99, 60);
+  show($('#tagline'), t, 9.45);
+  show($('#close'), t, 9.65);
+});
+</script>
+</body>
+</html>

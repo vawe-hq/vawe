@@ -1,0 +1,275 @@
+{
+  "id": "release-notes",
+  "title": "Release notes",
+  "summary": "A 13 s what's new film: a version number rolls in, four changes scroll past with a live mini demo each, then they stack into one recap.",
+  "category": "changelog",
+  "tier": "free",
+  "length": 13,
+  "aspect": "16:9",
+  "structure": "rolling version digits, the number docks top left, four condensed kinetic titles with demos scroll like a wheel, the titles stack into a recap beside the brand",
+  "inputs": [
+    {
+      "key": "intro",
+      "label": "Intro line",
+      "default": "What's new in Brightfold",
+      "where": "#intro-top"
+    },
+    {
+      "key": "intro-sub",
+      "label": "Intro second line",
+      "default": "Four changes you asked for",
+      "where": "#intro-bottom"
+    },
+    {
+      "key": "version",
+      "label": "Version number (digits and dots)",
+      "default": "4.0",
+      "where": "#version, the data-version attribute"
+    },
+    {
+      "key": "title-1a",
+      "label": "Change 1 title, first line",
+      "default": "Command",
+      "where": "change 1, .title span 1"
+    },
+    {
+      "key": "title-1b",
+      "label": "Change 1 title, second line",
+      "default": "bar",
+      "where": "change 1, .title span 2"
+    },
+    {
+      "key": "desc-1",
+      "label": "Change 1 description",
+      "default": "Jump to anything from the keyboard.",
+      "where": "change 1, .desc"
+    },
+    {
+      "key": "title-2a",
+      "label": "Change 2 title, first line",
+      "default": "Offline",
+      "where": "change 2, .title span 1"
+    },
+    {
+      "key": "title-2b",
+      "label": "Change 2 title, second line",
+      "default": "mode",
+      "where": "change 2, .title span 2"
+    },
+    {
+      "key": "desc-2",
+      "label": "Change 2 description",
+      "default": "Keep working when the network drops.",
+      "where": "change 2, .desc"
+    },
+    {
+      "key": "title-3a",
+      "label": "Change 3 title, first line",
+      "default": "Live",
+      "where": "change 3, .title span 1"
+    },
+    {
+      "key": "title-3b",
+      "label": "Change 3 title, second line",
+      "default": "cursors",
+      "where": "change 3, .title span 2"
+    },
+    {
+      "key": "desc-3",
+      "label": "Change 3 description",
+      "default": "See your team edit as it happens.",
+      "where": "change 3, .desc"
+    },
+    {
+      "key": "title-4a",
+      "label": "Change 4 title, first line",
+      "default": "2x faster",
+      "where": "change 4, .title span 1"
+    },
+    {
+      "key": "title-4b",
+      "label": "Change 4 title, second line",
+      "default": "sync",
+      "where": "change 4, .title span 2"
+    },
+    {
+      "key": "desc-4",
+      "label": "Change 4 description",
+      "default": "Changes land before you look up.",
+      "where": "change 4, .desc"
+    },
+    {
+      "key": "keys",
+      "label": "Shortcut keys",
+      "default": "CTRL K",
+      "where": "change 1, .key"
+    },
+    {
+      "key": "command-1",
+      "label": "Command 1",
+      "default": "New project",
+      "where": "change 1, first .opt"
+    },
+    {
+      "key": "command-2",
+      "label": "Command 2",
+      "default": "Invite a teammate",
+      "where": "change 1, second .opt"
+    },
+    {
+      "key": "command-3",
+      "label": "Command 3",
+      "default": "Switch workspace",
+      "where": "change 1, third .opt"
+    },
+    {
+      "key": "net-on",
+      "label": "Network on label",
+      "default": "Network on",
+      "where": "#net"
+    },
+    {
+      "key": "net-off",
+      "label": "Network off label",
+      "default": "Network off",
+      "where": "#net, the data-off attribute"
+    },
+    {
+      "key": "saved-1",
+      "label": "Saved item 1",
+      "default": "Draft saved on device",
+      "where": "change 2, first .saved"
+    },
+    {
+      "key": "saved-2",
+      "label": "Saved item 2",
+      "default": "Comment saved on device",
+      "where": "change 2, second .saved"
+    },
+    {
+      "key": "saved-3",
+      "label": "Saved item 3",
+      "default": "Task saved on device",
+      "where": "change 2, third .saved"
+    },
+    {
+      "key": "person-1",
+      "label": "First cursor name",
+      "default": "Ana",
+      "where": "change 3, first .cursor span"
+    },
+    {
+      "key": "person-2",
+      "label": "Second cursor name",
+      "default": "Ben",
+      "where": "change 3, second .cursor span"
+    },
+    {
+      "key": "old-name",
+      "label": "Old version label",
+      "default": "Version 3",
+      "where": "change 4, first .lap"
+    },
+    {
+      "key": "old-time",
+      "label": "Old timing",
+      "default": "840 ms",
+      "where": "change 4, first .lap (bar speed is data-time)"
+    },
+    {
+      "key": "new-name",
+      "label": "New version label",
+      "default": "Version 4",
+      "where": "change 4, second .lap"
+    },
+    {
+      "key": "new-time",
+      "label": "New timing",
+      "default": "390 ms",
+      "where": "change 4, second .lap (bar speed is data-time)"
+    },
+    {
+      "key": "brand",
+      "label": "Brand name",
+      "default": "Brightfold",
+      "where": "#brand"
+    },
+    {
+      "key": "closing",
+      "label": "Closing line",
+      "default": "Available to everyone today.",
+      "where": "#available"
+    },
+    {
+      "key": "ground",
+      "label": "Ground colour",
+      "default": "#140f1c",
+      "where": ":root --ground"
+    },
+    {
+      "key": "panel",
+      "label": "Demo card colour",
+      "default": "#241b33",
+      "where": ":root --panel"
+    },
+    {
+      "key": "line",
+      "label": "Demo card edge",
+      "default": "#3a2e4f",
+      "where": ":root --line"
+    },
+    {
+      "key": "tile",
+      "label": "Demo row colour",
+      "default": "#2f2442",
+      "where": ":root --tile"
+    },
+    {
+      "key": "off",
+      "label": "Switch off colour",
+      "default": "#574a70",
+      "where": ":root --off"
+    },
+    {
+      "key": "ink-colour",
+      "label": "Text colour",
+      "default": "#f3ede4",
+      "where": ":root --ink"
+    },
+    {
+      "key": "muted",
+      "label": "Second text colour",
+      "default": "#b3a8c4",
+      "where": ":root --muted"
+    },
+    {
+      "key": "accent-colour",
+      "label": "Accent colour",
+      "default": "#ff5a1f",
+      "where": ":root --accent"
+    },
+    {
+      "key": "glow",
+      "label": "Corner light colour",
+      "default": "rgb(255 90 31 / 0.2)",
+      "where": ":root --glow"
+    }
+  ],
+  "slots": [
+    {
+      "key": "logo",
+      "label": "Brand mark, square",
+      "where": "#logo",
+      "file": "assets/logo.png",
+      "kind": "image",
+      "size": "256x256"
+    }
+  ],
+  "tags": [
+    "changelog",
+    "release",
+    "kinetic type",
+    "saas",
+    "launch"
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "id": "build-times",
+  "title": "Build times",
+  "summary": "An 11.5 s results film: a build-time number counts down as a 12 week chart fills, the last bar grows into the end card.",
+  "category": "metric",
+  "tier": "free",
+  "length": 11.5,
+  "aspect": "16:9",
+  "structure": "six slow weeks rise, a marker drops, six fast weeks arrive while the big number counts down, the claim lands, the last bar grows into the brand end card",
+  "inputs": [
+    {
+      "key": "kicker",
+      "label": "Chart title",
+      "default": "Median build time, last 12 weeks",
+      "where": "#kicker"
+    },
+    {
+      "key": "values",
+      "label": "Twelve values in seconds, comma separated (first half before, second half after)",
+      "default": "842,871,858,880,849,860,402,291,238,214,196,185",
+      "where": "#chart, the data-values attribute"
+    },
+    {
+      "key": "week",
+      "label": "Week label prefix",
+      "default": "W",
+      "where": "#chart, the data-week attribute"
+    },
+    {
+      "key": "unit",
+      "label": "Unit under the big number (shown as minutes:seconds)",
+      "default": "minutes per build",
+      "where": "#unit"
+    },
+    {
+      "key": "event",
+      "label": "The change marker",
+      "default": "Remote cache on",
+      "where": "#event"
+    },
+    {
+      "key": "headline-1",
+      "label": "Claim, first line",
+      "default": "Builds finish",
+      "where": "#head-1"
+    },
+    {
+      "key": "headline-2",
+      "label": "Claim, second line (check it matches your values)",
+      "default": "4x sooner.",
+      "where": "#head-2"
+    },
+    {
+      "key": "brand",
+      "label": "Brand name",
+      "default": "Quickset",
+      "where": "#brand"
+    },
+    {
+      "key": "product",
+      "label": "Product line",
+      "default": "Remote build cache for any repo",
+      "where": "#product"
+    },
+    {
+      "key": "closing",
+      "label": "Closing line",
+      "default": "Turn it on with one line of config.",
+      "where": "#close"
+    },
+    {
+      "key": "ground",
+      "label": "Ground colour",
+      "default": "#0d2a22",
+      "where": ":root --ground"
+    },
+    {
+      "key": "ink-colour",
+      "label": "Text colour",
+      "default": "#f3eedd",
+      "where": ":root --ink"
+    },
+    {
+      "key": "accent-colour",
+      "label": "Accent colour",
+      "default": "#c8f25a",
+      "where": ":root --accent"
+    },
+    {
+      "key": "old",
+      "label": "Before bar colour",
+      "default": "#5d8272",
+      "where": ":root --old"
+    },
+    {
+      "key": "muted",
+      "label": "Label colour",
+      "default": "#a9c3b6",
+      "where": ":root --muted"
+    },
+    {
+      "key": "glow",
+      "label": "Corner light colour",
+      "default": "rgb(200 242 90 / 0.13)",
+      "where": ":root --glow"
+    }
+  ],
+  "slots": [
+    {
+      "key": "logo",
+      "label": "Brand mark, square",
+      "where": "#logo",
+      "file": "assets/logo.png",
+      "kind": "image",
+      "size": "256x256"
+    }
+  ],
+  "tags": [
+    "metric",
+    "results",
+    "chart",
+    "saas",
+    "launch"
+  ]
+}

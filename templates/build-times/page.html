@@ -1,0 +1,176 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="11.5">
+<meta name="aspect" content="16:9">
+<meta name="message" content="builds finish four times sooner">
+<meta name="spectacle" content="6.6">
+<title>Build times</title>
+<style>
+  @font-face { font-family: "Fraunces"; src: url("assets/Fraunces.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Geist"; src: url("assets/Geist.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --ground: #0d2a22;
+    --ink: #f3eedd;
+    --accent: #c8f25a;
+    --old: #5d8272;
+    --muted: #a9c3b6;
+    --glow: rgb(200 242 90 / 0.13);
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--ground); }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: var(--ground); color: var(--ink); font-family: "Geist", sans-serif; }
+  .light { position: absolute; inset: 0; background: radial-gradient(60% 75% at 82% 8%, var(--glow), transparent 70%), radial-gradient(70% 80% at 0% 100%, rgb(0 0 0 / 0.34), transparent 70%); }
+  #cam { position: absolute; inset: 0; transform-origin: 40% 60%; }
+  #kicker { position: absolute; left: 140px; top: 96px; font-size: 46px; font-weight: 500; letter-spacing: -0.01em; color: var(--muted); white-space: nowrap; }
+  #value { position: absolute; left: 128px; top: 168px; font-family: "Fraunces", serif; font-weight: 600; font-size: 290px; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #unit { position: absolute; left: 144px; top: 468px; font-size: 40px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+  #headline { position: absolute; left: 980px; top: 200px; width: 860px; font-family: "Fraunces", serif; font-weight: 500; font-size: 132px; line-height: 1.04; letter-spacing: -0.03em; }
+  #headline span { display: block; white-space: nowrap; }
+  #headline .hot { color: var(--accent); }
+  #chart { position: absolute; left: 140px; top: 540px; width: 1640px; height: 440px; }
+  .bar { position: absolute; bottom: 60px; width: 110px; border-radius: 14px 14px 4px 4px; background: var(--old); transform-origin: 50% 100%; }
+  .bar.new { background: var(--accent); }
+  .week { position: absolute; bottom: 0; width: 110px; text-align: center; font-size: 34px; font-weight: 500; color: var(--muted); }
+  #base { position: absolute; left: 0; bottom: 56px; width: 1640px; height: 4px; background: rgb(243 238 221 / 0.28); transform-origin: 0 50%; }
+  #mark { position: absolute; left: 819px; bottom: 60px; width: 3px; height: 372px; background: var(--ink); transform-origin: 50% 0; }
+  #event { position: absolute; left: 844px; top: -14px; font-size: 40px; font-weight: 600; white-space: nowrap; }
+  #flood { position: absolute; background: var(--accent); visibility: hidden; }
+  #end { position: absolute; inset: 0; color: var(--ground); }
+  #lock { position: absolute; left: 0; width: 1920px; top: 278px; display: flex; justify-content: center; align-items: center; gap: 40px; }
+  #logo { width: 172px; height: 172px; }
+  #brand { font-family: "Fraunces", serif; font-weight: 600; font-size: 220px; line-height: 1; letter-spacing: -0.04em; white-space: nowrap; }
+  #product { position: absolute; left: 0; width: 1920px; top: 576px; text-align: center; font-size: 80px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+  #close { position: absolute; left: 0; width: 1920px; top: 712px; text-align: center; font-size: 60px; font-weight: 500; opacity: 0.8; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="light"></div>
+  <div id="cam">
+    <div id="kicker" data-ui>Median build time, last 12 weeks</div>
+    <div id="value">14:20</div>
+    <div id="unit" data-ui>minutes per build</div>
+    <div id="headline"><span id="head-1">Builds finish</span><span id="head-2" class="hot">4x sooner.</span></div>
+    <div id="chart" data-values="842,871,858,880,849,860,402,291,238,214,196,185" data-week="W">
+      <div id="base"></div><div id="mark"></div><div id="event" data-ui>Remote cache on</div>
+    </div>
+  </div>
+  <div id="flood"></div>
+  <div id="end">
+    <div id="lock"><img id="logo" src="assets/logo.png" alt=""><span id="brand">Quickset</span></div>
+    <div id="product">Remote build cache for any repo</div>
+    <div id="close">Turn it on with one line of config.</div>
+  </div>
+</div>
+<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="2.45" data-gain="-6"></audio>
+<audio src="assets/soft-ui-button-click-aa763a.mp3" data-at="5.3" data-gain="2"></audio>
+<audio src="assets/bass-swell-fade-wav-b29301.mp3" data-at="7.9" data-gain="-2"></audio>
+
+<script type="module">
+import { spring } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+await document.fonts.load('600 1em "Fraunces"');
+await document.fonts.load('500 1em "Geist"');
+await document.fonts.load('600 1em "Geist"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const land = easeFn('land'), glide = easeFn('glide'), swap = easeFn('swap');
+const at = (t, from, dur, ease = land) => ease(clamp((t - from) / dur));
+const lerp = (a, b, u) => a + (b - a) * u;
+
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+const stage = $('#stage');
+stage.style.transform = `scale(${vh / 1080})`;
+stage.style.left = `${(innerWidth - 1920 * vh / 1080) / 2}px`;
+
+const chart = $('#chart');
+const values = chart.dataset.values.split(',').map(Number);
+const prefix = chart.dataset.week;
+const half = Math.floor(values.length / 2);
+const step = 1640 / values.length;
+const width = step - 26.7;
+const scaleY = 340 / Math.max(...values);
+const START = values.map((_, i) => (i < half ? 0.35 + i * 0.09 : 2.9 + (i - half) * 0.38));
+const bars = values.map((v, i) => {
+  const bar = document.createElement('div');
+  bar.className = i < half ? 'bar' : 'bar new';
+  bar.style.cssText = `left:${13 + i * step}px;width:${width}px;height:${v * scaleY}px`;
+  const week = document.createElement('div');
+  week.className = 'week';
+  week.setAttribute('data-ui', '');
+  week.style.cssText = `left:${13 + i * step}px;width:${width}px`;
+  week.textContent = `${prefix}${i + 1}`;
+  chart.append(bar, week);
+  return bar;
+});
+const markX = half * step - 2;
+$('#mark').style.left = `${markX}px`;
+$('#event').style.left = `${markX + 26}px`;
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+const before = values.slice(0, half).reduce((a, b) => a + b, 0) / half;
+const last = values[values.length - 1];
+
+const rise = (el, t, from, dy = 46) => {
+  el.style.opacity = clamp((t - from) / 0.25);
+  el.style.transform = `translateY(${((1 - at(t, from, 0.7)) * dy).toFixed(2)}px)`;
+};
+
+vawe.onFrame((t) => {
+  $('#cam').style.transform = `scale(${(1 + 0.035 * glide(clamp(t / 8.1))).toFixed(4)})`;
+  $('#cam').style.visibility = t < 8.45 ? 'visible' : 'hidden';
+  rise($('#kicker'), t, 0.1);
+  rise($('#value'), t, 0.2, 70);
+  rise($('#unit'), t, 0.4);
+  $('#base').style.transform = `scaleX(${at(t, 0.15, 0.8).toFixed(4)})`;
+
+  bars.forEach((bar, i) => {
+    const age = t - START[i];
+    const s = age <= 0 ? 0 : spring(age, 190, 19);
+    bar.style.transform = `scaleY(${Math.max(0.001, s).toFixed(4)})`;
+    bar.style.opacity = age <= 0 ? 0 : 1;
+    if (i < half) bar.style.opacity = age <= 0 ? 0 : lerp(1, 0.55, at(t, 2.9, 0.6, swap));
+  });
+  [...chart.querySelectorAll('.week')].forEach((w, i) => { w.style.opacity = clamp((t - 0.3 - i * 0.04) / 0.25); });
+
+  $('#mark').style.transform = `scaleY(${at(t, 2.45, 0.55).toFixed(4)})`;
+  $('#event').style.opacity = clamp((t - 2.7) / 0.25);
+  $('#event').style.transform = `translateX(${((1 - at(t, 2.7, 0.6)) * -30).toFixed(2)}px)`;
+
+  let shown = before;
+  for (let i = half; i < values.length; i++) shown = lerp(shown, values[i], at(t, START[i], 0.55, swap));
+  $('#value').textContent = clock(t < START[half] ? before : t > START[values.length - 1] + 0.55 ? last : shown);
+  $('#value').style.color = t >= START[half] + 0.2 ? 'var(--accent)' : 'var(--ink)';
+
+  rise($('#head-1'), t, 5.2, 60);
+  rise($('#head-2'), t, 5.35, 60);
+
+  const gone = (1 - clamp((t - 7.85) / 0.22)).toFixed(3);
+  $('#headline').style.opacity = gone;
+  $('#value').style.opacity = Math.min(Number($('#value').style.opacity), gone);
+  $('#unit').style.opacity = Math.min(Number($('#unit').style.opacity), gone);
+  const u = at(t, 7.9, 0.8, glide);
+  const flood = $('#flood');
+  const n = values.length - 1;
+  const h = last * scaleY;
+  const k = 1 + 0.035 * glide(clamp(t / 8.1));
+  const sx = (x) => 768 + (x - 768) * k, sy = (y) => 648 + (y - 648) * k;
+  const x0 = sx(140 + 13 + n * step), y0 = sy(540 + 440 - 60 - h);
+  flood.style.visibility = t >= 7.9 ? 'visible' : 'hidden';
+  flood.style.left = `${lerp(x0, 0, u).toFixed(2)}px`;
+  flood.style.top = `${lerp(y0, 0, u).toFixed(2)}px`;
+  flood.style.width = `${lerp(width * k, 1920, u).toFixed(2)}px`;
+  flood.style.height = `${lerp(h * k, 1080, u).toFixed(2)}px`;
+  flood.style.borderRadius = `${(14 * (1 - u)).toFixed(2)}px`;
+
+  $('#end').style.visibility = t >= 8.45 ? 'visible' : 'hidden';
+  rise($('#lock'), t, 8.5, 60);
+  rise($('#product'), t, 8.68);
+  rise($('#close'), t, 8.86);
+  $('#end').style.transform = `scale(${(1 + 0.02 * clamp((t - 8.5) / 3)).toFixed(4)})`;
+});
+</script>
+</body>
+</html>
