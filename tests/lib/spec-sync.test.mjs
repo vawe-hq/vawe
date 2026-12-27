@@ -77,6 +77,19 @@ test('spec-sync finds columns by header name: an author column in the ground slo
   assert.match(t[1], /\| sound \| ground \|$/);
 });
 
+test('spec-sync refreshes a ground colour and fills an empty one, but keeps the words an author wrote there', () => {
+  const shots = `### Shots
+| id | start s | end s | the viewer notices | move in | move out | camera | ground |
+|---|---|---|---|---|---|---|---|
+| s1 | 0 | 2 | x | cut | cut | still | near-white paper, lit from top left |
+| s2 | 2 | 4 | x | cut | cut | still | #000 |
+| s3 | 4 | 6 | x | cut | cut | still | |
+`;
+  const worlds = ['s1', 's2', 's3'].map((id, i) => ({ id, start: i * 2, end: i * 2 + 2, ground: '#f4efe9' }));
+  const { text } = syncSpec(shots, { words: [], objects: [], worlds });
+  assert.deepEqual(parseBriefTables(text).shots.map((r) => r.ground), ['near-white paper, lit from top left', '#f4efe9', '#f4efe9']);
+});
+
 test('spec-sync gives each Words row with the same text its own measure', () => {
   const twice = `### Words
 | text | shot | appear s | settle s |

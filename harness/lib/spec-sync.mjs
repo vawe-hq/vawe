@@ -5,6 +5,7 @@ import { tableRows, numberOf, cellsOf } from './brief-tables.mjs';
 
 const MARK = '*';
 const SAME_S = 0.005;
+const EMPTY_OR_COLOUR = /^`?(#[0-9a-f]{3,8}|rgba?\([^)]*\))?`?$/i;
 const KEY = { Words: 'text', Shots: 'id', Objects: 'id' };
 
 const cellsToLine = (cells) => `| ${cells.map((c) => c.replace(/\|/g, '\\|')).join(' | ')} |`;
@@ -55,6 +56,7 @@ function syncGround(lines, worlds) {
   if (ground < 0) { ground = header.length; addGroundColumn(lines, header); }
   for (const { line, cells, world } of rows) {
     const next = [...cells, ...Array(Math.max(0, ground - cells.length)).fill('')];
+    if (!EMPTY_OR_COLOUR.test((next[ground] ?? '').trim())) continue;
     next[ground] = world.ground;
     lines[line] = cellsToLine(next);
   }
