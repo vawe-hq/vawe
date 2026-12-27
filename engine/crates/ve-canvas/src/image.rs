@@ -3,13 +3,8 @@
 use tiny_skia::Pixmap;
 
 pub fn decode(bytes: &[u8]) -> Option<Pixmap> {
-    if bytes.starts_with(b"\x89PNG") {
-        return decode_png(bytes);
-    }
-    if bytes.starts_with(&[0xff, 0xd8]) {
-        return decode_jpeg(bytes);
-    }
-    None
+    let image = ve_image::decode_raster(bytes)?;
+    from_rgba(image.width, image.height, &image.rgba)
 }
 
 pub fn bitmap_from_premultiplied(w: u32, h: u32, rgba: Vec<u8>) -> Option<Pixmap> {
@@ -24,39 +19,6 @@ fn from_rgba(w: u32, h: u32, rgba: &[u8]) -> Option<Pixmap> {
         d.copy_from_slice(&[pm(s[0]), pm(s[1]), pm(s[2]), s[3]]);
     }
     Some(pm)
-}
-
-fn decode_png(bytes: &[u8]) -> Option<Pixmap> {
-    let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
-    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
-    let mut reader = dec.read_info().ok()?;
-    let mut buf = vec![0u8; reader.output_buffer_size()?];
-    let info = reader.next_frame(&mut buf).ok()?;
-    let data = &buf[..info.buffer_size()];
-    let px = info.width as usize * info.height as usize;
-    let rgba: Vec<u8> = match info.color_type {
-        png::ColorType::Rgba => data.to_vec(),
-        png::ColorType::Rgb => data.chunks_exact(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect(),
-        png::ColorType::Grayscale => data.iter().flat_map(|g| [*g, *g, *g, 255]).collect(),
-        png::ColorType::GrayscaleAlpha => data.chunks_exact(2).flat_map(|c| [c[0], c[0], c[0], c[1]]).collect(),
-        png::ColorType::Indexed => return None,
-    };
-    if rgba.len() != px * 4 {
-        return None;
-    }
-    from_rgba(info.width, info.height, &rgba)
-}
-
-fn decode_jpeg(bytes: &[u8]) -> Option<Pixmap> {
-    let mut dec = jpeg_decoder::Decoder::new(std::io::Cursor::new(bytes));
-    let px = dec.decode().ok()?;
-    let info = dec.info()?;
-    let rgba: Vec<u8> = match info.pixel_format {
-        jpeg_decoder::PixelFormat::RGB24 => px.chunks_exact(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect(),
-        jpeg_decoder::PixelFormat::L8 => px.iter().flat_map(|g| [*g, *g, *g, 255]).collect(),
-        _ => return None,
-    };
-    from_rgba(info.width as u32, info.height as u32, &rgba)
 }
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

@@ -782,6 +782,10 @@ impl ve_canvas::Env for CanvasEnv<'_> {
                 }
                 let bytes = ve_canvas::data_url_bytes(url).or_else(|| resolve_path(self.base_dir, self.root_dir, url).ok().and_then(|p| std::fs::read(p).ok()));
                 let decoded = bytes.and_then(|b| ve_canvas::decode_image(&b)).map(std::sync::Arc::new);
+                if decoded.is_none() && !url.is_empty() {
+                    let name: String = url.chars().take(80).collect();
+                    ve_dom::diag::problem(format!("drawImage: cannot read the image {name}"));
+                }
                 self.images.insert(url.clone(), decoded.clone());
                 decoded
             }

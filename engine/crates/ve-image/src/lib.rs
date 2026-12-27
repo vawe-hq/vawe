@@ -241,7 +241,8 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
     t.starts_with("<?xml") || t.starts_with("<svg") || t.starts_with("<!--") || t.starts_with("<!DOCTYPE svg")
 }
 
-fn decode_raster(bytes: &[u8]) -> Option<RasterImage> {
+/// The pixels of a PNG, JPEG, WebP or GIF file.
+pub fn decode_raster(bytes: &[u8]) -> Option<RasterImage> {
     let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     let (w, h) = reader.into_dimensions().ok()?;
     if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE || w as u64 * h as u64 > MAX_PIXELS {
