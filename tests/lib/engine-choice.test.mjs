@@ -124,6 +124,21 @@ test('the dispatcher runs a stub binary: native on check ok, chrome on check fai
   assert.match(missing.stdout, /using chrome\. vawe-engine was not found.*\nfrom-chrome/s);
 });
 
+test('auto falls back to chrome when the render refuses a page that check passed; native, and any other failure, do not', () => {
+  const chrome = { script: 'tests/fixtures/engine-chrome-stub.mjs', args: ['from-chrome'] };
+  const plan = { mode: 'auto', blockers: [], page, chrome, runs: [{ native: ['render', page], out: 'o.mp4' }] };
+  const refuses = stub('[ "$1" = check ] && exit 0\necho "error: text-shadow is not supported" >&2\nexit 3');
+  const auto = runDispatcher(plan, refuses);
+  assert.equal(auto.status, 0, auto.stderr);
+  assert.match(auto.stdout, /engine auto: using chrome, the native render refused the page\nfrom-chrome/);
+  const native = runDispatcher({ ...plan, mode: 'native' }, refuses);
+  assert.equal(native.status, 3);
+  assert.doesNotMatch(native.stdout, /from-chrome/);
+  const crashed = runDispatcher(plan, stub('[ "$1" = check ] && exit 0\nexit 4'));
+  assert.equal(crashed.status, 4);
+  assert.doesNotMatch(crashed.stdout, /from-chrome/);
+});
+
 test('every native call names the vawe checkout as --root, so /core/ pages find the page clock', () => {
   const log = path.join(dir, 'args.log');
   const bin = stub(`echo "$@" >> ${log}\nexit 0`);

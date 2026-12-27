@@ -113,7 +113,11 @@ async function main() {
     process.exit(EXIT.USAGE);
   }
   if (decision.line) console.log(decision.line);
-  if (decision.use === 'native') process.exit(await renderNative(plan, bin));
+  if (decision.use === 'native') {
+    const code = await renderNative(plan, bin);
+    if (plan.mode !== 'auto' || code !== EXIT.CONTRACT) process.exit(code);
+    console.log('engine auto: using chrome, the native render refused the page');
+  }
   process.exit(spawnSync(process.execPath, [path.join(ROOT, plan.chrome.script), ...plan.chrome.args], { stdio: 'inherit' }).status ?? EXIT.ERROR);
 }
 
