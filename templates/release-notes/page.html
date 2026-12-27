@@ -108,8 +108,8 @@
       <div class="block" style="left: 50px; top: 50px; width: 360px; height: 240px"><i style="width: 220px"></i></div>
       <div class="block" style="left: 440px; top: 50px; width: 230px; height: 240px"><i style="width: 130px"></i></div>
       <div class="block" style="left: 50px; top: 320px; width: 620px; height: 250px"><i style="width: 300px"></i></div>
-      <div class="cursor" data-path="120,190,280,120"><svg viewBox="0 0 24 24"><path d="M3 2l8 19 2.6-7.4L21 11z" style="fill: var(--accent)"/></svg><span style="background: var(--accent)">Ana</span></div>
-      <div class="cursor" data-path="520,480,300,390"><svg viewBox="0 0 24 24"><path d="M3 2l8 19 2.6-7.4L21 11z" style="fill: var(--ink)"/></svg><span style="background: var(--ink)">Ben</span></div>
+      <div class="cursor" data-path="120,190,280,120"><svg viewBox="0 0 24 24"><path d="M3 2l8 19 2.6-7.4L21 11z" data-ink="--accent"/></svg><span style="background: var(--accent)">Ana</span></div>
+      <div class="cursor" data-path="520,480,300,390"><svg viewBox="0 0 24 24"><path d="M3 2l8 19 2.6-7.4L21 11z" data-ink="--ink"/></svg><span style="background: var(--ink)">Ben</span></div>
     </div>
   </section>
   <section class="item">
@@ -207,6 +207,8 @@ const sw = items[1].querySelector('.switch');
 const net = $('#net');
 const netOn = net.textContent;
 const cursors = [...items[2].querySelectorAll('.cursor')].map((el) => ({ el, path: el.dataset.path.split(',').map(Number) }));
+const palette = getComputedStyle(document.documentElement);
+for (const arrow of items[2].querySelectorAll('[data-ink]')) arrow.setAttribute('fill', palette.getPropertyValue(arrow.dataset.ink).trim());
 const laps = [...items[3].querySelectorAll('.lap u i')];
 
 const pop = (el, age) => {
@@ -243,7 +245,8 @@ const demos = [
 const W = 1920, H = 1080;
 vawe.onFrame((t) => {
   const settle = at(t, 1.75, 0.8, glide);
-  const gone = at(t, END, 0.6, swap);
+  const gone = at(t, END, 0.55, swap);
+  const drop = at(t, END + 0.2, 0.55, swap);
   columns.forEach(({ strip, turns }, i) => {
     const u = at(t, 0.15 + i * 0.18, 1.25);
     strip.style.transform = `translateY(${(-640 * turns * u).toFixed(2)}px)`;
@@ -252,8 +255,8 @@ vawe.onFrame((t) => {
   const big = 0.94 + 0.06 * at(t, 0.1, 1.6);
   const bx = (W - versionWidth * big) / 2, by = 240 + (640 - 640 * big) / 2;
   const x = lerp(lerp(bx, 120, settle), 1150, gone);
-  const y = lerp(lerp(by, 70, settle), 190, gone);
-  const s = lerp(lerp(big, small, settle), 0.56, gone);
+  const y = lerp(lerp(by, 70, settle), 190, drop);
+  const s = lerp(lerp(big, small, settle), 0.56, drop);
   version.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
 
   const intro = (el, from, dir) => {
@@ -278,7 +281,7 @@ vawe.onFrame((t) => {
   });
 
   lines.forEach((line, i) => {
-    const from = END + 0.5 + i * 0.08;
+    const from = END + 0.1 + (lines.length - 1 - i) * 0.11;
     line.style.opacity = clamp((t - from) / 0.2);
     line.style.transform = `translateY(${((1 - at(t, from, 0.6)) * 90).toFixed(2)}px)`;
   });
