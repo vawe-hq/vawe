@@ -14,7 +14,7 @@ use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
 use ve_style::Rgba;
-use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, Visibility, css};
+use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundClip, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, Visibility, css};
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 /// The 3D map of the plane of box `id` (style `s`) to its parent's: the parent's `perspective`, then `transform` about its origin.
@@ -159,7 +159,7 @@ impl<'a> Builder<'a> {
     }
 
     fn text_color(&self, id: BoxId) -> Rgba {
-        self.owner_style(id).map_or(Rgba::BLACK, ComputedStyle::color)
+        self.owner_style(id).map_or(Rgba::BLACK, |s| s.resolve_color(s.text_fill_color()))
     }
 
     fn background_color(s: &ComputedStyle) -> Rgba {
@@ -559,12 +559,7 @@ impl<'a> Builder<'a> {
         for sh in shadows.iter().filter(|x| !x.inset) {
             self.push_shadow(s, rect, radii, sh);
         }
-        let bg_is_canvas = self.canvas_source == Some(id);
-        let bg = Self::background_color(s);
-        if !bg_is_canvas && bg.a > 0 {
-            self.items.push(DisplayItem::FillRect { rect, radii, brush: Brush::Solid(bg) });
-        }
-        self.paint_backgrounds(id, s, rect, radii);
+        self.paint_background(id, s, rect, radii);
         for sh in shadows.iter().filter(|x| x.inset) {
             self.push_shadow(s, rect, radii, sh);
         }
@@ -595,6 +590,71 @@ impl<'a> Builder<'a> {
                 }
             }
         }
+    }
+
+    /// The background colour and layers, within the area `background-clip` names.
+    fn paint_background(&mut self, id: BoxId, s: &ComputedStyle, rect: Rect, radii: CornerRadii) {
+        let bg_is_canvas = self.canvas_source == Some(id);
+        let bg = Self::background_color(s);
+        let color = (!bg_is_canvas && bg.a > 0).then(|| DisplayItem::FillRect { rect, radii, brush: Brush::Solid(bg) });
+        if color.is_none() && s.background_image().iter().all(|i| matches!(i, css::Image::None)) {
+            return;
+        }
+        let clips = s.background_clip();
+        let clip = clips[0];
+        if clips.iter().any(|c| *c != clip) {
+            record("background-clip", "", "background layers with different clip boxes are not supported");
+        }
+        let text = (clip == BackgroundClip::Text).then(|| self.text_mask(id));
+        if text.as_ref().is_some_and(Vec::is_empty) {
+            return;
+        }
+        if text.is_some() && bg_is_canvas {
+            record("background-clip", "text", "background-clip: text on the element that colours the canvas is not supported");
+        }
+        let lb = self.layout.get(id);
+        let area = match clip {
+            BackgroundClip::BorderBox => None,
+            BackgroundClip::Text => Some((rect, radii)),
+            BackgroundClip::PaddingBox | BackgroundClip::ContentBox => {
+                let (b, p) = (lb.border, if clip == BackgroundClip::ContentBox { lb.padding } else { Default::default() });
+                let inner = Rect { x: rect.x + b.left + p.left, y: rect.y + b.top + p.top, w: rect.w - b.left - b.right - p.left - p.right, h: rect.h - b.top - b.bottom - p.top - p.bottom };
+                Some((inner, radii.shrunk((b.left + p.left).max(b.top + p.top).max(b.right + p.right).max(b.bottom + p.bottom))))
+            }
+        };
+        if let Some((rect, radii)) = area {
+            self.items.push(DisplayItem::PushLayer(LayerParams { isolate: true, clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
+        }
+        self.items.extend(color);
+        self.paint_backgrounds(id, s, rect, radii);
+        if let Some(glyphs) = text {
+            self.items.push(DisplayItem::PushLayer(LayerParams { blend: BlendMode::DestinationIn, isolate: true, clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
+            self.items.extend(glyphs);
+            self.items.push(DisplayItem::PopLayer);
+        }
+        if area.is_some() {
+            self.items.push(DisplayItem::PopLayer);
+        }
+    }
+
+    /// Every glyph of the element's subtree in opaque black. A descendant that paints in a layer of its own is refused,
+    /// because its glyphs would not move with the mask.
+    fn text_mask(&self, id: BoxId) -> Vec<DisplayItem> {
+        let mut items = Vec::new();
+        let mut stack = self.layout.get(id).children.clone();
+        while let Some(c) = stack.pop() {
+            if let Some(s) = self.style(c)
+                && (s.position() != Position::Static || self.layer_params(c, s).is_some())
+            {
+                record("background-clip", "text", "background-clip: text over a positioned, transformed or layered descendant is not supported");
+            }
+            let b = self.layout.get(c);
+            if b.kind == BoxKind::Text && self.owner_style(c).is_none_or(|s| s.visibility() == Visibility::Visible) {
+                items.extend(self.text_items(c, Some(Rgba::BLACK)));
+            }
+            stack.extend(b.children.iter().copied());
+        }
+        items
     }
 
     /// A text box's shadows, last one first so that the first ends on top, then the text.

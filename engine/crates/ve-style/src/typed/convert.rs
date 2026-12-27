@@ -51,6 +51,7 @@ pub(crate) enum Decl {
     StrokeWidth(lightningcss::values::length::Length),
     StrokeColor(CssColor),
     PaintOrder(PaintOrder),
+    TextFillColor(CssColor),
     Inert,
 }
 
@@ -466,6 +467,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         }
         "-webkit-text-stroke-width" => stroke_width(&v).map(Decl::StrokeWidth),
         "-webkit-text-stroke-color" => CssColor::parse_string(&v).map(Decl::StrokeColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
+        "-webkit-text-fill-color" => CssColor::parse_string(&v).map(Decl::TextFillColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
         "paint-order" => paint_order(&v).map(Decl::PaintOrder),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
         "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
@@ -526,6 +528,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::PaintOrder(v) => {
             style.paint_order = *v;
+            Ok(())
+        }
+        Decl::TextFillColor(v) => {
+            style.text_fill_color = color(v)?;
             Ok(())
         }
         Decl::Inert => Ok(()),
@@ -843,7 +849,7 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::BackgroundSize(v) => s.background_size = v.iter().map(|b| background_size(b, c)).collect::<Res<_>>()?,
         P::BackgroundRepeat(v) => s.background_repeat = v.iter().map(background_repeat).collect::<Res<_>>()?,
         P::BackgroundAttachment(v) => require_initial("background-attachment", v, "scroll")?,
-        P::BackgroundClip(v, _) => require_initial("background-clip", v, "border-box")?,
+        P::BackgroundClip(v, _) => s.background_clip = v.iter().map(|b| key(b, BackgroundClip::from_css, "background-clip")).collect::<Res<_>>()?,
         P::BackgroundOrigin(v) => require_initial("background-origin", v, "padding-box")?,
         P::FontVariantCaps(v) => require_initial("font-variant-caps", std::slice::from_ref(v), "normal")?,
         P::AnimationComposition(v) => require_initial("animation-composition", v, "replace")?,

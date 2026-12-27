@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="1">
+<meta name="verify-size" content="960x540">
+<style>
+@font-face { font-family: "Archivo"; src: url("Archivo.woff2") format("woff2"); font-weight: 100 900; }
+html, body { margin: 0; width: 100%; height: 100%; background: #14121a; }
+.row { position: absolute; left: 80px; margin: 0; font: 900 150px/1.2 "Archivo", sans-serif; white-space: nowrap; color: #eee; }
+.grad { background: linear-gradient(90deg, #ff6b35, #ffd23f 40%, #3bceac 70%, #5b5fef); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#a { top: 30px; width: 1400px; }
+#b { top: 230px; }
+#b span { display: inline-block; background: linear-gradient(#fff, #e64980); -webkit-background-clip: text; background-clip: text; color: transparent; animation: up 1s linear both; }
+#b span:nth-child(2) { animation-delay: -0.5s; }
+@keyframes up { from { transform: translateY(20px); } to { transform: none; } }
+#c { top: 430px; background-color: #ffd23f; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+#d { top: 630px; font-size: 100px; padding: 20px 40px; border: 20px solid #ffffff40; background: #1971c2; background-clip: padding-box; }
+#e { top: 850px; font-size: 100px; padding: 20px 40px; border: 20px solid #ffffff40; background: #2f9e44; background-clip: content-box; }
+#f { top: 630px; left: 1100px; -webkit-text-fill-color: #e64980; }
+</style></head><body>
+<p class="row grad" id="a">Gradient type <span>nested</span></p>
+<p class="row" id="b"><span>Rise</span> <span>and</span> <span>glow</span></p>
+<p class="row" id="c">Solid through text</p>
+<p class="row" id="d">Padding box</p>
+<p class="row" id="e">Content box</p>
+<p class="row" id="f">Fill colour</p>
+</body></html>

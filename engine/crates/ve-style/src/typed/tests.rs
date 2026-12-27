@@ -265,3 +265,12 @@ fn text_stroke_shorthand_longhands_and_paint_order() {
     assert_eq!((text("c", "-webkit-text-stroke-width"), text("c", "paint-order")), ("1.66667px".to_string(), "stroke".to_string()));
     assert!(!of(&doc, &map, "d").unsupported().is_empty());
 }
+
+#[test]
+fn background_clip_and_text_fill_colour() {
+    let (doc, map) = resolve("<style>#a{color:#ff0000;background-clip:text;-webkit-text-fill-color:transparent}#c{-webkit-background-clip:padding-box}#d{background-clip:border-area}</style><body><div id=a><span id=b></span></div><div id=c></div><div id=d>");
+    let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
+    assert_eq!((text("a", "background-clip"), text("b", "background-clip")), ("text".to_string(), "border-box".to_string()));
+    assert_eq!((text("b", "-webkit-text-fill-color"), text("c", "background-clip")), ("rgba(0, 0, 0, 0)".to_string(), "padding-box".to_string()));
+    assert!(!of(&doc, &map, "d").unsupported().is_empty());
+}
