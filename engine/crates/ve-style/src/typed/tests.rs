@@ -352,3 +352,10 @@ fn svg_paint_properties_cascade_from_attribute_class_and_style() {
     assert_eq!(text("s", "stop-opacity"), "0.4");
     assert!(map.unsupported().is_empty(), "{:?}", map.unsupported());
 }
+
+#[test]
+fn b_and_strong_are_bolder_than_their_parent() {
+    let (doc, map) = resolve("<body><b id=a>x</b><p style='font-weight:100'><strong id=b>x</strong></p><h1><b id=c>x</b></h1>");
+    let weight = |id: &str| of(&doc, &map, id).computed_text("font-weight").unwrap();
+    assert_eq!([weight("a"), weight("b"), weight("c")], ["700", "400", "900"]);
+}

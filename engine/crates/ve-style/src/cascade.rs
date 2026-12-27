@@ -54,7 +54,8 @@ h3 { font-size: 1.17em; margin-top: 1em; margin-bottom: 1em; font-weight: bold }
 h4 { margin-top: 1.33em; margin-bottom: 1.33em; font-weight: bold }
 h5 { font-size: .83em; margin-top: 1.67em; margin-bottom: 1.67em; font-weight: bold }
 h6 { font-size: .67em; margin-top: 2.33em; margin-bottom: 2.33em; font-weight: bold }
-b, strong, th { font-weight: bold }
+b, strong { font-weight: bolder }
+th { font-weight: bold }
 i, em, cite, var, dfn, address { font-style: italic }
 q::before { content: open-quote }
 q::after { content: close-quote }
