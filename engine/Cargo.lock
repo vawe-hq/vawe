@@ -3995,8 +3995,6 @@ dependencies = [
 [[package]]
 name = "vello_encoding"
 version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ab70f080aabe06f8cba8283491fff132e0d1c5aede9f2d7e8b2d40c9c4a5f6fb"
 dependencies = [
  "bytemuck",
  "guillotiere",
@@ -4009,8 +4007,6 @@ dependencies = [
 [[package]]
 name = "vello_shaders"
 version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8fdaff6a2d0c6649be17a2a454ad38323f5e733c7c9a8ec43f857232d5cd6df8"
 dependencies = [
  "bytemuck",
  "log",

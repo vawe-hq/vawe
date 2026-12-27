@@ -87,3 +87,29 @@ fn a_frame_with_more_warps_than_the_cache_holds_draws() {
     let cards = (0..65).flat_map(|i| card(20.0, 1.0, Affine::translate(f64::from(i), 0.0))).collect();
     ve_comp::Compositor::render(&mut g, &list(cards)).unwrap();
 }
+
+/// A 4200x4200 frame with one blurred square of `color` per entry, `side` pixels wide: two such layer textures never
+/// fit the 8192x8192 image atlas at once.
+fn big_layers(side: f32, colors: &[Rgba]) -> DisplayList {
+    let item = |c: &Rgba| {
+        let blurred = DisplayItem::PushLayer(LayerParams { filters: vec![Filter::Blur(1.0)], ..Default::default() });
+        [blurred, DisplayItem::FillRect { rect: rect(0.0, 0.0, side, side), radii: CornerRadii::default(), brush: Brush::Solid(*c) }, DisplayItem::PopLayer]
+    };
+    DisplayList { width: 4200, height: 4200, ..list(colors.iter().flat_map(item).collect()) }
+}
+
+#[test]
+fn an_image_of_the_last_frame_never_pushes_one_out_of_this_frame() {
+    let Ok(mut g) = GpuCompositor::new() else { return };
+    for (side, color) in [(4100.0, Rgba::new(255, 0, 0, 255)), (4200.0, Rgba::new(0, 0, 255, 255))] {
+        let frame = ve_comp::Compositor::render(&mut g, &big_layers(side, &[color])).unwrap();
+        assert_eq!(px(&frame, 2000, 2000), [color.r, color.g, color.b, 255]);
+    }
+}
+
+#[test]
+#[should_panic(expected = "does not fit the image atlas")]
+fn images_that_never_fit_together_fail_the_frame() {
+    let Ok(mut g) = GpuCompositor::new() else { panic!("does not fit the image atlas") };
+    let _ = ve_comp::Compositor::render(&mut g, &big_layers(4100.0, &[Rgba::new(255, 0, 0, 255), Rgba::new(0, 0, 255, 255)]));
+}
