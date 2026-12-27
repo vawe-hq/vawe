@@ -153,6 +153,35 @@ const stage = $('#stage');
 stage.style.transform = `scale(${vh / 1080})`;
 stage.style.left = `${(innerWidth - 1920 * vh / 1080) / 2}px`;
 
+const textWidth = (el) => {
+  const keep = el.style.width;
+  el.style.width = 'max-content';
+  const w = el.getBoundingClientRect().width / (vh / 1080);
+  el.style.width = keep;
+  return w;
+};
+const fit = (el, max, floor, { parts = [el], wrap = false } = {}) => {
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  const widest = Math.max(...parts.map(textWidth));
+  if (widest > max) el.style.fontSize = `${size = Math.max(floor, Number((size * max / widest).toFixed(1)))}px`;
+  while (size > floor && parts.some((p) => textWidth(p) > max + 0.5)) el.style.fontSize = `${size = Math.max(floor, size - 1)}px`;
+  for (const p of parts) {
+    const room = wrap ? max * 1.7 : max;
+    if (textWidth(p) > room + 0.5) {
+      const full = p.textContent;
+      const cut = (n) => { p.textContent = `${full.slice(0, n).trimEnd()}…`; };
+      let lo = 0, hi = full.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        cut(mid);
+        if (textWidth(p) > room) hi = mid - 1; else lo = mid;
+      }
+      cut(lo);
+    }
+    if (wrap && textWidth(p) > max + 0.5) { p.style.whiteSpace = 'normal'; p.style.width = `${max}px`; }
+  }
+};
+
 const version = $('#version');
 const columns = [];
 let versionWidth = 0;
@@ -185,19 +214,41 @@ const END = 9.8;
 const items = [...document.querySelectorAll('.item')];
 items.forEach((item) => {
   const title = item.querySelector('.title');
-  const wide = title.getBoundingClientRect().width / (vh / 1080);
-  const size = Math.min(270, 270 * 870 / wide);
-  title.style.fontSize = `${size.toFixed(1)}px`;
-  item.querySelector('.desc').style.top = `${(290 + 1.8 * size + 50).toFixed(0)}px`;
+  item.dataset.name = [...title.children].map((s) => s.textContent).join(' ');
+  fit(title, 870, 90, { parts: [...title.children] });
+  item.querySelector('.desc').style.top = `${(290 + 1.8 * parseFloat(getComputedStyle(title).fontSize) + 50).toFixed(0)}px`;
+  fit(item.querySelector('.desc'), 880, 36, { wrap: true });
 });
+for (const el of items[0].querySelectorAll('.key')) fit(el, parseFloat(el.style.width) - 24, 24);
+for (const el of items[0].querySelectorAll('.opt')) fit(el, 600, 28);
+for (const el of items[1].querySelectorAll('.saved span')) fit(el, 508, 22);
+for (const el of items[2].querySelectorAll('.cursor span')) fit(el, 180, 24);
+for (const p of items[3].querySelectorAll('.lap p')) {
+  fit(p.firstElementChild, 390, 22);
+  fit(p.lastElementChild, 210, 22);
+}
+const netLabel = $('#net');
+const netText = netLabel.textContent;
+netLabel.textContent = netLabel.dataset.off;
+fit(netLabel, 420, 28);
+netLabel.dataset.off = netLabel.textContent;
+netLabel.textContent = netText;
+fit(netLabel, 420, 28);
+fit($('#intro-top'), 1720, 56);
+fit($('#intro-bottom'), 1720, 36);
+fit($('#brand'), 510, 44);
+fit($('#available'), 700, 36, { wrap: true });
 const recap = $('#recap');
 const lines = items.map((item) => {
   const line = document.createElement('div');
   line.className = 'line big';
-  line.textContent = [...item.querySelectorAll('.title span')].map((s) => s.textContent).join(' ');
+  line.textContent = item.dataset.name;
   recap.appendChild(line);
+  fit(line, 980, 56);
   return line;
 });
+const smallest = Math.min(...lines.map((line) => parseFloat(getComputedStyle(line).fontSize)));
+for (const line of lines) line.style.fontSize = `${smallest}px`;
 
 const keys = [...items[0].querySelectorAll('.key')];
 const opts = [...items[0].querySelectorAll('.opt')];
@@ -251,12 +302,13 @@ vawe.onFrame((t) => {
     const u = at(t, 0.15 + i * 0.18, 1.25);
     strip.style.transform = `translateY(${(-640 * turns * u).toFixed(2)}px)`;
   });
-  const small = 0.22;
-  const big = 0.94 + 0.06 * at(t, 0.1, 1.6);
+  const narrow = Math.min(1, 850 / versionWidth);
+  const small = 0.22 * narrow;
+  const big = Math.min(1, 1700 / versionWidth) * (0.94 + 0.06 * at(t, 0.1, 1.6));
   const bx = (W - versionWidth * big) / 2, by = 240 + (640 - 640 * big) / 2;
   const x = lerp(lerp(bx, 120, settle), 1150, gone);
   const y = lerp(lerp(by, 70, settle), 190, drop);
-  const s = lerp(lerp(big, small, settle), 0.56, drop);
+  const s = lerp(lerp(big, small, settle), 0.56 * narrow, drop);
   version.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
 
   const intro = (el, from, dir) => {

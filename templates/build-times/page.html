@@ -31,7 +31,7 @@
   #chart { position: absolute; left: 140px; top: 540px; width: 1640px; height: 440px; }
   .bar { position: absolute; bottom: 60px; width: 110px; border-radius: 14px 14px 4px 4px; background: var(--old); transform-origin: 50% 100%; }
   .bar.new { background: var(--accent); }
-  .week { position: absolute; bottom: 0; width: 110px; text-align: center; font-size: 34px; font-weight: 500; color: var(--muted); }
+  .week { position: absolute; bottom: 0; width: 110px; white-space: nowrap; text-align: center; font-size: 34px; font-weight: 500; color: var(--muted); }
   #base { position: absolute; left: 0; bottom: 56px; width: 1640px; height: 4px; background: rgb(243 238 221 / 0.28); transform-origin: 0 50%; }
   #mark { position: absolute; left: 819px; bottom: 60px; width: 3px; height: 372px; background: var(--ink); transform-origin: 50% 0; }
   #event { position: absolute; left: 844px; top: -14px; font-size: 40px; font-weight: 600; white-space: nowrap; }
@@ -85,6 +85,35 @@ const stage = $('#stage');
 stage.style.transform = `scale(${vh / 1080})`;
 stage.style.left = `${(innerWidth - 1920 * vh / 1080) / 2}px`;
 
+const textWidth = (el) => {
+  const keep = el.style.width;
+  el.style.width = 'max-content';
+  const w = el.getBoundingClientRect().width / (vh / 1080);
+  el.style.width = keep;
+  return w;
+};
+const fit = (el, max, floor, { parts = [el], wrap = false } = {}) => {
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  const widest = Math.max(...parts.map(textWidth));
+  if (widest > max) el.style.fontSize = `${size = Math.max(floor, Number((size * max / widest).toFixed(1)))}px`;
+  while (size > floor && parts.some((p) => textWidth(p) > max + 0.5)) el.style.fontSize = `${size = Math.max(floor, size - 1)}px`;
+  for (const p of parts) {
+    const room = wrap ? max * 1.7 : max;
+    if (textWidth(p) > room + 0.5) {
+      const full = p.textContent;
+      const cut = (n) => { p.textContent = `${full.slice(0, n).trimEnd()}…`; };
+      let lo = 0, hi = full.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        cut(mid);
+        if (textWidth(p) > room) hi = mid - 1; else lo = mid;
+      }
+      cut(lo);
+    }
+    if (wrap && textWidth(p) > max + 0.5) { p.style.whiteSpace = 'normal'; p.style.width = `${max}px`; }
+  }
+};
+
 const chart = $('#chart');
 const values = chart.dataset.values.split(',').map(Number);
 const prefix = chart.dataset.week;
@@ -108,6 +137,16 @@ const bars = values.map((v, i) => {
 const markX = half * step - 2;
 $('#mark').style.left = `${markX}px`;
 $('#event').style.left = `${markX + 26}px`;
+
+fit($('#kicker'), 1640, 30);
+fit($('#unit'), 760, 28);
+fit($('#event'), 740, 28);
+for (const week of chart.querySelectorAll('.week')) fit(week, width, 18);
+fit($('#head-1'), 820, 56);
+fit($('#head-2'), 820, 56);
+fit($('#brand'), 1470, 80);
+fit($('#product'), 1680, 40);
+fit($('#close'), 1680, 34);
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 const before = values.slice(0, half).reduce((a, b) => a + b, 0) / half;

@@ -113,6 +113,35 @@ const stage = $('#stage');
 stage.style.transform = `scale(${vh / 1080})`;
 stage.style.left = `${(innerWidth - 1920 * vh / 1080) / 2}px`;
 
+const textWidth = (el) => {
+  const keep = el.style.width;
+  el.style.width = 'max-content';
+  const w = el.getBoundingClientRect().width / (vh / 1080);
+  el.style.width = keep;
+  return w;
+};
+const fit = (el, max, floor, { parts = [el], wrap = false } = {}) => {
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  const widest = Math.max(...parts.map(textWidth));
+  if (widest > max) el.style.fontSize = `${size = Math.max(floor, Number((size * max / widest).toFixed(1)))}px`;
+  while (size > floor && parts.some((p) => textWidth(p) > max + 0.5)) el.style.fontSize = `${size = Math.max(floor, size - 1)}px`;
+  for (const p of parts) {
+    const room = wrap ? max * 1.7 : max;
+    if (textWidth(p) > room + 0.5) {
+      const full = p.textContent;
+      const cut = (n) => { p.textContent = `${full.slice(0, n).trimEnd()}…`; };
+      let lo = 0, hi = full.length;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        cut(mid);
+        if (textWidth(p) > room) hi = mid - 1; else lo = mid;
+      }
+      cut(lo);
+    }
+    if (wrap && textWidth(p) > max + 0.5) { p.style.whiteSpace = 'normal'; p.style.width = `${max}px`; }
+  }
+};
+
 const ARRIVE = [0.25, 0.6, 0.95, 1.3, 1.65];
 const MORPH = 4.0;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -123,6 +152,27 @@ const items = [...document.querySelectorAll('.item')].map((el, i) => {
   el.style.background = el.dataset.bg;
   return { bg: rgb(el.dataset.bg), el, x, y, w, h, r, mess: el.querySelector('.mess'), row: el.querySelector('.row'), state: el.querySelector('.state'), owner: el.querySelector('.owner'), i };
 });
+
+fit($('#head-before'), 1720, 52);
+fit($('#head-after'), 1720, 52);
+fit($('#panel-title'), 700, 32);
+fit($('#panel-count'), 340, 24);
+for (const { el, w, mess } of items) {
+  const small = mess.querySelector('small');
+  const p = mess.querySelector('p');
+  if (small) fit(small, w - 72, 22);
+  if (mess.classList.contains('hand') && textWidth(p) > w - 72) {
+    p.innerHTML = p.innerHTML.split(/<br\s*\/?>/).map((line) => `<span style="display: block">${line}</span>`).join('');
+    fit(p, w - 72, 44, { parts: [...p.children] });
+  } else if (p && !mess.classList.contains('hand')) fit(p, w - 72, p.textContent.includes(' ') ? 34 : 24, { wrap: p.textContent.includes(' ') });
+  fit(el.querySelector('.title'), 690, 24);
+  fit(el.querySelector('.owner'), 56, 16);
+  fit(el.querySelector('.state'), 204, 20);
+}
+pings.forEach((ping, i) => fit(ping, [330, 460, 350][i], 24));
+fit($('#brand'), 1470, 80);
+fit($('#tagline'), 1680, 40);
+fit($('#close'), 1680, 34);
 
 const show = (el, t, from, to = 99, dy = 40) => {
   const out = clamp((t - to) / 0.25);
