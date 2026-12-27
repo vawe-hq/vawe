@@ -660,7 +660,7 @@ function blurChain(rig, { down, up }, spec, tap = [1, 1]) {
   for (let i = levels - 1; i >= 0; i--) {
     begin(rig, upp, up[i]);
     bind(gl, 0, down[i].tex);
-    if (i < levels - 1) bind(gl, 1, up[i + 1].tex);
+    bind(gl, 1, i < levels - 1 ? up[i + 1].tex : null); // a chain made just now is still bound here, and WebGL skips a draw into a texture it can read
     gl.uniform1i(upp.loc('u_level'), 0); gl.uniform1i(upp.loc('u_low'), 1);
     gl.uniform2fv(upp.loc('u_tap'), tap);
     gl.uniform1f(upp.loc('u_has'), i < levels - 1 ? 1 : 0);
