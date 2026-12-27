@@ -27,5 +27,6 @@ gn gen out/Release --args='is_debug=false is_component_build=false target_cpu="a
 ninja -C out/Release libEGL libGLESv2
 mkdir -p "$OUT"
 cp out/Release/libEGL.dylib out/Release/libGLESv2.dylib "$OUT/"
+cp LICENSE "$OUT/LICENSE-ANGLE"
 echo "angle $REV (Chrome $CHROME), Metal only" > "$OUT/REVISION"
 echo "installed ANGLE $REV in $OUT"
