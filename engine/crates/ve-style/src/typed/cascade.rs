@@ -638,6 +638,7 @@ impl StyleEngine {
         }
     }
 
+    #[allow(clippy::too_many_arguments, reason = "one element of the walk; every argument is the state of the walk")]
     fn compute_element(
         &self,
         doc: &Document,

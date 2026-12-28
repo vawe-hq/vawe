@@ -128,7 +128,7 @@ pub fn resolve_pct(style: &mut Style, cs: &ComputedStyle, cb: Basis) {
     let (width, height) = (Some(cb.width), cb.height);
     let size = |v: css::Size, basis: Option<f32>| match v {
         css::Size::Lp(l) if l.percent != 0.0 => Some(basis.map(|b| l.resolve(b).max(0.0))),
-        _ => None,
+        css::Size::Auto | css::Size::None | css::Size::Lp(_) | css::Size::MinContent | css::Size::MaxContent | css::Size::FitContent => None,
     };
     let sizes = [(&mut style.size.width, cs.width(), width), (&mut style.size.height, cs.height(), height)];
     for (to, v, basis) in sizes {

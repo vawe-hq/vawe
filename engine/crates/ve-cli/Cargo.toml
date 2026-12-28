@@ -31,3 +31,6 @@ ve-encode.workspace = true
 ve-render = { workspace = true, default-features = false }
 clap.workspace = true
 regex.workspace = true
+
+[lints]
+workspace = true

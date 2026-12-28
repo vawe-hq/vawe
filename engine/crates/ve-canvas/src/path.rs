@@ -85,6 +85,7 @@ impl Pen<'_> {
         self.path.curve_to(a, b, p);
     }
 
+    #[allow(clippy::too_many_arguments, reason = "the parameters of CanvasPath.ellipse()")]
     pub fn ellipse(&mut self, x: f64, y: f64, rx: f64, ry: f64, rot: f64, a0: f64, a1: f64, ccw: bool) {
         if ![x, y, rx, ry, rot, a0, a1].iter().all(|v| v.is_finite()) || rx < 0.0 || ry < 0.0 {
             return;

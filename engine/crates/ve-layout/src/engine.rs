@@ -613,7 +613,10 @@ pub(crate) fn content_area(env: &mut Env, owner: NodeId, style: TextStyle) -> (f
             if let PositionedLayoutItem::GlyphRun(g) = i { Some((g.span_metrics().ascent.round(), g.span_metrics().descent.round())) } else { None }
         })
     });
-    run.unwrap_or_default()
+    run.unwrap_or_else(|| {
+        ve_dom::diag::problem("no font gives the height of a list marker");
+        (0.0, 0.0)
+    })
 }
 
 fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {

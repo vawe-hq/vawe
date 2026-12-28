@@ -61,7 +61,7 @@ fn save_restore_and_transform() {
 #[test]
 fn arc_fills_a_disc() {
     let mut c = Canvas::new(1, 40, 40);
-    run(&mut c, json!([["fillStyle", "white"], ["beginPath"], ["arc", 20, 20, 10, 0, 6.2831853, false], ["fill", "nonzero"]]));
+    run(&mut c, json!([["fillStyle", "white"], ["beginPath"], ["arc", 20, 20, 10, 0, std::f64::consts::TAU, false], ["fill", "nonzero"]]));
     assert_eq!(px(&c, 20, 20), [255, 255, 255, 255]);
     assert_eq!(px(&c, 20, 12), [255, 255, 255, 255]);
     assert_eq!(px(&c, 20, 5), [0, 0, 0, 0]);

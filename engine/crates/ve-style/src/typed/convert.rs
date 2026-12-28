@@ -369,6 +369,7 @@ fn time_ms(t: &Time) -> f32 {
     t.to_ms()
 }
 
+#[allow(clippy::wildcard_enum_match_arm, reason = "the fallback arm is the Unsupported path")]
 fn list_style_type(v: &CssListStyleType) -> Res<ListStyleType> {
     use PredefinedCounterStyle as P;
     Ok(match v {
@@ -647,6 +648,7 @@ fn containment(v: &str) -> Res<Containment> {
 }
 
 /// `normal`, `none`, or a list of strings, `attr()` and quote marks. Text after `/` is spoken, not drawn.
+#[allow(clippy::wildcard_enum_match_arm, reason = "the match is over css tokens; the fallback arm is the Unsupported path")]
 fn content(value: &str) -> Res<Content> {
     let refuse = || format!("content `{value}` is not supported (strings, attr() and quote marks only)");
     let mut p = cssparser::Parser::new(value);

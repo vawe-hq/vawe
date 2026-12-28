@@ -514,6 +514,7 @@ impl<'a> Builder<'a> {
     }
 
     /// The data of a text node; under a pseudo-element, its `content`.
+    #[allow(clippy::disallowed_methods, reason = "a pseudo-element with no content has no text")]
     fn text_of(&self, node: NodeId) -> String {
         match self.doc.parent(node).filter(|&p| self.doc.is_pseudo(p)) {
             Some(p) => self.style_of(p).and_then(|s| s.content().text()).unwrap_or_default(),
@@ -1177,10 +1178,9 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
     for it in &ifc.items {
         if let Item::Text { style, range, .. } = it
             && !range.is_empty()
+            && !env.measuring
         {
-            if !env.measuring {
-                env.note_family(&style.family);
-            }
+            env.note_family(&style.family);
         }
     }
     let key = (atomics.is_empty() && !env.no_shape_cache && !env.measuring).then(|| shape_key(ifc, &text));

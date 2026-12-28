@@ -507,12 +507,14 @@ impl PageHost for EngineHost {
         style_property(styles.get(node)?, name)
     }
 
+    #[allow(clippy::disallowed_methods, reason = "a node with no box has no style to list")]
     fn computed_names(&mut self, doc: &Document, node: NodeId) -> Vec<String> {
-        self.with_style(doc, node, |s| s.computed_names()).unwrap_or_else(Vec::new)
+        self.with_style(doc, node, |s| s.computed_names()).unwrap_or_default()
     }
 
+    #[allow(clippy::disallowed_methods, reason = "a node with no box has no style to list")]
     fn css_animations(&mut self, doc: &Document, node: NodeId) -> Vec<CssAnimationSpec> {
-        self.with_style(doc, node, specs_from_style).unwrap_or_else(Vec::new)
+        self.with_style(doc, node, specs_from_style).unwrap_or_default()
     }
 
     fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {

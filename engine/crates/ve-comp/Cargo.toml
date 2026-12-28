@@ -52,3 +52,6 @@ required-features = ["cpu"]
 [[example]]
 name = "render_png"
 required-features = ["cpu"]
+
+[lints]
+workspace = true

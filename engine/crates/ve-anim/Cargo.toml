@@ -10,3 +10,6 @@ repository.workspace = true
 ve-dom.workspace = true
 ve-style.workspace = true
 lightningcss.workspace = true
+
+[lints]
+workspace = true

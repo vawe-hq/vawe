@@ -55,6 +55,15 @@ regex = "=1.13.2"
 png = "=0.18.1"
 thiserror = "=2.0.21"
 
+[workspace.lints.rust]
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+chunks_exact_to_as_chunks = "allow"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
 [profile.dev]
 opt-level = 1
 debug = "line-tables-only"

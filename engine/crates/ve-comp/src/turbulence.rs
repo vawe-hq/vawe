@@ -58,8 +58,8 @@ impl Noise {
         }
         for i in 0..B_SIZE + 2 {
             lattice[B_SIZE + i] = lattice[i];
-            for k in 0..4 {
-                gradient[k][B_SIZE + i] = gradient[k][i];
+            for row in &mut gradient {
+                row[B_SIZE + i] = row[i];
             }
         }
         Noise { lattice, gradient }

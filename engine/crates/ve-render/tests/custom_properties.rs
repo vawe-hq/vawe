@@ -104,7 +104,7 @@ fn a_keyframe_that_breaks_the_syntax_fails_the_render() {
 fn refusal(css: &str, body: &str, script: &str) -> String {
     let mut r = page(css, body, script);
     let _ = r.frame_at(750.0);
-    r.check_faithful().err().map(|e| e.to_string()).unwrap_or_default()
+    r.check_faithful().err().map_or_else(String::new, |e| e.to_string())
 }
 
 const W: &str = "@property --w{syntax:'<length>';inherits:true;initial-value:0px}#a{width:var(--w);height:50px;background:#fff}";

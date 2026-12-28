@@ -3,7 +3,7 @@
 //! `FrameRenderer` with zero MP4 encoding or disk PNG round-trips.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
@@ -67,11 +67,11 @@ pub fn decode_ref_bank(ref_video: &Path, size: (u32, u32), fps: f64, from: Optio
         args.push("-ss".to_string());
         args.push(format!("{start_s:.3}"));
     }
-    if let Some(end_s) = to {
-        if end_s > start_s {
-            args.push("-t".to_string());
-            args.push(format!("{:.3}", end_s - start_s));
-        }
+    if let Some(end_s) = to
+        && end_s > start_s
+    {
+        args.push("-t".to_string());
+        args.push(format!("{:.3}", end_s - start_s));
     }
     args.extend([
         "-i".to_string(),
@@ -285,6 +285,7 @@ pub fn write_params(html: &str, params: &BTreeMap<String, f64>) -> String {
         .into_owned()
 }
 
+#[allow(clippy::too_many_arguments, reason = "one argument for each flag of the verb")]
 pub fn run_parity(
     page_path: &Path,
     ref_video: &Path,
@@ -309,17 +310,16 @@ pub fn run_parity(
     println!("  2. Motion Parity:  corr {:.3} · worst: {}", rep.motion_corr, wm.join(", "));
     println!("  3. Color/Lighting: {:.3}", rep.color_score);
     let mut failures = Vec::new();
-    if let Some(floor) = min_worst_ssim {
-        if let Some((wt, ws_val)) = rep.worst_ssim.first().copied() {
-            if ws_val < floor {
-                failures.push(format!("worst shot SSIM {:.3} at {:.2}s is below --min-worst-ssim {:.2}", ws_val, wt, floor));
-            }
-        }
+    if let Some(floor) = min_worst_ssim
+        && let Some((wt, ws_val)) = rep.worst_ssim.first().copied()
+        && ws_val < floor
+    {
+        failures.push(format!("worst shot SSIM {:.3} at {:.2}s is below --min-worst-ssim {:.2}", ws_val, wt, floor));
     }
-    if let Some(m_floor) = min_motion {
-        if rep.motion_corr < m_floor {
-            failures.push(format!("motion parity {:.3} is below --min-motion {:.2}", rep.motion_corr, m_floor));
-        }
+    if let Some(m_floor) = min_motion
+        && rep.motion_corr < m_floor
+    {
+        failures.push(format!("motion parity {:.3} is below --min-motion {:.2}", rep.motion_corr, m_floor));
     }
     if !failures.is_empty() {
         return Err(CliError::new(
@@ -331,6 +331,7 @@ pub fn run_parity(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments, reason = "one argument for each flag of the verb")]
 pub fn run_tune(
     page_path: &Path,
     ref_video: &Path,
@@ -347,7 +348,7 @@ pub fn run_tune(
     let mut best = read_params(&html).ok_or_else(|| {
         CliError::new(ExitCode::Contract, "no `const PARAMS = { ... }` block found in page", "add `const PARAMS = { ... };` with numeric literals to tune")
     })?;
-    let base_dir = page_path.parent().map(Path::to_path_buf).unwrap_or_else(PathBuf::new);
+    let base_dir = page_path.parent().map(Path::to_path_buf).unwrap_or_default();
     let bank = decode_ref_bank(ref_video, size, fps, from, to)?;
     let stride = if bank.frames.len() <= 45 { 2 } else { (fps.round() as usize).max(1) };
 
@@ -417,10 +418,10 @@ pub fn run_track(ref_video: &Path, size: (u32, u32), fps: f64, out: &Path) -> Re
     for f in &bank.frames {
         analyzer.push(f);
     }
-    if let Some(parent) = out.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent).map_err(|e| CliError::io(parent, &e))?;
-        }
+    if let Some(parent) = out.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent).map_err(|e| CliError::io(parent, &e))?;
     }
     std::fs::write(out, analyzer.to_json()).map_err(|e| CliError::io(out, &e))?;
     let max_pan = analyzer.frames.iter().map(|f| f.camera.tx.hypot(f.camera.ty)).fold(0.0f64, f64::max);
@@ -516,7 +517,7 @@ pub fn extract_frame_boxes(frame: &Frame, max_boxes: usize) -> Vec<DetectedBox> 
                 }
             }
             let area = cnt as f64 / total;
-            if area >= 0.008 && area <= 0.92 {
+            if (0.008..=0.92).contains(&area) {
                 let hex = format!("#{:02x}{:02x}{:02x}", sr / cnt, sg / cnt, sb / cnt);
                 boxes.push(DetectedBox {
                     x: x0 as f64 / w as f64,
@@ -576,10 +577,10 @@ pub fn run_boxes(ref_video: &Path, times: &[f64], size: (u32, u32), out: &Path) 
         json.push_str(&format!("    {{\"t\":{t:.2},\"boxes\":[{}]}}{}\n", bs.join(","), if idx + 1 < times.len() { "," } else { "" }));
     }
     json.push_str("  ]\n}\n");
-    if let Some(parent) = out.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent).map_err(|e| CliError::io(parent, &e))?;
-        }
+    if let Some(parent) = out.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent).map_err(|e| CliError::io(parent, &e))?;
     }
     std::fs::write(out, &json).map_err(|e| CliError::io(out, &e))?;
     println!("✓ layout boxes ({} shot(s) @ {}x{}) in {:.2} s -> {}", times.len(), w, h, t0.elapsed().as_secs_f64(), out.display());

@@ -21,3 +21,6 @@ svgtypes = "=0.16.2"
 
 [dev-dependencies]
 serde_json = "=1.0.157"
+
+[lints]
+workspace = true

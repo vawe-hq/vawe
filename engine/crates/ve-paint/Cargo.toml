@@ -21,3 +21,6 @@ vello_svg = { workspace = true, optional = true, features = ["vello"] }
 usvg.workspace = true
 kurbo = { workspace = true }
 peniko = { workspace = true, optional = true }
+
+[lints]
+workspace = true

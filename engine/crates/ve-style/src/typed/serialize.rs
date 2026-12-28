@@ -678,6 +678,29 @@ fn paint(p: &Paint, cx: Rgba) -> String {
     }
 }
 
+fn list_style_type_text(v: &ListStyleType) -> String {
+    let keyword = match v {
+        ListStyleType::None => "none",
+        ListStyleType::Disc => "disc",
+        ListStyleType::Circle => "circle",
+        ListStyleType::Square => "square",
+        ListStyleType::Decimal => "decimal",
+        ListStyleType::DecimalLeadingZero => "decimal-leading-zero",
+        ListStyleType::LowerAlpha => "lower-alpha",
+        ListStyleType::LowerLatin => "lower-latin",
+        ListStyleType::UpperAlpha => "upper-alpha",
+        ListStyleType::UpperLatin => "upper-latin",
+        ListStyleType::LowerRoman => "lower-roman",
+        ListStyleType::UpperRoman => "upper-roman",
+        ListStyleType::Text(t) => {
+            let mut s = String::new();
+            let _ = cssparser::serialize_string(t, &mut s);
+            return s;
+        }
+    };
+    keyword.into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -742,27 +765,4 @@ mod tests {
         assert_eq!(s.computed_text("animation-iteration-count").unwrap(), "2, infinite");
         assert_eq!(s.computed_text("animation-fill-mode").unwrap(), "both, none");
     }
-}
-
-fn list_style_type_text(v: &ListStyleType) -> String {
-    let keyword = match v {
-        ListStyleType::None => "none",
-        ListStyleType::Disc => "disc",
-        ListStyleType::Circle => "circle",
-        ListStyleType::Square => "square",
-        ListStyleType::Decimal => "decimal",
-        ListStyleType::DecimalLeadingZero => "decimal-leading-zero",
-        ListStyleType::LowerAlpha => "lower-alpha",
-        ListStyleType::LowerLatin => "lower-latin",
-        ListStyleType::UpperAlpha => "upper-alpha",
-        ListStyleType::UpperLatin => "upper-latin",
-        ListStyleType::LowerRoman => "lower-roman",
-        ListStyleType::UpperRoman => "upper-roman",
-        ListStyleType::Text(t) => {
-            let mut s = String::new();
-            let _ = cssparser::serialize_string(t, &mut s);
-            return s;
-        }
-    };
-    keyword.into()
 }

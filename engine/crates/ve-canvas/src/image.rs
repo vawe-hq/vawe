@@ -65,7 +65,7 @@ pub fn png_data_url(pm: &Pixmap) -> Option<String> {
     let mut un = Vec::with_capacity(pm.data().len());
     for s in pm.data().chunks_exact(4) {
         let a = s[3] as u32;
-        let u = |c: u8| if a == 0 { 0 } else { ((c as u32 * 255 + a / 2) / a).min(255) as u8 };
+        let u = |c: u8| (c as u32 * 255 + a / 2).checked_div(a).unwrap_or(0).min(255) as u8;
         un.extend_from_slice(&[u(s[0]), u(s[1]), u(s[2]), s[3]]);
     }
     let mut out = Vec::new();

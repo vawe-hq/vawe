@@ -79,7 +79,10 @@ fn each_phase(t: &Timing, rate: f64, prop: fn(&ComputedTiming) -> Option<f64>, b
     }
 }
 
-fn run_table(table: &[(&str, &[(f64, f64, f64, f64, f64, f64, Exp, Exp, Exp)])], prop: fn(&ComputedTiming) -> Option<f64>) {
+/// Iterations, iteration start, duration, delay, end delay, playback rate; then what the before, active and after phases give.
+type Case = (f64, f64, f64, f64, f64, f64, Exp, Exp, Exp);
+
+fn run_table(table: &[(&str, &[Case])], prop: fn(&ComputedTiming) -> Option<f64>) {
     for (desc, cases) in table {
         for (i, c) in cases.iter().enumerate() {
             let t = Timing {

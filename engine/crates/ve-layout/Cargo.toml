@@ -21,3 +21,6 @@ parley = { workspace = true, optional = true }
 fontique = { workspace = true, optional = true }
 skrifa = { workspace = true, optional = true }
 wuff = { version = "=0.2.10", optional = true }
+
+[lints]
+workspace = true

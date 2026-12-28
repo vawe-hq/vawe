@@ -692,11 +692,11 @@ impl<'a> Builder<'a> {
             _ => {}
         }
         let Some(s) = self.style(id) else {
-            self.items.extend(svg_item.drain(..));
+            self.items.append(&mut svg_item);
             return;
         };
         if rect.w <= 0.0 || rect.h <= 0.0 {
-            self.items.extend(svg_item.drain(..));
+            self.items.append(&mut svg_item);
             return;
         }
         if pixelated(s) && svg_item.iter().any(|i| matches!(i, DisplayItem::Svg { markup, .. } if markup.contains("<image"))) {
@@ -712,7 +712,7 @@ impl<'a> Builder<'a> {
         for sh in shadows.iter().filter(|x| x.inset) {
             self.push_shadow(s, inside, inside_radii, sh);
         }
-        self.items.extend(svg_item.drain(..));
+        self.items.append(&mut svg_item);
         self.push_border(s, rect, radii);
         if b.kind == BoxKind::Replaced && self.doc.is_some_and(|d| d.tag(b.node) == Some("img")) {
             self.paint_img(id, s, rect, radii);
@@ -1430,7 +1430,7 @@ fn write_open(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, 
 
 /// The inline declarations that no written attribute stands for, with `var()` resolved. In svg a `style` declaration beats the attribute.
 fn leftover_style(style: &str, computed: Option<&ComputedStyle>, written: impl Fn(&str) -> bool) -> String {
-    let vars = computed.map(ComputedStyle::custom_map).unwrap_or_default();
+    let vars = computed.map_or_else(Default::default, ComputedStyle::custom_map);
     parse_declarations(style)
         .into_iter()
         .filter(|d| !d.name.starts_with("--") && !written(&d.name))
@@ -1522,6 +1522,7 @@ fn box_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, root: bool, rect: 
 
 /// Serialises an `<svg>` subtree. Computed fill, stroke and stroke-* values replace the presentation attributes. `skip` names
 /// attributes and style properties to leave out of `node` itself (not of its children).
+#[allow(clippy::too_many_arguments, reason = "one node of the walk; every argument is the state of the walk")]
 fn write_svg(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
     match &doc.node(node).kind {
         NodeKind::Text(t) => escape(t, out),

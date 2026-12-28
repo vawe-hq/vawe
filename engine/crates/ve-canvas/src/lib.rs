@@ -196,6 +196,7 @@ impl Canvas {
         Some(stroke)
     }
 
+    #[allow(clippy::too_many_arguments, reason = "one call of tiny-skia with its own parameters")]
     fn paint_into(&self, target: &mut Pixmap, path: &Path, kind: Kind, src: &Source, offset: (f32, f32), blend: BlendMode, mask: Option<&Mask>) {
         let quality = if self.state.smoothing { self.state.quality } else { FilterQuality::Nearest };
         let Some(shader) = style::shader(src, self.state.alpha, quality) else { return };
@@ -214,7 +215,7 @@ impl Canvas {
     fn device_bounds(&self, path: &Path, kind: Kind) -> Option<(f64, f64, f64, f64)> {
         let b = path.bounds();
         let r = Rect::from_ltrb(b.left(), b.top(), b.right(), b.bottom())?;
-        let pad = if kind == Kind::Stroke { self.state.line_width.max(1.0) * 1.5 * (self.state.miter.max(1.0)).min(10.0) } else { 0.0 };
+        let pad = if kind == Kind::Stroke { self.state.line_width.max(1.0) * 1.5 * self.state.miter.clamp(1.0, 10.0) } else { 0.0 };
         let c = self.state.ctm.as_coeffs();
         let scale = (c[0].hypot(c[1])).max(c[2].hypot(c[3])) as f32;
         let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);

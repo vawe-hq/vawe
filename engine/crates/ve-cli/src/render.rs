@@ -275,6 +275,9 @@ pub fn size_for_aspect(aspect: &str, reference: (u32, u32)) -> Result<(u32, u32)
     checked_size(w, h, "--aspect")
 }
 
+/// The poster a render also writes: its time, its file, and its size when it is not the film's.
+pub type Still = (f64, PathBuf, Option<(u32, u32)>);
+
 #[derive(Clone, Debug)]
 pub struct RenderOpts {
     pub fps: f64,
@@ -293,7 +296,7 @@ pub struct RenderOpts {
     pub timings: bool,
     pub hash_frames: Option<PathBuf>,
     pub motion: Option<PathBuf>,
-    pub still: Option<(f64, PathBuf, Option<(u32, u32)>)>,
+    pub still: Option<Still>,
 }
 
 pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliError> {

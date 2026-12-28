@@ -1,8 +1,9 @@
 // Generated from web-platform-tests web-animations/timing-model/animation-effects (simple-iteration-progress.html, current-iteration.html).
 // Columns: iterations, iteration_start, duration, delay, end_delay, playback_rate, before, active, after.
-use super::Exp::{self, U, V};
+use super::Case;
+use super::Exp::{U, V};
 
-pub const SIMPLE_ITERATION_PROGRESS: &[(&str, &[(f64, f64, f64, f64, f64, f64, Exp, Exp, Exp)])] = &[
+pub const SIMPLE_ITERATION_PROGRESS: &[(&str, &[Case])] = &[
     (
         "Test zero iterations",
         &[
@@ -84,7 +85,7 @@ pub const SIMPLE_ITERATION_PROGRESS: &[(&str, &[(f64, f64, f64, f64, f64, f64, E
     ),
 ];
 
-pub const CURRENT_ITERATION: &[(&str, &[(f64, f64, f64, f64, f64, f64, Exp, Exp, Exp)])] = &[
+pub const CURRENT_ITERATION: &[(&str, &[Case])] = &[
     (
         "Test zero iterations",
         &[
