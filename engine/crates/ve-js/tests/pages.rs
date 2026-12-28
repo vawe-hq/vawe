@@ -163,9 +163,16 @@ fn page_errors_are_collected_not_fatal() {
 }
 
 #[test]
-fn timers_run_in_virtual_time() {
-    let mut p = open("timers", "<body><script>window.order = []; setTimeout(() => order.push('b'), 20); setTimeout(() => order.push('a'), 10); requestAnimationFrame(() => order.push('raf'));</script></body>");
-    assert_eq!(value(&mut p, "window.order"), r#"["a","raf","b"]"#);
+fn a_page_outside_a_checkout_runs_the_page_contract() {
+    let mut p = open(
+        "timers",
+        "<body><script>window.order = []; setTimeout(() => order.push('b'), 20); setTimeout(() => order.push('a'), 10); window.seek = (t) => order.push(t); vawe.onFrame((t) => order.push(`hook ${t}`));</script></body>",
+    );
+    assert_eq!(value(&mut p, "window.order"), "[]");
+    p.seek(15.0).unwrap();
+    assert_eq!(value(&mut p, "window.order"), r#"["a",0.015,"hook 0.015"]"#);
+    p.seek(20.0).unwrap();
+    assert_eq!(value(&mut p, "window.order.slice(3)"), r#"["b",0.02,"hook 0.02"]"#);
 }
 
 fn repo() -> PathBuf {

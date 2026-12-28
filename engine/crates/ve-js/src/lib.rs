@@ -120,7 +120,11 @@ struct PageFacts {
 }
 
 const BOOTSTRAP: [(&str, &str); 6] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js")), ("ve:webgpu", include_str!("../js/webgpu.js")), ("ve:webgl", include_str!("../js/webgl.js"))];
-const CONTRACT_SCRIPTS: [&str; 2] = ["page-clock.js", "page-seek.js"];
+/// The page contract: the copy under the page's root, so Chrome and this engine run one text, else the copy built in.
+const CONTRACT_SCRIPTS: [(&str, &str); 2] = [
+    ("page-clock.js", include_str!("../../../../core/engine/page-clock.js")),
+    ("page-seek.js", include_str!("../../../../core/engine/page-seek.js")),
+];
 
 /// Ends the thread's WebGL session when a JS turn ends, so another worker's page can draw.
 struct GlTurn;
@@ -223,13 +227,13 @@ impl JsPage {
 
     fn install_contract(&mut self) -> Result<(), JsError> {
         let env = self.env();
-        let engine = env.root_dir.join("core/engine");
-        if !engine.join("page-clock.js").is_file() {
-            return Ok(());
-        }
-        for file in CONTRACT_SCRIPTS {
-            let path = engine.join(file);
-            let source = std::fs::read_to_string(&path).map_err(|e| JsError::Io { path: path.display().to_string(), message: e.to_string() })?;
+        for (file, built_in) in CONTRACT_SCRIPTS {
+            let path = env.root_dir.join("core/engine").join(file);
+            let source = match std::fs::read_to_string(&path) {
+                Ok(text) => text,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => built_in.to_string(),
+                Err(e) => return Err(JsError::Io { path: path.display().to_string(), message: e.to_string() }),
+            };
             self.run_script(file, &strip_exports(&source))?;
         }
         if env.root_dir.join("core/motion/presets.js").is_file() {

@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use regex::Regex;
 use ve_dom::Document;
 use ve_encode::{EncodeConfig, FfmpegSink, Frame, FrameSink, PixelFormat, Quality};
 use ve_render::{FrameSource, PageRenderer};
@@ -69,14 +70,23 @@ impl PageSource {
         ve_js::contract_root(&page, self.root.clone())
     }
 
-    /// A page that loads `/core/...` needs `core/engine/page-clock.js` under its root: without it the page would render with no clock.
+    /// What the page takes from the vawe checkout and its root does not hold. The page clock and `window.seek` are built in.
     pub fn core_problem(&self) -> Option<String> {
-        if !(self.html.contains("/core/") || self.html.contains("page-clock")) {
-            return None;
-        }
-        let root = self.contract_root();
-        let clock = root.join("core/engine/page-clock.js");
-        (!clock.is_file()).then(|| format!("the page uses /core/ but {} does not exist", clock.display()))
+        let (what, file) = if self.html.contains("/core/") || self.html.contains("page-clock") {
+            ("/core/".to_string(), "core/engine/page-clock.js")
+        } else {
+            (self.vawe_ease()?, "core/motion/presets.js")
+        };
+        let path = self.contract_root().join(file);
+        (!path.is_file()).then(|| format!("the page uses {what} but {} does not exist", path.display()))
+    }
+
+    /// The first `var(--ease-...)` with no fallback that the page never sets: vawe sets it from `core/motion/presets.js`.
+    fn vawe_ease(&self) -> Option<String> {
+        let ease = Regex::new(r"var\(\s*(--ease-[\w-]+)\s*\)").expect("ease pattern");
+        let text = std::iter::once(self.html.as_str()).chain(self.styles.sheets.iter().map(|s| s.as_ref())).collect::<Vec<_>>().join("\n");
+        let elsewhere = ease.replace_all(&text, "");
+        ease.captures_iter(&text).map(|c| c[1].to_string()).find(|name| !elsewhere.contains(name.as_str()))
     }
 
     pub fn from_html(html: &str, base_dir: &Path) -> PageSource {
@@ -555,7 +565,11 @@ mod tests {
         std::fs::write(dir.join("root/core/engine/page-clock.js"), "").unwrap();
         let rooted = PageSource::from_html(html, &dir.join("films")).with_root(Some(&dir.join("root")));
         assert!(rooted.core_problem().is_none());
-        assert!(PageSource::from_html("<body>hi", &dir.join("films")).core_problem().is_none());
+        let bare = |css: &str| PageSource::from_html(&format!("<style>{css}</style><body>hi"), &dir.join("films")).core_problem();
+        assert!(bare("").is_none());
+        assert!(bare("p { transition-timing-function: var(--ease-out-quint) }").is_some_and(|p| p.contains("--ease-out-quint") && p.contains("presets.js")));
+        assert!(bare(":root { --ease-mine: linear } p { transition-timing-function: var(--ease-mine) }").is_none());
+        assert!(bare("p { transition-timing-function: var(--ease-out-quint, ease) }").is_none());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

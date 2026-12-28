@@ -357,6 +357,7 @@ mod tests {
         for (name, body) in [
             ("late.html", "<p>words</p><script>window.seek = (t) => { if (t > 0.9) document.body.style.zoom = 2; }</script>"),
             ("throws.html", "<p>words</p><script>window.seek = (t) => { if (t > 0.4) missing(); }</script>"),
+            ("hook.html", "<p>words</p><script>vawe.onFrame((t) => { if (t > 0.4) document.querySelector('p').dir = 'rtl'; })</script>"),
         ] {
             let path = write(name, body);
             assert!(check_source(&PageSource::load(&path).unwrap()).is_clean(), "{name}");
