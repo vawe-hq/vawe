@@ -195,7 +195,7 @@ export async function gotoLoaded(page, url, pagePath = url) {
 
 export async function openPage(pagePath, frame, { warm = false, final = true, lane = null, measure = false } = {}) {
   const layerKey = frame.layer ? `#${createHash('sha1').update(frame.layer.css).digest('hex').slice(0, 8)}` : '';
-  const opened = lane ? await openLanePage(lane, pagePath, frame) : await openPreview(pagePath, { width: frame.width, height: frame.height, scale: frame.scale, final: final && !usesWebGpu(pagePath), warm, frameKey: `${frame.aspect}@${frame.width}x${frame.height}${layerKey}` });
+  const opened = lane ? await openLanePage(lane, pagePath, frame) : await openPreview(pagePath, { width: frame.width, height: frame.height, scale: frame.scale, final: final && !needsGpuCompositing(pagePath, frame.scale), warm, frameKey: `${frame.aspect}@${frame.width}x${frame.height}${layerKey}` });
   if (opened.reused) return opened;
   // The tab that holds browser focus rasterizes edges differently from the others (sub-pixel text and
   // shape edges, SSIM 0.9994), so which slice was frontmost changed the pixels with --workers.
@@ -225,9 +225,9 @@ async function openLane(software) {
 // frames differed between two renders in one shared browser, 1 of 1296 with a Chrome per lane). Software compositing
 // gave 0 of 648 but costs a draft about 2.5x, so only a page that draws a filter pays it.
 const SVG_FILTER = /<filter[\s>]|\bfe[A-Z][a-zA-Z]+\b|filter\s*:[^;}]*url\(|createElementNS\([^)]*['"]filter['"]/;
-const IMPORTED = /(?:from\s*|import\s*\(?\s*)['"]([^'"]+\.m?js)['"]/g;
+const IMPORTED = /(?:from\s*|import\s*\(?\s*|<link\b[^>]*\bhref=)['"]([^'"]+\.(?:m?js|css))['"]/g;
 
-/** Whether the page, or a module it imports (relative or from the repo root), has text matching `pattern`. */
+/** Whether the page, or a module or style sheet it loads (relative or from the repo root), has text matching `pattern`. */
 export function pageSourceMatches(pagePath, pattern, seen = new Set()) {
   const file = path.resolve(pagePath);
   if (seen.has(file) || !fs.existsSync(file)) return false;
@@ -241,6 +241,11 @@ export const usesSvgFilter = (pagePath) => pageSourceMatches(pagePath, SVG_FILTE
 
 // Software compositing presents no WebGPU canvas, so a page that draws with WebGPU captures blank without GPU compositing.
 export const usesWebGpu = (pagePath) => pageSourceMatches(pagePath, /\bnavigator\.gpu\b/);
+
+// Chrome 156 composited in software at a device scale under 1 mirrors what a backdrop-filter blurs around the middle of its box.
+const smallBackdrop = (pagePath, scale) => scale < 1 && pageSourceMatches(pagePath, /backdrop-?filter/i);
+
+export const needsGpuCompositing = (pagePath, scale) => usesWebGpu(pagePath) || smallBackdrop(pagePath, scale);
 
 async function openLanePage(lane, pagePath, frame) {
   const page = await lane.browser.newPage();
@@ -429,7 +434,7 @@ class StallError extends Error {}
 
 async function runShards(pagePath, frame, frames, workers, work, run) {
   const { stallMs = STALL_MS, resume = null, fault = null, final, sliceFrames } = run;
-  const software = (final || usesSvgFilter(pagePath)) && !usesWebGpu(pagePath);
+  const software = (final || usesSvgFilter(pagePath)) && !needsGpuCompositing(pagePath, frame.scale);
   const slices = [];
   for (let lo = 0; lo < frames; lo += sliceFrames) slices.push([lo, Math.min(frames, lo + sliceFrames)]);
   const restarted = [];
