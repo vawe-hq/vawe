@@ -1,0 +1,23 @@
+{
+  "id": "matchbox-mark",
+  "title": "Matchbox label sting",
+  "summary": "A logo sting printed ink by ink as an old matchbox label, then a match is struck and its light warms it.",
+  "category": "logos",
+  "tier": "free",
+  "length": 6,
+  "aspect": "1:1",
+  "structure": "three inks roll onto the label a little out of register, the label snaps onto a box, the drawer slides open, a match is struck with a star flash, the room turns to lamp light and the end card holds",
+  "inputs": [
+    { "key": "brand", "label": "Brand name (about 8 letters), sized to fit", "default": "duskbug", "where": "#brand, world label" },
+    { "key": "kind", "label": "Product line under the picture", "default": "safety matches", "where": "#kind, world label" },
+    { "key": "count", "label": "Small trade text", "default": "50 pcs", "where": "#count, world label" },
+    { "key": "motto", "label": "Side line, read bottom to top", "default": "for night walks", "where": "#motto, world label" },
+    { "key": "ground", "label": "Table colour before the strike", "default": "#2f6b62", "where": ":root --ground" },
+    { "key": "night", "label": "Table colour after the strike", "default": "#132c33", "where": ":root --night" },
+    { "key": "paper", "label": "Label stock", "default": "#efe4c8", "where": ":root --paper" },
+    { "key": "yellow", "label": "First ink (disc and light)", "default": "#efb01f", "where": ":root --yellow" },
+    { "key": "red", "label": "Second ink (name band and accents)", "default": "#cf4129", "where": ":root --red" },
+    { "key": "ink", "label": "Key ink (outlines and field)", "default": "#17314a", "where": ":root --ink" }
+  ],
+  "tags": ["logo sting", "matchbox label", "vintage print", "mid century", "square"]
+}

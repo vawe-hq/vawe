@@ -1,0 +1,480 @@
+<!doctype html>
+<html data-aspect="1:1">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<meta name="aspect" content="1:1">
+<meta name="message" content="duskbug safety matches">
+<meta name="spectacle" content="3.12">
+<meta name="loudness" content="-20">
+<title>Matchbox mark</title>
+<!-- A matchbox label logo sting. Edit the four words in #label and the colours in :root. -->
+<style>
+  @font-face { font-family: "Londrina"; src: url("assets/LondrinaSolid-900.woff2") format("woff2"); font-weight: 900; }
+  @font-face { font-family: "Jost"; src: url("assets/Jost.woff2") format("woff2"); font-weight: 400 700; }
+  :root {
+    --ground: #2f6b62;
+    --night: #132c33;
+    --paper: #efe4c8;
+    --yellow: #efb01f;
+    --red: #cf4129;
+    --ink: #17314a;
+    --stick: #e2c692;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+  #stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1080px; transform-origin: 0 0; }
+  canvas { position: absolute; left: 0; top: 0; }
+  #box { position: absolute; left: 0; top: 0; width: 600px; height: 800px; transform-origin: 0 0; }
+  #label { position: absolute; left: 0; top: 0; width: 600px; height: 800px; }
+  #label > canvas, #sides { width: 660px; height: 840px; }
+  #label > canvas { left: -30px; top: -20px; }
+  #sides { left: -30px; top: -20px; }
+  #label > div { position: absolute; white-space: nowrap; line-height: 1; text-transform: uppercase; }
+  #brand { left: 30px; width: 540px; top: 47px; text-align: center; font: 900 140px/1 "Londrina", sans-serif; letter-spacing: 0.015em; color: var(--paper); }
+  #kind { left: 30px; width: 540px; top: 662px; text-align: center; font: 700 46px/1 "Jost", sans-serif; letter-spacing: 0.1em; color: var(--ink); }
+  #count { left: 30px; width: 540px; top: 722px; text-align: center; font: 700 38px/1 "Jost", sans-serif; letter-spacing: 0.2em; color: var(--red); }
+  #motto { left: 40px; top: 612px; transform: rotate(-90deg); transform-origin: 0 0; font: 600 34px/1 "Jost", sans-serif; letter-spacing: 0.16em; color: var(--paper); }
+</style>
+</head>
+<body>
+<div id="stage" data-world="label">
+  <canvas id="under" width="1080" height="1080"></canvas>
+  <div id="box">
+    <canvas id="sides" width="660" height="840"></canvas>
+    <div id="label">
+      <canvas id="stock" width="660" height="840"></canvas>
+      <canvas id="p-yellow" width="660" height="840"></canvas>
+      <canvas id="p-red" width="660" height="840"></canvas>
+      <canvas id="p-ink" width="660" height="840"></canvas>
+      <div id="brand">duskbug</div>
+      <div id="kind">safety matches</div>
+      <div id="count">50 pcs</div>
+      <div id="motto">for night walks</div>
+      <canvas id="wear" width="660" height="840"></canvas>
+      <canvas id="light" width="660" height="840"></canvas>
+    </div>
+  </div>
+  <canvas id="over" width="1080" height="1080"></canvas>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+import { hash01 } from '../../core/surfaces/material.js';
+
+await document.fonts.load('900 140px "Londrina"');
+await document.fonts.load('700 46px "Jost"');
+await document.fonts.load('600 34px "Jost"');
+
+const TAU = Math.PI * 2;
+const $ = (s) => document.querySelector(s);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = Object.fromEntries(['ground', 'night', 'paper', 'yellow', 'red', 'ink', 'stick'].map((k) => [k, css(`--${k}`)]));
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const inOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+const out = easeFn('land');
+
+$('#stage').style.transform = `scale(${window.innerWidth / 1080})`;
+
+function fit(el, max, width) {
+  el.style.fontSize = `${max}px`;
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  const unit = $('#stage').getBoundingClientRect().width / 1080;
+  const w = r.getBoundingClientRect().width / unit;
+  if (w > width) el.style.fontSize = `${Math.floor((max * width) / w)}px`;
+}
+fit($('#brand'), 140, 500);
+fit($('#kind'), 46, 500);
+fit($('#count'), 38, 480);
+fit($('#motto'), 34, 390);
+
+const PRINT = { yellow: 0.16, red: 0.5, ink: 0.86 };
+const SNAP = [1.3, 1.62];
+const OPEN = [1.78, 2.12], PICK = [2.2, 2.62], STRIKE = [2.94, 3.14], LIFT = [3.2, 3.7], CLOSE = [3.72, 4.02], SETTLE = [4.0, 4.45];
+const FIRE = 3.1;
+
+const ctxOf = (id) => $(`#${id}`).getContext('2d');
+function path(ctx, draw, fill) { ctx.beginPath(); draw(ctx); ctx.fillStyle = fill; ctx.fill(); }
+const circle = (x, y, r) => (c) => c.arc(x, y, r, 0, TAU);
+const oval = (x, y, rx, ry, rot = 0) => (c) => c.ellipse(x, y, rx, ry, rot, 0, TAU);
+function stroke(ctx, draw, colour, width) { ctx.beginPath(); draw(ctx); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); }
+const cut = (ctx, fn) => { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; fn(); ctx.restore(); };
+
+// label stock: cream card with rubbed corners
+function stockShape(c, inset) {
+  const r = rng(4), pts = [];
+  const side = (x0, y0, x1, y1) => { for (let i = 0; i < 14; i++) pts.push([lerp(x0, x1, i / 14) + (r() - 0.5) * 2.6, lerp(y0, y1, i / 14) + (r() - 0.5) * 2.6]); };
+  const a = inset, w = 600 - inset, h = 800 - inset;
+  side(a + 14, a, w - 9, a); side(w, a + 11, w, h - 17); side(w - 15, h, a + 8, h); side(a, h - 12, a, a + 15);
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.closePath();
+}
+
+const BODY = { x: 300, y: 408 };
+const wingPaths = [-1, 1].map((s) => (c) => {
+  c.moveTo(300 + s * 24, 352);
+  c.bezierCurveTo(300 + s * 130, 262, 300 + s * 232, 292, 300 + s * 214, 362);
+  c.bezierCurveTo(300 + s * 200, 438, 300 + s * 102, 452, 300 + s * 34, 420);
+  c.closePath();
+});
+const abdomen = (c) => { c.moveTo(232, 462); c.bezierCurveTo(232, 440, 368, 440, 368, 462); c.bezierCurveTo(372, 548, 340, 600, 300, 606); c.bezierCurveTo(260, 600, 228, 548, 232, 462); c.closePath(); };
+
+function plates() {
+  const s = ctxOf('stock');
+  s.clearRect(0, 0, 660, 840); s.save(); s.translate(30, 20);
+  path(s, (c) => stockShape(c, 0), C.paper);
+  s.restore();
+
+  const y = ctxOf('p-yellow');
+  y.clearRect(0, 0, 660, 840); y.save(); y.translate(30, 20);
+  y.beginPath(); y.rect(30, 190, 540, 454); y.clip();
+  path(y, circle(300, 418, 188), C.yellow);
+  path(y, abdomen, C.yellow);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU + 0.2;
+    stroke(y, (c) => { c.moveTo(300 + 201 * Math.cos(a), 418 + 201 * Math.sin(a)); c.lineTo(300 + 226 * Math.cos(a), 418 + 226 * Math.sin(a)); }, C.yellow, 13);
+  }
+  cut(y, () => wingPaths.forEach((w) => path(y, w, '#000')));
+  y.restore();
+
+  const r = ctxOf('p-red');
+  r.clearRect(0, 0, 660, 840); r.save(); r.translate(30, 20);
+  path(r, (c) => c.rect(30, 30, 540, 166), C.red);
+  path(r, oval(300, 392, 58, 66), C.red);
+  for (const s2 of [-1, 1]) path(r, oval(300 + s2 * 132, 356, 30, 22, s2 * -0.5), C.red);
+  path(r, oval(300, 626, 13, 13), C.red);
+  r.restore();
+
+  const k = ctxOf('p-ink');
+  k.clearRect(0, 0, 660, 840); k.save(); k.translate(30, 20);
+  path(k, (c) => c.rect(30, 196, 540, 448), C.ink);
+  cut(k, () => {
+    path(k, circle(300, 418, 188), '#000');
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU + 0.2;
+      stroke(k, (c) => { c.moveTo(300 + 201 * Math.cos(a), 418 + 201 * Math.sin(a)); c.lineTo(300 + 226 * Math.cos(a), 418 + 226 * Math.sin(a)); }, '#000', 13);
+    }
+    for (const [x, yy, rr] of [[104, 232, 9], [516, 246, 6], [78, 330, 5], [528, 560, 10], [108, 604, 6], [470, 612, 5]]) {
+      stroke(k, (c) => { c.moveTo(x - rr, yy); c.lineTo(x + rr, yy); c.moveTo(x, yy - rr); c.lineTo(x, yy + rr); }, '#000', 4.5);
+    }
+  });
+  path(k, (c) => c.rect(30, 190, 540, 8), C.ink);
+  // legs, then wings over them, then the body
+  for (const s2 of [-1, 1]) {
+    stroke(k, (c) => { c.moveTo(300 + s2 * 40, 430); c.quadraticCurveTo(300 + s2 * 112, 456, 300 + s2 * 124, 508); c.lineTo(300 + s2 * 148, 520); }, C.ink, 11);
+    stroke(k, (c) => { c.moveTo(300 + s2 * 36, 456); c.quadraticCurveTo(300 + s2 * 86, 500, 300 + s2 * 90, 558); c.lineTo(300 + s2 * 112, 574); }, C.ink, 11);
+    stroke(k, (c) => { c.moveTo(300 + s2 * 26, 262); c.bezierCurveTo(300 + s2 * 44, 208, 300 + s2 * 108, 204, 300 + s2 * 104, 250); }, C.ink, 9);
+    path(k, circle(300 + s2 * 104, 252, 13), C.ink);
+  }
+  wingPaths.forEach((w, i) => {
+    const s2 = i ? 1 : -1;
+    cut(k, () => path(k, w, '#000'));
+    stroke(k, w, C.ink, 10);
+    stroke(k, (c) => { c.moveTo(300 + s2 * 62, 372); c.quadraticCurveTo(300 + s2 * 122, 334, 300 + s2 * 176, 328); c.moveTo(300 + s2 * 70, 400); c.quadraticCurveTo(300 + s2 * 116, 394, 300 + s2 * 148, 404); }, C.ink, 7);
+  });
+  stroke(k, oval(300, 392, 58, 66), C.ink, 10);
+  path(k, oval(300, 392, 13, 34), C.ink);
+  stroke(k, abdomen, C.ink, 10);
+  for (const [yy, half] of [[492, 67], [532, 60]]) stroke(k, (c) => { c.moveTo(300 - half, yy); c.quadraticCurveTo(300, yy + 20, 300 + half, yy); }, C.ink, 9);
+  path(k, circle(300, 300, 58), C.ink);
+  for (const s2 of [-1, 1]) {
+    path(k, circle(300 + s2 * 25, 290, 19), C.paper);
+    path(k, circle(300 + s2 * 22, 293, 9.5), C.ink);
+  }
+  stroke(k, (c) => c.arc(300, 310, 17, 0.45, Math.PI - 0.45), C.paper, 5.5);
+  path(k, (c) => c.rect(30, 644, 540, 6), C.ink);
+  stroke(k, (c) => c.rect(30, 30, 540, 740), C.ink, 7);
+  k.restore();
+
+  // uneven uptake of ink on uncoated stock, fibres and scuffed edges
+  const w = ctxOf('wear'), q = rng(12);
+  w.clearRect(0, 0, 660, 840); w.save(); w.translate(30, 20);
+  w.beginPath(); stockShape(w, 0); w.clip();
+  for (let i = 0; i < 5200; i++) {
+    w.globalAlpha = 0.25 + q() * 0.6; w.fillStyle = C.paper;
+    const z = 0.8 + q() * q() * 3; w.fillRect(q() * 600, q() * 800, z, z);
+  }
+  for (let i = 0; i < 1500; i++) {
+    w.globalAlpha = 0.16 + q() * 0.22; w.strokeStyle = i % 2 ? '#7a5a36' : '#fff8e4'; w.lineWidth = 0.9;
+    const px = q() * 600, py = q() * 800, a = q() * TAU, l = 3 + q() * 10;
+    w.beginPath(); w.moveTo(px, py); w.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); w.stroke();
+  }
+  w.globalAlpha = 1;
+  for (const [cx, cy] of [[0, 0], [600, 0], [0, 800], [600, 800]]) {
+    for (let i = 0; i < 90; i++) {
+      w.globalAlpha = 0.35 + q() * 0.5; w.fillStyle = q() < 0.6 ? C.paper : '#b79a6d';
+      const d = q() * q() * 58, a = q() * TAU, z = 1.5 + q() * 6 * (1 - d / 60);
+      w.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, z, z * 0.7);
+    }
+  }
+  w.globalAlpha = 0.4; w.strokeStyle = C.paper;
+  for (let i = 0; i < 26; i++) {
+    const vert = q() < 0.5, along = q(), edge = q() < 0.5 ? 6 + q() * 20 : (vert ? 594 : 794) - q() * 20;
+    w.lineWidth = 0.8 + q() * 2; w.beginPath();
+    const x0 = vert ? edge : along * 600, y0 = vert ? along * 800 : edge;
+    w.moveTo(x0, y0); w.lineTo(x0 + (q() - 0.5) * 60, y0 + (q() - 0.5) * 60); w.stroke();
+  }
+  w.restore();
+
+  // box sides: card edge and the striker strip
+  const b = ctxOf('sides'), p = rng(8);
+  b.clearRect(0, 0, 660, 840); b.save(); b.translate(30, 20);
+  path(b, (c) => c.rect(-10, -8, 620, 816), C.ink);
+  path(b, (c) => { c.moveTo(610, -8); c.lineTo(626, 8); c.lineTo(626, 792); c.lineTo(610, 808); }, '#5b2c22');
+  b.save(); b.beginPath(); b.rect(610, 8, 16, 784); b.clip();
+  for (let i = 0; i < 420; i++) { b.fillStyle = i % 4 ? '#2a130f' : '#a8674a'; b.fillRect(610 + p() * 16, 8 + p() * 784, 1.5 + p() * 2.5, 1.5 + p() * 2.5); }
+  b.restore(); b.restore();
+}
+plates();
+
+const under = ctxOf('under'), over = ctxOf('over');
+
+function place(t) {
+  if (t < SNAP[0]) return { x: 540 - 300 * 1.14, y: 540 - 400 * 1.14, s: 1.14 };
+  const snap = out(prog(t, ...SNAP));
+  const open = out(prog(t, ...OPEN)) - inOut(prog(t, ...CLOSE));
+  const settle = inOut(prog(t, ...SETTLE));
+  let s = lerp(1.14, 0.92, snap), cx = 540, cy = 540;
+  s = lerp(s, 0.82, open); cy = lerp(cy, 650, open); cx = lerp(cx, 500, Math.max(open, inOut(prog(t, ...PICK))));
+  cx = lerp(cx, 440, settle); s = lerp(s, 0.94, settle);
+  const hit = Math.floor((t - SNAP[1]) * 12);
+  const jolt = hit === 0 ? 7 : hit === 1 ? -3 : 0;
+  return { x: cx - 300 * s, y: cy - 400 * s + jolt, s };
+}
+
+function ground(t, box) {
+  const lit = t >= FIRE;
+  under.fillStyle = lit ? C.night : C.ground;
+  under.fillRect(0, 0, 1080, 1080);
+  if (lit) {
+    const f = Math.floor(t * 12), [fx, fy] = flameAt(t);
+    const grow = out(prog(t, FIRE, FIRE + 0.34));
+    [[760, '#1c3b3c'], [560, '#2c4a42'], [380, '#5a5a3c'], [230, '#8a6a32']].forEach(([r, col], i) => {
+      path(under, circle(fx, fy, r * grow * (1 + 0.025 * (hash01(5, f, i) - 0.5) * 2)), col);
+    });
+  }
+  const q = rng(3);
+  under.globalAlpha = 0.13;
+  for (let i = 0; i < 2600; i++) { under.fillStyle = i % 2 ? '#000' : C.paper; const z = 1 + q() * 2.4; under.fillRect(q() * 1080, q() * 1080, z, z); }
+  under.globalAlpha = 1;
+  if (t >= SNAP[0]) {
+    path(under, (c) => c.rect(box.x + 22 * box.s, box.y + 30 * box.s, 624 * box.s, 800 * box.s), 'rgba(5,18,20,0.45)');
+  }
+}
+
+// the drawer: a card tray of matches that rides up out of the sleeve
+function matchStick(c, x, y, len, angle, burnt = 0) {
+  c.save(); c.translate(x, y); c.rotate(angle);
+  path(c, (p) => p.rect(-9, 0, 18, len), C.stick);
+  path(c, (p) => p.rect(3, 0, 6, len), '#c9a66e');
+  if (burnt > 0) path(c, (p) => p.rect(-9, 0, 18, burnt * 110), '#3b2a24');
+  path(c, oval(0, -4, 17, 25), burnt > 0 ? '#2c1c1a' : C.red);
+  path(c, oval(-6, -11, 4, 8), burnt > 0 ? '#5a3b33' : '#e8806a');
+  c.restore();
+}
+function drawer(t, box) {
+  const open = out(prog(t, ...OPEN)) - inOut(prog(t, ...CLOSE));
+  if (open <= 0.001) return;
+  under.save(); under.translate(box.x, box.y); under.scale(box.s, box.s);
+  const rise = 270 * open;
+  path(under, (c) => c.rect(18, -rise, 564, 420), '#c9ae7c');
+  path(under, (c) => c.rect(38, -rise + 20, 524, 390), '#6d5236');
+  for (let i = 0; i < 17; i++) {
+    if (i === 12 && t >= PICK[0]) continue;
+    matchStick(under, 62 + i * 29.5, -rise + 62 + 12 * hash01(9, i), 300, (hash01(10, i) - 0.5) * 0.035);
+  }
+  path(under, (c) => c.rect(18, -rise, 564, 20), C.paper);
+  under.restore();
+}
+
+// where the loose match head is, in stage pixels, with the stick angle
+function matchPose(t) {
+  const box = place(t);
+  const inTray = [box.x + (62 + 12 * 29.5) * box.s, box.y + (-270 + 66) * box.s, 0];
+  const strikeTop = [box.x + 628 * box.s, box.y + 250 * box.s, -0.95];
+  const strikeEnd = [box.x + 626 * box.s, box.y + 540 * box.s, -0.62];
+  const held = [912, 318, 0.075];
+  const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+  if (t < PICK[1]) {
+    const k = inOut(prog(t, ...PICK));
+    const p = mix(inTray, strikeTop, k);
+    p[1] -= 130 * Math.sin(Math.PI * k);
+    return p;
+  }
+  if (t < STRIKE[0]) {
+    const wind = inOut(prog(t, PICK[1], STRIKE[0]));
+    return [strikeTop[0] + 14 * wind, strikeTop[1] - 34 * wind, strikeTop[2] - 0.08 * wind];
+  }
+  if (t < LIFT[0]) return mix([strikeTop[0] + 14, strikeTop[1] - 34, strikeTop[2] - 0.08], strikeEnd, prog(t, ...STRIKE) ** 2);
+  return mix(strikeEnd, held, out(prog(t, ...LIFT)));
+}
+function flameAt(t) {
+  const [x, y] = matchPose(t);
+  return [x, y - 60];
+}
+
+function flame(x, y, size, t) {
+  const f = Math.floor(t * 12);
+  const sway = (i) => (hash01(21, f, i) - 0.5) * 22;
+  const tongue = (w, h, colour, dy, i) => path(over, (c) => {
+    c.moveTo(x, y + dy);
+    c.bezierCurveTo(x + w * 1.25, y + dy - h * 0.06, x + w * 0.62, y + dy - h * 0.56, x + sway(i), y + dy - h);
+    c.bezierCurveTo(x - w * 0.34, y + dy - h * 0.6, x - w * 1.25, y + dy - h * 0.1, x, y + dy);
+  }, colour);
+  const h = size * (1 + 0.07 * (hash01(22, f) - 0.5) * 2);
+  tongue(h * 0.37 + 9, h * 1.08 + 18, C.ink, 30, 0);
+  tongue(h * 0.37, h, C.red, 24, 0);
+  tongue(h * 0.26, h * 0.7, C.yellow, 20, 1);
+  tongue(h * 0.13, h * 0.38, C.paper, 16, 2);
+}
+
+function burst(x, y, k) {
+  if (k <= 0 || k >= 1) return;
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * TAU + 0.3, r0 = 90 + 120 * k, r1 = r0 + 70 * (1 - k);
+    stroke(over, (c) => { c.moveTo(x + r0 * Math.cos(a), y + r0 * Math.sin(a)); c.lineTo(x + r1 * Math.cos(a), y + r1 * Math.sin(a)); }, i % 2 ? C.yellow : C.paper, 16 * (1 - k) + 5);
+  }
+}
+
+function star(x, y, r, colour) {
+  path(over, (c) => {
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * TAU + 0.13, d = i % 2 ? r * 0.52 : r * (0.86 + 0.28 * hash01(51, i % 24));
+      if (i) c.lineTo(x + d * Math.cos(a), y + d * Math.sin(a)); else c.moveTo(x + d * Math.cos(a), y + d * Math.sin(a));
+    }
+  }, colour);
+}
+
+function scratch(t, box) {
+  const k = prog(t, ...STRIKE);
+  if (k <= 0 || t > STRIKE[1] + 0.3) return;
+  const x = box.x + 626 * box.s, y0 = box.y + 250 * box.s, y1 = lerp(y0, box.y + 540 * box.s, k * k);
+  stroke(over, (c) => { c.moveTo(x, y0); c.lineTo(x, y1); }, C.paper, 9);
+}
+
+function sparks(t) {
+  const k = prog(t, STRIKE[0] + 0.02, STRIKE[1] + 0.14);
+  if (k <= 0 || k >= 1) return;
+  const [x, y] = matchPose(Math.min(t, STRIKE[1]));
+  for (let i = 0; i < 14; i++) {
+    const a = -0.3 + 1.9 * hash01(31, i), d = 30 + 120 * hash01(32, i) * k;
+    stroke(over, (c) => { c.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d); c.lineTo(x + Math.cos(a) * (d + 24 * (1 - k)), y + Math.sin(a) * (d + 24 * (1 - k))); }, i % 3 ? C.yellow : C.paper, 6);
+  }
+}
+
+// warm light lands on the label: a flat tint in rings from the flame side, and the tail of the bug lights up
+function labelLight(t, box) {
+  const l = ctxOf('light');
+  l.clearRect(0, 0, 660, 840);
+  if (t < FIRE) return;
+  const [fx, fy] = flameAt(t);
+  const lx = (fx - box.x) / box.s + 30, ly = (fy - box.y) / box.s + 20;
+  const f = Math.floor(t * 12), on = out(prog(t, FIRE, FIRE + 0.25));
+  l.save(); l.translate(30, 20); l.beginPath(); stockShape(l, 0); l.clip(); l.translate(-30, -20);
+  for (const [r, a] of [[720, 0.06], [520, 0.06], [340, 0.07]]) path(l, circle(lx, ly, r * on * (1 + 0.04 * hash01(41, f, r))), `rgba(255,170,40,${a})`);
+  l.translate(30, 20);
+  const beat = 0.5 + 0.5 * Math.sin((t - FIRE) * 7);
+  if (t >= FIRE + 0.32) {
+    path(l, abdomen, beat > 0.5 ? '#fff3b0' : '#ffe37a');
+    for (let i = 0; i < 9; i++) {
+      const a = 0.18 + (i / 8) * (Math.PI - 0.36), r0 = 102, r1 = 118 + 12 * ((i + f) % 2);
+      stroke(l, (c) => { c.moveTo(300 + r0 * Math.cos(a) * 1.05, 510 + r0 * Math.sin(a)); c.lineTo(300 + r1 * Math.cos(a) * 1.05, 510 + r1 * Math.sin(a)); }, C.paper, 10);
+    }
+    stroke(l, (c) => { for (const [yy, half] of [[492, 67], [532, 60]]) { c.moveTo(300 - half, yy); c.quadraticCurveTo(300, yy + 20, 300 + half, yy); } }, C.ink, 9);
+  }
+  l.restore();
+}
+
+const PLATES = [
+  { id: 'p-yellow', at: PRINT.yellow, rest: [3, -2], from: [16, -12], words: [] },
+  { id: 'p-red', at: PRINT.red, rest: [-3, 2], from: [-18, 10], words: ['#brand', '#count'] },
+  { id: 'p-ink', at: PRINT.ink, rest: [0, 0], from: [9, 14], words: ['#kind', '#motto'] },
+];
+
+function printing(t) {
+  for (const p of PLATES) {
+    const f = Math.floor((t - p.at) * 12 + 1e-6);
+    const k = f < 0 ? 0 : f === 0 ? 1 : f === 1 ? 0.45 : 0;
+    const snapped = t >= SNAP[1];
+    const dx = p.rest[0] * (snapped ? 0.6 : 1) + p.from[0] * k, dy = p.rest[1] * (snapped ? 0.6 : 1) + p.from[1] * k;
+    const el = $(`#${p.id}`);
+    el.style.visibility = f >= 0 ? 'visible' : 'hidden';
+    el.style.translate = `${dx}px ${dy}px`;
+    for (const id of p.words) {
+      const w = $(id);
+      w.style.visibility = f >= 0 ? 'visible' : 'hidden';
+      w.style.translate = `${p.from[0] * k}px ${p.from[1] * k}px`;
+    }
+  }
+  $('#wear').style.visibility = t >= PRINT.yellow ? 'visible' : 'hidden';
+}
+
+// the print roller that lays each ink
+function roller(t) {
+  for (const p of PLATES) {
+    const k = prog(t, p.at - 0.14, p.at + 0.12);
+    if (k <= 0 || k >= 1) continue;
+    const y = lerp(-60, 1140, k), colour = C[p.id.slice(2)];
+    path(over, (c) => c.roundRect(70, y - 36, 940, 72, 36), colour);
+    path(over, (c) => c.rect(94, y - 24, 892, 9), 'rgba(255,248,228,0.45)');
+    stroke(over, (c) => { c.moveTo(56, y); c.lineTo(56, y + 96); c.lineTo(540, y + 140); c.lineTo(1024, y + 96); c.lineTo(1024, y); }, C.night, 14);
+    path(over, (c) => c.roundRect(510, y + 126, 60, 210, 24), C.stick);
+    path(over, (c) => c.rect(510, y + 150, 60, 14), C.night);
+    for (const x of [56, 1024]) path(over, circle(x, y, 20), C.night);
+  }
+}
+
+function seek(t) {
+  const box = place(t);
+  $('#box').style.transform = `translate(${box.x}px, ${box.y}px) scale(${box.s})`;
+  $('#sides').style.visibility = t >= SNAP[0] ? 'visible' : 'hidden';
+  printing(t);
+  ground(t, box);
+  drawer(t, box);
+  labelLight(t, box);
+
+  over.clearRect(0, 0, 1080, 1080);
+  roller(t);
+  if (t >= PICK[0]) {
+    const [x, y, a] = matchPose(t);
+    const down = prog(t, ...LIFT);
+    if (down > 0.6) path(over, oval(x - Math.sin(a) * 592, y + Math.cos(a) * 592, 46 * down, 9 * down), 'rgba(3,12,14,0.55)');
+    scratch(t, box);
+    const flash = Math.floor((t - FIRE) * 12);
+    if (t >= FIRE && flash < 2) {
+      star(x, y - 40, flash ? 200 : 270, C.yellow);
+      star(x, y - 40, flash ? 120 : 170, C.paper);
+    }
+    matchStick(over, x, y, lerp(300 * box.s, 592, out(prog(t, ...LIFT))), a, prog(t, FIRE, FIRE + 1.6));
+    sparks(t);
+    if (t >= FIRE) {
+      const born = prog(t, FIRE, FIRE + 0.24);
+      const pop = born < 1 ? out(born) * 1.25 : 1.25 - 0.3 * out(prog(t, FIRE + 0.24, FIRE + 0.6));
+      flame(x, y - 8, 185 * pop, t);
+      burst(x, y - 90, prog(t, FIRE, FIRE + 0.42));
+    }
+  }
+}
+seek(0);
+window.seek = seek;
+</script>
+<!-- sound -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="0.16" data-gain="-7"></audio> <!-- yellow ink -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="0.49" data-gain="-7"></audio> <!-- red ink -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="0.86" data-gain="-5"></audio> <!-- key ink -->
+<audio src="assets/sfx/paper-bookflip3.mp3" data-at="1.32" data-gain="-8"></audio> <!-- label lifts -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="1.61" data-gain="-6"></audio> <!-- label snaps on the box -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="1.81" data-gain="-5"></audio> <!-- drawer out -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="2.23" data-gain="-8"></audio> <!-- match leaves the tray -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="2.57" data-gain="-10"></audio> <!-- match head meets the striker -->
+<audio src="assets/sfx/card-shove-1.mp3" data-at="2.95" data-gain="-2"></audio> <!-- the strike -->
+<audio src="assets/sfx/swosh-swoosh-whoosh-air-sound-fr-f1dc60.mp3" data-at="3.07" data-gain="-1"></audio> <!-- the flame catches -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="3.43" data-gain="-10"></audio> <!-- the tail lights -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="3.75" data-gain="-8"></audio> <!-- drawer in -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="3.97" data-gain="-6"></audio> <!-- drawer shut -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="4.43" data-gain="-9"></audio> <!-- box settles -->
+<!-- /sound -->
+</body>
+</html>

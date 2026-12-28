@@ -1,0 +1,411 @@
+<!doctype html>
+<html data-aspect="9:16">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="10">
+<meta name="aspect" content="9:16">
+<meta name="message" content="kettle weather play the salt annex, friday may 14">
+<meta name="spectacle" content="6.9">
+<title>Overprint gig</title>
+<!-- A two-ink riso gig poster. Edit the words in the #t1 elements and the colours in :root; the end poster copies them. -->
+<style>
+  @font-face { font-family: "Schibsted"; src: url("assets/SchibstedGrotesk.woff2") format("woff2"); font-weight: 400 900; }
+  :root {
+    --paper: #e9e6da;
+    --ink-a: #f15060;
+    --ink-b: #0078bf;
+    --black: #0c1a38;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+  #stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; font-family: "Schibsted", sans-serif; color: var(--black); }
+  canvas { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  .set { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  .set > div { position: absolute; white-space: nowrap; transform-origin: 30% 60%; visibility: hidden; }
+  .info { font-size: 66px; font-weight: 700; line-height: 76px; letter-spacing: -0.028em; }
+  .c1 { left: 68px; }
+  .c2 { left: 600px; }
+  .r1 { top: 100px; }
+  .r2 { top: 176px; }
+  .big { font-weight: 800; letter-spacing: -0.052em; }
+  #name { left: 58px; top: 364px; line-height: 0.84; }
+  #name span { display: block; }
+  #support { left: 70px; font-size: 68px; font-weight: 700; letter-spacing: -0.028em; }
+  #presenter { left: 70px; top: 280px; font-size: 66px; font-weight: 700; letter-spacing: -0.028em; }
+  #day2 { left: 40px; top: 478px; font-size: 640px; line-height: 0.8; letter-spacing: -0.08em; }
+  #month2 { left: 68px; top: 282px; font-size: 200px; line-height: 1; }
+  #name2 { left: 62px; top: 1036px; line-height: 0.86; }
+  #name2 span { display: block; }
+  #support2 { left: 70px; top: 1418px; font-size: 66px; font-weight: 700; letter-spacing: -0.028em; }
+</style>
+</head>
+<body>
+<div id="stage" data-world="poster">
+  <canvas id="press" width="1080" height="1920"></canvas>
+  <div class="set" id="t1">
+    <div class="info c1 r1" id="date">friday, may 14</div>
+    <div class="info c1 r2" id="doors">doors 7 pm</div>
+    <div class="info c2 r1" id="venue">salt annex</div>
+    <div class="info c2 r2" id="tickets">tickets $14</div>
+    <div id="presenter">slow press presents</div>
+    <div class="big" id="name">kettle weather</div>
+    <div id="support">with ferry sleep</div>
+  </div>
+  <div class="set" id="t2">
+    <div class="info c1 r1" data-from="weekday2"></div>
+    <div class="info c1 r2" data-from="doors"></div>
+    <div class="info c2 r1" data-from="venue"></div>
+    <div class="info c2 r2" data-from="tickets"></div>
+    <div class="big" id="month2"></div>
+    <div class="big" id="day2"></div>
+    <div class="big" id="name2"></div>
+    <div id="support2" data-from="support"></div>
+  </div>
+  <canvas id="tooth" width="1080" height="1920"></canvas>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { EASE, easeFn } from '../../core/motion/presets.js';
+import { hash01 } from '../../core/surfaces/material.js';
+
+await document.fonts.load('800 200px "Schibsted"');
+await document.fonts.load('700 60px "Schibsted"');
+
+const W = 1080, H = 1920, TAU = Math.PI * 2;
+const $ = (s) => document.querySelector(s);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PAPER = css('--paper'), INK_A = css('--ink-a'), INK_B = css('--ink-b'), BLACK = css('--black');
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const inOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+const land = easeFn('land');
+
+const PULL_A = [0.2, 1.2], PULL_B = [1.35, 2.25];
+const FLOOD = [6.0, 6.95], HOLE = [7.3, 7.95], DRAIN = [7.95, 8.65];
+const SWAP = 7.1;
+const STAMP = { date: 2.4, doors: 2.4, venue: 2.65, tickets: 2.65, presenter: 2.9, name0: 3.2, name1: 3.5, support: 3.85 };
+const STAMP2 = { month2: 7.75, day2: 7.35, info0: 8.1, info1: 8.1, info2: 8.25, info3: 8.25, name2a: 8.35, name2b: 8.5 };
+
+// the date "friday, may 14" feeds the end poster: weekday, month and day
+const [wd, rest = ''] = $('#date').textContent.split(',').map((s) => s.trim());
+const words = rest.split(/\s+/);
+const day = words.pop() ?? '';
+const month = words.join(' ');
+const sources = { weekday2: wd, doors: $('#doors').textContent, venue: $('#venue').textContent, tickets: $('#tickets').textContent, support: $('#support').textContent };
+document.querySelectorAll('#t2 [data-from]').forEach((el) => { el.textContent = sources[el.dataset.from]; });
+$('#month2').textContent = month;
+$('#day2').textContent = day;
+
+function lines(el, text) {
+  el.textContent = '';
+  return text.trim().split(/\s+/).map((w) => { const s = document.createElement('span'); s.textContent = w; el.append(s); return s; });
+}
+const name = $('#name').textContent;
+const nameSpans = lines($('#name'), name);
+const name2Spans = lines($('#name2'), name);
+const scale = window.innerWidth / W;
+$('#stage').style.transform = 'none';
+const unit = $('#stage').getBoundingClientRect().width / W;
+function fitName(el, spans, max, width) {
+  el.style.fontSize = '100px';
+  const widest = Math.max(...spans.map((s) => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect().width / unit; }));
+  el.style.fontSize = `${Math.min(max, Math.floor((100 * width) / widest))}px`;
+}
+fitName($('#name'), nameSpans, 300, 930);
+fitName($('#name2'), name2Spans, 208, 640);
+const nameSize = parseFloat($('#name').style.fontSize);
+$('#support').style.top = `${364 + nameSize * 0.84 * nameSpans.length + 44}px`;
+$('#stage').style.transform = `scale(${scale})`;
+
+// weather shapes: clouds (unions of puffs), rising steam ribbons and slanted rain
+const cloud = (seed, puffs, rain = null) => ({ kind: 'cloud', seed, puffs, rain });
+const plume = (seed, x, top, bottom, width, sway, wave) => ({ kind: 'steam', seed, x, top, bottom, width, sway, wave });
+const rain = (seed, x, y, w, h, n, len, thick) => ({ kind: 'rain', seed, x, y, w, h, n, len, thick });
+
+const A1 = [
+  cloud(11, [[760, 1190, 150], [910, 1080, 190], [1080, 1170, 160], [900, 1250, 170]], rain(1, 720, 1030, 360, 330, 9, 96, 30)),
+  cloud(12, [[80, 1780, 210], [330, 1680, 250], [620, 1760, 220], [860, 1700, 200], [1060, 1800, 210], [300, 1920, 300], [760, 1930, 300]], rain(2, 80, 1620, 960, 330, 20, 118, 36)),
+];
+const B1 = [
+  plume(21, 250, 1010, 2040, 190, 120, 560),
+  plume(22, 640, 1270, 2040, 150, 100, 430),
+  cloud(23, [[10, 1330, 130], [170, 1270, 170], [350, 1350, 140], [180, 1390, 150]], rain(3, 0, 1400, 470, 330, 11, 92, 26)),
+];
+const A2 = [
+  plume(31, 930, 700, 2040, 170, 90, 520),
+  cloud(32, [[60, 1810, 190], [300, 1720, 220], [560, 1800, 200], [300, 1930, 260]], rain(4, 40, 1660, 560, 300, 12, 104, 34)),
+];
+const B2 = [
+  cloud(41, [[850, 560, 120], [990, 480, 160], [1140, 570, 150], [990, 620, 140]], null),
+  rain(42, 810, 720, 300, 700, 18, 104, 34),
+  cloud(43, [[620, 1800, 170], [820, 1700, 220], [1060, 1770, 200], [860, 1900, 260]], rain(5, 640, 1640, 420, 300, 9, 104, 30)),
+];
+const HALF = cloud(51, [[90, 1130, 120], [240, 1050, 160], [420, 1120, 130], [260, 1180, 140]]);
+const HALF2 = cloud(52, [[790, 1470, 100], [920, 1400, 135], [1050, 1480, 110], [920, 1540, 110]]);
+
+const SLANT = 0.34;
+function drops(ctx, r, t, dx, dy) {
+  ctx.lineCap = 'round';
+  for (let i = 0; i < r.n; i++) {
+    const col = (hash01(r.seed, i, 1) + i) / r.n;
+    const fall = (hash01(r.seed, i, 2) * r.h + t * (150 + 90 * hash01(r.seed, i, 3))) % r.h;
+    const x = r.x + col * r.w - fall * SLANT + dx + r.h * SLANT / 2, y = r.y + fall + dy;
+    const k = Math.sin((Math.PI * fall) / r.h) ** 0.4;
+    ctx.lineWidth = r.thick * (0.55 + 0.45 * k);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - r.len * k * SLANT, y + r.len * k); ctx.stroke();
+  }
+}
+function ribbon(ctx, s, t, dx, dy) {
+  const at = (y) => s.x + dx + s.sway * Math.sin(((y + t * 130) / s.wave) * TAU + s.seed);
+  const half = (y) => (s.width / 2) * (0.3 + 0.7 * clamp((y - s.top) / 620)) * (1 + 0.18 * Math.sin((y + t * 130) / 93 + s.seed));
+  const top = s.top + dy, ys = [];
+  for (let y = s.bottom; y > top; y -= 18) ys.push(y);
+  ys.push(top);
+  ctx.beginPath();
+  for (const y of ys) ctx.lineTo(at(y) - half(y), y);
+  ctx.arc(at(top), top, half(top), Math.PI, TAU);
+  for (const y of ys.reverse()) ctx.lineTo(at(y) + half(y), y);
+  ctx.closePath(); ctx.fill();
+}
+function draw(ctx, s, t, dx, dy) {
+  ctx.globalCompositeOperation = 'source-over';
+  if (s.kind === 'steam') ribbon(ctx, s, t, dx, dy);
+  else if (s.kind === 'rain') { ctx.strokeStyle = ctx.fillStyle; drops(ctx, s, t, dx, dy); }
+  else {
+    s.puffs.forEach(([x, y, r], i) => {
+      const breathe = Math.sin(t * (1.6 + hash01(s.seed, i, 3)) + hash01(s.seed, i, 1) * TAU);
+      ctx.beginPath(); ctx.arc(x + dx + 16 * breathe, y + dy - 12 * breathe, r * (1 + 0.09 * breathe), 0, TAU); ctx.fill();
+    });
+    if (!s.rain) return;
+    ctx.globalCompositeOperation = 'destination-out';
+    drops(ctx, s.rain, t, dx, dy);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+// the opening in the dark sheet is a cloud too
+const OPENING = [[380, 760, 430], [150, 960, 270], [720, 940, 290], [640, 560, 250], [250, 460, 270], [430, 1020, 300]];
+function openCloud(x, k, t) {
+  x.globalCompositeOperation = 'destination-out';
+  OPENING.forEach(([cx, cy, r], i) => {
+    x.beginPath(); x.arc(430 + (cx - 430) * k, 760 + (cy - 760) * k, r * k * (1 + 0.025 * Math.sin(t * 5 + i * 2)), 0, TAU); x.fill();
+  });
+  x.globalCompositeOperation = 'source-over';
+}
+
+const make = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+// ink lay: each plate has its own thin spots, kept static like the screen that made them
+function wear(seed, holesPer, big) {
+  const c = make(), x = c.getContext('2d'), r = rng(seed);
+  for (let i = 0; i < big; i++) {
+    const cx = r() * W, cy = r() * H, rad = 60 + r() * 220;
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    g.addColorStop(0, `rgba(0,0,0,${0.015 + r() * 0.03})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < holesPer; i++) {
+    x.fillStyle = `rgba(0,0,0,${0.18 + r() * 0.55})`;
+    const s = 1 + r() * r() * 3.4;
+    x.fillRect(r() * W, r() * H, s, s);
+  }
+  return c;
+}
+const wearA = wear(5, 9000, 46), wearB = wear(9, 9000, 46);
+
+const dots = make();
+{
+  const x = dots.getContext('2d'), step = 22, a = 0.26, ca = Math.cos(a), sa = Math.sin(a);
+  x.fillStyle = INK_B;
+  for (let i = -60; i < 120; i++) for (let j = -60; j < 140; j++) {
+    const px = i * step * ca - j * step * sa, py = i * step * sa + j * step * ca;
+    if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
+    const k = clamp(0.5 + (px - 540) / 1100 + (py - 1300) / 1500);
+    x.beginPath(); x.arc(px, py, 3 + 9.6 * k, 0, TAU); x.fill();
+  }
+}
+
+const plateA = make(), plateB = make(), halfC = make();
+const press = $('#press').getContext('2d');
+
+function flood(ctx, t, from, k) {
+  if (k <= 0) return;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.beginPath();
+  const reach = k * 1420 - 170;
+  const edge = (u) => reach + 110 * Math.abs(Math.sin(u / 125 + t * 1.6)) + 40 * Math.sin(u / 310 - t * 1.4);
+  if (from === 'left') {
+    ctx.moveTo(-20, -20);
+    for (let y = -20; y <= H + 20; y += 24) ctx.lineTo(edge(y), y);
+    ctx.lineTo(-20, H + 20);
+  } else {
+    ctx.moveTo(W + 20, -20);
+    for (let y = -20; y <= H + 20; y += 24) ctx.lineTo(W - edge(y + 500), y);
+    ctx.lineTo(W + 20, H + 20);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+function plate(canvas, ink, shapes, t, floodFrom, k, open, wearMap) {
+  const late = t >= SWAP;
+  const x = canvas.getContext('2d');
+  x.globalCompositeOperation = 'source-over';
+  x.clearRect(0, 0, W, H);
+  x.fillStyle = ink;
+  flood(x, t, floodFrom, k);
+  if (open > 0) openCloud(x, open, t);
+  shapes.forEach((sh, i) => { x.fillStyle = ink; draw(x, sh, t, (late ? 8 : 34) * Math.sin(t * 0.9 + i * 2.4), (late ? 16 : 36) * (1 - Math.cos(t * 0.8 + i * 3)) / 2); });
+  x.globalCompositeOperation = 'destination-out';
+  x.drawImage(wearMap, 0, 0);
+  x.globalCompositeOperation = 'source-over';
+}
+
+function halftone(x, t) {
+  const h = halfC.getContext('2d');
+  h.globalCompositeOperation = 'source-over';
+  h.clearRect(0, 0, W, H);
+  h.fillStyle = '#000';
+  draw(h, t < SWAP ? HALF : HALF2, t, 0, 0);
+  h.globalCompositeOperation = 'source-in';
+  h.drawImage(dots, 0, 0);
+  h.globalCompositeOperation = 'source-over';
+  x.drawImage(halfC, 0, 0);
+}
+
+// a screen pull: the plate shows behind a ragged front, with the ink bead and the rubber blade riding it
+function pulled(plateC, p, axis, dir, ink, ox, oy) {
+  if (p <= 0) return;
+  press.save();
+  press.translate(ox, oy);
+  press.globalCompositeOperation = 'multiply';
+  if (p >= 1) { press.drawImage(plateC, 0, 0); press.restore(); return; }
+  const long = axis === 'y' ? H : W, across = axis === 'y' ? W : H;
+  const front = dir > 0 ? -80 + inOut(p) * (long + 160) : long + 80 - inOut(p) * (long + 160);
+  const edge = (u) => front + 7 * Math.sin(u / 61) + 4 * Math.sin(u / 17);
+  const at = (u, v) => (axis === 'y' ? [u, v] : [v, u]);
+  const band = (near, far, colour) => {
+    press.fillStyle = colour;
+    press.beginPath();
+    for (let u = -20; u <= across + 20; u += 12) press.lineTo(...at(u, near(u)));
+    for (let u = across + 20; u >= -20; u -= 12) press.lineTo(...at(u, far(u)));
+    press.closePath(); press.fill();
+  };
+  press.save();
+  const behind = dir > 0 ? -90 : long + 90;
+  press.beginPath();
+  press.moveTo(...at(-20, behind));
+  for (let u = -20; u <= across + 20; u += 12) press.lineTo(...at(u, edge(u)));
+  press.lineTo(...at(across + 20, behind));
+  press.closePath(); press.clip();
+  press.drawImage(plateC, 0, 0);
+  press.restore();
+  band((u) => edge(u) - dir * 4, (u) => edge(u) + dir * (44 + 18 * Math.sin(u / 140 + 2) + 8 * Math.sin(u / 33)), ink);
+  band(() => front + dir * 58, () => front + dir * 92, BLACK);
+  band(() => front + dir * 92, () => front + dir * 104, ink);
+  press.restore();
+}
+
+function marks(t) {
+  press.save();
+  press.globalCompositeOperation = 'multiply';
+  press.lineWidth = 2.5;
+  const mark = (x, y, c) => {
+    press.strokeStyle = c;
+    press.beginPath(); press.arc(x, y, 15, 0, TAU); press.moveTo(x - 27, y); press.lineTo(x + 27, y); press.moveTo(x, y - 27); press.lineTo(x, y + 27); press.stroke();
+  };
+  if (t < PULL_B[1]) {
+    mark(540, 40, INK_A);
+    if (t >= PULL_A[0]) mark(543, 42, INK_B);
+  }
+  press.restore();
+}
+
+// paper tooth: pinholes of bare stock that show only where there is ink
+const tooth = $('#tooth').getContext('2d');
+const toothMap = make(W + 16, H + 16);
+{
+  const x = toothMap.getContext('2d'), r = rng(31);
+  x.fillStyle = PAPER;
+  for (let i = 0; i < 14000; i++) { x.globalAlpha = 0.2 + r() * 0.4; const s = 1 + r() * r() * 2.2; x.fillRect(r() * W, r() * H, s, s); }
+  x.globalAlpha = 1;
+  for (let i = 0; i < 700; i++) {
+    x.strokeStyle = i % 3 ? 'rgba(255,253,244,0.35)' : 'rgba(90,70,60,0.22)';
+    const px = r() * W, py = r() * H, a = r() * TAU, l = 3 + r() * 12;
+    x.lineWidth = 0.8; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
+  }
+}
+
+function stamp(el, t, at) {
+  const f = Math.floor((t - at) * 12 + 1e-6);
+  el.style.visibility = f >= 0 ? 'visible' : 'hidden';
+  el.style.scale = f === 0 ? '1.1' : f === 1 ? '0.985' : '1';
+}
+
+const t1 = [...document.querySelectorAll('#t1 > div')];
+const infos2 = [...document.querySelectorAll('#t2 .info')];
+
+function seek(t) {
+  const tick = Math.floor(t * 12 + 1e-6);
+  const jit = (k) => [(hash01(k, tick) - 0.5) * 2.6, (hash01(k + 1, tick) - 0.5) * 2.6];
+
+  press.globalCompositeOperation = 'source-over';
+  press.fillStyle = PAPER;
+  press.fillRect(0, 0, W, H);
+
+  const late = t >= SWAP;
+  const k = late ? 1 - inOut(prog(t, ...DRAIN)) : inOut(prog(t, ...FLOOD));
+  const open = t >= HOLE[0] ? land(prog(t, ...HOLE)) : 0;
+  plate(plateA, INK_A, late ? A2 : A1, t, 'left', k, open, wearA);
+  plate(plateB, INK_B, late ? B2 : B1, t, 'right', k, open, wearB);
+  halftone(plateB.getContext('2d'), t);
+
+  const [ax, ay] = jit(3), [bx, by] = jit(7);
+  pulled(plateA, prog(t, ...PULL_A), 'y', -1, INK_A, ax, ay);
+  pulled(plateB, prog(t, ...PULL_B), 'x', 1, INK_B, bx + 2, by - 1);
+  marks(t);
+
+  tooth.clearRect(0, 0, W, H);
+  tooth.drawImage(toothMap, -Math.floor(hash01(17, tick) * 4), -Math.floor(hash01(19, tick) * 4));
+
+  const gone = t >= FLOOD[1];
+  t1.forEach((el) => {
+    if (el.id === 'name') {
+      el.style.visibility = t >= STAMP.name0 && !gone ? 'visible' : 'hidden';
+      nameSpans.forEach((s, i) => stamp(s, t, STAMP.name0 + i * 0.3));
+      if (gone) nameSpans.forEach((s) => { s.style.visibility = 'hidden'; });
+      return;
+    }
+    stamp(el, t, STAMP[el.id]);
+    if (gone) el.style.visibility = 'hidden';
+  });
+  infos2.forEach((el, i) => stamp(el, t, STAMP2[`info${i}`]));
+  stamp($('#support2'), t, STAMP2.name2b);
+  stamp($('#month2'), t, STAMP2.month2);
+  stamp($('#day2'), t, STAMP2.day2);
+  $('#name2').style.visibility = t >= STAMP2.name2a ? 'visible' : 'hidden';
+  name2Spans.forEach((s, i) => stamp(s, t, STAMP2.name2a + i * 0.15));
+}
+seek(0);
+window.seek = seek;
+</script>
+<!-- sound -->
+<audio src="assets/sfx/paper-bookflip3.mp3" data-at="0.09" data-gain="-9"></audio> <!-- stock set down -->
+<audio src="assets/sfx/card-shove-1.mp3" data-at="0.34" data-gain="-4"></audio> <!-- first pull -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="1.11" data-gain="-6"></audio> <!-- screen lifts -->
+<audio src="assets/sfx/card-shove-1.mp3" data-at="1.47" data-gain="-4"></audio> <!-- second pull -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="2.17" data-gain="-6"></audio> <!-- screen lifts -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="2.38" data-gain="-5"></audio> <!-- date and doors -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="2.63" data-gain="-6"></audio> <!-- venue and tickets -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="2.88" data-gain="-7"></audio> <!-- presents -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="3.19" data-gain="-4"></audio> <!-- kettle -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="3.49" data-gain="-4"></audio> <!-- weather -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="3.83" data-gain="-7"></audio> <!-- support -->
+<audio src="assets/sfx/swosh-swoosh-whoosh-air-sound-fr-f1dc60.mp3" data-at="5.98" data-gain="-4"></audio> <!-- the two floods -->
+<audio src="assets/sfx/impact-lowfrequency-explosion-001.mp3" data-at="6.89" data-gain="-2"></audio> <!-- the sheet goes dark -->
+<audio src="assets/sfx/paper-bookflip1.mp3" data-at="7.05" data-gain="-6"></audio> <!-- knock-out opens on the date -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="7.74" data-gain="-5"></audio> <!-- may -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="8.08" data-gain="-7"></audio> <!-- the columns -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="8.34" data-gain="-4"></audio> <!-- kettle -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="8.48" data-gain="-7"></audio> <!-- weather -->
+<!-- /sound -->
+</body>
+</html>
