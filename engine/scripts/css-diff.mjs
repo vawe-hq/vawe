@@ -268,7 +268,7 @@ const lines = [
   '# CSS diff report: vawe-engine against Chrome',
   '',
   `Pages ${results.length}, pass ${count('pass')}, fail ${count('fail')}, error ${count('error')}, no ref ${count('no-ref')}. SSIM threshold ${threshold} (mean of R, G, B, 7x7 windows), the 320x180 corner of a 1920x1080 render at t=0.`,
-  `Engine binary \`${path.relative(repo, opt.engine) || opt.engine}\`, repo at ${engineRev}. Regenerate: \`node engine/scripts/gen-css-pages.mjs && node engine/scripts/css-diff.mjs\`.`,
+  `Engine binary \`${path.basename(opt.engine)}\`, repo at ${engineRev}. Regenerate: \`node engine/scripts/gen-css-pages.mjs && node engine/scripts/css-diff.mjs\`.`,
   'Side-by-side (Chrome, engine, difference x4) for each failure: `tests/css/diffs/<page>.png` (not committed).',
   '',
   '## By property (worst first)',

@@ -251,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             }
         }
 
-        return "/Users/vandit/Developer/code/vawe"
+        return fm.homeDirectoryForCurrentUser.appendingPathComponent("vawe").path
     }
 
     private func discoverNodeBinary() -> String? {
