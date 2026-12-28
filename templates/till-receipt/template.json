@@ -1,0 +1,111 @@
+{
+  "id": "till-receipt",
+  "title": "Till receipt",
+  "summary": "A year in numbers printed on a pink till receipt, torn off, stamped and topped with a last ticket.",
+  "category": "social-proof",
+  "tier": "free",
+  "length": 12,
+  "aspect": "9:16",
+  "structure": "header and item lines print, big number prints strip by strip, tear, last ticket and stamp",
+  "inputs": [
+    {
+      "key": "shop",
+      "label": "Shop name",
+      "default": "OVENLARK",
+      "where": "#shop, receipt header"
+    },
+    {
+      "key": "address",
+      "label": "Address line",
+      "default": "BAKERY · 14 HILL LANE",
+      "where": "#address, receipt header"
+    },
+    {
+      "key": "year-line",
+      "label": "Year line",
+      "default": "2026, ITEMISED",
+      "where": "#year-line, receipt header"
+    },
+    {
+      "key": "row1",
+      "label": "Item 1 and count",
+      "default": "SOURDOUGH LOAF|11,204",
+      "where": "#row1, item line 1, label|count"
+    },
+    {
+      "key": "row2",
+      "label": "Item 2 and count",
+      "default": "CINNAMON KNOTS|8,930",
+      "where": "#row2, item line 2, label|count"
+    },
+    {
+      "key": "row3",
+      "label": "Item 3 and count",
+      "default": "FLAT WHITES|21,408",
+      "where": "#row3, item line 3, label|count"
+    },
+    {
+      "key": "row4",
+      "label": "Item 4 and count",
+      "default": "4 A.M. STARTS|309",
+      "where": "#row4, item line 4, label|count"
+    },
+    {
+      "key": "row5",
+      "label": "Item 5 and count",
+      "default": "BURNT TRAYS|37",
+      "where": "#row5, item line 5, label|count"
+    },
+    {
+      "key": "row6",
+      "label": "Item 6 and count",
+      "default": "DOGS AT THE DOOR|1,122",
+      "where": "#row6, item line 6, label|count"
+    },
+    {
+      "key": "hero-label",
+      "label": "Big number label",
+      "default": "NEIGHBOURS SERVED",
+      "where": "#hero-label, above the big number"
+    },
+    {
+      "key": "hero-number",
+      "label": "Big number",
+      "default": "31,806",
+      "where": "#hero-number, digits and commas only"
+    },
+    {
+      "key": "ticket-number",
+      "label": "Ticket number",
+      "default": "2027",
+      "where": "#ticket-number, last ticket, digits only"
+    },
+    {
+      "key": "ticket-line",
+      "label": "Ticket line",
+      "default": "SEE YOU 2 JAN, 7 AM",
+      "where": "#ticket-line, last ticket"
+    },
+    {
+      "key": "ground",
+      "label": "Ground colour",
+      "default": "#2440c4",
+      "where": ":root --ground"
+    },
+    {
+      "key": "paper",
+      "label": "Paper colour",
+      "default": "#f4c9d3",
+      "where": ":root --paper"
+    }
+  ],
+  "tags": [
+    "receipt",
+    "thermal",
+    "year in review",
+    "pixel type",
+    "paper",
+    "vertical",
+    "print"
+  ]
+}

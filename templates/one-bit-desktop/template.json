@@ -1,0 +1,111 @@
+{
+  "id": "one-bit-desktop",
+  "title": "One-bit desktop",
+  "summary": "An app launch told on an old one-bit computer desktop, then the screen inverts and one colour floods it.",
+  "category": "launch",
+  "tier": "free",
+  "length": 12,
+  "aspect": "16:9",
+  "structure": "install on a desktop, dithered picture loads, menu choice, invert, giant name and release line",
+  "inputs": [
+    {
+      "key": "app",
+      "label": "App name",
+      "default": "Tideglass",
+      "where": "#app, window titles, icon and end title"
+    },
+    {
+      "key": "tagline",
+      "label": "Tagline",
+      "default": "Know the sea before you go.",
+      "where": "#tagline, end frame"
+    },
+    {
+      "key": "release",
+      "label": "Release line",
+      "default": "Out 4 March",
+      "where": "#release, button on the end frame"
+    },
+    {
+      "key": "log1",
+      "label": "Log entry 1",
+      "default": "1 Mar: fog. Turned back.",
+      "where": "#log1, Log book window"
+    },
+    {
+      "key": "log2",
+      "label": "Log entry 2",
+      "default": "2 Mar: big swell. Turned back.",
+      "where": "#log2, Log book window"
+    },
+    {
+      "key": "log3",
+      "label": "Log entry 3",
+      "default": "3 Mar: flat calm. Slept in.",
+      "where": "#log3, Log book window"
+    },
+    {
+      "key": "place",
+      "label": "Place name",
+      "default": "Porth Cove",
+      "where": "#place, heading of the app window"
+    },
+    {
+      "key": "tide",
+      "label": "High tide time",
+      "default": "06:42",
+      "where": "#tide, app window"
+    },
+    {
+      "key": "wind",
+      "label": "Wind",
+      "default": "NW 9 kn",
+      "where": "#wind, app window"
+    },
+    {
+      "key": "swell",
+      "label": "Swell",
+      "default": "0.4 m",
+      "where": "#swell, app window"
+    },
+    {
+      "key": "verdict",
+      "label": "Verdict",
+      "default": "GO AT 6",
+      "where": "#verdict, black box in the app window"
+    },
+    {
+      "key": "alarm",
+      "label": "Menu choice",
+      "default": "Wake me at 05:30",
+      "where": "#alarm, third line of the menu"
+    },
+    {
+      "key": "paper",
+      "label": "Paper colour",
+      "default": "#ece9da",
+      "where": ":root --paper"
+    },
+    {
+      "key": "ink",
+      "label": "Ink colour",
+      "default": "#0d0c0a",
+      "where": ":root --ink"
+    },
+    {
+      "key": "flood",
+      "label": "Flood colour",
+      "default": "#ffd60a",
+      "where": ":root --flood"
+    }
+  ],
+  "tags": [
+    "one-bit",
+    "pixel",
+    "dither",
+    "retro computer",
+    "app launch",
+    "bitmap type",
+    "monochrome"
+  ]
+}

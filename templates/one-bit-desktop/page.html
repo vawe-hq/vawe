@@ -1,0 +1,497 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="16:9">
+<meta name="message" content="Tideglass: know the sea before you go">
+<meta name="spectacle" content="8.4">
+<title>One-bit desktop</title>
+<style>
+  :root { --paper: #ece9da; --ink: #0d0c0a; --flood: #ffd60a; }
+  html, body { margin: 0; height: 100%; background: var(--ink); overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<div id="copy" hidden>
+  <p id="app">Tideglass</p>
+  <p id="tagline">Know the sea before you go.</p>
+  <p id="release">Out 4 March</p>
+  <p id="log1">1 Mar: fog. Turned back.</p>
+  <p id="log2">2 Mar: big swell. Turned back.</p>
+  <p id="log3">3 Mar: flat calm. Slept in.</p>
+  <p id="place">Porth Cove</p>
+  <p id="tide">06:42</p>
+  <p id="wind">NW 9 kn</p>
+  <p id="swell">0.4 m</p>
+  <p id="verdict">GO AT 6</p>
+  <p id="alarm">Wake me at 05:30</p>
+</div>
+<script type="application/json" id="authoring">{"allow": ["constant-camera@0-12"], "_why": {"constant-camera@0-12": "the frame is a computer screen from 0 to 12 s: a camera move would resample the 1 px grid, motion measured 0.1 px/s is the whole design"}}</script>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+
+const W = 480, H = 270, FPS = 12;
+const css = getComputedStyle(document.documentElement);
+const hex = (name) => { const v = css.getPropertyValue(name).trim().slice(1); return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)); };
+const PAPER = hex('--paper'), INK = hex('--ink'), FLOOD = hex('--flood');
+const say = (id) => document.getElementById(id).textContent.trim();
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+
+const BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
+const dither = (x, y) => (BAYER[(y & 7) * 8 + (x & 7)] + 0.5) / 64;
+
+let fb = new Uint8Array(W * H);
+const set = (x, y, c = 1) => { if (x >= 0 && x < W && y >= 0 && y < H) fb[y * W + x] = c; };
+const flip = (x, y) => { if (x >= 0 && x < W && y >= 0 && y < H) fb[y * W + x] ^= 1; };
+function rect(x, y, w, h, c = 1) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, c); }
+function box(x, y, w, h, c = 1) { rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c); rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c); }
+function fill(x, y, w, h, fn) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, fn(i, j) ? 1 : 0); }
+function line(x0, y0, x1, y1, c = 1) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+  for (let i = 0; i <= n; i++) set(Math.round(lerp(x0, x1, i / n)), Math.round(lerp(y0, y1, i / n)), c);
+}
+function outline(x, y, w, h) {
+  x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+  for (let i = 0; i < w; i += 2) { flip(x + i, y); flip(x + i, y + h - 1); }
+  for (let j = 1; j < h - 1; j += 2) { flip(x, y + j); flip(x + w - 1, y + j); }
+}
+function sprite(rows, x, y) {
+  rows.forEach((row, j) => [...row].forEach((v, i) => { if (v === 'X') set(x + i, y + j, 1); else if (v === 'o') set(x + i, y + j, 0); }));
+}
+
+const FONT = {"A":".###./#...#/#...#/#####/#...#/#...#/#...#","B":"####./#...#/#...#/####./#...#/#...#/####.","C":".###./#...#/#..../#..../#..../#...#/.###.","D":"####./#...#/#...#/#...#/#...#/#...#/####.","E":"####/#.../#.../###./#.../#.../####","F":"####/#.../#.../###./#.../#.../#...","G":".####/#..../#..../#..##/#...#/#...#/.####","H":"#...#/#...#/#...#/#####/#...#/#...#/#...#","I":"###/.#./.#./.#./.#./.#./###","J":"..##/...#/...#/...#/...#/#..#/.##.","K":"#...#/#..#./#.#../##.../#.#../#..#./#...#","L":"#.../#.../#.../#.../#.../#.../####","M":"#.....#/##...##/#.#.#.#/#..#..#/#.....#/#.....#/#.....#","N":"#...#/##..#/##..#/#.#.#/#..##/#..##/#...#","O":".###./#...#/#...#/#...#/#...#/#...#/.###.","P":"####./#...#/#...#/####./#..../#..../#....","Q":".###./#...#/#...#/#...#/#.#.#/#..#./.##.#","R":"####./#...#/#...#/####./#.#../#..#./#...#","S":".####/#..../#..../.###./....#/....#/####.","T":"#####/..#../..#../..#../..#../..#../..#..","U":"#...#/#...#/#...#/#...#/#...#/#...#/.###.","V":"#...#/#...#/#...#/#...#/#...#/.#.#./..#..","W":"#.....#/#.....#/#..#..#/#..#..#/#.#.#.#/##...##/#.....#","X":"#...#/#...#/.#.#./..#../.#.#./#...#/#...#","Y":"#...#/#...#/.#.#./..#../..#../..#../..#..","Z":"#####/....#/...#./..#../.#.../#..../#####","a":"..../..../.##./...#/.###/#..#/.###","b":"#.../#.../###./#..#/#..#/#..#/###.","c":"..../..../.###/#.../#.../#.../.###","d":"...#/...#/.###/#..#/#..#/#..#/.###","e":"..../..../.##./#..#/####/#.../.###","f":".##/#../###/#../#../#../#..","g":"..../..../.###/#..#/#..#/#..#/.###/...#/.##.","h":"#.../#.../###./#..#/#..#/#..#/#..#","i":"#/./#/#/#/#/#","j":"..#/.../..#/..#/..#/..#/..#/..#/##.","k":"#.../#.../#..#/#.#./##../#.#./#..#","l":"#./#./#./#./#./#./.#","m":"......./......./###.##./#..#..#/#..#..#/#..#..#/#..#..#","n":"..../..../###./#..#/#..#/#..#/#..#","o":"..../..../.##./#..#/#..#/#..#/.##.","p":"..../..../###./#..#/#..#/#..#/###./#.../#...","q":"..../..../.###/#..#/#..#/#..#/.###/...#/...#","r":".../.../#.#/##./#../#../#..","s":"..../..../.###/#.../.##./...#/###.","t":"#../#../###/#../#../#../.##","u":"..../..../#..#/#..#/#..#/#..#/.###","v":"...../...../#...#/#...#/#...#/.#.#./..#..","w":"......./......./#.....#/#..#..#/#..#..#/#.#.#.#/.#...#.","x":"...../...../#...#/.#.#./..#../.#.#./#...#","y":"..../..../#..#/#..#/#..#/#..#/.###/...#/.##.","z":"..../..../####/...#/.##./#.../####","0":".##./#..#/#..#/#..#/#..#/#..#/.##.","1":".#./##./.#./.#./.#./.#./###","2":".##./#..#/...#/..#./.#../#.../####","3":"###./...#/...#/.##./...#/...#/###.","4":"...#./..##./.#.#./#..#./#####/...#./...#.","5":"####/#.../###./...#/...#/#..#/.##.","6":".##./#.../#.../###./#..#/#..#/.##.","7":"####/...#/...#/..#./.#../.#../.#..","8":".##./#..#/#..#/.##./#..#/#..#/.##.","9":".##./#..#/#..#/.###/...#/...#/.##."," ":"../../../../../../..",".":"././././././#",",":"../../../../../../.#/#.",":":"././#/././#/.","'":"#/#/././././.","!":"#/#/#/#/#/./#","?":".##./#..#/...#/..#./.#../..../.#..","-":".../.../.../###/.../.../...","+":".../.../.#./###/.#./.../...","/":"...#/...#/..#./..#./.#../#.../#...","(":".#/#./#./#./#./#./.#",")":"#./.#/.#/.#/.#/.#/#.",">":"#.../.#../..#./...#/..#./.#../#..."};
+const GLYPH = new Map();
+for (const [ch, rows] of Object.entries(FONT)) GLYPH.set(ch, rows.split('/'));
+const glyph = (ch) => GLYPH.get(ch) ?? GLYPH.get(ch.toUpperCase()) ?? GLYPH.get('?');
+const width = (s, sx = 1) => ([...s].reduce((n, ch) => n + glyph(ch)[0].length + 2, 0) - 1) * sx;
+function text(s, x, y, sx = 1, c = 1, sy = sx) {
+  for (const ch of s) {
+    const rows = glyph(ch);
+    rows.forEach((row, j) => {
+      for (let i = 0; i <= row.length; i++) if (row[i] === '#' || row[i - 1] === '#') rect(x + i * sx, y + j * sy, sx, sy, c);
+    });
+    x += (rows[0].length + 2) * sx;
+  }
+}
+const centred = (s, cx, y, sx = 1, c = 1, sy = sx) => text(s, Math.round(cx - width(s, sx) / 2), Math.round(y), sx, c, sy);
+const fit = (s, sx, room) => Math.max(1, Math.min(sx, Math.floor(room / width(s))));
+
+const WAVE = ['..XX........', '.X..X.......', 'X....X....X.', '......XXXX..'];
+const desktop = (x, y) => y % 10 < 4 && WAVE[y % 10][(x + (Math.floor(y / 10) % 2) * 6) % 12] === 'X';
+
+function win(x, y, w, h, title) {
+  rect(x + 3, y + 3, w, h, 1);
+  rect(x, y, w, h, 0);
+  box(x, y, w, h);
+  rect(x, y + 14, w, 1);
+  fill(x + 3, y + 3, w - 6, 9, (i, j) => (j - y) % 2 === 1 && i % 2 === 0);
+  const tw = width(title) + 12, tx = Math.round(x + (w - tw) / 2);
+  rect(tx, y + 1, tw, 13, 0);
+  text(title, tx + 6, y + 4);
+  const cx = x + w - 11;
+  rect(cx - 6, y + 2, 13, 11, 0);
+  for (let d = 0; d <= 4; d++) { set(cx - 4 + d, y + 7 - d); set(cx + d, y + 3 + d); set(cx - 4 + d, y + 7 + d); set(cx + d, y + 11 - d); }
+}
+
+function appIcon(x, y) {
+  rect(x, y, 32, 32, 0);
+  box(x + 1, y, 30, 32); box(x, y + 1, 32, 30);
+  set(x, y + 1, 0); set(x + 31, y + 1, 0); set(x, y + 30, 0); set(x + 31, y + 30, 0);
+  fill(x + 2, y + 2, 28, 20, (i, j) => dither(i, j) < 0.28);
+  for (let k = 0; k < 7; k++) line(x + 18, y + 9, x + 29, y + 3 + k, 0);
+  for (let j = 11; j < 24; j++) { const half = 3 + Math.floor((j - 11) / 5); rect(x + 14 - half, y + j, half * 2 + 1, 1, 0); set(x + 14 - half, y + j); set(x + 14 + half, y + j); if ((j - 11) % 5 > 2) rect(x + 14 - half, y + j, half * 2 + 1, 1); }
+  rect(x + 11, y + 6, 7, 5, 1); rect(x + 13, y + 7, 3, 3, 0); rect(x + 12, y + 4, 5, 2); set(x + 14, y + 3);
+  rect(x + 2, y + 22, 28, 8, 0);
+  for (let i = 2; i < 30; i++) { if ((i + 2) % 7 < 4) set(x + i, y + 24 + ((i + 2) % 7 === 1 || (i + 2) % 7 === 2 ? 0 : 1)); if (i % 7 < 4) set(x + i, y + 27 + (i % 7 === 1 || i % 7 === 2 ? 0 : 1)); }
+  rect(x + 7, y + 22, 15, 2);
+}
+function cartridge(x, y) {
+  rect(x, y, 28, 30, 0);
+  box(x, y + 3, 28, 27); line(x, y + 3, x + 3, y); line(x + 3, y, x + 24, y); line(x + 24, y, x + 27, y + 3);
+  box(x + 4, y + 7, 20, 13);
+  for (let i = 0; i < 4; i++) rect(x + 6 + i * 5, y + 23, 2, 7);
+  for (let i = 6; i < 22; i++) set(x + i, y + 13 + (((i >> 1) & 1) ? 1 : -1));
+}
+function folder(x, y, open) {
+  rect(x, y + 4, 34, 22, 0);
+  box(x, y + 4, 34, 22); box(x, y, 14, 5); rect(x + 1, y + 4, 12, 1, 0);
+  if (open) fill(x + 1, y + 9, 32, 16, (i, j) => (i + j) % 2 === 0);
+  line(x, y + 9, x + 33, y + 9);
+}
+function bin(x, y) {
+  for (let j = 6; j < 30; j++) { const inset = Math.floor((j - 6) / 7); set(x + 3 + inset, y + j); set(x + 24 - inset, y + j); rect(x + 4 + inset, y + j, 20 - inset * 2, 1, 0); }
+  rect(x + 6, y + 29, 16, 1);
+  box(x + 2, y + 3, 24, 4); 
+  for (let a = 0; a <= 20; a++) set(Math.round(x + 14 - 10 * Math.cos((a / 20) * Math.PI)), Math.round(y + 3 - 4 * Math.sin((a / 20) * Math.PI)));
+  for (const i of [9, 14, 19]) line(x + i, y + 10, x + i, y + 25);
+}
+function label(s, cx, y) {
+  const w = width(s) + 6;
+  rect(Math.round(cx - w / 2), y - 2, w, 13, 0);
+  centred(s, cx, y);
+}
+const CURSOR = ['o', 'oo', 'oXo', 'oXXo', 'oXXXo', 'oXXXXo', 'oXXXXXo', 'oXXXXXXo', 'oXXXXXXXo', 'oXXXXXooo', 'oXXoXXo', 'oXo.oXXo', 'oo..oXXo', '.....oXXo', '.....oXXo', '......oo'];
+
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+const PW = 276, PH = 196, SEA = 130;
+function scene() {
+  const [, g] = canvasOf(PW, PH);
+  const sky = g.createLinearGradient(0, 0, 0, SEA);
+  sky.addColorStop(0, '#2a2a2a'); sky.addColorStop(0.55, '#8d8d8d'); sky.addColorStop(1, '#e8e8e8');
+  g.fillStyle = sky; g.fillRect(0, 0, PW, SEA);
+  const halo = g.createRadialGradient(212, 44, 16, 212, 44, 62);
+  halo.addColorStop(0, 'rgba(255,255,255,0.75)'); halo.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = halo; g.fillRect(140, 0, 136, SEA);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(212, 44, 17, 0, Math.PI * 2); g.fill();
+  const r = rng(8);
+  for (const [cx, cy, s] of [[196, 66, 1], [52, 88, 0.8], [250, 98, 0.6]]) {
+    for (let i = 0; i < 9; i++) {
+      g.fillStyle = i < 5 ? '#b9b9b9' : '#d6d6d6';
+      g.beginPath(); g.ellipse(cx + (r() - 0.5) * 62 * s, cy + (i < 5 ? 2 : -3) + r() * 3, (10 + r() * 14) * s, (4 + r() * 5) * s, 0, 0, Math.PI * 2); g.fill();
+    }
+  }
+  const sea = g.createLinearGradient(0, SEA, 0, PH);
+  sea.addColorStop(0, '#9a9a9a'); sea.addColorStop(1, '#1c1c1c');
+  g.fillStyle = sea; g.fillRect(0, SEA, PW, PH - SEA);
+  for (let i = 0; i < 170; i++) {
+    const y = SEA + 2 + r() ** 1.3 * (PH - SEA - 4), k = (y - SEA) / (PH - SEA);
+    const lit = Math.abs(r() - 0.5);
+    const x = lit < 0.22 ? 212 + (r() - 0.5) * (30 + k * 90) : r() * PW;
+    g.fillStyle = lit < 0.22 ? '#fff' : r() < 0.5 ? '#c4c4c4' : '#111';
+    g.fillRect(x, y, 4 + k * 18 * r(), 1 + k * 1.6);
+  }
+  const beam = g.createLinearGradient(92, 0, 260, 0);
+  beam.addColorStop(0, 'rgba(255,255,255,0.95)'); beam.addColorStop(1, 'rgba(255,255,255,0.05)');
+  g.fillStyle = beam; g.beginPath(); g.moveTo(94, 46); g.lineTo(PW, 2); g.lineTo(PW, 30); g.lineTo(94, 53); g.fill();
+  g.beginPath(); g.moveTo(76, 46); g.lineTo(0, 20); g.lineTo(0, 62); g.lineTo(76, 53); g.fill();
+  g.fillStyle = '#080808';
+  g.beginPath(); g.moveTo(0, 150); g.lineTo(14, 136); g.lineTo(38, 134); g.lineTo(52, 120); g.lineTo(70, 114); g.lineTo(104, 113); g.lineTo(122, 126); g.lineTo(140, 132); g.lineTo(150, 146); g.lineTo(178, 158); g.lineTo(150, 162); g.lineTo(96, 158); g.lineTo(60, 168); g.lineTo(20, 162); g.lineTo(0, 172); g.fill();
+  g.fillStyle = '#f4f4f4'; g.beginPath(); g.moveTo(70, 115); g.lineTo(76, 58); g.lineTo(95, 58); g.lineTo(101, 115); g.fill();
+  g.fillStyle = '#7d7d7d'; g.beginPath(); g.moveTo(89, 58); g.lineTo(95, 58); g.lineTo(101, 115); g.lineTo(91, 115); g.fill();
+  g.fillStyle = '#141414';
+  for (const [y, h] of [[70, 9], [90, 10]]) { const k = (y - 58) / 57; g.beginPath(); g.moveTo(76 - 6 * k, y); g.lineTo(95 + 6 * k, y); g.lineTo(96 + 6 * k, y + h); g.lineTo(75 - 6 * k, y + h); g.fill(); }
+  g.fillRect(72, 56, 27, 4); g.fillRect(77, 43, 17, 13);
+  g.beginPath(); g.moveTo(74, 43); g.lineTo(85, 33); g.lineTo(97, 43); g.fill(); g.fillRect(85, 27, 1, 7);
+  g.fillStyle = '#fff'; g.fillRect(80, 46, 5, 8); g.fillRect(87, 46, 4, 8);
+  g.fillRect(83, 100, 5, 9);
+  g.fillStyle = '#111'; g.fillRect(84, 102, 3, 9);
+  const d = g.getImageData(0, 0, PW, PH).data;
+  const lum = new Float32Array(PW * PH);
+  for (let i = 0; i < lum.length; i++) lum[i] = d[i * 4] / 255;
+  return lum;
+}
+const lum = scene();
+function atkinson(src) {
+  const a = Float32Array.from(src), out = new Uint8Array(PW * PH);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    const i = y * PW + x, on = a[i] < 0.5, err = (a[i] - (on ? 0 : 1)) / 8;
+    out[i] = on ? 1 : 0;
+    for (const [dx, dy] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]]) if (x + dx >= 0 && x + dx < PW && y + dy < PH) a[(y + dy) * PW + x + dx] += err;
+  }
+  return out;
+}
+function coarse(block) {
+  const out = new Uint8Array(PW * PH);
+  for (let y = 0; y < PH; y += block) for (let x = 0; x < PW; x += block) {
+    let sum = 0, n = 0;
+    for (let j = y; j < Math.min(PH, y + block); j++) for (let i = x; i < Math.min(PW, x + block); i++) { sum += lum[j * PW + i]; n++; }
+    const on = sum / n < dither(x / block, y / block);
+    for (let j = y; j < Math.min(PH, y + block); j++) for (let i = x; i < Math.min(PW, x + block); i++) out[j * PW + i] = on ? 1 : 0;
+  }
+  return out;
+}
+const STAGES = [coarse(8), coarse(4), coarse(2), atkinson(lum)];
+function picture(x, y, stage, q) {
+  const src = STAGES[stage];
+  for (let j = 0; j < PH; j++) for (let i = 0; i < PW; i++) set(x + i, y + j, src[j * PW + i]);
+  box(x - 1, y - 1, PW + 2, PH + 2);
+  if (stage < 3) return;
+  const r = rng(61);
+  const step = Math.floor(q * 4);
+  for (let n = 0; n < 60; n++) {
+    const wy = SEA + 6 + Math.floor(r() * (PH - SEA - 8)), len = 4 + Math.floor(r() * 9);
+    const wx = (Math.floor(r() * PW) + step * (n % 2 ? 2 : -2) + PW * 8) % (PW - len);
+    if (wy < 172 && wx < 176) continue;
+    rect(x + wx + 2, y + wy, len - 4, 1, 0); rect(x + wx, y + wy + 1, len, 1, 0); rect(x + wx + 1, y + wy + 2, len - 2, 1, 1);
+  }
+  if (step % 6 === 0) rect(x + 80, y + 46, 11, 8, 1);
+  gull(x + 140 + Math.floor((q - 5.55) * 22), y + 58, Math.floor(q * 4) % 2);
+  gull(x + 118 + Math.floor((q - 5.55) * 22), y + 70, Math.floor(q * 4 + 1) % 2);
+}
+
+function gull(x, y, up) {
+  const wing = up ? [3, 2, 1, 1, 0] : [0, 0, 1, 1, 0];
+  for (const c of [0, 1]) {
+    for (let d = 1 - c; d <= 9 - (1 - c); d++) {
+      const dy = wing[Math.min(4, Math.floor((d - 1 + c) / 2))] || 0;
+      for (const sx of [-1, 1]) rect(x + sx * d, y - dy - (c ? 0 : 1), 1, c ? 2 : 4, c);
+    }
+  }
+}
+
+const app = say('app');
+const POS = { cart: [420, 28], folder: [417, 100], bin: [426, 196] };
+function menuBar(q, open) {
+  rect(0, 0, W, 15, 0); rect(0, 15, W, 1);
+  for (let i = 0; i < 13; i++) { const k = [2, 1, 0, 0, 1, 2][i % 6]; set(8 + i, 5 + k); set(8 + i, 9 + k); }
+  let x = 30;
+  for (const item of ['Harbour', 'File', 'Edit', 'Tide']) {
+    const w = width(item);
+    text(item, x, 4);
+    if (item === open) for (let j = 1; j < 15; j++) for (let i = x - 5; i < x + w + 5; i++) flip(i, j);
+    x += w + 14;
+  }
+  const clock = `05:${String(Math.min(59, 12 + Math.floor(q / 3))).padStart(2, '0')}`;
+  text(clock, W - width(clock) - 9, 4);
+}
+const menuX = 30 + ['Harbour', 'File', 'Edit'].reduce((n, s) => n + width(s) + 14, 0);
+
+function glass(q) {
+  const x = 26, y = 158;
+  win(x, y, 104, 98, 'Glass');
+  const cx = x + 52, cy = y + 66;
+  for (let k = 0; k <= 12; k++) {
+    const a = Math.PI * (1 + k / 12), long = k % 3 === 0 ? 7 : 4;
+    line(Math.round(cx + Math.cos(a) * 38), Math.round(cy + Math.sin(a) * 38), Math.round(cx + Math.cos(a) * (38 - long)), Math.round(cy + Math.sin(a) * (38 - long)));
+  }
+  const step = Math.floor(q * 6);
+  const a = Math.PI * (1.32 - 0.05 * q + [0, 0.012, 0.02, 0.008, -0.01, -0.016][step % 6]);
+  const tx = Math.round(cx + Math.cos(a) * 30), ty = Math.round(cy + Math.sin(a) * 30);
+  line(cx, cy, tx, ty); line(cx + 1, cy, tx + 1, ty);
+  rect(cx - 2, cy - 2, 5, 5);
+  centred('falling', cx, cy + 12);
+}
+
+function desk(q) {
+  const drift = Math.floor(q * 3) * 2;
+  fill(0, 16, W, H - 16, (i, j) => desktop(i + drift, j));
+  cartridge(...POS.cart); label(app, 434, 64);
+  folder(POS.folder[0], POS.folder[1], q >= 3.0 && q < 3.3); label('Apps', 434, 131);
+  bin(...POS.bin); label('Bin', 440, 232);
+}
+function logBook(q) {
+  const lines = ['log1', 'log2', 'log3'].map(say);
+  const w = Math.max(190, ...lines.map((s) => width(s) + 24));
+  win(26, 38, w, 96, 'Log book');
+  lines.forEach((s, i) => { text(s.slice(0, Math.max(0, Math.floor((q - i * 0.33) * 90))), 38, 62 + i * 22); for (let x = 38; x < 26 + w - 12; x += 3) set(x, 75 + i * 22); });
+}
+const DISK = [118, 126, 244, 108];
+function diskWindow(q) {
+  win(...DISK, app);
+  if (q < 2.3 || q >= 3.3) appIcon(146, 156);
+  label(app, 162, 196);
+  for (let i = 0; i < 70; i += 6) rect(198 + i, 171, 3, 2);
+  for (let k = 0; k < 7; k++) rect(268 + k, 165 + k, 2, 15 - k * 2);
+  folder(294, 158, false); label('Apps', 311, 196);
+}
+function copying(k) {
+  win(120, 96, 240, 68, 'Copying');
+  centred(`${app} to Apps`, 240, 122);
+  box(136, 140, 208, 12);
+  const n = Math.floor(k * 10);
+  fill(138, 142, Math.floor(204 * n / 10), 8, (i, j) => (i + j) % 4 < 2);
+}
+
+const APPWIN = [14, 22, 450, 242];
+function appWindow(q) {
+  win(...APPWIN, app);
+  const stage = q < 4.6 ? -1 : q < 4.95 ? 0 : q < 5.25 ? 1 : q < 5.55 ? 2 : 3;
+  if (stage >= 0) picture(24, 48, stage, q);
+  else box(23, 47, PW + 2, PH + 2);
+  const x = 312, right = 454;
+  if (q >= 5.0) text(say('place'), x, 46, fit(say('place'), 2, right - x), 1);
+  if (q >= 5.0) rect(x, 66, right - x, 2);
+  [['High tide', say('tide')], ['Wind', say('wind')], ['Swell', say('swell')]].forEach(([name, value], i) => {
+    const at = 5.35 + i * 0.35, y = 78 + i * 34;
+    if (q < at) return;
+    text(name, x, y);
+    const shown = value.slice(0, 1 + Math.floor((q - at) * 24));
+    text(shown, x, y + 11, fit(value, 2, right - x));
+    for (let i2 = x; i2 < right; i2 += 3) set(i2, y + 29);
+  });
+  if (q >= 6.4) {
+    const v = say('verdict'), k = fit(v, 3, right - x - 8);
+    rect(x, 190, right - x, 54, 1);
+    box(x + 2, 192, right - x - 4, 50, 0);
+    centred(v, (x + right) / 2, 217 - (7 * k) / 2, k, 0);
+  }
+}
+const MENU = ['Tide table', 'Wind map', say('alarm')];
+function dropMenu(q) {
+  if (q < 6.9 || q >= 7.75) return;
+  const w = Math.max(...MENU.map((s) => width(s))) + 26, x = menuX - 5;
+  const h = Math.min(58, Math.floor((q - 6.9) * 12 + 1) * 20);
+  rect(x + 3, 18, w, h, 1); rect(x, 15, w, h, 0); box(x, 15, w, h);
+  MENU.forEach((s, i) => { if (20 + i * 17 + 9 < 15 + h) text(s, x + 13, 22 + i * 17); });
+  const [, , cy] = cursorAt(q);
+  let hi = Math.floor((cy - 18) / 17);
+  if (q >= 7.45) hi = Math.floor(q * 12) % 2 ? 2 : -1;
+  if (hi >= 0 && hi < 3 && 20 + hi * 17 + 9 < 15 + h) for (let j = 19 + hi * 17; j < 34 + hi * 17; j++) for (let i = x + 1; i < x + w - 1; i++) flip(i, j);
+}
+
+const PATH = [[0, 300, 232], [0.25, 300, 232], [0.85, 436, 48], [1.7, 436, 48], [2.2, 166, 176], [2.45, 166, 176], [3.05, 436, 116], [3.5, 436, 116], [4.0, 436, 118], [4.5, 430, 240], [5.6, 430, 240], [6.1, 296, 258], [6.75, menuX + 8, 9], [6.95, menuX + 8, 9], [7.35, menuX + 104, 63], [7.7, menuX + 104, 63]];
+function cursorAt(q) {
+  let i = 0;
+  while (i < PATH.length - 2 && q >= PATH[i + 1][0]) i++;
+  const [a, ax, ay] = PATH[i], [b, bx, by] = PATH[i + 1];
+  const k = ease(prog(q, a, b));
+  return [q, Math.round(lerp(ax, bx, k)), Math.round(lerp(ay, by, k))];
+}
+
+function zoom(q, at, from, to, span = 0.42) {
+  const k = (q - at) / span;
+  if (k < 0 || k > 1.25) return;
+  for (let n = 0; n < 4; n++) {
+    const p = ease(clamp(k - n * 0.13));
+    if (p <= 0 || p >= 1) continue;
+    outline(...[0, 1, 2, 3].map((i) => lerp(from[i], to[i], p)));
+  }
+}
+
+function deskScene(q) {
+  fb.fill(0);
+  desk(q);
+  if (q < 4.55) { logBook(q); glass(q); }
+  if (q >= 1.55 && q < 4.55) diskWindow(q);
+  if (q >= 3.35 && q < 4.0) copying(prog(q, 3.35, 3.95));
+  if (q >= 4.55) appWindow(q);
+  zoom(q, 1.15, [...POS.cart, 28, 30], DISK);
+  zoom(q, 4.15, [146, 156, 32, 32], APPWIN);
+  zoom(q, 6.2, [370, 212, 26, 10], [312, 190, 142, 54], 0.25);
+  menuBar(q, q >= 6.75 && q < 7.75 ? 'Tide' : '');
+  dropMenu(q);
+  if (q >= 2.3 && q < 3.2) {
+    const [, cx, cy] = cursorAt(q);
+    const x = cx - 20, y = cy - 18;
+    outline(x, y, 32, 32);
+    outline(x + 4, y + 34, 24, 9);
+  }
+  if (q < 7.65) {
+    const [, cx, cy] = cursorAt(q);
+    const click = [1.0, 1.15, 4.0, 4.15].some((c) => Math.abs(q - c) < 0.04);
+    sprite(CURSOR, cx, cy);
+    if (click) for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1]]) line(cx + dx * 4, cy + dy * 4, cx + dx * 8, cy + dy * 8);
+  }
+}
+
+const NAME = app.toUpperCase();
+function titleScene(q) {
+  fb.fill(0);
+  const cx = 240;
+  const a = Math.sin((q - 8) * 1.25) * 1.25;
+  for (let j = 0; j < 66; j++) for (let i = 0; i < W; i++) {
+    const dx = i - cx, dy = j - 34, d = Math.hypot(dx, dy);
+    if (dy < -30 || d < 9) continue;
+    const ang = Math.atan2(dx, Math.abs(dy) + 1e-3);
+    const side = [a, a + (a > 0 ? -2.5 : 2.5)];
+    if (side.some((s) => Math.abs(ang - s) < 0.09) && dither(i, j) < 0.7 - d / 320) set(i, j);
+  }
+  rect(cx - 7, 27, 15, 13); rect(cx - 4, 30, 9, 7, 0); rect(cx - 2, 31, 5, 5);
+  for (let k = 0; k < 8; k++) rect(cx - k, 19 + k, k * 2 + 1, 1);
+  rect(cx - 11, 40, 23, 3);
+  for (let j = 43; j < 58; j++) rect(cx - 6 - Math.floor((j - 43) / 4), j, 13 + Math.floor((j - 43) / 4) * 2, 1, (j - 43) % 6 < 3 ? 1 : 0);
+
+  rect(0, 66, W, 106, 0);
+  const zoomSteps = [2, 4, 9, 8], at = 8.25;
+  if (q >= at) {
+    const full = Math.max(1, Math.min(8, Math.floor(452 / width(NAME))));
+    const s = zoomSteps[Math.floor((q - at) * FPS)] ?? 8;
+    const sx = Math.max(1, Math.round((s * full) / 8)), sy = Math.round(sx * 1.65);
+    const y = Math.round(116 - (7 * sy) / 2);
+    for (const [ox, oy] of [[-3, 0], [3, 0], [0, -3], [0, 3], [-3, -3], [3, 3], [-3, 3], [3, -3]]) centred(NAME, cx + ox, y + oy, sx, 0, sy);
+    centred(NAME, cx + 4, y + 4, sx, 1, sy);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (fb[j * W + i] && j >= y + 4 && j < y + 4 + 7 * sy && (i + j) % 2) fb[j * W + i] = 0;
+    centred(NAME, cx, y, sx, 1, sy);
+  }
+  const tag = say('tagline');
+  if (q >= 9.1) {
+    const k = fit(tag, 2, 440), n = 1 + Math.floor((q - 9.1) * 40);
+    const x = Math.round(cx - width(tag, k) / 2);
+    rect(x - 8, 172, width(tag, k) + 16, 28, 0);
+    text(tag.slice(0, n), x, 178, k);
+  }
+  const rel = say('release');
+  if (q >= 10.05) {
+    const k = fit(rel, 2, 420), w = width(rel, k) + 28;
+    rect(cx - Math.round(w / 2), 207, w, 25, 1);
+    box(cx - Math.round(w / 2) + 2, 209, w - 4, 21, 0);
+    centred(rel, cx, 213, k, 0);
+  }
+  const phase = Math.floor(q * 6);
+  for (let row = 0; row < 4; row++) {
+    const y = 241 + row * 8;
+    for (let i = 0; i < W; i++) {
+      const m = (i + (row % 2 ? phase : -phase) * 2 + row * 11 + 4800) % 24;
+      if (m < 14) { const h = m < 3 || m > 10 ? 2 : m < 5 || m > 8 ? 1 : 0; set(i, y + h); if (row > 1) set(i, y + h + 1); }
+    }
+  }
+}
+
+const stage = document.getElementById('stage');
+const g = stage.getContext('2d');
+const [small, sg] = canvasOf(W, H);
+const image = sg.createImageData(W, H);
+for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255;
+const front = new Uint8Array(W * H), back = new Uint8Array(W * H);
+
+function show(colorAt) {
+  const d = image.data;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+    const c = colorAt(i, x, y), o = i * 4;
+    d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2];
+  }
+  sg.putImageData(image, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(small, 0, 0, 1920, 1080);
+}
+
+vawe.onFrame((t) => {
+  const q = Math.floor(t * FPS + 1e-6) / FPS;
+  if (q < 7.65) {
+    fb = front; deskScene(q);
+    show((i) => (front[i] ? INK : PAPER));
+  } else if (q < 8.4) {
+    fb = front; deskScene(q);
+    fb = back; titleScene(q);
+    const k = prog(q, 7.83, 8.33);
+    const [, mx, my] = cursorAt(q);
+    show((i, x, y) => (k * 1.9 - Math.hypot(x - mx, y - my) / 520 > dither(x >> 2, y >> 2) ? (back[i] ? FLOOD : INK) : front[i] ? PAPER : INK));
+  } else {
+    fb = back; titleScene(q);
+    show((i) => (back[i] ? FLOOD : INK));
+  }
+});
+</script>
+<!-- sound -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="0.99" data-gain="-4"></audio> <!-- first click on the disk -->
+<audio src="assets/sfx/click-004.mp3" data-at="1.16" data-gain="-4"></audio> <!-- second click -->
+<audio src="assets/sfx/whoosh-swish-4.mp3" data-at="1.21" data-gain="-5"></audio> <!-- zoom outlines -->
+<audio src="assets/sfx/tick-001.mp3" data-at="1.58" data-gain="-5"></audio> <!-- window opens -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="2.32" data-gain="-5"></audio> <!-- icon grabbed -->
+<audio src="assets/sfx/drop-004.mp3" data-at="3.08" data-gain="-3"></audio> <!-- icon dropped on Apps -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="3.41" data-gain="-6"></audio> <!-- copy dialog, disk -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="3.57" data-gain="-7"></audio> <!-- disk rattle -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="3.74" data-gain="-7"></audio> <!-- disk rattle -->
+<audio src="assets/sfx/click-004.mp3" data-at="4.00" data-gain="-4"></audio> <!-- open app -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="4.15" data-gain="-4"></audio> <!-- open app -->
+<audio src="assets/sfx/whoosh-swish-9.mp3" data-at="4.25" data-gain="-5"></audio> <!-- window zooms large -->
+<audio src="assets/sfx/tick-002.mp3" data-at="4.62" data-gain="-6"></audio> <!-- picture first pass -->
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="5.31" data-gain="-3"></audio> <!-- high tide -->
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="5.68" data-gain="-3"></audio> <!-- wind -->
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="6.03" data-gain="-3"></audio> <!-- swell -->
+<audio src="assets/sfx/switch-switch15.mp3" data-at="6.41" data-gain="-2"></audio> <!-- verdict -->
+<audio src="assets/sfx/click-004.mp3" data-at="6.92" data-gain="-5"></audio> <!-- menu drops -->
+<audio src="assets/sfx/switch-metallatch.mp3" data-at="7.43" data-gain="-2"></audio> <!-- alarm chosen -->
+<audio src="assets/sfx/switch-002.mp3" data-at="7.68" data-gain="-1"></audio> <!-- screen inverts -->
+<audio src="assets/sfx/impact-lowfrequency-explosion-001.mp3" data-at="8.44" data-gain="0"></audio> <!-- name fills the frame -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="9.06" data-gain="-4"></audio> <!-- tagline types -->
+<audio src="assets/sfx/enter-key-press-mechanical-keybo-9c14f3.mp3" data-at="10.05" data-gain="2"></audio> <!-- release line -->
+<!-- /sound -->
+</body>
+</html>

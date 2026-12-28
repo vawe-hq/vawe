@@ -1,0 +1,510 @@
+<!doctype html>
+<html data-aspect="9:16">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="9:16">
+<meta name="message" content="A bakery prints its year on a till receipt: 31,806 neighbours served">
+<meta name="spectacle" content="5.4">
+<title>Till receipt</title>
+<style>
+  @font-face { font-family: "Till"; src: url("assets/ShareTechMono.woff2") format("woff2"); }
+  :root { --ground: #2440c4; --paper: #f4c9d3; --ink: #2b1730; --stamp: #c4230f; --printer: #15172a; }
+  html, body { margin: 0; height: 100%; background: var(--ground); overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="copy" hidden>
+  <p id="shop">OVENLARK</p>
+  <p id="address">BAKERY · 14 HILL LANE</p>
+  <p id="year-line">2026, ITEMISED</p>
+  <p id="row1">SOURDOUGH LOAF|11,204</p>
+  <p id="row2">CINNAMON KNOTS|8,930</p>
+  <p id="row3">FLAT WHITES|21,408</p>
+  <p id="row4">4 A.M. STARTS|309</p>
+  <p id="row5">BURNT TRAYS|37</p>
+  <p id="row6">DOGS AT THE DOOR|1,122</p>
+  <p id="hero-label">NEIGHBOURS SERVED</p>
+  <p id="hero-number">31,806</p>
+  <p id="thanks">THANK YOU, HILL LANE</p>
+  <p id="stamp-text">PAID IN FULL</p>
+  <p id="ticket-number">2027</p>
+  <p id="ticket-line">SEE YOU 2 JAN, 7 AM</p>
+</div>
+<script type="application/json" id="authoring">{"allow": ["camera-too-fast@7.0-9.3"], "_why": {"camera-too-fast@7.0-9.3": "no camera: 7.07 to 8.9 s is the paper feeding and then falling after the tear, one object, peak 948 px/s for 0.3 s"}}</script>
+<script type="module">
+import { rng, noise1 } from '../../core/motion/springs.js';
+await document.fonts.load('22px "Till"');
+
+const css = getComputedStyle(document.documentElement);
+const col = (name) => css.getPropertyValue(name).trim();
+const GROUND = col('--ground'), PAPER = col('--paper'), INK = col('--ink'), STAMP = col('--stamp'), PRINTER = col('--printer');
+const text = (id) => document.getElementById(id).textContent.trim();
+
+const W = 1080, H = 1920, DOT = 3, PW = 880, PX = (W - PW) / 2, SLOT = 1716, MARGIN = 44;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const out3 = (k) => 1 - (1 - k) ** 3;
+const inOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
+const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+
+const CW = 12, CH = 24, CAP = 16;
+const [probe, pg] = make(CW, CH);
+pg.font = '100px "Till"';
+const capRatio = pg.measureText('H').actualBoundingBoxAscent / 100;
+const glyphs = new Map();
+function glyph(ch) {
+  let g = glyphs.get(ch);
+  if (g) return g;
+  pg.clearRect(0, 0, CW, CH);
+  pg.font = `${(CAP / capRatio).toFixed(2)}px "Till"`;
+  pg.fillStyle = '#000';
+  pg.textAlign = 'center';
+  pg.fillText(ch, CW / 2, 19);
+  const d = pg.getImageData(0, 0, CW, CH).data;
+  g = [];
+  for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (d[(y * CW + x) * 4 + 3] > 105) g.push([x, y]);
+  glyphs.set(ch, g);
+  return g;
+}
+
+const BIG = {
+  0: ['..XXXX..', '.XXXXXX.', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', '.XXXXXX.', '..XXXX..'],
+  1: ['...XXX..', '..XXXX..', 'XXXXXX..', 'XXXXXX..', '...XXX..', '...XXX..', '...XXX..', '...XXX..', '...XXX..', '...XXX..', '...XXX..', 'XXXXXXXX', 'XXXXXXXX'],
+  2: ['..XXXX..', '.XXXXXX.', 'XXX..XXX', 'XX...XXX', '.....XXX', '....XXX.', '...XXX..', '..XXX...', '.XXX....', 'XXX.....', 'XXX.....', 'XXXXXXXX', 'XXXXXXXX'],
+  3: ['.XXXXX..', 'XXXXXXX.', 'XX...XXX', '.....XXX', '.....XXX', '..XXXXX.', '..XXXXX.', '.....XXX', '.....XXX', '.....XXX', 'XX...XXX', 'XXXXXXX.', '.XXXXX..'],
+  4: ['....XXX.', '...XXXX.', '...XXXX.', '..XXXXX.', '..XXXXX.', '.XX.XXX.', '.XX.XXX.', 'XX..XXX.', 'XXXXXXXX', 'XXXXXXXX', '....XXX.', '....XXX.', '....XXX.'],
+  5: ['XXXXXXX.', 'XXXXXXX.', 'XXX.....', 'XXX.....', 'XXXXXX..', 'XXXXXXX.', '.....XXX', '.....XXX', '.....XXX', '.....XXX', 'XX...XXX', 'XXXXXXX.', '.XXXXX..'],
+  6: ['..XXXXX.', '.XXXXXX.', 'XXX.....', 'XXX.....', 'XXX.....', 'XXXXXXX.', 'XXXXXXXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', '.XXXXXX.', '..XXXX..'],
+  7: ['XXXXXXXX', 'XXXXXXXX', '.....XXX', '.....XXX', '....XXX.', '....XXX.', '...XXX..', '...XXX..', '...XXX..', '..XXX...', '..XXX...', '..XXX...', '..XXX...'],
+  8: ['..XXXX..', '.XXXXXX.', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', '.XXXXXX.', '.XXXXXX.', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', '.XXXXXX.', '..XXXX..'],
+  9: ['..XXXX..', '.XXXXXX.', 'XXX..XXX', 'XXX..XXX', 'XXX..XXX', 'XXXXXXXX', '.XXXXXXX', '.....XXX', '.....XXX', '.....XXX', '.....XXX', '.XXXXXX.', '.XXXXX..'],
+  ',': ['...', '...', '...', '...', '...', '...', '...', '...', '...', '...', 'XXX', '.XX', 'XX.'],
+};
+const bigCells = (s) => [...s].reduce((n, ch) => n + (BIG[ch] ? BIG[ch][0].length + 1 : 4), -1);
+
+const jit = rng(41);
+const column = Array.from({ length: PW / DOT + 2 }, () => (jit() < 0.02 ? 0.62 : 1));
+function dot(g, x, y, sx = 1, sy = 1, weight = 1) {
+  const gy = Math.round(y / DOT), gx = Math.round(x / DOT);
+  const band = 1 - 0.2 * Math.max(0, Math.sin(gy * 0.083) * Math.sin(gy * 0.031 + 1.7)) - (gy % 57 < 2 ? 0.22 : 0);
+  g.globalAlpha = clamp((0.84 + jit() * 0.16) * band * column[clamp(gx, 0, column.length - 1)] * weight);
+  g.fillRect(x, y, DOT * sx + 0.35, DOT * sy + 0.35);
+}
+function type(g, str, x, y, sx = 1, sy = 1) {
+  [...str].forEach((ch, i) => {
+    for (const [dx, dy] of glyph(ch)) dot(g, x + (i * CW + dx) * DOT * sx, y + dy * DOT * sy, sx, sy);
+  });
+}
+const textW = (str, sx = 1) => str.length * CW * DOT * sx;
+const centred = (g, str, y, sx = 1, sy = 1) => type(g, str, Math.round((PW - textW(str, sx)) / 2 / DOT) * DOT, y, sx, sy);
+const fit = (str, sx, room = PW - MARGIN * 2) => Math.max(1, Math.min(sx, Math.floor(room / textW(str))));
+const rule = (g, ch, y) => type(g, ch.repeat(22), MARGIN, y);
+function bigNumber(g, s, y, cw, ch, width = PW) {
+  const x0 = Math.round((width - bigCells(s) * cw) / 2);
+  let cx = 0;
+  for (const c of s) {
+    const rows = BIG[c];
+    if (!rows) { cx += 4; continue; }
+    rows.forEach((row, r) => [...row].forEach((v, k) => {
+      if (v !== 'X') return;
+      for (let a = 0; a < cw; a += DOT) for (let b = 0; b < ch; b += DOT) dot(g, x0 + (cx + k) * cw + a, y + r * ch + b, 1, 1, 1.05);
+    }));
+    cx += rows[0].length + 1;
+  }
+}
+
+function loaf(g, y) {
+  const [c, m] = make(64, 34);
+  m.fillStyle = '#000';
+  m.beginPath();
+  m.moveTo(6, 32); m.lineTo(6, 22); m.bezierCurveTo(2, 8, 20, 4, 32, 4); m.bezierCurveTo(44, 4, 62, 8, 58, 22); m.lineTo(58, 32); m.closePath();
+  m.fill();
+  m.globalCompositeOperation = 'destination-out';
+  m.lineWidth = 3;
+  for (const x of [18, 30, 42]) { m.beginPath(); m.moveTo(x, 17); m.lineTo(x + 8, 8); m.stroke(); }
+  m.fillRect(6, 27, 52, 2);
+  const d = m.getImageData(0, 0, 64, 34).data;
+  for (let j = 0; j < 34; j++) for (let i = 0; i < 64; i++) {
+    if (d[(j * 64 + i) * 4 + 3] < 120) continue;
+    dot(g, PW / 2 - 96 + i * DOT, y + j * DOT);
+  }
+}
+
+function barcode(g, y, h) {
+  const r = rng(2026);
+  let x = 56;
+  while (x < 420) {
+    const w = DOT * (1 + Math.floor(r() * 3));
+    for (let a = 0; a < w; a += DOT) for (let b = 0; b < h; b += DOT) dot(g, x + a, y + b);
+    x += w + DOT * (1 + Math.floor(r() * 2.4));
+  }
+}
+
+const [ink, ig] = make(PW, 1800);
+ig.fillStyle = INK;
+const lines = [];
+let cursor = 36;
+function line(h, t, dur, draw, kind = '') {
+  if (draw) draw(ig, cursor);
+  ig.globalAlpha = 1;
+  lines.push({ y: cursor, h, t, dur, kind });
+  cursor += h;
+}
+const strips = (h, n, t, gap, dur, draw, kind) => {
+  const top = cursor;
+  draw(ig, top);
+  ig.globalAlpha = 1;
+  for (let i = 0; i < n; i++) lines.push({ y: top + Math.round((i * h) / n), h: Math.ceil(h / n), t: t + i * gap, dur, kind });
+  cursor += h;
+};
+
+line(66, -1, 0.1, (g, y) => rule(g, '*', y));
+strips(114, 6, -0.6, 0.06, 0.06, (g, y) => loaf(g, y + 2), 'logo');
+line(190, 0.35, 0.36, (g, y) => centred(g, text('shop'), y, fit(text('shop'), 3), 3), 'title');
+line(72, 0.9, 0.2, (g, y) => centred(g, text('address'), y), 'text');
+line(78, 1.22, 0.18, (g, y) => centred(g, text('year-line'), y), 'text');
+line(72, 1.56, 0.12, (g, y) => rule(g, '=', y), 'rule');
+[1, 2, 3, 4, 5, 6].forEach((n, i) => {
+  const [label, value] = text(`row${n}`).split('|');
+  line(72, 1.86 + i * 0.4, 0.24, (g, y) => {
+    type(g, label.slice(0, 21 - value.length), MARGIN, y);
+    type(g, value, PW - MARGIN - textW(value), y);
+  }, 'row');
+});
+line(72, 4.26, 0.12, (g, y) => rule(g, '=', y), 'rule');
+line(96, 4.5, 0.2, (g, y) => centred(g, text('hero-label'), y + 6, 1, 1), 'text');
+
+const hero = text('hero-number');
+const CELLW = Math.min(18, Math.floor((PW - 90) / bigCells(hero))), CELLH = 24;
+const heroEnd = cursor + 13 * CELLH;
+strips(13 * CELLH, 13, 5.2, 0.125, 0.1, (g, y) => bigNumber(g, hero, y, CELLW, CELLH), 'hero');
+line(54, 6.95, 0.08, null);
+line(78, 7.12, 0.2, (g, y) => rule(g, '*', y + 6), 'rule');
+strips(132, 6, 7.4, 0.085, 0.085, (g, y) => barcode(g, y + 18, 96), 'logo');
+line(84, 8.0, 0.08, null);
+const LEN = cursor + 24;
+
+function toothed(g, x, y, w, amp, up, seed) {
+  const r = rng(seed);
+  const n = Math.round(w / 17);
+  for (let i = 1; i <= n; i++) {
+    g.lineTo(x + ((i - 0.5) * w) / n, y + (up ? -amp : amp) * (0.6 + r() * 0.5));
+    g.lineTo(x + (i * w) / n, y + (r() - 0.5) * 3);
+  }
+}
+
+function stock(w, h, seed, topTeeth) {
+  const [c, g] = make(w, h);
+  const r = rng(seed);
+  g.fillStyle = PAPER;
+  g.beginPath();
+  g.moveTo(0, topTeeth ? 10 : 0);
+  if (topTeeth) toothed(g, 0, 10, w, 10, true, seed + 1); else g.lineTo(w, 0);
+  g.lineTo(w, h); g.lineTo(0, h); g.closePath();
+  g.fill();
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(150, 50, 110, 0.13)';
+  for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < w; x += 6) g.fillRect(x, y, 2, 2);
+  for (let i = 0; i < (w * h) / 900; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(120,40,80,0.09)';
+    g.fillRect(r() * w, r() * h, 1 + r() * 4, 1 + r() * 1.5);
+  }
+  for (let i = 0; i < h / 210; i++) {
+    const y = r() * h, tilt = (r() - 0.5) * 120, x = r() * w * 0.5, len = w * (0.35 + r() * 0.6);
+    for (const [off, style] of [[0, 'rgba(255,255,255,0.3)'], [3, 'rgba(110,30,80,0.1)']]) {
+      g.strokeStyle = style; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(x, y + off); g.lineTo(x + len, y + tilt + off); g.stroke();
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
+
+const paper = stock(PW, LEN, 7, true);
+const [sheet, sg] = make(PW, LEN);
+const [cut, cg] = make(PW, LEN);
+const [dark, dg] = make(PW, LEN);
+
+function printed(t) {
+  let length = 130;
+  for (const l of lines) {
+    const k = clamp((t - (l.t - 0.07)) / 0.07);
+    if (k <= 0) break;
+    length = lerp(length, Math.max(length, l.y + l.h), k >= 1 ? 1 : Math.round(k * 3) / 3);
+  }
+  return t >= 8.12 ? LEN : Math.min(LEN, length);
+}
+
+function compose(t) {
+  sg.clearRect(0, 0, PW, LEN);
+  sg.drawImage(paper, 0, 0);
+  sg.globalCompositeOperation = 'source-atop';
+  for (const l of lines) {
+    const p = clamp((t - l.t) / l.dur);
+    if (p <= 0) continue;
+    const w = p >= 1 ? PW : Math.ceil((p * 11)) * (PW / 11);
+    sg.drawImage(ink, 0, l.y, w, l.h, 0, l.y, w, l.h);
+  }
+  sg.globalCompositeOperation = 'source-over';
+}
+
+function tearEdge(t) {
+  const k = clamp((t - 8.34) / 0.3);
+  if (k <= 0) return;
+  const from = PW * (1 - k);
+  sg.globalCompositeOperation = 'destination-out';
+  sg.beginPath();
+  sg.moveTo(from, LEN - 4);
+  toothed(sg, from, LEN - 14, PW - from, 9, true, 93);
+  sg.lineTo(PW, LEN + 2); sg.lineTo(from, LEN + 2);
+  sg.closePath();
+  sg.fill();
+  sg.globalCompositeOperation = 'source-over';
+}
+
+const stage = document.getElementById('stage');
+stage.width = W; stage.height = H;
+const g = stage.getContext('2d');
+
+function ground(t) {
+  g.fillStyle = GROUND;
+  g.fillRect(0, 0, W, H);
+  const d = noise1(t * 0.5, 3) * 14;
+  g.fillStyle = 'rgba(255,255,255,0.085)';
+  g.beginPath(); g.moveTo(-40, 470 + d); g.lineTo(W + 40, -30 + d); g.lineTo(W + 40, 930 + d); g.lineTo(-40, 1520 + d); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(0,0,30,0.12)';
+  g.beginPath(); g.moveTo(-40, 1780 + d); g.lineTo(W + 40, 1180 + d); g.lineTo(W + 40, H + 40); g.lineTo(-40, H + 40); g.closePath(); g.fill();
+}
+
+const SLICE = 6;
+function drawPaper(source, silhouette, w, h, pose, t, curl) {
+  const { cx, top, rot, scale, lift } = pose;
+  const slices = Math.ceil(h / SLICE);
+  const shape = (i) => {
+    const y = i * SLICE, u = y / h;
+    const end = Math.max(0, 1 - u / 0.2) ** 2 * curl;
+    const squash = 1 - 0.035 * end + 0.004 * Math.sin(u * 9 + t * 1.3);
+    const sway = Math.sin(u * 4.2 + 0.6) * 9 * curl + noise1(t * 1.1 + u * 2, 11) * 3.5 * (1 - u * 0.6);
+    return { y, end, sw: w * squash, x: -w * squash / 2 + sway };
+  };
+  g.save();
+  g.translate(cx, top + (h * scale) / 2);
+  g.rotate(rot);
+  g.scale(scale, scale);
+  g.translate(0, -h / 2);
+  g.globalAlpha = 0.34;
+  for (let i = 0; i < slices; i++) {
+    const s = shape(i), sh = Math.min(SLICE, h - s.y);
+    g.drawImage(silhouette, 0, s.y, w, sh, s.x + 22 + lift * 60 + s.end * 34, s.y + 24 + lift * 90, s.sw, sh + 0.6);
+  }
+  g.globalAlpha = 1;
+  for (let i = 0; i < slices; i++) {
+    const s = shape(i), sh = Math.min(SLICE, h - s.y);
+    g.drawImage(source, 0, s.y, w, sh, s.x, s.y, s.sw, sh + 0.6);
+  }
+  g.restore();
+}
+
+function silhouetteOf(source, sctx) {
+  sctx.clearRect(0, 0, source.width, source.height);
+  sctx.drawImage(source, 0, 0);
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = '#05083a';
+  sctx.fillRect(0, 0, source.width, source.height);
+  sctx.globalCompositeOperation = 'source-over';
+}
+
+function lightOnPaper(ctx, w, h) {
+  ctx.globalCompositeOperation = 'source-atop';
+  const roll = ctx.createLinearGradient(0, 0, w, 0);
+  roll.addColorStop(0, 'rgba(90,20,70,0.16)'); roll.addColorStop(0.07, 'rgba(90,20,70,0)'); roll.addColorStop(0.6, 'rgba(255,255,255,0)');
+  roll.addColorStop(0.9, 'rgba(255,255,255,0.14)'); roll.addColorStop(1, 'rgba(90,20,70,0.1)');
+  ctx.fillStyle = roll; ctx.fillRect(0, 0, w, h);
+  const curlShade = ctx.createLinearGradient(0, 0, 0, 260);
+  curlShade.addColorStop(0, 'rgba(90,20,70,0.28)'); curlShade.addColorStop(0.3, 'rgba(255,255,255,0.3)'); curlShade.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = curlShade; ctx.fillRect(0, 0, w, 260);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function printer(t, dy, busy) {
+  const SLOT = slotAt(printed(t));
+  g.save();
+  g.translate(0, dy);
+  g.fillStyle = 'rgba(2,4,30,0.35)';
+  g.fillRect(66, SLOT + 30, 1010, H);
+  g.fillStyle = PRINTER;
+  g.fillRect(36, SLOT + 6, 1008, H);
+  g.fillStyle = '#2b2f4d';
+  g.fillRect(36, SLOT + 34, 1008, 8);
+  g.fillStyle = '#05060f';
+  g.fillRect(PX - 26, SLOT - 4, PW + 52, 16);
+  g.fillStyle = '#b9bdd1';
+  g.beginPath();
+  g.moveTo(PX - 26, SLOT + 22);
+  g.lineTo(PX - 26, SLOT + 6);
+  for (let x = PX - 26; x < PX + PW + 26; x += 18.6) { g.lineTo(x + 9.3, SLOT - 4); g.lineTo(x + 18.6, SLOT + 6); }
+  g.lineTo(PX + PW + 26, SLOT + 22);
+  g.closePath();
+  g.fill();
+  const on = busy ? Math.floor(t * 12) % 2 === 0 : Math.floor(t * 2) % 2 === 0;
+  g.fillStyle = on ? '#8dff9a' : '#1f4a35';
+  g.fillRect(934, SLOT + 88, 26, 26);
+  g.fillStyle = '#3a3f63';
+  g.fillRect(96, SLOT + 82, 150, 40);
+  for (let i = 0; i < 9; i++) g.fillRect(430 + i * 26, SLOT + 78, 10, 52);
+  g.fillStyle = '#242745';
+  for (let i = 0; i < 6; i++) g.fillRect(96, SLOT + 230 + i * 34, 888, 6);
+  g.restore();
+}
+
+function stampMark() {
+  const word = text('stamp-text');
+  const k = fit(word, 2, 520), tw = textW(word, k);
+  const w = tw + 76, h = 182;
+  const [c, m] = make(w, h);
+  m.fillStyle = STAMP;
+  m.strokeStyle = STAMP;
+  m.lineWidth = 11; m.strokeRect(8, 8, w - 16, h - 16);
+  m.lineWidth = 4; m.strokeRect(24, 24, w - 48, h - 48);
+  type(m, word, 38, 19 + DOT * 2, k, 2);
+  m.globalAlpha = 1;
+  m.globalCompositeOperation = 'destination-out';
+  const r = rng(5);
+  for (let i = 0; i < 900; i++) { m.globalAlpha = 0.3 + r() * 0.7; m.fillRect(r() * w, r() * h, 2 + r() * 4, 2 + r() * 3); }
+  return c;
+}
+const stamp = stampMark();
+
+function ticketArt() {
+  const w = 800, h = 420;
+  const c = stock(w, h, 29, true);
+  const m = c.getContext('2d');
+  m.fillStyle = INK;
+  const top = text('thanks');
+  const tk = fit(top, 1, w - 40);
+  type(m, top, (w - textW(top, tk)) / 2, 30, tk, 1);
+  m.globalAlpha = 1;
+  type(m, '='.repeat(18), (w - textW('='.repeat(18))) / 2, 82);
+  bigNumber(m, text('ticket-number'), 144, Math.min(16, Math.floor((w - 80) / bigCells(text('ticket-number')))), 14, w);
+  m.globalAlpha = 1;
+  const word = text('ticket-line');
+  const k = fit(word, 1, w - 40);
+  type(m, word, (w - textW(word, k)) / 2, 348, k, 1);
+  m.globalAlpha = 1;
+  m.globalCompositeOperation = 'destination-out';
+  m.beginPath(); m.moveTo(0, h - 12); toothed(m, 0, h - 12, w, 10, false, 57); m.lineTo(w, h + 4); m.lineTo(0, h + 4); m.closePath(); m.fill();
+  m.globalCompositeOperation = 'source-over';
+  return c;
+}
+const ticket = ticketArt();
+const [ticketShade, tg] = make(800, 420);
+silhouetteOf(ticket, tg);
+
+const FINAL = { scale: Math.min(0.86, 1264 / heroEnd), top: 36, rot: -0.022, cx: 532 };
+
+const slotAt = (length) => SLOT - Math.max(0, 900 - length * 0.74);
+
+function receiptPose(t, length) {
+  const step = Math.floor(t * 12);
+  const jitter = rng(step + 3);
+  const jx = (jitter() - 0.5) * 2.4, jr = (jitter() - 0.5) * 0.0022;
+  const attached = { cx: W / 2 + jx, top: slotAt(length) - length, rot: jr, scale: 1, lift: 0 };
+  const rip = out3(clamp((t - 8.34) / 0.3));
+  attached.top -= rip * 30;
+  attached.rot -= rip * 0.028;
+  if (t < 8.66) return attached;
+  const k = clamp((t - 8.66) / 0.62);
+  const e = inOut(k);
+  const hop = Math.sin(clamp(k / 0.45) * Math.PI) * 46;
+  const flutter = Math.sin(k * Math.PI * 3) * (1 - k);
+  return {
+    cx: lerp(W / 2, FINAL.cx, e) + flutter * 26 + jx * 0.6,
+    top: lerp(SLOT - LEN - 30, FINAL.top, e) - hop,
+    rot: lerp(-0.028, FINAL.rot, e) + flutter * 0.035 + jr,
+    scale: lerp(1, FINAL.scale, e),
+    lift: Math.sin(k * Math.PI) * 0.8,
+  };
+}
+
+vawe.onFrame((t) => {
+  const length = printed(t);
+  ground(t);
+  compose(t);
+  tearEdge(t);
+  const live = Math.round(length);
+  cg.clearRect(0, 0, PW, LEN);
+  cg.drawImage(sheet, 0, 0, PW, live, 0, 0, PW, live);
+  lightOnPaper(cg, PW, LEN);
+  silhouetteOf(cut, dg);
+
+  const busy = lines.some((l) => t >= l.t - 0.07 && t <= l.t + l.dur);
+  const pose = receiptPose(t, length);
+  const gone = inOut(clamp((t - 8.66) / 0.5));
+  const curl = 1 + 0.25 * noise1(t * 1.6, 2);
+  drawPaper(cut, dark, PW, live, pose, t, curl);
+  printer(t, gone * (H - SLOT + 40), busy);
+  const head = lines.find((l) => t >= l.t && t < l.t + l.dur);
+  if (head && t < 8.3) {
+    g.fillStyle = '#ffb13b';
+    g.fillRect(PX, slotAt(length) - 4, Math.ceil(clamp((t - head.t) / head.dur) * 11) * (PW / 11), 7);
+  }
+
+  if (t > 9.45) {
+    const k = clamp((t - 9.45) / 0.45);
+    const e = 1 - (1 - k) ** 2;
+    const beat = rng(Math.floor(t * 12) + 70);
+    drawPaper(ticket, ticketShade, 800, 420, {
+      cx: lerp(1180, 590, e) + (beat() - 0.5) * 1.6,
+      top: lerp(1760, 1504, e),
+      rot: lerp(0.5, 0.055, e) + (beat() - 0.5) * 0.002,
+      scale: lerp(1.3, 0.96, e),
+      lift: (1 - e) * 1.6 + 0.05,
+    }, t, 0.5);
+  }
+
+  if (t > 10.35) {
+    const k = clamp((t - 10.35) / 0.1);
+    const s = lerp(1.5, 1, out3(k)) * Math.min(0.66, 336 / stamp.width);
+    const shake = t < 10.6 ? (rng(Math.floor(t * 30))() - 0.5) * 9 : 0;
+    g.save();
+    g.translate(718 + shake, 1422 + shake);
+    g.rotate(-0.1);
+    g.scale(s, s);
+    g.globalAlpha = 0.9 * clamp(k * 2);
+    g.drawImage(stamp, -stamp.width / 2, -stamp.height / 2);
+    g.restore();
+  }
+});
+</script>
+<!-- sound -->
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="0.33" data-gain="-1"></audio> <!-- shop name prints -->
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="0.88" data-gain="-1"></audio> <!-- address line -->
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="1.20" data-gain="-1"></audio> <!-- year line -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="1.57" data-gain="-5"></audio> <!-- rule prints -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="1.84" data-gain="-1"></audio> <!-- item row 1 -->
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="2.26" data-gain="-1"></audio> <!-- item row 2 -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="2.64" data-gain="-1"></audio> <!-- item row 3 -->
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="3.06" data-gain="-1"></audio> <!-- item row 4 -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="3.44" data-gain="-1"></audio> <!-- item row 5 -->
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="3.86" data-gain="-1"></audio> <!-- item row 6 -->
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="4.51" data-gain="-1"></audio> <!-- hero label -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="5.15" data-gain="-1"></audio> <!-- number strip burst -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="5.40" data-gain="-1"></audio> <!-- number strip burst -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="5.65" data-gain="-1"></audio> <!-- number strip burst -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="5.90" data-gain="-1"></audio> <!-- number strip burst -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="6.15" data-gain="-1"></audio> <!-- number strip burst -->
+<audio src="assets/sfx/keyboard5-wav-8966b2.mp3" data-at="6.40" data-gain="-1"></audio> <!-- number strip burst -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="6.67" data-gain="-3"></audio> <!-- number finished -->
+<audio src="assets/sfx/card-shove-1.mp3" data-at="7.44" data-gain="0"></audio> <!-- barcode feeds out -->
+<audio src="assets/sfx/paper-bookflip1.mp3" data-at="8.06" data-gain="-1"></audio> <!-- tear starts -->
+<audio src="assets/sfx/paper-02.mp3" data-at="8.14" data-gain="-2"></audio> <!-- paper rips -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="8.63" data-gain="0"></audio> <!-- paper pulls free -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="9.24" data-gain="-3"></audio> <!-- receipt settles -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="9.85" data-gain="-3"></audio> <!-- ticket lands -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="10.42" data-gain="-2"></audio> <!-- stamp -->
+<!-- /sound -->
+</body>
+</html>
