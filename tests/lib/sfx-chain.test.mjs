@@ -17,6 +17,12 @@ test('the chain trims, pitches, fades out at the end of the shortened clip and l
   assert.equal(sfxFilter({}, 1), 'anull');
 });
 
+test('a clip shorter than ffmpeg can recognise is padded, a longer one is not', () => {
+  assert.match(sfxFilter({ from: 0.1, to: 0.13, gain: -3 }, 1), /,volume=-3dB,apad=whole_dur=0\.2$/);
+  assert.match(sfxFilter({}, 0.05), /^apad=whole_dur=0\.2$/);
+  assert.doesNotMatch(sfxFilter({ to: 0.2 }, 1), /apad/);
+});
+
 test('tempoChain preserves pitch across 0.25 to 4x and refuses out-of-range ratios', () => {
   assert.deepEqual(tempoChain(1), []);
   assert.deepEqual(tempoChain(1.5), ['atempo=1.5']);

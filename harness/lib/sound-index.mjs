@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { measureEffect } from './sound-measure.mjs';
+import { SHORTEST_FILE_S } from './sfx-chain.mjs';
 
-export const ACTIONS = ['tap', 'click', 'pour', 'whoosh', 'pop', 'type', 'swell', 'chime', 'drop', 'impact', 'tick'];
+export const ACTIONS = ['tap', 'click', 'pour', 'whoosh', 'pop', 'type', 'swell', 'chime', 'drop', 'impact', 'tick', 'paper', 'card', 'switch', 'stamp', 'glitch'];
 export const LICENCES = ['cc0', 'pdm', 'by'];
 export const MIN_PER_ACTION = 3;
 export const LIMITS = { peakDb: -1, silenceShare: 0.4, leadingSilenceS: 0.15 };
@@ -50,7 +51,7 @@ export function advice(index) {
     const m = e.measure;
     if (!m) { out.push(`${name}: no measure stored: run bin/vawe sound --index --measure`); continue; }
     if (m.peakDb > LIMITS.peakDb) out.push(`${name}: clips (peak ${m.peakDb} dB, above ${LIMITS.peakDb} dB)`);
-    if (m.silenceShare > LIMITS.silenceShare) out.push(`${name}: ${Math.round(m.silenceShare * 100)} percent silence: trim it`);
+    if (m.silenceShare > LIMITS.silenceShare && m.durationS > SHORTEST_FILE_S + 0.03) out.push(`${name}: ${Math.round(m.silenceShare * 100)} percent silence: trim it`);
     if (m.leadingSilenceS > LIMITS.leadingSilenceS) out.push(`${name}: ${m.leadingSilenceS} s of leading silence, it lands late on its action: trim it`);
   }
   return out;

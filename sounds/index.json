@@ -2,6 +2,132 @@
   "version": 1,
   "effects": [
     {
+      "action": "card",
+      "file": "sounds/card-fan-1.mp3",
+      "licence": "cc0",
+      "credit": "\"card-fan-1\" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0",
+      "measure": {
+        "durationS": 0.666,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.666
+    },
+    {
+      "action": "card",
+      "file": "sounds/card-place-1.mp3",
+      "licence": "cc0",
+      "credit": "\"card-place-1\" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.059,
+        "silenceShare": 0.294
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "card",
+      "file": "sounds/card-place-2.mp3",
+      "licence": "cc0",
+      "credit": "\"card-place-2\" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0",
+      "measure": {
+        "durationS": 0.247,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.013,
+        "silenceShare": 0.052
+      },
+      "durationS": 0.247
+    },
+    {
+      "action": "card",
+      "file": "sounds/card-shove-1.mp3",
+      "licence": "cc0",
+      "credit": "\"card-shove-1\" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0",
+      "measure": {
+        "durationS": 0.646,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.646
+    },
+    {
+      "action": "card",
+      "file": "sounds/card-slide-3.mp3",
+      "licence": "cc0",
+      "credit": "\"card-slide-3\" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0",
+      "measure": {
+        "durationS": 0.566,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.016,
+        "silenceShare": 0.199
+      },
+      "durationS": 0.566
+    },
+    {
+      "action": "chime",
+      "file": "sounds/chime-bell-01.mp3",
+      "licence": "cc0",
+      "credit": "\"bell_01\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.972,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.972
+    },
+    {
+      "action": "chime",
+      "file": "sounds/chime-confirmation-002.mp3",
+      "licence": "cc0",
+      "credit": "\"confirmation_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.502,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.502
+    },
+    {
+      "action": "chime",
+      "file": "sounds/chime-glass-004.mp3",
+      "licence": "cc0",
+      "credit": "\"glass_004\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.413,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.413
+    },
+    {
+      "action": "chime",
+      "file": "sounds/chime-gong-02.mp3",
+      "licence": "cc0",
+      "credit": "\"gong_02\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.682,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.682
+    },
+    {
       "action": "click",
       "file": "sounds/button-click-641e51.mp3",
       "durationS": 0.582,
@@ -14,6 +140,34 @@
         "trailingSilenceS": 0.011,
         "silenceShare": 0.232
       }
+    },
+    {
+      "action": "click",
+      "file": "sounds/click-004.mp3",
+      "licence": "cc0",
+      "credit": "\"click_004\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.6,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.192,
+        "silenceShare": 0.96
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "click",
+      "file": "sounds/click-switch2.mp3",
+      "licence": "cc0",
+      "credit": "\"switch2\" from UI Audio by Kenney, https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.094,
+        "silenceShare": 0.47
+      },
+      "durationS": 0.2
     },
     {
       "action": "click",
@@ -42,6 +196,244 @@
         "trailingSilenceS": 0,
         "silenceShare": 0
       }
+    },
+    {
+      "action": "drop",
+      "file": "sounds/drop-002.mp3",
+      "licence": "cc0",
+      "credit": "\"drop_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.1,
+        "silenceShare": 0.501
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "drop",
+      "file": "sounds/drop-004.mp3",
+      "licence": "cc0",
+      "credit": "\"drop_004\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.079,
+        "silenceShare": 0.395
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "drop",
+      "file": "sounds/drop-chip-lay-3.mp3",
+      "licence": "cc0",
+      "credit": "\"chip-lay-3\" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.037,
+        "silenceShare": 0.185
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "drop",
+      "file": "sounds/drop-plop-02.mp3",
+      "licence": "cc0",
+      "credit": "\"plop_02\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.064,
+        "silenceShare": 0.319
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "glitch",
+      "file": "sounds/glitch-002.mp3",
+      "licence": "cc0",
+      "credit": "\"glitch_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.173,
+        "silenceShare": 0.865
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "glitch",
+      "file": "sounds/glitch-004.mp3",
+      "licence": "cc0",
+      "credit": "\"glitch_004\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.183,
+        "silenceShare": 0.915
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "glitch",
+      "file": "sounds/glitch-machine-02.mp3",
+      "licence": "cc0",
+      "credit": "\"machine_02\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.526,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.526
+    },
+    {
+      "action": "glitch",
+      "file": "sounds/glitch-scratch-002.mp3",
+      "licence": "cc0",
+      "credit": "\"scratch_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.078,
+        "silenceShare": 0.389
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "impact",
+      "file": "sounds/impact-impactmetal-001.mp3",
+      "licence": "cc0",
+      "credit": "\"impactMetal_001\" from Sci-Fi Sounds by Kenney, https://opengameart.org/content/sci-fi-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.397,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.397
+    },
+    {
+      "action": "impact",
+      "file": "sounds/impact-lowfrequency-explosion-001.mp3",
+      "licence": "cc0",
+      "credit": "\"lowFrequency_explosion_001\" from Sci-Fi Sounds by Kenney, https://opengameart.org/content/sci-fi-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.56,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.56
+    },
+    {
+      "action": "impact",
+      "file": "sounds/impact-slam-01.mp3",
+      "licence": "cc0",
+      "credit": "\"slam_01\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.342,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.342
+    },
+    {
+      "action": "impact",
+      "file": "sounds/impact-wood-slam-02.mp3",
+      "licence": "cc0",
+      "credit": "\"wood_slam_02\" from 100 CC0 metal and wood SFX by rubberduck, https://opengameart.org/content/100-cc0-metal-and-wood-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.369,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.016,
+        "silenceShare": 0.044
+      },
+      "durationS": 0.369
+    },
+    {
+      "action": "paper",
+      "file": "sounds/paper-02.mp3",
+      "licence": "cc0",
+      "credit": "\"paper_02\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.547,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.547
+    },
+    {
+      "action": "paper",
+      "file": "sounds/paper-bookflip1.mp3",
+      "licence": "cc0",
+      "credit": "\"bookFlip1\" from RPG Audio by Kenney, https://opengameart.org/content/50-rpg-sound-effects, CC0 1.0",
+      "measure": {
+        "durationS": 0.448,
+        "peakDb": -2.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.03,
+        "silenceShare": 0.068
+      },
+      "durationS": 0.448
+    },
+    {
+      "action": "paper",
+      "file": "sounds/paper-bookflip2.mp3",
+      "licence": "cc0",
+      "credit": "\"bookFlip2\" from RPG Audio by Kenney, https://opengameart.org/content/50-rpg-sound-effects, CC0 1.0",
+      "measure": {
+        "durationS": 0.389,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.034,
+        "silenceShare": 0.087
+      },
+      "durationS": 0.389
+    },
+    {
+      "action": "paper",
+      "file": "sounds/paper-bookflip3.mp3",
+      "licence": "cc0",
+      "credit": "\"bookFlip3\" from RPG Audio by Kenney, https://opengameart.org/content/50-rpg-sound-effects, CC0 1.0",
+      "measure": {
+        "durationS": 0.212,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.014,
+        "silenceShare": 0.064
+      },
+      "durationS": 0.212
+    },
+    {
+      "action": "paper",
+      "file": "sounds/paper-bookopen.mp3",
+      "licence": "cc0",
+      "credit": "\"bookOpen\" from RPG Audio by Kenney, https://opengameart.org/content/50-rpg-sound-effects, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -4.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.075,
+        "silenceShare": 0.376
+      },
+      "durationS": 0.2
     },
     {
       "action": "pop",
@@ -86,6 +478,62 @@
       }
     },
     {
+      "action": "pop",
+      "file": "sounds/pop-plop-01.mp3",
+      "licence": "cc0",
+      "credit": "\"plop_01\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.105,
+        "silenceShare": 0.523
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "pop",
+      "file": "sounds/pop-pluck-002.mp3",
+      "licence": "cc0",
+      "credit": "\"pluck_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.083,
+        "silenceShare": 0.416
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "pour",
+      "file": "sounds/pouring-liquid-into-a-cup-wav-57ef83.mp3",
+      "licence": "cc0",
+      "credit": "\"pouring liquid into a cup.wav\" by nuncaconoci, https://freesound.org/people/nuncaconoci/sounds/693092, CC0 1.0",
+      "measure": {
+        "durationS": 2.17,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.363,
+        "silenceShare": 0.167
+      },
+      "durationS": 2.17
+    },
+    {
+      "action": "pour",
+      "file": "sounds/pouring-liquid-mastered-mixdown--4ce065.mp3",
+      "licence": "cc0",
+      "credit": "\"Pouring liquid Mastered_mixdown.mp3\" by 12065137, https://freesound.org/people/12065137/sounds/502458, CC0 1.0",
+      "measure": {
+        "durationS": 2.293,
+        "peakDb": -23.3,
+        "leadingSilenceS": 0.017,
+        "trailingSilenceS": 0.557,
+        "silenceShare": 0.319
+      },
+      "durationS": 2.293
+    },
+    {
       "action": "pour",
       "file": "sounds/water-pouring-into-glass-aif-c30a8f.mp3",
       "durationS": 1.6,
@@ -98,6 +546,62 @@
         "trailingSilenceS": 0.055,
         "silenceShare": 0.072
       }
+    },
+    {
+      "action": "stamp",
+      "file": "sounds/stamp-bookplace2.mp3",
+      "licence": "cc0",
+      "credit": "\"bookPlace2\" from RPG Audio by Kenney, https://opengameart.org/content/50-rpg-sound-effects, CC0 1.0",
+      "measure": {
+        "durationS": 0.226,
+        "peakDb": -2.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.015,
+        "silenceShare": 0.067
+      },
+      "durationS": 0.226
+    },
+    {
+      "action": "stamp",
+      "file": "sounds/stamp-chop.mp3",
+      "licence": "cc0",
+      "credit": "\"chop\" from RPG Audio by Kenney, https://opengameart.org/content/50-rpg-sound-effects, CC0 1.0",
+      "measure": {
+        "durationS": 0.201,
+        "peakDb": -2.6,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.201
+    },
+    {
+      "action": "stamp",
+      "file": "sounds/stamp-wood-hammer-01.mp3",
+      "licence": "cc0",
+      "credit": "\"wood_hammer_01\" from 100 CC0 metal and wood SFX by rubberduck, https://opengameart.org/content/100-cc0-metal-and-wood-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.23,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.01,
+        "silenceShare": 0.044
+      },
+      "durationS": 0.23
+    },
+    {
+      "action": "stamp",
+      "file": "sounds/stamp-wood-hit-07.mp3",
+      "licence": "cc0",
+      "credit": "\"wood_hit_07\" from 100 CC0 metal and wood SFX by rubberduck, https://opengameart.org/content/100-cc0-metal-and-wood-sfx, CC0 1.0",
+      "measure": {
+        "durationS": 0.208,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.015,
+        "silenceShare": 0.074
+      },
+      "durationS": 0.208
     },
     {
       "action": "swell",
@@ -114,6 +618,104 @@
       }
     },
     {
+      "action": "swell",
+      "file": "sounds/reverse-bass-wav-2601f1.mp3",
+      "licence": "cc0",
+      "credit": "\"reverse bass.wav\" by neezen., https://freesound.org/people/neezen./sounds/503812, CC0 1.0",
+      "measure": {
+        "durationS": 1.707,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0.064,
+        "trailingSilenceS": 0,
+        "silenceShare": 0.038
+      },
+      "durationS": 1.707
+    },
+    {
+      "action": "swell",
+      "file": "sounds/reverse-fx-9-wav-2ee8ca.mp3",
+      "licence": "cc0",
+      "credit": "\"reverse fx 9.wav\" by neezen., https://freesound.org/people/neezen./sounds/503799, CC0 1.0",
+      "measure": {
+        "durationS": 1.846,
+        "peakDb": -2.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 1.846
+    },
+    {
+      "action": "switch",
+      "file": "sounds/switch-002.mp3",
+      "licence": "cc0",
+      "credit": "\"switch_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.063,
+        "silenceShare": 0.714
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "switch",
+      "file": "sounds/switch-metallatch.mp3",
+      "licence": "cc0",
+      "credit": "\"metalLatch\" from RPG Audio by Kenney, https://opengameart.org/content/50-rpg-sound-effects, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -1.5,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.035,
+        "silenceShare": 0.177
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "switch",
+      "file": "sounds/switch-switch1.mp3",
+      "licence": "cc0",
+      "credit": "\"switch1\" from UI Audio by Kenney, https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -2.7,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.087,
+        "silenceShare": 0.436
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "switch",
+      "file": "sounds/switch-switch15.mp3",
+      "licence": "cc0",
+      "credit": "\"switch15\" from UI Audio by Kenney, https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.038,
+        "silenceShare": 0.329
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "switch",
+      "file": "sounds/switch-switch33.mp3",
+      "licence": "cc0",
+      "credit": "\"switch33\" from UI Audio by Kenney, https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks, CC0 1.0",
+      "measure": {
+        "durationS": 0.245,
+        "peakDb": -3.5,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.012,
+        "silenceShare": 0.047
+      },
+      "durationS": 0.245
+    },
+    {
       "action": "tap",
       "file": "sounds/cartoon-tap-tv-screen-aiff-979db3.mp3",
       "durationS": 1.353,
@@ -126,6 +728,104 @@
         "trailingSilenceS": 0.159,
         "silenceShare": 0.393
       }
+    },
+    {
+      "action": "tap",
+      "file": "sounds/tap-glass-006.mp3",
+      "licence": "cc0",
+      "credit": "\"glass_006\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.133,
+        "silenceShare": 0.665
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "tap",
+      "file": "sounds/tap-select-001.mp3",
+      "licence": "cc0",
+      "credit": "\"select_001\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.168,
+        "silenceShare": 0.84
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "tap",
+      "file": "sounds/tap-toggle-004.mp3",
+      "licence": "cc0",
+      "credit": "\"toggle_004\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.143,
+        "silenceShare": 0.715
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "tick",
+      "file": "sounds/tick-001.mp3",
+      "licence": "cc0",
+      "credit": "\"tick_001\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.19,
+        "silenceShare": 0.949
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "tick",
+      "file": "sounds/tick-002.mp3",
+      "licence": "cc0",
+      "credit": "\"tick_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.6,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.184,
+        "silenceShare": 0.918
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "tick",
+      "file": "sounds/tick-chip-lay-2.mp3",
+      "licence": "cc0",
+      "credit": "\"chip-lay-2\" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.116,
+        "silenceShare": 0.579
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "tick",
+      "file": "sounds/tick-switch30.mp3",
+      "licence": "cc0",
+      "credit": "\"switch30\" from UI Audio by Kenney, https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -2.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.113,
+        "silenceShare": 0.567
+      },
+      "durationS": 0.2
     },
     {
       "action": "type",
@@ -226,60 +926,46 @@
       }
     },
     {
-      "action": "pour",
-      "file": "sounds/pouring-liquid-into-a-cup-wav-57ef83.mp3",
+      "action": "whoosh",
+      "file": "sounds/whoosh-noise-01.mp3",
       "licence": "cc0",
-      "credit": "\"pouring liquid into a cup.wav\" by nuncaconoci, https://freesound.org/people/nuncaconoci/sounds/693092, CC0 1.0",
+      "credit": "\"noise_01\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
       "measure": {
-        "durationS": 2.17,
+        "durationS": 0.348,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.044,
+        "silenceShare": 0.127
+      },
+      "durationS": 0.348
+    },
+    {
+      "action": "whoosh",
+      "file": "sounds/whoosh-swish-4.mp3",
+      "licence": "cc0",
+      "credit": "\"swish-4\" from Swishes Sound Pack by artisticdude, https://opengameart.org/content/swishes-sound-pack, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.098,
+        "silenceShare": 0.488
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "whoosh",
+      "file": "sounds/whoosh-swish-9.mp3",
+      "licence": "cc0",
+      "credit": "\"swish-9\" from Swishes Sound Pack by artisticdude, https://opengameart.org/content/swishes-sound-pack, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
         "peakDb": -3.3,
         "leadingSilenceS": 0,
-        "trailingSilenceS": 0.363,
-        "silenceShare": 0.167
+        "trailingSilenceS": 0.073,
+        "silenceShare": 0.367
       },
-      "durationS": 2.17
-    },
-    {
-      "action": "pour",
-      "file": "sounds/pouring-liquid-mastered-mixdown--4ce065.mp3",
-      "licence": "cc0",
-      "credit": "\"Pouring liquid Mastered_mixdown.mp3\" by 12065137, https://freesound.org/people/12065137/sounds/502458, CC0 1.0",
-      "measure": {
-        "durationS": 2.293,
-        "peakDb": -23.3,
-        "leadingSilenceS": 0.017,
-        "trailingSilenceS": 0.557,
-        "silenceShare": 0.319
-      },
-      "durationS": 2.293
-    },
-    {
-      "action": "swell",
-      "file": "sounds/reverse-bass-wav-2601f1.mp3",
-      "licence": "cc0",
-      "credit": "\"reverse bass.wav\" by neezen., https://freesound.org/people/neezen./sounds/503812, CC0 1.0",
-      "measure": {
-        "durationS": 1.707,
-        "peakDb": -3.3,
-        "leadingSilenceS": 0.064,
-        "trailingSilenceS": 0,
-        "silenceShare": 0.038
-      },
-      "durationS": 1.707
-    },
-    {
-      "action": "swell",
-      "file": "sounds/reverse-fx-9-wav-2ee8ca.mp3",
-      "licence": "cc0",
-      "credit": "\"reverse fx 9.wav\" by neezen., https://freesound.org/people/neezen./sounds/503799, CC0 1.0",
-      "measure": {
-        "durationS": 1.846,
-        "peakDb": -2.3,
-        "leadingSilenceS": 0,
-        "trailingSilenceS": 0,
-        "silenceShare": 0
-      },
-      "durationS": 1.846
+      "durationS": 0.2
     }
   ]
 }

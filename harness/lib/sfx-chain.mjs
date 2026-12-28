@@ -1,6 +1,8 @@
 // The ffmpeg audio filter that trims, beat-stretches (pitch kept), frequency-tunes, pitches, fades and levels one sound effect.
 const RATE = 44100;
 export const TEMPO_RANGE = [0.25, 4];
+// ffmpeg knows an mp3 by its run of frames: under about 0.1 s it can refuse the file it just wrote.
+export const SHORTEST_FILE_S = 0.2;
 
 const round4 = (n) => Number(n.toFixed(4));
 
@@ -61,6 +63,7 @@ export function sfxFilter(opts, dur) {
   if (fadeIn > 0) chain.push(`afade=t=in:st=0:d=${fadeIn}`);
   if (fadeOut > 0) chain.push(`afade=t=out:st=${round4(out - fadeOut)}:d=${fadeOut}`);
   if (gain !== 0) chain.push(`volume=${gain}dB`);
+  if (out < SHORTEST_FILE_S) chain.push(`apad=whole_dur=${SHORTEST_FILE_S}`);
   return chain.length ? chain.join(',') : 'anull';
 }
 

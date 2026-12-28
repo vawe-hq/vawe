@@ -390,7 +390,7 @@ export const VERBS = [
       { name: 'gain', type: 'number', help: 'with --sfx: dB added to the level' },
       { name: 'peak', type: 'number', help: 'with --sfx: set the loudest sample to this dBFS, for example -6 (not with --gain)' },
       { name: 'name', type: 'string', help: 'with --sfx: the output name (default: the input name)' },
-      { name: 'index', type: 'bool', help: 'instead of reading: the recorded effects in sounds/index.json; alone, each action with its count; with an action as <input> (tap, click, pour, whoosh, pop, type, swell), a picked file and the <audio> line' },
+      { name: 'index', type: 'bool', help: 'instead of reading: the recorded effects in sounds/index.json; alone, each action with its count; with an action as <input> (tap, click, pour, whoosh, pop, type, swell, chime, drop, impact, tick, paper, card, switch, stamp, glitch), a picked file and the <audio> line' },
       { name: 'measure', type: 'bool', help: 'with --index: measure every file (length, peak, leading and trailing silence) and store it in sounds/index.json' },
       { name: 'lab', type: 'bool', help: 'instead of reading: render every synth cue to out/sound-lab/*.wav and open the lab to listen and mark verdicts' },
     ],

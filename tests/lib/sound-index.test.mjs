@@ -69,6 +69,7 @@ test('advice flags each measured fault and passes a good effect', () => {
   assert.deepEqual(bad({ peakDb: -1 }), []);
   assert.match(bad({ silenceShare: 0.41 })[0], /silence: trim/);
   assert.deepEqual(bad({ silenceShare: 0.4 }), []);
+  assert.deepEqual(bad({ silenceShare: 0.9, durationS: 0.2 }), []);
   assert.match(bad({ leadingSilenceS: 0.16 })[0], /leading silence/);
   assert.deepEqual(bad({ leadingSilenceS: 0.15 }), []);
   assert.match(advice({ effects: [fx('tap', 'a.mp3', { measure: undefined })] })[0], /no measure stored/);
