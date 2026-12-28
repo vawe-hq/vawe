@@ -1,0 +1,399 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="16:9">
+<meta name="message" content="road to launch: five lines of work meet at beta week and launch day">
+<meta name="spectacle" content="6.6">
+<meta name="loudness" content="-20">
+<meta name="signature" content="band=calm; ease=train; stagger=200; seam=camera; palette=map-white+five-line-colours; thread=the red line train">
+<title>Transit roadmap</title>
+<!-- A plan drawn as a metro map. Each line element reads "Name: first stop, second stop, last stop".
+  Edit the words in the text nodes and the colours in :root. -->
+<style>
+  @font-face { font-family: "Archivo"; src: url("assets/Archivo.woff2") format("woff2"); font-weight: 400 800; }
+  :root {
+    --line-1: #d9272e;
+    --line-2: #ee7d11;
+    --line-3: #00853e;
+    --line-4: #0067b1;
+    --line-5: #8b2c8f;
+    --ground: #f3f1ea;
+    --ink: #111214;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+  #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: "Archivo", sans-serif; color: var(--ink); }
+  svg { position: absolute; left: 0; top: 0; overflow: visible; }
+  .w { position: absolute; margin: 0; white-space: nowrap; line-height: 1; visibility: hidden; }
+  .stop, .hub { text-shadow: 3px 0 var(--ground), -3px 0 var(--ground), 0 3px var(--ground), 0 -3px var(--ground), 2px 2px var(--ground), -2px 2px var(--ground), 2px -2px var(--ground), -2px -2px var(--ground); }
+  .stop { font-weight: 700; font-size: 39px; letter-spacing: -0.022em; }
+  .hub { font-weight: 800; font-size: 48px; letter-spacing: -0.03em; }
+  .num { font-weight: 800; font-size: 34px; color: #fff; width: 60px; text-align: center; }
+  .district { font-weight: 600; font-size: 22px; letter-spacing: 0.34em; color: #a09d93; text-transform: uppercase; visibility: visible; }
+  .grid { font-weight: 600; font-size: 17px; color: #8d8a82; visibility: visible; }
+  #title { font-weight: 800; font-size: 104px; letter-spacing: -0.045em; left: 58px; top: 52px; }
+  #note { font-weight: 600; font-size: 39px; letter-spacing: -0.018em; left: 62px; top: 168px; }
+  .key { font-weight: 700; font-size: 39px; letter-spacing: -0.022em; top: 977px; }
+</style>
+</head>
+<body>
+<div id="world">
+  <svg id="map" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+  <h1 class="w" id="title">Road to launch</h1>
+  <p class="w" id="note">How the new app ships, in five lines</p>
+  <p class="w hub" id="hub">Beta week</p>
+  <p class="w hub" id="finish">Launch day</p>
+  <p class="w key" id="line-1">Design: Sketch, Mockups, New look</p>
+  <p class="w key" id="line-2">Build: Spec, Core app, Speed up</p>
+  <p class="w key" id="line-3">Test: Interviews, Alpha, Feedback</p>
+  <p class="w key" id="line-4">Story: Name, Website, Press tour</p>
+  <p class="w key" id="line-5">Help: FAQ, Guides, Forum</p>
+</div>
+<script type="module">
+await document.fonts.load('700 39px "Archivo"');
+await document.fonts.load('800 104px "Archivo"');
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const inOut = (p) => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const train = (p) => p * p * (3 - 2 * p);
+const lerp = (a, b, p) => a + (b - a) * p;
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const INK = css('--ink'), GROUND = css('--ground');
+const NS = 'http://www.w3.org/2000/svg';
+const world = $('world'), svg = $('map');
+function node(name, attrs, parent = svg) {
+  const el = document.createElementNS(NS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  parent.append(el);
+  return el;
+}
+function label(cls, text, parent = world) {
+  const el = document.createElement('p');
+  el.className = `w ${cls}`;
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+let seed = 7;
+const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+
+/* the ground: parks, river, streets, districts, neatline */
+node('rect', { x: -40, y: -40, width: 2000, height: 1160, fill: GROUND });
+for (const d of [
+  'M520 40 L770 40 L830 100 L830 300 L720 300 L660 240 L520 240 Z',
+  'M1420 40 L1640 40 L1640 190 L1560 220 L1420 220 Z',
+  'M520 660 L660 660 L700 700 L700 900 L560 900 L520 860 Z',
+  'M1600 880 L1900 880 L1900 940 L1600 940 Z',
+  'M30 610 L90 610 L90 690 L30 690 Z',
+]) node('path', { d, fill: '#dbe6cc' });
+const streets = node('g', { stroke: '#dcd8ce', 'stroke-width': 2, fill: 'none' });
+function patch(x0, y0, x1, y1, step, angle) {
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, reach = Math.hypot(x1 - x0, y1 - y0) / 2;
+  const id = `p${Math.round(x0)}-${Math.round(y0)}`;
+  const clip = node('clipPath', { id });
+  node('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }, clip);
+  const g = node('g', { 'clip-path': `url(#${id})` }, streets);
+  const r = node('g', { transform: `translate(${cx} ${cy}) rotate(${angle})` }, g);
+  for (let v = -reach; v <= reach; v += step * (0.8 + rand() * 0.45)) node('line', { x1: -reach, y1: v, x2: reach, y2: v }, r);
+  for (let h = -reach; h <= reach; h += step * (1.3 + rand() * 0.9)) node('line', { x1: h, y1: -reach, x2: h, y2: reach }, r);
+}
+patch(16, 16, 520, 640, 34, 8);
+patch(16, 640, 520, 1064, 40, -14);
+patch(520, 300, 1040, 660, 36, -4);
+patch(520, 16, 1040, 300, 46, 24);
+patch(1040, 16, 1904, 500, 36, 14);
+patch(1040, 660, 1904, 1064, 34, -9);
+patch(1040, 500, 1904, 660, 44, 0);
+const roads = node('g', { stroke: '#cbc6ba', 'stroke-width': 7, fill: 'none' });
+for (const d of ['M0 642 L520 642 L620 742 L1040 742 L1150 632 L1920 632', 'M520 0 L520 1080', 'M1040 0 L1040 340 L1180 480 L1180 1080', 'M0 250 L330 250 L560 480 L1920 480', 'M1500 0 L1500 180 L1680 360 L1680 1080', 'M520 300 L1040 300', 'M1180 660 L1920 660']) node('path', { d }, roads);
+for (const d of ['M0 642 L520 642 L620 742 L1040 742 L1150 632 L1920 632', 'M520 0 L520 1080', 'M1040 0 L1040 340 L1180 480 L1180 1080', 'M0 250 L330 250 L560 480 L1920 480', 'M1500 0 L1500 180 L1680 360 L1680 1080']) node('path', { d, stroke: '#fff', 'stroke-width': 3.5, fill: 'none' });
+const river = 'M880 -40 L880 120 L990 230 L990 420 L940 470 L940 650 L1070 780 L1360 780 L1520 940 L1520 1120';
+node('path', { d: river, fill: 'none', stroke: '#c3dce9', 'stroke-width': 86, 'stroke-linejoin': 'round' });
+node('path', { d: 'M30 90 L-40 160', stroke: '#c3dce9', 'stroke-width': 40, fill: 'none' });
+node('path', { d: 'M1350 -40 L1350 150 L1240 260 L740 260 L640 160 L640 -40', fill: 'none', stroke: '#8d8a82', 'stroke-width': 2.5, 'stroke-dasharray': '12 8' });
+const district = (text, x, y, turn = 0) => {
+  const el = label('district', text);
+  el.setAttribute('aria-hidden', 'true');
+  Object.assign(el.style, { left: `${x}px`, top: `${y}px`, rotate: `${turn}deg` });
+};
+district('Northgate', 1060, 90);
+district('Mill quarter', 700, 682);
+district('The yards', 1076, 668);
+district('Old town', 556, 330);
+district('Foundry', 72, 912);
+district('Riverside', 962, 870, 45);
+district('East field', 1640, 160);
+district('Harbour', 1660, 918);
+
+node('rect', { x: 16, y: 16, width: 1888, height: 1048, fill: 'none', stroke: INK, 'stroke-width': 2.5 });
+for (let i = 1; i < 8; i++) node('line', { x1: i * 236 + 16, y1: 1064, x2: i * 236 + 16, y2: 1048, stroke: INK, 'stroke-width': 2 });
+[...'ABCDEFGH'].forEach((c, i) => { const el = label('grid', c); el.setAttribute('aria-hidden', 'true'); Object.assign(el.style, { left: `${i * 236 + 128}px`, top: '1044px' }); });
+
+const mark = (text, x, y) => {
+  node('rect', { x, y: y + 4, width: 13, height: 13, fill: '#77746c' });
+  const el = label('district', text);
+  el.setAttribute('aria-hidden', 'true');
+  Object.assign(el.style, { left: `${x + 22}px`, top: `${y}px`, letterSpacing: '0', textTransform: 'none', color: '#77746c', fontSize: '21px' });
+};
+mark('City hall', 640, 420);
+mark('Museum', 1470, 480);
+mark('Market', 232, 612);
+mark('Library', 1150, 882);
+mark('Ferry pier', 1090, 190);
+const water = label('district', 'River Lisle');
+water.setAttribute('aria-hidden', 'true');
+Object.assign(water.style, { left: '1078px', top: '769px', color: '#4f86a6', fontStyle: 'italic', letterSpacing: '0.2em', fontSize: '21px' });
+
+/* north arrow */
+node('path', { d: 'M1850 58 L1866 108 L1850 97 L1834 108 Z', fill: INK });
+const north = label('grid', 'N');
+north.setAttribute('aria-hidden', 'true');
+Object.assign(north.style, { left: '1844px', top: '114px', color: INK, fontSize: '19px' });
+
+/* lines */
+const Y = [524, 542, 560, 578, 596];
+const ROUTES = [
+  [[118, 300], [480, 300], [704, 524], [1330, 524], [1554, 300], [1808, 300]],
+  [[78, 420], [560, 420], [682, 542], [1352, 542], [1474, 420], [1834, 420]],
+  [[58, 560], [1856, 560]],
+  [[78, 720], [540, 720], [682, 578], [1352, 578], [1494, 720], [1824, 720]],
+  [[118, 850], [450, 850], [704, 596], [1330, 596], [1584, 850], [1794, 850]],
+];
+const STOPS = [[172, 360, 1752], [132, 424, 1778], [112, 340, 1800], [132, 440, 1768], [172, 350, 1738]];
+const HUB_X = 820, END_X = 1210;
+
+function rounded(points, radius) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [a, p, b] = [points[i - 1], points[i], points[i + 1]];
+    const toA = [a[0] - p[0], a[1] - p[1]], toB = [b[0] - p[0], b[1] - p[1]];
+    const la = Math.hypot(...toA), lb = Math.hypot(...toB);
+    const d = Math.min(radius, la / 2, lb / 2);
+    const s = [p[0] + toA[0] / la * d, p[1] + toA[1] / la * d];
+    const e = [p[0] + toB[0] / lb * d, p[1] + toB[1] / lb * d];
+    for (let k = 0; k <= 10; k++) {
+      const u = k / 10, v = 1 - u;
+      out.push([v * v * s[0] + 2 * v * u * p[0] + u * u * e[0], v * v * s[1] + 2 * v * u * p[1] + u * u * e[1]]);
+    }
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+function makePath(points) {
+  const at = [0];
+  for (let i = 1; i < points.length; i++) at.push(at[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  const length = at[at.length - 1];
+  const point = (s) => {
+    s = Math.min(length, Math.max(0, s));
+    let i = 1;
+    while (i < points.length - 1 && at[i] < s) i++;
+    const u = (s - at[i - 1]) / (at[i] - at[i - 1] || 1);
+    const [a, b] = [points[i - 1], points[i]];
+    return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, turn: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI };
+  };
+  const upTo = (s) => {
+    const head = point(s);
+    let d = `M${points[0][0]} ${points[0][1]}`;
+    for (let i = 1; i < points.length && at[i] < s; i++) d += `L${points[i][0].toFixed(1)} ${points[i][1].toFixed(1)}`;
+    return `${d}L${head.x.toFixed(1)} ${head.y.toFixed(1)}`;
+  };
+  /* distance along the path at a map x: every route only runs rightwards */
+  const atX = (x) => {
+    let i = 1;
+    while (i < points.length - 1 && points[i][0] < x) i++;
+    const u = (x - points[i - 1][0]) / (points[i][0] - points[i - 1][0] || 1);
+    return at[i - 1] + (at[i] - at[i - 1]) * clamp(u);
+  };
+  return { length, point, upTo, atX };
+}
+
+const casings = node('g', { fill: 'none', stroke: GROUND, 'stroke-width': 22, 'stroke-linejoin': 'round' });
+const strokes = node('g', { fill: 'none', 'stroke-width': 15, 'stroke-linejoin': 'round' });
+const stopLayer = node('g', {});
+const trainLayer = node('g', {});
+const hubLayer = node('g', {});
+
+const lines = ROUTES.map((route, n) => {
+  const source = $(`line-${n + 1}`);
+  const [name, rest = ''] = source.textContent.split(':');
+  const stops = rest.split(',').map((s) => s.trim());
+  source.textContent = name.trim();
+  const color = css(`--line-${n + 1}`);
+  const path = makePath(rounded(route, 34));
+  const casing = node('path', {}, casings);
+  const stroke = node('path', { stroke: color }, strokes);
+  const marks = STOPS[n].map((x, k) => {
+    const s = path.atX(x), p = path.point(s);
+    const dot = node('circle', { cx: p.x, cy: p.y, r: k === 1 ? 9.5 : 12.5, fill: '#fff', stroke: INK, 'stroke-width': 5 }, stopLayer);
+    const text = label('stop', stops[k] ?? '');
+    return { s, x: p.x, y: p.y, dot, text, align: k === 2 ? 'end' : 'middle' };
+  });
+  const bullet = (i) => {
+    const [x, y] = i ? route[route.length - 1] : route[0];
+    const g = node('g', {}, stopLayer);
+    node('circle', { cx: x, cy: y, r: 30, fill: color, stroke: GROUND, 'stroke-width': 3 }, g);
+    const num = label('num', String(n + 1));
+    Object.assign(num.style, { left: `${x - 30}px`, top: `${y - 17}px` });
+    return { g, num, s: i ? path.length : 0 };
+  };
+  const bullets = [bullet(0), bullet(1)];
+  const car = node('g', {}, trainLayer);
+  node('rect', { x: -24, y: -8, width: 48, height: 16, rx: 5, fill: INK, stroke: '#fff', 'stroke-width': 2.5 }, car);
+  for (const wx of [-14, 0, 14]) node('rect', { x: wx - 4.5, y: -3, width: 9, height: 6, fill: '#fff' }, car);
+  return { n, color, path, casing, stroke, marks, bullets, car, source, hubAt: path.atX(HUB_X), endAt: path.atX(END_X) };
+});
+
+/* [time, distance] keys: a train leaves slowly, stops slowly and waits at a station */
+const LEAD = [[0.2, 0], [1.4, 'mid'], [1.8, 'mid'], [3.2, 'hub'], [5.95, 'hub'], [7.2, 'end'], [7.6, 'end'], [9.1, 'last']];
+const follower = (i) => [[2.9 + i * 0.14, 0], [3.7 + i * 0.3, 'mid'], [4.5 + i * 0.42, 'hub'], [5.95, 'hub'], [7.2, 'end'], [7.6, 'end'], [8.9 + i * 0.12, 'last']];
+const PLANS = [LEAD, follower(0), follower(1), follower(2), follower(3)];
+function travelled(line, t) {
+  const value = (v) => v === 'mid' ? line.marks[1].s : v === 'hub' ? line.hubAt : v === 'end' ? line.endAt : v === 'last' ? line.path.length : v;
+  const plan = PLANS[line.n];
+  if (t <= plan[0][0]) return 0;
+  for (let i = 1; i < plan.length; i++) {
+    const [t1, v1] = plan[i], [t0, v0] = plan[i - 1];
+    if (t <= t1) return lerp(value(v0), value(v1), train(ramp(t, t0, t1)));
+  }
+  return line.path.length;
+}
+
+const hubs = [[HUB_X, $('hub'), 5.95], [END_X, $('finish'), 7.2]].map(([x, text, at]) => {
+  const g = node('g', {}, hubLayer);
+  const box = node('rect', { fill: '#fff', stroke: INK, 'stroke-width': 6, rx: 20 }, g);
+  return { x, text, at, g, box };
+});
+
+const show = (el, on) => { el.style.visibility = on ? 'visible' : 'hidden'; };
+function place(el, x, y, align) {
+  const w = el.offsetWidth;
+  el.style.left = `${align === 'middle' ? x - w / 2 : align === 'end' ? x - w + 20 : x}px`;
+  el.style.top = `${y}px`;
+}
+const pop = (t, at) => { const p = ramp(t, at, at + 0.22); return p >= 1 ? 1 : 1 + 0.35 * Math.sin(p * Math.PI) - (1 - p) * (1 - p); };
+const about = (x, y, k) => `translate(${x} ${y}) scale(${k}) translate(${-x} ${-y})`;
+function reached(line, s) {
+  let lo = 0, hi = 12;
+  for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (travelled(line, m) >= s - 0.5) hi = m; else lo = m; }
+  return s <= 0 ? 0.05 + line.n * 0.02 : hi;
+}
+for (const line of lines) {
+  for (const m of line.marks) { m.at = reached(line, m.s) - (m.align === 'end' ? 0.08 : 0); place(m.text, m.x, m.y - 61, m.align); }
+  for (const b of line.bullets) b.at = b.s ? reached(line, b.s) - 0.1 : -1;
+}
+hubs.forEach((h) => place(h.text, h.x, 450, 'middle'));
+
+/* the legend: five bullets and names, spread over the foot of the sheet */
+const panel = node('g', {});
+node('rect', { x: 40, y: 958, width: 1840, height: 78, fill: '#fff', stroke: INK, 'stroke-width': 3 }, panel);
+const widths = lines.map((l) => l.source.offsetWidth + 72);
+const gap = (1760 - widths.reduce((a, b) => a + b, 0)) / 4;
+let cursor = 80;
+const legendNums = lines.map((line, i) => {
+  node('circle', { cx: cursor + 27, cy: 997, r: 27, fill: line.color }, panel);
+  const num = label('num', String(i + 1));
+  Object.assign(num.style, { left: `${cursor - 3}px`, top: '980px' });
+  line.source.style.left = `${cursor + 72}px`;
+  cursor += widths[i] + gap;
+  return num;
+});
+const rule = node('rect', { x: 62, y: 224, width: 602, height: 6, fill: INK });
+
+function head(t) {
+  let x = 0, y = 0;
+  for (let k = -5; k <= 5; k++) {
+    const p = lines[0].path.point(travelled(lines[0], t + k * 0.07));
+    x += p.x / 11; y += p.y / 11;
+  }
+  return { x, y };
+}
+function camera(t) {
+  const lead = head(t);
+  const gather = inOut(ramp(t, 2.5, 4.3)), run = inOut(ramp(t, 5.5, 6.4)), out = train(ramp(t, 7.3, 9.6));
+  let x = lerp(lead.x + 10, 680, gather), y = lerp(lead.y - 12, 566, gather);
+  x += 26 * ramp(t, 4.3, 5.6);
+  x = lerp(x, lead.x + 70, run); y = lerp(y, 540, run);
+  x = lerp(x, 960, out); y = lerp(y, 540, out);
+  const zoom = Math.exp(lerp(lerp(lerp(Math.log(2.5), Math.log(1.44), gather), Math.log(2.15), run), 0, out));
+  return { x: Math.min(1920 - 960 / zoom, Math.max(960 / zoom, x)), y: Math.min(1080 - 540 / zoom, Math.max(540 / zoom, y)), zoom };
+}
+
+window.seek = (t) => {
+  const c = camera(t), k = innerHeight / 1080;
+  world.style.transform = `translate(${(960 - c.x * c.zoom) * k}px, ${(540 - c.y * c.zoom) * k}px) scale(${c.zoom * k})`;
+
+  for (const line of lines) {
+    const s = travelled(line, t);
+    const d = s > 0.5 ? line.path.upTo(s) : 'M0 0';
+    line.casing.setAttribute('d', d);
+    line.stroke.setAttribute('d', d);
+    for (const m of line.marks) {
+      const on = t >= m.at;
+      m.dot.setAttribute('visibility', on ? 'visible' : 'hidden');
+      m.dot.setAttribute('transform', about(m.x, m.y, pop(t, m.at)));
+      show(m.text, on);
+    }
+    line.bullets.forEach((b, i) => {
+      const on = t >= b.at;
+      const [x, y] = i ? ROUTES[line.n][ROUTES[line.n].length - 1] : ROUTES[line.n][0];
+      b.g.setAttribute('visibility', on ? 'visible' : 'hidden');
+      b.g.setAttribute('transform', about(x, y, pop(t, b.at)));
+      show(b.num, on);
+    });
+    let at = s, on = s > 1 && s < line.path.length - 1;
+    if (t >= 9.5) {
+      /* after the map is whole, one train keeps running on every line */
+      const run = line.path.length - 100;
+      at = 50 + (((t - 9.5) * (150 + line.n * 14) + [520, 1180, 260, 1420, 880][line.n]) % run);
+      on = true;
+    }
+    const p = line.path.point(at);
+    line.car.setAttribute('visibility', on ? 'visible' : 'hidden');
+    line.car.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${p.turn.toFixed(2)})`);
+  }
+
+  for (const h of hubs) {
+    const p = ramp(t, h.at, h.at + 0.26);
+    const grow = p >= 1 ? 1 : 1 - Math.pow(1 - p, 3) + 0.16 * Math.sin(p * Math.PI);
+    const height = 114 * grow;
+    h.box.setAttribute('x', h.x - 21); h.box.setAttribute('width', 42);
+    h.box.setAttribute('y', 560 - height / 2); h.box.setAttribute('height', Math.max(0, height));
+    h.g.setAttribute('visibility', t >= h.at ? 'visible' : 'hidden');
+    show(h.text, t >= h.at);
+  }
+
+  const printed = (at) => t >= at;
+  show($('title'), printed(8.55));
+  rule.setAttribute('visibility', printed(8.55) ? 'visible' : 'hidden');
+  show($('note'), printed(8.8));
+  panel.setAttribute('visibility', printed(9.0) ? 'visible' : 'hidden');
+  lines.forEach((line, i) => { show(line.source, printed(9.05 + i * 0.1)); show(legendNums[i], printed(9.0)); });
+  panel.querySelectorAll('circle').forEach((el) => el.setAttribute('visibility', printed(9.0) ? 'visible' : 'hidden'));
+};
+window.seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.19" data-gain="-8"></audio> <!-- Sketch switches on -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="0.34" data-gain="-8"></audio> <!-- the red train leaves -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="1.39" data-gain="-8"></audio> <!-- Mockups -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="1.79" data-gain="-9"></audio> <!-- the train leaves Mockups -->
+<audio src="assets/sfx/tick-001.mp3" data-at="3.00" data-gain="-7"></audio> <!-- the other four lines start -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="3.20" data-gain="-7"></audio> <!-- the red train stops at Beta week -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="3.69" data-gain="-9"></audio> <!-- Core app, the second stop of line 2 -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="3.99" data-gain="-9"></audio> <!-- a middle stop -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="4.59" data-gain="-9"></audio> <!-- a middle stop -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="4.90" data-gain="-8"></audio> <!-- line 2 arrives -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="5.32" data-gain="-8"></audio> <!-- line 3 arrives -->
+<audio src="assets/sfx/switch-switch1.mp3" data-at="5.95" data-gain="-5"></audio> <!-- the interchange closes round five lines -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="6.08" data-gain="-7"></audio> <!-- five trains leave together -->
+<audio src="assets/sfx/impact-wood-slam-02.mp3" data-at="7.17" data-gain="-3"></audio> <!-- Launch day closes -->
+<audio src="assets/sfx/swosh-swoosh-whoosh-air-sound-fr-f1dc60.mp3" data-at="7.83" data-gain="-6"></audio> <!-- pull back to the whole map -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="8.54" data-gain="-8"></audio> <!-- title prints -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="8.99" data-gain="-9"></audio> <!-- legend prints -->
+<audio src="assets/sfx/chime-bell-01.mp3" data-at="9.11" data-gain="-7"></audio> <!-- the map is whole -->
+<!-- /sound -->
+</body>
+</html>

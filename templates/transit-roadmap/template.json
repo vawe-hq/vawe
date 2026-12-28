@@ -1,0 +1,27 @@
+{
+  "id": "transit-roadmap",
+  "title": "Transit roadmap",
+  "summary": "A plan drawn as a metro map: five lines meet at two interchanges, then the camera pulls back to the whole map.",
+  "category": "explainer",
+  "tier": "free",
+  "length": 12,
+  "aspect": "16:9",
+  "structure": "a train draws the first line past its stops, four more lines join at an interchange, all five run side by side to a second one, then a pull back to the full map with title and legend",
+  "inputs": [
+    { "key": "title", "label": "Map title", "default": "Road to launch", "where": "#title" },
+    { "key": "note", "label": "Subtitle", "default": "How the new app ships, in five lines", "where": "#note" },
+    { "key": "hub", "label": "First interchange", "default": "Beta week", "where": "#hub" },
+    { "key": "finish", "label": "Second interchange", "default": "Launch day", "where": "#finish" },
+    { "key": "line-1", "label": "Line 1 (name: first stop, second stop, last stop)", "default": "Design: Sketch, Mockups, New look", "where": "#line-1" },
+    { "key": "line-2", "label": "Line 2", "default": "Build: Spec, Core app, Speed up", "where": "#line-2" },
+    { "key": "line-3", "label": "Line 3", "default": "Test: Interviews, Alpha, Feedback", "where": "#line-3" },
+    { "key": "line-4", "label": "Line 4", "default": "Story: Name, Website, Press tour", "where": "#line-4" },
+    { "key": "line-5", "label": "Line 5", "default": "Help: FAQ, Guides, Forum", "where": "#line-5" },
+    { "key": "color-1", "label": "Line 1 colour", "default": "#d9272e", "where": ":root --line-1" },
+    { "key": "color-2", "label": "Line 2 colour", "default": "#ee7d11", "where": ":root --line-2" },
+    { "key": "color-3", "label": "Line 3 colour", "default": "#00853e", "where": ":root --line-3" },
+    { "key": "color-4", "label": "Line 4 colour", "default": "#0067b1", "where": ":root --line-4" },
+    { "key": "color-5", "label": "Line 5 colour", "default": "#8b2c8f", "where": ":root --line-5" }
+  ],
+  "tags": ["transit map", "roadmap", "metro", "plan", "process", "explainer", "infographic"]
+}
