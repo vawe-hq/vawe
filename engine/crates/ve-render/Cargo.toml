@@ -38,3 +38,6 @@ path = "src/bin/compare.rs"
 [[bin]]
 name = "determinism"
 path = "src/bin/determinism.rs"
+
+[dev-dependencies]
+serde_json = "=1.0.157"

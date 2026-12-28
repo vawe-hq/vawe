@@ -1,0 +1,416 @@
+{
+ "font-size > width: em": [
+  "40px"
+ ],
+ "font-size > child width: em": [
+  "40px"
+ ],
+ "font-size > height: em": [
+  "40px"
+ ],
+ "font-size > child height: em": [
+  "40px"
+ ],
+ "font-size > min-width: em": [
+  "40px"
+ ],
+ "font-size > child min-width: em": [
+  "40px"
+ ],
+ "font-size > max-height: em": [
+  "40px"
+ ],
+ "font-size > child max-height: em": [
+  "40px"
+ ],
+ "font-size > padding-left: em": [
+  "40px"
+ ],
+ "font-size > child padding-left: em": [
+  "40px"
+ ],
+ "font-size > margin-left: em": [
+  "40px"
+ ],
+ "font-size > child margin-left: em": [
+  "40px"
+ ],
+ "font-size > left: em": [
+  "40px"
+ ],
+ "font-size > child left: em": [
+  "40px"
+ ],
+ "font-size > top: em": [
+  "40px"
+ ],
+ "font-size > child top: em": [
+  "40px"
+ ],
+ "font-size > text-indent: em": [
+  "40px"
+ ],
+ "font-size > child text-indent: em": [
+  "40px"
+ ],
+ "font-size > letter-spacing: em": [
+  "40px"
+ ],
+ "font-size > child letter-spacing: em": [
+  "40px"
+ ],
+ "font-size > word-spacing: em": [
+  "40px"
+ ],
+ "font-size > child word-spacing: em": [
+  "40px"
+ ],
+ "font-size > line-height: em": [
+  "40px"
+ ],
+ "font-size > child line-height: em": [
+  "40px"
+ ],
+ "font-size > border-top-left-radius: em": [
+  "40px"
+ ],
+ "font-size > child border-top-left-radius: em": [
+  "40px"
+ ],
+ "font-size > column-gap: em": [
+  "40px"
+ ],
+ "font-size > child column-gap: em": [
+  "40px"
+ ],
+ "font-size > row-gap: em": [
+  "40px"
+ ],
+ "font-size > child row-gap: em": [
+  "40px"
+ ],
+ "font-size > translate: em": [
+  "40px"
+ ],
+ "font-size > child translate: em": [
+  "40px"
+ ],
+ "font-size > background-size: em": [
+  "40px auto"
+ ],
+ "font-size > child background-size: em": [
+  "40px auto"
+ ],
+ "font-size > background-position-x: em": [
+  "40px"
+ ],
+ "font-size > child background-position-x: em": [
+  "40px"
+ ],
+ "font-size > perspective: em": [
+  "40px"
+ ],
+ "font-size > child perspective: em": [
+  "40px"
+ ],
+ "font-size > outline-offset: em": [
+  "40px"
+ ],
+ "font-size > child outline-offset: em": [
+  "40px"
+ ],
+ "font-size > flex-basis: em": [
+  "40px"
+ ],
+ "font-size > child flex-basis: em": [
+  "40px"
+ ],
+ "font-size > transform: em": [
+  "matrix(1, 0, 0, 1, 40, 0)"
+ ],
+ "font-size > child transform: em": [
+  "matrix(1, 0, 0, 1, 40, 0)"
+ ],
+ "font-size > filter: em": [
+  "blur(10px)"
+ ],
+ "font-size > child filter: em": [
+  "blur(10px)"
+ ],
+ "font-size > clip-path: em": [
+  "inset(20px)"
+ ],
+ "font-size > child clip-path: em": [
+  "inset(20px)"
+ ],
+ "font-size > box-shadow: em": [
+  "rgb(1, 2, 3) 0px 0px 20px 0px"
+ ],
+ "font-size > child box-shadow: em": [
+  "rgb(1, 2, 3) 0px 0px 20px 0px"
+ ],
+ "font-size > text-shadow: em": [
+  "rgb(1, 2, 3) 0px 0px 20px"
+ ],
+ "font-size > child text-shadow: em": [
+  "rgb(1, 2, 3) 0px 0px 20px"
+ ],
+ "font-size > transform-origin: em": [
+  "20px 20px"
+ ],
+ "font-size > child transform-origin: em": [
+  "20px 20px"
+ ],
+ "font-size > border-left-width: em": [
+  "10px"
+ ],
+ "font-size > child border-left-width: em": [
+  "10px"
+ ],
+ "font-size > grid-template-columns: em": [
+  "40px 60px"
+ ],
+ "font-size > child grid-template-columns: em": [
+  "40px 60px"
+ ],
+ "font-size > child font-size: 2em": [
+  "40px",
+  "40px"
+ ],
+ "font-size > child font-size: 150%": [
+  "30px",
+  "30px"
+ ],
+ "font-size > child font-size: larger": [
+  "24px",
+  "24px"
+ ],
+ "font-size > child font-size: calc(1em + 4px)": [
+  "24px",
+  "24px"
+ ],
+ "font-size > child font-size: inherit": [
+  "20px",
+  "20px"
+ ],
+ "font-size > line-height: 150%": [
+  "15px",
+  "15px"
+ ],
+ "font-size > line-height: 1.5": [
+  "30px",
+  "30px"
+ ],
+ "font-size of :root > rem": [
+  "40px",
+  "20px",
+  "60px"
+ ],
+ "font-size of the parent > em two levels down": [
+  "40px",
+  "80px",
+  "80px"
+ ],
+ "font-size keyframes in em": [
+  "20px",
+  "40px"
+ ],
+ "font-size and an em width keyframe": [
+  "40px"
+ ],
+ "font-size > !important font-size": [
+  "12px",
+  "24px"
+ ],
+ "color > background-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child background-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > border-top-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child border-top-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > outline-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child outline-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > text-decoration-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child text-decoration-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > fill: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child fill: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > stroke: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child stroke: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > caret-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child caret-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > -webkit-text-stroke-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child -webkit-text-stroke-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > column-rule-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child column-rule-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > text-emphasis-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child text-emphasis-color: currentcolor": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > box-shadow: currentcolor": [
+  "rgb(100, 50, 25) 0px 0px 4px 0px"
+ ],
+ "color > color-mix(currentcolor)": [
+  "color(srgb 0.696078 0.598039 0.54902)"
+ ],
+ "color > child color: inherit": [
+  "rgb(100, 50, 25)"
+ ],
+ "color > child color of its own": [
+  "rgb(0, 0, 0)"
+ ],
+ "width > child width: inherit": [
+  "200px",
+  "200px"
+ ],
+ "height > child height: inherit": [
+  "100px",
+  "100px"
+ ],
+ "padding-left > child padding-left: inherit": [
+  "20px",
+  "20px"
+ ],
+ "margin-left > child margin-left: inherit": [
+  "20px",
+  "20px"
+ ],
+ "opacity > child opacity: inherit": [
+  "0.5",
+  "0.5"
+ ],
+ "transform > child transform: inherit": [
+  "matrix(1, 0, 0, 1, 50, 0)",
+  "matrix(1, 0, 0, 1, 50, 0)"
+ ],
+ "background-color > child background-color: inherit": [
+  "rgb(100, 50, 25)",
+  "rgb(100, 50, 25)"
+ ],
+ "border-top-left-radius > child border-top-left-radius: inherit": [
+  "10px",
+  "10px"
+ ],
+ "row-gap > child row-gap: inherit": [
+  "10px",
+  "10px"
+ ],
+ "filter > child filter: inherit": [
+  "blur(5px)",
+  "blur(5px)"
+ ],
+ "clip-path > child clip-path: inherit": [
+  "inset(10px)",
+  "inset(10px)"
+ ],
+ "box-shadow > child box-shadow: inherit": [
+  "rgb(0, 0, 0) 0px 0px 10px 0px",
+  "rgb(0, 0, 0) 0px 0px 10px 0px"
+ ],
+ "translate > child translate: inherit": [
+  "50px",
+  "50px"
+ ],
+ "letter-spacing > child letter-spacing: inherit": [
+  "5px",
+  "5px"
+ ],
+ "word-spacing > child word-spacing: inherit": [
+  "5px",
+  "5px"
+ ],
+ "line-height > child line-height: inherit": [
+  "20px",
+  "20px"
+ ],
+ "font-weight > child font-weight: inherit": [
+  "500",
+  "500"
+ ],
+ "visibility > child visibility: inherit": [
+  "visible",
+  "visible"
+ ],
+ "text-indent > child text-indent: inherit": [
+  "10px",
+  "10px"
+ ],
+ "flex-grow > child flex-grow: inherit": [
+  "1",
+  "1"
+ ],
+ "z-index > child z-index: inherit": [
+  "5",
+  "5"
+ ],
+ "stroke-width > child stroke-width: inherit": [
+  "5px",
+  "5px"
+ ],
+ "fill-opacity > child fill-opacity: inherit": [
+  "0.5",
+  "0.5"
+ ],
+ "width > child width: 50%": [
+  "100px",
+  "0 0 100 0"
+ ],
+ "height > child height: 50%": [
+  "100px",
+  "0 0 400 100"
+ ],
+ "padding-left > child position": [
+  "20 0 380 0",
+  "20 0 380 0"
+ ],
+ "width > offsetWidth": [
+  "0 0 200 0",
+  "0 0 200 0"
+ ],
+ "width: !important wins": [
+  "50px",
+  "0 0 50 0"
+ ],
+ "font-size > em in a CSS animation": [
+  "40px",
+  "0 0 40 0"
+ ],
+ "font-size > ::before em": [
+  "0 5 40 5"
+ ]
+}

@@ -5,10 +5,10 @@
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use ve_anim::{AnimatedCustomValue, CssAnimationSpec, KeyframeInput, specs_from_style};
+use ve_anim::{AnimatedCustomValue, AnimatedValue, CssAnimationSpec, KeyframeInput, specs_from_style};
 use ve_dom::{Document, NodeId};
 use ve_style::registered::RegisteredProperty;
-use ve_style::typed::{AnimatedCustom, ComputedStyle, Longhand, StyleEngine, StyleMap};
+use ve_style::typed::{Animated, ComputedStyle, Longhand, StyleEngine, StyleMap};
 use ve_style::{FontFaceRule, FontUnits, KeyframesRule, SelectorList, StyleSources, collect_style_sources};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -37,7 +37,7 @@ pub trait PageHost {
         SelectorList::parse(selector).and_then(|l| l.matches(doc, node)).map_err(|e| e.to_string())
     }
 
-    /// One computed (not animated) value as `getComputedStyle` prints it: a longhand, a shorthand or a custom property.
+    /// One computed value as `getComputedStyle` prints it: a longhand, a shorthand or a custom property.
     fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String>;
     /// The names `getComputedStyle` lists for `node`.
     fn computed_names(&mut self, doc: &Document, node: NodeId) -> Vec<String>;
@@ -48,8 +48,9 @@ pub trait PageHost {
     fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
         self.computed_property(doc, node, name)
     }
-    /// The custom properties an animation sets now: `computed_property` and `animation_base` answer with them in force.
-    fn animate_custom(&mut self, values: Vec<AnimatedCustomValue>);
+    /// The values animations set now: `computed_property` and the rects answer with all of them in force, `animation_base`
+    /// with the custom properties only.
+    fn animate(&mut self, animated: Animated);
     /// The `@property` rule of a custom property.
     fn registered(&mut self, doc: &Document, name: &str) -> Option<Arc<RegisteredProperty>>;
     /// Every `@keyframes` rule of the document's style sheets.
@@ -58,9 +59,8 @@ pub trait PageHost {
     /// Called once with the parsed page, before any script runs.
     fn prepare(&mut self, _doc: &mut Document) {}
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect;
-    /// `getBoundingClientRect()`: `bounding_rect` through the transforms of the node and its ancestors, with the
-    /// `animated` transform values of the current time over the computed styles.
-    fn client_rect(&mut self, doc: &Document, node: NodeId, _animated: &[(NodeId, String, String)]) -> Rect {
+    /// `getBoundingClientRect()`: `bounding_rect` through the transforms of the node and its ancestors.
+    fn client_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
         self.bounding_rect(doc, node)
     }
     /// Called when a face loads. Err names why it failed.
@@ -145,21 +145,24 @@ pub struct BasicHost {
     sources: Vec<String>,
     engine: StyleEngine,
     cache: Option<(u64, Rc<StyleMap>)>,
-    custom: AnimatedCustom,
+    animated: Animated,
 }
 
-/// Sampled custom properties as the cascade takes them.
-pub fn by_node(values: Vec<AnimatedCustomValue>) -> AnimatedCustom {
-    let mut out = AnimatedCustom::new();
+/// The sampled values as the cascade takes them.
+pub fn animated_by_node(custom: Vec<AnimatedCustomValue>, values: &[AnimatedValue]) -> Animated {
+    let mut out = Animated::default();
+    for v in custom {
+        out.custom.entry(v.node).or_default().push((v.name, v.value));
+    }
     for v in values {
-        out.entry(v.node).or_default().push((v.name, v.value));
+        out.values.entry(v.node).or_default().push(v.value.property().clone());
     }
     out
 }
 
 impl BasicHost {
     pub fn new(base_dir: &Path, viewport: (f64, f64)) -> BasicHost {
-        BasicHost { base_dir: base_dir.to_path_buf(), viewport, sources: Vec::new(), engine: StyleEngine::default(), cache: None, custom: AnimatedCustom::new() }
+        BasicHost { base_dir: base_dir.to_path_buf(), viewport, sources: Vec::new(), engine: StyleEngine::default(), cache: None, animated: Animated::default() }
     }
 
     /// The typed cascade of the document, rebuilt when the style sheets or the document changed.
@@ -180,14 +183,13 @@ impl BasicHost {
         map
     }
 
-    /// `styles` with the animated custom properties in force.
-    fn styles_now(&mut self, doc: &Document) -> Rc<StyleMap> {
+    fn styles_with(&mut self, doc: &Document, animated: &Animated) -> Rc<StyleMap> {
         let base = self.styles(doc);
-        if self.custom.is_empty() {
+        if animated.is_empty() {
             return base;
         }
         let mut map = (*base).clone();
-        self.engine.resolve_animated(doc, &mut map, &self.custom, &mut |s| FontUnits::fallback(s.font_size()));
+        self.engine.resolve_animated(doc, &mut map, animated, &mut |s| FontUnits::fallback(s.font_size()));
         Rc::new(map)
     }
 }
@@ -198,7 +200,8 @@ impl PageHost for BasicHost {
     }
 
     fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        let styles = self.styles_now(doc);
+        let animated = self.animated.clone();
+        let styles = self.styles_with(doc, &animated);
         style_property(styles.get(node).filter(|_| doc.element(node).is_some())?, name)
     }
 
@@ -213,12 +216,13 @@ impl PageHost for BasicHost {
     }
 
     fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        let styles = self.styles_now(doc);
+        let custom = Animated { custom: self.animated.custom.clone(), ..Animated::default() };
+        let styles = self.styles_with(doc, &custom);
         style_base(styles.get(node).filter(|_| doc.element(node).is_some())?, name)
     }
 
-    fn animate_custom(&mut self, values: Vec<AnimatedCustomValue>) {
-        self.custom = by_node(values);
+    fn animate(&mut self, animated: Animated) {
+        self.animated = animated;
     }
 
     fn registered(&mut self, doc: &Document, name: &str) -> Option<Arc<RegisteredProperty>> {

@@ -3901,6 +3901,7 @@ name = "ve-render"
 version = "0.0.1"
 dependencies = [
  "png",
+ "serde_json",
  "thiserror",
  "ve-anim",
  "ve-canvas",

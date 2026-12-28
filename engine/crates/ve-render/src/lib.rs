@@ -284,8 +284,8 @@ impl PageRenderer {
             make_frame_documents(s);
             let mut images = canvas_images(s, rasters);
             videos.images(s, &mut images);
-            let samples = s.sample();
-            shared.borrow_mut().list(&s.document, &samples, &images)
+            s.sync_animations();
+            shared.borrow_mut().list(&s.document, &images)
         });
         self.shared.borrow_mut().timings.js += t.elapsed();
         let (list, tree) = made.ok_or_else(|| match self.check_faithful() {

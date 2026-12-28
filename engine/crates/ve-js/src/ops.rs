@@ -337,10 +337,7 @@ fn op_ve_pseudo(state: &mut OpState, id: u32, after: bool) -> u32 {
 #[string]
 fn op_ve_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> String {
     let key = if name.starts_with("--") { name } else { name.to_ascii_lowercase() };
-    let animated = ps(state).animated_values(node(id));
-    if let Some(v) = animated.get(&key) {
-        return v.clone();
-    }
+    ps(state).sync_animations();
     let PageState { document, host, .. } = ps(state);
     let computed = host.computed_property(document, node(id), &key);
     if matches!(key.as_str(), "width" | "height") && document.element(node(id)).is_some() && !computed.as_deref().is_some_and(|v| v.ends_with("px")) {
@@ -353,18 +350,9 @@ fn op_ve_computed_get(state: &mut OpState, id: u32, #[string] name: String) -> S
 #[op2]
 #[serde]
 fn op_ve_client_rect(state: &mut OpState, id: u32) -> Vec<f64> {
-    let mut animated = Vec::new();
-    let mut at = Some(node(id));
-    while let Some(n) = at {
-        for (name, value) in ps(state).animated_values(n) {
-            if matches!(name.as_str(), "transform" | "translate" | "rotate" | "scale" | "transform-origin") {
-                animated.push((n, name, value));
-            }
-        }
-        at = ps(state).document.parent(n);
-    }
+    ps(state).sync_animations();
     let PageState { document, host, .. } = ps(state);
-    let r = host.client_rect(document, node(id), &animated);
+    let r = host.client_rect(document, node(id));
     vec![r.x, r.y, r.width, r.height]
 }
 
@@ -393,8 +381,7 @@ fn op_ve_computed_names(state: &mut OpState, id: u32) -> Vec<String> {
 #[op2]
 #[serde]
 fn op_ve_rect(state: &mut OpState, id: u32) -> Vec<f64> {
-    ps(state).sync_css_animations();
-    ps(state).sync_custom();
+    ps(state).sync_animations();
     let PageState { document, host, .. } = ps(state);
     let r = host.bounding_rect(document, node(id));
     vec![r.x, r.y, r.width, r.height]
@@ -625,12 +612,6 @@ fn op_ve_node_animations(state: &mut OpState, id: u32) -> Vec<u32> {
 #[op2(fast)]
 fn op_ve_timeline_time(state: &mut OpState) -> f64 {
     ps(state).timeline.current_time()
-}
-
-#[op2]
-#[serde]
-fn op_ve_animated_values(state: &mut OpState, id: u32) -> Vec<(String, String)> {
-    ps(state).animated_values(node(id)).into_iter().collect()
 }
 
 // ---- fonts, files, page info ---------------------------------------------------------------------------------------
@@ -936,7 +917,7 @@ deno_core::extension!(
         op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_template_content, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
         op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_set_sheet, op_ve_pseudo, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
         op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
-        op_ve_animated_values, op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_image_prepare, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
+        op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_image_prepare, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
         op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,
     ],
 );

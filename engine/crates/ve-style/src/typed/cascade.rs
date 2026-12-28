@@ -1,7 +1,7 @@
 //! The typed cascade: declarations are parsed by lightningcss into typed longhands, applied in cascade order onto a
 //! `ComputedStyle`, and every declaration that does not map is recorded as `Unsupported`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
 use lightningcss::properties::{Property as P, PropertyId};
@@ -14,15 +14,25 @@ use super::types::{BorderStyle, Content, ContentItem, Display, Position, QuoteMa
 use super::unsupported::Unsupported;
 use crate::cascade::{Candidate, Origin, PRESENTATION, RankedRule, UA_CSS, rank, resolve_custom};
 use crate::registered::RegisteredProperty;
-use crate::sheet::{FontFaceRule, KeyframesRule, PseudoElement, parse_opts, parse_sheet};
+use crate::sheet::{FontFaceRule, KeyframesRule, PseudoElement, parse_opts, parse_sheet, printer};
 use crate::text::{RawDecl, parse_declarations};
 use crate::{FontUnits, LengthCtx, Rgba, StyleSources, substitute_vars};
 
 /// The font-relative units of a computed style's font.
 pub type Measure<'a> = &'a mut dyn FnMut(&ComputedStyle) -> FontUnits;
 
-/// The value an animation gives each custom property now, by element.
-pub type AnimatedCustom = BTreeMap<NodeId, Vec<(String, String)>>;
+/// The values animations set now, by element: custom properties as name and text, any other property typed.
+#[derive(Clone, Debug, Default)]
+pub struct Animated {
+    pub custom: BTreeMap<NodeId, Vec<(String, String)>>,
+    pub values: BTreeMap<NodeId, Vec<P<'static>>>,
+}
+
+impl Animated {
+    pub fn is_empty(&self) -> bool {
+        self.custom.is_empty() && self.values.is_empty()
+    }
+}
 
 #[derive(Clone, Copy, Debug)]
 enum Wide {
@@ -455,12 +465,6 @@ impl StyleEngine {
         Ok(())
     }
 
-    /// Lays one declared value over a computed style, as an animated value: no cascade, no `inherit`.
-    pub fn override_property(&self, style: &mut ComputedStyle, name: &str, text: &str) -> Result<(), String> {
-        let cx = Cx { len: style.ctx, parent_color: style.color, parent_weight: style.font_weight };
-        self.apply_text(style, name, text, &cx)
-    }
-
     /// Lays one typed lightningcss property (a shorthand is expanded) over a computed style.
     pub fn apply_property(&self, style: &mut ComputedStyle, prop: &P<'static>) -> Result<(), String> {
         let cx = Cx { len: style.ctx, parent_color: style.color, parent_weight: style.font_weight };
@@ -503,19 +507,38 @@ impl StyleEngine {
         self.resolve_into(doc, map, node, root_fs, &mut |s| FontUnits::fallback(s.font_size));
     }
 
-    /// Cascades again, with `animated` over the declared custom properties, every element that can read one of them.
-    pub fn resolve_animated(&self, doc: &Document, map: &mut StyleMap, animated: &AnimatedCustom, measure: Measure) {
-        let Some(root) = doc.document_element() else { return };
-        let quotes = doc.flat_descendants(root).into_iter().any(|n| doc.is_pseudo(n) && self.has_quotes(doc, n));
+    /// Puts the animated values in force: above the normal declarations and below the `!important` ones. An element is
+    /// cascaded again with everything under it when something can depend on the value; any other value is laid over the
+    /// element's own style. Returns the elements cascaded again; the others that changed are the keys of `animated`.
+    pub fn resolve_animated(&self, doc: &Document, map: &mut StyleMap, animated: &Animated, measure: Measure) -> Vec<NodeId> {
+        let Some(root) = doc.document_element() else { return Vec::new() };
         let root_fs = map.get(root).map_or(16.0, ComputedStyle::font_size);
-        let inside = |n: NodeId| std::iter::successors(doc.parent(n), |&p| doc.parent(p)).any(|p| animated.contains_key(&p));
-        for node in animated.keys().copied().filter(|&n| !inside(n)) {
-            self.resolve_over(doc, map, if quotes { root } else { node }, root_fs, animated, measure);
-            if quotes {
-                resolve_quotes(doc, map, root);
-                return;
+        let depended_on = |p: &P<'static>| longhand_of(p).is_none_or(|l| l.inherited() || matches!(l, Longhand::Display | Longhand::Position) || map.pinned.contains(&l));
+        let starts: BTreeSet<NodeId> = animated.custom.keys().copied().chain(animated.values.iter().filter(|(_, v)| v.iter().any(depended_on)).map(|(&n, _)| n)).collect();
+        let quotes = !starts.is_empty() && doc.flat_descendants(root).into_iter().any(|n| doc.is_pseudo(n) && self.has_quotes(doc, n));
+        let mut cascaded = Vec::new();
+        if quotes {
+            self.resolve_over(doc, map, root, root_fs, animated, measure);
+            resolve_quotes(doc, map, root);
+            cascaded = doc.flat_descendants(root);
+        } else {
+            let inside = |n: NodeId| std::iter::successors(doc.parent(n), |&p| doc.parent(p)).any(|p| starts.contains(&p));
+            for &node in starts.iter().filter(|&&n| !inside(n)) {
+                self.resolve_over(doc, map, node, root_fs, animated, measure);
+                cascaded.extend(doc.flat_descendants(node));
             }
         }
+        cascaded.sort_unstable();
+        cascaded.dedup();
+        for (&node, values) in animated.values.iter().filter(|(n, _)| cascaded.binary_search(n).is_err()) {
+            let Some(style) = map.get_mut(node) else { continue };
+            for v in values {
+                if let Err(why) = self.apply_property(style, v) {
+                    ve_dom::diag::unsupported(v.property_id().name(), &v.value_to_css_string(printer()).unwrap_or_default(), &why);
+                }
+            }
+        }
+        cascaded
     }
 
     fn has_quotes(&self, doc: &Document, pseudo: NodeId) -> bool {
@@ -524,10 +547,10 @@ impl StyleEngine {
     }
 
     fn resolve_into(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32, measure: Measure) {
-        self.resolve_over(doc, map, start, root_fs, &AnimatedCustom::new(), measure);
+        self.resolve_over(doc, map, start, root_fs, &Animated::default(), measure);
     }
 
-    fn resolve_over(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32, animated: &AnimatedCustom, measure: Measure) {
+    fn resolve_over(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32, animated: &Animated, measure: Measure) {
         let mut root_fs = root_fs;
         let mut stack = vec![start];
         while let Some(n) = stack.pop() {
@@ -535,7 +558,7 @@ impl StyleEngine {
                 continue;
             }
             let parent_style = doc.parent(n).filter(|p| doc.element(*p).is_some()).and_then(|p| map.get(p)).cloned();
-            let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs, animated.get(&n).map_or(&[], Vec::as_slice), measure);
+            let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs, animated, &mut map.pinned, measure);
             if n == start && doc.parent(n).is_some_and(|p| matches!(doc.node(p).kind, ve_dom::NodeKind::Document)) {
                 root_fs = style.font_size;
             }
@@ -546,7 +569,7 @@ impl StyleEngine {
         }
     }
 
-    fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32, animated: &[(String, String)], measure: Measure) -> ComputedStyle {
+    fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32, animated: &Animated, pinned: &mut Vec<Longhand>, measure: Measure) -> ComputedStyle {
         // A pseudo-element matches through its originating element.
         let of = doc.is_pseudo(node).then(|| doc.parent(node)).flatten();
         let wanted = of.map(|_| if doc.tag(node) == Some("::before") { PseudoElement::Before } else { PseudoElement::After });
@@ -591,7 +614,7 @@ impl StyleEngine {
             return ComputedStyle::default();
         }
 
-        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands, &self.registered, animated);
+        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands, &self.registered, animated.custom.get(&node).map_or(&[], Vec::as_slice));
         let mut style = ComputedStyle::default();
         if let Some(p) = parent {
             style.inherit_from(p);
@@ -603,8 +626,14 @@ impl StyleEngine {
             let found = RawDecl { name: format!("::{name}"), value: selector.to_string(), important: false };
             record(&mut style, &label, &found, "this pseudo-element is not drawn".to_string());
         }
+        let (animated_decls, animated_items) = animated_items(animated.values.get(&node).map_or(&[], Vec::as_slice));
+        let mut animated_work: Vec<(&RawDecl, Item)> = animated_items.into_iter().map(|(at, i)| (&animated_decls[at], i)).collect();
+        let is_animated = |d: &RawDecl| animated_decls.iter().any(|a| std::ptr::eq(a, d));
         let mut work: Vec<(&RawDecl, Item)> = Vec::new();
         for c in &cands {
+            if c.decl.important {
+                work.append(&mut animated_work);
+            }
             if c.decl.name.starts_with("--") {
                 if c.decl.value.trim().to_ascii_lowercase().starts_with("revert") {
                     record(&mut style, &label, c.decl, "revert is not supported".to_string());
@@ -613,10 +642,19 @@ impl StyleEngine {
             }
             let Some(text) = substitute_vars(&c.decl.value, &custom) else { continue };
             match self.parsed(&c.decl.name, &text) {
-                Ok(items) => work.extend(items.iter().map(|i| (c.decl, i.clone()))),
+                Ok(items) => {
+                    for i in items.iter() {
+                        // An animated value of this longhand must go through the cascade.
+                        if let Some(l) = i.longhand.filter(|l| (c.decl.important || matches!(i.action, Action::Wide(Wide::Inherit, _))) && !pinned.contains(l)) {
+                            pinned.push(l);
+                        }
+                        work.push((c.decl, i.clone()));
+                    }
+                }
                 Err(reason) => record(&mut style, &label, c.decl, reason),
             }
         }
+        work.append(&mut animated_work);
 
         let default = ComputedStyle::default();
         // These come first: the other lengths are read in the font they make.
@@ -643,8 +681,10 @@ impl StyleEngine {
                         Ok(())
                     }
                 };
-                if let Err(reason) = result {
-                    record(&mut style, &label, decl, reason);
+                match result {
+                    Err(reason) if is_animated(decl) => ve_dom::diag::unsupported(&decl.name, &decl.value, &reason),
+                    Err(reason) => record(&mut style, &label, decl, reason),
+                    Ok(()) => {}
                 }
             }
         }
@@ -661,6 +701,19 @@ impl StyleEngine {
         }
         style
     }
+}
+
+/// Animated values as declarations of the cascade; each item names its declaration by index.
+fn animated_items(values: &[P<'static>]) -> (Vec<RawDecl>, Vec<(usize, Item)>) {
+    let mut decls = Vec::with_capacity(values.len());
+    let mut items = Vec::with_capacity(values.len());
+    for (at, v) in values.iter().enumerate() {
+        decls.push(RawDecl { name: v.property_id().name().to_string(), value: v.value_to_css_string(printer()).unwrap_or_default(), important: false });
+        let mut longhands = Vec::new();
+        expand(v.clone(), &mut longhands);
+        items.extend(longhands.into_iter().map(|l| (at, Item { longhand: longhand_of(&l), action: Action::Set(Decl::Css(l)) })));
+    }
+    (decls, items)
 }
 
 /// Whether Chrome would put ink on the page for a pseudo-element rule that no box is made for. A still frame has no
@@ -782,6 +835,8 @@ fn element_label(doc: &Document, node: NodeId) -> String {
 #[derive(Clone, Debug, Default)]
 pub struct StyleMap {
     styles: Vec<ComputedStyle>,
+    /// The longhands some element declares `!important` or `inherit`.
+    pinned: Vec<Longhand>,
 }
 
 impl StyleMap {
@@ -792,7 +847,7 @@ impl StyleMap {
     }
 
     pub fn with_len(n: usize) -> Self {
-        StyleMap { styles: vec![ComputedStyle::default(); n] }
+        StyleMap { styles: vec![ComputedStyle::default(); n], pinned: Vec::new() }
     }
 
     pub fn get(&self, id: NodeId) -> Option<&ComputedStyle> {
