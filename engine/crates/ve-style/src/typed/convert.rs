@@ -52,6 +52,7 @@ pub(crate) enum Decl {
     Variations(Vec<FontVariation>),
     UnderlineOffset(Option<CssLp>),
     StrokeWidth(lightningcss::values::length::Length),
+    OutlineOffset(lightningcss::values::length::Length),
     StrokeColor(CssColor),
     StopColor(CssColor),
     StopOpacity(f32),
@@ -61,6 +62,14 @@ pub(crate) enum Decl {
     Features(Vec<FontFeature>),
     Quotes(Quotes),
     Content(Content),
+    Timing(Vec<TimingFunction>),
+    WhiteSpaceCollapse(WhiteSpaceCollapse),
+    TextWrapMode(TextWrapMode),
+    TextWrapStyle(TextWrapStyle),
+    Contain(Containment),
+    WillChange(Vec<String>),
+    TextAnchor(TextAnchor),
+    DominantBaseline(DominantBaseline),
     Inert,
 }
 
@@ -498,7 +507,7 @@ pub(crate) fn text_stroke(value: &str) -> Res<[(&'static str, String); 2]> {
     Ok([("-webkit-text-stroke-width", pick(&widths, "0px")), ("-webkit-text-stroke-color", pick(&colors, "currentcolor"))])
 }
 
-fn top_level_words(v: &str) -> Vec<&str> {
+pub(crate) fn top_level_words(v: &str) -> Vec<&str> {
     let (mut out, mut depth, mut start) = (Vec::new(), 0i32, None);
     for (i, ch) in v.char_indices() {
         match ch {
@@ -544,7 +553,15 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
             }
             origin_with_z(&parts)
         }
+        "white-space-collapse" => keyword(|t| WhiteSpaceCollapse::from_css(t).map(Decl::WhiteSpaceCollapse)),
+        "text-wrap-mode" => keyword(|t| TextWrapMode::from_css(t).map(Decl::TextWrapMode)),
+        "text-wrap-style" => keyword(|t| TextWrapStyle::from_css(t).map(Decl::TextWrapStyle)),
+        "contain" => containment(&v).map(Decl::Contain),
+        "will-change" => Ok(Decl::WillChange(v.split(',').map(|w| w.trim().to_string()).filter(|w| w != "auto").collect())),
+        "text-anchor" => keyword(|t| TextAnchor::from_css(t).map(Decl::TextAnchor)),
+        "dominant-baseline" => keyword(|t| DominantBaseline::from_css(t).map(Decl::DominantBaseline)),
         "image-rendering" => keyword(|t| ImageRendering::from_css(t).map(Decl::ImageRendering)),
+        "outline-offset" => lightningcss::values::length::Length::parse_string(&v).map(Decl::OutlineOffset).map_err(|e| format!("outline-offset `{v}` is not supported ({})", e.kind)),
         "-webkit-text-stroke-width" => stroke_width(&v).map(Decl::StrokeWidth),
         "-webkit-text-stroke-color" => CssColor::parse_string(&v).map(Decl::StrokeColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
         "-webkit-text-fill-color" => CssColor::parse_string(&v).map(Decl::TextFillColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
@@ -571,6 +588,24 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "font-optical-sizing" | "text-underline-position" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
         _ => return None,
     })
+}
+
+fn containment(v: &str) -> Res<Containment> {
+    let mut c = Containment::default();
+    for word in v.split_whitespace() {
+        match word {
+            "none" => {}
+            "strict" => c = Containment { size: true, inline_size: false, layout: true, style: true, paint: true },
+            "content" => c = Containment { size: false, inline_size: false, layout: true, style: true, paint: true },
+            "size" => c.size = true,
+            "inline-size" => c.inline_size = true,
+            "layout" => c.layout = true,
+            "style" => c.style = true,
+            "paint" => c.paint = true,
+            _ => return Err(format!("contain `{v}` is not supported")),
+        }
+    }
+    Ok(c)
 }
 
 /// `normal`, `none`, or a list of strings, `attr()` and quote marks. Text after `/` is spoken, not drawn.
@@ -607,6 +642,38 @@ fn content(value: &str) -> Res<Content> {
 pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
     match d {
         Decl::Css(p) => apply_css(style, p, cx),
+        Decl::WhiteSpaceCollapse(v) => {
+            style.white_space_collapse = *v;
+            Ok(())
+        }
+        Decl::TextWrapMode(v) => {
+            style.text_wrap_mode = *v;
+            Ok(())
+        }
+        Decl::TextWrapStyle(v) => {
+            style.text_wrap_style = *v;
+            Ok(())
+        }
+        Decl::Contain(v) => {
+            style.contain = *v;
+            Ok(())
+        }
+        Decl::WillChange(v) => {
+            style.will_change.clone_from(v);
+            Ok(())
+        }
+        Decl::TextAnchor(v) => {
+            style.text_anchor = *v;
+            Ok(())
+        }
+        Decl::DominantBaseline(v) => {
+            style.dominant_baseline = *v;
+            Ok(())
+        }
+        Decl::Timing(v) => {
+            style.animation_timing_function = v.clone();
+            Ok(())
+        }
         Decl::Isolation(v) => {
             style.isolation = *v;
             Ok(())
@@ -641,6 +708,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::UnderlineOffset(v) => {
             s_offset(style, v, cx)?;
+            Ok(())
+        }
+        Decl::OutlineOffset(v) => {
+            style.outline_offset = resolve_length(v, cx.len)?;
             Ok(())
         }
         Decl::StrokeWidth(v) => {
@@ -792,6 +863,9 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::BorderRightColor(v) => s.border_right_color = color(v)?,
         P::BorderBottomColor(v) => s.border_bottom_color = color(v)?,
         P::BorderLeftColor(v) => s.border_left_color = color(v)?,
+        P::OutlineWidth(v) => s.outline_width = border_width(v, c)?,
+        P::OutlineStyle(v) => s.outline_style = key(v, BorderStyle::from_css, "outline-style")?,
+        P::OutlineColor(v) => s.outline_color = color(v)?,
         P::BorderTopLeftRadius(v, _) => s.border_top_left_radius = radius(v, c)?,
         P::BorderTopRightRadius(v, _) => s.border_top_right_radius = radius(v, c)?,
         P::BorderBottomRightRadius(v, _) => s.border_bottom_right_radius = radius(v, c)?,
@@ -873,7 +947,6 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
                 }
             }
         }
-        P::WhiteSpace(v) => s.white_space = key(v, WhiteSpace::from_css, "white-space")?,
         P::TextAlign(v) => s.text_align = key(v, TextAlign::from_css, "text-align")?,
         P::TextTransform(v) => s.text_transform = key(v, TextTransform::from_css, "text-transform")?,
         P::WordBreak(v) => s.word_break = key(v, WordBreak::from_css, "word-break")?,
@@ -894,14 +967,14 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         }
         P::Rotate(v) => {
             s.rotate = match v {
-                Rotate::None => AxisAngle { x: 0.0, y: 0.0, z: 1.0, angle: 0.0 },
-                Rotate::XYZ { x, y, z, angle: a } => AxisAngle { x: *x, y: *y, z: *z, angle: angle(a) },
+                Rotate::None => None,
+                Rotate::XYZ { x, y, z, angle: a } => Some(AxisAngle { x: *x, y: *y, z: *z, angle: angle(a) }),
             }
         }
         P::Scale(v) => {
             s.scale = match v {
-                Scale::None => (1.0, 1.0, 1.0),
-                Scale::XYZ { x, y, z } => (number_or_percent(x), number_or_percent(y), number_or_percent(z)),
+                Scale::None => None,
+                Scale::XYZ { x, y, z } => Some((number_or_percent(x), number_or_percent(y), number_or_percent(z))),
             }
         }
         P::Perspective(v, _) => {
@@ -986,7 +1059,7 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         }
         P::AnimationDuration(v, _) => s.animation_duration = v.iter().map(time_ms).collect(),
         P::AnimationDelay(v, _) => s.animation_delay = v.iter().map(time_ms).collect(),
-        P::AnimationTimingFunction(v, _) => s.animation_timing_function = v.iter().cloned().collect(),
+        P::AnimationTimingFunction(v, _) => s.animation_timing_function = v.iter().cloned().map(TimingFunction::Css).collect(),
         P::AnimationIterationCount(v, _) => {
             use lightningcss::properties::animation::AnimationIterationCount as I;
             s.animation_iteration_count = v

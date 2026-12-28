@@ -21,6 +21,8 @@ pub enum Consumer {
     Comp,
     Anim,
     Images,
+    /// `ComputedStyle::contexts` and `used_z_index`.
+    Contexts,
 }
 
 macro_rules! getter {
@@ -74,13 +76,14 @@ macro_rules! registry {
             pub(crate) custom: Arc<BTreeMap<String, String>>,
             pub(crate) unsupported: Vec<Unsupported>,
             pub(crate) ctx: LengthCtx,
-            /// An animation writes this element's opacity now: Chrome makes it a backdrop root, also at opacity 1.
-            pub animates_opacity: bool,
+            /// The properties an animation writes on this element now. Web Animations: they act as named by `will-change`.
+            pub animated: Vec<String>,
+            pub(crate) in_flex_or_grid: bool,
         }
 
         impl Clone for ComputedStyle {
             fn clone(&self) -> Self {
-                ComputedStyle { $($f: self.$f.clone(),)* custom: self.custom.clone(), unsupported: self.unsupported.clone(), ctx: self.ctx, animates_opacity: self.animates_opacity }
+                ComputedStyle { $($f: self.$f.clone(),)* custom: self.custom.clone(), unsupported: self.unsupported.clone(), ctx: self.ctx, animated: self.animated.clone(), in_flex_or_grid: self.in_flex_or_grid }
             }
 
             /// Field by field, so a field's heap buffer is reused: a frame's animated styles are put back this way.
@@ -89,7 +92,8 @@ macro_rules! registry {
                 self.custom.clone_from(&from.custom);
                 self.unsupported.clone_from(&from.unsupported);
                 self.ctx = from.ctx;
-                self.animates_opacity = from.animates_opacity;
+                self.animated.clone_from(&from.animated);
+                self.in_flex_or_grid = from.in_flex_or_grid;
             }
         }
 
@@ -100,7 +104,8 @@ macro_rules! registry {
                     custom: Arc::default(),
                     unsupported: Vec::new(),
                     ctx: LengthCtx::default(),
-                    animates_opacity: false,
+                    animated: Vec::new(),
+                    in_flex_or_grid: false,
                 }
             }
         }
@@ -164,6 +169,10 @@ registry! {
     BorderRightColor, "border-right-color", border_right_color, ColorValue, ColorValue::Current, copy, false, Paint;
     BorderBottomColor, "border-bottom-color", border_bottom_color, ColorValue, ColorValue::Current, copy, false, Paint;
     BorderLeftColor, "border-left-color", border_left_color, ColorValue, ColorValue::Current, copy, false, Paint;
+    OutlineWidth, "outline-width", outline_width, f32, 3.0, copy, false, Paint;
+    OutlineStyle, "outline-style", outline_style, BorderStyle, BorderStyle::None, copy, false, Paint;
+    OutlineColor, "outline-color", outline_color, ColorValue, ColorValue::Current, copy, false, Paint;
+    OutlineOffset, "outline-offset", outline_offset, f32, 0.0, copy, false, Paint;
     BorderTopLeftRadius, "border-top-left-radius", border_top_left_radius, CornerRadius, CornerRadius::default(), copy, false, Paint;
     BorderTopRightRadius, "border-top-right-radius", border_top_right_radius, CornerRadius, CornerRadius::default(), copy, false, Paint;
     BorderBottomRightRadius, "border-bottom-right-radius", border_bottom_right_radius, CornerRadius, CornerRadius::default(), copy, false, Paint;
@@ -198,7 +207,9 @@ registry! {
     FontStyle, "font-style", font_style, FontStyle, FontStyle::Normal, copy, true, Text;
     LetterSpacing, "letter-spacing", letter_spacing, f32, 0.0, copy, true, Text;
     LineHeight, "line-height", line_height, LineHeight, LineHeight::Normal, copy, true, Text;
-    WhiteSpace, "white-space", white_space, WhiteSpace, WhiteSpace::Normal, copy, true, Text;
+    WhiteSpaceCollapse, "white-space-collapse", white_space_collapse, WhiteSpaceCollapse, WhiteSpaceCollapse::Collapse, copy, true, Text;
+    TextWrapMode, "text-wrap-mode", text_wrap_mode, TextWrapMode, TextWrapMode::Wrap, copy, true, Text;
+    TextWrapStyle, "text-wrap-style", text_wrap_style, TextWrapStyle, TextWrapStyle::Auto, copy, true, Text;
     TextAlign, "text-align", text_align, TextAlign, TextAlign::Start, copy, true, Text;
     TextTransform, "text-transform", text_transform, TextTransform, TextTransform::None, copy, true, Text;
     WordBreak, "word-break", word_break, WordBreak, WordBreak::Normal, copy, true, Text;
@@ -229,8 +240,10 @@ registry! {
     Opacity, "opacity", opacity, f32, 1.0, copy, false, Paint;
     Transform, "transform", transform, Vec<TransformOp>, Vec::new(), ref, false, Paint;
     Translate, "translate", translate, Option<(LengthPercentage, LengthPercentage, f32)>, None, copy, false, Paint;
-    Rotate, "rotate", rotate, AxisAngle, AxisAngle { x: 0.0, y: 0.0, z: 1.0, angle: 0.0 }, copy, false, Paint;
-    Scale, "scale", scale, (f32, f32, f32), (1.0, 1.0, 1.0), copy, false, Paint;
+    Rotate, "rotate", rotate, Option<AxisAngle>, None, copy, false, Paint;
+    Scale, "scale", scale, Option<(f32, f32, f32)>, None, copy, false, Paint;
+    Contain, "contain", contain, Containment, Containment::default(), copy, false, Layout;
+    WillChange, "will-change", will_change, Vec<String>, Vec::new(), ref, false, Contexts;
     TransformOrigin, "transform-origin", transform_origin, Origin, Origin { x: LengthPercentage::percent(50.0), y: LengthPercentage::percent(50.0), z: 0.0 }, copy, false, Paint;
     Perspective, "perspective", perspective, Option<f32>, None, copy, false, Paint;
     PerspectiveOrigin, "perspective-origin", perspective_origin, Origin, Origin { x: LengthPercentage::percent(50.0), y: LengthPercentage::percent(50.0), z: 0.0 }, copy, false, Paint;
@@ -242,7 +255,7 @@ registry! {
     ClipPath, "clip-path", clip_path, Option<CssClipPath<'static>>, None, ref, false, Paint;
     MixBlendMode, "mix-blend-mode", mix_blend_mode, BlendMode, BlendMode::Normal, copy, false, Paint;
     Isolation, "isolation", isolation, Isolation, Isolation::Auto, copy, false, Paint;
-    ZIndex, "z-index", z_index, Option<i32>, None, copy, false, Paint;
+    ZIndex, "z-index", z_index, Option<i32>, None, copy, false, Contexts;
     Visibility, "visibility", visibility, Visibility, Visibility::Visible, copy, true, Paint;
     BackgroundColor, "background-color", background_color, ColorValue, ColorValue::Rgba(Rgba::TRANSPARENT), copy, false, Paint;
     BackgroundImage, "background-image", background_image, Vec<Image<'static>>, Vec::new(), ref, false, Paint;
@@ -268,6 +281,8 @@ registry! {
     StrokeMiterlimit, "stroke-miterlimit", stroke_miterlimit, f32, 4.0, copy, true, Paint;
     StopColor, "stop-color", stop_color, ColorValue, ColorValue::Rgba(Rgba::BLACK), copy, false, Paint;
     StopOpacity, "stop-opacity", stop_opacity, f32, 1.0, copy, false, Paint;
+    TextAnchor, "text-anchor", text_anchor, TextAnchor, TextAnchor::Start, copy, true, Paint;
+    DominantBaseline, "dominant-baseline", dominant_baseline, DominantBaseline, DominantBaseline::Auto, copy, true, Paint;
     StrokeLinecap, "stroke-linecap", stroke_linecap, StrokeLinecap, StrokeLinecap::Butt, copy, true, Paint;
     StrokeLinejoin, "stroke-linejoin", stroke_linejoin, StrokeLinejoin, StrokeLinejoin::Miter, copy, true, Paint;
     StrokeDasharray, "stroke-dasharray", stroke_dasharray, Vec<f32>, Vec::new(), ref, true, Paint;
@@ -277,7 +292,7 @@ registry! {
     AnimationName, "animation-name", animation_name, Vec<String>, Vec::new(), ref, false, Anim;
     AnimationDuration, "animation-duration", animation_duration, Vec<f32>, vec![0.0], ref, false, Anim;
     AnimationDelay, "animation-delay", animation_delay, Vec<f32>, vec![0.0], ref, false, Anim;
-    AnimationTimingFunction, "animation-timing-function", animation_timing_function, Vec<EasingFunction>, vec![EasingFunction::Ease], ref, false, Anim;
+    AnimationTimingFunction, "animation-timing-function", animation_timing_function, Vec<TimingFunction>, vec![TimingFunction::Css(EasingFunction::Ease)], ref, false, Anim;
     AnimationIterationCount, "animation-iteration-count", animation_iteration_count, Vec<f32>, vec![1.0], ref, false, Anim;
     AnimationDirection, "animation-direction", animation_direction, Vec<AnimationDirection>, vec![AnimationDirection::Normal], ref, false, Anim;
     AnimationFillMode, "animation-fill-mode", animation_fill_mode, Vec<AnimationFillMode>, vec![AnimationFillMode::None], ref, false, Anim;
@@ -286,9 +301,64 @@ registry! {
 
 /// Properties the engine accepts and has no effect to draw: they change nothing in a still frame. Anything else that is not in
 /// the registry is `Unsupported`.
-pub const INERT: &[&str] = &["cursor", "pointer-events", "user-select", "-webkit-user-select", "will-change", "contain", "text-rendering", "-webkit-font-smoothing", "-moz-osx-font-smoothing", "font-synthesis", "scroll-behavior", "-webkit-tap-highlight-color"];
+pub const INERT: &[&str] = &[
+    "cursor", "pointer-events", "user-select", "-webkit-user-select", "-webkit-user-drag", "-webkit-touch-callout", "text-rendering",
+    "-webkit-font-smoothing", "-moz-osx-font-smoothing", "font-synthesis", "scroll-behavior", "-webkit-tap-highlight-color",
+    // Input, scrolling and the caret. The reference Chrome hides its scrollbars.
+    "touch-action", "caret", "caret-color", "caret-animation", "caret-shape", "interactivity", "interest-delay", "interest-delay-start", "interest-delay-end",
+    "scroll-margin", "scroll-margin-top", "scroll-margin-right", "scroll-margin-bottom", "scroll-margin-left",
+    "scroll-margin-block", "scroll-margin-block-start", "scroll-margin-block-end", "scroll-margin-inline", "scroll-margin-inline-start", "scroll-margin-inline-end",
+    "scroll-padding", "scroll-padding-top", "scroll-padding-right", "scroll-padding-bottom", "scroll-padding-left",
+    "scroll-padding-block", "scroll-padding-block-start", "scroll-padding-block-end", "scroll-padding-inline", "scroll-padding-inline-start", "scroll-padding-inline-end",
+    "scroll-snap-type", "scroll-snap-align", "scroll-snap-stop",
+    "overscroll-behavior", "overscroll-behavior-x", "overscroll-behavior-y", "overscroll-behavior-block", "overscroll-behavior-inline",
+    "scrollbar-width", "scrollbar-color", "scrollbar-gutter",
+    // Pages of paper, spoken text and forced colors.
+    "break-before", "break-after", "break-inside", "page-break-before", "page-break-after", "page-break-inside", "orphans", "widows", "page",
+    "print-color-adjust", "-webkit-print-color-adjust", "speak", "speak-as", "forced-color-adjust",
+];
+
+const HOLDERS: &[&str] =
+    &["transform", "translate", "rotate", "scale", "perspective", "transform-style", "filter", "backdrop-filter", "contain", "offset", "offset-path", "offset-position"];
+const STACKERS: &[&str] = &["opacity", "mask", "mask-image", "-webkit-mask", "-webkit-mask-image", "clip-path", "mix-blend-mode", "isolation", "position", "-webkit-box-reflect", "view-transition-name"];
 
 impl ComputedStyle {
+    /// Whether `will-change` or an animation names one of these properties.
+    pub fn will_change_any(&self, names: &[&str]) -> bool {
+        self.will_change().iter().chain(&self.animated).any(|w| names.contains(&w.as_str()))
+    }
+
+    /// The one rule for stacking contexts and containing blocks. tests/css/contexts.json holds Chrome's answers.
+    pub fn contexts(&self) -> Contexts {
+        let holds_fixed = !self.transform.is_empty()
+            || self.translate.is_some()
+            || self.rotate.is_some()
+            || self.scale.is_some()
+            || self.perspective.is_some()
+            || self.transform_style == TransformStyle::Preserve3d
+            || !self.filter.is_empty()
+            || !self.backdrop_filter.is_empty()
+            || self.contain.layout
+            || self.contain.paint
+            || self.will_change_any(HOLDERS);
+        let stacks = holds_fixed
+            || matches!(self.position, Position::Fixed | Position::Sticky)
+            || self.used_z_index().is_some()
+            || self.opacity < 1.0
+            || self.mask_image.iter().any(|i| !matches!(i, Image::None))
+            || self.clip_path.is_some()
+            || self.mix_blend_mode != BlendMode::Normal
+            || self.isolation == Isolation::Isolate
+            || self.will_change_any(STACKERS);
+        let holds_absolute = holds_fixed || self.position != Position::Static || self.will_change_any(&["position"]);
+        Contexts { stacks, holds_absolute, holds_fixed }
+    }
+
+    /// `z-index` applies to positioned boxes and to flex and grid items.
+    pub fn used_z_index(&self) -> Option<i32> {
+        self.z_index().filter(|_| self.position != Position::Static || self.in_flex_or_grid)
+    }
+
     /// A `ColorValue` as sRGB: `currentcolor` takes this element's `color`.
     pub fn resolve_color(&self, c: ColorValue) -> Rgba {
         match c {

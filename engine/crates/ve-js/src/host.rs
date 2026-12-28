@@ -8,7 +8,7 @@ use std::sync::Arc;
 use ve_anim::{AnimatedCustomValue, AnimatedValue, CssAnimationSpec, KeyframeInput, specs_from_style};
 use ve_dom::{Document, NodeId};
 use ve_style::registered::RegisteredProperty;
-use ve_style::typed::{Animated, ComputedStyle, Longhand, StyleEngine, StyleMap};
+use ve_style::typed::{Animated, ComputedStyle, INERT, Longhand, StyleEngine, StyleMap};
 use ve_style::{FontFaceRule, FontUnits, KeyframesRule, SelectorList, StyleSources, collect_style_sources};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -128,7 +128,11 @@ pub fn animation_nodes(doc: &Document, styles: &StyleMap) -> Vec<NodeId> {
 
 /// `getComputedStyle` text of one property of an element's style.
 pub fn style_property(style: &ComputedStyle, name: &str) -> Option<String> {
-    style.computed_text(name)
+    let text = style.computed_text(name);
+    if text.is_none() && INERT.contains(&name) {
+        ve_dom::diag::unsupported(name, "", "a script reads it, and the engine does not keep its value");
+    }
+    text
 }
 
 /// The text an animation reads as the underlying value of `name`.

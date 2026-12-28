@@ -3,6 +3,7 @@
 mod mask;
 mod svgmask;
 
+use crate::border::{self, Edge};
 use crate::convert::{self, record};
 use crate::decoration::{self, Decoration, Layer};
 use crate::image as geo;
@@ -16,9 +17,15 @@ use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
 use ve_style::{Rgba, parse_declarations, substitute_vars};
 use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundClip, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, Visibility, css};
 
+/// Filter Effects 2: `will-change` of these makes a backdrop root, whatever their value is.
+const BACKDROP_ROOTS: &[&str] = &["opacity", "filter", "backdrop-filter", "mask", "mask-image", "clip-path", "mix-blend-mode"];
+
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 /// The 3D map of the plane of box `id` (style `s`) to its parent's: the parent's `perspective`, then `transform` about its origin.
 fn plane(layout: &LayoutTree, styles: &StyleMap, id: BoxId, s: &ComputedStyle) -> Mat4 {
+    if layout.get(id).kind == BoxKind::Inline {
+        return Mat4::IDENTITY;
+    }
     let rect = layout.get(id).rect;
     let o = s.transform_origin();
     let (px, py, pz) = ((rect.x + o.x.resolve(rect.w)) as f64, (rect.y + o.y.resolve(rect.h)) as f64, o.z as f64);
@@ -200,7 +207,7 @@ impl<'a> Builder<'a> {
     }
 
     fn clips_overflow(s: &ComputedStyle) -> bool {
-        s.overflow_x() != Overflow::Visible || s.overflow_y() != Overflow::Visible
+        s.overflow_x() != Overflow::Visible || s.overflow_y() != Overflow::Visible || s.contain().paint
     }
 
     /// The root's overflow, or the body's when the root's is `visible`, belongs to the viewport and clips nothing.
@@ -265,10 +272,11 @@ impl<'a> Builder<'a> {
             l.isolate = true;
             any = true;
         }
-        any |= s.animates_opacity;
+        let will_be_backdrop_root = s.will_change_any(BACKDROP_ROOTS);
+        any |= will_be_backdrop_root;
         l.backdrop = self.backdrop(id, s, &l);
         any |= l.backdrop.is_some();
-        l.backdrop_root = l.opacity < 1.0 || s.animates_opacity || !l.filters.is_empty() || s.clip_path().is_some() || l.blend != BlendMode::Normal || l.backdrop.is_some();
+        l.backdrop_root = l.opacity < 1.0 || will_be_backdrop_root || !l.filters.is_empty() || s.clip_path().is_some() || l.blend != BlendMode::Normal || l.backdrop.is_some();
         if any && l.clip.is_none() && l.filters.is_empty() && (l.opacity < 1.0 || l.blend != BlendMode::Normal || l.isolate) && s.box_shadow().is_empty() {
             l.clip = Some(Clip::Rect { rect: self.ink_bounds(id), radii: CornerRadii::default() });
         }
@@ -419,13 +427,6 @@ impl<'a> Builder<'a> {
         self.layout.get(id).children.iter().fold(own, |m, c| m.max(self.shadow_reach(*c)))
     }
 
-    fn forms_context(&self, s: &ComputedStyle, layer: &Option<LayerParams>) -> bool {
-        layer.is_some()
-            || s.transform_style() == TransformStyle::Preserve3d
-            || (s.position() != Position::Static && s.z_index().is_some())
-            || s.mask_image().iter().any(|i| !matches!(i, css::Image::None))
-    }
-
     fn subtree_blends(&self, id: BoxId) -> bool {
         if let Some(hit) = self.blends.borrow().get(&id) {
             return *hit;
@@ -453,7 +454,7 @@ impl<'a> Builder<'a> {
         }
         let mut layer = style.and_then(|s| self.layer_params(id, s));
         if let (Some(s), None) = (style, &layer)
-            && self.forms_context(s, &layer) && self.subtree_blends(id) {
+            && s.contexts().stacks && self.subtree_blends(id) {
                 layer = Some(LayerParams { isolate: true, ..LayerParams::default() });
             }
         let mask = style.and_then(|s| self.mask_plan(id, s));
@@ -497,8 +498,7 @@ impl<'a> Builder<'a> {
         let style = self.style(id);
         let clip = style.is_some_and(Self::clips_overflow) && !self.overflow_goes_to_viewport(id);
         if clip {
-            let rect = self.rect_of(id);
-            let radii = style.map_or_else(CornerRadii::default, |s| self.radii(id, s));
+            let (rect, radii) = style.map_or_else(|| (self.rect_of(id), CornerRadii::default()), |s| self.overflow_clip(id, s));
             self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
         }
         let mut g = Gathered::default();
@@ -512,11 +512,19 @@ impl<'a> Builder<'a> {
         for (_, c) in std::mem::take(&mut g.neg) {
             self.paint_tree(c);
         }
-        for f in std::mem::take(&mut g.flow) {
-            match f {
+        for f in &g.flow {
+            match *f {
                 Flow::Decor(c) => self.decor(c),
                 Flow::Atomic(c) => self.paint_tree(c),
             }
+        }
+        for f in std::mem::take(&mut g.flow) {
+            if let Flow::Decor(c) = f {
+                self.push_outline(c);
+            }
+        }
+        if !clip {
+            self.push_outline(id);
         }
         for (_, c) in std::mem::take(&mut g.pos) {
             if escaping && self.style(c).is_some_and(|s| matches!(s.position(), Position::Absolute | Position::Fixed)) {
@@ -527,6 +535,7 @@ impl<'a> Builder<'a> {
         }
         if clip {
             self.items.push(DisplayItem::PopLayer);
+            self.push_outline(id);
         }
         for c in escaped {
             self.paint_tree(c);
@@ -535,9 +544,7 @@ impl<'a> Builder<'a> {
 
     /// An absolutely positioned child of a box that is not its own containing block is not clipped by that box's overflow.
     fn is_containing_block(&self, id: BoxId) -> bool {
-        self.style(id).is_some_and(|s| {
-            s.position() != Position::Static || !s.transform().is_empty() || !s.filter().is_empty() || !s.backdrop_filter().is_empty()
-        })
+        self.style(id).is_some_and(|s| s.contexts().holds_absolute)
     }
 
     fn gather(&mut self, id: BoxId, g: &mut Gathered) {
@@ -547,10 +554,8 @@ impl<'a> Builder<'a> {
             return;
         }
         if let Some(s) = style {
-            let layer = self.layer_params(id, s);
-            let positioned = s.position() != Position::Static;
-            if self.forms_context(s, &layer) || positioned {
-                let z = s.z_index().unwrap_or(0);
+            if s.contexts().stacks || s.position() != Position::Static {
+                let z = s.used_z_index().unwrap_or(0);
                 if z < 0 {
                     g.neg.push((z, id));
                 } else {
@@ -569,6 +574,18 @@ impl<'a> Builder<'a> {
         }
         for c in self.layout.get(id).children.clone() {
             self.gather(c, g);
+        }
+    }
+
+    /// The area `overflow` leaves visible. `clip` on one axis has no edge on the other.
+    fn overflow_clip(&self, id: BoxId, s: &ComputedStyle) -> (Rect, CornerRadii) {
+        const NO_EDGE: f32 = 1e5;
+        let (r, radii) = self.padding_shape(id, self.rect_of(id), self.radii(id, s));
+        match (s.overflow_x(), s.overflow_y()) {
+            _ if s.contain().paint => (r, radii),
+            (Overflow::Visible, _) => (Rect { x: r.x - NO_EDGE, w: r.w + 2.0 * NO_EDGE, ..r }, CornerRadii::default()),
+            (_, Overflow::Visible) => (Rect { y: r.y - NO_EDGE, h: r.h + 2.0 * NO_EDGE, ..r }, CornerRadii::default()),
+            _ => (r, radii),
         }
     }
 
@@ -610,8 +627,9 @@ impl<'a> Builder<'a> {
             self.push_shadow(s, rect, radii, sh);
         }
         self.paint_background(id, s, rect, radii);
+        let (inside, inside_radii) = self.padding_shape(id, rect, radii);
         for sh in shadows.iter().filter(|x| x.inset) {
-            self.push_shadow(s, rect, radii, sh);
+            self.push_shadow(s, inside, inside_radii, sh);
         }
         self.items.extend(svg_item.drain(..));
         self.push_border(s, rect, radii);
@@ -631,8 +649,7 @@ impl<'a> Builder<'a> {
                 let image = &if iframe || pixelated { image.clone() } else { crate::resample::resized(image, dest.w as u32, dest.h as u32) };
                 let spills = dest != content;
                 if spills || radii != CornerRadii::default() {
-                    let inner = (bd.left.max(bd.right).max(bd.top).max(bd.bottom)).max(0.0);
-                    let radii = radii.shrunk(inner);
+                    let (_, radii) = radii.inset(rect, [bd.top + pd.top, bd.right + pd.right, bd.bottom + pd.bottom, bd.left + pd.left]);
                     self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: content, radii }), ..LayerParams::default() }));
                     self.items.push(DisplayItem::Image { node, rect: dest, image: image.clone(), pixelated });
                     self.items.push(DisplayItem::PopLayer);
@@ -669,8 +686,7 @@ impl<'a> Builder<'a> {
             BackgroundClip::Text => Some((rect, radii)),
             BackgroundClip::PaddingBox | BackgroundClip::ContentBox => {
                 let (b, p) = (lb.border, if clip == BackgroundClip::ContentBox { lb.padding } else { Default::default() });
-                let inner = Rect { x: rect.x + b.left + p.left, y: rect.y + b.top + p.top, w: rect.w - b.left - b.right - p.left - p.right, h: rect.h - b.top - b.bottom - p.top - p.bottom };
-                Some((inner, radii.shrunk((b.left + p.left).max(b.top + p.top).max(b.right + p.right).max(b.bottom + p.bottom))))
+                Some(radii.inset(rect, [b.top + p.top, b.right + p.right, b.bottom + p.bottom, b.left + p.left]))
             }
         };
         if let Some((rect, radii)) = area {
@@ -759,8 +775,13 @@ impl<'a> Builder<'a> {
     }
 
     fn padding_box(&self, id: BoxId, rect: Rect) -> Rect {
+        self.padding_shape(id, rect, CornerRadii::default()).0
+    }
+
+    /// The padding box and its corners, from the border box.
+    fn padding_shape(&self, id: BoxId, rect: Rect, radii: CornerRadii) -> (Rect, CornerRadii) {
         let e = self.layout.get(id).border;
-        Rect { x: rect.x + e.left, y: rect.y + e.top, w: (rect.w - e.left - e.right).max(0.0), h: (rect.h - e.top - e.bottom).max(0.0) }
+        radii.inset(rect, [e.top, e.right, e.bottom, e.left])
     }
 
     /// `background-image` layers, last layer first so the first one ends on top.
@@ -924,58 +945,40 @@ impl<'a> Builder<'a> {
         if color.a == 0 {
             return;
         }
-        if !radii.is_circular() {
-            record("box-shadow", "", "a shadow under an elliptical corner is not painted");
+        if !radii.is_uniform() {
+            self.items.extend(border::uneven_shadow(rect, radii, sh, color));
+            return;
         }
         self.items.push(DisplayItem::BoxShadow { rect, radii, dx: sh.dx, dy: sh.dy, blur: sh.blur.max(0.0), spread: sh.spread, color, inset: sh.inset });
     }
 
-    fn border_side(s: &ComputedStyle, width: f32, style: BorderStyle, color: ColorValue) -> Option<(f32, Rgba)> {
-        match style {
-            BorderStyle::None | BorderStyle::Hidden => return None,
-            BorderStyle::Solid => {}
-            BorderStyle::Dotted | BorderStyle::Dashed | BorderStyle::Double | BorderStyle::Groove | BorderStyle::Ridge | BorderStyle::Inset | BorderStyle::Outset => {
-                record("border-style", style.as_css(), "only solid borders are painted");
-            }
+    fn edge(s: &ComputedStyle, width: f32, style: BorderStyle, color: ColorValue) -> Edge {
+        if matches!(style, BorderStyle::Groove | BorderStyle::Ridge | BorderStyle::Inset | BorderStyle::Outset) {
+            record("border-style", style.as_css(), "a shaded border is not painted");
         }
-        let color = s.resolve_color(color);
-        (width > 0.0 && color.a > 0).then_some((width, color))
+        Edge { width, style, color: s.resolve_color(color) }
     }
 
     fn push_border(&mut self, s: &ComputedStyle, rect: Rect, radii: CornerRadii) {
-        let sides = [
-            Self::border_side(s, s.border_top_width(), s.border_top_style(), s.border_top_color()),
-            Self::border_side(s, s.border_right_width(), s.border_right_style(), s.border_right_color()),
-            Self::border_side(s, s.border_bottom_width(), s.border_bottom_style(), s.border_bottom_color()),
-            Self::border_side(s, s.border_left_width(), s.border_left_style(), s.border_left_color()),
+        let edges = [
+            Self::edge(s, s.border_top_width(), s.border_top_style(), s.border_top_color()),
+            Self::edge(s, s.border_right_width(), s.border_right_style(), s.border_right_color()),
+            Self::edge(s, s.border_bottom_width(), s.border_bottom_style(), s.border_bottom_color()),
+            Self::edge(s, s.border_left_width(), s.border_left_style(), s.border_left_color()),
         ];
-        if sides.iter().all(Option::is_none) {
+        self.items.extend(border::items(rect, radii, edges));
+    }
+
+    /// The outline is a border around the border box, `outline-offset` away, painted over the content.
+    fn push_outline(&mut self, id: BoxId) {
+        let b = self.layout.get(id);
+        let Some(s) = self.style(id).filter(|s| s.outline_style() != BorderStyle::None && s.outline_width() > 0.0 && s.visibility() == Visibility::Visible) else { return };
+        if b.kind == BoxKind::Text || b.rect.w <= 0.0 || b.rect.h <= 0.0 {
             return;
         }
-        if let [Some(a), Some(b), Some(c), Some(d)] = sides
-            && a == b
-            && b == c
-            && c == d
-        {
-            self.items.push(DisplayItem::StrokeRect { rect, radii, width: a.0, brush: Brush::Solid(a.1) });
-            return;
-        }
-        let w = |i: usize| sides[i].map_or(0.0, |x| x.0);
-        let (t, r, b, l) = (w(0), w(1), w(2), w(3));
-        let quads = [
-            (0, Rect { x: rect.x, y: rect.y, w: rect.w, h: t }),
-            (2, Rect { x: rect.x, y: rect.y + rect.h - b, w: rect.w, h: b }),
-            (3, Rect { x: rect.x, y: rect.y + t, w: l, h: rect.h - t - b }),
-            (1, Rect { x: rect.x + rect.w - r, y: rect.y + t, w: r, h: rect.h - t - b }),
-        ];
-        for (i, q) in quads {
-            if let Some((_, color)) = sides[i]
-                && q.w > 0.0
-                && q.h > 0.0
-            {
-                self.items.push(DisplayItem::FillRect { rect: q, radii: CornerRadii::default(), brush: Brush::Solid(color) });
-            }
-        }
+        let edge = Self::edge(s, s.outline_width(), s.outline_style(), s.outline_color());
+        let (rect, radii) = self.radii(id, s).inset(b.rect, [-s.outline_offset() - s.outline_width(); 4]);
+        self.items.extend(border::items(rect, radii, [edge; 4]));
     }
 
     /// The items of an inline `<svg>`. A direct child with a `filter` attribute is drawn in a layer of its own, so its filter runs
@@ -991,6 +994,11 @@ impl<'a> Builder<'a> {
         if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && featured(d)) {
             record("font-feature-settings", "", "font features on svg text are not supported");
         }
+        for font in self.layout.svg_text.values().flat_map(|t| &t.fonts) {
+            if let Some(data) = self.layout.font_bytes(*font) {
+                self.files.add_svg_font(font.blob_id, font.index, data);
+            }
+        }
         let kids: Vec<NodeId> = doc.children(node).to_vec();
         let filtered: Vec<bool> = kids.iter().map(|c| self.svg_filtered(*c)).collect();
         let masks: Vec<Option<String>> = kids.iter().map(|c| self.mask_of(*c)).collect();
@@ -999,13 +1007,13 @@ impl<'a> Builder<'a> {
                 record("mask", "", "an svg mask below a direct child of the svg is not supported");
             }
         }
-        let outside = defs_for(doc, self.styles, node, rect);
+        let outside = defs_for(doc, self.styles, &self.layout.svg_text, node, rect);
         if !filtered.contains(&true) && masks.iter().all(Option::is_none) {
             let mut out = String::new();
-            write_svg_open(doc, self.styles, node, rect, &mut out);
+            write_svg_open(doc, self.styles, &self.layout.svg_text, node, rect, &mut out);
             out.push_str(&outside);
             for c in &kids {
-                write_svg(doc, self.styles, *c, false, rect, &[], &mut out);
+                write_svg(doc, self.styles, &self.layout.svg_text, *c, false, rect, &[], &mut out);
             }
             out.push_str("</svg>");
             return vec![DisplayItem::Svg { node, rect, markup: out.into() }];
@@ -1017,15 +1025,15 @@ impl<'a> Builder<'a> {
         }
         let chunk = |picked: &[NodeId], strip: &[&str]| {
             let mut out = String::new();
-            write_svg_open(doc, self.styles, node, rect, &mut out);
+            write_svg_open(doc, self.styles, &self.layout.svg_text, node, rect, &mut out);
             out.push_str(&outside);
             for k in &kids {
                 if is_definition(doc, *k) {
-                    write_svg(doc, self.styles, *k, false, rect, &[], &mut out);
+                    write_svg(doc, self.styles, &self.layout.svg_text, *k, false, rect, &[], &mut out);
                 }
             }
             for k in picked {
-                write_svg(doc, self.styles, *k, false, rect, strip, &mut out);
+                write_svg(doc, self.styles, &self.layout.svg_text, *k, false, rect, strip, &mut out);
             }
             out.push_str("</svg>");
             out
@@ -1128,7 +1136,7 @@ impl<'a> Builder<'a> {
         let doc = self.doc.ok_or("the page has no document to find the filter in")?;
         let node = doc.get_element_by_id(id).filter(|n| doc.tag(*n) == Some("filter")).ok_or_else(|| format!("no <filter id=\"{id}\"> in the page"))?;
         let mut def = String::new();
-        write_svg(doc, self.styles, node, false, rect, &[], &mut def);
+        write_svg(doc, self.styles, &self.layout.svg_text, node, false, rect, &[], &mut def);
         let (w, h) = (rect.w.max(1.0), rect.h.max(1.0));
         let markup = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><defs>{def}</defs><rect width=\"{w}\" height=\"{h}\" filter=\"url(#{id})\"/></svg>");
         svgfilter::resolve(&markup, (rect.x, rect.y)).map(|(f, _)| Filter::Svg(f))
@@ -1200,15 +1208,15 @@ fn paint_attr(s: &ComputedStyle, p: &Paint) -> String {
 }
 
 /// The opening tag of the root `<svg>`, sized to `rect`, with computed paint values.
-fn write_svg_open(doc: &Document, styles: &StyleMap, node: NodeId, rect: Rect, out: &mut String) {
+fn write_svg_open(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, rect: Rect, out: &mut String) {
     if let NodeKind::Element(el) = &doc.node(node).kind {
-        write_open(doc, styles, node, el, true, rect, &[], out);
+        write_open(doc, styles, text, node, el, true, rect, &[], out);
         out.push('>');
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Element, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
+fn write_open(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, el: &ve_dom::Element, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
     let overrides: Vec<(&str, Option<String>)> = styles.get(node).map_or_else(Vec::new, |s| {
         let [dasharray, dashoffset] = crate::dash::attrs(doc, node, s);
         let mut list = vec![
@@ -1229,10 +1237,13 @@ fn write_open(doc: &Document, styles: &StyleMap, node: NodeId, el: &ve_dom::Elem
             list.push(("stop-color", Some(paint_attr(s, &Paint::Color(s.stop_color())))));
             list.push(("stop-opacity", Some(s.stop_opacity().to_string())));
         }
-        if !root && s.visibility() != Visibility::Visible {
-            list.push(("visibility", Some("hidden".into())));
+        if !root {
+            list.push(("visibility", Some(if s.visibility() == Visibility::Visible { "visible" } else { "hidden" }.into())));
         }
         list.extend(box_attrs(doc, node, s, root, rect));
+        if matches!(el.tag.as_str(), "text" | "tspan" | "textPath" | "a") {
+            list.extend(text_attrs(doc, node, s, text.get(&node)));
+        }
         list
     });
     out.push('<');
@@ -1286,6 +1297,34 @@ fn leftover_style(style: &str, computed: Option<&ComputedStyle>, written: impl F
         .join(";")
 }
 
+type SvgTexts = HashMap<NodeId, ve_layout::SvgText>;
+
+/// The computed text properties of an svg element as the attributes usvg reads. The font is named by its file.
+fn text_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, text: Option<&ve_layout::SvgText>) -> Vec<(&'static str, Option<String>)> {
+    let own = doc.children(node).iter().any(|&c| matches!(&doc.node(c).kind, NodeKind::Text(t) if !t.trim().is_empty()));
+    if own && text.is_none_or(|t| t.fonts.is_empty() || t.synthetic) {
+        record("font-family", &s.font_family().join(", "), "svg text with no font of its own for this family, weight and style is not supported");
+    }
+    if s.text_transform() != Default::default() {
+        record("text-transform", s.text_transform().as_css(), "text-transform on svg text is not supported");
+    }
+    let decoration = s.computed_text("text-decoration-line").filter(|d| d != "none");
+    vec![
+        ("font-family", text.map(|t| t.fonts.iter().map(|f| ve_image::svg_font_name(f.blob_id, f.index)).collect::<Vec<_>>().join(", "))),
+        ("font-size", Some(s.font_size().to_string())),
+        ("font-weight", None),
+        ("font-style", None),
+        ("font-stretch", None),
+        ("font", None),
+        ("font-variation-settings", text.map(|t| t.variations.clone())),
+        ("letter-spacing", Some(s.letter_spacing().to_string())),
+        ("word-spacing", Some(s.word_spacing().to_string())),
+        ("text-anchor", Some(s.text_anchor().as_css().to_string())),
+        ("dominant-baseline", Some(s.dominant_baseline().as_css().to_string())),
+        ("text-decoration", decoration),
+    ]
+}
+
 /// The computed values of the svg presentation attributes that are also box properties, as the attributes usvg reads; `None`
 /// leaves the attribute out. The outer `<svg>` draws its opacity, filter, mask and a css clip shape as a box, and keeps its
 /// own `transform` attribute.
@@ -1317,7 +1356,7 @@ fn box_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, root: bool, rect: 
         }
     };
     list.push(("filter", filter));
-    let moved = s.translate().is_some() || s.rotate().angle != 0.0 || s.scale() != (1.0, 1.0, 1.0);
+    let moved = s.translate().is_some() || s.rotate().is_some() || s.scale().is_some();
     let attribute = doc.get_attribute(node, "transform").and_then(typed::svg_transform);
     let from_attribute = !moved && attribute.is_some_and(|m| matches!(s.transform().as_slice(), [typed::TransformOp::Matrix { a, b, c, d, e, f }] if [*a, *b, *c, *d, *e, *f] == m));
     if from_attribute {
@@ -1340,17 +1379,17 @@ fn box_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, root: bool, rect: 
 
 /// Serialises an `<svg>` subtree. Computed fill, stroke and stroke-* values replace the presentation attributes. `skip` names
 /// attributes and style properties to leave out of `node` itself (not of its children).
-fn write_svg(doc: &Document, styles: &StyleMap, node: NodeId, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
+fn write_svg(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
     match &doc.node(node).kind {
         NodeKind::Text(t) => escape(t, out),
         NodeKind::Element(el) => {
             if !root && styles.get(node).is_some_and(|s| s.display() == typed::Display::None) {
                 return;
             }
-            write_open(doc, styles, node, el, root, rect, skip, out);
+            write_open(doc, styles, text, node, el, root, rect, skip, out);
             out.push('>');
             for c in doc.children(node) {
-                write_svg(doc, styles, *c, false, rect, &[], out);
+                write_svg(doc, styles, text, *c, false, rect, &[], out);
             }
             out.push_str("</");
             out.push_str(&el.tag);
@@ -1437,14 +1476,14 @@ fn has_ancestor_in(doc: &Document, list: &[NodeId], node: NodeId) -> bool {
 }
 
 /// The `<defs>` an svg picture of `node`'s subtree needs: every element it names that lies outside it. Empty when it names none.
-fn defs_for(doc: &Document, styles: &StyleMap, node: NodeId, rect: Rect) -> String {
+fn defs_for(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, rect: Rect) -> String {
     let refs = referenced(doc, styles, node);
     if refs.is_empty() {
         return String::new();
     }
     let mut out = String::from("<defs>");
     for r in refs {
-        write_svg(doc, styles, r, false, rect, &[], &mut out);
+        write_svg(doc, styles, text, r, false, rect, &[], &mut out);
     }
     out.push_str("</defs>");
     out

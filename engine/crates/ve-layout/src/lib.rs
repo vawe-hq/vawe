@@ -145,6 +145,17 @@ pub struct LayoutTree {
     by_node: HashMap<NodeId, BoxId>,
     /// File bytes of every font a glyph run uses, by `FontRef::blob_id`.
     pub font_data: HashMap<u64, Arc<Vec<u8>>>,
+    /// The fonts of every svg element that holds text.
+    pub svg_text: HashMap<NodeId, SvgText>,
+}
+
+/// How the text of one svg element is drawn: the font files in the order they are needed, and the axis values of all of them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SvgText {
+    pub fonts: Vec<FontRef>,
+    pub variations: String,
+    /// The font has no bold or italic of its own, so its outlines are thickened or slanted.
+    pub synthetic: bool,
 }
 
 impl LayoutTree {

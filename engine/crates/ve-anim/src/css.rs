@@ -1,7 +1,5 @@
 //! CSS side of animations: `@keyframes` bodies, the `animation` shorthand and `animation-*` longhands.
 
-use lightningcss::stylesheet::PrinterOptions;
-use lightningcss::traits::ToCss;
 use ve_style::typed::{AnimationDirection, AnimationFillMode, AnimationPlayState, ComputedStyle};
 
 use crate::easing::Easing;
@@ -134,13 +132,7 @@ pub fn specs_from_style(style: &ComputedStyle) -> Vec<CssAnimationSpec> {
     let mut out = Vec::new();
     for (i, name) in style.animation_name().iter().enumerate() {
         let easing_fn = &style.animation_timing_function()[i % style.animation_timing_function().len().max(1)];
-        let easing_text = match easing_fn.to_css_string(PrinterOptions::default()) {
-            Ok(text) => text,
-            Err(e) => {
-                ve_dom::diag::unsupported("animation-timing-function", "", &e.to_string());
-                continue;
-            }
-        };
+        let easing_text = easing_fn.text();
         let Some(easing) = Easing::parse(&easing_text) else {
             ve_dom::diag::unsupported("animation-timing-function", &easing_text, "not a known easing");
             continue;

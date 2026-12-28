@@ -16,8 +16,9 @@ impl LengthPercentage {
         LengthPercentage { px, percent: 0.0 }
     }
 
+    /// `0%` is not `0px`: of a size that is not known it is `auto`. It is held as the smallest percentage there is.
     pub const fn percent(percent: f32) -> Self {
-        LengthPercentage { px: 0.0, percent }
+        LengthPercentage { px: 0.0, percent: if percent == 0.0 { f32::MIN_POSITIVE } else { percent } }
     }
 
     /// The one place a length-percentage meets its containing-block size.
@@ -36,6 +37,24 @@ impl LengthPercentage {
     pub(crate) fn scale(self, k: f32) -> Self {
         LengthPercentage { px: self.px * k, percent: self.percent * k }
     }
+}
+
+/// The `contain` property. `strict` and `content` are kept as what they stand for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Containment {
+    pub size: bool,
+    pub inline_size: bool,
+    pub layout: bool,
+    pub style: bool,
+    pub paint: bool,
+}
+
+/// What a block is for the boxes inside it: a stacking context, and the containing block of absolute and fixed boxes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Contexts {
+    pub stacks: bool,
+    pub holds_absolute: bool,
+    pub holds_fixed: bool,
 }
 
 /// `<length-percentage> | auto` (margins, insets, flex-basis).
@@ -293,6 +312,8 @@ keywords! {
     Quotes { Auto = "auto", None = "none" }
     TextOverflow { Clip = "clip", Ellipsis = "ellipsis" }
     PaintOrder { Normal = "normal", Stroke = "stroke" }
+    TextAnchor { Start = "start", Middle = "middle", End = "end" }
+    DominantBaseline { Auto = "auto", Alphabetic = "alphabetic", Middle = "middle", Central = "central", Hanging = "hanging", Mathematical = "mathematical", Ideographic = "ideographic", TextBeforeEdge = "text-before-edge", TextAfterEdge = "text-after-edge" }
     BackgroundClip { BorderBox = "border-box", PaddingBox = "padding-box", ContentBox = "content-box", Text = "text" }
     Display { Inline = "inline", None = "none", Contents = "contents", Block = "block", Flex = "flex", Grid = "grid", InlineBlock = "inline-block", InlineFlex = "inline-flex", InlineGrid = "inline-grid", ListItem = "list-item", FlowRoot = "flow-root", Table = "table", InlineTable = "inline-table", TableRow = "table-row", TableCell = "table-cell" }
     Position { Static = "static", Relative = "relative", Absolute = "absolute", Fixed = "fixed", Sticky = "sticky" }
@@ -305,7 +326,9 @@ keywords! {
     Align { Normal = "normal", Auto = "auto", Start = "start", End = "end", FlexStart = "flex-start", FlexEnd = "flex-end", Center = "center", Stretch = "stretch", Baseline = "baseline", SpaceBetween = "space-between", SpaceAround = "space-around", SpaceEvenly = "space-evenly", SelfStart = "self-start", SelfEnd = "self-end", Left = "left", Right = "right" }
     GridAutoFlow { Row = "row", Column = "column", RowDense = "row dense", ColumnDense = "column dense" }
     FontStyle { Normal = "normal", Italic = "italic", Oblique = "oblique" }
-    WhiteSpace { Normal = "normal", NoWrap = "nowrap", Pre = "pre", PreWrap = "pre-wrap", PreLine = "pre-line", BreakSpaces = "break-spaces" }
+    WhiteSpaceCollapse { Collapse = "collapse", Preserve = "preserve", PreserveBreaks = "preserve-breaks", BreakSpaces = "break-spaces" }
+    TextWrapMode { Wrap = "wrap", NoWrap = "nowrap" }
+    TextWrapStyle { Auto = "auto", Balance = "balance", Pretty = "pretty", Stable = "stable" }
     TextAlign { Start = "start", End = "end", Left = "left", Right = "right", Center = "center", Justify = "justify", MatchParent = "match-parent" }
     TextTransform { None = "none", Uppercase = "uppercase", Lowercase = "lowercase", Capitalize = "capitalize" }
     WordBreak { Normal = "normal", KeepAll = "keep-all", BreakAll = "break-all", BreakWord = "break-word" }
@@ -354,6 +377,23 @@ impl Content {
         match self {
             Content::Items(items) => Some(items.iter().filter_map(|i| if let ContentItem::Text(t) = i { Some(t.as_str()) } else { None }).collect()),
             Content::Normal | Content::None => None,
+        }
+    }
+}
+
+/// One entry of `animation-timing-function`. `Linear` is the text of a `linear()` function, which lightningcss has no type for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TimingFunction {
+    Css(lightningcss::values::easing::EasingFunction),
+    Linear(String),
+}
+
+impl TimingFunction {
+    pub fn text(&self) -> String {
+        use lightningcss::traits::ToCss;
+        match self {
+            TimingFunction::Css(f) => f.to_css_string(Default::default()).unwrap_or_default(),
+            TimingFunction::Linear(text) => text.clone(),
         }
     }
 }

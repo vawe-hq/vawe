@@ -190,9 +190,9 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
     same!(a, b; Width | Height | MinWidth | MinHeight => |x, y| size(x, y, t)?);
     same!(a, b; MaxWidth | MaxHeight => |x, y| max_size(x, y, t)?);
     same!(a, b; RowGap | ColumnGap => |x, y| gap(x, y, t)?);
-    same!(a, b; BorderTopWidth | BorderRightWidth | BorderBottomWidth | BorderLeftWidth => |x, y| BorderSideWidth::Length(lerp_len(&border_width(x), &border_width(y), t)?));
+    same!(a, b; BorderTopWidth | BorderRightWidth | BorderBottomWidth | BorderLeftWidth | OutlineWidth => |x, y| BorderSideWidth::Length(lerp_len(&border_width(x), &border_width(y), t)?));
     prefixed!(a, b; BorderTopLeftRadius | BorderTopRightRadius | BorderBottomRightRadius | BorderBottomLeftRadius => |x, y| lightningcss::values::size::Size2D(lerp_lp(&x.0, &y.0, t)?, lerp_lp(&x.1, &y.1, t)?));
-    same!(a, b; Color | BackgroundColor | BorderTopColor | BorderRightColor | BorderBottomColor | BorderLeftColor => |x, y| lerp_color(x, y, t, cur)?);
+    same!(a, b; Color | BackgroundColor | BorderTopColor | BorderRightColor | BorderBottomColor | BorderLeftColor | OutlineColor => |x, y| lerp_color(x, y, t, cur)?);
     same!(a, b; Fill | Stroke => |x, y| paint(x, y, t, cur)?);
     same!(a, b; StrokeWidth | StrokeDashoffset => |x, y| lerp_lp(x, y, t)?);
     same!(a, b; StrokeDasharray => |x, y| dasharray(x, y, t)?);
@@ -223,6 +223,7 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
         (P::FontStretch(x), P::FontStretch(y)) => Some(P::FontStretch(FontStretch::Percentage(Percentage(lerp(font_stretch_percent(x) / 100.0, font_stretch_percent(y) / 100.0, t))))),
         (P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(x)), P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(y))) => Some(P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(lerp_lp(x, y, t)?))),
         (P::Custom(x), P::Custom(y)) if x.name.as_ref() == "font-variation-settings" && y.name.as_ref() == "font-variation-settings" => variations(a, b, t),
+        (P::Custom(x), P::Custom(y)) if x.name.as_ref() == "outline-offset" && y.name.as_ref() == "outline-offset" => outline_offset(a, b, t),
         (P::Custom(x), P::Custom(y)) if x.name == y.name && x.name.as_ref().starts_with("stop-") => stop(x.name.as_ref(), a, b, t, cur),
         _ => None,
     }
@@ -239,6 +240,13 @@ fn stop(name: &str, a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -
         lerp(number(&x)?, number(&y)?, t).to_string()
     };
     ve_style::typed::parse_declaration(name, &mixed).ok()?.pop()
+}
+
+fn outline_offset(a: &P<'static>, b: &P<'static>, t: f64) -> Option<P<'static>> {
+    use lightningcss::traits::{Parse, ToCss};
+    let length = |p: &P<'static>| p.value_to_css_string(PrinterOptions::default()).ok().and_then(|v| Length::parse_string(&v).ok());
+    let mixed = lerp_len(&length(a)?, &length(b)?, t)?.to_css_string(PrinterOptions::default()).ok()?;
+    ve_style::typed::parse_declaration("outline-offset", &mixed).ok()?.pop()
 }
 
 /// Blink blends `font-variation-settings` axis by axis when both lists name the same axes in the same order.

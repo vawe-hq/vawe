@@ -8,14 +8,14 @@ use lightningcss::properties::{Property as P, PropertyId};
 use static_self::IntoOwned;
 use ve_dom::{Document, NodeId};
 
-use super::convert::{Cx, Decl, apply, extra};
+use super::convert::{Cx, Decl, apply, extra, top_level_words};
 use super::registry::{ComputedStyle, Longhand};
-use super::types::{BorderStyle, Content, ContentItem, Display, Position, QuoteMark, Quotes};
+use super::types::{BorderStyle, Content, ContentItem, Display, Overflow, Position, QuoteMark, Quotes, TimingFunction};
 use super::unsupported::Unsupported;
-use crate::cascade::{Candidate, Origin, PRESENTATION, RankedRule, UA_CSS, rank, resolve_custom};
+use crate::cascade::{Candidate, Origin, RankedRule, UA_CSS, rank, resolve_custom};
 use crate::registered::RegisteredProperty;
 use crate::sheet::{FontFaceRule, KeyframesRule, PseudoElement, parse_opts, parse_sheet, printer};
-use crate::text::{RawDecl, parse_declarations};
+use crate::text::{RawDecl, parse_declarations, split_top};
 use crate::{FontUnits, LengthCtx, Rgba, StyleSources, substitute_vars};
 
 /// The font-relative units of a computed style's font.
@@ -26,11 +26,13 @@ pub type Measure<'a> = &'a mut dyn FnMut(&ComputedStyle) -> FontUnits;
 pub struct Animated {
     pub custom: BTreeMap<NodeId, Vec<(String, String)>>,
     pub values: BTreeMap<NodeId, Vec<P<'static>>>,
+    /// Every property an animation targets, also one that has not started and sets no value yet.
+    pub targets: BTreeMap<NodeId, Vec<String>>,
 }
 
 impl Animated {
     pub fn is_empty(&self) -> bool {
-        self.custom.is_empty() && self.values.is_empty()
+        self.custom.is_empty() && self.values.is_empty() && self.targets.is_empty()
     }
 }
 
@@ -118,8 +120,18 @@ fn unprefix_mask_composite(name: &str, value: &str) -> Option<(&'static str, Str
 }
 
 fn parse_decl(name: &str, value: &str) -> Parsed {
+    if let Some(parts) = super::alias::unalias(name, value) {
+        let mut items = Vec::new();
+        for (n, v) in parts? {
+            items.extend(parse_decl(&n, &v)?.iter().cloned());
+        }
+        return Ok(Arc::new(items));
+    }
     if let Some((name, value)) = unprefix_mask_composite(name, value) {
         return parse_decl(name, &value);
+    }
+    if super::noop::changes_nothing(name, value) {
+        return Ok(Arc::new(vec![Item { longhand: None, action: Action::Set(Decl::Inert) }]));
     }
     if name == "-webkit-text-stroke" {
         let parts = if is_css_wide(value) {
@@ -132,6 +144,9 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
             items.extend(parse_decl(n, &v)?.iter().cloned());
         }
         return Ok(Arc::new(items));
+    }
+    if let Some((plain, curves)) = without_linear(name, value) {
+        return with_linear(&parse_decl(name, &plain)?, &curves);
     }
     if let Some(p) = no_shadow(name, value) {
         return Ok(Arc::new(vec![Item { longhand: longhand_of(&p), action: Action::Set(Decl::Css(p)) }]));
@@ -183,6 +198,31 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
             Ok(Arc::new(items))
         }
     }
+}
+
+/// lightningcss cannot parse `linear()` with stops. Returns the value with the keyword `linear` in its place, and the
+/// function of each comma-separated entry.
+fn without_linear(name: &str, value: &str) -> Option<(String, Vec<Option<String>>)> {
+    if !matches!(name, "animation" | "-webkit-animation" | "animation-timing-function" | "-webkit-animation-timing-function") {
+        return None;
+    }
+    let is_curve = |w: &&str| w.get(..7).is_some_and(|start| start.eq_ignore_ascii_case("linear("));
+    let mut curves = Vec::new();
+    let mut plain = Vec::new();
+    for entry in split_top(value, ',') {
+        let words = top_level_words(entry);
+        curves.push(words.iter().copied().find(is_curve).map(str::to_string));
+        plain.push(words.into_iter().map(|w| if is_curve(&w) { "linear" } else { w }).collect::<Vec<_>>().join(" "));
+    }
+    curves.iter().any(Option::is_some).then(|| (plain.join(", "), curves))
+}
+
+fn with_linear(items: &[Item], curves: &[Option<String>]) -> Parsed {
+    let timing = |item: &Item| match &item.action {
+        Action::Set(Decl::Css(P::AnimationTimingFunction(v, _))) => Some(v.iter().zip(curves).map(|(f, curve)| curve.clone().map_or_else(|| TimingFunction::Css(f.clone()), TimingFunction::Linear)).collect()),
+        _ => None,
+    };
+    Ok(Arc::new(items.iter().map(|i| timing(i).map_or_else(|| i.clone(), |v| Item { longhand: i.longhand, action: Action::Set(Decl::Timing(v)) })).collect()))
 }
 
 /// lightningcss rejects unitless `0` as an angle stop inside `conic-gradient(...)`; rewrite top-level `0` stop tokens to `0deg`.
@@ -325,7 +365,7 @@ pub fn parse_declaration(name: &str, value: &str) -> Result<Vec<P<'static>>, Str
     }
 }
 
-fn is_css_wide(v: &str) -> bool {
+pub(crate) fn is_css_wide(v: &str) -> bool {
     matches!(v.trim().to_ascii_lowercase().as_str(), "inherit" | "initial" | "unset" | "revert" | "revert-layer")
 }
 
@@ -575,12 +615,7 @@ impl StyleEngine {
         let wanted = of.map(|_| if doc.tag(node) == Some("::before") { PseudoElement::Before } else { PseudoElement::After });
         let subject = of.unwrap_or(node);
         let inline: Vec<RawDecl> = doc.get_attribute(node, "style").map(parse_declarations).unwrap_or_default();
-        let presentation: Vec<RawDecl> = PRESENTATION
-            .iter()
-            .filter_map(|n| doc.get_attribute(node, n).map(|v| RawDecl { name: (*n).to_string(), value: v.trim().to_string(), important: false }))
-            .collect();
-        let hints = size_hints(doc, node).into_iter().chain(svg_hints(doc, node));
-        let presentation: Vec<RawDecl> = presentation.into_iter().chain(hints).collect();
+        let presentation: Vec<RawDecl> = size_hints(doc, node).into_iter().chain(svg_hints(doc, node)).collect();
 
         let mut cands: Vec<Candidate> = Vec::new();
         for (i, d) in presentation.iter().enumerate() {
@@ -692,6 +727,7 @@ impl StyleEngine {
         style.ctx = LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1, font };
         zero_hidden_borders(&mut style);
         blockify(&mut style, parent);
+        pair_overflow(&mut style);
         if let Content::Items(items) = &mut style.content {
             for item in items {
                 if let ContentItem::Attr(name, fallback) = item {
@@ -785,9 +821,25 @@ fn record(style: &mut ComputedStyle, label: &str, decl: &RawDecl, reason: String
     }
 }
 
+/// One axis cannot scroll while the other stays `visible` or `clip`: that one then computes to `auto` or `hidden`.
+fn pair_overflow(style: &mut ComputedStyle) {
+    let plain = |o: Overflow| matches!(o, Overflow::Visible | Overflow::Clip);
+    if plain(style.overflow_x) == plain(style.overflow_y) {
+        return;
+    }
+    let scrolls = |o: Overflow| match o {
+        Overflow::Visible => Overflow::Auto,
+        Overflow::Clip => Overflow::Hidden,
+        other => other,
+    };
+    style.overflow_x = scrolls(style.overflow_x);
+    style.overflow_y = scrolls(style.overflow_y);
+}
+
 /// CSS Display 3 section 2.7: the root, an absolutely positioned box and a flex or grid item are block-level.
 fn blockify(style: &mut ComputedStyle, parent: Option<&ComputedStyle>) {
     let in_flex_or_grid = parent.is_some_and(|p| matches!(p.display, Display::Flex | Display::Grid | Display::InlineFlex | Display::InlineGrid));
+    style.in_flex_or_grid = in_flex_or_grid;
     if !(parent.is_none() || in_flex_or_grid || matches!(style.position, Position::Absolute | Position::Fixed)) {
         return;
     }
@@ -872,15 +924,28 @@ impl StyleMap {
     }
 }
 
-/// The presentation attributes of an svg element that are also css properties of a box: below every author rule, so a
+/// The svg presentation attributes that are drawn from a computed style. The others reach the svg parser as they are written.
+const PRESENTATION: [&str; 32] = [
+    "clip-path", "color", "display", "dominant-baseline", "fill", "fill-opacity", "fill-rule", "filter", "font-family", "font-size", "font-stretch",
+    "font-style", "font-variation-settings", "font-weight", "letter-spacing", "mask", "opacity", "paint-order", "stop-color", "stop-opacity", "stroke",
+    "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width", "text-anchor",
+    "text-decoration", "visibility", "word-spacing",
+];
+
+/// The presentation attributes of an svg element: below every author rule, so a
 /// specified `none` turns them off. The `transform` attribute has svg syntax and its own origin, so it enters as the matrix
 /// usvg reads; the outer `<svg>` keeps its attribute for its own picture.
 fn svg_hints(doc: &Document, node: NodeId) -> Vec<RawDecl> {
     let Some(el) = doc.element(node).filter(|e| e.namespace == ve_dom::Namespace::Svg) else { return Vec::new() };
     let outer = el.tag == "svg" && doc.parent(node).and_then(|p| doc.element(p)).is_none_or(|p| p.namespace != ve_dom::Namespace::Svg);
-    let mut out: Vec<RawDecl> = ["opacity", "filter", "mask", "clip-path"]
+    let value = |name: &str, v: &str| match name {
+        // A length in an attribute may leave out `px`.
+        "font-size" | "letter-spacing" | "word-spacing" if v.parse::<f32>().is_ok() => format!("{v}px"),
+        _ => v.to_string(),
+    };
+    let mut out: Vec<RawDecl> = PRESENTATION
         .iter()
-        .filter_map(|n| doc.get_attribute(node, n).map(|v| RawDecl { name: (*n).to_string(), value: v.trim().to_string(), important: false }))
+        .filter_map(|n| doc.get_attribute(node, n).map(|v| RawDecl { name: (*n).to_string(), value: value(n, v.trim()), important: false }))
         .collect();
     if !outer && let Some(m) = doc.get_attribute(node, "transform").and_then(svg_transform) {
         let [a, b, c, d, e, f] = m;

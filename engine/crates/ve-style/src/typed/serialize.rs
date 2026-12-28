@@ -285,6 +285,10 @@ impl ComputedStyle {
             Longhand::BorderRightColor => rgba_text(self.resolve_color(self.border_right_color)),
             Longhand::BorderBottomColor => rgba_text(self.resolve_color(self.border_bottom_color)),
             Longhand::BorderLeftColor => rgba_text(self.resolve_color(self.border_left_color)),
+            Longhand::OutlineWidth => px(self.outline_width),
+            Longhand::OutlineStyle => self.outline_style.as_css().into(),
+            Longhand::OutlineColor => rgba_text(self.resolve_color(self.outline_color)),
+            Longhand::OutlineOffset => px(self.outline_offset),
             Longhand::BorderTopLeftRadius => corner(self.border_top_left_radius),
             Longhand::BorderTopRightRadius => corner(self.border_top_right_radius),
             Longhand::BorderBottomRightRadius => corner(self.border_bottom_right_radius),
@@ -353,7 +357,19 @@ impl ComputedStyle {
                 UnderlineOffset::Px(v) => px(v),
             },
             Longhand::TextDecorationSkipInk => self.text_decoration_skip_ink.as_css().into(),
-            Longhand::WhiteSpace => self.white_space.as_css().into(),
+            Longhand::WhiteSpaceCollapse => self.white_space_collapse.as_css().into(),
+            Longhand::TextWrapMode => self.text_wrap_mode.as_css().into(),
+            Longhand::WillChange => if self.will_change.is_empty() { "auto".into() } else { self.will_change.join(", ") },
+            Longhand::Contain => match self.contain {
+                Containment { size: true, layout: true, style: true, paint: true, .. } => "strict".into(),
+                Containment { size: false, inline_size: false, layout: true, style: true, paint: true } => "content".into(),
+                c => {
+                    let words = [(c.size, "size"), (c.inline_size, "inline-size"), (c.layout, "layout"), (c.style, "style"), (c.paint, "paint")];
+                    let set: Vec<_> = words.into_iter().filter_map(|(on, w)| on.then_some(w)).collect();
+                    if set.is_empty() { "none".into() } else { set.join(" ") }
+                }
+            },
+            Longhand::TextWrapStyle => self.text_wrap_style.as_css().into(),
             Longhand::TextAlign => self.text_align.as_css().into(),
             Longhand::TextTransform => self.text_transform.as_css().into(),
             Longhand::WordBreak => self.word_break.as_css().into(),
@@ -371,15 +387,15 @@ impl ComputedStyle {
                 Some((x, y, _)) => format!("{} {}", lp(x), lp(y)),
             },
             Longhand::Rotate => match self.rotate {
-                r if r.angle == 0.0 => "none".into(),
-                AxisAngle { x, y, z, angle } if x == 0.0 && y == 0.0 && z > 0.0 => degrees(angle),
-                AxisAngle { x, y, z, angle } => format!("{} {} {} {}", num(x), num(y), num(z), degrees(angle)),
+                None => "none".into(),
+                Some(AxisAngle { x, y, z, angle }) if x == 0.0 && y == 0.0 && z > 0.0 => degrees(angle),
+                Some(AxisAngle { x, y, z, angle }) => format!("{} {} {} {}", num(x), num(y), num(z), degrees(angle)),
             },
             Longhand::Scale => match self.scale {
-                (1.0, 1.0, 1.0) => "none".into(),
-                (x, y, z) if z != 1.0 => format!("{} {} {}", num(x), num(y), num(z)),
-                (x, y, _) if x == y => num(x),
-                (x, y, _) => format!("{} {}", num(x), num(y)),
+                None => "none".into(),
+                Some((x, y, z)) if z != 1.0 => format!("{} {} {}", num(x), num(y), num(z)),
+                Some((x, y, _)) if x == y => num(x),
+                Some((x, y, _)) => format!("{} {}", num(x), num(y)),
             },
             Longhand::Perspective => self.perspective.map_or_else(|| "none".into(), px),
             Longhand::PerspectiveOrigin => format!("{} {}", lp(self.perspective_origin.x), lp(self.perspective_origin.y)),
@@ -453,6 +469,8 @@ impl ComputedStyle {
             Longhand::StrokeMiterlimit => num(self.stroke_miterlimit),
             Longhand::StopColor => rgba_text(self.resolve_color(self.stop_color)),
             Longhand::StopOpacity => num(self.stop_opacity),
+            Longhand::TextAnchor => self.text_anchor.as_css().into(),
+            Longhand::DominantBaseline => self.dominant_baseline.as_css().into(),
             Longhand::StrokeLinecap => self.stroke_linecap.as_css().into(),
             Longhand::StrokeLinejoin => self.stroke_linejoin.as_css().into(),
             Longhand::StrokeDasharray => if self.stroke_dasharray.is_empty() { "none".into() } else { list(&self.stroke_dasharray, |v| px(*v)) },
@@ -462,7 +480,7 @@ impl ComputedStyle {
             Longhand::AnimationName => if self.animation_name.is_empty() { "none".into() } else { self.animation_name.join(", ") },
             Longhand::AnimationDuration => list(&self.animation_duration, |v| seconds(*v)),
             Longhand::AnimationDelay => list(&self.animation_delay, |v| seconds(*v)),
-            Longhand::AnimationTimingFunction => list(&self.animation_timing_function, css),
+            Longhand::AnimationTimingFunction => list(&self.animation_timing_function, TimingFunction::text),
             Longhand::AnimationIterationCount => list(&self.animation_iteration_count, |v| if v.is_infinite() { "infinite".into() } else { num(*v) }),
             Longhand::AnimationDirection => list(&self.animation_direction, |v| v.as_css().into()),
             Longhand::AnimationFillMode => list(&self.animation_fill_mode, |v| v.as_css().into()),
@@ -479,11 +497,22 @@ impl ComputedStyle {
         if let Some(l) = Longhand::from_name(name) {
             return Some(self.computed_longhand(l));
         }
+        if let Some(names) = super::alias::longhands(name) {
+            let mut values = names.iter().map(|n| self.computed_text(n)).collect::<Option<Vec<String>>>()?;
+            values.dedup();
+            return Some(values.join(" "));
+        }
         let get = |n: &str| Longhand::from_name(n).map(|l| self.computed_longhand(l));
         let sides = |prefix: &str, suffix: &str| -> Option<String> {
             Some(four(get(&format!("{prefix}-top{suffix}"))?, get(&format!("{prefix}-right{suffix}"))?, get(&format!("{prefix}-bottom{suffix}"))?, get(&format!("{prefix}-left{suffix}"))?))
         };
         match name {
+            "white-space" => Some(super::alias::white_space_text(self.white_space_collapse, self.text_wrap_mode)),
+            "text-wrap" => Some(match (self.text_wrap_mode, self.text_wrap_style) {
+                (mode, TextWrapStyle::Auto) => mode.as_css().into(),
+                (TextWrapMode::Wrap, style) => style.as_css().into(),
+                (TextWrapMode::NoWrap, style) => format!("nowrap {}", style.as_css()),
+            }),
             "margin" | "padding" => sides(name, ""),
             "inset" => Some(four(get("top")?, get("right")?, get("bottom")?, get("left")?)),
             "border-width" => sides("border", "-width"),
@@ -500,8 +529,10 @@ impl ComputedStyle {
             }
             "flex" => Some(format!("{} {} {}", get("flex-grow")?, get("flex-shrink")?, get("flex-basis")?)),
             "font" => Some(self.font_shorthand()),
+            "outline" => Some(format!("{} {} {}", get("outline-color")?, get("outline-style")?, get("outline-width")?)),
             "border-top" | "border-right" | "border-bottom" | "border-left" => Some(format!("{} {} {}", get(&format!("{name}-width"))?, get(&format!("{name}-style"))?, get(&format!("{name}-color"))?)),
-            _ => None,
+            // Not drawn, so it can only hold what it holds undeclared.
+            _ => super::noop::undeclared(name).map(|t| t.replace("currentcolor", &rgba_text(self.color))),
         }
     }
 

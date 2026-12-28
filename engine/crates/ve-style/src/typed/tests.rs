@@ -109,7 +109,7 @@ fn transform_properties_are_typed() {
     assert_eq!(s.transform()[0], TransformOp::Translate { x: LengthPercentage::percent(-50.0), y: LengthPercentage::px(10.0) });
     assert_eq!(s.transform()[2], TransformOp::Scale { x: 2.0, y: 2.0 });
     assert_eq!(s.translate(), Some((LengthPercentage::px(5.0), LengthPercentage::px(6.0), 0.0)));
-    assert!((s.rotate().angle - 10f32.to_radians()).abs() < 1e-6);
+    assert!((s.rotate().unwrap().angle - 10f32.to_radians()).abs() < 1e-6);
 }
 
 #[test]
@@ -124,8 +124,8 @@ fn three_d_transforms_and_their_properties_are_typed() {
     let b = of(&doc, &map, "b");
     assert!(b.unsupported().is_empty(), "{:?}", b.unsupported());
     assert_eq!(b.translate(), Some((LengthPercentage::px(1.0), LengthPercentage::px(2.0), 30.0)));
-    assert_eq!(b.rotate(), AxisAngle { x: 1.0, y: 0.0, z: 0.0, angle: 30f32.to_radians() });
-    assert_eq!(b.scale(), (1.0, 2.0, 3.0));
+    assert_eq!(b.rotate(), Some(AxisAngle { x: 1.0, y: 0.0, z: 0.0, angle: 30f32.to_radians() }));
+    assert_eq!(b.scale(), Some((1.0, 2.0, 3.0)));
     assert_eq!(b.transform_origin(), Origin { x: LengthPercentage::ZERO, y: LengthPercentage::percent(10.0), z: 20.0 });
     assert_eq!(s.transform()[3], TransformOp::Scale3d { x: 1.0, y: 2.0, z: 3.0 });
     assert!(matches!(s.transform()[4], TransformOp::Matrix3d(m) if m[12..15] == [4.0, 5.0, 6.0]));
@@ -197,7 +197,7 @@ fn initial_values_of_undrawn_properties_are_not_refused() {
 
 #[test]
 fn other_values_of_undrawn_properties_are_refused() {
-    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:disc", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none"] {
+    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:circle", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none"] {
         let (doc, map) = resolve(&format!("<style>#a{{{decl}}}</style><body><div id=a>"));
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }

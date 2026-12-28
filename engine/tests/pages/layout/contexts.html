@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="duration" content="2"><meta name="verify-size" content="960x540"><style>
+body{margin:0;background:#fff;font:14px Arial}
+.c{position:absolute;width:140px;height:90px;background:#dfe}
+.in{margin:20px 0 0 20px;width:90px;height:50px;background:#8cf}
+.abs{position:absolute;left:0;top:0;width:24px;height:24px;background:#c33}
+.fix{position:fixed;left:100%;top:100%;margin:-14px 0 0 -14px;width:14px;height:14px;background:#333}
+.neg{position:absolute;z-index:-1;left:10px;top:10px;width:120px;height:30px;background:#c33}
+.up{position:relative;z-index:5;width:60px;height:50px;background:#c33}
+.over{position:absolute;z-index:1;left:40px;top:30px;width:80px;height:20px;background:#33c}
+.k{width:150px;height:70px;background:#48c8}
+@keyframes spin{from{transform:none}to{transform:none}}
+@keyframes dim{from{opacity:1}to{opacity:1}}
+</style></head><body>
+<div class=c style="left:10px;top:10px"><div class=in style="transform:translateX(5px)"><div class=abs></div><div class=fix></div></div></div>
+<div class=c style="left:170px;top:10px"><div class=in style="filter:blur(0)"><div class=abs></div><div class=fix></div></div></div>
+<div class=c style="left:330px;top:10px"><div class=in style="perspective:300px"><div class=abs></div><div class=fix></div></div></div>
+<div class=c style="left:490px;top:10px"><div class=in style="will-change:transform"><div class=abs></div><div class=fix></div></div></div>
+<div class=c style="left:650px;top:10px"><div class=in style="contain:layout"><div class=abs></div><div class=fix></div></div></div>
+<div class=c style="left:810px;top:10px"><div class=in style="translate:0px"><div class=abs></div><div class=fix></div></div></div>
+<div class=c style="left:10px;top:120px"><div class=in style="will-change:transform"><div class=neg></div></div></div>
+<div class=c style="left:170px;top:120px"><div class=in style="contain:paint"><div class=k></div></div></div>
+<div class=c style="left:330px;top:120px"><div class=in style="contain:content;border-radius:16px"><div class=k></div></div></div>
+<div class=c style="left:490px;top:120px"><div style="will-change:opacity"><div class=up></div></div><div class=over></div></div>
+<div class=c style="left:650px;top:120px"><div style="rotate:0deg"><div class=up></div></div><div class=over></div></div>
+<div class=c style="left:810px;top:120px"><div style="scale:1"><div class=up></div></div><div class=over></div></div>
+<div class=c style="left:10px;top:230px"><div class=in style="animation:spin 1s both"><div class=abs></div><div class=fix></div></div></div>
+<div class=c style="left:170px;top:230px"><div style="animation:dim 1s both"><div class=up></div></div><div class=over></div></div>
+<div class=c style="left:330px;top:230px"><div class=in style="animation:spin 1s"><div class=abs></div></div></div>
+<div class=c style="left:490px;top:230px;display:flex"><div style="z-index:2;width:60px;height:50px;background:#c33"></div><div style="margin-left:-20px;width:60px;height:70px;background:#33c"></div></div>
+<div class=c style="left:650px;top:230px"><div style="opacity:.9;z-index:9;width:60px;height:50px;background:#c33"></div><div style="position:relative;margin-top:-20px;width:80px;height:20px;background:#33c"></div></div>
+<div class=c style="left:810px;top:230px"><div style="contain:layout;background:#8cf"><p>margins stay in</p></div></div>
+<div class=c style="left:10px;top:340px;contain:strict"><div class=k style="width:300px"></div></div>
+<div class=c style="left:170px;top:340px"><span style="transform:translateX(60px);background:#8cf">inline box<b class=abs style="left:100px"></b></span></div>
+<div class=c style="left:330px;top:340px"><div class=in style="animation:spin 1s 1s"><div class=abs></div></div></div>
+<div class=c style="left:490px;top:340px;overflow-x:clip"><div class=k style="height:120px"></div></div>
+<div class=c style="left:650px;top:340px;overflow-y:clip"><div class=k style="height:120px"></div></div>
+<div class=c style="left:810px;top:340px;display:flex;flex-direction:column;height:auto"><div style="flex:1;background:#fc8">flex 1 keeps its height</div><div style="flex:1 1 0px;background:#8cf">0px</div></div>
+</body></html>

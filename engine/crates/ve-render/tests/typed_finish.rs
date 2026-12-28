@@ -16,19 +16,11 @@ fn an_animated_value_the_typed_style_rejects_fails_the_render() {
 }
 
 #[test]
-fn an_elliptical_corner_is_not_a_warning() {
-    let html = r#"<!DOCTYPE html><html><body style="margin:0"><div style="width:200px;height:100px;background:red;border-radius:50% / 20%"></div></body></html>"#;
-    let mut r = open(html);
-    r.frame_at(0.0).unwrap();
-    assert_eq!(r.problems(), Vec::<String>::new());
-}
-
-#[test]
-fn a_shadow_under_an_elliptical_corner_fails_the_render() {
+fn an_elliptical_corner_and_its_shadow_are_not_a_warning() {
     let html = r#"<!DOCTYPE html><html><body style="margin:0"><div style="width:200px;height:100px;background:red;border-radius:50% / 20%;box-shadow:0 4px 8px #000"></div></body></html>"#;
     let mut r = open(html);
     r.frame_at(0.0).unwrap();
-    assert!(r.check_faithful().is_err());
+    assert_eq!(r.problems(), Vec::<String>::new());
 }
 
 #[test]

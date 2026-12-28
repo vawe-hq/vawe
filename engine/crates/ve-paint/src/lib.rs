@@ -1,6 +1,7 @@
 //! Display list: what to draw, in paint order, with no pixels. `build_display_list` turns layout + styles into it;
 //! ve-comp (or the `vello` feature's `scene` module) turns it into pixels.
 
+mod border;
 mod build;
 mod convert;
 mod dash;
@@ -99,6 +100,11 @@ impl CornerRadii {
         self.corners().iter().all(|c| c.x <= 0.0 || c.y <= 0.0 || c.x == c.y)
     }
 
+    /// Every corner is the same quarter circle, or every corner is square.
+    pub fn is_uniform(&self) -> bool {
+        self.is_square() || (self.is_circular() && self.corners().iter().all(|c| *c == self.top_left))
+    }
+
     /// The largest radius of any corner, along either axis.
     pub fn max_radius(&self) -> f32 {
         self.corners().iter().fold(0.0, |m, c| m.max(c.x).max(c.y))
@@ -108,6 +114,26 @@ impl CornerRadii {
     pub fn shrunk(&self, by: f32) -> CornerRadii {
         let s = |c: Corner| Corner { x: (c.x - by).max(0.0), y: (c.y - by).max(0.0) };
         CornerRadii { top_left: s(self.top_left), top_right: s(self.top_right), bottom_right: s(self.bottom_right), bottom_left: s(self.bottom_left) }
+    }
+
+    /// `rect` and these corners with each side moved in by `by` (top, right, bottom, left). A square corner stays square.
+    pub fn inset(&self, rect: Rect, by: [f32; 4]) -> (Rect, CornerRadii) {
+        let [t, r, b, l] = by;
+        let s = |c: Corner, x: f32, y: f32| if c.x > 0.0 && c.y > 0.0 { Corner { x: (c.x - x).max(0.0), y: (c.y - y).max(0.0) } } else { Corner { x: 0.0, y: 0.0 } };
+        let inner = Rect { x: rect.x + l, y: rect.y + t, w: (rect.w - l - r).max(0.0), h: (rect.h - t - b).max(0.0) };
+        (inner, CornerRadii { top_left: s(self.top_left, l, t), top_right: s(self.top_right, r, t), bottom_right: s(self.bottom_right, r, b), bottom_left: s(self.bottom_left, l, b) })
+    }
+
+    /// `rect` and these corners grown by `by` on every side. A square corner stays square, and a corner smaller than `by`
+    /// grows less (css-backgrounds-3 5.2.3, "corner shaping" of a spread shadow).
+    pub fn outset(&self, rect: Rect, by: f32) -> (Rect, CornerRadii) {
+        if by <= 0.0 {
+            return self.inset(rect, [-by; 4]);
+        }
+        let grown = |r: f32| if r >= by { r + by } else { r + by * (1.0 + (r / by - 1.0).powi(3)) };
+        let s = |c: Corner| if c.x > 0.0 && c.y > 0.0 { Corner { x: grown(c.x), y: grown(c.y) } } else { Corner { x: 0.0, y: 0.0 } };
+        let outer = Rect { x: rect.x - by, y: rect.y - by, w: rect.w + 2.0 * by, h: rect.h + 2.0 * by };
+        (outer, CornerRadii { top_left: s(self.top_left), top_right: s(self.top_right), bottom_right: s(self.bottom_right), bottom_left: s(self.bottom_left) })
     }
 
     /// The outline of `rect` with these corners as an SVG path: a square corner is a line, any other an elliptical arc.
@@ -238,6 +264,8 @@ impl Default for LayerParams {
 pub enum DisplayItem {
     FillRect { rect: Rect, radii: CornerRadii, brush: Brush },
     StrokeRect { rect: Rect, radii: CornerRadii, width: f32, brush: Brush },
+    /// Filled by the nonzero rule.
+    FillPath { path: kurbo::BezPath, brush: Brush },
     BoxShadow { rect: Rect, radii: CornerRadii, dx: f32, dy: f32, blur: f32, spread: f32, color: Rgba, inset: bool },
     /// Glyphs filled with `brush`, or with `stroke` set, their outlines stroked that wide.
     Text { node: NodeId, run: GlyphRun, brush: Brush, stroke: Option<f32> },

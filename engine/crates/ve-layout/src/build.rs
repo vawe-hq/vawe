@@ -298,6 +298,7 @@ pub(crate) struct Ifc {
     pub text: String,
     pub block: TextStyle,
     pub nowrap: bool,
+    pub wrap: css::TextWrapStyle,
     /// Lines that overflow are cut and end in U+2026.
     pub ellipsis: bool,
     pub align: parley::Alignment,
@@ -636,10 +637,10 @@ impl<'a> Builder<'a> {
                 Flow::Text { node, owners } => {
                     let parent = self.doc.parent(node)?;
                     let pcs = self.style_of(parent).unwrap_or(bcs);
-                    let ws = pcs.white_space();
-                    let preserve = matches!(ws, css::WhiteSpace::Pre | css::WhiteSpace::PreWrap | css::WhiteSpace::BreakSpaces);
+                    let ws = pcs.white_space_collapse();
+                    let preserve = matches!(ws, css::WhiteSpaceCollapse::Preserve | css::WhiteSpaceCollapse::BreakSpaces);
                     let raw = transform_text(&self.text_of(node), pcs.text_transform());
-                    let collapse_keep_nl = ws == css::WhiteSpace::PreLine;
+                    let collapse_keep_nl = ws == css::WhiteSpaceCollapse::PreserveBreaks;
                     let raw = if preserve { raw } else { collapse_ws(&raw, collapse_keep_nl) };
                     let align = self.inline_vertical_align(&owners);
                     items.push(Item::Text { node, owners, raw, style: TextStyle::of(pcs), collapse: !preserve, range: 0..0, align });
@@ -700,7 +701,7 @@ impl<'a> Builder<'a> {
         // A flex or grid container's text sits in an anonymous item, which does not inherit `text-overflow`.
         let flex_or_grid = matches!(bcs.display(), css::Display::Flex | css::Display::InlineFlex | css::Display::Grid | css::Display::InlineGrid);
         let ellipsis = bcs.text_overflow() == css::TextOverflow::Ellipsis && bcs.overflow_x() != css::Overflow::Visible && !flex_or_grid;
-        let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: matches!(bcs.white_space(), css::WhiteSpace::NoWrap | css::WhiteSpace::Pre), ellipsis, align, layout: None };
+        let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: bcs.text_wrap_mode() == css::TextWrapMode::NoWrap, wrap: bcs.text_wrap_style(), ellipsis, align, layout: None };
         let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false }))
     }
@@ -951,9 +952,8 @@ impl<'a> Builder<'a> {
                 let t = built.t;
                 let w = keep(&mut self.errors, self.taffy.layout(t), "baseline layout")?.size.width;
                 let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(t) else { return None };
-                let layout = ifc.layout.as_mut()?;
-                layout.break_all_lines(Some(w));
-                return layout.last_baseline().map(|bl| y + bl);
+                break_lines(ifc, Some(w));
+                return ifc.layout.as_ref()?.last_baseline().map(|bl| y + bl);
             }
             let last = *built.children.last()?;
             y += keep(&mut self.errors, self.taffy.layout(self.built[last].t), "baseline layout")?.location.y;
@@ -1115,6 +1115,44 @@ fn shape_key(ifc: &Ifc, text: &str) -> String {
     k
 }
 
+/// Chrome balances a paragraph of at most this many lines.
+const MAX_BALANCED_LINES: usize = 6;
+/// Under this part of the width Chrome's `pretty` rewraps a paragraph to lengthen its last line.
+const SHORT_LAST_LINE: f32 = 1.0 / 3.0;
+
+/// Breaks the lines as `text-wrap-style` asks and returns the width they were broken at.
+pub(crate) fn break_lines(ifc: &mut Ifc, width: Option<f32>) -> Option<f32> {
+    let forced = ifc.text.contains('\n');
+    let layout = ifc.layout.as_mut()?;
+    layout.break_all_lines(width);
+    let lines = layout.len();
+    let full = width?;
+    if ifc.nowrap || lines < 2 {
+        return width;
+    }
+    match ifc.wrap {
+        css::TextWrapStyle::Auto | css::TextWrapStyle::Stable => width,
+        css::TextWrapStyle::Pretty => {
+            let last = layout.get(lines - 1).map_or(0.0, |l| l.metrics().advance);
+            if last < full * SHORT_LAST_LINE {
+                ve_dom::diag::unsupported("text-wrap", "pretty", "a paragraph whose last line is under a third of its width is not rewrapped");
+            }
+            width
+        }
+        css::TextWrapStyle::Balance if forced || lines > MAX_BALANCED_LINES => width,
+        css::TextWrapStyle::Balance => {
+            let (mut low, mut high) = (0.0, full);
+            while high - low > 0.5 {
+                let mid = (low + high) / 2.0;
+                layout.break_all_lines(Some(mid));
+                if layout.len() > lines || layout.width() > mid { low = mid } else { high = mid }
+            }
+            layout.break_all_lines(Some(high));
+            Some(high)
+        }
+    }
+}
+
 /// Taffy measure callback: text leaves size themselves with parley, other leaves are empty boxes.
 pub(crate) fn measure(env: &mut Env, inputs: taffy::LayoutInput, ctx: Option<&mut Ctx>, style: &taffy::Style) -> taffy::LayoutOutput {
     match ctx {
@@ -1134,7 +1172,8 @@ fn measure_ifc(env: &mut Env, ifc: &mut Ifc, known: Size<Option<f32>>, avail: Si
             AvailableSpace::Definite(w) => Some(w),
         },
     };
-    layout.break_all_lines(constraint);
+    break_lines(ifc, constraint);
+    let layout = ifc.layout.as_ref().expect("layout built");
     // Shrink-to-fit text that wraps takes all the room it was offered, not the width of its longest line.
     let wraps = matches!(avail.width, AvailableSpace::Definite(w) if layout.calculate_content_widths().max > w);
     let used = match avail.width {

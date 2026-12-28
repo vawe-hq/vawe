@@ -82,6 +82,12 @@ pub struct ImageCache {
     entries: Mutex<HashMap<String, Option<Image>>>,
     scaled: Mutex<HashMap<(u64, u32, u32), Arc<RasterImage>>>,
     blobs: Mutex<HashMap<(usize, usize), DecodedBlob>>,
+    fonts: Mutex<Arc<usvg::fontdb::Database>>,
+}
+
+/// The family name an inline svg calls a font file by.
+pub fn svg_font_name(blob_id: u64, index: u32) -> String {
+    format!("ve-{blob_id}-{index}")
 }
 
 impl PartialEq for ImageCache {
@@ -93,12 +99,12 @@ impl PartialEq for ImageCache {
 impl ImageCache {
     /// Files load only from under `base_dir`. `data:` URLs always load.
     pub fn new(base_dir: &Path) -> Arc<ImageCache> {
-        Arc::new(ImageCache { root: base_dir.canonicalize().ok(), entries: Mutex::default(), scaled: Mutex::default(), blobs: Mutex::default() })
+        Arc::new(ImageCache { root: base_dir.canonicalize().ok(), entries: Mutex::default(), scaled: Mutex::default(), blobs: Mutex::default(), fonts: Mutex::default() })
     }
 
     /// A cache that loads `data:` URLs only.
     pub fn without_files() -> Arc<ImageCache> {
-        Arc::new(ImageCache { root: None, entries: Mutex::default(), scaled: Mutex::default(), blobs: Mutex::default() })
+        Arc::new(ImageCache { root: None, entries: Mutex::default(), scaled: Mutex::default(), blobs: Mutex::default(), fonts: Mutex::default() })
     }
 
     pub fn root(&self) -> Option<&Path> {
@@ -207,10 +213,39 @@ impl ImageCache {
             .clone()
     }
 
+    /// Lets the text of an inline svg name this font file with `svg_font_name`.
+    pub fn add_svg_font(&self, blob_id: u64, index: u32, data: &Arc<Vec<u8>>) {
+        use usvg::fontdb;
+        let name = svg_font_name(blob_id, index);
+        let mut fonts = self.fonts.lock().expect("no panic while the lock is held");
+        if fonts.faces().any(|f| f.families[0].0 == name) {
+            return;
+        }
+        // By hand: `load_font_source` refuses a font with no PostScript name.
+        Arc::make_mut(&mut fonts).push_face_info(fontdb::FaceInfo {
+            id: fontdb::ID::dummy(),
+            source: fontdb::Source::Binary(data.clone()),
+            index,
+            families: vec![(name.clone(), fontdb::Language::English_UnitedStates)],
+            post_script_name: name,
+            style: fontdb::Style::Normal,
+            weight: fontdb::Weight::NORMAL,
+            stretch: fontdb::Stretch::Normal,
+            monospaced: false,
+        });
+    }
+
     /// Options for parsing an svg: `<image href>` loads from the page folder or a data URL, never elsewhere.
     pub fn svg_options(&self) -> usvg::Options<'static> {
         let root = self.root.clone();
-        let mut opts = usvg::Options::default();
+        let mut opts = usvg::Options { fontdb: self.fonts.lock().expect("no panic while the lock is held").clone(), ..Default::default() };
+        opts.font_resolver.select_font = Box::new(|font, fonts| {
+            let named = |family: &usvg::FontFamily| match family {
+                usvg::FontFamily::Named(name) => fonts.faces().find(|f| f.families[0].0 == *name).map(|f| f.id),
+                _ => None,
+            };
+            font.families().iter().find_map(named)
+        });
         opts.image_href_resolver.resolve_string = Box::new(move |href, opts| {
             let root = root.as_ref()?;
             let clean = data_url::percent_decode_str(href.split(['?', '#']).next().unwrap_or(""));

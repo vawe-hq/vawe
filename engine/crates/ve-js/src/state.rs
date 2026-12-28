@@ -198,7 +198,7 @@ impl PageState {
         }
         host.animate(animated_by_node(custom.clone(), &[]));
         let samples = timeline.sample(&Ctx { doc: document, host: RefCell::new(&mut **host) });
-        host.animate(animated_by_node(custom, &samples));
+        host.animate(Animated { targets: timeline.targets(), ..animated_by_node(custom, &samples) });
         self.animated_at = Some((self.timeline.version(), self.document.version()));
         samples
     }

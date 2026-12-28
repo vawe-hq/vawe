@@ -446,6 +446,12 @@ impl State<'_> {
                     self.scene().fill(Fill::NonZero, tf, &br, bt, &rrect(r, *radii));
                 }
             }
+            DisplayItem::FillPath { path, brush } => {
+                self.note(path.bounding_box());
+                let (br, bt) = gradient_brush(brush, 1.0);
+                let tf = self.tf();
+                self.scene().fill(Fill::NonZero, tf, &br, bt, path);
+            }
             DisplayItem::StrokeRect { rect, radii, width, brush } => {
                 let r = rect_of(*rect);
                 self.note(r);
@@ -454,7 +460,7 @@ impl State<'_> {
                 let rr = radii.shrunk(half as f32);
                 let (br, bt) = gradient_brush(brush, 1.0);
                 let tf = self.tf();
-                let stroke = Stroke::new(*width as f64);
+                let stroke = Stroke::new(*width as f64).with_join(kurbo::Join::Miter);
                 if rr.is_square() {
                     self.scene().stroke(&stroke, tf, &br, bt, &inner);
                 } else {
@@ -751,12 +757,11 @@ impl State<'_> {
         let sigma = (blur / 2.0).max(0.0) as f64;
         let col = color(c, 1.0);
         let tf = self.tf();
-        let max_r = radii.max_radius() as f64;
         if inset {
             self.note(boxr);
             let sp = spread as f64;
             let shrunk = boxr.inflate(-sp, -sp) + kurbo::Vec2::new(dx as f64, dy as f64);
-            let radius = (max_r - spread as f64).max(0.0);
+            let radius = radii.outset(rect, -spread).1.max_radius() as f64;
             let clip = rrect(boxr, radii);
             let scene = self.scene();
             scene.push_clip_layer(Fill::NonZero, tf, &clip);
@@ -773,7 +778,7 @@ impl State<'_> {
         }
         let sp = spread as f64;
         let shadow = boxr.inflate(sp, sp) + kurbo::Vec2::new(dx as f64, dy as f64);
-        let radius = (max_r + spread as f64).max(0.0);
+        let radius = radii.outset(rect, spread).1.max_radius() as f64;
         let reach = 3.0 * sigma + 1.0;
         let bounds = shadow.inflate(reach, reach);
         self.note(bounds);

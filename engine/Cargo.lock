@@ -3923,6 +3923,7 @@ dependencies = [
  "lightningcss",
  "precomputed-hash",
  "selectors",
+ "serde_json",
  "static-self",
  "svgtypes",
  "thiserror",

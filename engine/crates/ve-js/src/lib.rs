@@ -234,7 +234,7 @@ impl JsPage {
         }
         if env.root_dir.join("core/motion/presets.js").is_file() {
             let spec = ModuleSpecifier::parse("ve://internal/eases.js").expect("static url");
-            let probe = "import { EASE_VARS } from '/core/motion/presets.js'; globalThis.__EASE_VARS = EASE_VARS;";
+            let probe = "import * as presets from '/core/motion/presets.js'; globalThis.__EASE_VARS = presets.PAGE_EASE_VARS ?? presets.EASE_VARS;";
             self.run_module(&spec, Some(probe.to_string()));
         }
         let duration = self.facts.duration.map_or("null".to_string(), |d| d.to_string());

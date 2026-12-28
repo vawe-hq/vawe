@@ -579,13 +579,19 @@ impl CpuCompositor {
                 set_brush(ctx, brush);
                 ctx.fill_path(&rrect(rect(*r), *radii).to_path(0.1));
             }
+            DisplayItem::FillPath { path, brush } => {
+                let ctx = &mut self.cur().ctx;
+                ctx.set_transform(tf);
+                set_brush(ctx, brush);
+                ctx.fill_path(path);
+            }
             DisplayItem::StrokeRect { rect: r, radii, width, brush } => {
                 let ctx = &mut self.cur().ctx;
                 ctx.set_transform(tf);
                 set_brush(ctx, brush);
                 let half = (*width / 2.0) as f64;
                 let rr = radii.shrunk(half as f32);
-                ctx.set_stroke(Stroke::new(*width as f64));
+                ctx.set_stroke(Stroke::new(*width as f64).with_join(vello_cpu::kurbo::Join::Miter));
                 ctx.stroke_path(&rrect(rect(*r).inflate(-half, -half), rr).to_path(0.1));
             }
             DisplayItem::BoxShadow { rect: r, radii, dx, dy, blur, spread, color: c, inset } => {
@@ -936,13 +942,13 @@ fn straight_mean(s: [u32; 4], n: u32) -> [u8; 4] {
 fn shadow(ctx: &mut RenderContext, tf: KAffine, (shadows, pictures): (&mut ShadowCache, &mut HashMap<u64, Arc<Pixmap>>), boxr: Rect, radii: CornerRadii, (dx, dy): (f32, f32), blur: f32, spread: f32, c: Rgba, inset: bool) {
     let sigma = (blur / 2.0).max(0.0) as f64;
     let sp = spread as f64;
-    let max_r = radii.max_radius() as f64;
+    let grown = |by: f32| radii.outset(ve_paint::Rect { x: boxr.x0 as f32, y: boxr.y0 as f32, w: boxr.width() as f32, h: boxr.height() as f32 }, by).1.max_radius() as f64;
     let offset = vello_cpu::kurbo::Vec2::new(dx as f64, dy as f64);
     ctx.reset_paint_transform();
     ctx.set_paint(color(c));
     if inset {
         let shrunk = boxr.inflate(-sp, -sp) + offset;
-        let radius = (max_r - sp).max(0.0);
+        let radius = grown(-spread);
         ctx.push_clip_layer(&rrect(boxr, radii).to_path(0.1));
         if sigma < 0.01 {
             let mut path = boxr.to_path(0.1);
@@ -957,7 +963,7 @@ fn shadow(ctx: &mut RenderContext, tf: KAffine, (shadows, pictures): (&mut Shado
         return;
     }
     let sh = boxr.inflate(sp, sp) + offset;
-    let radius = (max_r + sp).max(0.0);
+    let radius = grown(spread);
     let reach = 3.0 * sigma + 1.0;
     let mut mask = sh.inflate(reach, reach).union(boxr).inflate(1.0, 1.0).to_path(0.1);
     mask.extend(rrect(boxr, radii).path_elements(0.1));

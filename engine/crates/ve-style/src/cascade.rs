@@ -104,8 +104,6 @@ pub(crate) fn rank(origin: Origin, important: bool) -> u8 {
     }
 }
 
-pub(crate) const PRESENTATION: [&str; 13] = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "fill-opacity", "fill-rule", "stroke-opacity", "stroke-miterlimit", "stop-color", "stop-opacity"];
-
 /// `animated`: the values an animation gives this element's custom properties now.
 pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, cands: &[Candidate], registered: &BTreeMap<String, Arc<RegisteredProperty>>, animated: &[(String, String)]) -> Arc<BTreeMap<String, String>> {
     let own: Vec<&RawDecl> = cands.iter().map(|c| c.decl).filter(|d| d.name.starts_with("--")).collect();

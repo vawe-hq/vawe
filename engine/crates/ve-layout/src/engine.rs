@@ -7,12 +7,12 @@ use parley::{PositionedLayoutItem, VerticalAlign};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::raw::types::F2Dot14;
 use taffy::TaffyTree;
-use ve_dom::{Document, NodeId};
+use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::FontUnits;
 use ve_style::typed::{ComputedStyle, StyleMap};
 
 use crate::build::{Built, Builder, Ctx, Env, Ifc, Item, TextStyle, ensure_layout};
-use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, TextFragment, TextLayout, Viewport};
+use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, SvgText, TextFragment, TextLayout, Viewport};
 
 /// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
 pub struct TaffyLayout {
@@ -48,7 +48,7 @@ fn restyles_in_place(property: &str) -> bool {
             | "padding" | "padding-top" | "padding-right" | "padding-bottom" | "padding-left"
             | "inset" | "top" | "right" | "bottom" | "left"
             | "gap" | "row-gap" | "column-gap" | "flex-basis" | "flex-grow" | "flex-shrink"
-            | "letter-spacing" | "word-spacing"
+            | "letter-spacing" | "word-spacing" | "contain"
     )
 }
 
@@ -209,11 +209,38 @@ impl Walk<'_, '_> {
             })),
             None => None,
         };
+        if kind == BoxKind::Svg {
+            self.svg_text(dom);
+        }
         let children = self.b.built[bi].children.clone();
         for c in children {
             self.built(c, (x, y), id.or(parent), false);
         }
         id
+    }
+
+    fn svg_text(&mut self, svg: Option<NodeId>) {
+        let doc = self.b.doc;
+        for node in svg.map_or_else(Vec::new, |n| doc.descendants(n)) {
+            if !matches!(doc.tag(node), Some("text" | "tspan" | "textPath" | "a")) {
+                continue;
+            }
+            let own: String = doc.children(node).iter().filter_map(|&c| if let NodeKind::Text(t) = &doc.node(c).kind { Some(t.as_str()) } else { None }).collect();
+            let Some(cs) = self.b.styles.get(node).filter(|_| !own.trim().is_empty()) else { continue };
+            let style = TextStyle::of(cs);
+            let variations = format!("\"wght\" {}, \"wdth\" {}, {}", style.weight, style.font_stretch, style.variations);
+            let ifc = one_line(self.b.env, node, own.trim(), style);
+            let mut line = TextLayout::default();
+            for item in ifc.layout.iter().flat_map(|l| l.lines()).flat_map(|l| l.items().collect::<Vec<_>>()) {
+                if let PositionedLayoutItem::GlyphRun(run) = item {
+                    push_run(&mut self.b.env.font_bytes, &mut line, &run, (0.0, 0.0), self.device_scale, |_, _| true);
+                }
+            }
+            let mut fonts: Vec<FontRef> = Vec::new();
+            line.runs.iter().for_each(|r| if !fonts.contains(&r.font) { fonts.push(r.font) });
+            let synthetic = line.runs.iter().any(|r| r.skew != 0.0 || r.embolden != 0.0);
+            self.tree.svg_text.insert(node, SvgText { fonts, variations, synthetic });
+        }
     }
 
     fn ifc(&mut self, bi: usize, origin: (f32, f32), width: f32, parent: Option<BoxId>) {
@@ -292,10 +319,20 @@ impl Walk<'_, '_> {
         let scale = self.device_scale;
         let Some(Ctx::Ifc(ifc)) = self.b.taffy.get_node_context_mut(t) else { return None };
         ensure_layout(env, ifc);
-        let align = ifc.align;
-        let layout = ifc.layout.as_mut()?;
-        layout.set_alignment(align, parley::AlignmentOptions::default());
-        layout.break_all_lines(Some(width));
+        ifc.layout.as_mut()?.set_alignment(ifc.align, parley::AlignmentOptions::default());
+        let free = width - crate::build::break_lines(ifc, Some(width))?;
+        // The lines are aligned in the width they were broken at.
+        let shift = match ifc.align {
+            parley::Alignment::Center => free / 2.0,
+            parley::Alignment::Right | parley::Alignment::End => free,
+            parley::Alignment::Justify if free > 0.0 => {
+                ve_dom::diag::unsupported("text-wrap", "balance", "balanced lines are not justified");
+                0.0
+            }
+            _ => 0.0,
+        };
+        let origin = (origin.0 + shift, origin.1);
+        let layout = ifc.layout.as_ref()?;
         let mut out = IfcOut { text: HashMap::new(), atomics: HashMap::new(), ellipsis: None };
         let mut ellipsis = ifc.ellipsis.then(|| ellipsis_layout(env, ifc.owner, ifc.block.clone()));
         let dots = ellipsis.as_mut().and_then(|e| e.layout.as_mut());
@@ -329,7 +366,7 @@ impl Walk<'_, '_> {
                         if edge(&PositionedLayoutItem::InlineBox(ib.clone())).is_none() && limit.is_some_and(|l| ib.x + ib.width > l + 0.01) {
                             ve_dom::diag::unsupported("text-overflow", "ellipsis", "an inline block, image or canvas cannot be cut by an ellipsis");
                         }
-                        out.atomics.insert(ib.id as usize, (ib.x, ib.y));
+                        out.atomics.insert(ib.id as usize, (ib.x + shift, ib.y));
                     }
                 }
             }
@@ -409,7 +446,7 @@ pub(crate) fn content_area(env: &mut Env, owner: NodeId, style: TextStyle) -> (f
 
 fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
     let text = Item::Text { node: owner, owners: vec![], raw: raw.into(), style: block.clone(), collapse: false, range: 0..0, align: VerticalAlign::BASELINE };
-    let mut ifc = Ifc { owner, items: vec![text], text: String::new(), block, nowrap: true, ellipsis: false, align: parley::Alignment::Left, layout: None };
+    let mut ifc = Ifc { owner, items: vec![text], text: String::new(), block, nowrap: true, wrap: Default::default(), ellipsis: false, align: parley::Alignment::Left, layout: None };
     ensure_layout(env, &mut ifc);
     if let Some(l) = &mut ifc.layout {
         l.break_all_lines(None);

@@ -1,0 +1,519 @@
+-webkit-appearance	none	none
+-webkit-border-before	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+-webkit-border-before-color	currentcolor	currentcolor
+-webkit-border-before-style	none	none
+-webkit-border-before-width	0px	10px	2em	0	thin	medium	thick
+-webkit-box-reflect	none
+-webkit-line-clamp	none	none
+-webkit-mask	none	none	left top	repeat	border-box	border
+-webkit-mask-clip	border-box	border-box	border
+-webkit-mask-composite	add
+-webkit-mask-image	none	none
+-webkit-mask-origin	border-box	border-box	border
+-webkit-mask-position	0% 0%	left top
+-webkit-mask-position-x	0%	left
+-webkit-mask-position-y	0%	top
+-webkit-mask-repeat	repeat	repeat
+-webkit-mask-size	auto	auto
+-webkit-tap-highlight-color	rgba(0, 0, 0, 0.18)
+-webkit-text-fill-color	currentcolor	currentcolor
+-webkit-text-stroke	0px currentcolor	0	currentcolor
+-webkit-text-stroke-color	currentcolor	currentcolor
+-webkit-text-stroke-width	0px	0
+-webkit-user-modify	read-only	read-only
+-webkit-user-select	auto	auto
+accent-color	auto	auto
+align-content	normal	normal
+align-items	normal	normal
+align-self	auto	auto
+alignment-baseline	auto
+anchor-name	none	none
+anchor-scope	none	none
+animation	none	auto	ease	normal	none	running
+animation-composition	replace	replace
+animation-delay	0s
+animation-direction	normal	normal
+animation-duration	0s	auto
+animation-fill-mode	none	none
+animation-iteration-count	1
+animation-name	none	none
+animation-play-state	running	running
+animation-range	normal	normal	normal normal
+animation-range-end	normal	normal
+animation-range-start	normal	normal
+animation-timeline	auto	auto
+animation-timing-function	ease	ease
+animation-trigger	none	none
+appearance	none	none
+aspect-ratio	auto	auto
+backdrop-filter	none	none
+backface-visibility	visible	visible
+background	rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box
+background-attachment	scroll	scroll	scroll, local
+background-blend-mode	normal	normal	normal, luminosity
+background-clip	border-box	border-box
+background-color	rgba(0, 0, 0, 0)	transparent
+background-image	none	none
+background-origin	padding-box	padding-box
+background-position	0% 0%	left top
+background-position-x	0%	left
+background-position-y	0%	top
+background-repeat	repeat	repeat
+background-size	auto	auto
+baseline-shift	0px	baseline
+baseline-source	auto	auto
+block-size	auto	auto
+border	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-block	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-block-color	currentcolor	currentcolor
+border-block-end	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-block-end-color	currentcolor	currentcolor
+border-block-end-style	none	none
+border-block-end-width	0px	10px	2em	0	thin	medium	thick
+border-block-start	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-block-start-color	currentcolor	currentcolor
+border-block-start-style	none	none
+border-block-start-width	0px	10px	2em	0	thin	medium	thick
+border-block-style	none	none
+border-block-width	0px	10px	2em	0	thin	medium	thick	10px thick
+border-bottom	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-bottom-color	currentcolor	currentcolor
+border-bottom-left-radius	0px
+border-bottom-right-radius	0px
+border-bottom-style	none	none
+border-bottom-width	0px	10px	2em	0	thin	medium	thick
+border-collapse	separate	separate
+border-color	currentcolor	currentcolor
+border-end-end-radius	0px
+border-end-start-radius	0px
+border-image	none	none	1.5	0	25%	1.5 25%	1.5 fill	1.5 / 10px	1.5 / 25%	1.5 / calc(10% + 5px)	1.5 / 1.5	1.5 / 0	1.5 / auto	1.5 / 10px auto	1.5 / / 10px	1.5 / 10px / 10px	1.5 / 25% / 10px	1.5 / calc(10% + 5px) / 10px	1.5 / 1.5 / 10px	1.5 / 0 / 10px	1.5 / auto / 10px	1.5 / 10px auto / 10px	1.5 / / 2em	1.5 / / 0	1.5 / / 1.5	1.5 / / 10px 1.5	stretch	repeat	round	space	stretch space	none 1.5 stretch	none 0 stretch	none 25% stretch	none 1.5 25% stretch	none 1.5 fill stretch	none 1.5 / 10px stretch	none 1.5 / 25% stretch	none 1.5 / calc(10% + 5px) stretch	none 1.5 / 1.5 stretch	none 1.5 / 0 stretch	none 1.5 / auto stretch	none 1.5 / 10px auto stretch	none 1.5 / / 10px stretch	none 1.5 / 10px / 10px stretch	none 1.5 / 25% / 10px stretch	none 1.5 / calc(10% + 5px) / 10px stretch	none 1.5 / 1.5 / 10px stretch	none 1.5 / 0 / 10px stretch	none 1.5 / auto / 10px stretch	none 1.5 / 10px auto / 10px stretch	none 1.5 / / 2em stretch	none 1.5 / / 0 stretch	none 1.5 / / 1.5 stretch	none 1.5 / / 10px 1.5 stretch	none 1.5 repeat	none 1.5 round	none 1.5 space	none 1.5 stretch space
+border-image-outset	0	0
+border-image-repeat	stretch	stretch
+border-image-slice	100%
+border-image-source	none	none
+border-image-width	1
+border-inline	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-inline-color	currentcolor	currentcolor
+border-inline-end	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-inline-end-color	currentcolor	currentcolor
+border-inline-end-style	none	none
+border-inline-end-width	0px	10px	2em	0	thin	medium	thick
+border-inline-start	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-inline-start-color	currentcolor	currentcolor
+border-inline-start-style	none	none
+border-inline-start-width	0px	10px	2em	0	thin	medium	thick
+border-inline-style	none	none
+border-inline-width	0px	10px	2em	0	thin	medium	thick	10px thick
+border-left	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-left-color	currentcolor	currentcolor
+border-left-style	none	none
+border-left-width	0px	10px	2em	0	thin	medium	thick
+border-radius	0px
+border-right	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-right-color	currentcolor	currentcolor
+border-right-style	none	none
+border-right-width	0px	10px	2em	0	thin	medium	thick
+border-spacing	0px	0
+border-start-end-radius	0px
+border-start-start-radius	0px
+border-style	none	none
+border-top	0px none currentcolor	10px	2em	0	thin	medium	thick	none	currentcolor	10px none currentcolor
+border-top-color	currentcolor	currentcolor
+border-top-left-radius	0px
+border-top-right-radius	0px
+border-top-style	none	none
+border-top-width	0px	10px	2em	0	thin	medium	thick
+border-width	0px	10px	2em	0	thin	medium	thick	10px thick
+bottom	auto	auto
+box-decoration-break	slice	slice
+box-shadow	none	none
+box-sizing	content-box	content-box
+break-after	auto	auto
+break-before	auto	auto
+break-inside	auto	auto
+caption-side	top	top
+caret-animation	auto	auto
+caret-color	currentcolor	auto	currentcolor
+caret-shape	auto	auto
+clear	none	none
+clip-path	none
+clip-rule	nonzero	nonzero
+color	rgb(0, 0, 0)	currentcolor
+color-interpolation-filters	linearrgb	linearrgb
+color-scheme	normal	normal
+column-count	auto	auto
+column-fill	balance	balance
+column-gap	normal	normal
+column-height	auto	auto
+column-rule	3px currentcolor	medium	none	currentcolor
+column-rule-color	currentcolor	currentcolor
+column-rule-style	none	none
+column-rule-width	3px	medium
+column-span	none	none
+column-width	auto	auto
+column-wrap	auto	auto
+columns	auto	auto	auto auto	auto / auto
+contain	none	none
+contain-intrinsic-block-size	none	none
+contain-intrinsic-height	none	none
+contain-intrinsic-inline-size	none	none
+contain-intrinsic-size	none	none
+contain-intrinsic-width	none	none
+container	none	none	none / normal
+container-name	none	none
+container-type	normal	normal
+content	normal	normal	none
+content-visibility	visible	visible
+corner-block-end-shape	superellipse(1)	round
+corner-block-start-shape	superellipse(1)	round
+corner-bottom-left-shape	superellipse(1)	round
+corner-bottom-right-shape	superellipse(1)	round
+corner-bottom-shape	superellipse(1)	round
+corner-end-end-shape	superellipse(1)	round
+corner-end-start-shape	superellipse(1)	round
+corner-inline-end-shape	superellipse(1)	round
+corner-inline-start-shape	superellipse(1)	round
+corner-left-shape	superellipse(1)	round
+corner-right-shape	superellipse(1)	round
+corner-shape	superellipse(1)	round
+corner-start-end-shape	superellipse(1)	round
+corner-start-start-shape	superellipse(1)	round
+corner-top-left-shape	superellipse(1)	round
+corner-top-right-shape	superellipse(1)	round
+corner-top-shape	superellipse(1)	round
+counter-increment	none	none
+counter-reset	none	none
+counter-set	none	none
+cursor	auto	auto
+cx	0px	0
+cy	0px	0
+d	none	none
+direction	ltr	ltr
+display	block	block	flow	block flow
+dominant-baseline	auto	auto
+dynamic-range-limit	no-limit	no-limit	dynamic-range-limit-mix(no-limit 25%, no-limit 25%)	dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%)	dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%)	dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%) 25%)	dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%, dynamic-range-limit-mix(no-limit 25%, no-limit 25%) 25%) 25%) 25%) 25%)
+empty-cells	show	show
+field-sizing	fixed	fixed
+fill	rgb(0, 0, 0)	currentcolor
+fill-opacity	1	1.5
+fill-rule	nonzero	nonzero
+filter	none	none
+flex	0 1 auto
+flex-basis	auto	auto
+flex-direction	row	row
+flex-flow	row nowrap	row	nowrap	row nowrap
+flex-grow	0	0
+flex-shrink	1
+flex-wrap	nowrap	nowrap
+float	none	none
+flood-color	rgb(0, 0, 0)	currentcolor
+flood-opacity	1	1.5
+font	16px Times
+font-family	Times
+font-feature-settings	normal	normal
+font-kerning	auto	auto
+font-language-override	normal	normal
+font-optical-sizing	auto	auto
+font-palette	normal	normal	palette-mix(in srgb, normal, normal)	palette-mix(in srgb-linear, normal, normal)	palette-mix(in display-p3, normal, normal)	palette-mix(in display-p3-linear, normal, normal)	palette-mix(in a98-rgb, normal, normal)	palette-mix(in prophoto-rgb, normal, normal)	palette-mix(in rec2020, normal, normal)	palette-mix(in lab, normal, normal)	palette-mix(in oklab, normal, normal)	palette-mix(in xyz, normal, normal)	palette-mix(in xyz-d50, normal, normal)	palette-mix(in xyz-d65, normal, normal)	palette-mix(in hsl, normal, normal)	palette-mix(in hwb, normal, normal)	palette-mix(in lch, normal, normal)	palette-mix(in oklch, normal, normal)	palette-mix(in hsl shorter hue, normal, normal)	palette-mix(in hsl longer hue, normal, normal)	palette-mix(in hsl increasing hue, normal, normal)	palette-mix(in hsl decreasing hue, normal, normal)	palette-mix(in srgb, palette-mix(in srgb, normal, normal), palette-mix(in srgb, normal, normal))	palette-mix(in srgb, palette-mix(in srgb-linear, normal, normal), palette-mix(in srgb-linear, normal, normal))	palette-mix(in srgb, palette-mix(in display-p3, normal, normal), palette-mix(in display-p3, normal, normal))	palette-mix(in srgb, palette-mix(in display-p3-linear, normal, normal), palette-mix(in display-p3-linear, normal, normal))	palette-mix(in srgb, palette-mix(in a98-rgb, normal, normal), palette-mix(in a98-rgb, normal, normal))	palette-mix(in srgb, palette-mix(in prophoto-rgb, normal, normal), palette-mix(in prophoto-rgb, normal, normal))	palette-mix(in srgb, palette-mix(in rec2020, normal, normal), palette-mix(in rec2020, normal, normal))	palette-mix(in srgb, palette-mix(in lab, normal, normal), palette-mix(in lab, normal, normal))	palette-mix(in srgb, palette-mix(in oklab, normal, normal), palette-mix(in oklab, normal, normal))	palette-mix(in srgb, palette-mix(in xyz, normal, normal), palette-mix(in xyz, normal, normal))	palette-mix(in srgb, palette-mix(in xyz-d50, normal, normal), palette-mix(in xyz-d50, normal, normal))	palette-mix(in srgb, palette-mix(in xyz-d65, normal, normal), palette-mix(in xyz-d65, normal, normal))	palette-mix(in srgb, palette-mix(in hsl, normal, normal), palette-mix(in hsl, normal, normal))	palette-mix(in srgb, palette-mix(in hwb, normal, normal), palette-mix(in hwb, normal, normal))	palette-mix(in srgb, palette-mix(in lch, normal, normal), palette-mix(in lch, normal, normal))	palette-mix(in srgb, palette-mix(in oklch, normal, normal), palette-mix(in oklch, normal, normal))	palette-mix(in srgb, palette-mix(in hsl shorter hue, normal, normal), palette-mix(in hsl shorter hue, normal, normal))	palette-mix(in srgb, palette-mix(in hsl longer hue, normal, normal), palette-mix(in hsl longer hue, normal, normal))	palette-mix(in srgb, palette-mix(in hsl increasing hue, normal, normal), palette-mix(in hsl increasing hue, normal, normal))	palette-mix(in srgb, palette-mix(in hsl decreasing hue, normal, normal), palette-mix(in hsl decreasing hue, normal, normal))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, normal, normal), palette-mix(in srgb, normal, normal)), palette-mix(in srgb, palette-mix(in srgb, normal, normal), palette-mix(in srgb, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb-linear, normal, normal), palette-mix(in srgb-linear, normal, normal)), palette-mix(in srgb, palette-mix(in srgb-linear, normal, normal), palette-mix(in srgb-linear, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in display-p3, normal, normal), palette-mix(in display-p3, normal, normal)), palette-mix(in srgb, palette-mix(in display-p3, normal, normal), palette-mix(in display-p3, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in display-p3-linear, normal, normal), palette-mix(in display-p3-linear, normal, normal)), palette-mix(in srgb, palette-mix(in display-p3-linear, normal, normal), palette-mix(in display-p3-linear, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in a98-rgb, normal, normal), palette-mix(in a98-rgb, normal, normal)), palette-mix(in srgb, palette-mix(in a98-rgb, normal, normal), palette-mix(in a98-rgb, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in prophoto-rgb, normal, normal), palette-mix(in prophoto-rgb, normal, normal)), palette-mix(in srgb, palette-mix(in prophoto-rgb, normal, normal), palette-mix(in prophoto-rgb, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in rec2020, normal, normal), palette-mix(in rec2020, normal, normal)), palette-mix(in srgb, palette-mix(in rec2020, normal, normal), palette-mix(in rec2020, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in lab, normal, normal), palette-mix(in lab, normal, normal)), palette-mix(in srgb, palette-mix(in lab, normal, normal), palette-mix(in lab, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in oklab, normal, normal), palette-mix(in oklab, normal, normal)), palette-mix(in srgb, palette-mix(in oklab, normal, normal), palette-mix(in oklab, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in xyz, normal, normal), palette-mix(in xyz, normal, normal)), palette-mix(in srgb, palette-mix(in xyz, normal, normal), palette-mix(in xyz, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in xyz-d50, normal, normal), palette-mix(in xyz-d50, normal, normal)), palette-mix(in srgb, palette-mix(in xyz-d50, normal, normal), palette-mix(in xyz-d50, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in xyz-d65, normal, normal), palette-mix(in xyz-d65, normal, normal)), palette-mix(in srgb, palette-mix(in xyz-d65, normal, normal), palette-mix(in xyz-d65, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in hsl, normal, normal), palette-mix(in hsl, normal, normal)), palette-mix(in srgb, palette-mix(in hsl, normal, normal), palette-mix(in hsl, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in hwb, normal, normal), palette-mix(in hwb, normal, normal)), palette-mix(in srgb, palette-mix(in hwb, normal, normal), palette-mix(in hwb, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in lch, normal, normal), palette-mix(in lch, normal, normal)), palette-mix(in srgb, palette-mix(in lch, normal, normal), palette-mix(in lch, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in oklch, normal, normal), palette-mix(in oklch, normal, normal)), palette-mix(in srgb, palette-mix(in oklch, normal, normal), palette-mix(in oklch, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in hsl shorter hue, normal, normal), palette-mix(in hsl shorter hue, normal, normal)), palette-mix(in srgb, palette-mix(in hsl shorter hue, normal, normal), palette-mix(in hsl shorter hue, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in hsl longer hue, normal, normal), palette-mix(in hsl longer hue, normal, normal)), palette-mix(in srgb, palette-mix(in hsl longer hue, normal, normal), palette-mix(in hsl longer hue, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in hsl increasing hue, normal, normal), palette-mix(in hsl increasing hue, normal, normal)), palette-mix(in srgb, palette-mix(in hsl increasing hue, normal, normal), palette-mix(in hsl increasing hue, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in hsl decreasing hue, normal, normal), palette-mix(in hsl decreasing hue, normal, normal)), palette-mix(in srgb, palette-mix(in hsl decreasing hue, normal, normal), palette-mix(in hsl decreasing hue, normal, normal)))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, normal, normal), palette-mix(in srgb, normal, normal)), palette-mix(in srgb, palette-mix(in srgb, normal, normal), palette-mix(in srgb, normal, normal))), palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, normal, normal), palette-mix(in srgb, normal, normal)), palette-mix(in srgb, palette-mix(in srgb, normal, normal), palette-mix(in srgb, normal, normal))))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb-linear, normal, normal), palette-mix(in srgb-linear, normal, normal)), palette-mix(in srgb, palette-mix(in srgb-linear, normal, normal), palette-mix(in srgb-linear, normal, normal))), palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb-linear, normal, normal), palette-mix(in srgb-linear, normal, normal)), palette-mix(in srgb, palette-mix(in srgb-linear, normal, normal), palette-mix(in srgb-linear, normal, normal))))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, palette-mix(in display-p3, normal, normal), palette-mix(in display-p3, normal, normal)), palette-mix(in srgb, palette-mix(in display-p3, normal, normal), palette-mix(in display-p3, normal, normal))), palette-mix(in srgb, palette-mix(in srgb, palette-mix(in display-p3, normal, normal), palette-mix(in display-p3, normal, normal)), palette-mix(in srgb, palette-mix(in display-p3, normal, normal), palette-mix(in display-p3, normal, normal))))	palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, palette-mix(in display-p3-linear, normal, normal), palette-mix(in display-p3-linear, normal, normal)), palette-mix(in srgb, palette-mix(in display-p3-linear, normal, normal), palette-mix(in display-p3-linear, normal, normal))), palette-mix(in srgb, palette-mix(in srgb, palette-mix(in display-p3-linear, normal, normal), palette-mix(in display-p3-linear, normal, normal)), palette-mix(in srgb, palette-mix(in display-p3-linear, normal, normal), palette-mix(in display-p3-linear, normal, normal))))
+font-size	16px	medium	math
+font-size-adjust	none	none
+font-style	normal	normal
+font-synthesis	weight style small-caps
+font-synthesis-small-caps	auto	auto
+font-synthesis-style	auto	auto
+font-synthesis-weight	auto	auto
+font-variant	normal	normal
+font-variant-alternates	normal	normal
+font-variant-caps	normal	normal
+font-variant-east-asian	normal	normal
+font-variant-emoji	normal	normal
+font-variant-ligatures	normal	normal
+font-variant-numeric	normal	normal
+font-variant-position	normal	normal
+font-variation-settings	normal	normal
+font-weight	400	normal
+forced-color-adjust	auto	auto
+gap	normal	normal	normal normal
+grid	none / none / none / row / auto / auto	none	none / none
+grid-area	auto	auto	auto / auto
+grid-auto-columns	auto	auto
+grid-auto-flow	row	row
+grid-auto-rows	auto	auto
+grid-column	auto	auto	auto / auto
+grid-column-end	auto	auto
+grid-column-start	auto	auto
+grid-row	auto	auto	auto / auto
+grid-row-end	auto	auto
+grid-row-start	auto	auto
+grid-template	none	none	none / none
+grid-template-areas	none	none
+grid-template-columns	none	none
+grid-template-rows	none	none
+height	auto	auto
+hyphenate-character	auto	auto
+hyphenate-limit-chars	auto	auto
+hyphens	manual	manual
+image-orientation	from-image	from-image
+image-rendering	auto	auto
+initial-letter	normal	normal
+inline-size	auto	auto
+inset	auto	auto
+inset-block	auto	auto
+inset-block-end	auto	auto
+inset-block-start	auto	auto
+inset-inline	auto	auto
+inset-inline-end	auto	auto
+inset-inline-start	auto	auto
+interactivity	auto	auto
+interest-delay	normal	normal
+interest-delay-end	normal	normal
+interest-delay-start	normal	normal
+interpolate-size	numeric-only	numeric-only
+isolation	auto	auto
+justify-content	normal	normal
+justify-items	normal	normal	legacy
+justify-self	auto	auto
+left	auto	auto
+letter-spacing	normal	normal	0
+lighting-color	rgb(255, 255, 255)
+line-break	auto	auto
+line-height	normal	normal
+list-style	outside none disc	outside
+list-style-image	none	none
+list-style-position	outside	outside
+list-style-type	disc
+margin	0px
+margin-block	0px
+margin-block-end	0px
+margin-block-start	0px
+margin-bottom	0px
+margin-inline	0px
+margin-inline-end	0px
+margin-inline-start	0px
+margin-left	0px
+margin-right	0px
+margin-top	0px
+margin-trim	none	none
+marker	none	none
+marker-end	none	none
+marker-mid	none	none
+marker-start	none	none
+mask	none	none	left top	repeat	border-box	add	match-source
+mask-clip	border-box	border-box
+mask-composite	add	add	add, exclude
+mask-image	none	none
+mask-mode	match-source	match-source
+mask-origin	border-box	border-box
+mask-position	0% 0%	left top
+mask-repeat	repeat	repeat
+mask-size	auto	auto
+mask-type	luminance	luminance
+math-depth	0	auto-add
+math-shift	normal	normal
+math-style	normal	normal
+max-block-size	none	none
+max-height	none	none
+max-inline-size	none	none
+max-width	none	none
+min-block-size	0px	auto
+min-height	0px	auto
+min-inline-size	0px	auto
+min-width	0px	auto
+mix-blend-mode	normal	normal
+object-fit	fill	fill
+object-position	50% 50%	center
+object-view-box	none	none
+offset	none 0px auto 0deg	normal	none
+offset-anchor	auto	auto
+offset-distance	0px
+offset-path	none	none
+offset-position	normal	normal
+offset-rotate	auto 0deg	auto
+opacity	1	1.5
+order	0
+orphans	2	2
+outline	currentcolor none 3px	medium	none	currentcolor
+outline-color	currentcolor	currentcolor
+outline-offset	0px	0
+outline-style	none	none
+outline-width	3px	medium
+overflow	visible	visible
+overflow-anchor	auto	auto
+overflow-block	visible	visible
+overflow-clip-margin	0px	padding-box
+overflow-inline	visible	visible
+overflow-wrap	normal	normal
+overflow-x	visible	visible
+overflow-y	visible	visible
+overlay	none	none	auto
+overscroll-behavior	auto	auto
+overscroll-behavior-block	auto	auto
+overscroll-behavior-inline	auto	auto
+overscroll-behavior-x	auto	auto
+overscroll-behavior-y	auto	auto
+padding	0px
+padding-block	0px
+padding-block-end	0px
+padding-block-start	0px
+padding-bottom	0px
+padding-inline	0px
+padding-inline-end	0px
+padding-inline-start	0px
+padding-left	0px
+padding-right	0px
+padding-top	0px
+page	auto	auto
+paint-order	normal	normal
+perspective	none	none
+perspective-origin	50% 50%	center
+place-content	normal	normal	normal normal
+place-items	normal	normal	normal normal	normal legacy
+place-self	auto	auto	auto auto
+pointer-events	auto	auto	inherit
+position	static	static
+position-anchor	normal
+position-area	none	none
+position-try	none	none	normal none
+position-try-fallbacks	none	none
+position-try-order	normal	normal
+position-visibility	anchors-visible	anchors-visible
+print-color-adjust	economy	economy
+quotes	auto	auto
+r	0px	0
+reading-flow	normal	normal
+reading-order	0
+resize	none	none
+right	auto	auto
+rotate	none	none
+row-gap	normal	normal
+ruby-align	space-around	space-around
+ruby-overhang	auto	auto
+ruby-position	over	over
+rx	auto
+ry	auto
+scale	none	none
+scroll-behavior	auto	auto
+scroll-initial-target	none	none
+scroll-margin	0px	0
+scroll-margin-block	0px	0
+scroll-margin-block-end	0px	0
+scroll-margin-block-start	0px	0
+scroll-margin-bottom	0px	0
+scroll-margin-inline	0px	0
+scroll-margin-inline-end	0px	0
+scroll-margin-inline-start	0px	0
+scroll-margin-left	0px	0
+scroll-margin-right	0px	0
+scroll-margin-top	0px	0
+scroll-marker-group	none	none
+scroll-padding	auto	auto
+scroll-padding-block	auto	auto
+scroll-padding-block-end	auto	auto
+scroll-padding-block-start	auto	auto
+scroll-padding-bottom	auto	auto
+scroll-padding-inline	auto	auto
+scroll-padding-inline-end	auto	auto
+scroll-padding-inline-start	auto	auto
+scroll-padding-left	auto	auto
+scroll-padding-right	auto	auto
+scroll-padding-top	auto	auto
+scroll-snap-align	none	none
+scroll-snap-stop	normal	normal
+scroll-snap-type	none	none
+scroll-target-group	none	none
+scroll-timeline	none	none	none block
+scroll-timeline-axis	block	block
+scroll-timeline-name	none	none
+scrollbar-color	auto	auto
+scrollbar-gutter	auto	auto
+scrollbar-width	auto	auto
+shape-image-threshold	0	0
+shape-margin	0px
+shape-outside	none	none
+shape-rendering	auto	auto
+stop-color	rgb(0, 0, 0)	currentcolor
+stop-opacity	1	1.5
+stroke	none	none
+stroke-dasharray	none	none
+stroke-dashoffset	0px	0
+stroke-linecap	butt	butt
+stroke-linejoin	miter	miter
+stroke-miterlimit	4
+stroke-opacity	1	1.5
+stroke-width	1px
+tab-size	8
+table-layout	auto	auto
+text-align	start	start
+text-align-last	auto	auto
+text-anchor	start	start
+text-autospace	no-autospace
+text-box	normal	normal	none	none auto
+text-box-edge	auto	auto
+text-box-trim	none	none
+text-combine-upright	none	none
+text-decoration	none	none	solid	currentcolor	auto	none solid currentcolor auto
+text-decoration-color	currentcolor	currentcolor
+text-decoration-line	none	none
+text-decoration-skip-ink	auto	auto
+text-decoration-style	solid	solid
+text-decoration-thickness	auto	auto
+text-emphasis	none currentcolor	none	currentcolor	none currentcolor
+text-emphasis-color	currentcolor	currentcolor
+text-emphasis-position	over	over	over right
+text-emphasis-style	none	none
+text-indent	0px
+text-justify	auto	auto
+text-orientation	mixed	mixed
+text-overflow	clip	clip
+text-rendering	auto	auto
+text-shadow	none	none
+text-size-adjust	auto	auto
+text-spacing-trim	normal	normal
+text-transform	none	none
+text-underline-offset	auto	auto
+text-underline-position	auto	auto
+text-wrap	wrap	wrap	auto	wrap auto
+text-wrap-mode	wrap	wrap
+text-wrap-style	auto	auto
+timeline-scope	none	none
+timeline-trigger	none	none none normal
+timeline-trigger-name	none	none
+timeline-trigger-source	auto	auto
+top	auto	auto
+touch-action	auto	auto
+transform	none	none
+transform-box	view-box	view-box
+transform-origin	50% 50%	center
+transform-style	flat	flat
+transition	all	all	ease	normal
+transition-behavior	normal	normal
+transition-delay	0s
+transition-duration	0s
+transition-property	all	all
+transition-timing-function	ease	ease
+translate	none	none
+trigger-scope	none	none
+unicode-bidi	isolate	isolate
+user-select	auto	auto
+vector-effect	none	none
+vertical-align	baseline	baseline
+view-timeline	none	none	none block	none auto	none block auto
+view-timeline-axis	block	block
+view-timeline-inset	auto	auto
+view-timeline-name	none	none
+view-transition-class	none	none
+view-transition-name	none	none
+visibility	visible	visible
+white-space	normal	normal	collapse	wrap	collapse wrap
+white-space-collapse	collapse	collapse
+widows	2	2
+width	auto	auto
+will-change	auto	auto
+word-break	normal	normal
+word-spacing	0px	normal	0
+word-wrap	normal	normal
+writing-mode	horizontal-tb	horizontal-tb
+x	0px	0
+y	0px	0
+z-index	auto	auto
+zoom	1	normal	0

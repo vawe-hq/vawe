@@ -354,6 +354,17 @@ impl AnimationTimeline {
         }
     }
 
+    /// The properties of every animation that is current or in effect, by node.
+    pub fn targets(&self) -> BTreeMap<NodeId, Vec<String>> {
+        let mut out: BTreeMap<NodeId, Vec<String>> = BTreeMap::new();
+        for id in self.relevant() {
+            let effect = &self.anim(id).effect;
+            let Some(node) = effect.target else { continue };
+            out.entry(node).or_default().extend(effect.properties().into_iter().filter(|p| !p.starts_with("--")).map(str::to_string));
+        }
+        out
+    }
+
     /// The value of every animated custom property at the current time, by node and name.
     pub fn sample_custom(&mut self, ctx: &dyn SampleContext) -> Vec<AnimatedCustomValue> {
         let mut out: BTreeMap<(NodeId, String), (String, bool)> = BTreeMap::new();

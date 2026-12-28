@@ -172,7 +172,7 @@ impl Shared {
 
     /// `base_styles` with every animated value in force; `None` when nothing animates.
     fn animated_styles(&mut self, doc: &Document) -> Option<Rc<AnimatedStyles>> {
-        if self.values.values.is_empty() {
+        if self.values.values.is_empty() && self.values.targets.is_empty() {
             return self.custom_styles(doc);
         }
         let base = self.base_styles(doc);
@@ -232,15 +232,21 @@ impl Shared {
         for (&n, values) in &animated.values {
             for v in values {
                 let id = v.property_id();
-                if id.name() == "opacity"
-                    && let Some(cs) = map.get_mut(n)
-                {
-                    cs.animates_opacity = true;
-                }
                 if !paint_only(id.name()) {
                     signature.push_str(&format!("{n:?}:{}:{};", id.name(), AnimValue::new(v.clone()).css()));
                     changed.push((n, id.name().to_string()));
                 }
+            }
+            touched.push(n);
+        }
+        for (&n, properties) in &animated.targets {
+            if let Some(cs) = map.get_mut(n) {
+                cs.animated.clone_from(properties);
+            }
+            let holds = |m: &typed::StyleMap| m.get(n).map(|s| s.contexts()).map(|c| (c.holds_absolute, c.holds_fixed));
+            if holds(&map) != holds(&base) {
+                signature.push_str(&format!("{n:?}:holds;"));
+                changed.push((n, "contain".to_string()));
             }
             touched.push(n);
         }

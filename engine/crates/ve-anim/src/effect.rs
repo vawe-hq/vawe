@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use ve_dom::NodeId;
 use ve_style::registered::RegisteredProperty;
-use ve_style::typed::{ComputedStyle, Longhand, parse_declaration, wide_longhands};
+use ve_style::typed::{ComputedStyle, Longhand, parse_declaration, wide_longhands, unalias};
 
 /// What the effect needs from the style system while it samples.
 pub trait SampleContext {
@@ -303,7 +303,12 @@ fn keyframe_values(props: &[(String, String)]) -> Vec<(String, FrameValue)> {
         Some(slot) => slot.1 = value,
         None => out.push((name, value)),
     };
-    for (name, text) in props {
+    let named = props.iter().flat_map(|(name, text)| match unalias(name, text) {
+        Some(Ok(list)) if list.len() == 1 || !text.contains("var(") => list,
+        _ => vec![(name.clone(), text.clone())],
+    });
+    for (name, text) in named {
+        let (name, text) = (name.as_str(), text.as_str());
         if name.starts_with("--") || name == "offset" || name == "easing" || name == "composite" {
             continue;
         }
@@ -318,12 +323,12 @@ fn keyframe_values(props: &[(String, String)]) -> Vec<(String, FrameValue)> {
             continue;
         }
         if text.contains("var(") {
-            if PropertyId::from(name.as_str()).longhands().is_some() {
+            if PropertyId::from(name).longhands().is_some() {
                 ve_dom::diag::unsupported(name, text, "var() inside a shorthand keyframe value");
             } else if Longhand::from_name(name).is_none() {
                 ve_dom::diag::unsupported(name, text, "not an animatable property");
             } else {
-                set(name.clone(), FrameValue::Var { text: text.clone(), last: None });
+                set(name.to_string(), FrameValue::Var { text: text.to_string(), last: None });
             }
             continue;
         }

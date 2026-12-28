@@ -28,6 +28,7 @@ fn crates_of(c: Consumer) -> &'static [&'static str] {
         Consumer::Comp => &["ve-comp"],
         Consumer::Anim => &["ve-anim", "ve-js"],
         Consumer::Images => &["ve-paint", "ve-layout"],
+        Consumer::Contexts => &["ve-style"],
     }
 }
 

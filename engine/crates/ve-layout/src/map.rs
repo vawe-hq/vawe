@@ -269,9 +269,31 @@ fn grid_auto_flow(f: css::GridAutoFlow) -> GridAutoFlow {
     }
 }
 
+/// Size containment sizes a box as if it were empty. That changes nothing when no size comes from the content.
+fn contain_size(cs: &ComputedStyle) {
+    let auto = |s: css::Size| !matches!(s, css::Size::Lp(_));
+    let set = |a: css::LengthPercentageAuto, b: css::LengthPercentageAuto| a != css::LengthPercentageAuto::Auto && b != css::LengthPercentageAuto::Auto;
+    let absolute = matches!(cs.position(), css::Position::Absolute | css::Position::Fixed);
+    let width_from_content = auto(cs.width()) && !(absolute && set(cs.left(), cs.right()));
+    let height_from_content = auto(cs.height()) && !(absolute && set(cs.top(), cs.bottom()));
+    let c = cs.contain();
+    if (c.size && (width_from_content || height_from_content)) || (c.inline_size && width_from_content) {
+        ve_dom::diag::unsupported("contain", "size", "size containment of a box whose size comes from its content");
+    }
+}
+
 /// The Taffy style of an element box. `inner` is its layout mode after blockification.
 pub fn taffy_style(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Option<f32>>>) -> Style {
+    let contexts = cs.contexts();
+    contain_size(cs);
     let mut style = Style {
+        holds: taffy::ContainingBlockClaims { absolute: contexts.holds_absolute, fixed: contexts.holds_fixed },
+        contain: match (cs.contain().layout, cs.contain().paint) {
+            (true, true) => taffy::Contain::CONTENT,
+            (true, false) => taffy::Contain::LAYOUT,
+            (false, true) => taffy::Contain::PAINT,
+            (false, false) => taffy::Contain::NONE,
+        },
         display: match inner {
             Inner::Block => Display::Block,
             Inner::Flex => Display::Flex,

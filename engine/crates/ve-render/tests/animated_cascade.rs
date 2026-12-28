@@ -16,21 +16,13 @@ fn answer(html: &str, cell: &str) -> Result<Value, String> {
 }
 
 /// Cells the engine refuses: it does not hold the property yet. Remove a cell here when it is built.
-const REFUSED: [&str; 16] = [
+const REFUSED: [&str; 8] = [
     "color > caret-color: currentcolor",
     "color > child caret-color: currentcolor",
-    "color > child column-rule-color: currentcolor",
-    "color > child outline-color: currentcolor",
-    "color > child text-emphasis-color: currentcolor",
     "color > color-mix(currentcolor)",
-    "color > column-rule-color: currentcolor",
-    "color > outline-color: currentcolor",
-    "color > text-emphasis-color: currentcolor",
     "font-size > child grid-template-columns: em",
-    "font-size > child outline-offset: em",
     "font-size > child text-indent: em",
     "font-size > grid-template-columns: em",
-    "font-size > outline-offset: em",
     "font-size > text-indent: em",
     "text-indent > child text-indent: inherit",
 ];

@@ -395,6 +395,7 @@ impl Position {
 ///
 /// Returned by [`CoreStyle::is_containing_block`].
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct ContainingBlockClaims {
     /// Whether the node is the containing block for `position: absolute` boxes
     pub absolute: bool,
@@ -710,6 +711,8 @@ pub struct Style<S: CheapCloneStr = DefaultCheapStr> {
     /// This is a dummy field which is necessary to make Taffy compile with the `grid` feature disabled
     /// It should always be set to `core::marker::PhantomData`.
     pub dummy: core::marker::PhantomData<S>,
+    /// Whether the node is a containing block for a reason other than `position` (a transform, a filter, containment)
+    pub holds: ContainingBlockClaims,
     /// What layout strategy should be used?
     pub display: Display,
     /// Whether a child is display:table or not. This affects children of block layouts.
@@ -875,6 +878,7 @@ impl<S: CheapCloneStr> Style<S> {
     /// The [`Default`] layout, in a form that can be used in const functions
     pub const DEFAULT: Style<S> = Style {
         dummy: core::marker::PhantomData,
+        holds: ContainingBlockClaims::NONE,
         display: Display::DEFAULT,
         item_is_table: false,
         item_is_replaced: false,
@@ -998,6 +1002,10 @@ impl<S: CheapCloneStr> CoreStyle for Style<S> {
     #[inline(always)]
     fn position(&self) -> Position {
         self.position
+    }
+    #[inline(always)]
+    fn is_containing_block(&self) -> ContainingBlockClaims {
+        ContainingBlockClaims { absolute: self.position.is_positioned() || self.holds.absolute, fixed: self.holds.fixed }
     }
     #[inline(always)]
     fn inset(&self) -> Rect<LengthPercentageAuto> {
