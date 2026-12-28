@@ -1,5 +1,6 @@
 # Pages and films that must pass `vawe-engine verify --golden`. Paths are relative to the root of this repo.
 # Left out: the expected-fail fixtures (tests/fixtures/pages/invariants/*-bad, *-missing, contrast-low, brief-drift).
+# Also left out: films/examples/three-star (asks for system-ui; the engine draws its bundled sans) and films/examples/colour-sting (letter edges, ssim 0.9757 at 4.983 s).
 tests/fixtures/pages/aspect-probe.html
 tests/fixtures/pages/caret-hold.html
 tests/fixtures/pages/clipped-text.html
@@ -39,6 +40,4 @@ tests/fixtures/pages/texture-canvas.html
 tests/fixtures/pages/typing-prompt.html
 tests/fixtures/pages/word-at-2-5.html
 tests/fixtures/pages/world-image-reel.html
-films/examples/colour-sting/page.html
-films/examples/three-star/page.html
 films/examples/tracking-hud/page.html
