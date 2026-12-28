@@ -264,6 +264,7 @@ pub struct RenderOpts {
     pub timings: bool,
     pub hash_frames: Option<PathBuf>,
     pub motion: Option<PathBuf>,
+    pub still: Option<(f64, PathBuf, Option<(u32, u32)>)>,
 }
 
 pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliError> {
@@ -354,6 +355,11 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
     } else {
         write_meta(out, &render_meta(path, &plan, opts, out, n, secs)?)?;
         println!("rendered {n} frames in {secs:.2} s on {} worker(s): {}", plan.workers, out.display());
+    }
+    if let Some((t_secs, still_out, still_size)) = &opts.still {
+        let s_size = still_size.unwrap_or(plan.size);
+        let frame = FrameRenderer::new(&page, s_size)?.frame_at(t_secs * 1000.0)?;
+        ve_encode::write_png(&frame, still_out)?;
     }
     if opts.timings {
         let s = &rendered.stages;
@@ -459,7 +465,7 @@ mod tests {
     const PAGE: &str = "<meta name=duration content=0.5><style>body{background:#336699}</style><body>";
 
     fn opts(workers: usize) -> RenderOpts {
-        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None, motion: None }
+        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None, motion: None, still: None }
     }
 
     #[test]

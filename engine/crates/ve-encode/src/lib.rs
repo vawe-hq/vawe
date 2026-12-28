@@ -79,6 +79,7 @@ pub trait FrameSink {
 pub enum Quality {
     Final,
     Draft,
+    Small,
 }
 
 #[derive(Clone, Debug)]
@@ -114,8 +115,10 @@ const DITHER: &str = "noise=alls=3:allf=t:all_seed=7";
 fn codec_args(quality: Quality, videotoolbox: bool) -> Vec<&'static str> {
     match (quality, videotoolbox) {
         (Quality::Draft, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "20M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
+        (Quality::Small, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "6M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
         (Quality::Final, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "60M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
         (Quality::Draft, false) => vec!["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast", "-crf", "20", "-movflags", "+faststart"],
+        (Quality::Small, false) => vec!["-c:v", "libx264", "-pix_fmt", "yuv420p", "-profile:v", "high", "-preset", "fast", "-crf", "24", "-movflags", "+faststart"],
         (Quality::Final, false) => vec![
             "-vf", DITHER, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-profile:v", "high", "-preset", "faster", "-crf", "16", "-x264-params", "aq-mode=3:threads=16", "-movflags", "+faststart",
         ],

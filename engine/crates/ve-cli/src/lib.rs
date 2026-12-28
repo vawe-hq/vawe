@@ -56,6 +56,9 @@ enum Command {
         /// Fast encode (the default)
         #[arg(long)]
         draft: bool,
+        /// Small shareable encode (x264 fast CRF 24) as vawe dev --small
+        #[arg(long, conflicts_with = "final_quality")]
+        small: bool,
         /// Most subframes of one frame; 1 turns motion blur off
         #[arg(long, default_value_t = 1)]
         blur: u32,
@@ -83,6 +86,15 @@ enum Command {
         /// Also write <out>.prores.mov: ProRes 422 HQ tagged BT.709
         #[arg(long)]
         prores: bool,
+        /// Also write one still PNG at this second during the render
+        #[arg(long, value_name = "SECONDS")]
+        still_at: Option<f64>,
+        /// Output path for --still-at
+        #[arg(long, value_name = "PATH")]
+        still_out: Option<PathBuf>,
+        /// WIDTHxHEIGHT for --still-at (defaults to --size)
+        #[arg(long, value_name = "SIZE")]
+        still_size: Option<String>,
         /// The vawe checkout that /core/... urls resolve against; default $VAWE_ROOT, else the page folder
         #[arg(long)]
         root: Option<PathBuf>,
@@ -170,11 +182,76 @@ enum Command {
         #[arg(long, default_value = "1920x1080")]
         size: String,
     },
+    /// Score a page against a reference mp4 in RAM (SSIM + motion velocity correlation + color)
+    Parity {
+        page: PathBuf,
+        /// Reference mp4 to compare against
+        #[arg(long = "vs", value_name = "REF.MP4")]
+        vs: PathBuf,
+        #[arg(long, default_value = "320x180")]
+        size: String,
+        #[arg(long, default_value_t = 15.0)]
+        fps: f64,
+        #[arg(long)]
+        from: Option<f64>,
+        #[arg(long)]
+        to: Option<f64>,
+        /// Fail (exit 3) if the worst single shot SSIM is below this floor (e.g. 0.55)
+        #[arg(long)]
+        min_worst_ssim: Option<f64>,
+        /// Fail (exit 3) if optical-flow motion parity correlation is below this floor (e.g. 0.45)
+        #[arg(long)]
+        min_motion: Option<f64>,
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
+    /// Auto-tune `const PARAMS = { ... }` literals in a page against a reference mp4 in RAM
+    Tune {
+        page: PathBuf,
+        /// Reference mp4 to tune against
+        #[arg(long = "vs", value_name = "REF.MP4")]
+        vs: PathBuf,
+        /// Parameter bound as key=min:max:step (repeatable)
+        #[arg(long = "param", value_name = "KEY=MIN:MAX:STEP", required = true)]
+        params: Vec<String>,
+        #[arg(long, default_value_t = 2)]
+        rounds: usize,
+        #[arg(long, default_value = "320x180")]
+        size: String,
+        #[arg(long, default_value_t = 15.0)]
+        fps: f64,
+        #[arg(long)]
+        from: Option<f64>,
+        #[arg(long)]
+        to: Option<f64>,
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
+    /// Extract directional optical-flow camera pan/zoom/rotation & object groups from a reference mp4
+    Track {
+        video: PathBuf,
+        #[arg(long, default_value = "480x270")]
+        size: String,
+        #[arg(long, default_value_t = 30.0)]
+        fps: f64,
+        #[arg(long, default_value = "camera-track.json")]
+        out: PathBuf,
+    },
+    /// Extract foreground element bounding boxes [x,y,w,h] and hex colors at comma-separated seconds
+    Boxes {
+        video: PathBuf,
+        #[arg(long, value_name = "S1,S2,...")]
+        at: String,
+        #[arg(long, default_value = "320x180")]
+        size: String,
+        #[arg(long, default_value = "layout-boxes.json")]
+        out: PathBuf,
+    },
 }
 
 fn dispatch(cli: Cli) -> Result<(), CliError> {
     match cli.command {
-        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, blur, workers, videotoolbox, fake, timings, hash_frames, motion, params, prores, root } => {
+        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, small, blur, workers, videotoolbox, fake, timings, hash_frames, motion, params, prores, still_at, still_out, still_size, root } => {
             if fps.is_nan() || fps <= 0.0 {
                 return Err(CliError::new(ExitCode::Usage, "--fps must be above 0", "use for example --fps 60"));
             }
@@ -187,8 +264,13 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
                 (None, Some(a)) => render::size_for_aspect(&a, default_size)?,
                 (None, None) => default_size,
             };
-            let quality = if final_quality { Quality::Final } else { Quality::Draft };
-            let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake, search: params::search_for(&params)?, prores, root, timings, hash_frames, motion };
+            let quality = if final_quality { Quality::Final } else if small { Quality::Small } else { Quality::Draft };
+            let still = match (still_at, still_out) {
+                (Some(t), Some(p)) => Some((t, p, still_size.as_deref().map(render::parse_size).transpose()?)),
+                (None, None) => None,
+                _ => return Err(CliError::new(ExitCode::Usage, "--still-at and --still-out must be passed together", "pass both --still-at <s> and --still-out <file.png>")),
+            };
+            let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake, search: params::search_for(&params)?, prores, root, timings, hash_frames, motion, still };
             render::run_render(&page, &opts, &out)
         }
         Command::Still { page, t, out, size, root } => render::run_still(&page, t, render::parse_size(&size)?, &out, root.as_deref()),
@@ -215,6 +297,18 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             result
         }
         Command::Bench { page, frames, size } => render::run_bench(&page, frames, render::parse_size(&size)?),
+        Command::Parity { page, vs, size, fps, from, to, min_worst_ssim, min_motion, root } => {
+            tools::parity::run_parity(&page, &vs, render::parse_size(&size)?, fps, from, to, min_worst_ssim, min_motion, root.as_deref())
+        }
+        Command::Tune { page, vs, params, rounds, size, fps, from, to, root } => {
+            let bounds: Result<Vec<_>, _> = params.iter().map(|s| tools::parity::parse_bound(s)).collect();
+            tools::parity::run_tune(&page, &vs, &bounds?, rounds, render::parse_size(&size)?, fps, from, to, root.as_deref())
+        }
+        Command::Track { video, size, fps, out } => tools::parity::run_track(&video, render::parse_size(&size)?, fps, &out),
+        Command::Boxes { video, at, size, out } => {
+            let times = tools::verify::parse_times(&at)?;
+            tools::parity::run_boxes(&video, &times, render::parse_size(&size)?, &out)
+        }
     }
 }
 

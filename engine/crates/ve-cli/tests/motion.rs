@@ -15,7 +15,7 @@ fn page(name: &str) -> PathBuf {
 
 fn measure(name: &str, workers: usize, duration: Option<f64>) -> MotionAnalyzer {
     let path = page(name);
-    let opts = RenderOpts { fps: 30.0, duration, from: None, to: None, size: (480, 270), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None, motion: None };
+    let opts = RenderOpts { fps: 30.0, duration, from: None, to: None, size: (480, 270), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None, motion: None, still: None };
     let source = PageSource::load(&path).unwrap();
     let plan = plan_for(&source, &opts).unwrap();
     let factory = || -> Result<Box<dyn Renderer>, CliError> { Ok(Box::new(FrameRenderer::new(&PageSource::load(&path)?, (480, 270))?)) };

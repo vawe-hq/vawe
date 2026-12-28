@@ -2,6 +2,7 @@
 
 pub mod boxes;
 pub mod motion;
+pub mod parity;
 pub mod refs;
 pub mod sidebyside;
 pub mod timings;
