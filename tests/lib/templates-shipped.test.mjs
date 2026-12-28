@@ -9,15 +9,18 @@ import { imageSize } from '../../harness/lib/web-assets.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../../templates');
 const ids = fs.readdirSync(ROOT).filter((d) => fs.existsSync(path.join(ROOT, d, 'template.json')));
+const CARD_FILES = ['assets', 'brief.md', 'page.html', 'poster.webp', 'preview.mp4', 'template.json'];
 const card = (id) => JSON.parse(fs.readFileSync(path.join(ROOT, id, 'template.json'), 'utf8'));
 
 for (const id of ids) {
   test(`template ${id}: card, files and slots are whole`, () => {
     const c = card(id);
     assert.equal(c.id, id);
-    for (const f of ['page.html', 'brief.md', 'poster.webp', 'preview.mp4']) assert.ok(fs.existsSync(path.join(ROOT, id, f)), `${f} is missing`);
+    for (const f of CARD_FILES) assert.ok(fs.existsSync(path.join(ROOT, id, f)), `${f} is missing`);
     assert.equal(cardProblem(c), null);
     for (const s of c.slots ?? []) assert.ok(fs.existsSync(path.join(ROOT, id, s.file)), `slot file ${s.file} is missing`);
+    const left = fs.readdirSync(path.join(ROOT, id)).filter((f) => !CARD_FILES.includes(f));
+    assert.deepEqual(left, [], 'remove what a render left beside the preview');
   });
 
   test(`template ${id}: a default picture is not smaller than its slot`, () => {
