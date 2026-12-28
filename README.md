@@ -52,7 +52,7 @@ from. The first render that needs Chrome fetches it once (about 150 MB). The pac
 From source, for work on vawe itself:
 
 ```bash
-git clone https://github.com/vawe-hq/vawe.git && cd vawe
+git clone --filter=blob:none https://github.com/vawe-hq/vawe.git && cd vawe   # about 120 MB, not 1.1 GB of history
 npm install                                  # Node 22+; ffmpeg must be on PATH
 npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
 bin/vawe new hello --template kinetic-quote

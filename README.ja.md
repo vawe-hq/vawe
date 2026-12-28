@@ -50,7 +50,7 @@ Node 22 以上と、PATH 上の ffmpeg が必要です。映像は `films/` に�
 ソースから実行する場合（vawe 自体の開発用）:
 
 ```bash
-git clone https://github.com/vawe-hq/vawe.git && cd vawe
+git clone --filter=blob:none https://github.com/vawe-hq/vawe.git && cd vawe
 npm install                                  # Node 22+; ffmpeg must be on PATH
 npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
 bin/vawe new hello --template kinetic-quote

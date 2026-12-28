@@ -49,7 +49,7 @@ npx vawe dev films/my-film/page.html
 从源码运行（用于开发 vawe 本身）：
 
 ```bash
-git clone https://github.com/vawe-hq/vawe.git && cd vawe
+git clone --filter=blob:none https://github.com/vawe-hq/vawe.git && cd vawe
 npm install                                  # Node 22+; ffmpeg must be on PATH
 npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
 bin/vawe new hello --template kinetic-quote
