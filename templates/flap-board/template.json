@@ -1,0 +1,28 @@
+{
+  "id": "flap-board",
+  "title": "Split-flap departure board",
+  "summary": "A 10 s launch on a split-flap board: departures clatter in, the clock hits the hour, every flap spells the name.",
+  "category": "launch",
+  "tier": "free",
+  "length": 10,
+  "aspect": "16:9",
+  "structure": "rows clatter in under a lit clock, a final call, the board clears, at the hour every cell turns and builds one giant word with a date line",
+  "inputs": [
+    { "key": "header", "label": "Board title", "default": "DEPARTURES", "where": "#header" },
+    { "key": "station", "label": "Station line", "default": "HALVEN CENTRAL", "where": "#station" },
+    { "key": "row-1", "label": "Top row: time | name | platform | remark (its time is the countdown target)", "default": "21:00 | THE FIRST HALVEN | 1 | BOARDING", "where": "#row-1" },
+    { "key": "row-2", "label": "Row 2", "default": "21:18 | OSLO SLEEPER | 3 | ON TIME", "where": "#row-2" },
+    { "key": "row-3", "label": "Row 3", "default": "21:35 | VIENNA SLEEPER | 2 | ON TIME", "where": "#row-3" },
+    { "key": "row-4", "label": "Row 4", "default": "21:52 | MILAN SLEEPER | 5 | ON TIME", "where": "#row-4" },
+    { "key": "row-5", "label": "Row 5", "default": "22:10 | ZURICH SLEEPER | 4 | NEW", "where": "#row-5" },
+    { "key": "row-6", "label": "Row 6", "default": "22:40 | PRAGUE SLEEPER | 6 | NEW", "where": "#row-6" },
+    { "key": "note", "label": "Line under the rows", "default": "BEDS FROM 39 EUROS", "where": "#note" },
+    { "key": "call", "label": "New remark on the top row (10 letters)", "default": "FINAL CALL", "where": "#call" },
+    { "key": "word", "label": "Giant word (up to 6 letters or digits)", "default": "HALVEN", "where": "#word" },
+    { "key": "tagline", "label": "Line under the giant word", "default": "NIGHT TRAINS FROM 9 MARCH", "where": "#tagline" },
+    { "key": "cream", "label": "Flap ink", "default": "#ece7d8", "where": ":root --cream" },
+    { "key": "yellow", "label": "Signal yellow", "default": "#f4bd16", "where": ":root --yellow" },
+    { "key": "amber", "label": "Clock light", "default": "#ffab2e", "where": ":root --amber" }
+  ],
+  "tags": ["split flap", "departure board", "countdown", "launch", "mechanical", "travel", "typography"]
+}

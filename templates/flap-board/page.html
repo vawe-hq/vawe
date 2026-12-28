@@ -1,0 +1,352 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="10">
+<meta name="aspect" content="16:9">
+<meta name="message" content="Halven night trains start on 9 March">
+<meta name="spectacle" content="6">
+<meta name="loudness" content="-20">
+<meta name="signature" content="band=mechanical; ease=gravity-fall; stagger=22; seam=flap wave; palette=black+enamel cream+signal yellow+amber; thread=the clock">
+<title>Flap board</title>
+<style>
+  :root {
+    --cream: #ece7d8;
+    --yellow: #f4bd16;
+    --amber: #ffab2e;
+  }
+  @font-face { font-family: 'Board'; src: url('assets/BigShoulders.woff2') format('woff2'); font-weight: 100 900; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0a09; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="Split-flap departure board"></canvas>
+<div id="words" hidden>
+  <h2 id="header">DEPARTURES</h2>
+  <p id="station">HALVEN CENTRAL</p>
+  <p id="heads">TIME | DESTINATION | PLATFORM | REMARKS</p>
+  <p id="row-1">21:00 | THE FIRST HALVEN | 1 | BOARDING</p>
+  <p id="row-2">21:18 | OSLO SLEEPER | 3 | ON TIME</p>
+  <p id="row-3">21:35 | VIENNA SLEEPER | 2 | ON TIME</p>
+  <p id="row-4">21:52 | MILAN SLEEPER | 5 | ON TIME</p>
+  <p id="row-5">22:10 | ZURICH SLEEPER | 4 | NEW</p>
+  <p id="row-6">22:40 | PRAGUE SLEEPER | 6 | NEW</p>
+  <p id="note">BEDS FROM 39 EUROS</p>
+  <p id="call">FINAL CALL</p>
+  <h1 id="word">HALVEN</h1>
+  <p id="tagline">NIGHT TRAINS FROM 9 MARCH</p>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { hash01 } from '../../core/surfaces/material.js';
+import { PIXELS } from './assets/pixels.js';
+
+await document.fonts.load('700 60px "Board"');
+await document.fonts.load('800 60px "Board"');
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const CREAM = css('--cream'), YELLOW = css('--yellow'), AMBER = css('--amber');
+const word = (id) => document.getElementById(id).textContent.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+const art = document.getElementById('art');
+art.width = Math.round(innerWidth * devicePixelRatio);
+art.height = Math.round(innerHeight * devicePixelRatio);
+const ctx = art.getContext('2d');
+const K = art.height / 1080;
+
+const COLS = 38, ROWS = 9;
+const X0 = 80, Y0 = 268, PX = 46.32, PY = 82, CW = 43.4, CH = 77;
+const DRUM = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.-';
+
+/* ---------- what the board shows, and when each cell turns ---------- */
+
+const blank = { ch: ' ', ink: CREAM };
+const cells = Array.from({ length: ROWS * COLS }, () => ({ legs: [], last: blank }));
+const roll = rng(2027);
+
+function turn(row, col, at, ch, ink, steps, step = 0.074) {
+  const cell = cells[row * COLS + col];
+  const to = { ch, ink };
+  const end = DRUM.indexOf(ch) < 1 ? Math.floor(roll() * 26) + 1 : DRUM.indexOf(ch);
+  let from = cell.last;
+  for (let i = 0; i < steps; i++) {
+    const next = i === steps - 1 ? to : { ch: DRUM[(end - steps + 1 + i + DRUM.length) % DRUM.length], ink: CREAM };
+    cell.legs.push({ at: at + i * step, dur: step, from, to: next });
+    from = next;
+  }
+  cell.last = to;
+}
+
+function put(row, col, width, text, ink, at, { stagger = 0.022, steps = [3, 8], align = 'left', all = false } = {}) {
+  const s = text.slice(0, width);
+  const lead = align === 'center' ? Math.floor((width - s.length) / 2) : align === 'right' ? width - s.length : 0;
+  for (let i = 0; i < width; i++) {
+    const ch = s[i - lead] ?? ' ';
+    const start = at + i * stagger + roll() * 0.07;
+    const n = steps[0] + Math.floor(roll() * (steps[1] - steps[0] + 1));
+    if (all || ch !== ' ' || cells[row * COLS + col + i].last.ch !== ' ') turn(row, col + i, start, ch, ink, n);
+  }
+}
+
+const FIELDS = [[0, 5, 'left'], [6, 19, 'left'], [25, 2, 'right'], [28, 10, 'left']];
+const CLEAR = 4.62, GO = 6.0;
+
+['row-1', 'row-2', 'row-3', 'row-4', 'row-5', 'row-6'].forEach((id, r) => {
+  word(id).split('|').forEach((part, f) => {
+    const [col, width, align] = FIELDS[f];
+    const text = f === 3 ? part.trim().slice(0, width) : part.trim();
+    put(r, col, width, text, r === 0 ? YELLOW : CREAM, 0.12 + r * 0.17 + col * 0.022, { align });
+  });
+});
+put(7, 0, COLS, word('note'), CREAM, 1.3, { align: 'center', stagger: 0.016 });
+turn(3, 28, 4.25, cells[3 * COLS + 28].last.ch, CREAM, 3);
+put(0, 28, 10, word('call'), YELLOW, 2.8, { stagger: 0.035, steps: [5, 9] });
+
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    if (cells[r * COLS + c].last.ch !== ' ') turn(r, c, CLEAR + c * 0.019 + r * 0.035 + roll() * 0.05, ' ', CREAM, 2 + Math.floor(roll() * 3), 0.07);
+  }
+}
+
+/* The giant word: each cell is one dot of a 5 by 7 letter, turning to a solid enamel card. */
+const big = word('word');
+const fits = big.length * 6 - 1 <= COLS && [...big].every((c) => PIXELS[c]);
+const lit = new Set();
+if (fits) {
+  const left = Math.floor((COLS - (big.length * 6 - 1)) / 2);
+  [...big].forEach((c, i) => PIXELS[c].forEach((line, r) => [...line].forEach((dot, x) => { if (dot === '#') lit.add(r * COLS + left + i * 6 + x); })));
+}
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS; c++) {
+    const on = lit.has(r * COLS + c);
+    const at = GO + c * 0.021 + r * 0.012 + roll() * 0.06;
+    turn(r, c, at, on ? '\u2588' : ' ', on ? CREAM : CREAM, 4 + Math.floor(roll() * 4), 0.072);
+  }
+}
+if (!fits) put(3, 0, COLS, big, CREAM, 7.0, { align: 'center', all: false });
+put(8, 0, COLS, word('tagline'), YELLOW, 7.3, { align: 'center', stagger: 0.014, steps: [3, 6] });
+const dots = [...lit];
+if (dots.length) [8.55, 9.05].forEach((at, i) => { const d = dots[Math.floor(dots.length * [0.22, 0.81][i])]; turn(Math.floor(d / COLS), d % COLS, at, '\u2588', CREAM, 1, 0.16); });
+
+/* ---------- flap sprites ---------- */
+
+const sprites = new Map();
+function sprite(face, shade) {
+  const key = `${face.ch}${face.ink}${shade}`;
+  let c = sprites.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = Math.ceil(CW * K); c.height = Math.ceil(CH * K);
+  const g = c.getContext('2d');
+  g.scale(c.width / CW, c.height / CH);
+  const solid = face.ch === '\u2588';
+  const base = 29 + shade * 3;
+  const paint = (y, h, top, bottom) => {
+    const l = g.createLinearGradient(0, y, 0, y + h);
+    l.addColorStop(0, top); l.addColorStop(1, bottom);
+    g.fillStyle = l;
+    g.beginPath(); g.roundRect(0.3, y, CW - 0.6, h, 3); g.fill();
+  };
+  if (solid) {
+    paint(0, CH / 2, '#fffaea', face.ink);
+    paint(CH / 2, CH / 2, face.ink, '#cdc6b3');
+    g.fillStyle = `rgba(60,45,10,${0.02 + shade * 0.035})`; g.fillRect(0, 0, CW, CH);
+  } else {
+    paint(0, CH / 2, `rgb(${base + 16},${base + 15},${base + 14})`, `rgb(${base + 3},${base + 3},${base + 3})`);
+    paint(CH / 2, CH / 2, `rgb(${base + 7},${base + 6},${base + 6})`, `rgb(${base - 8},${base - 8},${base - 8})`);
+    if (face.ch === ':') {
+      g.fillStyle = face.ink;
+      for (const y of [CH * 0.23, CH * 0.63]) g.fillRect(CW / 2 - 5, y, 10, 11);
+    } else if (face.ch !== ' ') {
+      g.fillStyle = face.ink;
+      g.font = '750 62px "Board"';
+      g.textAlign = 'center';
+      const w = g.measureText(face.ch).width;
+      g.save(); g.translate(CW / 2, CH / 2 + 22); g.scale(Math.min(1.12, (CW - 7) / w), 1); g.fillText(face.ch, 0, 0); g.restore();
+    }
+  }
+  g.fillStyle = 'rgba(255,255,255,0.11)'; g.fillRect(2, 0.6, CW - 4, 1);
+  g.fillStyle = 'rgba(0,0,0,0.85)'; g.fillRect(0, CH / 2 - 1.3, CW, 2.2);
+  g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(1, CH / 2 + 1, CW - 2, 0.9);
+  sprites.set(key, c);
+  return c;
+}
+
+/* Top or bottom half of a flap, squashed toward the hinge by `k` (1 lies flat). */
+function halfFlap(spr, x, y, lower, k, dim) {
+  if (k <= 0.01) return;
+  const sh = spr.height / 2, h = (CH / 2) * k;
+  const flare = (1 - k) * 2.2;
+  const dy = lower ? y + CH / 2 : y + CH / 2 - h;
+  ctx.drawImage(spr, 0, lower ? sh : 0, spr.width, sh, x - flare, dy, CW + flare * 2, h);
+  if (dim > 0.01) { ctx.fillStyle = `rgba(0,0,0,${dim})`; ctx.fillRect(x - flare, dy, CW + flare * 2, h); }
+}
+
+function drawCell(i, t) {
+  const r = Math.floor(i / COLS), c = i % COLS;
+  const x = X0 + c * PX, y = Y0 + r * PY + Math.round((hash01(3, c, r) - 0.5) * 1.6);
+  const shade = Math.floor(hash01(5, c, r) * 3);
+  const legs = cells[i].legs;
+  let n = -1;
+  while (n + 1 < legs.length && legs[n + 1].at <= t) n++;
+  const leg = legs[n];
+  if (!leg) { ctx.drawImage(sprite(blank, shade), x, y, CW, CH); return; }
+  const p = (t - leg.at) / leg.dur;
+  if (p < 1) {
+    const a = sprite(leg.from, shade), b = sprite(leg.to, shade);
+    const fall = Math.pow(Math.max(0, p), 1.5) * Math.PI;
+    halfFlap(b, x, y, false, 1, 0);
+    halfFlap(a, x, y, true, 1, 0);
+    if (fall < Math.PI / 2) halfFlap(a, x, y, false, Math.cos(fall), Math.sin(fall) * 0.45);
+    else {
+      const down = -Math.cos(fall);
+      ctx.fillStyle = `rgba(0,0,0,${0.5 * down})`; ctx.fillRect(x, y + CH / 2, CW, (CH / 2) * Math.min(1, down * 1.35));
+      halfFlap(b, x, y, true, down, (1 - down) * 0.2 - 0.0);
+    }
+    return;
+  }
+  ctx.drawImage(sprite(leg.to, shade), x, y, CW, CH);
+  const rest = t - leg.at - leg.dur;
+  if (n === legs.length - 1 || legs[n + 1].at - t > 0.12) {
+    if (rest < 0.09) {
+      const lift = Math.sin((rest / 0.09) * Math.PI) * 0.16;
+      ctx.fillStyle = '#050505'; ctx.fillRect(x, y + CH / 2, CW, CH / 2);
+      halfFlap(sprite(leg.to, shade), x, y, true, 1 - lift, lift);
+    }
+  }
+}
+
+/* ---------- the frame, painted once ---------- */
+
+const still = document.createElement('canvas');
+still.width = art.width; still.height = art.height;
+{
+  const g = still.getContext('2d');
+  g.scale(K, K);
+  const wall = g.createRadialGradient(960, -200, 100, 960, 300, 1500);
+  wall.addColorStop(0, '#3a332a'); wall.addColorStop(1, '#0b0a09');
+  g.fillStyle = wall; g.fillRect(0, 0, 1920, 1080);
+  const box = (x, y, w, h, r, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  const vertical = (y0, y1, stops) => { const l = g.createLinearGradient(0, y0, 0, y1); stops.forEach(([at, c]) => l.addColorStop(at, c)); return l; };
+  box(22, 34, 1876, 1030, 16, 'rgba(0,0,0,0.6)');
+  box(28, 22, 1864, 1028, 14, vertical(22, 1050, [[0, '#8d8a83'], [0.02, '#55534e'], [0.5, '#34332f'], [0.98, '#1c1b19'], [1, '#4a4843']]));
+  const r = rng(91);
+  for (let i = 0; i < 2400; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)';
+    g.fillRect(28 + r() * 1800, 22 + r() * 1028, 20 + r() * 90, 1);
+  }
+  box(52, 46, 1816, 980, 6, '#0a0a0a');
+  box(56, 50, 1808, 972, 5, vertical(50, 1022, [[0, '#201f1e'], [1, '#121211']]));
+  for (const [x, y] of [[40, 34], [1880, 34], [40, 1038], [1880, 1038], [960, 34], [960, 1038]]) {
+    g.fillStyle = '#1a1917'; g.beginPath(); g.arc(x, y, 7, 0, 6.2832); g.fill();
+    g.fillStyle = '#a5a199'; g.beginPath(); g.arc(x, y - 1, 5, 0, 6.2832); g.fill();
+    g.strokeStyle = '#3a3833'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - 4, y + 2); g.lineTo(x + 4, y - 4); g.stroke();
+  }
+  g.fillStyle = CREAM;
+  g.font = '800 92px "Board"';
+  g.letterSpacing = '8px';
+  g.fillText(word('header'), X0, 157);
+  g.font = '600 38px "Board"';
+  g.fillStyle = YELLOW;
+  g.letterSpacing = '7px';
+  g.fillText(word('station'), X0 + 3, 205);
+  g.letterSpacing = '4px';
+  g.fillStyle = '#c9c5b9';
+  g.font = '700 30px "Board"';
+  const heads = word('heads').split('|').map((s) => s.trim());
+  [0, 6, 25, 28].forEach((col, i) => {
+    g.textAlign = i === 2 ? 'right' : 'left';
+    g.fillText(heads[i] ?? '', X0 + col * PX + (i === 2 ? 2 * PX : 2), 253);
+  });
+  g.textAlign = 'left';
+  g.fillStyle = 'rgba(236,231,216,0.45)'; g.fillRect(X0, 260, COLS * PX - 3, 2);
+  box(1420, 72, 420, 140, 8, '#050404');
+  g.strokeStyle = '#4c4a44'; g.lineWidth = 3; g.beginPath(); g.roundRect(1420, 72, 420, 140, 8); g.stroke();
+  for (let i = 0; i < ROWS; i++) {
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(X0 - 8, Y0 + i * PY - 2.5, COLS * PX + 13, CH + 5);
+    for (let c = 0; c <= COLS; c++) {
+      g.fillStyle = '#5b5850'; g.fillRect(X0 + c * PX - 2.4, Y0 + i * PY + CH / 2 - 5, 2, 10);
+    }
+  }
+}
+
+/* Lamp light from above and the glass in front of the flaps. */
+const light = document.createElement('canvas');
+light.width = art.width; light.height = art.height;
+{
+  const g = light.getContext('2d');
+  g.scale(K, K);
+  const fall = g.createLinearGradient(0, 50, 0, 1022);
+  fall.addColorStop(0, 'rgba(255,238,205,0.09)'); fall.addColorStop(0.3, 'rgba(255,238,205,0.015)');
+  fall.addColorStop(0.65, 'rgba(0,0,0,0)'); fall.addColorStop(1, 'rgba(0,0,0,0.3)');
+  g.fillStyle = fall; g.fillRect(56, 50, 1808, 972);
+  for (const x of [420, 960, 1500]) {
+    const l = g.createRadialGradient(x, 30, 0, x, 30, 520);
+    l.addColorStop(0, 'rgba(255,232,190,0.12)'); l.addColorStop(1, 'rgba(255,232,190,0)');
+    g.fillStyle = l; g.fillRect(x - 520, 46, 1040, 520);
+  }
+  for (const [x, w, a] of [[230, 120, 0.028], [390, 36, 0.035], [1310, 190, 0.02]]) {
+    g.fillStyle = `rgba(220,230,255,${a})`;
+    g.beginPath(); g.moveTo(x, 50); g.lineTo(x + w, 50); g.lineTo(x + w - 330, 1022); g.lineTo(x - 330, 1022); g.fill();
+  }
+}
+
+function clock(t) {
+  const parts = word('row-1').split('|')[0].trim().split(':').map(Number);
+  const total = (((parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + Math.floor(t + 1e-6) - GO) + 86400) % 86400;
+  const two = (v) => String(v).padStart(2, '0');
+  const text = `${two(Math.floor(total / 3600))}:${two(Math.floor(total / 60) % 60)}:${two(total % 60)}`;
+  const flare = t >= GO ? Math.max(0, 1 - (t - GO) / 0.9) : 0;
+  ctx.save();
+  ctx.font = '700 98px "Board"';
+  ctx.textAlign = 'center';
+  const widths = [...text].map((ch) => (ch === ':' ? 30 : 45));
+  let x = 1630 - widths.reduce((sum, w) => sum + w, 0) / 2;
+  [...text].forEach((ch, i) => {
+    ctx.shadowColor = AMBER; ctx.shadowBlur = (14 + flare * 30) * K;
+    ctx.fillStyle = ch === ':' && t % 1 > 0.5 && t < GO ? 'rgba(255,171,46,0.35)' : AMBER;
+    ctx.fillText(ch, x + widths[i] / 2, 176);
+    x += widths[i];
+  });
+  ctx.restore();
+}
+
+function seek(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(still, 0, 0);
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  for (let i = 0; i < cells.length; i++) drawCell(i, t);
+  clock(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(light, 0, 0);
+}
+window.seek = seek;
+seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/card-fan-1.mp3" data-at="0.00" data-gain="-8"></audio> <!-- first rows run -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.84" data-gain="-10"></audio> <!-- cells settle -->
+<audio src="assets/sfx/card-fan-1.mp3" data-at="0.63" data-gain="-9"></audio> <!-- lower rows run -->
+<audio src="assets/sfx/switch-switch1.mp3" data-at="1.65" data-gain="-10"></audio> <!-- cells settle -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="2.09" data-gain="-9"></audio> <!-- message row settles -->
+<audio src="assets/sfx/switch-switch15.mp3" data-at="2.54" data-gain="-8"></audio> <!-- last cell lands -->
+<audio src="assets/sfx/card-shove-1.mp3" data-at="2.94" data-gain="-9"></audio> <!-- remarks change -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="3.77" data-gain="-7"></audio> <!-- final call lands -->
+<audio src="assets/sfx/tick-001.mp3" data-at="4.00" data-gain="-9"></audio> <!-- clock second -->
+<audio src="assets/sfx/card-fan-1.mp3" data-at="4.35" data-gain="-7"></audio> <!-- the board clears -->
+<audio src="assets/sfx/tick-001.mp3" data-at="5.00" data-gain="-8"></audio> <!-- clock second -->
+<audio src="assets/sfx/switch-switch1.mp3" data-at="5.54" data-gain="-10"></audio> <!-- last blanks -->
+<audio src="assets/sfx/impact-wood-slam-02.mp3" data-at="5.97" data-gain="-4"></audio> <!-- twenty one hundred -->
+<audio src="assets/sfx/card-fan-1.mp3" data-at="5.63" data-gain="-4"></audio> <!-- every cell turns -->
+<audio src="assets/sfx/card-shove-1.mp3" data-at="6.54" data-gain="-4"></audio> <!-- every cell turns -->
+<audio src="assets/sfx/card-fan-1.mp3" data-at="6.28" data-gain="-5"></audio> <!-- letters build -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="7.14" data-gain="-8"></audio> <!-- cells settle -->
+<audio src="assets/sfx/impact-slam-01.mp3" data-at="7.37" data-gain="-4"></audio> <!-- the final clack -->
+<audio src="assets/sfx/chime-bell-01.mp3" data-at="7.56" data-gain="-6"></audio> <!-- station chime -->
+<audio src="assets/sfx/switch-switch15.mp3" data-at="7.94" data-gain="-9"></audio> <!-- tagline lands -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="8.64" data-gain="-10"></audio> <!-- one cell turns again -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="9.14" data-gain="-10"></audio> <!-- one cell turns again -->
+<!-- /sound -->
+</body>
+</html>

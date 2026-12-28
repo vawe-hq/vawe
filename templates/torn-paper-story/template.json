@@ -1,0 +1,28 @@
+{
+  "id": "torn-paper-story",
+  "title": "Torn paper story",
+  "summary": "A 14 s explainer in torn paper and halftone cutouts: a question, three steps, then the page rips open.",
+  "category": "explainer",
+  "tier": "free",
+  "length": 14,
+  "aspect": "16:9",
+  "structure": "a Moon photo is laid on a black circle with two watchers, a new page carries a three step orbit diagram, the page tears down the middle onto the far side",
+  "inputs": [
+    { "key": "kicker", "label": "Small line above the question", "default": "a short lesson in three pieces", "where": "#kicker" },
+    { "key": "title-a", "label": "Question, first line", "default": "Why does the Moon", "where": "#title-a" },
+    { "key": "title-b", "label": "Question, second line", "default": "keep one face?", "where": "#title-b" },
+    { "key": "beat-1", "label": "Step 1", "default": "It circles us.", "where": "#beat-1" },
+    { "key": "beat-2", "label": "Step 2", "default": "It turns once a lap.", "where": "#beat-2" },
+    { "key": "beat-3", "label": "Step 3", "default": "So one side stays hidden.", "where": "#beat-3" },
+    { "key": "note", "label": "Marker note on the diagram", "default": "same face!", "where": "#note" },
+    { "key": "period", "label": "Stamped figure", "default": "27.3 days", "where": "#period" },
+    { "key": "end-a", "label": "End headline", "default": "The far side", "where": "#end-a" },
+    { "key": "end-b", "label": "End line", "default": "First photographed in 1959.", "where": "#end-b" },
+    { "key": "end-note", "label": "End marker note", "default": "never seen from your window", "where": "#end-note" },
+    { "key": "cream", "label": "Cream paper", "default": "#e9e0cb", "where": ":root --cream" },
+    { "key": "yellow", "label": "Highlighter strip", "default": "#f1c232", "where": ":root --yellow" },
+    { "key": "red", "label": "Marker", "default": "#bd3420", "where": ":root --red" },
+    { "key": "night", "label": "Night paper", "default": "#1b2233", "where": ":root --night" }
+  ],
+  "tags": ["collage", "torn paper", "halftone", "cut-out", "editorial", "stop motion", "explainer", "science"]
+}

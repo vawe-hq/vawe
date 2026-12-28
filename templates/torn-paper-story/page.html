@@ -1,0 +1,581 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="14">
+<meta name="aspect" content="16:9">
+<meta name="message" content="The Moon turns once per orbit, so one side stays hidden from us">
+<meta name="spectacle" content="10.9">
+<meta name="loudness" content="-20">
+<meta name="signature" content="band=editorial; ease=stop-motion-12fps; stagger=250; seam=torn paper; palette=cream+ink+highlighter yellow+marker red+night blue; thread=the moon cutout">
+<title>Torn paper story</title>
+<style>
+  :root {
+    --cream: #e9e0cb;
+    --ink: #191612;
+    --yellow: #f1c232;
+    --red: #bd3420;
+    --night: #1b2233;
+  }
+  @font-face { font-family: 'Head'; src: url('assets/InstrumentSerif-Regular.woff2') format('woff2'); }
+  @font-face { font-family: 'Type'; src: url('assets/CourierPrime.woff2') format('woff2'); }
+  @font-face { font-family: 'Hand'; src: url('assets/Caveat.woff2') format('woff2'); }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--cream); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="Torn paper collage about the two sides of the Moon"></canvas>
+<div id="words" hidden>
+  <p id="kicker">a short lesson in three pieces</p>
+  <h1 id="title-a">Why does the Moon</h1>
+  <h1 id="title-b">keep one face?</h1>
+  <p id="beat-1">It circles us.</p>
+  <p id="beat-2">It turns once a lap.</p>
+  <p id="beat-3">So one side stays hidden.</p>
+  <p id="note">same face!</p>
+  <p id="period">27.3 days</p>
+  <h2 id="end-a">The far side</h2>
+  <p id="end-b">First photographed in 1959.</p>
+  <p id="end-note">never seen from your window</p>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { canvas, tracePath, torn, rect, speckle, scrap, tape, moonPiece, earthPiece, photo } from './assets/pieces.js';
+
+await document.fonts.load('100px "Head"');
+await document.fonts.load('700 40px "Type"');
+await document.fonts.load('40px "Type"');
+await document.fonts.load('700 80px "Hand"');
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const CREAM = css('--cream'), INK = css('--ink'), YELLOW = css('--yellow'), RED = css('--red'), NIGHT = css('--night');
+const word = (id) => document.getElementById(id).textContent.trim();
+
+const art = document.getElementById('art');
+art.width = Math.round(innerWidth * devicePixelRatio);
+art.height = Math.round(innerHeight * devicePixelRatio);
+const ctx = art.getContext('2d');
+const K = art.height / 1080;
+const W = 1920, H = 1080;
+const STEP = 1 / 12;
+
+/* ---------- printed sheets ---------- */
+
+const ledger = (seed, ink) => (g, w, h) => {
+  const r = rng(seed);
+  g.strokeStyle = 'rgba(120,70,50,0.35)'; g.lineWidth = 1.2;
+  for (let y = 38; y < h; y += 27) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.strokeStyle = 'rgba(160,50,40,0.45)';
+  [w * 0.18, w * 0.62, w * 0.82].forEach((x) => { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); });
+  g.fillStyle = ink; g.font = '17px "Type"';
+  for (let y = 33; y < h; y += 27) {
+    g.fillText(`${1 + Math.floor(r() * 28)}.${1 + Math.floor(r() * 12)}`, 16, y);
+    const names = ['perigee', 'apogee', 'ascending node', 'new moon', 'first quarter', 'waning', 'full', 'transit', 'meridian'];
+    g.fillText(names[Math.floor(r() * names.length)], w * 0.21, y);
+    g.fillText((r() * 900).toFixed(1), w * 0.66, y);
+    g.fillText((r() * 90).toFixed(2), w * 0.85, y);
+  }
+};
+
+const starChart = (seed, line) => (g, w, h) => {
+  const r = rng(seed), cx = w * 0.55, cy = h * 0.55;
+  g.strokeStyle = line; g.fillStyle = line; g.lineWidth = 1.4;
+  for (let i = 1; i < 7; i++) { g.beginPath(); g.arc(cx, cy, i * 105, 0, 6.2832); g.stroke(); }
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * 6.2832;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * 105, cy + Math.sin(a) * 105); g.lineTo(cx + Math.cos(a) * 900, cy + Math.sin(a) * 900); g.stroke();
+  }
+  let px = 0, py = 0;
+  g.font = 'italic 19px "Head"';
+  for (let i = 0; i < 150; i++) {
+    const x = r() * w, y = r() * h, s = 1 + r() * r() * 5;
+    g.beginPath(); g.arc(x, y, s, 0, 6.2832); g.fill();
+    if (i % 5) { if (Math.hypot(x - px, y - py) < 190) { g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); } }
+    if (i % 11 === 0) g.fillText(['α Lyr', 'β Ori', 'γ Cyg', 'δ Cep', 'ζ UMa'][i % 5], x + 8, y - 6);
+    px = x; py = y;
+  }
+};
+
+function fit(g, text, size, max, font) {
+  g.font = font.replace('#', size);
+  const w = g.measureText(text).width;
+  return w > max ? (size * max) / w : size;
+}
+
+/* A highlighter strip torn from a printed page, one line of headline on it. */
+function headline(text, size, seed, { fill = YELLOW, color = INK, max = 1040, family = 'Head' } = {}) {
+  const probe = canvas(4, 4).getContext('2d');
+  const font = family === 'Type' ? '700 #px "Type"' : '#px "Head"';
+  const s = fit(probe, text, size, max, font);
+  probe.font = font.replace('#', s);
+  const w = Math.ceil(probe.measureText(text).width + s * 0.55), h = Math.ceil(s * (family === 'Type' ? 1.6 : 1.12));
+  return scrap(w, h, seed, fill, (g) => {
+    g.font = font.replace('#', s);
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = color; g.strokeStyle = color; g.lineWidth = family === 'Type' ? 0 : s * 0.014; g.lineJoin = 'round';
+    const y = family === 'Type' ? h * 0.66 : h * 0.76;
+    g.fillText(text, s * 0.27, y);
+    if (family !== 'Type') g.strokeText(text, s * 0.27, y);
+  }, { rough: 6, lip: 5, pad: 20 });
+}
+
+/* ---------- the figures ---------- */
+
+function folds(g, list, shade, width) {
+  g.lineCap = 'round';
+  for (const [x1, y1, cx, cy, x2, y2] of list) {
+    for (let k = 3; k > 0; k--) {
+      g.strokeStyle = shade; g.lineWidth = width * k * 0.5;
+      g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo(cx, cy, x2, y2); g.stroke();
+    }
+  }
+}
+const poly = (g, pts, style) => { tracePath(g, pts); g.fillStyle = style; g.fill(); };
+const across = (g, x0, x1, stops) => {
+  const l = g.createLinearGradient(x0, 0, x1, 0);
+  stops.forEach(([at, v]) => l.addColorStop(at, `rgb(${v},${v},${v})`));
+  return l;
+};
+const ball = (g, x, y, rx, ry, hi, lo) => {
+  const l = g.createRadialGradient(x - rx * 0.45, y - ry * 0.4, 2, x, y, Math.max(rx, ry) * 1.15);
+  l.addColorStop(0, `rgb(${hi},${hi},${hi})`); l.addColorStop(1, `rgb(${lo},${lo},${lo})`);
+  g.fillStyle = l; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.2832); g.fill();
+};
+
+const HAT_MAN = [[104, 14], [150, 6], [194, 16], [204, 58], [238, 70], [230, 82], [196, 86], [190, 122], [180, 140], [224, 160], [252, 186], [264, 300], [274, 420], [266, 462], [244, 460], [240, 420], [226, 320], [236, 470], [246, 548], [198, 552], [196, 678], [224, 700], [222, 712], [166, 712], [158, 660], [152, 566], [144, 660], [134, 712], [80, 712], [80, 700], [106, 678], [102, 552], [56, 546], [66, 462], [74, 320], [62, 420], [58, 460], [36, 462], [28, 420], [38, 300], [48, 188], [76, 160], [122, 140], [112, 120], [104, 86], [70, 82], [62, 70], [96, 58]];
+
+function hatMan(g) {
+  poly(g, [[100, 540], [200, 540], [198, 690], [158, 690], [152, 566], [144, 690], [104, 690]], across(g, 90, 210, [[0, 188], [0.3, 140], [0.45, 80], [0.55, 165], [1, 62]]));
+  ball(g, 108, 700, 30, 13, 90, 12); ball(g, 194, 700, 30, 13, 70, 8);
+  poly(g, HAT_MAN.filter(([, y]) => y >= 138 && y <= 552), across(g, 40, 270, [[0, 232], [0.18, 196], [0.45, 138], [0.62, 162], [0.85, 78], [1, 58]]));
+  folds(g, [[88, 180, 96, 260, 76, 330], [214, 180, 204, 270, 226, 330], [150, 190, 154, 370, 148, 548], [96, 400, 120, 430, 116, 540], [200, 390, 184, 450, 196, 540], [74, 320, 88, 380, 66, 450]], 'rgba(0,0,0,0.24)', 9);
+  folds(g, [[80, 186, 66, 260, 52, 410], [132, 200, 122, 300, 126, 380]], 'rgba(255,255,255,0.26)', 9);
+  folds(g, [[96, 376, 150, 392, 208, 374]], 'rgba(0,0,0,0.35)', 12);
+  ball(g, 47, 446, 16, 20, 190, 80); ball(g, 256, 446, 15, 20, 150, 55);
+  poly(g, [[124, 114], [178, 114], [182, 146], [118, 146]], across(g, 118, 182, [[0, 200], [1, 90]]));
+  ball(g, 150, 96, 44, 50, 80, 22);
+  ball(g, 106, 100, 9, 15, 205, 110); ball(g, 194, 100, 9, 15, 160, 70);
+  poly(g, [[110, 140], [150, 158], [192, 140], [184, 166], [150, 176], [116, 166]], '#3a3a3a');
+  poly(g, [[104, 16], [150, 6], [194, 18], [202, 72], [98, 72]], across(g, 98, 204, [[0, 236], [0.35, 190], [1, 70]]));
+  ball(g, 150, 75, 88, 12, 150, 55);
+  poly(g, [[99, 54], [201, 54], [202, 68], [98, 68]], '#1d1d1d');
+}
+
+const COAT_WOMAN = [[118, 18], [158, 10], [192, 30], [204, 70], [196, 104], [214, 130], [180, 128], [172, 146], [214, 164], [236, 200], [246, 330], [252, 440], [232, 448], [218, 340], [208, 270], [210, 350], [250, 540], [190, 552], [188, 690], [206, 706], [204, 714], [160, 714], [156, 600], [148, 552], [138, 600], [134, 714], [92, 714], [90, 704], [108, 688], [104, 552], [46, 540], [88, 350], [90, 270], [80, 340], [64, 448], [44, 440], [54, 330], [62, 200], [86, 164], [126, 146], [118, 126], [96, 100], [94, 56]];
+
+function coatWoman(g) {
+  poly(g, [[106, 540], [188, 540], [186, 696], [158, 696], [148, 552], [134, 696], [110, 696]], across(g, 100, 190, [[0, 235], [0.5, 178], [1, 92]]));
+  ball(g, 114, 704, 26, 12, 60, 6); ball(g, 180, 704, 26, 12, 50, 4);
+  poly(g, COAT_WOMAN.filter(([, y]) => y >= 144 && y <= 552), across(g, 46, 252, [[0, 196], [0.2, 140], [0.5, 66], [0.66, 112], [1, 22]]));
+  folds(g, [[100, 290, 92, 420, 66, 538], [150, 300, 140, 440, 146, 546], [196, 290, 208, 420, 234, 536], [124, 170, 148, 230, 172, 168]], 'rgba(0,0,0,0.3)', 10);
+  folds(g, [[118, 300, 108, 420, 100, 536], [178, 300, 180, 420, 190, 536], [78, 190, 66, 280, 56, 420]], 'rgba(255,255,255,0.28)', 11);
+  folds(g, [[90, 280, 150, 296, 208, 280]], 'rgba(0,0,0,0.55)', 11);
+  ball(g, 54, 446, 13, 19, 205, 90); ball(g, 242, 446, 13, 19, 170, 70);
+  poly(g, [[128, 112], [170, 112], [174, 152], [124, 152]], across(g, 124, 174, [[0, 210], [1, 100]]));
+  ball(g, 146, 70, 52, 62, 178, 22);
+  ball(g, 184, 110, 30, 24, 100, 12);
+  folds(g, [[104, 64, 140, 20, 190, 70], [100, 92, 144, 56, 182, 112], [112, 116, 146, 96, 170, 120]], 'rgba(0,0,0,0.28)', 6);
+  folds(g, [[108, 50, 138, 24, 170, 36]], 'rgba(255,255,255,0.2)', 7);
+  poly(g, [[112, 150], [148, 176], [186, 150], [192, 170], [148, 196], [106, 170]], '#c9c9c9');
+}
+
+/* ---------- pieces ---------- */
+
+const disc = canvas(800, 800);
+{
+  const g = disc.getContext('2d');
+  const pts = torn(Array.from({ length: 140 }, (_, i) => [400 + Math.cos((i / 140) * 6.2832) * 392, 400 + Math.sin((i / 140) * 6.2832) * 392]), 3, 1.4, 12);
+  g.fillStyle = INK; tracePath(g, pts); g.fill();
+  g.save(); g.clip(); speckle(g, 800, 800, 4, 2600, ['rgba(0,0,0,0.5)', 'rgba(255,240,210,0.14)']); g.restore();
+}
+const blackDisc = { img: disc, shadow: disc, w: 800, h: 800 };
+
+const groundSheet = (color, seed, dark, light) => {
+  const c = canvas(W, H), g = c.getContext('2d');
+  g.fillStyle = color; g.fillRect(0, 0, W, H);
+  const r = rng(seed);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * W, y = r() * H, s = 90 + r() * 260;
+    const l = g.createRadialGradient(x, y, 0, x, y, s);
+    l.addColorStop(0, r() < 0.55 ? 'rgba(130,100,55,0.055)' : 'rgba(255,250,235,0.07)'); l.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = l; g.fillRect(x - s, y - s, s * 2, s * 2);
+  }
+  speckle(g, W, H, seed + 1, 9000, [dark, light]);
+  return c;
+};
+const creamSheet = groundSheet(CREAM, 7);
+const nightSheet = groundSheet(NIGHT, 17, 'rgba(0,0,0,0.35)', 'rgba(190,200,230,0.14)');
+
+const moonBig = moonPiece(270, 31, false, {}, 11);
+const moonSmall = moonPiece(122, 31, false, { pitch: 5 }, 8);
+const moonFar = moonPiece(430, 77, true, { pitch: 6.6 }, 10);
+const earth = earthPiece(138, 12);
+const man = photo(300, 720, HAT_MAN, hatMan, 41);
+const woman = photo(300, 720, COAT_WOMAN, coatWoman, 43);
+const mapScrap = scrap(620, 420, 51, '#d9c9a3', ledger(52, 'rgba(60,40,25,0.75)'));
+const chartA = scrap(520, 700, 61, '#b9c4bd', starChart(62, 'rgba(25,45,60,0.55)'), { rough: 13 });
+const chartB = scrap(1220, 1010, 63, '#a9bbbd', starChart(64, 'rgba(25,45,70,0.42)'), { rough: 14, lip: 10 });
+const chartNight = scrap(720, 520, 65, '#31415f', starChart(66, 'rgba(225,225,200,0.4)'), { rough: 14, core: '#d9d5c6' });
+const kraft = scrap(700, 260, 67, '#b58d5c', ledger(68, 'rgba(50,30,15,0.5)'), { rough: 12 });
+const tapes = [tape(190, 58, 71), tape(150, 52, 72), tape(230, 62, 73)];
+const dot = scrap(46, 46, 81, RED, null, { rough: 3, lip: 3, pad: 10, shape: Array.from({ length: 24 }, (_, i) => [23 + Math.cos((i / 24) * 6.2832) * 23, 23 + Math.sin((i / 24) * 6.2832) * 23]) });
+const nightPrint = (g, w, h) => {
+  const r = rng(84);
+  g.fillStyle = '#e9e4d2';
+  for (let i = 0; i < 70; i++) { const d = 1 + r() * r() * 4; g.fillRect(r() * w, r() * h, d, d); }
+};
+const darkHalf = scrap(134, 268, 83, NIGHT, nightPrint, { rough: 4, lip: 4, core: '#f1ece0', pad: 12, shape: Array.from({ length: 30 }, (_, i) => { const a = -Math.PI / 2 + (i / 29) * Math.PI; return [Math.cos(a) * 132, 134 + Math.sin(a) * 134]; }) });
+
+const S = {
+  kicker: headline(word('kicker'), 40, 90, { fill: '#f4efe0', max: 900, family: 'Type' }),
+  titleA: headline(word('title-a'), 150, 91, { max: 920 }),
+  titleB: headline(word('title-b'), 150, 92, { max: 920 }),
+  beat1: headline(word('beat-1'), 96, 93, { max: 610 }),
+  beat2: headline(word('beat-2'), 88, 94, { max: 610 }),
+  beat3: headline(word('beat-3'), 88, 95, { max: 610 }),
+  period: headline(word('period'), 76, 96, { fill: '#f4efe0', color: RED, max: 420, family: 'Type' }),
+  endA: headline(word('end-a'), 190, 97, { max: 880 }),
+  endB: headline(word('end-b'), 44, 98, { fill: '#f4efe0', max: 860, family: 'Type' }),
+  n1: headline('1', 92, 101, { fill: '#f4efe0' }),
+  n2: headline('2', 92, 102, { fill: '#f4efe0' }),
+  n3: headline('3', 92, 103, { fill: '#f4efe0' }),
+};
+
+/* ---------- an unseen hand ---------- */
+
+const ARRIVE = [[1, 1], [0.4, 0.75], [0.09, 0.4]];
+
+/* Where a piece is at time t: held above the table for three frames, then pressed down and left to breathe on sixes. */
+function pose(t, at, x, y, rot, from, id) {
+  const f = Math.round((t - at) / STEP);
+  if (f < -ARRIVE.length) return null;
+  if (f < 0) {
+    const [far, lift] = ARRIVE[f + ARRIVE.length];
+    return { x: x + from[0] * far, y: y + from[1] * far, rot: rot + from[2] * far, lift };
+  }
+  const beat = Math.floor(t * 6 + 1e-6), r = rng(id * 977 + beat);
+  return { x: x + (r() - 0.5) * 1.8, y: y + (r() - 0.5) * 1.8, rot: rot + (r() - 0.5) * 0.004 + (f === 1 ? 0.006 : 0), lift: 0 };
+}
+
+function stamp(spr, p, { scale = 1, cast = 1 } = {}) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.save();
+  ctx.translate((9 + p.lift * 46) * cast, (13 + p.lift * 62) * cast);
+  ctx.rotate(p.rot);
+  ctx.globalAlpha = 0.3 - p.lift * 0.13;
+  const s = scale * (1 + p.lift * 0.05);
+  ctx.drawImage(spr.shadow ?? spr.img, (-spr.w * s) / 2, (-spr.h * s) / 2, spr.w * s, spr.h * s);
+  ctx.restore();
+  ctx.rotate(p.rot);
+  ctx.drawImage(spr.img, (-spr.w * s) / 2, (-spr.h * s) / 2, spr.w * s, spr.h * s);
+  ctx.restore();
+}
+
+let serial = 0;
+function put(t, spr, x, y, at, { rot = 0, from = [60, 420, 0.14], id = ++serial, ...o } = {}) {
+  const p = pose(t, at, x, y, rot, from, id);
+  if (p) stamp(spr, p, o);
+  return p;
+}
+function stick(t, i, x, y, at, rot, id) {
+  const p = pose(t, at, x, y, rot, [30, -120, 0.3], id);
+  if (!p) return;
+  const spr = tapes[i];
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+  ctx.drawImage(spr.img, -spr.w / 2, -spr.h / 2);
+  ctx.restore();
+}
+/* The headline strips are read, so they hold still once pressed. */
+function set(t, spr, left, cy, at, rot, from = [-560, 40, -0.08]) {
+  const p = pose(t, at, left + spr.w / 2, cy, rot, from, 5);
+  if (!p) return;
+  stamp(spr, p.lift ? p : { x: left + spr.w / 2, y: cy, rot, lift: 0 });
+}
+
+/* A long hard cast shadow on the table: the figure laid flat and sheared away from the light. */
+function castShadow(t, spr, x, footY, at, lean) {
+  if (t < at) return;
+  ctx.save();
+  ctx.translate(x, footY);
+  ctx.transform(1, 0, lean, 0.24, 0, 0);
+  ctx.globalAlpha = 0.34;
+  ctx.drawImage(spr.shadow, -spr.w / 2, -spr.h + 30);
+  ctx.restore();
+}
+
+function marker(points, progress, { width = 7, color = RED, dash = 0 } = {}) {
+  if (progress <= 0) return;
+  const n = Math.max(2, Math.round(points.length * Math.min(1, progress)));
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [w, a, o] of [[width, 0.92, 0], [width * 0.4, 0.55, width * 0.45]]) {
+    ctx.lineWidth = w; ctx.globalAlpha = a;
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i < n; i++) {
+      const [x, y] = points[i];
+      if (dash && Math.floor(i / dash) % 2) { pen = false; continue; }
+      pen ? ctx.lineTo(x + o, y - o * 0.3) : ctx.moveTo(x + o, y - o * 0.3);
+      pen = true;
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function loop(cx, cy, rx, ry, start, turns, seed, n = 160) {
+  const r = rng(seed);
+  let drift = 0;
+  return Array.from({ length: n }, (_, i) => {
+    const a = start + (i / (n - 1)) * turns * 6.2832;
+    drift = drift * 0.9 + (r() - 0.5) * 2.4;
+    return [cx + Math.cos(a) * (rx + drift), cy + Math.sin(a) * (ry + drift)];
+  });
+}
+const line = (x1, y1, x2, y2, bow = 0, n = 40) => Array.from({ length: n }, (_, i) => {
+  const u = i / (n - 1), b = Math.sin(u * Math.PI) * bow;
+  return [x1 + (x2 - x1) * u - (y2 - y1) * b, y1 + (y2 - y1) * u + (x2 - x1) * b];
+});
+const reveal = (t, at, frames) => Math.max(0, Math.min(1, (Math.round((t - at) / STEP) + 1) / frames));
+
+function scrawl(t, text, x, y, at, size, rot, color = RED) {
+  const k = reveal(t, at, 7);
+  if (k <= 0) return;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot);
+  ctx.font = `700 ${size}px "Hand"`;
+  const w = ctx.measureText(text).width;
+  ctx.beginPath(); ctx.rect(-10, -size, (w + 20) * k, size * 1.5); ctx.clip();
+  ctx.fillStyle = color; ctx.fillText(text, 0, 0);
+  ctx.restore();
+}
+
+/* ---------- the three sheets ---------- */
+
+function question(t) {
+  serial = 100;
+  ctx.drawImage(creamSheet, 0, 0);
+  put(t, chartA, 1700, 300, 0, { rot: 0.06, from: [0, 0, 0] });
+  put(t, mapScrap, 250, 930, 0, { rot: -0.09, from: [0, 0, 0] });
+  put(t, blackDisc, 1440, 446, 0.25, { rot: 0.02, scale: 0.98, from: [520, -260, 0.3], cast: 1.6 });
+  put(t, moonBig, 1392, 430, 0.75, { from: [130, -640, -0.35], cast: 1.8 });
+  castShadow(t, man, 1190, 1052, 1.25, 0.95);
+  castShadow(t, woman, 1722, 1062, 1.6, 0.9);
+  put(t, man, 1194, 732, 1.25, { rot: 0.008, scale: 0.94, from: [-120, 640, -0.12], cast: 0.5 });
+  put(t, woman, 1726, 744, 1.6, { rot: -0.012, scale: 0.92, from: [220, 560, 0.14], cast: 0.5 });
+  put(t, kraft, 210, 130, 0.0, { rot: -0.11, from: [0, 0, 0] });
+  marker(loop(1392, 430, 318, 305, -2.5, 1.08, 14, 200), reveal(t, 2.75, 8), { width: 10 });
+  set(t, S.kicker, 116, 208, 1.0, -0.022);
+  set(t, S.titleA, 92, 370, 1.9, -0.018);
+  set(t, S.titleB, 150, 550, 2.35, 0.012);
+  stick(t, 0, 140, 296, 2.6, -0.7, 201);
+  stick(t, 1, 1405, 148, 1.0, 0.1, 202);
+}
+
+const ORBIT = { x: 1405, y: 545, r: 350 };
+const SEATS = [[-0.5, 5.0], [0, 5.5], [0.5, 6.0], [1, 6.5]].map(([turn, at]) => {
+  const a = turn * Math.PI;
+  return { a, at, x: ORBIT.x + Math.cos(a) * ORBIT.r * 1.05, y: ORBIT.y + Math.sin(a) * ORBIT.r };
+});
+
+function orbit(t) {
+  serial = 300;
+  ctx.drawImage(creamSheet, 0, 0);
+  put(t, mapScrap, 210, 1010, 0, { rot: 0.07, from: [0, 0, 0] });
+  put(t, chartB, 1400, 548, 0, { rot: -0.014, from: [0, 0, 0] });
+  stick(t, 2, 770, 72, 0, -0.62, 301);
+  stick(t, 0, 1906, 1012, 0, -0.75, 302);
+  marker(loop(ORBIT.x, ORBIT.y, ORBIT.r * 1.05, ORBIT.r, -Math.PI / 2, 1.02, 5, 260), reveal(t, 4.42, 11), { dash: 5, width: 7 });
+  put(t, earth, ORBIT.x, ORBIT.y, 4.17, { from: [0, 700, 0.5], cast: 1.7 });
+
+  for (const s of SEATS) {
+    const p = pose(t, s.at, s.x, s.y, s.a + Math.PI / 2, [s.x > ORBIT.x ? 380 : -380, -90, 0.4], 320 + Math.round(s.at * 4));
+    if (!p) continue;
+    const toward = Math.atan2(ORBIT.y - p.y, ORBIT.x - p.x) + (p.rot - s.a - Math.PI / 2);
+    stamp(moonSmall, p, { cast: 1.3 });
+    put(t, dot, p.x + Math.cos(toward) * 76, p.y + Math.sin(toward) * 76, s.at, { from: [p.x - s.x, p.y - s.y, 0], id: 340, cast: 0.3 });
+  }
+
+  SEATS.forEach((s, i) => {
+    const dx = ORBIT.x - s.x, dy = ORBIT.y - s.y, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+    const x1 = s.x + ux * 138, y1 = s.y + uy * 138, x2 = ORBIT.x - ux * 158, y2 = ORBIT.y - uy * 158;
+    const at = 6.92 + i * 0.17;
+    marker(line(x1, y1, x2, y2, 0.04), reveal(t, at, 3), { width: 7 });
+    marker([...line(x2 - ux * 30 - uy * 17, y2 - uy * 30 + ux * 17, x2, y2), ...line(x2, y2, x2 - ux * 30 + uy * 17, y2 - uy * 30 - ux * 17)], reveal(t, at + 0.17, 2), { width: 7 });
+  });
+
+  SEATS.forEach((s, i) => {
+    const away = s.a;
+    const at = 8.75 + i * 0.25;
+    const p = pose(t, at, s.x + Math.cos(away) * 68, s.y + Math.sin(away) * 68, away, [Math.cos(away) * 260, Math.sin(away) * 260, 0.6], 360 + i);
+    if (p) stamp(darkHalf, p, { cast: 0.5 });
+  });
+
+  scrawl(t, word('note'), 1585, 335, 7.8, 78, -0.09);
+  set(t, S.n1, 76, 206, 4.5, -0.05);
+  set(t, S.beat1, 190, 212, 4.75, -0.012);
+  set(t, S.n2, 92, 420, 6.6, 0.035);
+  set(t, S.beat2, 206, 418, 6.85, 0.014);
+  set(t, S.n3, 72, 628, 8.35, -0.025);
+  set(t, S.beat3, 188, 632, 8.6, -0.016);
+  stick(t, 1, 700, 165, 4.85, 0.75, 303);
+  const p = pose(t, 9.85, 430, 850, -0.055, [0, 90, 0.18], 304);
+  if (p) stamp(S.period, p);
+}
+
+function farSide(t) {
+  serial = 500;
+  ctx.drawImage(nightSheet, 0, 0);
+  const r = rng(505), twinkle = Math.floor(t * 4);
+  for (let i = 0; i < 190; i++) {
+    const x = r() * W, y = r() * H, s = 1 + r() * r() * 3.2;
+    ctx.fillStyle = (i + twinkle) % 13 ? '#e9e4d2' : '#f1c232';
+    ctx.fillRect(x, y, s, s);
+  }
+  put(t, chartNight, 250, 930, 0, { rot: 0.11, from: [0, 0, 0] });
+  const push = Math.min(1, Math.max(0, Math.round((t - 11.0) / STEP) / 26));
+  put(t, moonFar, 1340, 556, 0, { from: [0, 0, 0], scale: 0.95 + 0.05 * (1 - Math.pow(1 - push, 3)), cast: 3 });
+  castShadow(t, man, 830, 1022, 11.45, 0.9);
+  put(t, man, 834, 832, 11.45, { rot: 0.014, scale: 0.6, from: [-80, 520, -0.16], cast: 0.5 });
+  marker(loop(1190, 700, 120, 96, 2.4, 1.12, 9), reveal(t, 12.45, 6), { width: 9, color: YELLOW });
+  set(t, S.endA, 84, 330, 11.7, -0.02);
+  set(t, S.endB, 116, 505, 12.1, 0.012);
+  scrawl(t, word('end-note'), 130, 650, 12.5, 66, -0.04, YELLOW);
+  stick(t, 0, 130, 236, 11.95, -0.66, 506);
+  stick(t, 2, 1330, 118, 0, -0.06, 507);
+}
+
+/* ---------- the tears ---------- */
+
+const sheetA = canvas(art.width, art.height);
+function snapshot(draw, t) {
+  draw(t);
+  const g = sheetA.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, sheetA.width, sheetA.height);
+  g.drawImage(art, 0, 0);
+}
+
+function seam(x, lean, seed) {
+  const top = [x + lean, -60], bottom = [x - lean, H + 60];
+  const r = rng(seed), pts = [];
+  let drift = 0;
+  for (let i = 0; i <= 190; i++) {
+    const u = i / 190;
+    drift = drift * 0.86 + (r() - 0.5) * 22;
+    pts.push([top[0] + (bottom[0] - top[0]) * u + drift + (r() - 0.5) * 9 + Math.sin(u * 9) * 22, top[1] + (bottom[1] - top[1]) * u]);
+  }
+  return pts;
+}
+
+/* The torn lip of a sheet: a band of white fibres along the seam, `side` -1 for the left sheet's edge. */
+function fibres(pts, side, seed, width) {
+  const r = rng(seed);
+  const outer = pts.map(([x, y]) => [x + side * (3 + r() * 5), y]);
+  const inner = pts.map(([x, y]) => [x - side * (width * (0.35 + r() * 0.4 + 0.5 * Math.abs(Math.sin(y * 0.013)))), y]);
+  ctx.fillStyle = '#f7f2e4';
+  tracePath(ctx, [...outer, ...inner.reverse()]); ctx.fill();
+  ctx.strokeStyle = '#f7f2e4'; ctx.lineWidth = 1;
+  for (const [x, y] of outer) {
+    if (r() > 0.6) continue;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + side * (3 + r() * 11), y + (r() - 0.5) * 12); ctx.stroke();
+  }
+}
+
+/* One half of the snapshot, cut along the seam and pulled aside about its far corner. */
+function half(pts, side, dx, turn, seed) {
+  const edge = side < 0 ? [[-80, H + 60], [-80, -60]] : [[W + 80, H + 60], [W + 80, -60]];
+  const shape = [...pts, ...edge];
+  const px = side < 0 ? 0 : W;
+  const place = (ox, oy) => { ctx.translate(px + dx + ox, H + oy); ctx.rotate(turn); ctx.translate(-px, -H); };
+  ctx.save(); place(side < 0 ? 26 : -8, 20); ctx.globalAlpha = 0.34; ctx.fillStyle = '#120c06'; tracePath(ctx, shape); ctx.fill(); ctx.restore();
+  ctx.save(); place(0, 0);
+  ctx.save(); tracePath(ctx, shape); ctx.clip(); ctx.drawImage(sheetA, 0, 0, W, H); ctx.restore();
+  fibres(pts, -side, seed, 26);
+  ctx.restore();
+}
+
+/* The next page is slapped over the old one from the right, its leading edge torn. */
+function lay(t, at) {
+  const f = Math.round((t - at) / STEP);
+  const x = [1500, 930, 430, 130, -90][f];
+  snapshot(orbit, t);
+  question(Math.min(t, at));
+  const pts = seam(x, 40, 21);
+  ctx.save(); ctx.globalAlpha = 0.3; ctx.fillStyle = '#120c06'; tracePath(ctx, [...pts.map(([px, py]) => [px - 34, py + 16]), [W + 80, H + 60], [W + 80, -60]]); ctx.fill(); ctx.restore();
+  ctx.save(); tracePath(ctx, [...pts, [W + 80, H + 60], [W + 80, -60]]); ctx.clip(); ctx.drawImage(sheetA, 0, 0, W, H); ctx.restore();
+  fibres(pts, -1, 22, 30);
+}
+
+const LAY = 3.5, RIP = 10.6;
+
+/* The old page splits from the top down over five frames, then both halves are pulled off. */
+function rip(t) {
+  const f = Math.round((t - RIP) / STEP);
+  snapshot(orbit, RIP - STEP);
+  const pts = seam(1010, 70, 33);
+  if (f < 5) {
+    const tip = [2, 4, 7, 9, 12][f] / 12;
+    const gap = [8, 16, 30, 46, 74][f];
+    farSide(t);
+    const depth = tip * (H + 120) - 60;
+    for (const side of [-1, 1]) {
+      const shape = [...pts, ...(side < 0 ? [[-80, H + 60], [-80, -60]] : [[W + 80, H + 60], [W + 80, -60]])];
+      const open = pts.map(([x, y]) => [x + side * gap * Math.max(0, (depth - y) / (depth + 60)), y]);
+      const moved = [...open, ...shape.slice(pts.length)];
+      ctx.save(); tracePath(ctx, moved); ctx.clip();
+      ctx.drawImage(sheetA, (side * gap) / 3, 0, W, H);
+      ctx.restore();
+      fibres(open.filter(([, y]) => y <= depth), -side, 40 + side, 24);
+    }
+    return;
+  }
+  const k = [0.09, 0.22, 0.42, 0.68, 0.92, 1.12][f - 5];
+  farSide(t);
+  if (k === undefined) return;
+  half(pts, -1, -k * 1100, -k * 0.2, 41);
+  half(pts, 1, k * 1100, k * 0.2, 42);
+}
+
+function seek(time) {
+  const t = Math.floor(time * 12 + 1e-6) / 12;
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  if (t < LAY) question(t);
+  else if (t < LAY + 5 * STEP) lay(t, LAY);
+  else if (t < RIP) orbit(t);
+  else if (t < RIP + 11 * STEP) rip(t);
+  else farSide(t);
+}
+window.seek = seek;
+seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/impact-wood-slam-02.mp3" data-at="0.22" data-gain="-9"></audio> <!-- the black circle slaps down -->
+<audio src="assets/sfx/paper-bookflip2.mp3" data-at="0.74" data-gain="-7"></audio> <!-- the moon photo -->
+<audio src="assets/sfx/card-place-2.mp3" data-at="11.29" data-gain="-8"></audio> <!-- the watcher is placed -->
+<audio src="assets/sfx/paper-bookflip3.mp3" data-at="1.24" data-gain="-7"></audio> <!-- first figure -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="1.58" data-gain="-7"></audio> <!-- second figure -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="1.84" data-gain="-6"></audio> <!-- headline line one -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="2.29" data-gain="-7"></audio> <!-- headline line two -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="2.90" data-gain="-9"></audio> <!-- marker circles the moon -->
+<audio src="assets/sfx/whoosh-noise-01.mp3" data-at="3.56" data-gain="-7"></audio> <!-- the next page is laid over -->
+<audio src="assets/sfx/card-place-2.mp3" data-at="3.68" data-gain="-7"></audio> <!-- the page settles -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="4.15" data-gain="-6"></audio> <!-- Earth -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="4.73" data-gain="-8"></audio> <!-- beat one strip -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="4.95" data-gain="-8"></audio> <!-- moon, place one -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="5.45" data-gain="-8"></audio> <!-- moon, place two -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="5.95" data-gain="-8"></audio> <!-- moon, place three -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="6.45" data-gain="-8"></audio> <!-- moon, place four -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="6.83" data-gain="-8"></audio> <!-- beat two strip -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="7.78" data-gain="-9"></audio> <!-- marker writes -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="8.58" data-gain="-8"></audio> <!-- beat three strip -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="9.07" data-gain="-7"></audio> <!-- hidden halves stick on -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="9.83" data-gain="-6"></audio> <!-- 27.3 days -->
+<audio src="assets/sfx/paper-02.mp3" data-at="10.34" data-gain="-2"></audio> <!-- the page tears -->
+<audio src="assets/sfx/impact-lowfrequency-explosion-001.mp3" data-at="11.02" data-gain="-3"></audio> <!-- both halves ripped away -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="11.64" data-gain="-6"></audio> <!-- the far side -->
+<audio src="assets/sfx/paper-bookflip3.mp3" data-at="12.43" data-gain="-9"></audio> <!-- circled crater -->
+<!-- /sound -->
+</body>
+</html>
