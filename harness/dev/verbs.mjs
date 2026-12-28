@@ -91,10 +91,11 @@ export const DEV_VERBS = [
     build: (v) => [{ script: 'harness/dev/pre-push.mjs', args: [...(v['dry-run'] ? ['--dry-run'] : []), ...(v.static ? ['--static'] : [])] }],
   },
   {
-    name: 'e2e', summary: 'page tests plus a parallel half-size draft of every film (about 5 s)',
-    positional: [], flags: [],
-    example: 'vawe-dev e2e',
-    build: () => [{ script: 'harness/dev/e2e.mjs', args: [] }],
+    name: 'e2e', summary: 'page tests plus a parallel half-size draft of every film (about 6 min)',
+    positional: [],
+    flags: [{ name: 'shard', type: 'string', help: 'run one part of it: k/n, as in 1/6' }],
+    example: 'vawe-dev e2e   |   vawe-dev e2e --shard 1/6',
+    build: (v) => [{ script: 'harness/dev/e2e.mjs', args: v.shard !== undefined ? ['--shard', v.shard] : [] }],
   },
   {
     name: 'test', summary: 'run every tests/**/*.test.mjs with node --test; the timing test runs alone at the end',

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { oldRuns, pruneRuns, trackedPages, trackedFiles } from '../../harness/lib/e2e-runs.mjs';
+import { oldRuns, parseShard, pruneRuns, shardOf, trackedPages, trackedFiles } from '../../harness/lib/e2e-runs.mjs';
 
 const stamps = ['2026-10-01T10-00-00-000Z', '2026-10-03T10-00-00-000Z', '2026-10-02T10-00-00-000Z', '2026-10-04T10-00-00-000Z'];
 
@@ -54,4 +54,26 @@ test('e2e renders tracked pages only, not an untracked work-in-progress film', (
   git('add', 'films/examples/kept/page.html');
   const pages = ['films/examples/kept/page.html', 'films/wip/page.html'];
   assert.deepEqual(trackedPages(pages, trackedFiles(root, ['films'])), ['films/examples/kept/page.html']);
+});
+
+test('parseShard reads k/n, takes no value as the whole run, and refuses the rest', () => {
+  assert.deepEqual(parseShard('2/6'), { index: 2, total: 6 });
+  assert.deepEqual(parseShard('6/6'), { index: 6, total: 6 });
+  assert.deepEqual(parseShard(undefined), { index: 1, total: 1 });
+  for (const bad of ['', '0/6', '7/6', '1/0', '1', '1/', '/6', '-1/6', '1.5/6', ' 1/6', '1/6/2']) assert.equal(parseShard(bad), null, bad);
+});
+
+test('the shards together hold every item exactly once, also with more shards than items', () => {
+  const items = Array.from({ length: 61 }, (_, i) => `page-${i}`);
+  for (const total of [1, 2, 6, 61, 70]) {
+    const parts = Array.from({ length: total }, (_, i) => shardOf(items, { index: i + 1, total }));
+    assert.deepEqual(parts.flat().sort(), [...items].sort(), `${total} shards`);
+  }
+});
+
+test('CI runs every shard of e2e', () => {
+  const workflow = fs.readFileSync(new URL('../../.github/workflows/gates.yml', import.meta.url), 'utf8');
+  const shards = workflow.match(/shard: \[([\d, ]+)\]/)[1].split(',').map(Number);
+  const total = Number(workflow.match(/e2e --shard \$\{\{ matrix\.shard \}\}\/(\d+)/)[1]);
+  assert.deepEqual(shards, Array.from({ length: total }, (_, i) => i + 1));
 });

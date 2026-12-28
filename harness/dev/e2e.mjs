@@ -2,15 +2,24 @@
 // fixture page, in parallel, each checked for a non-empty mp4 of the right duration. It never stops at
 // the first failure: one run reports on everything. Leaves quality/runs/e2e/<timestamp>/report.{json,md}
 // and quality/runs/e2e/latest.json; only the newest KEEP_RUNS run directories stay.
+// `--shard k/n` runs one part of it, for CI, and leaves latest.json alone: that file stands for a whole run.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { ensurePageFonts } from '../lib/ensure-fonts.mjs';
 import { resolveDuration } from '../media/page-duration.mjs';
-import { pruneRuns, trackedPages, trackedFiles } from '../lib/e2e-runs.mjs';
+import { parseShard, pruneRuns, shardOf, trackedPages, trackedFiles } from '../lib/e2e-runs.mjs';
 import { mediaDuration } from '../lib/ffprobe.mjs';
+
+const { values: options } = parseArgs({ options: { shard: { type: 'string' } } });
+const shard = parseShard(options.shard);
+if (!shard) {
+  console.error(`error: --shard ${options.shard} is not k/n with k from 1 to n\n  fix: vawe-dev e2e --shard 1/6`);
+  process.exit(2);
+}
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RUNS_DIR = path.join(repoRoot, 'quality', 'runs', 'e2e');
@@ -76,26 +85,31 @@ async function renderCheck(page) {
   return { name: `render ${page}`, pass: problems.length === 0, ms: r.ms, detail: problems.join('; '), log: problems.length ? r.out.split('\n').slice(-8).join('\n') : '' };
 }
 
+function printResult(r) {
+  console.log(`${r.pass ? '✓' : '✗'} ${r.name} (${(r.ms / 1000).toFixed(1)}s)${r.detail ? `: ${r.detail}` : ''}`);
+  if (r.log) console.log(r.log.replace(/^/gm, '    '));
+}
+
 async function pool(tasks, limit) {
   const results = new Array(tasks.length);
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, async () => {
-    while (next < tasks.length) { const i = next++; results[i] = await tasks[i](); }
+    while (next < tasks.length) { const i = next++; results[i] = await tasks[i](); printResult(results[i]); }
   }));
   return results;
 }
 
 const t0 = Date.now();
-const pages = findPages();
+const pages = shardOf(findPages(), shard);
 for (const p of pages) ensurePageFonts(path.join(repoRoot, p));
-const tests = [...PAGE_TESTS, ...motionTests()].filter((f) => fs.existsSync(path.join(repoRoot, f)));
-const tasks = [
+const tests = shardOf([...PAGE_TESTS, ...motionTests()].filter((f) => fs.existsSync(path.join(repoRoot, f))), shard);
+const testRun = tests.length ? [
   async () => {
     const r = await run(process.execPath, ['--test', ...tests]);
     return { name: `node --test (${tests.length} file(s))`, pass: r.exitCode === 0, ms: r.ms, detail: r.exitCode === 0 ? '' : `exit ${r.exitCode}`, log: r.exitCode === 0 ? '' : r.out.split('\n').slice(-25).join('\n') };
   },
-  ...pages.map((p) => () => renderCheck(p)),
-];
+] : [];
+const tasks = [...testRun, ...pages.map((p) => () => renderCheck(p))];
 const results = await pool(tasks, CONCURRENCY);
 
 let sha = 'unknown';
@@ -103,7 +117,7 @@ try { sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding
 const pass = results.every((r) => r.pass);
 const report = { timestamp: new Date().toISOString(), sha, pass, seconds: Number(((Date.now() - t0) / 1000).toFixed(1)), pages: pages.length, checks: results };
 fs.writeFileSync(path.join(runDir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
-fs.writeFileSync(path.join(RUNS_DIR, 'latest.json'), JSON.stringify(report, null, 2) + '\n');
+if (shard.total === 1) fs.writeFileSync(path.join(RUNS_DIR, 'latest.json'), JSON.stringify(report, null, 2) + '\n');
 fs.writeFileSync(path.join(runDir, 'report.md'), [
   `# e2e run · ${report.timestamp}`,
   '',
@@ -118,7 +132,6 @@ fs.writeFileSync(path.join(runDir, 'report.md'), [
 
 pruneRuns(RUNS_DIR, KEEP_RUNS);
 
-for (const r of results) console.log(`${r.pass ? '✓' : '✗'} ${r.name} (${(r.ms / 1000).toFixed(1)}s)${r.detail ? `: ${r.detail}` : ''}`);
 console.log(`\n${pass ? '✓' : '✗'} e2e ${pass ? 'passed' : 'FAILED'} in ${report.seconds}s`);
-console.log(`report: quality/runs/e2e/${stamp}/report.md (also quality/runs/e2e/latest.json)`);
+console.log(`report: quality/runs/e2e/${stamp}/report.md`);
 process.exit(pass ? 0 : 1);

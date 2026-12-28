@@ -10,6 +10,16 @@ export function oldRuns(names, keep) {
   return runs.slice(0, Math.max(0, runs.length - keep));
 }
 
+/** '2/6' as { index: 2, total: 6 }; no value is the whole run. Null when it is not k/n with 1 <= k <= n. Pure. */
+export function parseShard(text) {
+  if (text === undefined) return { index: 1, total: 1 };
+  const [, index, total] = (/^([1-9]\d*)\/([1-9]\d*)$/.exec(text) ?? []).map(Number);
+  return index <= total ? { index, total } : null;
+}
+
+/** Every total-th item from the index-th, so the slow neighbours of a list land in different shards. Pure. */
+export const shardOf = (items, { index, total }) => items.filter((_, i) => i % total === index - 1);
+
 /** Deletes the old run directories directly under `runsDir`. Returns the names deleted. */
 export function pruneRuns(runsDir, keep) {
   const dirs = fs.readdirSync(runsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
