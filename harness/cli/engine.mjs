@@ -44,7 +44,12 @@ export function unsupportedFeatures(output) {
   return found;
 }
 
-const linesAfter = (output, label) => String(output).split('\n').filter((l) => l.startsWith(label)).map((l) => l.slice(label.length).trim());
+/** What follows each `label` in the output; a text that ends in a colon goes on to the next line. */
+const linesAfter = (output, label) => String(output).split('\n').flatMap((line, i, all) => {
+  if (!line.startsWith(label)) return [];
+  const text = line.slice(label.length).trim();
+  return [text.endsWith(':') ? `${text} ${(all[i + 1] ?? '').trim()}`.trim() : text];
+});
 
 /** Why native cannot draw the page, from one failed `vawe-engine check`. Pure. */
 function refusalReason({ status, output, failure }) {

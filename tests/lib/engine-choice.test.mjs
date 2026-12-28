@@ -112,6 +112,8 @@ test('auto: native when check passes, chrome naming the features when it fails, 
   assert.deepEqual([problem.use, problem.line], ['chrome', 'engine auto: using chrome, native cannot draw this page: cannot read module ../a.js: file is missing']);
   const several = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: 3, output: 'page problem: cannot read module a.js\npage problem: cannot read module b.js\n' }) });
   assert.equal(several.line, 'engine auto: using chrome, native cannot draw this page: cannot read module a.js (and 1 more)');
+  const split = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: 3, output: 'page problem: the page cannot be drawn faithfully:\nbackdrop-filter: sepia(1) (not drawn)\nerror: x\n' }) });
+  assert.equal(split.line, 'engine auto: using chrome, native cannot draw this page: the page cannot be drawn faithfully: backdrop-filter: sepia(1) (not drawn)');
   const other = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: 6, output: 'error: cannot read p.html\nfix: y\n' }) });
   assert.equal(other.line, 'engine auto: using chrome, vawe-engine check exited 6: cannot read p.html');
   const crashed = decideEngine({ mode: 'auto', blockers: [], probe: () => ({ missing: false, status: null, output: '', failure: 'killed by SIGSEGV' }) });
