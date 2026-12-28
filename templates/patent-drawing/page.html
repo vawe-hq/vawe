@@ -1,0 +1,550 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="16:9">
+<meta name="message" content="a wind-up pocket lamp, drawn, taken apart, put together and lit">
+<meta name="spectacle" content="4.7">
+<meta name="loudness" content="-20">
+<meta name="signature" content="band=calm; ease=machine; stagger=140; seam=pen; palette=aged-cream+black-ink+one-red; thread=the drawing axis">
+<title>Patent drawing</title>
+<!-- A letters-patent sheet of an invented wind-up lamp. The pen draws it, it comes apart on its axis, closes and lights.
+  Edit the words in the text nodes and the three colours in :root. -->
+<style>
+  @font-face { font-family: "Old Standard"; src: url("assets/OldStandard.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Old Standard"; src: url("assets/OldStandard-Bold.woff2") format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Old Standard"; src: url("assets/OldStandard-Italic.woff2") format("woff2"); font-weight: 400; font-style: italic; }
+  @font-face { font-family: "Pinyon"; src: url("assets/PinyonScript.woff2") format("woff2"); }
+  :root {
+    --paper: #e9dcbd;
+    --ink: #221b14;
+    --red: #9e2a1f;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #sheet { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; color: var(--ink); font-family: "Old Standard", serif; }
+  .t { position: absolute; margin: 0; white-space: nowrap; line-height: 1; visibility: hidden; }
+  .caps { text-transform: uppercase; }
+  #inventor { font-size: 40px; letter-spacing: 0.16em; }
+  #title { font-weight: 700; font-size: 82px; letter-spacing: 0.09em; }
+  #caption, #number, #date { font-style: italic; font-size: 38px; }
+  #fig { font-size: 50px; letter-spacing: 0.12em; }
+  .small { font-size: 38px; letter-spacing: 0.06em; }
+  .script { font-family: "Pinyon", cursive; font-size: 62px; }
+  .num { font-style: italic; font-size: 46px; }
+  #stamp { font-weight: 700; font-size: 58px; letter-spacing: 0.14em; color: var(--red); left: 0; top: 0; transform-origin: 50% 50%; }
+</style>
+</head>
+<body>
+<canvas id="art"></canvas>
+<div id="sheet">
+  <p class="t caps" id="inventor">E. M. Holloway.</p>
+  <h1 class="t caps" id="title">Pocket lamp.</h1>
+  <p class="t" id="caption">Wound by a side crank; needs no cell.</p>
+  <p class="t" id="number">No. 481,207.</p>
+  <p class="t" id="date">Patented March 4, 1891.</p>
+  <p class="t small" id="model">(No Model.)</p>
+  <p class="t small" id="sheet-no">Sheet 1.</p>
+  <p class="t caps" id="fig">Fig. 1.</p>
+  <p class="t small caps" id="witness-label">Witnesses:</p>
+  <p class="t script" id="witness-1">Ada R. Pemberton</p>
+  <p class="t script" id="witness-2">J. T. Ashcombe</p>
+  <p class="t small caps" id="inventor-label">Inventor:</p>
+  <p class="t script" id="signature"></p>
+  <p class="t caps" id="stamp">Granted</p>
+</div>
+<script type="module">
+import { grain, noise2 } from '../../core/surfaces/material.js';
+import { rng } from '../../core/motion/springs.js';
+await Promise.all(['400 40px "Old Standard"', '700 80px "Old Standard"', 'italic 400 40px "Old Standard"', '60px "Pinyon"'].map((f) => document.fonts.load(f)));
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+const ease = (p) => p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PAPER = css('--paper'), INK = css('--ink'), RED = css('--red');
+const TAU = Math.PI * 2, K = 0.3;
+
+const art = $('art');
+const W = Math.round(innerWidth * devicePixelRatio), H = Math.round(innerHeight * devicePixelRatio);
+art.width = W; art.height = H;
+const ctx = art.getContext('2d');
+const S = H / 1080;
+
+/* the paper: fibre grain, foxing, two folds and a browned edge */
+const paper = document.createElement('canvas');
+paper.width = W; paper.height = H;
+{
+  const g = paper.getContext('2d');
+  g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+  g.setTransform(S, 0, 0, S, 0, 0);
+  const r = rng(12);
+  const blot = (x, y, radius, color) => {
+    const fill = g.createRadialGradient(x, y, 0, x, y, radius);
+    fill.addColorStop(0, color); fill.addColorStop(1, 'rgba(140,100,40,0)');
+    g.fillStyle = fill; g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  };
+  for (let i = 0; i < 34; i++) blot(r() * 1920, r() * 1080, 120 + r() * 260, `rgba(150,112,52,${0.03 + r() * 0.06})`);
+  for (let i = 0; i < 90; i++) blot(r() * 1920, r() * 1080, 2 + r() * 6, `rgba(122,74,28,${0.18 + r() * 0.3})`);
+  blot(1780, 130, 420, 'rgba(146,104,46,0.2)');
+  blot(120, 1010, 460, 'rgba(146,104,46,0.22)');
+  for (const [x0, y0, x1, y1] of [[1286, 0, 1274, 1080], [0, 548, 1920, 540]]) {
+    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(255,250,230,0.5)';
+    g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    g.strokeStyle = 'rgba(100,72,34,0.13)';
+    g.beginPath(); g.moveTo(x0 + 3, y0 + 3); g.lineTo(x1 + 3, y1 + 3); g.stroke();
+  }
+  for (const [x, y, w, h, dx, dy] of [[0, 0, 1920, 90, 0, 90], [0, 990, 1920, 90, 0, -90], [0, 0, 90, 1080, 90, 0], [1830, 0, 90, 1080, -90, 0]]) {
+    const from = [dx < 0 ? 1920 : 0, dy < 0 ? 1080 : 0];
+    const fill = g.createLinearGradient(from[0], from[1], from[0] + dx, from[1] + dy);
+    fill.addColorStop(0, 'rgba(120,82,30,0.24)'); fill.addColorStop(1, 'rgba(120,82,30,0)');
+    g.fillStyle = fill; g.fillRect(x, y, w, h);
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  grain(paper, 0, { amount: 0.085, seed: 4 });
+}
+
+/* geometry, in lamp units: x along the axis, y down; a circle round the axis shows as an ellipse of width K */
+const arc = (x, y, rx, ry, a0, a1, n = 26) => Array.from({ length: n + 1 }, (_, i) => {
+  const a = lerp(a0, a1, i / n);
+  return [x + rx * Math.cos(a), y + ry * Math.sin(a)];
+});
+const ring = (x, r, a0 = 0, a1 = TAU, n = 56) => arc(x, 0, r * K, r, a0, a1, n);
+const outline = (p, closed) => ({ p, w: 'o', closed });
+const hatch = (p, w = 1.3) => ({ p, w: 'h', width: w });
+const fill = (p, hole) => ({ p, w: 'f', hole });
+const edgeX = (x, r, f) => x - r * K * Math.sqrt(1 - f * f);
+
+function shade(x0, x1, r0, r1, seed) {
+  const items = [], r = rng(seed);
+  for (const [f, from, to] of [[0.5, 0.45, 0.9], [0.66, 0.2, 0.95], [0.77, 0.05, 1], [0.86, 0, 1], [0.93, 0, 1], [-0.8, 0.1, 0.55], [-0.9, 0.3, 0.9]]) {
+    const at = (u) => { const rr = lerp(r0, r1, u); return [edgeX(lerp(x0, x1, u), rr, f), f * rr]; };
+    items.push(hatch([at(from), at(to)]));
+  }
+  for (let i = 0; i < 46; i++) {
+    const u = r(), f = 0.34 + Math.pow(r(), 0.6) * 0.38, rr = lerp(r0, r1, u);
+    items.push({ w: 'd', p: [[edgeX(lerp(x0, x1, u), rr, f), f * rr]] });
+  }
+  return items;
+}
+function solid(x0, x1, r) {
+  const body = [...ring(x0, r, Math.PI / 2, Math.PI * 1.5, 28), ...ring(x1, r, -Math.PI / 2, Math.PI / 2, 28)];
+  return [fill(body), outline(ring(x0, r, Math.PI / 2, Math.PI * 1.5, 28)), outline([[x0, -r], [x1, -r]]), outline([[x0, r], [x1, r]]), outline(ring(x1, r))];
+}
+function knurl(x0, x1, r, turn) {
+  const items = [];
+  for (let i = 0; i < 40; i++) {
+    const a = i / 40 * TAU + turn;
+    if (Math.cos(a) > 0.02) continue;
+    const at = (x) => [x + Math.cos(a) * r * K, Math.sin(a) * r];
+    items.push(hatch([at(x0 + 5), at(x1 - 5)], 1.6));
+  }
+  return items;
+}
+
+const PARTS = [
+  { id: 'cap', num: 10, len: 60, home: 30, side: 1, draw(x, turn) {
+    const x0 = x - 30, x1 = x + 30;
+    return [
+      outline(arc(x0 - 34, 0, 16, 34, 0, TAU)), outline(arc(x0 - 34, 0, 8, 22, 0, TAU)),
+      ...solid(x0, x1, 104), ...knurl(x0, x1, 104, turn),
+      outline(ring(x1, 82)), hatch(ring(x1, 70), 1.6), ...shade(x0, x1, 104, 104, 3).filter((s) => s.w === 'd'),
+    ];
+  } },
+  { id: 'spring', num: 12, len: 90, home: 115, side: -1, inner: true, draw(x, turn) {
+    const coil = (dx, r) => Array.from({ length: 221 }, (_, i) => {
+      const u = i / 220, a = u * TAU * 4.5 + turn * 2;
+      return [x - 45 + u * 90 + dx + Math.cos(a) * r * K, Math.sin(a) * r];
+    });
+    return [outline(coil(0, 62)), outline(coil(8, 60)), hatch(coil(4, 61), 1)];
+  } },
+  { id: 'dynamo', num: 14, len: 130, home: 235, side: 1, inner: true, draw(x, turn) {
+    const x0 = x - 65, x1 = x + 65;
+    const items = [...solid(x0, x0 + 20, 84), ...solid(x0 + 20, x1 - 20, 66)];
+    for (let k = 0; k < 17; k++) {
+      const at = x0 + 27 + k * 5.6;
+      items.push(hatch(ring(at, 66, Math.PI / 2 - 0.1, Math.PI * 1.5 + 0.1, 24), k % 2 ? 1 : 1.8));
+    }
+    items.push(...solid(x1 - 20, x1, 84), outline(ring(x1, 30)), outline(ring(x1 + 16, 14)), outline([[x1, -14], [x1 + 16, -14]]), outline([[x1, 14], [x1 + 16, 14]]));
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * TAU + turn;
+      items.push(outline(arc(x1 + Math.cos(a) * 56 * K, Math.sin(a) * 56, 9 * K, 9, 0, TAU, 14)));
+    }
+    return [...items, ...shade(x0 + 20, x1 - 20, 66, 66, 8)];
+  } },
+  { id: 'gear', num: 16, len: 26, home: 318, side: -1, inner: true, draw(x, turn) {
+    const wheel = (at) => Array.from({ length: 193 }, (_, i) => {
+      const a = i / 192 * TAU;
+      const r = 92 + (Math.sin((a + turn) * 16) > 0 ? 11 : -3);
+      return [at + Math.cos(a) * r * K, Math.sin(a) * r];
+    });
+    const items = [fill(wheel(x - 9)), outline(wheel(x - 9), true), fill(wheel(x + 9)), outline(wheel(x + 9), true), outline(ring(x + 9, 24)), outline(ring(x + 9, 9))];
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * TAU + turn;
+      items.push(outline(arc(x + 9 + Math.cos(a) * 54 * K, Math.sin(a) * 54, 20 * K, 20, 0, TAU, 20)));
+      items.push(hatch(arc(x + 9 + Math.cos(a) * 54 * K, Math.sin(a) * 54, 15 * K, 15, 0.4, 2.7, 10)));
+    }
+    return items;
+  } },
+  { id: 'barrel', num: 18, len: 330, home: 225, side: 1, draw(x) {
+    const x0 = x - 165, x1 = x + 165;
+    const items = [...solid(x0, x1, 100), outline(ring(x1, 87))];
+    for (const f of [-0.6, -0.3, 0, 0.3, 0.6]) items.push(hatch(arc(x1 - 10, 0, 87 * K, 87, Math.PI - f - 0.12, Math.PI - f + 0.12, 8), 2));
+    for (const dx of [26, 36, 294, 304]) items.push(outline(ring(x0 + dx, 100, Math.PI / 2, Math.PI * 1.5, 28)));
+    for (let i = 0; i < 6; i++) items.push(outline(arc(x0 + 66 + i * 40, -62, 4, 4.5, 0, TAU, 12)));
+    const slot = (w, h) => [[x - 70 - w, 40 - h], [x + 30 + w, 40 - h], ...arc(x + 30 + w, 40 + 13, 13 + h, 13 + h, -Math.PI / 2, Math.PI / 2, 10), [x - 70 - w, 66 + h], ...arc(x - 70 - w, 53, 13 + h, 13 + h, Math.PI / 2, Math.PI * 1.5, 10)];
+    items.push(fill(slot(4, 4)), outline(slot(4, 4), true), ...shade(x0, x1, 100, 100, 5));
+    return items;
+  } },
+  { id: 'bulb', num: 20, len: 70, home: 345, side: -1, inner: true, draw(x) {
+    const items = [...solid(x - 35, x + 2, 26)];
+    for (let k = 0; k < 5; k++) items.push(hatch(ring(x - 30 + k * 7, 26, Math.PI / 2, Math.PI * 1.5, 16), 1.8));
+    const globe = arc(x + 20, 0, 31, 36, 0, TAU);
+    items.push(fill(globe), outline(globe, true), outline([[x + 2, -14], [x + 14, -10], [x + 22, -18], [x + 26, -6], [x + 18, 2], [x + 27, 10], [x + 21, 18], [x + 14, 10], [x + 2, 14]]), hatch(arc(x + 20, 0, 24, 28, 0.3, 1.4, 12)), hatch(arc(x + 20, 0, 18, 22, 3.5, 4.4, 10)));
+    return items;
+  } },
+  { id: 'reflector', num: 22, len: 100, home: 376, side: 1, draw(x) {
+    const x0 = x - 50, x1 = x + 50, r0 = 44, r1 = 96;
+    const body = [...ring(x0, r0, Math.PI / 2, Math.PI * 1.5, 24), ...ring(x1, r1, -Math.PI / 2, Math.PI / 2, 24)];
+    const items = [fill(body), outline(ring(x0, r0, Math.PI / 2, Math.PI * 1.5, 24)), outline([[x0, -r0], [x1, -r1]]), outline([[x0, r0], [x1, r1]]), outline(ring(x1, r1)), outline(ring(x1, r1 - 9))];
+    for (let i = 0; i < 30; i++) {
+      const a = i / 30 * TAU;
+      const inner = [x1 - 14 + Math.cos(a) * 24 * K, Math.sin(a) * 24];
+      const outer = [x1 + Math.cos(a) * (r1 - 12) * K, Math.sin(a) * (r1 - 12)];
+      items.push(hatch([inner, [lerp(inner[0], outer[0], i % 2 ? 0.55 : 0.85), lerp(inner[1], outer[1], i % 2 ? 0.55 : 0.85)]]));
+    }
+    return [...items, outline(arc(x1 - 14, 0, 24 * K, 24, 0, TAU, 24)), ...shade(x0, x1, r0, r1, 6)];
+  } },
+  { id: 'lens', num: 24, len: 10, home: 428, side: -1, draw(x) {
+    const items = [outline(ring(x - 5, 92, Math.PI / 2, Math.PI * 1.5, 28)), outline(ring(x + 5, 92)), outline([[x - 5, -92], [x + 5, -92]]), outline([[x - 5, 92], [x + 5, 92]])];
+    for (const [a, b, c, d] of [[-14, -52, 8, -74], [-18, -28, 16, -62], [-12, -8, 6, -26], [-4, 62, 14, 40], [2, 72, 18, 52]]) items.push(hatch([[x + 5 + a, b], [x + 5 + c, d]]));
+    return items;
+  } },
+  { id: 'bezel', num: 26, len: 44, home: 418, side: 1, draw(x, turn) {
+    const x0 = x - 22, x1 = x + 22;
+    const body = [...ring(x0, 112, Math.PI / 2, Math.PI * 1.5, 28), ...ring(x1, 112, -Math.PI / 2, Math.PI / 2, 28)];
+    return [
+      fill(body, ring(x1, 93)),
+      outline(ring(x0, 112, Math.PI / 2, Math.PI * 1.5, 28)), outline([[x0, -112], [x1, -112]]), outline([[x0, 112], [x1, 112]]),
+      outline(ring(x1, 112)), outline(ring(x1, 93)), ...knurl(x0, x1, 112, turn), hatch(ring(x1, 100, 1.9, 4.4, 30), 1.6),
+    ];
+  } },
+];
+const ORDER = ['cap', 'spring', 'dynamo', 'gear', 'barrel', 'bulb', 'reflector', 'lens', 'bezel'];
+const GAP = 72;
+{
+  const total = PARTS.reduce((a, p) => a + p.len, 0) + GAP * (PARTS.length - 1);
+  let at = -total / 2 + 14;
+  for (const id of ORDER) {
+    const p = PARTS.find((q) => q.id === id);
+    p.away = at + p.len / 2;
+    at += p.len + GAP;
+  }
+}
+const barrel = PARTS.find((p) => p.id === 'barrel');
+
+/* the side crank: spindle, arm and knob, turning about an upright axis */
+function crank(x, lift, angle) {
+  const base = -100, top = -154 - lift;
+  const post = (cx, y0, y1, r) => [
+    fill([[cx - r, y0], [cx - r, y1], ...arc(cx, y1, r, r * 0.36, Math.PI, TAU, 14), [cx + r, y0], ...arc(cx, y0, r, r * 0.36, 0, Math.PI, 14)]),
+    outline([[cx - r, y0], [cx - r, y1]]), outline([[cx + r, y0], [cx + r, y1]]), outline(arc(cx, y0, r, r * 0.36, 0, Math.PI, 14)), outline(arc(cx, y1, r, r * 0.36, 0, TAU, 24)),
+    hatch([[cx + r * 0.45, y0 + 5], [cx + r * 0.45, y1 + 6]]), hatch([[cx + r * 0.72, y0 + 3], [cx + r * 0.72, y1 + 5]]),
+  ];
+  const ex = x + 92 * Math.cos(angle), ey = top + 92 * 0.28 * Math.sin(angle);
+  const dir = Math.atan2(ey - top, ex - x), n = [-Math.sin(dir) * 13, Math.cos(dir) * 13];
+  const arm = [[x + n[0], top + n[1] * 0.7], [ex + n[0], ey + n[1] * 0.7], [ex - n[0], ey - n[1] * 0.7], [x - n[0], top - n[1] * 0.7]];
+  const hub = [...post(x, base - lift, base - 22 - lift, 30), ...post(x, base - 22 - lift, top, 12)];
+  const knob = post(ex, ey - 6, ey - 46, 18);
+  const lever = [fill(arm), outline(arm, true), outline(arc(x, top, 20, 8, 0, TAU, 24)), outline(arc(x, top, 6, 3, 0, TAU, 12))];
+  return Math.sin(angle) < -0.2 ? [...knob, ...lever, ...hub] : [...hub, ...lever, ...knob];
+}
+
+/* a hand: every point strays a little from the ruled line, the same way in every frame */
+function toScreen(points, view, salt) {
+  return points.map(([x, y], i) => [
+    view.x + x * view.s + (noise2(salt, i * 0.23, 0.5) - 0.5) * 1.3,
+    view.y + y * view.s + (noise2(salt + 7, i * 0.23, 0.5) - 0.5) * 1.3,
+  ]);
+}
+const lengthOf = (p) => p.reduce((a, q, i) => i ? a + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
+function trace(points) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+}
+/* draws the first `share` of a polyline and returns the pen point */
+function stroke(points, share, width, color = INK) {
+  let left = lengthOf(points) * share;
+  if (left <= 0) return null;
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d >= left) { const u = left / (d || 1); out.push([lerp(a[0], b[0], u), lerp(a[1], b[1], u)]); break; }
+    out.push(b); left -= d;
+  }
+  trace(out);
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+  return out[out.length - 1];
+}
+/* lays a set of items down: outlines in pen order, hatching after them */
+function lay(items, view, pen, shadeShare, salt) {
+  const screen = items.map((it, i) => ({ ...it, p: toScreen(it.p, view, salt + i), hole: it.hole && toScreen(it.hole, view, salt + 40) }));
+  const total = screen.reduce((a, it) => a + (it.w === 'o' ? lengthOf(it.p) : 0), 0);
+  let done = 0, tip = null;
+  const hatches = screen.filter((it) => it.w === 'h' || it.w === 'd');
+  let h = 0;
+  for (const it of screen) {
+    if (it.w === 'f') {
+      if (pen <= 0) continue;
+      ctx.save();
+      trace(it.p); ctx.closePath();
+      if (it.hole) { it.hole.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); }
+      ctx.clip('evenodd');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(paper, 0, 0);
+      ctx.restore();
+    } else if (it.w === 'o') {
+      const len = lengthOf(it.p), share = clamp((pen * total - done) / (len || 1));
+      done += len;
+      const end = stroke(it.closed ? [...it.p, it.p[0]] : it.p, share, 3.1);
+      if (end && share < 1) tip = end;
+    } else {
+      const share = clamp(shadeShare * hatches.length - h++);
+      if (it.w === 'h') stroke(it.p, share, it.width);
+      else if (share > 0) { ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(it.p[0][0], it.p[0][1], 1.25, 0, TAU); ctx.fill(); }
+    }
+  }
+  return tip;
+}
+function dashed(x0, y0, x1, y1, share) {
+  const len = Math.hypot(x1 - x0, y1 - y0) * share, ux = (x1 - x0) / Math.hypot(x1 - x0, y1 - y0), uy = (y1 - y0) / Math.hypot(x1 - x0, y1 - y0);
+  for (let d = 0; d < len; d += 52) {
+    for (const [from, to] of [[0, 32], [40, 45]]) {
+      if (d + from >= len) continue;
+      const b = Math.min(len, d + to);
+      stroke([[x0 + ux * (d + from), y0 + uy * (d + from)], [x0 + ux * b, y0 + uy * b]], 1, 1.5);
+    }
+  }
+}
+
+/* times */
+const DRAW = { cap: [0.25, 0.75], barrel: [0.6, 1.5], lens: [1.45, 1.75], bezel: [1.65, 2.15] };
+const CRANK_DRAW = [2.05, 2.55];
+const OPEN = 3.5, CLOSE = 6.95;
+const openAt = (i) => OPEN + Math.abs(i - 4) * 0.07;
+const closeAt = (i) => CLOSE + (4 - Math.abs(i - 4)) * 0.07;
+const spread = (t, i) => ease(ramp(t, openAt(i), openAt(i) + 0.95)) - ease(ramp(t, closeAt(i), closeAt(i) + 0.62));
+const overall = (t) => ease(ramp(t, OPEN, OPEN + 1.2)) - ease(ramp(t, CLOSE, CLOSE + 0.9));
+const WIND = [8.15, 9.35], LIT = 9.5, STAMP = 10.25;
+
+const sheet = $('sheet');
+const put = (id, x, y, align = 'middle') => {
+  const el = $(id), w = el.offsetWidth;
+  el.style.left = `${align === 'middle' ? x - w / 2 : align === 'end' ? x - w : x}px`;
+  el.style.top = `${y}px`;
+  return w;
+};
+$('signature').textContent = $('inventor').textContent.replace(/\.$/, '');
+function fit(id, max) {
+  const el = $(id);
+  if (el.offsetWidth > max) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * max / el.offsetWidth}px`;
+}
+fit('title', 1100); fit('inventor', 800); fit('caption', 1000); fit('number', 520); fit('date', 620);
+fit('witness-1', 420); fit('witness-2', 420); fit('signature', 460); fit('stamp', 380);
+put('model', 96, 78, 'start');
+put('sheet-no', 1824, 78, 'end');
+put('inventor', 960, 66);
+put('title', 960, 122);
+put('caption', 960, 222);
+put('number', 96, 166, 'start');
+put('date', 1824, 166, 'end');
+put('fig', 960, 930);
+put('witness-label', 110, 876, 'start');
+put('witness-1', 130, 915, 'start');
+put('witness-2', 190, 964, 'start');
+put('inventor-label', 1390, 880, 'start');
+put('signature', 1430, 932, 'start');
+const WRITE = { model: [0.15, 0.6], inventor: [0.2, 0.9], title: [0.35, 1.5], number: [0.7, 1.2], date: [0.9, 1.6], 'sheet-no': [1.0, 1.4], caption: [1.5, 2.4], fig: [2.5, 2.9], 'witness-label': [2.6, 2.9], 'witness-1': [5.4, 6.0], 'witness-2': [5.9, 6.5], 'inventor-label': [2.7, 3.0], signature: [9.55, 10.15] };
+
+const NUMS = PARTS.map((p, i) => {
+  const el = document.createElement('p');
+  el.className = 't num';
+  el.textContent = String(p.num);
+  sheet.append(el);
+  return { el, part: p, at: 4.95 + ORDER.indexOf(p.id) * 0.11 };
+});
+const crankNum = document.createElement('p');
+crankNum.className = 't num';
+crankNum.textContent = '28';
+sheet.append(crankNum);
+
+/* a leader is a lazy S from the numeral to the part, as a draughtsman rules it freehand */
+function leader(el, from, to, share) {
+  const bend = 18;
+  const c1 = [from[0] + bend, lerp(from[1], to[1], 0.35)], c2 = [to[0] - bend, lerp(from[1], to[1], 0.65)];
+  const points = Array.from({ length: 25 }, (_, i) => {
+    const u = i / 24, v = 1 - u;
+    return [0, 1].map((k) => v * v * v * from[k] + 3 * v * v * u * c1[k] + 3 * v * u * u * c2[k] + u * u * u * to[k]);
+  });
+  stroke(points, share, 1.5);
+  el.style.visibility = share > 0 ? 'visible' : 'hidden';
+}
+
+function pen(tip) {
+  const [x, y] = tip;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(-0.95);
+  const shape = (pts, color) => { trace(pts); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(); };
+  shape([[0, 0], [26, -7], [52, -11], [72, -9], [72, 9], [52, 11], [26, 7]], '#8d8778');
+  stroke([[2, 0], [38, 0]], 1, 1.6);
+  shape([[70, -12], [128, -12], [128, 12], [70, 12]], '#b9b2a0');
+  shape([[128, -13], [390, -8], [390, 8], [128, 13]], '#3c2a1c');
+  ctx.restore();
+}
+
+function rays(t, view) {
+  const p = ramp(t, LIT, LIT + 0.35);
+  if (p <= 0) return;
+  const lamp = PARTS.find((q) => q.id === 'bezel');
+  const x = lamp.home - 220 + 56, step = Math.floor(t * 8);
+  [-0.56, -0.39, -0.23, -0.08, 0.08, 0.23, 0.39, 0.5].forEach((a, i) => {
+    const near = 14, far = 150 + (i % 2) * 58 + (noise2(31, i, step) - 0.5) * 22;
+    const from = [x + Math.cos(a) * near, Math.sin(a) * (104 + near)];
+    const to = [x + Math.cos(a) * far, Math.sin(a) * (104 + far)];
+    const points = toScreen([from, to], view, 900 + i);
+    const len = lengthOf(points);
+    const pieces = i % 2 ? [[0, 1]] : [[0, 0.42], [0.5, 0.72], [0.8, 1]];
+    for (const [a0, a1] of pieces) {
+      const at = (u) => [lerp(points[0][0], points[1][0], u), lerp(points[0][1], points[1][1], u)];
+      stroke([at(a0), at(a1)], clamp((p * len - a0 * len) / ((a1 - a0) * len)), i % 2 ? 3 : 1.8);
+    }
+  });
+}
+
+function stamp(t) {
+  const el = $('stamp');
+  el.style.visibility = t >= STAMP ? 'visible' : 'hidden';
+  if (t < STAMP) return;
+  const k = 1 + 0.3 * (1 - ramp(t, STAMP, STAMP + 0.1));
+  const cx = 1570, cy = 318, turn = -9;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = `${cx - w / 2}px`; el.style.top = `${cy - h / 2}px`;
+  el.style.transform = `rotate(${turn}deg) scale(${k})`;
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(turn * Math.PI / 180); ctx.scale(k, k);
+  ctx.strokeStyle = RED;
+  for (const [pad, line] of [[34, 7], [20, 2.5]]) {
+    ctx.lineWidth = line;
+    ctx.strokeRect(-w / 2 - pad, -h / 2 - pad + 4, w + pad * 2, h + pad * 2 - 8);
+  }
+  ctx.restore();
+}
+
+window.seek = (t) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(paper, 0, 0);
+  ctx.setTransform(S, 0, 0, S, 0, 0);
+  sheet.style.transform = `scale(${innerHeight / 1080})`;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = INK;
+  for (const [inset, line] of [[34, 4], [46, 1.4]]) { ctx.lineWidth = line; ctx.strokeRect(inset, inset, 1920 - inset * 2, 1080 - inset * 2); }
+
+  const e = overall(t);
+  const view = { x: 960 + lerp(-40, 0, e), y: lerp(652, 628, e), s: lerp(1.58, 1.14, e) };
+
+  const axis = ramp(t, 0.05, 0.6);
+  dashed(view.x - lerp(330 * 1.58, 880, e), view.y, view.x + lerp(330 * 1.58, 880, e), view.y, axis);
+  const barrelAt = lerp(barrel.home - 220, barrel.away, spread(t, 4));
+  if (e > 0.02) dashed(view.x + barrelAt * view.s, view.y - 90 * view.s, view.x + barrelAt * view.s, view.y - 290 * view.s, e);
+
+  /* parts turn as they travel and keep turning while they stand open */
+  const turn = spread(t, 0) * 2.4 + e * Math.max(0, t - 4.6) * 0.22;
+  let tip = null;
+  PARTS.forEach((part) => {
+    const out = spread(t, ORDER.indexOf(part.id));
+    if (part.inner && out < 0.005 && part.id !== 'bulb') return;
+    const window_ = DRAW[part.id];
+    const p = window_ ? ramp(t, ...window_) : e > 0 ? 1 : t > 2.0 ? 1 : 0;
+    if (p <= 0 || (part.inner && e <= 0.002)) return;
+    const x = lerp(part.home - 220, part.away, out);
+    const shaded = window_ ? ramp(t, window_[1], window_[1] + 0.55) : ramp(t, 2.0, 2.6);
+    const end = lay(part.draw(x, turn), view, p, shaded, 100 + ORDER.indexOf(part.id) * 97);
+    if (end) tip = end;
+  });
+
+  const lift = e * 34;
+  const wound = ease(ramp(t, WIND[0], WIND[1])) * TAU * 3 + Math.max(0, t - STAMP - 0.3) * 0.9;
+  const crankShare = ramp(t, ...CRANK_DRAW);
+  const crankEnd = lay(crank(barrelAt, lift, 0.35 + wound), view, crankShare, ramp(t, 2.5, 2.9), 1500);
+  if (crankEnd) tip = crankEnd;
+
+  /* the thumb slide goes forward and the lamp answers */
+  const slide = ease(ramp(t, LIT - 0.14, LIT));
+  const sx = barrelAt - 58 + slide * 64;
+  if (crankShare > 0) {
+    const thumb = [[sx - 16, 42], [sx + 16, 42], [sx + 16, 64], [sx - 16, 64]];
+    lay([fill(thumb), outline(thumb, true), ...[-7, 0, 7].map((d) => hatch([[sx + d, 46], [sx + d, 60]], 2))], view, ramp(t, 1.4, 1.6), ramp(t, 1.6, 1.8), 1700);
+  }
+  rays(t, view);
+
+  for (const n of NUMS) {
+    const share = ramp(t, n.at, n.at + 0.3) - ramp(t, CLOSE - 0.25, CLOSE);
+    const x = view.x + n.part.away * view.s;
+    const reach = n.part.id === 'bezel' ? 112 : n.part.id === 'bulb' ? 36 : n.part.id === 'spring' ? 62 : n.part.id === 'dynamo' ? 84 : n.part.id === 'gear' ? 100 : 96;
+    const side = n.part.side;
+    const to = [x + (n.part.id === 'barrel' ? -60 : -4), view.y + side * reach * view.s];
+    const ny = view.y + side * (side > 0 ? 180 : 196);
+    n.el.style.left = `${x + 6}px`; n.el.style.top = `${ny - 23 + side * 14}px`;
+    if (n.part.id === 'barrel') n.el.style.left = `${x - 50}px`;
+    leader(n.el, [to[0] + 30, ny + (side > 0 ? -4 : 30)], to, share);
+  }
+  {
+    const share = ramp(t, 5.9, 6.2) - ramp(t, CLOSE - 0.25, CLOSE);
+    const x = view.x + barrelAt * view.s, y = view.y + (-154 - lift) * view.s;
+    crankNum.style.left = `${x - 180}px`; crankNum.style.top = `${y - 44}px`;
+    leader(crankNum, [x - 128, y - 18], [x - 30 * view.s, y], share);
+  }
+
+  if (tip && t < CRANK_DRAW[1]) pen(tip);
+
+  for (const [id, [a, b]] of Object.entries(WRITE)) {
+    const el = $(id), p = ramp(t, a, b);
+    el.style.visibility = p > 0 ? 'visible' : 'hidden';
+    el.style.clipPath = p < 1 ? `inset(-30% ${(1 - p) * 100}% -30% -5%)` : 'none';
+  }
+  ctx.strokeStyle = INK;
+  stroke([[1420, 1000], [1810, 998]], ramp(t, 2.9, 3.2), 1.6);
+  stamp(t);
+};
+window.seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/paper-bookflip2.mp3" data-at="0.14" data-gain="-10"></audio> <!-- the sheet, the axis line -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="0.30" data-gain="-9"></audio> <!-- pen draws the tail cap -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="0.80" data-gain="-10"></audio> <!-- pen draws the barrel -->
+<audio src="assets/sfx/paper-bookflip3.mp3" data-at="1.54" data-gain="-9"></audio> <!-- lens and bezel -->
+<audio src="assets/sfx/paper-bookflip1.mp3" data-at="1.85" data-gain="-10"></audio> <!-- crank and hatching -->
+<audio src="assets/sfx/switch-metallatch.mp3" data-at="3.51" data-gain="-6"></audio> <!-- the lamp comes apart -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="3.93" data-gain="-8"></audio> <!-- parts travel -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="4.49" data-gain="-7"></audio> <!-- inner parts stop -->
+<audio src="assets/sfx/switch-switch1.mp3" data-at="4.62" data-gain="-8"></audio> <!-- more parts stop -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="4.72" data-gain="-6"></audio> <!-- outer parts stop -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="5.04" data-gain="-10"></audio> <!-- numerals -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="5.54" data-gain="-10"></audio> <!-- numerals -->
+<audio src="assets/sfx/paper-bookflip3.mp3" data-at="6.04" data-gain="-10"></audio> <!-- witness signs -->
+<audio src="assets/sfx/switch-switch1.mp3" data-at="7.59" data-gain="-8"></audio> <!-- parts home -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="7.72" data-gain="-7"></audio> <!-- parts home -->
+<audio src="assets/sfx/switch-metallatch.mp3" data-at="7.87" data-gain="-5"></audio> <!-- bezel shut -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="8.29" data-gain="-9"></audio> <!-- crank ratchet -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="8.61" data-gain="-9"></audio> <!-- crank ratchet -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="8.93" data-gain="-9"></audio> <!-- crank ratchet -->
+<audio src="assets/sfx/switch-switch15.mp3" data-at="9.49" data-gain="-5"></audio> <!-- thumb switch, the lamp lights -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="9.75" data-gain="-11"></audio> <!-- signature -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="10.32" data-gain="-2"></audio> <!-- granted stamp -->
+<!-- /sound -->
+</body>
+</html>

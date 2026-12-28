@@ -1,0 +1,25 @@
+{
+  "id": "patent-drawing",
+  "title": "Patent drawing",
+  "summary": "A patent sheet that draws itself: a wind-up lamp is inked, comes apart on its axis, closes and lights.",
+  "category": "product",
+  "tier": "free",
+  "length": 12,
+  "aspect": "16:9",
+  "structure": "a pen inks the lamp on an aged sheet, the parts separate along a dash-dot axis and are numbered, they close, the crank winds, rays of light are ruled and a red stamp lands",
+  "inputs": [
+    { "key": "title", "label": "Device name", "default": "Pocket lamp.", "where": "#title" },
+    { "key": "caption", "label": "One line about it", "default": "Wound by a side crank; needs no cell.", "where": "#caption" },
+    { "key": "inventor", "label": "Inventor (also signs the sheet)", "default": "E. M. Holloway.", "where": "#inventor" },
+    { "key": "number", "label": "Patent number", "default": "No. 481,207.", "where": "#number" },
+    { "key": "date", "label": "Date line", "default": "Patented March 4, 1891.", "where": "#date" },
+    { "key": "figure", "label": "Figure label", "default": "Fig. 1.", "where": "#fig" },
+    { "key": "witness-1", "label": "First witness", "default": "Ada R. Pemberton", "where": "#witness-1" },
+    { "key": "witness-2", "label": "Second witness", "default": "J. T. Ashcombe", "where": "#witness-2" },
+    { "key": "stamp", "label": "Stamp word", "default": "Granted", "where": "#stamp" },
+    { "key": "paper", "label": "Paper colour", "default": "#e9dcbd", "where": ":root --paper" },
+    { "key": "ink", "label": "Ink colour", "default": "#221b14", "where": ":root --ink" },
+    { "key": "red", "label": "Stamp colour", "default": "#9e2a1f", "where": ":root --red" }
+  ],
+  "tags": ["patent", "drawing", "blueprint", "exploded view", "invention", "vintage", "product"]
+}
