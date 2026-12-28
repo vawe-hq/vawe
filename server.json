@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.vawe-hq/vawe",
+  "title": "vawe",
+  "description": "Make an mp4 from one HTML page: write, draft, look at frames and critique a motion graphics film.",
+  "websiteUrl": "https://vawe.dev",
+  "repository": {
+    "url": "https://github.com/vawe-hq/vawe",
+    "source": "github"
+  },
+  "version": "2.0.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@vawe/cli",
+      "version": "2.0.1",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}

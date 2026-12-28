@@ -21,6 +21,8 @@ Third-party notices
 This distribution includes the following third-party software and assets.
 Each remains under its own license.
 
+The native engine has its own list: engine/NOTICE.
+
 Vendored code and skills:
 
 - impeccable (design skill, github.com/pbakaus/impeccable) - Apache License 2.0.

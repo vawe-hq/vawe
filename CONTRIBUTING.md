@@ -32,6 +32,19 @@ regardless of what was rendered before it, because frames are captured across pa
 Anything that breaks that is a bug even if it looks right. `tests/media/render-page-determinism.test.mjs`
 checks it.
 
+## The native engine
+
+`engine/` is the Rust renderer. You need it only to change it.
+
+```bash
+make engine                            # needs Rust; engine/SETUP.md has the tools
+make engine-test
+```
+
+The engine draws a page the way Chrome does, or it refuses the page by name. A wrong frame with exit code 0 is the worst
+bug it can have. A good first change is one line of `engine/tests/css/values-open.txt`: a CSS value that Chrome accepts and
+the engine does not. Read `engine/ARCHITECTURE.md` first: it says which crate owns what.
+
 ## Before you open a PR
 
 ```bash
@@ -74,7 +87,7 @@ marketing page ships from here, in any form.
 
 ## Which repo
 
-This repo holds the engine, the checks, the studio and the agent skills (`skills/`, mirrored to
+This repo holds the CLI, the native engine (`engine/`), the checks, the studio and the agent skills (`skills/`, mirrored to
 [vawe-hq/skills](https://github.com/vawe-hq/skills) on each change). The website, template gallery and
 marketplace are in [vawe-hq/vawe-site](https://github.com/vawe-hq/vawe-site), and the docs pages are in
 [vawe-hq/vawe-docs](https://github.com/vawe-hq/vawe-docs).

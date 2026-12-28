@@ -1,0 +1,23 @@
+name: Bug
+description: A command fails, or a film comes out wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: page
+    attributes:
+      label: The page or the command
+      description: The smallest page.html that shows it, or the exact command.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+      description: Paste the output. For a wrong frame, add the second and a picture (`vawe frame <page> --at <s>`).
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `npx vawe doctor`
+      render: text

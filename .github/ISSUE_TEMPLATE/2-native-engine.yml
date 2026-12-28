@@ -1,0 +1,34 @@
+name: Native engine
+description: The native engine refuses a page, or draws it different from Chrome
+labels: [bug]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What it does
+      options:
+        - refuses the page
+        - draws it different from Chrome
+        - crashes or hangs
+        - is slower than Chrome
+    validations:
+      required: true
+  - type: textarea
+    id: page
+    attributes:
+      label: The smallest page.html that shows it
+      render: html
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: The output, or the two frames
+      description: The refusal line, or the frame at one second from `--engine native` and from `--engine chrome`.
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      placeholder: macOS 26.1, M4, vawe 2.1.0

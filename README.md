@@ -26,8 +26,8 @@ English | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 vawe is an open-source HTML to video framework for agent-native motion graphics: one HTML page in, one
 film out. It is programmatic video and motion graphics as code, a free alternative to Remotion,
 HyperFrames and Motion Canvas, built so that coding agents (Claude Code, Codex, Cursor) write the films.
-The page is plain HTML, CSS, Web Animations, SVG, canvas or three.js. The renderer seeks it frame by
-frame in Chrome, mixes its `<audio>` tags offline and encodes one deterministic mp4.
+The page is plain HTML, CSS, Web Animations, SVG, canvas or three.js. vawe seeks it frame by
+frame in its own Rust engine or in Chrome, mixes its `<audio>` tags offline and encodes one deterministic mp4.
 
 Site and docs: [vawe.dev](https://vawe.dev). For an AI agent: [vawe.dev/ai-agents](https://vawe.dev/ai-agents)
 or [llms.txt](https://vawe.dev/llms.txt).
@@ -43,7 +43,7 @@ npx vawe dev films/my-film/page.html
 ```
 
 Needs Node 22+ and ffmpeg on PATH. The film goes in `films/` and the mp4 in `out/`, in the folder you run it
-from. The first render fetches Chrome once (about 150 MB). The package is `@vawe/cli`; its command is `vawe`. `npx vawe --help` lists the verbs. In the docs, read
+from. The first render that needs Chrome fetches it once (about 150 MB). The package is `@vawe/cli`; its command is `vawe`. `npx vawe --help` lists the verbs. In the docs, read
 `bin/vawe` as `npx vawe`.
 
 From source, for work on vawe itself:
@@ -174,11 +174,12 @@ finds the seven ways a seeked CSS animation breaks without an error. More: [vawe
   ```
   [vawe-hq/skills](https://github.com/vawe-hq/skills) is a small copy of `skills/` that a workflow
   keeps in sync, so an install does not download this repository.
-- Three ways to give an agent the checked vawe tools:
+- Four ways to give an agent the checked vawe tools:
 
   | Host | Install |
   |---|---|
   | Claude Code plugin | `claude plugin install vawe-agent@vawe-skills` (see above) |
+  | any MCP client | add a stdio server with the command `npx -y @vawe/cli mcp`, started in the folder that holds your films |
   | pi package | `pi install npm:vawe` adds the vawe tools, a guard against hand-made film writes, and the skills to pi |
   | `npx vawe agent` | a chat with only the vawe tools and read; needs `ANTHROPIC_API_KEY` and `npm install @earendil-works/pi-coding-agent@1.5.2` |
 
@@ -221,17 +222,19 @@ for each missing one. It exits 1 only when a required tool is missing. A verb th
 Chrome is missing prints the same install command. Output can differ between hosts that rasterise on a
 different GPU or Chrome version.
 
-## Native engine (private beta)
+## Native engine
 
-`--engine native` renders with `vawe-engine`, a Rust renderer with no browser. It is a private repo: access is by invite from the vawe-hq owners. Chrome stays the default.
+vawe has two renderers. Chrome draws every page. The native engine (`engine/`, written in Rust) draws a page with no
+browser. When a page uses something the engine does not have, it stops and names it. It does not draw the page wrong.
 
-1. Clone `vawe-hq/vawe-engine` next to this checkout, so the two folders are siblings.
-2. Follow `SETUP.md` in that repo. Point your coding agent at that one file.
-3. Run `node generators/media/fonts.mjs` here once. The native render needs the font files.
-4. Check that vawe sees it: `bin/vawe-dev doctor` prints an `engine:` line with the path, version and whether WebGL is ready.
-5. Render: `bin/vawe dev films/examples/colour-sting/page.html --engine native --no-judge`.
+| Flag | Renderer |
+|---|---|
+| `--engine auto` | the native engine when it can draw the page, else Chrome, with one line that says why. `dev` uses this |
+| `--engine native` | the native engine, or exit code 3 with the name of what is missing |
+| `--engine chrome` | Chrome. `ship` uses this |
 
-vawe looks for the binary in `VAWE_ENGINE_BIN`, the `@vawe/engine-<platform>` package, `../vawe-engine/target/release/vawe-engine`, `~/.local/bin` and PATH, in that order. `--engine auto` falls back to Chrome with one line that says why.
+From version 2.1.0, npm adds the engine with `@vawe/cli` on macOS and Linux. Windows renders in Chrome. In a checkout,
+run `make engine` once (`engine/SETUP.md`). `npx vawe doctor` prints the engine it found.
 
 ## Architecture
 
@@ -241,6 +244,7 @@ vawe looks for the binary in `VAWE_ENGINE_BIN`, the `@vawe/engine-<platform>` pa
           ▼
   harness/media/render-page.mjs     virtual clock (core/engine/page-clock.js) · aspect vars ·
           │                         seek every frame on N browser pages · subframe blur
+          │                         (or engine/: the native engine, same clock scripts, no browser)
           ▼
   ffmpeg                            frames -> H.264, one pass
           │
@@ -255,6 +259,7 @@ vawe looks for the binary in `VAWE_ENGINE_BIN`, the `@vawe/engine-<platform>` pa
 core/motion/       springs.js (spring, track, approach, kf, springLinear, rng, noise1), curves.js
 core/engine/       page-clock.js (the virtual clock), page-api.js (vawe.onFrame, three.js helpers)
 core/audio/        kit.mjs: the synth voices
+engine/            the native engine (Rust): engine/ARCHITECTURE.md
 bin/               vawe: the one command; --help lists the verbs
 harness/cli/       the verb table and argument parser behind it
 harness/media/     render-page.mjs · page-audio.mjs · see.mjs (the views) · ref-spec.mjs · review.mjs
@@ -285,6 +290,10 @@ agent, write one HTML page; `bin/vawe ship` turns it into an mp4.
 The page uses CSS animations, Web Animations or a `window.seek(t)` function, and the renderer drives
 them by seek time. Comparisons: [vawe.dev/remotion-alternatives](https://vawe.dev/remotion-alternatives).
 
+**How is it different from HyperFrames?** Both turn HTML into video, and both are Apache-2.0. HyperFrames renders in
+Chrome. vawe renders in Chrome or in its own engine with no browser. More:
+[vawe.dev/hyperframes-alternatives](https://vawe.dev/hyperframes-alternatives).
+
 **Which agents does it work with?** Any agent that reads files and runs shell commands. Claude Code
 reads `CLAUDE.md`; Codex, Cursor and others read `AGENTS.md`.
 
@@ -303,3 +312,4 @@ because a virtual clock replaces `Date`, timers, `requestAnimationFrame` and `Ma
 vawe is under active development and released under the [Apache License 2.0](LICENSE): free to use,
 change and distribute for any purpose, including production and commercial use. [LICENSE](LICENSE) has
 the full text and the patent grant; [NOTICE](NOTICE) has the third-party attribution. Contributions and issues are welcome (`CONTRIBUTING.md`).
+[ROADMAP.md](ROADMAP.md) says what comes next.

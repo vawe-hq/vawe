@@ -2,7 +2,8 @@
   "name": "@vawe/cli",
   "version": "2.0.1",
   "type": "module",
-  "description": "Open-source HTML to video: deterministic motion graphics as code for developers and AI agents. One HTML page in, one video out. Renders frame-by-frame in Chrome, encodes with ffmpeg.",
+  "mcpName": "io.github.vawe-hq/vawe",
+  "description": "Open-source HTML to video: deterministic motion graphics as code for developers and AI agents. One HTML page in, one mp4 out, drawn by its own Rust engine or by Chrome.",
   "bin": {
     "vawe": "bin/vawe"
   },
@@ -53,7 +54,7 @@
   ],
   "scripts": {
     "setup:audio": "node generators/media/audio-bake.mjs",
-    "version": "node engine/packaging/version.mjs && git add engine/Cargo.toml engine/Cargo.lock",
+    "version": "node engine/packaging/version.mjs && git add engine/Cargo.toml engine/Cargo.lock server.json .claude-plugin/plugin.json",
     "postinstall": "node harness/dev/doctor.mjs --quiet || exit 0"
   },
   "devDependencies": {
@@ -92,6 +93,9 @@
     "programmatic-video",
     "ai-agent",
     "remotion-alternative",
+    "claude-code",
+    "mcp",
+    "rust",
     "pi-package"
   ],
   "pi": {

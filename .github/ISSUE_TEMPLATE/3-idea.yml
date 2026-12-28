@@ -1,0 +1,14 @@
+name: Idea
+description: Something vawe should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: film
+    attributes:
+      label: The film or job you want to do
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today, and where it stops

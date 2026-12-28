@@ -181,6 +181,18 @@ bin/vawe dev films/<name>/page.html
 只有缺少必需工具时它才会以退出码 1 结束。如果某个子命令因为缺少 Chrome 而失败，它会打印同样的安装命令。
 在使用不同 GPU 或不同 Chrome 版本做光栅化的机器之间，输出可能不同。
 
+## 原生引擎
+
+vawe 有两个渲染器。Chrome 能渲染所有页面。原生引擎（`engine/`，用 Rust 编写）不需要浏览器。如果页面用到引擎还不支持的功能，它会停下来并说出功能的名字，不会画出错误的画面。
+
+| 参数 | 渲染器 |
+|---|---|
+| `--engine auto` | 能用原生引擎就用，否则用 Chrome，并用一行说明原因。`dev` 默认使用它 |
+| `--engine native` | 只用原生引擎；不支持时以退出码 3 结束 |
+| `--engine chrome` | 只用 Chrome。`ship` 默认使用它 |
+
+从 2.1.0 版开始，在 macOS 和 Linux 上，npm 会随 `@vawe/cli` 一起安装引擎。Windows 使用 Chrome。在源码目录里运行一次 `make engine`（见 `engine/SETUP.md`）。
+
 ## 架构
 
 ```
