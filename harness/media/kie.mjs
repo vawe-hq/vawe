@@ -16,8 +16,8 @@ export function getKey() {
 const authHeaders = () => ({ Authorization: `Bearer ${getKey()}`, 'Content-Type': 'application/json' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function api(pathname, { method = 'GET', body } = {}) {
-  const res = await fetch(BASE + pathname, { method, headers: authHeaders(), body: body ? JSON.stringify(body) : undefined });
+async function api(pathname, body) {
+  const res = await fetch(BASE + pathname, { headers: authHeaders(), ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || (json.code && json.code !== 200)) {
     throw new Error(`kie ${method} ${pathname} → ${res.status} ${json.msg || JSON.stringify(json).slice(0, 200)}`);
@@ -27,7 +27,7 @@ async function api(pathname, { method = 'GET', body } = {}) {
 
 // unified Jobs API (image, tts, stt, kling video, …)
 export async function createTask(model, input, { callBackUrl } = {}) {
-  const data = await api('/api/v1/jobs/createTask', { method: 'POST', body: { model, input, ...(callBackUrl ? { callBackUrl } : {}) } });
+  const data = await api('/api/v1/jobs/createTask', { model, input, ...(callBackUrl ? { callBackUrl } : {}) });
   const taskId = data.taskId || data.task_id;
   if (!taskId) throw new Error(`no taskId in createTask response: ${JSON.stringify(data)}`);
   return taskId;
@@ -133,7 +133,7 @@ export async function transcribeUrl(audioUrl, opts = {}) {
 // music uses the dedicated Suno API (submit + poll a different endpoint).
 export async function music(prompt, { model = 'V4_5', instrumental = true, style, title, ...opts } = {}) {
   const body = { prompt, model, customMode: !!(style || title), instrumental, ...(style ? { style } : {}), ...(title ? { title } : {}) };
-  const data = await api('/api/v1/generate', { method: 'POST', body });
+  const data = await api('/api/v1/generate', body);
   const taskId = data.taskId || data.task_id;
   if (opts.onTask) opts.onTask(taskId);
   const start = Date.now();

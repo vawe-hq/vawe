@@ -192,7 +192,7 @@ function variantPage({ id, name, theme }) {
   return file;
 }
 
-function renderArgs({ id, name }, demo) {
+function renderArgs({ id }, demo) {
   const { width, height } = resolveFrame(demo);
   return ['harness/media/render-page.mjs', demo, path.join(MOVES, `${id}.mp4`), '--w', String(CLIP_WIDTH), '--h', String(Math.round((CLIP_WIDTH * height) / width)), '--fps', String(CLIP_FPS), '--workers', String(WORKERS_PER_RENDER), '--silent'];
 }

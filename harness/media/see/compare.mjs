@@ -317,7 +317,7 @@ export function runSheetCheck(refFile, filmFile) {
   const refSheet = JSON.parse(fs.readFileSync(refFile, 'utf8'));
   const filmSheet = JSON.parse(fs.readFileSync(filmFile, 'utf8'));
   const result = sheetCheck(refSheet, filmSheet);
-  const { rows, tooStillWindows, tooBusyWindows, ok, peakRatio, exitRatio } = result;
+  const { rows, ok } = result;
   if (!rows.length) die(`no overlapping curve windows between ${refFile} and ${filmFile} (missing "curve"?)`);
   printSheetCheck(result, path.basename(refFile), path.basename(filmFile));
 

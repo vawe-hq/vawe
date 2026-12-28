@@ -75,7 +75,6 @@ function renderExportTab(mon, { onStartJob }) {
 
 function renderTimelineExtras(state, ruler, soundLane, { px, duration, onSeek }) {
   if (!state || !ruler) return;
-  const scale = px(1) - px(0);
   const rulerFrag = document.createDocumentFragment();
   for (const f of state.critique?.findings ?? []) {
     if (f.t > duration + 0.5) continue;

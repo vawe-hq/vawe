@@ -83,7 +83,9 @@ function spawnDaemon(final) {
 }
 
 async function connectShared(final) {
-  let { status, state } = daemonStatus(final);
+  const found = daemonStatus(final);
+  const { status } = found;
+  let { state } = found;
   const started = status === 'absent' || status === 'stale';
   if (status === 'stale') fs.rmSync(stateFile(final), { force: true });
   if (started) {

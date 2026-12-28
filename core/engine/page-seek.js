@@ -161,7 +161,7 @@ export async function awaitReady(timeoutMs = 10000) {
         if (!loaded.has(v)) { loaded.add(v); v.preload = 'auto'; v.load(); }
         waiting.push(`video ${v.currentSrc || v.src}`);
       } else if (warm.get(v) !== 'done') {
-        if (!warm.has(v)) warm.set(v, 'running'), warmUp(v).then(() => warm.set(v, 'done'));
+        if (!warm.has(v)) { warm.set(v, 'running'); warmUp(v).then(() => warm.set(v, 'done')); }
         waiting.push(`video ${v.currentSrc || v.src} (first frame)`);
       }
     }

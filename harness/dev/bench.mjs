@@ -221,10 +221,9 @@ function reportFast(stamp) {
   if (stamp) {
     saveRatchet({ readLoad: { words: rl.words, tokens: rl.tokens }, wholeLoop: loopStamp(loop), fastPath: { commands: fp.commands, makefileTargets: fp.makefileTargets } });
     console.log(`\n  stamped: read-load ${rl.words}w, fast-path ${fp.commands} command(s) / ${fp.makefileTargets} target(s)\n`);
-    return { failed: false, rl, fp };
+    return { rl, fp };
   }
 
-  let failed = false;
   if (prior?.readLoad && rl.words > prior.readLoad.words) {
     f.warn('bench-read-load-grew', `read-load grew to ${rl.words} word(s), up from the stamped ${prior.readLoad.words}. `
       + 'An agent now loads more before writing its first layer. If deliberate, re-stamp: '
@@ -250,7 +249,7 @@ function reportFast(stamp) {
     console.log('  (no fast-path ratchet stamped yet: node harness/dev/bench.mjs fast --stamp)');
   }
 
-  return { failed, rl, fp };
+  return { rl, fp };
 }
 
 function reportRender(stamp) {
@@ -278,10 +277,9 @@ async function main() {
   const json = process.argv.includes('--json');
 
   if (cmd === 'fast') {
-    const { failed, rl, fp } = reportFast(stamp);
-    if (json) emitJson({ readLoad: rl, fastPath: fp, failed, findings: f.records });
+    const { rl, fp } = reportFast(stamp);
+    if (json) emitJson({ readLoad: rl, fastPath: fp, findings: f.records });
     else f.emit();
-    if (failed) process.exit(1);
   } else if (cmd === 'loop') {
     const b = loopBudget();
     if (stamp) saveRatchet({ wholeLoop: loopStamp(b) });
@@ -291,11 +289,10 @@ async function main() {
     const r = reportRender(stamp);
     if (json) emitJson(r);
   } else if (cmd === 'all') {
-    const { failed, rl, fp } = reportFast(stamp);
+    const { rl, fp } = reportFast(stamp);
     const r = reportRender(stamp);
-    if (json) emitJson({ readLoad: rl, fastPath: fp, render: r, failed, findings: f.records });
+    if (json) emitJson({ readLoad: rl, fastPath: fp, render: r, findings: f.records });
     else f.emit();
-    if (failed) process.exit(1);
   } else if (cmd === 'session') {
     const transcriptPath = rest.find((a) => !a.startsWith('-'));
     if (!transcriptPath) {

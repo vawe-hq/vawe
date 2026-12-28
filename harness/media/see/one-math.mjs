@@ -1,6 +1,5 @@
 // Pure parts of `vawe see`: shots with the flashes taken out, bursts from tracked elements, camera in words, sharpness and grain of a frame.
 // No I/O and no heavy imports.
-import { parseAt } from '../compare-frames.mjs';
 
 import { atListProblem } from './at-problem.mjs';
 

@@ -75,7 +75,7 @@ function crossfadeEvery(transitions, fps) {
     fix: 'carry one handoff object across the cut (skills/vawe-transitions/SKILL.md), or cut on a beat' };
 }
 
-function cutAndFadeIn(worlds, records, transitions, fps) {
+function cutAndFadeIn(worlds, records, transitions) {
   const rs = own(records).filter(entering);
   const fadeFirst = worlds.map((w, i) => { const first = firstPerTarget(rs.filter((r) => worldIndex(worlds, r.delay) === i))[0]; return Boolean(first) && kindOf(first) === 'fade in'; });
   if (!mostly(transitions.map((t) => t.type === 'cut')) || !mostly(fadeFirst)) return null;
@@ -158,7 +158,7 @@ export function slideshowTells({ worlds, records, transitions = null, staticRuns
     seen && sameEntrance(records),
     seen && many && sameInOut(worlds, records),
     video && crossfadeEvery(transitions, fps),
-    seen && video && cutAndFadeIn(worlds, records, transitions, fps),
+    seen && video && cutAndFadeIn(worlds, records, transitions),
     seen && many && swapNoCarry(worlds, records),
     seen && many && deadGap(worlds, records),
     seen && allAtOnce(records),

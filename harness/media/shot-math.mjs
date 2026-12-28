@@ -61,7 +61,7 @@ export function problemLines({ errors, failed }, max = PROBLEM_LINES_MAX) {
 }
 
 // Chrome logs "Failed to load resource" for every 404, and the failed-request line already names the URL. A page without a favicon always misses /favicon.ico.
-export const isRequestNoise = (text) => /^Failed to load resource/.test(text);
+export const isRequestNoise = (text) => text.startsWith('Failed to load resource');
 export const isFaviconUrl = (url) => /\/favicon\.ico(\?|$)/.test(url);
 
 /** True for a host an outside page must not reach from the capture browser: loopback, private and link-local addresses. Pure. */

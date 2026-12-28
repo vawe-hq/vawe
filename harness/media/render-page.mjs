@@ -71,7 +71,6 @@ import { lensLines } from '../lib/lens-advice.mjs';
 import { sampleText, sampleTextMotion, sampleLayout, sampleContrast, sampleSpec, sampleObjects, reviveObjects, readVideo, videoFindings } from './draft-check.mjs';
 import { parseBriefTables, readBrief, dropGuesses } from '../lib/brief-tables.mjs';
 import { createChecks, timeLine } from '../lib/check-runner.mjs';
-import { MODES } from '../lib/draft-tiers.mjs';
 import { redLine, summaryLine, fullTable } from '../lib/acceptance.mjs';
 import { draftAcceptance, videoMeasures } from './acceptance-run.mjs';
 import { readDecls, rulesWith } from '../lib/design-decls.mjs';
@@ -959,14 +958,13 @@ export async function renderPage(pagePath, outPath, opts = {}) {
       process.stdout.write(`\r  capturing ${doneSub}/${totalSub} subframe(s)...`);
     }, 1000) : null;
     let resumed = 0;
-    let tracker;
     const onResumed = ([lo, hi]) => {
       resumed++;
       const count = subframeStart[hi] - subframeStart[lo];
       doneSub += count;
       tracker?.onResumed(count);
     };
-    tracker = opts.sidecars === false ? null : startLiveTracker({ layer, pagePath, fps, from, dur, frames, totalSub, tmpDir, final, subframeStart });
+    const tracker = opts.sidecars === false ? null : startLiveTracker({ layer, pagePath, fps, from, dur, frames, totalSub, tmpDir, final, subframeStart });
     let restarted;
     try {
       restarted = await captureFrames(pagePath, tmpDir, frames, kArr, subframeStart, fps, from, frame, workers, (i, again) => { doneSub++; if (again) reused[i]++; tracker?.onSubframe(i); }, { stallMs: opts.stallMs, stallFloorMs: opts.stallFloorMs, fault: opts.sliceFault, onResumed, final, sliceFrames });
@@ -1203,7 +1201,7 @@ function slideshowAdvice(pagePath, motion, probe, authoring) {
   if (!probe.worlds) return [];
   const { tells } = slideshowTells({ worlds: worldRows(probe.worlds), records: sightedRecords(motion) });
   const live = tells.filter((t) => !isWaived(authoring, 'slideshow', t.at[0]));
-  return [...(live.length ? [...slideshowLines({ score: live.length, of: 10, tells: live }), waiverHint('slideshow')] : [])];
+  return (live.length ? [...slideshowLines({ score: live.length, of: 10, tells: live }), waiverHint('slideshow')] : []);
 }
 
 /** The waiver count line and the "fix first" lines, from the rules the earlier drafts of this film fired. */

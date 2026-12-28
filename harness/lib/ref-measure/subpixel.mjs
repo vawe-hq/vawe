@@ -63,7 +63,7 @@ function walkToRest(at, from, dir, span, guess) {
 
 // The latest point whose size is the track's usual size and which is nearly still: a clean look at the element.
 function restingLook(pts) {
-  const med = (k) => [...pts.map((p) => p[k])].sort((a, b) => a - b)[pts.length >> 1];
+  const med = (k) => pts.map((p) => p[k]).sort((a, b) => a - b)[pts.length >> 1];
   const mw = med('w'), mh = med('h');
   const clean = (p) => Math.abs(p.w - mw) <= 0.2 * mw && Math.abs(p.h - mh) <= 0.2 * mh && Math.hypot(p.vx, p.vy) < 3;
   return [...pts].reverse().find(clean) || pts[pts.length - 1];

@@ -16,7 +16,7 @@ export function scoreFilm(brief, findings) {
   const filled = card ? CARD_KEYS.filter((k) => card[k]).length : 0;
   const has = (code) => findings.some((f) => f.code === code);
   const rows = ideaRows(brief).filter((r) => r.chosen !== null);
-  const ideas = rows.length > 0 && rows.some((r) => r.chosen !== 0);
+  const ideas = rows.some((r) => r.chosen !== 0);
   const parts = { card: filled, peak: filled > 0 && !has('card-peak-message'), ending: !has('tail-static'), ideas };
   return { ...parts, total: Number(filled === PARTS.length) + Number(parts.peak) + Number(parts.ending) + Number(ideas) };
 }

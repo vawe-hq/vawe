@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { probeDuration } from '../lib/media-probe.mjs';
-import { OVERVIEW_FPS, SEAM_FPS, SEAM_FRAMES, adaptiveRates, overviewChunks, paginateSeams, pickScenePeaks, seamWindows, shotMidpoints, studyManifestMd } from '../lib/study-plan.mjs';
+import { SEAM_FRAMES, adaptiveRates, overviewChunks, paginateSeams, pickScenePeaks, seamWindows, shotMidpoints, studyManifestMd } from '../lib/study-plan.mjs';
 import { analyzeMotionProfile } from '../lib/motion-curve.mjs';
 import { extractMotionCurve } from './motion-profile.mjs';
 

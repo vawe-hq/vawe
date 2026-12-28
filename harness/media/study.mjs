@@ -188,17 +188,7 @@ const jointSize = (t0, isFirst) => {
   return head.length ? Number(Math.max(...head).toFixed(1)) : null;
 };
 
-const SAMPLE_FPS = 3;             // enough for a shot's mean LUMA: a shot is a held idea.
 const STILL_FLOOR = 0.5;          // the same floor internal/scene/scene.go uses. One owner, two readers.
-
-
-const statOf = (t0, len, chain) => {
-  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', t0.toFixed(3), '-t', Math.max(0.2, len).toFixed(3),
-    '-i', VIDEO, '-vf', `${chain},metadata=mode=print:key=lavfi.signalstats.YAVG`, '-f', 'null', '-'],
-    { encoding: 'utf8', maxBuffer: 1 << 24 });
-  const vals = [...String(r.stderr).matchAll(/lavfi\.signalstats\.YAVG=([\d.]+)/g)].map((m) => Number(m[1]));
-  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-};
 
 const toneOf = (t0, len) => {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-ss', t0.toFixed(3), '-t', Math.max(0.2, len).toFixed(3),

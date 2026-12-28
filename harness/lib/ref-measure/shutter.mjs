@@ -67,7 +67,7 @@ export function estimateShutter(V, pts, axis) {
   if (angles.length < 2) return null;
   const sorted = [...angles].sort((x, y) => x - y), med = sorted[sorted.length >> 1];
   if (med > MAX_ANGLE) return null;
-  const mad = [...angles.map((a) => Math.abs(a - med))].sort((x, y) => x - y)[angles.length >> 1];
+  const mad = angles.map((a) => Math.abs(a - med)).sort((x, y) => x - y)[angles.length >> 1];
   const meanTravel = travels.reduce((s, t) => s + t, 0) / travels.length;
   return { angleDeg: Math.round(med), errDeg: Math.round(Math.max(1.5 * mad, (0.7 / meanTravel) * 360)), frames: angles.length };
 }

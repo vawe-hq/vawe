@@ -48,7 +48,6 @@ const DUCK_ATTACK = 0.05;
 const DUCK_RELEASE = 0.3;
 const CUT_FADE = 0.008;
 const CUE_CEILING = 0.8;
-const CUE_SPREAD_DB = 6;
 const PEAK_LIMIT_DB = -1;
 const LIMITER_DB = -1.5;
 const CODEC_MARGIN_DB = 0.3;
@@ -255,7 +254,7 @@ function materialise(spec, tmp, i) {
   const cue = CUES[spec.synth];
   // A palette voice draws pitch, timing and detune from its seed: the index gives each use its own.
   const samples = cue.voice
-    ? normalizeStereo(renderCueStereo(cue, i + 1, { ...(spec.length == null ? {} : { length: spec.length }) }), CUE_CEILING)
+    ? normalizeStereo(renderCueStereo(cue, i + 1, (spec.length == null ? {} : { length: spec.length })), CUE_CEILING)
     : normalize(renderCue(cue), CUE_CEILING);
   const file = path.join(tmp, `cue${i}-${spec.synth}.wav`);
   fs.writeFileSync(file, encodeWav(samples));

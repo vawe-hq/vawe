@@ -53,7 +53,6 @@ const grade = (gap, allowed) => (Math.abs(gap) < allowed ? 'none' : Math.abs(gap
 const kAt = (k, fromFps, toFps) => 1 - (1 - k) ** (toFps / fromFps);
 
 const landT = (e, spec) => (e.land ? e.land.t : e.f1 / spec.fps);
-const startT = (e, spec) => (e.start ? e.start.t : e.f0 / spec.fps);
 
 function elementCost(c, ref, page, re, pe) {
   const area = (e, s) => Math.max(1, e.size[0] * s * e.size[1] * s);

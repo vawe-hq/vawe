@@ -15,7 +15,7 @@ import { isAspect, aspectProblem } from '../lib/page-params.mjs';
 import { FAMILIES, FIELDS, brandAdvice } from '../lib/directions.mjs';
 import { adviceBlock } from '../lib/advice.mjs';
 import { STEP } from '../live/stage-say.mjs';
-import { say, shellNext } from '../lib/next-step.mjs';
+import { say } from '../lib/next-step.mjs';
 import { nextLine } from '../lib/verb-log.mjs';
 import { measuredSections, DEFAULT_LENGTH, GUESS, GIVEN_KEYS, answeredDetails, unansweredDetails, questionCalls, PLACEHOLDER, STARTER_LINE } from '../lib/measured-brief.mjs';
 import { dialRanges, signatureSection } from '../lib/signature.mjs';

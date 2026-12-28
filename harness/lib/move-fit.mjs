@@ -89,7 +89,7 @@ function descend(cls, start, steps, sse, hi) {
   return { params: best.p, sse: best.v };
 }
 
-function candidates(cls, f0, n, fps) {
+function candidates(cls, f0, n) {
   const out = [];
   const starts = [f0 - 2, f0 - 1, f0 - 0.5, f0];
   if (cls === 'linear') for (const fs of starts) for (const dur of [n - 1, n, n + 1, n + 3]) out.push([fs, dur]);
@@ -108,7 +108,7 @@ const STEPS = { linear: [0.5, 1], approach: [0.5, 0.02], spring: [0.5, 30, 3], b
 function fitClass(cls, pos, frames, p0, D, sc, fps, overshoots) {
   const hi = cls === 'bezier' && !overshoots ? [...CLASSES.bezier.hi.slice(0, 3), 1, 1, 1] : CLASSES[cls].hi;
   const sse = makeSse(cls, pos, frames, p0, D, sc, fps);
-  const scored = candidates(cls, frames[0], pos.length, fps).map((c) => ({ c, v: sse(c) })).sort((a, b) => a.v - b.v);
+  const scored = candidates(cls, frames[0], pos.length).map((c) => ({ c, v: sse(c) })).sort((a, b) => a.v - b.v);
   const seeds = scored.slice(0, cls === 'bezier' ? 4 : 2);
   const runs = seeds.map((s) => descend(cls, s.c, STEPS[cls], sse, hi));
   const best = runs.reduce((a, b) => (b.sse < a.sse ? b : a));

@@ -59,7 +59,7 @@ export function parseVerified(markdown) {
   for (const line of String(markdown).split('\n')) {
     const head = /^\*\*([A-C])\. /.exec(line);
     if (head) { section = head[1]; continue; }
-    if (/^\*\*Verified but weak fit/.test(line)) { section = 'weak'; continue; }
+    if (line.startsWith('**Verified but weak fit')) { section = 'weak'; continue; }
     if (section === 'weak') {
       const m = /^- (.+?), (\d+) s, /.exec(line);
       const id = m && fileId(line);

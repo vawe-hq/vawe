@@ -45,6 +45,7 @@ export function nextLineOutcomes(calls, allEvents) {
     const after = events[events.indexOf(printer) + 1];
     for (const [i, named] of (call.next ?? []).entries()) {
       if (!named.length) continue;
+      // oxlint-disable-next-line unicorn/no-thenable -- a verb name, not a promise
       out.push({ verb: printer.verb, named, then: after?.verb ?? null, outcome: outcomeOf(named, printer, after), linesAfter: call.nextAt?.[i] ?? null, chars: call.chars ?? 0 });
     }
   }

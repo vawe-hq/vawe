@@ -77,7 +77,7 @@ function textAncestry(el) {
       tilt += Math.atan2(m.b, m.a);
     }
     turned = turned || s.rotate !== 'none';
-    if (s.rotate !== 'none' && /deg$/.test(s.rotate)) tilt += (parseFloat(s.rotate.split(' ').pop()) * Math.PI) / 180;
+    if (s.rotate !== 'none' && s.rotate.endsWith('deg')) tilt += (parseFloat(s.rotate.split(' ').pop()) * Math.PI) / 180;
     const cuts = n !== el && n !== document.documentElement && n !== document.body && /(hidden|clip|scroll|auto)/.test(s.overflowX + s.overflowY);
     const box = cuts ? n.getBoundingClientRect() : s.clipPath.startsWith('inset(') ? insetBox(n, s.clipPath) : null;
     if (box) clip = clip ? [Math.max(clip[0], box.left), Math.max(clip[1], box.top), Math.min(clip[2], box.right), Math.min(clip[3], box.bottom)] : [box.left, box.top, box.right, box.bottom];
@@ -142,7 +142,7 @@ export function visibleLines(decorative, chrome, lineage = false, texture = { ca
   const owners = new Map();
   const docOrder = new Map([...document.getElementsByTagName('*')].map((e, i) => [e, i]));
   // A flex row that does not wrap shows its items on one line, though the browser makes each item a block.
-  const oneRow = (el) => { const s = el && el !== document.body && getComputedStyle(el); return Boolean(s) && /flex$/.test(s.display) && s.flexDirection.startsWith('row') && s.flexWrap === 'nowrap'; };
+  const oneRow = (el) => { const s = el && el !== document.body && getComputedStyle(el); return Boolean(s) && s.display.endsWith('flex') && s.flexDirection.startsWith('row') && s.flexWrap === 'nowrap'; };
   const inLine = (b) => b !== document.body && (/^(inline|contents)/.test(getComputedStyle(b).display) || oneRow(b.parentElement));
   const blockOf = (el) => { let b = el; while (inLine(b)) b = b.parentElement; return docOrder.get(b); };
   const ancestorsOf = (el) => { const up = []; for (let a = el; a && a !== document.documentElement; a = a.parentElement) up.push(docOrder.get(a)); return up; };
@@ -243,7 +243,7 @@ function layoutFrame(w, h) {
 function layoutTexts(env) {
   const { rgba, frame, decorative, chrome } = env;
   const blocks = [], blockIndex = new Map();
-  const oneRow = (el) => { const s = el && el !== document.body && getComputedStyle(el); return Boolean(s) && /flex$/.test(s.display) && s.flexDirection.startsWith('row') && s.flexWrap === 'nowrap'; };
+  const oneRow = (el) => { const s = el && el !== document.body && getComputedStyle(el); return Boolean(s) && s.display.endsWith('flex') && s.flexDirection.startsWith('row') && s.flexWrap === 'nowrap'; };
   const blockElement = (el) => {
     let b = el;
     while (b !== document.body && (/^(inline|contents)/.test(getComputedStyle(b).display) || oneRow(b.parentElement))) b = b.parentElement;

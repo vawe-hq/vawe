@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gateFindings } from '../../harness/lib/findings.mjs';
-import { isAgentDoc, longestRule, ruleUnits, RULE_LENGTH_LIMIT } from '../../harness/lib/rule-length.mjs';
+import { isAgentDoc, ruleUnits, RULE_LENGTH_LIMIT } from '../../harness/lib/rule-length.mjs';
 import { isMain } from '../../harness/lib/is-main.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');

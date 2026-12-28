@@ -5,21 +5,21 @@ import { weightedCentroid, heaviestRegion, contrastWeights, eyeDistance, jumpSha
 test('the centroid of one cell is the centre of that cell', () => {
   const w = new Float32Array(20 * 10);
   w[3 * 20 + 5] = 7;
-  assert.deepEqual(weightedCentroid(w, 20, 10), { x: 5.5, y: 3.5, mass: 7 });
-  assert.equal(weightedCentroid(new Float32Array(9), 3, 3), null);
+  assert.deepEqual(weightedCentroid(w, 20), { x: 5.5, y: 3.5, mass: 7 });
+  assert.equal(weightedCentroid(new Float32Array(9), 3), null);
 });
 
 test('the centroid weighs cells by their weight', () => {
   const w = new Float32Array(10);
   w[0] = 1; w[8] = 3;
-  assert.equal(weightedCentroid(w, 10, 1).x, (0.5 + 3 * 8.5) / 4);
+  assert.equal(weightedCentroid(w, 10).x, (0.5 + 3 * 8.5) / 4);
 });
 
 test('the heaviest region drops a lighter region far away', () => {
   const w = new Float32Array(30 * 10);
   w[2 * 30 + 3] = 2;
   for (let x = 20; x < 24; x++) w[7 * 30 + x] = 5;
-  const c = weightedCentroid(heaviestRegion(w, 30, 10), 30, 10);
+  const c = weightedCentroid(heaviestRegion(w, 30, 10), 30);
   assert.ok(c.x > 20 && c.x < 24 && c.y > 7 && c.y < 8);
 });
 
@@ -27,7 +27,7 @@ test('contrast weights are zero on a flat frame and peak at an edge', () => {
   const flat = new Float32Array(16).fill(50);
   assert.ok(contrastWeights(flat, 4, 4).every((v) => v === 0));
   const edge = Float32Array.from({ length: 8 * 4 }, (_, i) => (i % 8 < 4 ? 0 : 100));
-  const c = weightedCentroid(contrastWeights(edge, 8, 4), 8, 4);
+  const c = weightedCentroid(contrastWeights(edge, 8, 4), 8);
   assert.ok(Math.abs(c.x - 4) < 0.6);
 });
 

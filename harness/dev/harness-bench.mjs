@@ -261,7 +261,7 @@ export function record(baseline, { variant, commit, runs, at }) {
   const fresh = new Set(runs.map((r) => r.prompt));
   const kept = (baseline[variant]?.[commit]?.runs ?? []).filter((r) => !fresh.has(r.prompt));
   const all = [...kept, ...runs];
-  return { ...baseline, [variant]: { ...(baseline[variant] ?? {}), [commit]: { at, summary: summarise(all), runs: all } } };
+  return { ...baseline, [variant]: { ...baseline[variant], [commit]: { at, summary: summarise(all), runs: all } } };
 }
 
 const latest = (entries) => Object.entries(entries ?? {}).sort((a, b) => String(a[1].at).localeCompare(String(b[1].at))).at(-1);

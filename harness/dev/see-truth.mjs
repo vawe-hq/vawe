@@ -77,7 +77,7 @@ export function parseVelocity(text) {
     const pos = /^\s+position:\s+(.*)$/.exec(line);
     if (!pos || !cur) continue;
     const body = pos[1];
-    if (/^still/.test(body)) continue;
+    if (body.startsWith('still')) continue;
     const g = (re) => { const m = re.exec(body); return m ? m[1] : null; };
     const over = g(/overshoots its rest by (\d+(?:\.\d+)?)%/);
     cur.position = { moves: true, start: num(Number(g(/starts (\d+(?:\.\d+)?) s/))), peakPxPerS: num(Number(g(/\((\d+) px\/s\)/))),
@@ -150,7 +150,7 @@ export function cutsRows(t, { spec, timeline }) {
 }
 
 export function flashRows(t, { spec }) {
-  const F = 'flash', tol = t.tolerance, fps = t.fps;
+  const F = 'flash', tol = t.tolerance;
   const rows = [];
   t.truth.flashes.forEach((fl, i) => {
     const tag = `flash ${i + 1}`;

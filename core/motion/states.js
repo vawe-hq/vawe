@@ -163,7 +163,7 @@ export function retime(moves) {
   moves.forEach((m) => {
     const clashes = (start) => {
       const end = Math.max(start + m.duration, ...[...placed].map(([o, s]) => s + o.duration));
-      for (let t = Math.min(start, ...[...placed.values()]); t <= end; t += SAMPLE_S) {
+      for (let t = Math.min(start, ...placed.values()); t <= end; t += SAMPLE_S) {
         const mine = at(m, start, t);
         if ([...placed].some(([o, s]) => collide(mine, at(o, s, t)))) return true;
       }

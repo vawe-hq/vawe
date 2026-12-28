@@ -112,7 +112,6 @@ export const STEPS = {
   },
 };
 
-const MODES = ['world', 'cuts', 'moment', 'seam', 'study', 'looks', 'board', 'directions', 'crop'];
 const MODE_FLAGS = '--world, --cuts, --moment, --seam, --study, --looks, --board, --directions, --box';
 const NAME = { still: '--at <one second>', sheet: '--at s,s,s', world: '--world', cuts: '--cuts', moment: '--moment', seam: '--seam', study: '--study', looks: '--looks', board: '--board', directions: '--directions', crop: '--box or --auto' };
 const ONLY = {

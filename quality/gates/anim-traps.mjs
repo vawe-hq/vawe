@@ -210,7 +210,7 @@ async function checkPage(absFile) {
     const motion = await runMotionCollector(page);
     const findings = await runTrapChecker(page, durMs);
     for (const e of unmeasured) findings.push({ what: 'the auto length cannot be measured', where: '<meta name="duration">', fix: e.fix });
-    for (const t of pageTraps(fs.readFileSync(absFile, 'utf8'), { film: /^films\//.test(relFile) })) findings.push({ what: t.message, where: t.where, fix: t.fix });
+    for (const t of pageTraps(fs.readFileSync(absFile, 'utf8'), { film: relFile.startsWith('films/') })) findings.push({ what: t.message, where: t.where, fix: t.fix });
     const authoring = pageAuthoring(absFile);
     const waived = isWaived(authoring, 'anim-traps');
     return { file: relFile, findings, waived, motion: lintLines(unwaived(motionLint(motion), authoring)) };

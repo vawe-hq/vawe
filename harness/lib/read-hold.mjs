@@ -114,8 +114,8 @@ export function probeTracks(samples, { step, frameH }, words = []) {
       r.tOut = t + step / 2;
       open.set(key, r);
     }
-    for (const key of [...open.keys()]) if (!seen.has(key)) close(key);
+    for (const key of open.keys()) if (!seen.has(key)) close(key);
   }
-  for (const key of [...open.keys()]) close(key);
+  for (const key of open.keys()) close(key);
   return tracks;
 }

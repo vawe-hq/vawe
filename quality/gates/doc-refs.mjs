@@ -99,8 +99,7 @@ function selfRefs() {
   const QUOTED = /['"`]((?:scripts|harness|quality|generators|research|blocks|tools|scene|films)\/[A-Za-z0-9_./-]+\.(?:mjs|js))['"`]/g;
   const out = [];
   // This file QUOTES the patterns it hunts, in the comment above and in the header. Excluded by
-  // reason, never by convenience: `dead-branch.mjs` carries the identical exclusion for the identical
-  // reason, and a gate that reports its own worked examples teaches the reader to skim it.
+  // reason: a gate that reports its own worked examples teaches the reader to skim it.
   const SELF = path.join('gates', 'doc-refs.mjs');
   for (const rel of [...listed('*.mjs'), ...listed('*.js')]) {
     if (rel.endsWith(SELF)) continue;
@@ -134,7 +133,7 @@ function makeRecipes() {
   mk.split('\n').forEach((line, i) => {
     const t = /^([A-Za-z0-9_][A-Za-z0-9_.-]*)\s*:(?!=)/.exec(line);
     if (t) { target = t[1]; return; }
-    if (!/^\t/.test(line)) { if (line.trim()) target = null; return; }
+    if (!line.startsWith('\t')) { if (line.trim()) target = null; return; }
     if (!target) return;
     for (const m of line.matchAll(/\bnode\s+((?:scripts|harness|quality|generators|research|core|blocks|tools|scene|films)\/[A-Za-z0-9_./-]+\.(?:mjs|js))/g)) {
       out.push({ target, script: m[1], line: i + 1 });
@@ -201,7 +200,7 @@ function vawesIn(text) {
 // Globs are skipped whole: `films/*/sample.json` is a pattern, and a pattern that matches nothing
 // today is a fact about today's tree, not an error in the sentence.
 const EXT = /\.(md|mjs|js|cjs|json|ts|tsx|jsx|html|css|go|sh|py)$/i;
-const PLACEHOLDER = /[<>{}$…|"'()\[\]*]|\.\.\./;
+const PLACEHOLDER = /[<>{}$…|"'()[\]*]|\.\.\./;
 
 /** Path-looking tokens in a piece of text. Deliberately narrow; see above. */
 function pathsIn(text, roots) {

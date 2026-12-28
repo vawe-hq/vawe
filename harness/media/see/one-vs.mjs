@@ -4,7 +4,6 @@
 const round = (n, d = 2) => +n.toFixed(d);
 const med = (xs) => { const s = xs.filter((v) => v != null && Number.isFinite(v)).sort((p, q) => p - q); return s.length ? s[s.length >> 1] : null; };
 const share = (n, d) => (d ? round(n / d) : 0);
-const ratio = (a, b) => (a && b ? a / b : null);
 const differs = (a, b, tol = 0.3) => a != null && b != null && (Math.abs(a - b) > tol * Math.max(Math.abs(a), Math.abs(b), 1e-6));
 
 const moves = (m) => m.shots.flatMap((s) => s.moves).filter((x) => x.start != null && x.settle != null && x.confidence !== 'low');

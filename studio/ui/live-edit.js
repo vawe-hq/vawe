@@ -7,8 +7,8 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** Why a field has no source literal to write, in a few words for the Inspector. */
 export function whyReadOnly(row, field) {
-  if (/^computed/.test(row.source || '')) return 'computed in the page script, so there is no literal to write';
-  if (/^element\.animate/.test(row.source || '')) return `no literal ${field} in the element.animate call`;
+  if (row.source?.startsWith('computed')) return 'computed in the page script, so there is no literal to write';
+  if (row.source?.startsWith('element.animate')) return `no literal ${field} in the element.animate call`;
   return `no ${field} in the CSS rule of this animation`;
 }
 

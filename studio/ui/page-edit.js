@@ -7,7 +7,7 @@ export const fmt = (n, digits = 4) => String(+Number(n).toFixed(digits));
 const replace = (lit, text) => ({ start: lit.start, end: lit.end, expect: lit.text, text });
 const insert = (pos, text) => ({ start: pos, end: pos, expect: '', text });
 
-const timeLike = (seconds, like) => (/ms$/.test(like) ? `${fmt(seconds * 1000, 1)}ms` : `${fmt(seconds, 3)}s`);
+const timeLike = (seconds, like) => (like.endsWith('ms') ? `${fmt(seconds * 1000, 1)}ms` : `${fmt(seconds, 3)}s`);
 const quoted = (lit, text) => `${lit.text[0] === '"' ? '"' : "'"}${text}${lit.text[0] === '"' ? '"' : "'"}`;
 
 export const moveTableKey = (entry, num) => [replace(entry.key, fmt(num))];

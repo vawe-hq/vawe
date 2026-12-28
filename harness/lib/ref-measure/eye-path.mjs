@@ -14,7 +14,7 @@ export const TRAVEL_MIN_SHOT_S = 2 * WINDOW_S;
 export const MIN_SHOT_S = 0.2;
 
 // Centroid of non-negative weights on a w by h grid, as 0..1 coordinates of cell centres; null when no weight.
-export function weightedCentroid(weights, w, h) {
+export function weightedCentroid(weights, w) {
   let sum = 0, sx = 0, sy = 0;
   for (let i = 0; i < weights.length; i++) {
     const v = weights[i];
@@ -91,12 +91,12 @@ export function eyePoint(V, f0, f1, fps, cache = new Map()) {
   const acc = motionWeights(V, f0, f1, gw, gh, step, cache);
   const moving = acc.filter((v) => v > 0).length / acc.length;
   if (moving >= REGION_MIN && moving < GLOBAL_MOVE_SHARE) {
-    const c = weightedCentroid(heaviestRegion(acc, gw, gh), gw, gh);
+    const c = weightedCentroid(heaviestRegion(acc, gw, gh), gw);
     if (c) return { x: r3(c.x / gw), y: r3(c.y / gh), src: 'motion' };
   }
   const mid = Math.floor((f0 + f1 - 1) / 2);
   const g = coarse({ g: V.gray.subarray(mid * V.w * V.h, (mid + 1) * V.w * V.h), w: V.w, h: V.h }, gw, gh).g;
-  const c = weightedCentroid(contrastWeights(g, gw, gh), gw, gh);
+  const c = weightedCentroid(contrastWeights(g, gw, gh), gw);
   return c ? { x: r3(c.x / gw), y: r3(c.y / gh), src: 'contrast' } : { x: 0.5, y: 0.5, src: 'none' };
 }
 

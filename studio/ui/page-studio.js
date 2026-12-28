@@ -4,9 +4,9 @@ import { SPRINGS, springLinear, springDuration } from '/core/motion/springs.js';
 import { h } from './dom.js';
 import { buildRows, worldInputs, scriptInfo } from './page-model.js';
 import { EASE_VARS } from '/core/motion/presets.js';
-import { easeNameOf, easeSource, loopProgress } from './page-eases.js';
+import { easeNameOf, loopProgress } from './page-eases.js';
 import { easeMenu, reducedMotion } from './page-ease-menu.js';
-import { cssToHex, fmt, quoteLike, setVar, setText } from './page-edit.js';
+import { cssToHex, setVar, setText } from './page-edit.js';
 import { createOverlays } from './page-overlays.js';
 import { createMonitor } from './page-monitor.js';
 import { buildLayerModel, deriveScenes } from './layer-model.js';
@@ -247,15 +247,6 @@ function parseBezierFromText(raw) {
   if (name === 'settle' || name === 'glide' || name === 'leave') return { bezier: [...BEZIER_PRESETS.smooth], preset: 'smooth' };
   if (name) return { bezier: [...BEZIER_PRESETS.land], preset: 'land' };
   return null;
-}
-
-function clipCurveSvg(row) {
-  const parsed = parseBezierFromText(row.timing?.easing?.value);
-  const [x1, y1, x2, y2] = parsed?.bezier || BEZIER_PRESETS.land;
-  const d = `M 2 14 C ${(2 + x1 * 28).toFixed(1)} ${(14 - y1 * 12).toFixed(1)}, ${(2 + x2 * 28).toFixed(1)} ${(14 - y2 * 12).toFixed(1)}, 30 2`;
-  const svg = svgEl('svg', { class: 'clip-curve', viewBox: '0 0 32 16', 'aria-hidden': 'true' });
-  svg.append(svgEl('path', { d }));
-  return svg;
 }
 
 function keyHandleEl(row, key, idx, start) {
@@ -783,12 +774,6 @@ function renderInspector() {
 }
 
 // ---- edit tab ---------------------------------------------------------------------------------------
-function numField(label, value, onchange, step = 0.01) {
-  const input = h('input', { type: 'number', step, value: fmt(value, 4) });
-  input.addEventListener('change', () => onchange(parseFloat(input.value)));
-  return h('label', { class: 'fld' }, h('span', {}, label), input);
-}
-
 function textField(label, value, onchange) {
   const input = h('input', { type: 'text', value });
   input.addEventListener('change', () => onchange(input.value));
@@ -846,18 +831,6 @@ function easingField(timing, row) {
     if (s) commit([...(timing.easing.set?.(s.css) || []), ...(timing.duration.set?.(springDuration(s.k, s.d)) || [])]);
   });
   return h('div', { class: 'fld' }, h('span', {}, 'easing'), menu, sel);
-}
-
-function renderKeyValueField(key) {
-  const v = key.value;
-  if (!v) return null;
-  if (v.kind === 'number') return numField('value', v.num, (n) => commit(key.setValue(fmt(n))));
-  if (v.kind === 'color') return colorField('value', v.text, (t) => commit(key.setValue(t)), (t) => quoteLike(v, t));
-  if (v.kind === 'string' && easeNameOf(v.str)) {
-    const menu = easeMenu({ current: v.str, durationS: 0.6, onPick: (name) => commit(key.setValue(easeSource(name, 'name', { lit: v }))) });
-    return h('div', { class: 'fld' }, h('span', {}, 'ease'), menu);
-  }
-  return textField('value', v.text, (t) => commit(key.setValue(t)));
 }
 
 function renderVars() {

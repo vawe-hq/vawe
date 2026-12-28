@@ -12,5 +12,5 @@ export function addNoMatch(envFile) {
 }
 
 if (isMain(import.meta.url)) {
-  try { addNoMatch(process.env.CLAUDE_ENV_FILE); } catch {}
+  try { addNoMatch(process.env.CLAUDE_ENV_FILE); } catch { /* a session without the setting still works */ }
 }

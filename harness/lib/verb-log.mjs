@@ -42,7 +42,7 @@ function firstPaths(text, re) {
 
 /** Why a call failed, in one line: the last meaningful stderr line, else the exit code or signal. */
 export function reasonOf({ code, signal, stderr = '' }) {
-  const line = String(stderr).split('\n').map((l) => l.trim()).filter((l) => l && !/^at /.test(l) && !/^Node\.js v\d/.test(l)).at(-1);
+  const line = String(stderr).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('at ') && !/^Node\.js v\d/.test(l)).at(-1);
   const how = signal ? `killed by ${signal}` : `exit ${code}`;
   return line ? `${how}: ${line.slice(0, MAX_REASON)}` : how;
 }

@@ -118,7 +118,7 @@ const OVERSHOOT_PEAK = 0.4;
 const OVERSHOOT_MAX = 0.4;
 
 const lengthsOf = (s) => String(s).match(/calc\((?:[^()]|\([^()]*\))*\)|\S+/g) || [];
-const isZero = (len) => parseFloat(len) === 0 && !/^calc/.test(len);
+const isZero = (len) => parseFloat(len) === 0 && !String(len).startsWith('calc');
 
 /** Pure: a CSS translate pushed `share` of its length further from the rest pose: the counter-move of an anticipation. */
 export function windUpTranslate(from, share) {

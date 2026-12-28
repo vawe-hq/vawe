@@ -1,7 +1,6 @@
 // Which taste topics a beat (one data-world element) calls for, read from what the beat holds. Pure over html; it steers, it never refuses.
 const OPEN = /<([a-z][a-z0-9-]*)\b[^>]*\bdata-world\s*=\s*["']([^"']*)["'][^>]*>/gi;
 const TAG = /<(\/?)([a-z][a-z0-9-]*)\b[^>]*?(\/?)>/gi;
-const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
 /** { id: html } of each data-world element, from its open tag to its matching close tag. */
 export function beatsOf(html) {

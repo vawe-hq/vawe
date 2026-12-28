@@ -267,7 +267,7 @@ if (isMain(import.meta.url)) {
   const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const args = process.argv.slice(2);
   const write = args.includes('--write');
-  let targets = args.filter((a) => !a.startsWith('--'));
+  const targets = args.filter((a) => !a.startsWith('--'));
   if (!targets.length) {
     const brands = path.join(ROOT, 'assets/brands');
     for (const b of fs.readdirSync(brands)) {

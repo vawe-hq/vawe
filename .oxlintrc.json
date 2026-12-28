@@ -1,13 +1,94 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
-  "ignorePatterns": ["node_modules", "out", "**/*.expanded.json"],
-  "categories": { "correctness": "error" },
+  "ignorePatterns": [
+    "node_modules",
+    "out",
+    "**/*.expanded.json"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
   "rules": {
-    "complexity": ["error", { "max": 20 }],
-    "max-lines-per-function": ["error", { "max": 80, "skipComments": true, "skipBlankLines": true }],
-    "max-depth": ["error", { "max": 4 }],
-    "max-nested-callbacks": ["error", { "max": 3 }],
-    "max-params": ["error", { "max": 6 }],
-    "no-unused-vars": "error"
-  }
+    "complexity": [
+      "error",
+      {
+        "max": 20
+      }
+    ],
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 80,
+        "skipComments": true,
+        "skipBlankLines": true
+      }
+    ],
+    "max-depth": [
+      "error",
+      {
+        "max": 4
+      }
+    ],
+    "max-nested-callbacks": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-params": [
+      "error",
+      {
+        "max": 6
+      }
+    ],
+    "no-unused-vars": [
+      "error",
+      {
+        "ignoreRestSiblings": true,
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ],
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-self-compare": "error",
+    "no-else-return": "error",
+    "no-useless-return": "error",
+    "no-lonely-if": "error",
+    "no-unneeded-ternary": "error",
+    "no-throw-literal": "error",
+    "no-return-assign": "error",
+    "no-unreachable-loop": "error",
+    "default-case-last": "error",
+    "no-template-curly-in-string": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "node/no-new-require": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "unicorn/throw-new-error": "error",
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
+    "unicorn/no-new-array": "off",
+    "import/namespace": "off",
+    "promise/no-callback-in-promise": "off"
+  },
+  "plugins": [
+    "eslint",
+    "unicorn",
+    "oxc",
+    "import",
+    "node",
+    "promise"
+  ]
 }

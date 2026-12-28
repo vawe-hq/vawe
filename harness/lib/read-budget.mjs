@@ -57,7 +57,7 @@ export function loopBudget(agentsText, { read, exists, help }) {
     const words = s.items.reduce((a, it) => a + it.words, 0);
     return { ...s, words, tokens: tokensOf(words) };
   });
-  const files = Object.fromEntries([...seen]);
+  const files = Object.fromEntries(seen);
   const words = Object.values(files).reduce((a, w) => a + w, 0);
   return { stages: stageRows, files, firstStage: Object.fromEntries(firstStage), words, tokens: tokensOf(words) };
 }
