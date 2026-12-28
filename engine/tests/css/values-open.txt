@@ -1059,7 +1059,6 @@ refused  line-break: anywhere
 refused  line-break: loose
 refused  line-break: normal
 refused  line-break: strict
-refused  list-style: "a"
 refused  list-style: "a" inside url("a.png")
 refused  list-style: conic-gradient(from 10deg, red 0, blue 50%)
 refused  list-style: foo
@@ -1068,18 +1067,13 @@ refused  list-style: foo inside linear-gradient(red, blue)
 refused  list-style: foo inside none
 refused  list-style: foo inside url("a.png")
 refused  list-style: foo outside url("a.png")
-refused  list-style: inside
 refused  list-style: linear-gradient(red, blue)
-differs  list-style: none | outside none disc | Chrome outside none none
 refused  list-style: none inside url("a.png")
 refused  list-style: url("a.png")
 refused  list-style-image: conic-gradient(from 10deg, red 0, blue 50%)
 refused  list-style-image: linear-gradient(red, blue)
 refused  list-style-image: url("a.png")
-differs  list-style-position: inside | outside | Chrome inside
-refused  list-style-type: "a"
 refused  list-style-type: foo
-differs  list-style-type: none | disc | Chrome none
 refused  marker: url("a.png")
 refused  marker-end: url("a.png")
 refused  marker-mid: url("a.png")

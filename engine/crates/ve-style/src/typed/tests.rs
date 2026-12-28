@@ -197,7 +197,7 @@ fn initial_values_of_undrawn_properties_are_not_refused() {
 
 #[test]
 fn other_values_of_undrawn_properties_are_refused() {
-    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:circle", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none"] {
+    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:armenian", "list-style-image:url(a.png)", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none"] {
         let (doc, map) = resolve(&format!("<style>#a{{{decl}}}</style><body><div id=a>"));
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }

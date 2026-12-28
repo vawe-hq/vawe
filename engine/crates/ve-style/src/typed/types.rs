@@ -307,7 +307,26 @@ macro_rules! keywords {
     )*};
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum ListStyleType {
+    None,
+    #[default]
+    Disc,
+    Circle,
+    Square,
+    Decimal,
+    DecimalLeadingZero,
+    LowerAlpha,
+    LowerLatin,
+    UpperAlpha,
+    UpperLatin,
+    LowerRoman,
+    UpperRoman,
+    Text(String),
+}
+
 keywords! {
+    ListStylePosition { Outside = "outside", Inside = "inside" }
     QuoteMark { Open = "open-quote", Close = "close-quote", NoOpen = "no-open-quote", NoClose = "no-close-quote" }
     Quotes { Auto = "auto", None = "none" }
     TextOverflow { Clip = "clip", Ellipsis = "ellipsis" }

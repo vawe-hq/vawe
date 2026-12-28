@@ -13,7 +13,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
-use ve_layout::{BoxId, BoxKind, LayoutTree, Rect};
+use ve_layout::{BoxId, BoxKind, LayoutTree, Rect, Symbol, SymbolShape};
 use ve_style::{Rgba, parse_declarations, substitute_vars};
 use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundClip, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, Visibility, css};
 
@@ -119,6 +119,23 @@ struct Gathered {
     flow: Vec<Flow>,
     neg: Vec<(i32, BoxId)>,
     pos: Vec<(i32, BoxId)>,
+}
+
+/// A list marker's shape on whole pixels, as Blink's `PaintSymbol` draws it: a circle is a 1px line on the ellipse.
+fn symbol_item(symbol: Symbol, color: Rgba) -> DisplayItem {
+    let r = symbol.rect;
+    let (x, y) = (r.x.round(), r.y.round());
+    let rect = Rect { x, y, w: (r.x + r.w).round() - x, h: (r.y + r.h).round() - y };
+    let brush = Brush::Solid(color);
+    match symbol.shape {
+        SymbolShape::Disc => DisplayItem::FillRect { rect, radii: CornerRadii::circular(rect.w / 2.0), brush },
+        SymbolShape::Square => DisplayItem::FillRect { rect, radii: CornerRadii::default(), brush },
+        SymbolShape::Circle => {
+            // `StrokeRect` draws inside its rect.
+            let outer = Rect { x: rect.x - 0.5, y: rect.y - 0.5, w: rect.w + 1.0, h: rect.h + 1.0 };
+            DisplayItem::StrokeRect { rect: outer, radii: CornerRadii::circular(outer.w / 2.0), width: 1.0, brush }
+        }
+    }
 }
 
 impl<'a> Builder<'a> {
@@ -726,7 +743,9 @@ impl<'a> Builder<'a> {
 
     /// A text box's shadows, last one first so that the first ends on top, then the text.
     fn paint_text(&mut self, id: BoxId) {
-        if let Some(s) = self.owner_style(id) {
+        // Blink draws no text shadow under a symbol marker.
+        let symbol = self.layout.get(id).text.as_ref().is_some_and(|t| t.symbol.is_some());
+        if let Some(s) = self.owner_style(id).filter(|_| !symbol) {
             for sh in s.text_shadow().iter().rev() {
                 let color = s.resolve_color(sh.color);
                 if color.a == 0 {
@@ -752,6 +771,10 @@ impl<'a> Builder<'a> {
         let mut items = Vec::new();
         let Some(t) = &b.text else { return items };
         let color = only.unwrap_or_else(|| self.text_color(id));
+        if let Some(symbol) = t.symbol {
+            items.push(symbol_item(symbol, color));
+            return items;
+        }
         let mut decorations = self.decorations(id);
         if let Some(c) = only {
             decorations.iter_mut().for_each(|d| d.color = c);

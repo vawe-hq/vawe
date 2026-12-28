@@ -1,0 +1,65 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="duration" content="1"><meta name="verify-size" content="960x540"><style>
+body{margin:0;background:#fff;color:#111;font:15px/1.3 Arial}
+.c{position:absolute;width:184px}
+ul,ol{margin:0 0 8px}
+p{margin:0}
+.big{font-size:28px}
+.in{list-style-position:inside}
+.w{width:130px}
+.red{color:#c22}
+.anim{animation:tint 1s linear both}
+@keyframes tint{from{color:#06c}to{color:#c60}}
+</style></head><body>
+<div class="c" style="left:8px;top:8px">
+<ul><li>disc one<ul><li>circle two<ul><li>square three</li></ul></li></ul></li><li style="list-style-type:square">square</li><li style="list-style:circle">circle</li><li style="list-style:none">none</li></ul>
+<ol><li>first</li><li>second<ol><li>inner</li><li>inner</li></ol></li><li>third</li></ol>
+<ol start="9"><li>nine</li><li>ten</li></ol>
+<ol reversed><li>three</li><li>two</li><li>one</li></ol>
+<ol reversed start="20"><li>twenty</li><li value="5">five</li><li>four</li></ol>
+</div>
+<div class="c" style="left:200px;top:8px">
+<ol style="list-style-type:decimal-leading-zero"><li>one</li><li value="10">ten</li></ol>
+<ol style="list-style-type:lower-alpha"><li>a</li><li value="27">aa</li></ol>
+<ol style="list-style-type:upper-latin"><li>A</li><li>B</li></ol>
+<ol style="list-style-type:lower-roman"><li value="4">iv</li><li value="8">viii</li></ol>
+<ol type="I"><li value="1999">big</li></ol>
+<ul style="list-style-type:'→ '"><li>arrow</li></ul>
+<ul class="anim"><li>animated</li></ul>
+<ol class="anim"><li>animated</li></ol>
+<ul class="red"><li>red <b style="color:#111">black</b></li></ul>
+<ol style="text-align:center;text-decoration:underline"><li>centred</li></ol>
+<ul style="line-height:2"><li>tall line</li></ul>
+</div>
+<div class="c" style="left:392px;top:8px">
+<ul class="in"><li>inside disc</li><li style="list-style-type:circle">
+  inside circle</li><li style="list-style-type:square">inside square</li></ul>
+<ol class="in"><li>inside one</li><li> inside two</li></ol>
+<ul class="w"><li>a long item that wraps onto more lines</li></ul>
+<ol class="w"><li>a long item that wraps onto more lines</li></ol>
+<ul class="w in"><li>a long item that wraps onto more lines</li></ul>
+<ol class="w in"><li>a long item that wraps onto more lines</li></ol>
+<ul><li><p>in a paragraph</p><p>second</p></li></ul>
+<ol class="in"><li><p>block after marker</p></li></ol>
+<ul class="in"><li><p>block after disc</p></li></ul>
+</div>
+<div class="c" style="left:584px;top:8px">
+<ul class="big"><li>big disc<ul><li>circle<ul><li>square</li></ul></li></ul></li></ul>
+<ol class="big"><li>big one</li></ol>
+<ul class="big in"><li>inside</li></ul>
+<ol class="big in"><li>inside</li></ol>
+<ul><li style="font-size:40px">forty</li><li style="font-size:11px">eleven</li></ul>
+<ul><li><span style="font-size:24px">bigger</span> text</li></ul>
+<menu><li>menu item</li></menu>
+<div style="display:list-item;margin-left:40px">div list item</div>
+</div>
+<div class="c" style="left:776px;top:8px">
+<ul style="display:flex;gap:26px"><li>flex</li><li>row</li></ul>
+<ul style="display:grid;gap:6px"><li>grid a</li><li>grid b</li></ul>
+<ol style="display:flex;flex-direction:column"><li>col a</li><li>col b</li></ol>
+<ol class="in" style="display:flex;gap:6px;padding:0"><li>in a</li><li>in b</li></ol>
+<ul style="background:#dfe;border:3px solid #999;width:100px"><li style="padding:6px;border-top:4px solid #333">padded</li></ul>
+<ol><li><span style="background:#fd8">marked</span> span</li><li style="letter-spacing:2px">spaced</li></ol>
+<ul style="padding-left:20px"><li style="text-shadow:2px 2px #f80">shadow</li></ul>
+<ol style="padding-left:30px"><li style="text-shadow:2px 2px #f80">shadow</li></ol>
+</div>
+</body></html>

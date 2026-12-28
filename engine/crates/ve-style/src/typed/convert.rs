@@ -8,6 +8,7 @@ use crate::ColorFunction;
 use lightningcss::properties::effects::{Filter, FilterList};
 use lightningcss::vendor_prefix::VendorPrefix;
 use lightningcss::properties::font::{FontFamily, FontSize, FontStretch, FontStretchKeyword, FontWeight, LineHeight as CssLineHeight, VerticalAlign as CssVerticalAlign, VerticalAlignKeyword};
+use lightningcss::properties::list::{CounterStyle, ListStyleType as CssListStyleType, PredefinedCounterStyle};
 use lightningcss::properties::masking::ClipPath as CssClipPath;
 use lightningcss::properties::position::ZIndex;
 use lightningcss::properties::size::{MaxSize, Size as CssSize};
@@ -359,6 +360,30 @@ fn family_names(v: &[FontFamily<'static>]) -> Res<Vec<String>> {
 
 fn time_ms(t: &Time) -> f32 {
     t.to_ms()
+}
+
+fn list_style_type(v: &CssListStyleType) -> Res<ListStyleType> {
+    use PredefinedCounterStyle as P;
+    Ok(match v {
+        CssListStyleType::None => ListStyleType::None,
+        CssListStyleType::String(s) if s.contains(['\n', '\r']) => return Err("list-style-type with a line break is not supported".into()),
+        CssListStyleType::String(s) => ListStyleType::Text(s.to_string()),
+        CssListStyleType::CounterStyle(CounterStyle::Predefined(style)) => match style {
+            P::Disc => ListStyleType::Disc,
+            P::Circle => ListStyleType::Circle,
+            P::Square => ListStyleType::Square,
+            P::Decimal => ListStyleType::Decimal,
+            P::DecimalLeadingZero => ListStyleType::DecimalLeadingZero,
+            P::LowerAlpha => ListStyleType::LowerAlpha,
+            P::LowerLatin => ListStyleType::LowerLatin,
+            P::UpperAlpha => ListStyleType::UpperAlpha,
+            P::UpperLatin => ListStyleType::UpperLatin,
+            P::LowerRoman => ListStyleType::LowerRoman,
+            P::UpperRoman => ListStyleType::UpperRoman,
+            _ => return Err(format!("list-style-type `{}` is not supported", text(v)?)),
+        },
+        CssListStyleType::CounterStyle(_) => return Err(format!("list-style-type `{}` is not supported", text(v)?)),
+    })
 }
 
 fn require_initial<T: ToCss>(name: &str, items: &[T], initial: &str) -> Res<()> {
@@ -948,6 +973,8 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
             }
         }
         P::TextAlign(v) => s.text_align = key(v, TextAlign::from_css, "text-align")?,
+        P::ListStyleType(v) => s.list_style_type = list_style_type(v)?,
+        P::ListStylePosition(v) => s.list_style_position = key(v, ListStylePosition::from_css, "list-style-position")?,
         P::TextTransform(v) => s.text_transform = key(v, TextTransform::from_css, "text-transform")?,
         P::WordBreak(v) => s.word_break = key(v, WordBreak::from_css, "word-break")?,
         P::OverflowWrap(v) => s.overflow_wrap = key(v, OverflowWrap::from_css, "overflow-wrap")?,

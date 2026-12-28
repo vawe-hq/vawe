@@ -10,7 +10,8 @@ use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::typed::{self as css, ComputedStyle, StyleMap};
 
 use crate::map::{Basis, Inner, display_of, intrinsic_widths, resolve_pct, taffy_style, uses_pct, uses_pct_size};
-use crate::{BoxKind, FontRegistry};
+use crate::list::{self, Marker};
+use crate::{BoxKind, FontRegistry, SymbolShape};
 
 pub(crate) type TNode = taffy::NodeId;
 
@@ -197,6 +198,13 @@ impl TextStyle {
         }
     }
 
+    /// The `::marker` style of list item `cs`: its own text style with Chrome's `font-variant-numeric: tabular-nums`.
+    pub fn marker(cs: &ComputedStyle) -> TextStyle {
+        let mut style = TextStyle::of(cs);
+        style.features = ["\"tnum\" 1", &style.features].iter().filter(|f| !f.is_empty()).copied().collect::<Vec<_>>().join(", ");
+        style
+    }
+
     /// Every field, floats as their bits and strings with their length, so two styles share a key only when they are equal.
     fn write_key(&self, k: &mut String) {
         use std::fmt::Write;
@@ -284,7 +292,10 @@ fn feature_source(cs: &ComputedStyle) -> String {
 }
 
 pub(crate) enum Item {
-    Text { node: NodeId, owners: Vec<NodeId>, raw: String, style: TextStyle, collapse: bool, range: std::ops::Range<usize>, align: VerticalAlign },
+    /// `marker`: the text of an inside list marker, whose `node` is the list item.
+    Text { node: NodeId, owners: Vec<NodeId>, raw: String, style: TextStyle, collapse: bool, range: std::ops::Range<usize>, align: VerticalAlign, marker: bool },
+    /// An inside `disc`, `circle` or `square` marker: room at the start of the line.
+    Symbol { node: NodeId, shape: SymbolShape, advance: f32, ascent: f32 },
     Atomic { built: usize, owners: Vec<NodeId>, width: f32, height: f32, baseline: Option<f32>, margin_left: f32, margin_top: f32, align: VerticalAlign },
     /// The margin, border and padding at one side of an inline box: room in the line. `size` is border plus padding.
     Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool, ascent: f32, descent: f32, align: VerticalAlign },
@@ -327,6 +338,7 @@ enum Flow {
     Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool },
     Block(NodeId),
     Oof(NodeId),
+    Marker(NodeId),
 }
 
 pub(crate) struct Builder<'a> {
@@ -476,7 +488,10 @@ impl<'a> Builder<'a> {
             let kind = if self.doc.tag(node) == Some("svg") { BoxKind::Svg } else { BoxKind::Replaced };
             return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false, in_atomic: false }));
         }
-        let flow = self.flatten(node, cs, inner);
+        let mut flow = self.flatten(node, cs, inner);
+        if cs.display() == css::Display::ListItem && cs.list_style_position() == css::ListStylePosition::Inside {
+            flow.insert(0, Flow::Marker(node));
+        }
         let children = self.build_children(node, cs, inner, flow);
         let style = taffy_style(cs, inner, None);
         let tids: Vec<TNode> = children.iter().map(|&c| self.built[c].t).collect();
@@ -531,7 +546,7 @@ impl<'a> Builder<'a> {
         if inner != Inner::Block {
             out.sort_by_key(|f| match f {
                 Flow::Block(c) | Flow::Oof(c) | Flow::Atomic(c, _) => self.style_of(*c).map_or(0, |s| s.order()),
-                Flow::Text { .. } | Flow::Br { .. } | Flow::Edge { .. } => 0,
+                Flow::Text { .. } | Flow::Br { .. } | Flow::Edge { .. } | Flow::Marker(_) => 0,
             });
         }
         out
@@ -594,6 +609,7 @@ impl<'a> Builder<'a> {
         let anonymous = inner != Inner::Block;
         for f in flow {
             match f {
+                Flow::Marker(_) => run.push(f),
                 Flow::Text { .. } | Flow::Br { .. } | Flow::Atomic(..) | Flow::Edge { .. } if !anonymous => run.push(f),
                 Flow::Text { node: tn, owners } => {
                     let ws = self.text_of(tn);
@@ -643,13 +659,14 @@ impl<'a> Builder<'a> {
                     let collapse_keep_nl = ws == css::WhiteSpaceCollapse::PreserveBreaks;
                     let raw = if preserve { raw } else { collapse_ws(&raw, collapse_keep_nl) };
                     let align = self.inline_vertical_align(&owners);
-                    items.push(Item::Text { node, owners, raw, style: TextStyle::of(pcs), collapse: !preserve, range: 0..0, align });
+                    items.push(Item::Text { node, owners, raw, style: TextStyle::of(pcs), collapse: !preserve, range: 0..0, align, marker: false });
                 }
                 Flow::Br { node, owners } => {
                     let parent = self.doc.parent(node)?;
                     let pcs = self.style_of(parent).unwrap_or(bcs);
-                    items.push(Item::Text { node, owners, raw: "\n".to_string(), style: TextStyle::of(pcs), collapse: false, range: 0..0, align: VerticalAlign::BASELINE });
+                    items.push(Item::Text { node, owners, raw: "\n".to_string(), style: TextStyle::of(pcs), collapse: false, range: 0..0, align: VerticalAlign::BASELINE, marker: false });
                 }
+                Flow::Marker(node) => items.extend(self.inside_marker(node)),
                 Flow::Edge { owners, margin, size, start } => {
                     let owner = *owners.last()?;
                     let style = TextStyle::of(self.style_of(owner).unwrap_or(bcs));
@@ -687,7 +704,7 @@ impl<'a> Builder<'a> {
         finish_collapse(&mut items);
         let has_content = items.iter().any(|i| match i {
             Item::Text { raw, .. } => !raw.is_empty(),
-            Item::Atomic { .. } | Item::Edge { .. } => true,
+            Item::Atomic { .. } | Item::Edge { .. } | Item::Symbol { .. } => true,
         });
         if !has_content {
             return None;
@@ -704,6 +721,19 @@ impl<'a> Builder<'a> {
         let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: bcs.text_wrap_mode() == css::TextWrapMode::NoWrap, wrap: bcs.text_wrap_style(), ellipsis, align, layout: None };
         let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false }))
+    }
+
+    fn inside_marker(&mut self, node: NodeId) -> Option<Item> {
+        let cs = self.style_of(node)?;
+        let style = TextStyle::marker(cs);
+        Some(match list::marker(self.doc, self.styles, node)? {
+            Marker::Text(raw) => Item::Text { node, owners: vec![], raw, style, collapse: false, range: 0..0, align: VerticalAlign::BASELINE, marker: true },
+            Marker::Symbol(shape) => {
+                let ascent = crate::engine::content_area(self.env, node, style).0;
+                // `InlineMarginsForInside`: 1px before the line's start, 1em after the symbol.
+                Item::Symbol { node, shape, advance: list::symbol_width(ascent) + cs.font_size() - 1.0, ascent }
+            }
+        })
     }
 
     /// Taffy has no `min-content` or `max-content` width, so the box is laid out alone under that available space and the
@@ -754,7 +784,7 @@ impl<'a> Builder<'a> {
             let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context(b.t) else { continue };
             atomics.extend(ifc.items.iter().filter_map(|it| match it {
                 Item::Atomic { built, .. } => Some((*built, i)),
-                Item::Text { .. } | Item::Edge { .. } => None,
+                Item::Text { .. } | Item::Edge { .. } | Item::Symbol { .. } => None,
             }));
         }
         let pending: Vec<usize> = (0..self.built.len())
@@ -903,8 +933,11 @@ impl<'a> Builder<'a> {
             let Built { t, ifc: true, in_atomic, .. } = self.built[bi] else { continue };
             let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(t) else { continue };
             let text_parent = |it: &Item| match it {
+                Item::Text { node, marker: true, .. } => Some(*node),
                 Item::Text { node, .. } => doc.parent(*node),
                 Item::Atomic { .. } | Item::Edge { .. } => None,
+                // Its room follows the font size, which never restyles in place.
+                Item::Symbol { .. } => None,
             };
             if !nodes.contains(&ifc.owner) && !ifc.items.iter().any(|it| text_parent(it).is_some_and(|p| nodes.contains(&p))) {
                 continue;
@@ -916,8 +949,9 @@ impl<'a> Builder<'a> {
             ifc.block = TextStyle::of(bcs);
             for it in &mut ifc.items {
                 let parent = text_parent(it);
-                if let Item::Text { style, .. } = it {
-                    *style = TextStyle::of(parent.and_then(|p| styles.get(p)).unwrap_or(bcs));
+                if let Item::Text { style, marker, .. } = it {
+                    let cs = parent.and_then(|p| styles.get(p)).unwrap_or(bcs);
+                    *style = if *marker { TextStyle::marker(cs) } else { TextStyle::of(cs) };
                 }
             }
             ifc.layout = None;
@@ -983,6 +1017,8 @@ fn finish_collapse(items: &mut [Item]) {
     let mut last_text: Option<usize> = None;
     for (i, it) in items.iter_mut().enumerate() {
         match it {
+            // A space after the marker goes, as one at the start of a line does.
+            Item::Text { marker: true, .. } | Item::Symbol { .. } => {}
             Item::Text { raw, collapse, .. } => {
                 if *collapse && at_line_start && raw.starts_with(' ') {
                     raw.remove(0);
@@ -1028,6 +1064,10 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
             }
             Item::Edge { margin, size, align, .. } => {
                 atomics.push((text.len(), (*margin + *size).max(0.0), 0.0, None, idx as u64, *align));
+                text.push('\u{FFFC}');
+            }
+            Item::Symbol { advance, .. } => {
+                atomics.push((text.len(), *advance, 0.0, None, idx as u64, VerticalAlign::BASELINE));
                 text.push('\u{FFFC}');
             }
         }

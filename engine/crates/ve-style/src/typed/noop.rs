@@ -6,7 +6,6 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use lightningcss::properties::Property as P;
-use lightningcss::properties::list::ListStyleType;
 use lightningcss::properties::masking::MaskType;
 use lightningcss::properties::transform::TransformBox;
 use lightningcss::values::image::Image;
@@ -64,9 +63,7 @@ pub(crate) fn check(p: &P<'static>) -> Option<Res<()>> {
     Some(match p {
         P::MaskType(v) => only("mask-type", *v == MaskType::Luminance, "other than luminance"),
         P::TransformBox(v) => only("transform-box", *v == TransformBox::ViewBox, "other than view-box"),
-        P::ListStyleType(v) => only("list-style-type", matches!(v, ListStyleType::None), "with a marker (the engine draws none)"),
         P::ListStyleImage(v) => only("list-style-image", matches!(v, Image::None), "other than none"),
-        P::ListStylePosition(_) => Ok(()),
         _ => return None,
     })
 }
@@ -74,7 +71,7 @@ pub(crate) fn check(p: &P<'static>) -> Option<Res<()>> {
 /// Every property name `check` or `extra` accepts at its initial value: `inherit`, `initial` and `unset` of these change nothing.
 pub(crate) const NAMES: &[&str] = &[
     "mask-type",
-    "transform-box", "list-style-type", "list-style-image", "list-style-position", "font-optical-sizing", "text-underline-position",
+    "transform-box", "list-style-image", "font-optical-sizing", "text-underline-position",
 ];
 
 /// `font-optical-sizing` and `text-underline-position`: lightningcss has no type for them. Only `auto` passes.

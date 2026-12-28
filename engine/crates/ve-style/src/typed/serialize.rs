@@ -431,6 +431,8 @@ impl ComputedStyle {
                 }
             },
             Longhand::Quotes => self.quotes.as_css().into(),
+            Longhand::ListStyleType => list_style_type_text(&self.list_style_type),
+            Longhand::ListStylePosition => self.list_style_position.as_css().into(),
             Longhand::TextOverflow => self.text_overflow.as_css().into(),
             Longhand::BackgroundClip => list(&self.background_clip, |v| v.as_css().into()),
             Longhand::TextFillColor => rgba_text(self.resolve_color(self.text_fill_color)),
@@ -507,6 +509,7 @@ impl ComputedStyle {
             Some(four(get(&format!("{prefix}-top{suffix}"))?, get(&format!("{prefix}-right{suffix}"))?, get(&format!("{prefix}-bottom{suffix}"))?, get(&format!("{prefix}-left{suffix}"))?))
         };
         match name {
+            "list-style" => Some(format!("{} none {}", get("list-style-position")?, get("list-style-type")?)),
             "white-space" => Some(super::alias::white_space_text(self.white_space_collapse, self.text_wrap_mode)),
             "text-wrap" => Some(match (self.text_wrap_mode, self.text_wrap_style) {
                 (mode, TextWrapStyle::Auto) => mode.as_css().into(),
@@ -650,4 +653,27 @@ mod tests {
         assert_eq!(s.computed_text("animation-iteration-count").unwrap(), "2, infinite");
         assert_eq!(s.computed_text("animation-fill-mode").unwrap(), "both, none");
     }
+}
+
+fn list_style_type_text(v: &ListStyleType) -> String {
+    let keyword = match v {
+        ListStyleType::None => "none",
+        ListStyleType::Disc => "disc",
+        ListStyleType::Circle => "circle",
+        ListStyleType::Square => "square",
+        ListStyleType::Decimal => "decimal",
+        ListStyleType::DecimalLeadingZero => "decimal-leading-zero",
+        ListStyleType::LowerAlpha => "lower-alpha",
+        ListStyleType::LowerLatin => "lower-latin",
+        ListStyleType::UpperAlpha => "upper-alpha",
+        ListStyleType::UpperLatin => "upper-latin",
+        ListStyleType::LowerRoman => "lower-roman",
+        ListStyleType::UpperRoman => "upper-roman",
+        ListStyleType::Text(t) => {
+            let mut s = String::new();
+            let _ = cssparser::serialize_string(t, &mut s);
+            return s;
+        }
+    };
+    keyword.into()
 }

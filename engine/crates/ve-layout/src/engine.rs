@@ -9,10 +9,11 @@ use skrifa::raw::types::F2Dot14;
 use taffy::TaffyTree;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::FontUnits;
-use ve_style::typed::{ComputedStyle, StyleMap};
+use ve_style::typed::{ComputedStyle, ListStylePosition, Position, StyleMap};
 
 use crate::build::{Built, Builder, Ctx, Env, Ifc, Item, TextStyle, ensure_layout};
-use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, SvgText, TextFragment, TextLayout, Viewport};
+use crate::list::{self, Marker};
+use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, SvgText, Symbol, SymbolShape, TextFragment, TextLayout, Viewport};
 
 /// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
 pub struct TaffyLayout {
@@ -216,7 +217,83 @@ impl Walk<'_, '_> {
         for c in children {
             self.built(c, (x, y), id.or(parent), false);
         }
+        if let (Some(node), Some(id)) = (dom, id) {
+            self.outside_marker(bi, node, id);
+        }
         id
+    }
+
+    fn outside_marker(&mut self, bi: usize, node: NodeId, id: BoxId) {
+        let Some(cs) = self.b.styles.get(node).filter(|s| s.list_style_position() == ListStylePosition::Outside) else { return };
+        let Some(marker) = list::marker(self.b.doc, self.b.styles, node) else { return };
+        let refuse = |why: &str| ve_dom::diag::unsupported("list-style-position", "outside", why);
+        let Some(first) = self.first_baseline(bi) else { return refuse("a list item whose first content is not a line of text has no place for its marker") };
+        let (rect, border, padding) = {
+            let b = self.tree.get(id);
+            (b.rect, b.border, b.padding)
+        };
+        let style = TextStyle::marker(cs);
+        let ascent = content_area(self.b.env, node, style.clone()).0;
+        let line = one_line(self.b.env, node, match &marker {
+            Marker::Text(text) => text,
+            Marker::Symbol(_) => " ",
+        }, style);
+        let Some(layout) = &line.layout else { return };
+        let Some(own) = layout.lines().next().map(|l| l.metrics().baseline) else { return };
+        // Chrome moves the content down when the marker's line reaches higher than the first line.
+        if own > first - border.top - padding.top + 1.0 {
+            return refuse("a marker taller than the first line of its list item moves that line");
+        }
+        // Blink offsets an outside marker from the list item's border box, not from its content box.
+        let (edge, baseline) = (rect.x, snap(rect.y + first, self.device_scale));
+        let mut out = TextLayout::default();
+        match marker {
+            Marker::Symbol(shape) => out.symbol = Some(Symbol { shape, rect: list::symbol_rect(ascent, list::outside_symbol_x(ascent, edge), baseline) }),
+            Marker::Text(_) => {
+                let at = (edge - layout.full_width(), baseline - own);
+                for item in layout.lines().flat_map(|l| l.items().collect::<Vec<_>>()) {
+                    if let PositionedLayoutItem::GlyphRun(run) = item {
+                        push_run(&mut self.b.env.font_bytes, &mut out, &run, at, self.device_scale, |_, _| true);
+                    }
+                }
+            }
+        }
+        self.push_marker(node, id, out);
+    }
+
+    fn push_marker(&mut self, node: NodeId, parent: BoxId, text: TextLayout) {
+        let rect = text.symbol.map_or_else(|| text.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO), |s| s.rect);
+        self.tree.push(LayoutBox { node, kind: BoxKind::Text, rect, parent: Some(parent), children: vec![], text: Some(text), border: Edges::default(), padding: Edges::default() });
+    }
+
+    /// The baseline of the first line in box `bi`, from its top. `None`: there is none, or a box that is not a block comes first.
+    fn first_baseline(&mut self, bi: usize) -> Option<f32> {
+        for c in self.b.built[bi].children.clone() {
+            let (t, dom, kind, is_ifc) = {
+                let b = &self.b.built[c];
+                (b.t, b.dom, b.kind, b.ifc)
+            };
+            let out_of_flow = dom.and_then(|n| self.b.styles.get(n)).is_some_and(|s| matches!(s.position(), Position::Absolute | Position::Fixed));
+            if out_of_flow {
+                continue;
+            }
+            let lay = *crate::build::keep(&mut self.b.errors, self.b.taffy.layout(t), "marker baseline")?;
+            if is_ifc {
+                let Some(Ctx::Ifc(ifc)) = self.b.taffy.get_node_context_mut(t) else { return None };
+                crate::build::break_lines(ifc, Some(lay.size.width));
+                return ifc.layout.as_ref()?.lines().next().map(|l| lay.location.y + l.metrics().baseline);
+            }
+            if kind != BoxKind::Block {
+                return None;
+            }
+            if let Some(baseline) = self.first_baseline(c) {
+                return Some(lay.location.y + baseline);
+            }
+            if lay.size.height > 0.0 {
+                return None;
+            }
+        }
+        None
     }
 
     fn svg_text(&mut self, svg: Option<NodeId>) {
@@ -270,6 +347,13 @@ impl Walk<'_, '_> {
                     let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO);
                     contributions.push((owners, rect));
                     self.tree.push(LayoutBox { node, kind: BoxKind::Text, rect, parent: parent_box, children: vec![], text: Some(tl.clone()), border: Edges::default(), padding: Edges::default() });
+                }
+                ItemInfo::Symbol { node, shape, ascent } => {
+                    let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
+                    let Some(id) = parent_box else { continue };
+                    // The marker box starts 1px before the room taken for it.
+                    let rect = list::symbol_rect(ascent, origin.0 + ax - 1.0, snap(origin.1 + ay, self.device_scale));
+                    self.push_marker(node, id, TextLayout { symbol: Some(Symbol { shape, rect }), ..TextLayout::default() });
                 }
                 ItemInfo::Edge { margin, size, start, ascent, descent, .. } => {
                     let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
@@ -445,7 +529,7 @@ pub(crate) fn content_area(env: &mut Env, owner: NodeId, style: TextStyle) -> (f
 }
 
 fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
-    let text = Item::Text { node: owner, owners: vec![], raw: raw.into(), style: block.clone(), collapse: false, range: 0..0, align: VerticalAlign::BASELINE };
+    let text = Item::Text { node: owner, owners: vec![], raw: raw.into(), style: block.clone(), collapse: false, range: 0..0, align: VerticalAlign::BASELINE, marker: false };
     let mut ifc = Ifc { owner, items: vec![text], text: String::new(), block, nowrap: true, wrap: Default::default(), ellipsis: false, align: parley::Alignment::Left, layout: None };
     ensure_layout(env, &mut ifc);
     if let Some(l) = &mut ifc.layout {
@@ -516,6 +600,7 @@ enum ItemInfo {
     Text { node: NodeId, owners: Vec<NodeId>, is_br: bool },
     Atomic { built: usize, owners: Vec<NodeId>, margin_left: f32, margin_top: f32 },
     Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool, ascent: f32, descent: f32 },
+    Symbol { node: NodeId, shape: SymbolShape, ascent: f32 },
 }
 
 impl ItemInfo {
@@ -523,6 +608,7 @@ impl ItemInfo {
         match it {
             Item::Text { node, owners, raw, collapse, .. } => ItemInfo::Text { node: *node, owners: owners.clone(), is_br: raw == "\n" && !*collapse },
             Item::Atomic { built, owners, margin_left, margin_top, .. } => ItemInfo::Atomic { built: *built, owners: owners.clone(), margin_left: *margin_left, margin_top: *margin_top },
+            Item::Symbol { node, shape, ascent, .. } => ItemInfo::Symbol { node: *node, shape: *shape, ascent: *ascent },
             Item::Edge { owners, margin, size, start, ascent, descent, .. } => ItemInfo::Edge { owners: owners.clone(), margin: *margin, size: *size, start: *start, ascent: *ascent, descent: *descent },
         }
     }
@@ -530,6 +616,7 @@ impl ItemInfo {
     fn owners(&self) -> &[NodeId] {
         match self {
             ItemInfo::Text { owners, .. } | ItemInfo::Atomic { owners, .. } | ItemInfo::Edge { owners, .. } => owners,
+            ItemInfo::Symbol { .. } => &[],
         }
     }
 }

@@ -52,15 +52,21 @@ pub fn collect_style_sources_in(doc: &Document, document: NodeId, base_dir: &Pat
 }
 
 pub(crate) const UA_CSS: &str = "
-html, body, div, section, article, aside, header, footer, nav, main, p, h1, h2, h3, h4, h5, h6, ul, ol, li, dl, dt, dd,
+html, body, div, section, article, aside, header, footer, nav, main, p, h1, h2, h3, h4, h5, h6, ul, ol, menu, dir, dl, dt, dd,
 pre, blockquote, figure, figcaption, form, fieldset, hr, address, details, summary, table { display: block }
 head, script, style, meta, link, title, template, noscript, base, area, datalist, audio, source, track { display: none }
 [hidden] { display: none }
 button, input, select, textarea { display: inline-block }
 body { margin: 8px }
-p, ul, ol, dl, blockquote, figure, pre { margin-top: 1em; margin-bottom: 1em }
+p, ul, ol, menu, dir, dl, blockquote, figure, pre { margin-top: 1em; margin-bottom: 1em }
 blockquote, figure { margin-left: 40px; margin-right: 40px }
-ul, ol { padding-left: 40px }
+ul, ol, menu, dir { padding-left: 40px }
+li { display: list-item }
+ul, menu, dir { list-style-type: disc }
+ol { list-style-type: decimal }
+:is(dir, dl, menu, ol, ul) :is(dir, dl, menu, ol, ul) { margin-top: 0; margin-bottom: 0 }
+:is(dir, menu, ol, ul) :is(dir, menu, ul) { list-style-type: circle }
+:is(dir, menu, ol, ul) :is(dir, menu, ol, ul) :is(dir, menu, ul) { list-style-type: square }
 h1 { font-size: 2em; margin-top: .67em; margin-bottom: .67em; font-weight: bold }
 h2 { font-size: 1.5em; margin-top: .83em; margin-bottom: .83em; font-weight: bold }
 h3 { font-size: 1.17em; margin-top: 1em; margin-bottom: 1em; font-weight: bold }

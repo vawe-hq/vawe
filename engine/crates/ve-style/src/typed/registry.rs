@@ -230,6 +230,8 @@ registry! {
     Color, "color", color, Rgba, Rgba::BLACK, copy, true, Paint;
     Content, "content", content, Content, Content::Normal, ref, false, Layout;
     Quotes, "quotes", quotes, Quotes, Quotes::Auto, copy, true, Layout;
+    ListStyleType, "list-style-type", list_style_type, ListStyleType, ListStyleType::Disc, ref, true, Layout;
+    ListStylePosition, "list-style-position", list_style_position, ListStylePosition, ListStylePosition::Outside, copy, true, Layout;
     TextOverflow, "text-overflow", text_overflow, TextOverflow, TextOverflow::Clip, copy, false, Layout;
     BackgroundClip, "background-clip", background_clip, Vec<BackgroundClip>, vec![BackgroundClip::BorderBox], ref, false, Paint;
     TextFillColor, "-webkit-text-fill-color", text_fill_color, ColorValue, ColorValue::Current, copy, true, Paint;

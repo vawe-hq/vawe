@@ -10,6 +10,8 @@ mod fonts;
 #[cfg(feature = "engine")]
 mod line;
 #[cfg(feature = "engine")]
+mod list;
+#[cfg(feature = "engine")]
 mod map;
 #[cfg(feature = "engine")]
 pub mod outline;
@@ -122,6 +124,21 @@ pub struct TextLayout {
     pub runs: Vec<GlyphRun>,
     pub line_rects: Vec<Rect>,
     pub fragments: Vec<TextFragment>,
+    /// A `disc`, `circle` or `square` list marker, painted in the text colour.
+    pub symbol: Option<Symbol>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SymbolShape {
+    Disc,
+    Circle,
+    Square,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Symbol {
+    pub shape: SymbolShape,
+    pub rect: Rect,
 }
 
 #[derive(Clone, Debug)]

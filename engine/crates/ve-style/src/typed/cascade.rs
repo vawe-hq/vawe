@@ -615,11 +615,16 @@ impl StyleEngine {
         let wanted = of.map(|_| if doc.tag(node) == Some("::before") { PseudoElement::Before } else { PseudoElement::After });
         let subject = of.unwrap_or(node);
         let inline: Vec<RawDecl> = doc.get_attribute(node, "style").map(parse_declarations).unwrap_or_default();
-        let presentation: Vec<RawDecl> = size_hints(doc, node).into_iter().chain(svg_hints(doc, node)).collect();
+        let presentation: Vec<RawDecl> = size_hints(doc, node).into_iter().chain(svg_hints(doc, node)).chain(direction_hint(doc, node)).collect();
+        let list_hint = list_hints(doc, node);
 
         let mut cands: Vec<Candidate> = Vec::new();
         for (i, d) in presentation.iter().enumerate() {
             cands.push(Candidate { key: (0, 0, 0, i as u32), decl: d });
+        }
+        if let Some(d) = &list_hint {
+            // Over the user agent's `ol` and `ul` rules, under every author rule.
+            cands.push(Candidate { key: (rank(Origin::UserAgent, false), u32::MAX, 0, 0), decl: d });
         }
         let mut undrawn: Vec<(&str, &str)> = Vec::new();
         for (ri, rr) in self.rules.iter().enumerate() {
@@ -657,10 +662,6 @@ impl StyleEngine {
         style.custom = custom.clone();
 
         let label = element_label(doc, subject) + wanted.as_ref().map_or("", |_| doc.tag(node).unwrap_or(""));
-        for (name, selector) in undrawn {
-            let found = RawDecl { name: format!("::{name}"), value: selector.to_string(), important: false };
-            record(&mut style, &label, &found, "this pseudo-element is not drawn".to_string());
-        }
         let (animated_decls, animated_items) = animated_items(animated.values.get(&node).map_or(&[], Vec::as_slice));
         let mut animated_work: Vec<(&RawDecl, Item)> = animated_items.into_iter().map(|(at, i)| (&animated_decls[at], i)).collect();
         let is_animated = |d: &RawDecl| animated_decls.iter().any(|a| std::ptr::eq(a, d));
@@ -723,6 +724,13 @@ impl StyleEngine {
                 }
             }
         }
+        for (name, selector) in undrawn {
+            if name == "marker" && style.display != Display::ListItem && !matches!(doc.tag(node), Some("li" | "summary")) {
+                continue;
+            }
+            let found = RawDecl { name: format!("::{name}"), value: selector.to_string(), important: false };
+            record(&mut style, &label, &found, "this pseudo-element is not drawn".to_string());
+        }
         let font = measure(&style);
         style.ctx = LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1, font };
         zero_hidden_borders(&mut style);
@@ -753,12 +761,11 @@ fn animated_items(values: &[P<'static>]) -> (Vec<RawDecl>, Vec<(usize, Item)>) {
 }
 
 /// Whether Chrome would put ink on the page for a pseudo-element rule that no box is made for. A still frame has no
-/// selection and no scrollbar; a placeholder needs the attribute and a marker a list item.
+/// selection and no scrollbar; a placeholder needs the attribute. A marker needs a list item, which the computed style says.
 fn paints(doc: &Document, node: NodeId, name: &str, decls: &[RawDecl]) -> bool {
     match name {
         "selection" | "backdrop" => false,
         "placeholder" => doc.get_attribute(node, "placeholder").is_some(),
-        "marker" => matches!(doc.tag(node), Some("li" | "summary")),
         "before" | "after" => decls.iter().any(|d| d.name == "content"),
         n => !n.starts_with("-webkit-scrollbar") && !n.starts_with("-webkit-resizer"),
     }
@@ -973,4 +980,25 @@ fn size_hints(doc: &Document, node: NodeId) -> Vec<RawDecl> {
             v.trim_end_matches(['%', 'p', 'x']).parse::<f32>().ok().map(|_| RawDecl { name: (*n).to_string(), value, important: false })
         })
         .collect()
+}
+
+fn direction_hint(doc: &Document, node: NodeId) -> Option<RawDecl> {
+    let dir = doc.get_attribute(node, "dir")?;
+    let value = ["rtl", "ltr"].into_iter().find(|v| dir.trim().eq_ignore_ascii_case(v))?;
+    Some(RawDecl { name: "direction".into(), value: value.into(), important: false })
+}
+
+fn list_hints(doc: &Document, node: NodeId) -> Option<RawDecl> {
+    let tag = doc.tag(node).filter(|t| matches!(*t, "ol" | "ul" | "li"))?;
+    let kind = doc.get_attribute(node, "type")?;
+    let value = match kind {
+        "1" if tag != "ul" => "decimal",
+        "a" if tag != "ul" => "lower-alpha",
+        "A" if tag != "ul" => "upper-alpha",
+        "i" if tag != "ul" => "lower-roman",
+        "I" if tag != "ul" => "upper-roman",
+        k if tag != "ol" => ["disc", "circle", "square", "none"].into_iter().find(|v| k.eq_ignore_ascii_case(v))?,
+        _ => return None,
+    };
+    Some(RawDecl { name: "list-style-type".into(), value: value.into(), important: false })
 }
