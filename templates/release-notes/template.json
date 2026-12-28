@@ -1,8 +1,8 @@
 {
   "id": "release-notes",
   "title": "Release notes",
-  "summary": "A 13 s what's new film: a version number rolls in, four changes scroll past with a live mini demo each, then they stack into one recap.",
-  "category": "changelog",
+  "summary": "What's new in 13 s: a version number rolls in, four changes each show a live demo, then they stack into a recap.",
+  "category": "launch",
   "tier": "free",
   "length": 13,
   "aspect": "16:9",

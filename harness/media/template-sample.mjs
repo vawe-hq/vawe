@@ -74,6 +74,21 @@ function readStyles(selectors) {
   };
   // The face is the one the first words are drawn in: a line whose words are spans of their own weight is that weight, not the line's.
   const inkOf = (el) => [el, ...el.querySelectorAll('*')].find((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())) || el;
+  // innerText breaks a line between flex items and blocks, also when they sit side by side ("2.4" and "M"): those join as they look.
+  const wordsOf = (el, size) => {
+    const lines = el.innerText.replace(/\r?\n/g, '\n').trim();
+    if (!lines.includes('\n')) return lines;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), runs = [];
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const box = range.getBoundingClientRect();
+      if (n.textContent.trim() && box.width > 0) runs.push({ text: n.textContent.trim(), box });
+    }
+    const oneLine = Math.max(...runs.map((r) => r.box.top)) < Math.min(...runs.map((r) => r.box.bottom));
+    if (!oneLine) return lines;
+    return runs.map((r, i) => (i && r.box.left - runs[i - 1].box.right > size * 0.12 ? ' ' : '') + r.text).join('');
+  };
   return selectors.map((sel) => {
     const el = document.querySelector(sel);
     const s = getComputedStyle(inkOf(el));
@@ -83,7 +98,7 @@ function readStyles(selectors) {
     const weight = Number(s.fontWeight) || 400;
     const align = block.textAlign === 'center' ? 'center' : block.textAlign === 'right' || block.textAlign === 'end' ? 'right' : 'left';
     return {
-      text: el.innerText.replace(/\r?\n/g, '\n').trim(), family, weight, italic: s.fontStyle !== 'normal', size,
+      text: wordsOf(el, size), family, weight, italic: s.fontStyle !== 'normal', size,
       tracking: s.letterSpacing === 'normal' ? 0 : (parseFloat(s.letterSpacing) / size) * 1000,
       leading: s.lineHeight === 'normal' ? size * 1.2 : parseFloat(s.lineHeight), align, fontUrl: faceUrl(family, weight),
     };

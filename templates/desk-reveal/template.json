@@ -1,8 +1,8 @@
 {
   "id": "desk-reveal",
   "title": "Desk reveal",
-  "summary": "A 10.6 s product reveal in a dark room: a slab lies on a desk, lifts and wakes, then a landing page assembles on its screen as the camera drifts round it.",
-  "category": "product",
+  "summary": "In a dark room a slab lies on a desk, lifts and wakes, and a landing page builds itself on the screen.",
+  "category": "devices",
   "tier": "free",
   "length": 10.6,
   "aspect": "16:9",

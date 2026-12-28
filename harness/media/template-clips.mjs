@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 
 // Alpha above this, of 255, counts as painted: the edge of a glyph's antialiasing, never a rounding remainder.
 const PAINTED_ALPHA = 2;
+const OPAQUE_ALPHA = 254;
 
 function ffmpeg(args, file) {
   const r = spawnSync('ffmpeg', ['-v', 'error', ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -13,11 +14,19 @@ function ffmpeg(args, file) {
   return r.stdout;
 }
 
-/** One bool per frame of an alpha clip: whether any pixel is painted. */
-export function paintedFrames(file) {
+/** { min, max } of the alpha of each frame, 0 to 255. */
+export function alphaRanges(file) {
   const out = ffmpeg(['-i', file, '-vf', 'alphaextract,format=gray,signalstats,metadata=print:file=-', '-f', 'null', '-'], file);
-  return [...out.matchAll(/lavfi\.signalstats\.YMAX=(\d+)/g)].map(([, v]) => Number(v) > PAINTED_ALPHA);
+  const read = (key) => [...out.matchAll(new RegExp(`lavfi\\.signalstats\\.${key}=(\\d+)`, 'g'))].map(([, v]) => Number(v));
+  const max = read('YMAX');
+  return read('YMIN').map((min, i) => ({ min, max: max[i] }));
 }
+
+/** One bool per frame of an alpha clip: whether any pixel is painted. */
+export const paintedFrames = (file) => alphaRanges(file).map((r) => r.max > PAINTED_ALPHA);
+
+/** Whether no pixel of any frame lets the layer below through. */
+export const isOpaque = (ranges) => ranges.length > 0 && ranges.every((r) => r.min >= OPAQUE_ALPHA);
 
 /** The md5 of each decoded frame. */
 export const frameHashes = (file) => ffmpeg(['-i', file, '-map', '0:v', '-f', 'framemd5', '-'], file)
@@ -35,6 +44,14 @@ export function toStill(file) {
 export const LONG_SECONDS = 20;
 // A PNG sequence that is not under half the ProRes size holds photographic detail, which ProRes keeps better.
 const MAX_SEQUENCE_SHARE = 0.5;
+
+/** Writes a layer with no clear pixel as H.264 (a tenth of its ProRes size or less), deletes `file` and returns the clip's name. */
+export function toOpaqueClip(file) {
+  const mp4 = file.replace(/\.mov$/, '.mp4');
+  ffmpeg(['-y', '-i', file, '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-crf', '14', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', mp4], file);
+  fs.rmSync(file);
+  return path.basename(mp4);
+}
 
 /** 'sequence' or 'prores': what a layer that moves is kept as in a light export. Pure. */
 export function chooseFormat({ frames, fps, sequenceBytes, movBytes }) {

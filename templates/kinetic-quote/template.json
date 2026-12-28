@@ -1,7 +1,7 @@
 {
   "id": "kinetic-quote",
   "title": "Kinetic quote",
-  "summary": "A 10 s kinetic type piece that sets one short quote word by word on moving mesh grounds, ending on one word that fills a colour field.",
+  "summary": "One short quote set word by word on moving colour, ending on a single word that fills the frame.",
   "category": "titles",
   "tier": "free",
   "length": 10,

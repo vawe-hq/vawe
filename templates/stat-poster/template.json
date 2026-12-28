@@ -1,8 +1,8 @@
 {
   "id": "stat-poster",
   "title": "Stat poster",
-  "summary": "A 7 s results poster: one huge number counts up beside a masked photo, an accent disc wipes across, then three stats, a 12 month bar chart, a quote and the brand.",
-  "category": "brand",
+  "summary": "A results poster: one huge number counts up beside a photo, then three stats, a bar chart, a quote and the brand.",
+  "category": "social-proof",
   "tier": "free",
   "length": 7,
   "aspect": "16:9",

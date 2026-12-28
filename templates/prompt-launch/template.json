@@ -1,8 +1,8 @@
 {
   "id": "prompt-launch",
   "title": "Prompt launch",
-  "summary": "A product launch clip for an AI app: a prompt is typed, the camera pushes into send, then an agent panel thinks and writes its result, all on a slow mesh gradient.",
-  "category": "product",
+  "summary": "A prompt is typed, the camera pushes into send, then an agent panel thinks and writes its result.",
+  "category": "launch",
   "tier": "free",
   "length": 8,
   "aspect": "16:9",

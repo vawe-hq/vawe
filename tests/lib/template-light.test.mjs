@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as acorn from 'acorn';
-import { chooseFormat, LONG_SECONDS } from '../../harness/media/template-clips.mjs';
+import { chooseFormat, isOpaque, LONG_SECONDS } from '../../harness/media/template-clips.mjs';
 import { blurFor, readArgs, FULL_BLUR } from '../../harness/media/template-export.mjs';
 import { posterTime } from '../../harness/media/poster.mjs';
 import { premiereXml } from '../../harness/lib/premiere-xml.mjs';
@@ -24,6 +24,12 @@ test('a layer over 20 s is ProRes however small its PNGs are', () => {
   assert.equal(LONG_SECONDS, 20);
   assert.equal(chooseFormat({ frames: 600, fps: 30, sequenceBytes: 1, movBytes: 100 * MB }), 'sequence', '20 s exactly');
   assert.equal(chooseFormat({ frames: 601, fps: 30, sequenceBytes: 1, movBytes: 100 * MB }), 'prores');
+});
+
+test('a layer is opaque only when no frame has a clear pixel, so one see-through frame keeps its alpha', () => {
+  assert.equal(isOpaque([{ min: 255, max: 255 }, { min: 254, max: 255 }]), true);
+  assert.equal(isOpaque([{ min: 255, max: 255 }, { min: 253, max: 255 }]), false);
+  assert.equal(isOpaque([]), false);
 });
 
 test('the blur is what was asked for, else 1 when light and 32 when not', () => {

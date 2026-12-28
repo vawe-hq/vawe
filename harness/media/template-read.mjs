@@ -8,13 +8,17 @@ import { readPageAudio } from './page-audio.mjs';
 import { pageChildren, pageHosts, pageFrame, pageStyles } from './template-sample.mjs';
 import { TemplateError, keyFrameOf } from '../lib/template-plan.mjs';
 
-function checkHosts(inputs, hosts) {
-  inputs.forEach((input, i) => {
-    const { count, nth } = hosts[i];
+/** The inputs the page has, each with the body child that holds it. A card's selector is a hint for people, so a miss is dropped, not refused. */
+function matchInputs(inputs, hosts) {
+  const rows = inputs.map((input, i) => ({ input, ...hosts[i] }));
+  const isMiss = (r) => r.count !== 1 || r.nth == null;
+  const dropped = rows.filter((r) => r.input.card && isMiss(r)).map((r) => r.input.id);
+  const kept = rows.filter((r) => !dropped.includes(r.input.id));
+  kept.forEach(({ input, count, nth }) => {
     if (count !== 1) throw new TemplateError(`template.json input "${input.id}": selector "${input.selector}" matches ${count} elements; it must match exactly one`);
     if (nth == null) throw new TemplateError(`template.json input "${input.id}": "${input.selector}" is not inside <body>`);
   });
-  return hosts.map((h) => h.nth);
+  return { inputs: kept.map((r) => r.input), hosts: kept.map((r) => r.nth), dropped };
 }
 
 async function sampleFrames(page, frames, fps, selectors) {
@@ -37,11 +41,12 @@ async function stylesAt(page, inputs, samples, fps) {
 }
 
 /**
- * readFilm(pagePath, { fps, inputs }) -> { duration, frames, width, height, children, hosts, samples, styles, spans, audio }.
+ * readFilm(pagePath, { fps, inputs }) -> { duration, frames, width, height, inputs, dropped, children, hosts, samples, styles, spans, audio }.
+ * inputs: the ones the page has; dropped: the ids of a card's inputs that match no single element.
  * children: the body's elements (template-sample.mjs readChildren); hosts: the nth of the body child that holds each input; samples: one readFrame per frame at `fps`; spans: the worlds
  * (world-sample.mjs sampleWorlds); audio: readPageAudio with data-on resolved.
  */
-export async function readFilm(pagePath, { fps, inputs }) {
+export async function readFilm(pagePath, { fps, inputs: asked }) {
   const abs = path.resolve(pagePath);
   const frame = resolveFrame(abs, { final: true });
   const duration = await resolveDuration(abs);
@@ -50,15 +55,15 @@ export async function readFilm(pagePath, { fps, inputs }) {
   try {
     await gotoLoaded(opened.page, opened.url, abs);
     await settle(opened.page);
+    const { inputs, hosts, dropped } = matchInputs(asked, await pageHosts(opened.page, asked.map((i) => i.selector)));
     const selectors = inputs.map((i) => i.selector);
-    const hosts = checkHosts(inputs, await pageHosts(opened.page, selectors));
     const children = await pageChildren(opened.page);
     const frames = Math.round(duration * fps);
     const samples = await sampleFrames(opened.page, frames, fps, selectors);
     const styles = await stylesAt(opened.page, inputs, samples, fps);
     const spans = await sampleWorlds(opened.page, duration, (ms) => opened.page.evaluate((t) => window.__pageSeek(t / 1000, window, true), ms));
     const audio = await readPageAudio(opened.page, { pagePath: abs, spans, duration });
-    return { duration, frames, width: frame.outWidth, height: frame.outHeight, children, hosts, samples, styles, spans, audio };
+    return { duration, frames, width: frame.outWidth, height: frame.outHeight, inputs, dropped, children, hosts, samples, styles, spans, audio };
   } finally {
     await opened.close();
   }

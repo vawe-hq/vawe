@@ -6,7 +6,7 @@
 // moves becomes a PNG sequence when that is much smaller, and the motion blur is off unless --blur says otherwise.
 import fs from 'node:fs';
 import path from 'node:path';
-import { paintedFrames, clipKind, toStill, toSequence, chooseFormat } from './template-clips.mjs';
+import { alphaRanges, paintedFrames, isOpaque, clipKind, toStill, toSequence, toOpaqueClip, chooseFormat } from './template-clips.mjs';
 import { renderPage } from './render-page.mjs';
 import { writePoster } from './poster.mjs';
 import { writeStems } from './page-audio.mjs';
@@ -34,12 +34,9 @@ function childRows(film) {
   }));
 }
 
-/**
- * Renders one clip in the work folder (where its sidecar and a failed render's frames stay, so the next run resumes them) and moves it
- * to media/: as is, as one PNG when no frame differs, or not at all when it paints nothing. Returns { file, painted }; file is null when dropped.
- */
-/** A moving clip in a light export: a PNG sequence when that is much smaller than ProRes, else the clip. Returns { file, sequence }. */
+/** A moving clip in a light export: H.264 when it has no clear pixel, a PNG sequence when that is much smaller than ProRes, else the clip. Returns { file, sequence }. */
 function lightFormat(moved, name, { frames, fps }) {
+  if (isOpaque(alphaRanges(moved))) return { file: toOpaqueClip(moved), sequence: false };
   const seq = toSequence(moved);
   const format = chooseFormat({ frames, fps, sequenceBytes: seq.bytes, movBytes: fs.statSync(moved).size });
   if (format === 'prores') {
@@ -50,6 +47,10 @@ function lightFormat(moved, name, { frames, fps }) {
   return { file: `${name}/${seq.first}`, sequence: true };
 }
 
+/**
+ * Renders one clip in the work folder (where its sidecar and a failed render's frames stay, so the next run resumes them) and moves it
+ * to media/: as is, as one PNG when no frame differs, or not at all when it paints nothing. Returns { file, painted }; file is null when dropped.
+ */
 async function renderClip(pagePath, name, layer, [start, end], { fps, blur, work, media, light }) {
   const out = path.join(work, `${name}.mov`);
   const r = await renderPage(pagePath, out, { final: true, fps, blur, from: start / fps, durArg: (end - start) / fps, layer });
@@ -155,15 +156,16 @@ export const blurFor = (blur, light) => blur ?? (light ? 1 : FULL_BLUR);
  */
 export async function exportTemplate(pagePath, { fps = 30, blur = null, light = false, out = null } = {}) {
   const abs = path.resolve(pagePath);
-  const { inputs } = readTemplate(abs);
+  const card = readTemplate(abs);
   const name = paramsFilm(path.basename(path.dirname(abs)));
   const root = out ? path.resolve(out) : path.join(REPO_ROOT, 'out', `${name}-template`);
   const folder = prepare(root, name);
-  const film = { ...await readFilm(abs, { fps, inputs }), fps };
+  const film = { ...await readFilm(abs, { fps, inputs: card.inputs }), fps };
   const rows = childRows(film);
   const { layers, skipped } = planLayers(rows, new Set(film.hosts));
-  const notes = [];
-  const provisional = await editableTexts(film, inputs, path.join(folder, 'fonts'), notes);
+  const fixed = [...card.skipped, ...film.dropped];
+  const notes = fixed.length ? [`these inputs are part of the picture here, so change them in the film and export again: ${fixed.join(', ')}.`] : [];
+  const provisional = await editableTexts(film, film.inputs, path.join(folder, 'fonts'), notes);
   const work = path.join(root, 'work');
   fs.mkdirSync(work, { recursive: true });
   const stack = await renderStack(abs, { layers, texts: provisional, rows, hosts: film.hosts }, { fps, blur: blurFor(blur, light), light, work, notes, media: path.join(folder, 'media') });

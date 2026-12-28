@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { planLayers, keyframes, checkInputs, paintedSamples, textTrack, runsOf, keyFrameOf, TemplateError } from '../../harness/lib/template-plan.mjs';
+import { planLayers, keyframes, checkInputs, cardInputs, cardSelector, readTemplate, paintedSamples, textTrack, runsOf, keyFrameOf, TemplateError } from '../../harness/lib/template-plan.mjs';
 import { layerCss } from '../../core/engine/page-layer.js';
 import { zipFolder, listFiles } from '../../harness/lib/zip-write.mjs';
 import { conventionName } from '../../harness/media/template-sample.mjs';
@@ -63,9 +63,10 @@ test('paintedSamples hides the frames the reference clip shows no text on', () =
   assert.deepEqual(paintedSamples(samples, [false, true], 1).map((s) => s.opacity), [1, 0, 1, 1]);
 });
 
-test('keyFrameOf takes the template\'s second, else the first frame at full opacity', () => {
+test('keyFrameOf takes the template\'s second, else the last frame at full opacity: a counter has its final number there', () => {
   assert.equal(keyFrameOf({ at: 0.5 }, [sample(0), sample(1)], 30), 1);
-  assert.equal(keyFrameOf({ at: null }, [sample(0.2), sample(0.9), sample(0.9)], 30), 1);
+  assert.equal(keyFrameOf({ at: null }, [sample(0.2), sample(0.9), sample(0.9), sample(0.4)], 30), 2);
+  assert.equal(keyFrameOf({ at: null }, [sample(0.9, 0, { effects: true }), sample(0.4)], 30), 0, 'every full frame has an effect');
   assert.deepEqual(runsOf([1, 0, 1, 1].map((v) => ({ v })), (s) => s.v, 10), [{ from: 0, to: 0.1 }, { from: 0.2, to: 0.4 }]);
 });
 
@@ -76,6 +77,21 @@ test('template.json inputs: checked, with a fix in each refusal', () => {
   assert.throws(() => checkInputs({ inputs: [{ id: 'a', selector: 'h1' }, { id: 'a', selector: 'p' }] }), /used twice/);
   assert.throws(() => checkInputs({ inputs: [{ id: 'a', selector: '' }] }), /selector/);
   assert.throws(() => checkInputs({ inputs: [{ id: 'a', selector: 'p', at: -1 }] }), /at must be seconds/);
+});
+
+test('cardSelector: the selector a card starts with, null for a colour or plain words', () => {
+  const cases = { '#headline, world hook': '#headline', 'h1#less in world less': 'h1#less', '#quote q, world stats': '#quote q', '#h1 .line:nth-child(1)': '#h1 .line:nth-child(1)', '#s1 .tm, world run': '#s1 .tm' };
+  for (const [where, selector] of Object.entries(cases)) assert.equal(cardSelector(where), selector);
+  for (const where of [':root --accent', '--accent on :root', 'BALANCE in the script', 'h3 in card 1, .card', 'change 2, .title span 2', undefined]) assert.equal(cardSelector(where), null);
+});
+
+test('cardInputs: every shipped card reads, and its colours are named as skipped', () => {
+  assert.deepEqual(cardInputs([{ key: 'groundA', label: 'Ground', where: '--ground-a on :root' }, { key: 'title', label: 'Title', where: '#t, world a' }]),
+    { inputs: [{ id: 'title', selector: '#t', label: 'Title', at: null, card: true }], skipped: ['grounda'] });
+  const root = path.resolve(import.meta.dirname, '../../templates');
+  for (const id of fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, 'template.json')))) {
+    assert.ok(readTemplate(path.join(root, id, 'page.html')).inputs.length > 0, `${id} has no live text for After Effects`);
+  }
 });
 
 test('layerCss: a clear ground, hidden subtrees at specificity 0, glyph-free text, and the text-only marks', () => {

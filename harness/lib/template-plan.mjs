@@ -9,14 +9,30 @@ const ID = /^[a-z][a-z0-9-]*$/;
 
 /**
  * The inputs of `films/<name>/template.json`: { inputs: [{ id, selector, label?, at? }] }. `at` is the key frame in seconds, where
- * the text's font, size and colour are read. No file: no inputs. A bad file throws one TemplateError line that names the fix.
+ * the text's font, size and colour are read. A gallery card ({ key, where }) is read by `cardInputs`; `skipped` names its inputs that
+ * are no live text. No file: no inputs. A bad file throws one TemplateError line that names the fix.
  */
 export function readTemplate(pagePath) {
   const file = path.join(path.dirname(path.resolve(pagePath)), 'template.json');
-  if (!fs.existsSync(file)) return { file: null, inputs: [] };
+  if (!fs.existsSync(file)) return { file: null, inputs: [], skipped: [] };
   let raw;
   try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new TemplateError(`${file}: not JSON (${e.message})`); }
-  return { file, inputs: checkInputs(raw, file) };
+  if (raw?.inputs?.some?.((i) => i.key)) return { file, ...cardInputs(raw.inputs) };
+  return { file, inputs: checkInputs(raw, file), skipped: [] };
+}
+
+const SELECTOR_PART = /^(?:[a-z][a-z0-9]*)?(?:[#.][\w-]+|:nth-child\(\d+\))*$/;
+
+/** The CSS selector a card's `where` starts with ("#headline, world hook" gives "#headline"), or null for a colour or plain words. Pure. */
+export function cardSelector(where) {
+  const head = String(where ?? '').split(/,| in | on /)[0].trim();
+  return /[#.]/.test(head) && head.split(/\s+/).every((part) => part && SELECTOR_PART.test(part)) ? head : null;
+}
+
+/** The live texts of a gallery card, and the keys of the inputs that are not text (a colour, a value in the script). Pure. */
+export function cardInputs(inputs) {
+  const read = inputs.map((i) => ({ id: slug(i.key), selector: cardSelector(i.where), label: i.label || i.key, at: null, card: true }));
+  return { inputs: read.filter((i) => i.selector), skipped: read.filter((i) => !i.selector).map((i) => i.id) };
 }
 
 /** The inputs of a parsed template.json, checked. Pure. */
@@ -94,11 +110,12 @@ export function keyframes(values, firstFrame = 0, eps = 0.01) {
   });
 }
 
-/** The frame an input's style is read at: its own `at`, else the first frame of its highest opacity. Pure. */
+/** The frame an input's style is read at: its own `at`, else the last frame of its highest opacity, when a count or a typed line is whole, before any exit effect. Pure. */
 export function keyFrameOf(input, samples, fps) {
   if (input.at != null) return Math.min(samples.length - 1, Math.round(input.at * fps));
   const peak = Math.max(...samples.map((s) => s.opacity));
-  return Math.max(0, samples.findIndex((s) => s.opacity === peak));
+  const clean = samples.findLastIndex((s) => s.opacity === peak && !s.effects);
+  return Math.max(0, clean < 0 ? samples.findLastIndex((s) => s.opacity === peak) : clean);
 }
 
 /** [{ from, to }] in seconds of the runs of frames where `flag(sample)` holds. Pure. */

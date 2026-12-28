@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { slotListProblem, parseSize } from '../../harness/lib/template-slots.mjs';
+import { parseSize } from '../../harness/lib/template-slots.mjs';
+import { cardProblem } from '../../harness/lib/template-card.mjs';
 import { imageSize } from '../../harness/lib/web-assets.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../../templates');
@@ -15,8 +16,7 @@ for (const id of ids) {
     const c = card(id);
     assert.equal(c.id, id);
     for (const f of ['page.html', 'brief.md', 'poster.webp', 'preview.mp4']) assert.ok(fs.existsSync(path.join(ROOT, id, f)), `${f} is missing`);
-    assert.ok(c.inputs.length > 0 && c.inputs.every((i) => i.key && i.label && i.where), 'every input needs key, label and where');
-    assert.equal(slotListProblem(c.slots ?? []), null);
+    assert.equal(cardProblem(c), null);
     for (const s of c.slots ?? []) assert.ok(fs.existsSync(path.join(ROOT, id, s.file)), `slot file ${s.file} is missing`);
   });
 

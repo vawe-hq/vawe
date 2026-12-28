@@ -1,7 +1,7 @@
 {
   "id": "wallet-card-flow",
   "title": "Wallet card flow",
-  "summary": "A payment card clip: a tilted card rises and the camera pushes in on it, a contactless payment goes from pending to approved with the balance dropping, then the card lands beside a list of today's payments.",
+  "summary": "A tilted payment card rises, a contactless payment goes to approved, then it lands beside today's payments.",
   "category": "product",
   "tier": "free",
   "length": 10.8,

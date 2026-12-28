@@ -27,11 +27,11 @@ export function templateReadme(info) {
     '',
     `Size ${width} x ${height}, ${fps} frames a second, ${(frames / fps).toFixed(2)} s.`,
     sequences.length
-      ? 'Every picture layer has a transparent background, so the layers stack like the layers of the film. A layer that moves is a folder of numbered PNG pictures (lossless, with alpha); a photographic layer is an Apple ProRes 4444 clip (.mov).'
+      ? 'Every picture layer has a transparent background, so the layers stack like the layers of the film. A layer that moves is a folder of numbered PNG pictures (lossless, with alpha); a photographic layer is an Apple ProRes 4444 clip (.mov); a layer that fills the whole frame is an H.264 clip (.mp4).'
       : 'Every picture clip is Apple ProRes 4444 with a transparent background, so the clips stack like the layers of the film.',
     '',
     'WHAT IS INSIDE',
-    `- media/: the picture layers (${sequences.length ? 'folders of .png, .png and .mov' : '.mov and .png'}) and the sound (.wav).`,
+    `- media/: the picture layers (${sequences.length ? 'folders of .png, .png, .mov and .mp4' : '.mov and .png'}) and the sound (.wav).`,
     `- premiere/${name}.xml: the timeline for Adobe Premiere Pro.`,
     `- after-effects/build-${name}.jsx: a script that builds the composition in Adobe After Effects.`,
     '- fonts/: the fonts of the editable text. Install them before you open the template.',
