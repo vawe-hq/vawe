@@ -40,7 +40,8 @@ cssparser = "=0.38.0"
 lightningcss = { version = "=1.0.0-alpha.72", default-features = false, features = ["into_owned"] }
 taffy = "=0.16.1"
 parley = "=0.14.0"
-fontique = "=0.14.0"
+# On Linux fontconfig is loaded when it is there, so a build needs no libfontconfig-dev and a run needs no libfontconfig.
+fontique = { version = "=0.14.0", features = ["fontconfig-dlopen"] }
 skrifa = "=0.50.0"
 vello = "=0.12.1"
 vello_cpu = "=0.5.0"
