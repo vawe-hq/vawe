@@ -4,8 +4,9 @@
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { UsageError } from './parse.mjs';
-import { ASPECTS } from '../../core/layout/aspects.js';
+import { ASPECTS, aspectDims } from '../../core/layout/aspects.js';
 import { DataError, dataValue, paramsFilm, paramsQuery } from '../lib/page-params.mjs';
+import { metaOf } from '../lib/page-meta.mjs';
 import { motionPath } from '../lib/pixel-motion.mjs';
 
 import { enginePackage, locateEngine, engineBin, angleDir, engineStatus } from '../lib/engine-locate.mjs';
@@ -97,10 +98,18 @@ export function defaultOut(kind, name, v, aspect = v.aspect) {
   return `out/${base}-draft${range}.mp4`;
 }
 
-/** The vawe-engine argument list for one render of a dev or ship call, at `aspect` (a ratio, or undefined for the page's own). Pure. */
+/** The output size of a render, as resolveFrame of the Chrome pipeline gives it: the full canvas of the aspect, half of it for a dev draft. Pure. */
+export function outputSize(kind, ratio) {
+  const even = (n) => 2 * Math.round(n / 2);
+  return aspectDims(ratio).map((side) => even(kind === 'ship' ? side : side / 2)).join('x');
+}
+
+const ownAspect = (page) => metaOf(fs.readFileSync(page, 'utf8'), 'aspect') || '16:9';
+
+/** The vawe-engine argument list for one render of a dev or ship call, at `aspect` (a ratio, or undefined for the page's own). */
 export function nativeArgs(kind, v, page, name, aspect = v.aspect) {
-  const ratio = aspect === 'all' ? undefined : aspect;
-  const size = ratio ? ['--aspect', ratio] : kind === 'ship' ? [] : ['--size', '960x540'];
+  const ratio = (aspect === 'all' ? undefined : aspect) ?? ownAspect(page);
+  const size = ['--size', outputSize(kind, ratio)];
   const mode = kind === 'ship' ? ['--final', '--fps', '60', '--blur', '16'] : ['--draft', '--fps', '30'];
   const range = [...(v.from === undefined ? [] : ['--from', String(v.from)]), ...(v.to === undefined ? [] : ['--to', String(v.to)])];
   const options = [...(v.param ?? []).flatMap((p) => ['--param', p]), ...(v.master === 'prores' ? ['--prores'] : [])];

@@ -114,10 +114,11 @@ test('a camera over 400 px/s fires camera-too-fast; a frame next to a cut does n
 });
 
 test('a dev draft names its motion file beside the mp4; a window and a ship name none', () => {
+  const page = 'templates/swiss-concert/page.html';
   assert.equal(motionPath('out/x-draft.mp4'), 'out/x.motion.json');
-  assert.equal(nativeRuns('dev', {}, 'p.html', 'x')[0].motion, 'out/x.motion.json');
-  assert.equal(nativeRuns('dev', { from: 1 }, 'p.html', 'x')[0].motion, undefined);
-  assert.equal(nativeRuns('ship', {}, 'p.html', 'x')[0].motion, undefined);
+  assert.equal(nativeRuns('dev', {}, page, 'x')[0].motion, 'out/x.motion.json');
+  assert.equal(nativeRuns('dev', { from: 1 }, page, 'x')[0].motion, undefined);
+  assert.equal(nativeRuns('ship', {}, page, 'x')[0].motion, undefined);
 });
 
 test('a motion file older than the page or of another version is not read', () => {

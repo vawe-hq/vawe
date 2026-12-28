@@ -6,7 +6,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { parseArgs, UsageError } from '../../harness/cli/parse.mjs';
-import { parseEngine, engineBin, engineAvailable, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { parseEngine, engineBin, engineAvailable, unsupportedFeatures, decideEngine, nativeArgs, nativeRuns, defaultOut, outputSize, renderStep, wantsSound } from '../../harness/cli/engine.mjs';
+import { resolveFrame } from '../../harness/media/render-page.mjs';
 import { probeEngine } from '../../harness/media/engine-render.mjs';
 import { paramsFilm, renderEnv } from '../../harness/lib/page-params.mjs';
 import { readLiveState } from '../../harness/lib/live-preview.mjs';
@@ -57,18 +58,31 @@ test('chrome keeps the Chrome step untouched', () => {
 });
 
 test('native arguments for ship and the default output names follow the Chrome pipeline', () => {
-  assert.deepEqual(nativeArgs('ship', { aspect: '9:16' }, 'p.html', 'x'), ['render', 'p.html', '--final', '--fps', '60', '--blur', '16', '--aspect', '9:16', '--out', 'out/x-9x16.mp4']);
+  assert.deepEqual(nativeArgs('ship', { aspect: '9:16' }, page, 'x'), ['render', page, '--final', '--fps', '60', '--blur', '16', '--size', '1080x1920', '--out', 'out/x-9x16.mp4']);
   assert.equal(defaultOut('dev', 'x', {}), 'out/x-draft.mp4');
   assert.notEqual(defaultOut('dev', 'x', { param: ['style=pop'] }), defaultOut('dev', 'x', {}));
   assert.equal(defaultOut('dev', 'x', { param: ['style=pop'] }), `out/${paramsFilm('x', renderEnv({ param: ['style=pop'] }))}-draft.mp4`);
-  assert.equal(nativeArgs('dev', { out: 'o.mp4' }, 'p.html', 'x').at(-1), 'o.mp4');
+  assert.equal(nativeArgs('dev', { out: 'o.mp4' }, page, 'x').at(-1), 'o.mp4');
+});
+
+test('a native render takes its size from the aspect as the Chrome pipeline does, the page meta when no --aspect is given', () => {
+  for (const aspect of ['16:9', '9:16', '1:1', '4:5', '4:3', '1200:630']) {
+    const file = path.join(dir, `aspect-${aspect.replace(':', 'x')}.html`);
+    fs.writeFileSync(file, `<meta name="duration" content="1"><meta name="aspect" content="${aspect}">`);
+    for (const kind of ['dev', 'ship']) {
+      const { outWidth, outHeight } = resolveFrame(file, { final: kind === 'ship' });
+      assert.equal(outputSize(kind, aspect), `${outWidth}x${outHeight}`);
+      const args = nativeArgs(kind, {}, file, 'x');
+      assert.equal(args[args.indexOf('--size') + 1], `${outWidth}x${outHeight}`, `${kind} ${aspect}`);
+    }
+  }
 });
 
 test('--aspect all is one native render per aspect, with the Chrome file names; --out with it is refused', () => {
-  const runs = nativeRuns('ship', { aspect: 'all' }, 'p.html', 'x');
+  const runs = nativeRuns('ship', { aspect: 'all' }, page, 'x');
   assert.deepEqual(runs.map((r) => r.out), ['out/x-16x9.mp4', 'out/x-9x16.mp4', 'out/x-1x1.mp4', 'out/x-4x5.mp4', 'out/x-4x3.mp4']);
-  assert.deepEqual(runs[1].native, ['render', 'p.html', '--final', '--fps', '60', '--blur', '16', '--aspect', '9:16', '--out', 'out/x-9x16.mp4']);
-  assert.throws(() => nativeRuns('ship', { aspect: 'all', out: 'o.mp4' }, 'p.html', 'x'), UsageError);
+  assert.deepEqual(runs[1].native, ['render', page, '--final', '--fps', '60', '--blur', '16', '--size', '1080x1920', '--out', 'out/x-9x16.mp4']);
+  assert.throws(() => nativeRuns('ship', { aspect: 'all', out: 'o.mp4' }, page, 'x'), UsageError);
 });
 
 test('--data puts a hash in the default native output name, as on chrome', () => {
@@ -80,8 +94,8 @@ test('--data puts a hash in the default native output name, as on chrome', () =>
 });
 
 test('--param and --master prores reach the engine, and sound is wanted only where chrome would mix it', () => {
-  const args = nativeArgs('ship', { param: ['look=riso', 'n=2'], master: 'prores' }, 'p.html', 'x');
-  assert.deepEqual(args.slice(7, -2), ['--param', 'look=riso', '--param', 'n=2', '--prores']);
+  const args = nativeArgs('ship', { param: ['look=riso', 'n=2'], master: 'prores' }, page, 'x');
+  assert.deepEqual(args.slice(9, -2), ['--param', 'look=riso', '--param', 'n=2', '--prores']);
   const withAudio = path.join(dir, 'audio.html');
   fs.writeFileSync(withAudio, '<meta name="duration" content="1"><audio src="x.wav"></audio>');
   assert.equal(wantsSound('dev', {}, withAudio), true);
