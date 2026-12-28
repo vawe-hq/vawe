@@ -64,11 +64,12 @@ test('a light export keeps a moving layer as a PNG sequence with alpha, names it
   try {
     const r = await exportTemplate(PAGE, { fps: 10, light: true, out });
     const media = path.join(r.folder, 'media');
-    // The title is a small white shape on nothing: its PNGs are far under ProRes. The world is a full-frame gradient: its PNGs are not, so it stays ProRes.
+    // The title is a small white shape on nothing: its PNGs are far under ProRes. The world is a full-frame gradient with no clear pixel, so it becomes H.264.
     const frames = fs.readdirSync(path.join(media, '03-title-text-title')).sort();
     assert.deepEqual([frames.length, frames[0], frames.at(-1)], [9, '03-title-text-title_00001.png', '03-title-text-title_00009.png']);
     assert.equal(fs.existsSync(path.join(media, '03-title-text-title.mov')), false, 'the ProRes clip is gone once the sequence is kept');
-    assert.ok(fs.existsSync(path.join(media, '01-world-first.mov')), 'a full-frame gradient stays ProRes');
+    assert.ok(fs.existsSync(path.join(media, '01-world-first.mp4')), 'a full-frame gradient is an H.264 clip');
+    assert.equal(fs.existsSync(path.join(media, '01-world-first.mov')), false, 'its ProRes clip is gone');
     const painted = path.join(media, '03-title-text-title', frames[8]);
     assert.deepEqual([probe(painted).width, probe(painted).height], [1920, 1080]);
     assert.deepEqual(paintedFrames(painted), [true], 'the sequence keeps its alpha channel and holds the text');

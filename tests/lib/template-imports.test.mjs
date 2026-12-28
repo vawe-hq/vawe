@@ -60,5 +60,7 @@ test('templateImportProblems reads the page and every html, js, mjs and css file
 
 test('every template in the repo stays inside its folder and ../../core/', () => {
   const root = path.resolve(import.meta.dirname, '../../templates');
-  for (const id of fs.readdirSync(root)) assert.deepEqual(templateImportProblems(path.join(root, id)), [], id);
+  const ids = fs.readdirSync(root).filter((id) => fs.existsSync(path.join(root, id, 'page.html')));
+  assert.ok(ids.length > 0, 'no template found');
+  for (const id of ids) assert.deepEqual(templateImportProblems(path.join(root, id)), [], id);
 });

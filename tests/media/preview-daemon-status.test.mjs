@@ -3,9 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { stateFile, daemonStatus, openPreview } from '../../harness/media/preview-server.mjs';
 import { loadPuppeteer } from '../../harness/lib/render-harness.mjs';
+
+// A scratch folder of its own, so a draft daemon that runs on this machine is neither seen nor touched.
+const own = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-daemon-status-'));
+delete process.env.CLAUDE_JOB_DIR;
+process.env.TMPDIR = own;
+test.after(() => fs.rmSync(own, { recursive: true, force: true }));
 
 const DRAFT = false;
 const DAEMON = 'harness/media/preview-server.mjs';
@@ -20,7 +28,6 @@ async function deadPid() {
 }
 
 test('daemonStatus: absent, starting, up and stale', async () => {
-  assert.ok(!fs.existsSync(stateFile(DRAFT)), 'a real draft daemon is running: stop it first');
   try {
     assert.equal(daemonStatus(DRAFT).status, 'absent');
     fs.writeFileSync(lockFile(), String(process.pid));
@@ -35,7 +42,6 @@ test('daemonStatus: absent, starting, up and stale', async () => {
 });
 
 test('after a SIGKILLed daemon the next call launches a new one instead of falling back to a cold browser', async () => {
-  assert.ok(!fs.existsSync(stateFile(DRAFT)), 'a real draft daemon is running: stop it first');
   const daemon = spawn(process.execPath, [DAEMON, '--daemon', '--draft'], { stdio: 'ignore' });
   let dead = null;
   let preview = null;
