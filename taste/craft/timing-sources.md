@@ -33,7 +33,9 @@ number, the row says so.
 
 The site's public pages describe the measurement tool, the visualisation charts (ASL, MSL, standard
 deviation, grouped by title/year/director), and the scale of the project (tens of thousands of films
-logged since 2005, per third-party coverage of the project). This research could not confirm, from the
+logged since 2005, per third-party coverage of the project).
+
+This research could not confirm, from the
 pages it could reach, whether the underlying per-film shot-length data is exportable in bulk (a CSV or
 API) rather than viewable film by film through the charting tool. Treat "downloadable in bulk" as
 unconfirmed until someone opens the live site and checks the export options directly.

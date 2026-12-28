@@ -16,6 +16,7 @@ mod list;
 mod map;
 #[cfg(feature = "engine")]
 pub mod outline;
+mod text_style;
 
 #[cfg(feature = "engine")]
 pub use engine::TaffyLayout;

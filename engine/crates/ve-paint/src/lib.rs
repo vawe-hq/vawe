@@ -38,6 +38,8 @@ pub mod reuse;
 #[cfg(feature = "vello")]
 pub mod scene;
 pub mod shadow;
+#[cfg(feature = "vello")]
+mod shapes;
 pub mod svgfilter;
 #[cfg(test)]
 mod testing;

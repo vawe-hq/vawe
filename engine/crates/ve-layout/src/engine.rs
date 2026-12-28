@@ -11,9 +11,10 @@ use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::FontUnits;
 use ve_style::typed::{ComputedStyle, ListStylePosition, Position, StyleMap};
 
-use crate::build::{Builder, Built, Ctx, Env, Ifc, Item, TextStyle, ensure_layout};
+use crate::build::{Builder, Built, Ctx, Env, Ifc, Item, ensure_layout};
 use crate::inline::Place;
 use crate::list::{self, Marker};
+use crate::text_style::TextStyle;
 use crate::{
     BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, SvgText, Symbol,
     TextFragment, TextLayout, Viewport,

@@ -7,8 +7,9 @@ use taffy::style_helpers::length;
 use ve_dom::NodeId;
 use ve_style::typed::{self as css, ComputedStyle, Display, Position, TextAlign};
 
-use crate::build::{Anchor, Ctx, Holder, Item, TextStyle, break_lines, ensure_layout, keep, parley_vertical_align};
+use crate::build::{Anchor, Ctx, Holder, Item, break_lines, ensure_layout, keep};
 use crate::engine::{Walk, content_area, ellipsis_layout, push_run, snap, union};
+use crate::text_style::{TextStyle, parley_vertical_align};
 use crate::{BoxId, BoxKind, Edges, LayoutBox, Rect, Symbol, SymbolShape, TextLayout, list};
 
 /// The place of one text box, in page pixels.

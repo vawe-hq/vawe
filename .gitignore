@@ -179,6 +179,8 @@ films/scene/*.beatsync.json
 build/
 # generated from taste/rules but committed: a test compares it with a fresh build
 !taste/build/
+# source, not output: the parts of the display list builder
+!engine/crates/*/src/build/
 
 # reference films: third-party marketing videos downloaded for LOCAL STUDY ONLY (measure timings,
 # easing, beat structure). Never committed, never shipped, never reproduced pixel-for-pixel: a

@@ -39,7 +39,7 @@ impl LineShaper {
         builder.push_default(StyleProperty::FontFamily(family.into()));
         builder.push_default(StyleProperty::FontSize(size));
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(weight)));
-        builder.push_default(StyleProperty::FontVariations(crate::build::optical_size(size)));
+        builder.push_default(StyleProperty::FontVariations(crate::text_style::optical_size(size)));
         builder.push_default(StyleProperty::FontStyle(if italic { FontStyle::Italic } else { FontStyle::Normal }));
         builder.push_default(StyleProperty::LetterSpacing(letter_spacing));
         builder.push_default(StyleProperty::WhiteSpaceCollapse(WhiteSpaceCollapse::Preserve));
