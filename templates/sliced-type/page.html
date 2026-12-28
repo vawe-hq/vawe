@@ -1,0 +1,351 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="8">
+<meta name="aspect" content="16:9">
+<meta name="message" content="make the cut: a talk on film editing">
+<meta name="spectacle" content="6.3">
+<meta name="loudness" content="-20">
+<title>Sliced type</title>
+<style>
+  @font-face { font-family: "Sofia Sans XC"; src: url("assets/SofiaSansXC.woff2") format("woff2"); font-weight: 900; font-style: italic; }
+  :root {
+    --butter: #f6e17a;
+    --black: #13120e;
+    --white: #f1eee4;
+    --red: #ea391c;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--butter); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .copy { position: absolute; left: 0; top: 0; margin: 0; visibility: hidden; font: italic 900 10px "Sofia Sans XC"; }
+</style>
+</head>
+<body>
+<canvas id="poster"></canvas>
+<h1 class="copy" id="title">MAKE THE CUT</h1>
+<p class="copy" id="kicker">A TALK ON FILM EDITING</p>
+<p class="copy" id="date">THURSDAY 18 JUNE, 19.00</p>
+<p class="copy" id="place">PRINT YARD, HALL B</p>
+<script type="application/json" id="authoring">{"allow": ["camera-too-fast@6.0-6.4", "lockstep@6.0-6.4", "jerk@6.0-6.4"], "_why": {"camera-too-fast@6.0-6.4": "6.13 s: the eleven slices travel at 927 px/s for 0.1 s before the dead stop at 6.3 s", "lockstep@6.0-6.4": "6.17 s: slices of one line of type end within 0.2 s of each other so the line reads at 6.3 s", "jerk@6.0-6.4": "6.17 s: speed falls from 3328 to 177 px/s in one frame, the poster snaps into register"}}</script>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+await document.fonts.load('italic 900 100px "Sofia Sans XC"');
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const BUTTER = css('--butter'), BLACK = css('--black'), WHITE = css('--white'), RED = css('--red');
+const text = (id) => document.getElementById(id).textContent.trim().replace(/\s+/g, ' ');
+const TITLE = text('title');
+const WORDS = TITLE.split(' ');
+const FIRST = WORDS[0], LAST = WORDS[WORDS.length - 1];
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const snap = (p) => 1 - Math.pow(1 - p, 4);
+const lerp = (a, b, p) => a + (b - a) * p;
+const step = (t, fps) => Math.floor(t * fps + 1e-6) / fps;
+
+const CW = Math.round(innerWidth * devicePixelRatio), CHt = Math.round(innerHeight * devicePixelRatio);
+const cv = document.getElementById('poster');
+cv.width = CW; cv.height = CHt;
+const g = cv.getContext('2d');
+const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+/* ---------- type as pictures: each line cropped to its ink, then stretched into any box ---------- */
+const SIZE = 420;
+const FONT = `italic 900 ${SIZE}px "Sofia Sans XC"`;
+const cache = new Map();
+function line(str, color, tail = 0) {
+  const key = `${color}|${tail}|${str}`;
+  if (cache.has(key)) return cache.get(key);
+  const probe = make(4, 4).getContext('2d');
+  probe.font = FONT;
+  const w = Math.ceil(probe.measureText(str).width) + 200;
+  const c = make(w, Math.ceil(SIZE * 1.3)), x = c.getContext('2d');
+  x.font = FONT; x.textBaseline = 'alphabetic'; x.fillStyle = color;
+  x.fillText(str, 100, SIZE);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let l = c.width, r = 0;
+  for (let px = 0; px < c.width; px++) {
+    for (let py = 0; py < c.height; py += 2) {
+      if (d[(py * c.width + px) * 4 + 3] > 100) { l = Math.min(l, px); r = Math.max(r, px); break; }
+    }
+  }
+  const top = Math.round(SIZE - SIZE * capRatio), h = Math.round(SIZE * (capRatio + tail)) + 2;
+  const out = make(Math.max(1, r - l + 1), h);
+  out.getContext('2d').drawImage(c, l, top, out.width, h, 0, 0, out.width, h);
+  cache.set(key, out);
+  return out;
+}
+// height of a flat capital, read from the ink
+const capRatio = (() => {
+  const c = make(400, 600), x = c.getContext('2d');
+  x.font = FONT; x.textBaseline = 'alphabetic'; x.fillStyle = '#000';
+  x.fillText('H', 100, 500);
+  const d = x.getImageData(0, 0, 400, 600).data;
+  for (let y = 0; y < 600; y++) for (let px = 0; px < 400; px++) if (d[(y * 400 + px) * 4 + 3] > 100) return (500 - y) / SIZE;
+  return 0.7;
+})();
+const draw = (str, color, x, y, w, h) => g.drawImage(line(str, color), x, y, w, h);
+const fill = (color, x = 0, y = 0, w = 1920, h = 1080) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+function clipped(x, y, w, h, fn) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); fn(); g.restore();
+}
+
+/* ---------- shot 1: the first word, cut into bands that click into register ---------- */
+function bands(t) {
+  fill(BUTTER);
+  const N = 6, bh = 1080 / N, rand = rng(4);
+  const split = snap(ramp(step(t, 30), 0.68, 0.82));
+  for (let i = 0; i < N; i++) {
+    const dir = i % 2 ? 1 : -1;
+    const land = 0.14 + [3, 0, 4, 1, 5, 2][i] * 0.085;
+    const p = snap(ramp(step(t, 30), land - 0.2, land));
+    const off = dir * (320 + rand() * 520) * (1 - p) + (i < N / 2 ? 1 : -1) * 92 * split;
+    clipped(0, i * bh - 0.7, 1920, bh + 1.4, () => {
+      draw(FIRST, BLACK, 44 + off, 56, 1832, 968);
+      draw(FIRST, BLACK, 44 + off - 1940, 56, 1832, 968);
+      draw(FIRST, BLACK, 44 + off + 1940, 56, 1832, 968);
+    });
+  }
+}
+
+/* ---------- shot 2: the whole title repeated, letters drop out and come back ---------- */
+const glyphs = (() => {
+  const x = make(4, 4).getContext('2d');
+  x.font = FONT;
+  const chars = [...TITLE];
+  const at = chars.map((_, i) => x.measureText(chars.slice(0, i).join('')).width);
+  const total = x.measureText(TITLE).width;
+  return { chars, at, total, adv: chars.map((ch) => x.measureText(ch).width) };
+})();
+function refill(t) {
+  fill(BLACK);
+  const u = t - 1;
+  const rows = 8, rh = 1080 / rows;
+  const tick = Math.floor(u * 15);
+  const k = 1840 / glyphs.total;
+  for (let r = 0; r < rows; r++) {
+    const y = r * rh + 9, rand = rng(900 + r);
+    const shift = u > 0.52 ? (r % 2 ? 1 : -1) * 38 * snap(ramp(step(u, 30), 0.52, 0.64)) : 0;
+    glyphs.chars.forEach((ch, i) => {
+      const phase = rand();
+      if (ch === ' ') return;
+      const front = (tick * 1.9 - r * 1.3) % (glyphs.chars.length + 7);
+      const holed = Math.abs(i - front) < 2.2 || (phase < 0.34 && tick >= 1 && tick < 5 + phase * 16) || (u > 0.86 && r !== 3 && phase < (u - 0.84) * 8);
+      if (holed) return;
+      const gl = line(ch, WHITE);
+      const sc = (rh - 18) / gl.height;
+      g.drawImage(gl, 40 + shift + glyphs.at[i] * k + (glyphs.adv[i] * k - gl.width * k) / 2, y, gl.width * k, gl.height * sc);
+    });
+  }
+}
+
+/* ---------- shot 3: red. a blade goes through the last word ---------- */
+function blade(t) {
+  const u = t - 2;
+  fill(RED);
+  const word = () => draw(LAST, BLACK, 60, 40, 1800, 1000);
+  const slope = -0.17;
+  const yAt = (x, c) => c + (x - 960) * slope;
+  const cut1 = snap(ramp(step(u, 30), 0.27, 0.45)), cut2 = snap(ramp(step(u, 30), 0.62, 0.76));
+  const half = (top, c, fn) => {
+    g.save(); g.beginPath();
+    g.moveTo(-600, yAt(-600, c)); g.lineTo(2520, yAt(2520, c));
+    g.lineTo(2520, top ? -900 : 2000); g.lineTo(-600, top ? -900 : 2000);
+    g.closePath(); g.clip(); fn(); g.restore();
+  };
+  const slide = (d) => [d, d * slope];
+  const moved = (dx, dy, fn) => { g.save(); g.translate(dx, dy); fn(); g.restore(); };
+  const piece = (top) => {
+    const [dx, dy] = slide((top ? 1 : -1) * 130 * cut1 + (top ? 40 : -40) * ramp(u, 0.45, 1));
+    moved(dx, dy - (top ? 16 : -16) * cut1, () => half(top, 560, word));
+  };
+  if (cut2 <= 0) { piece(true); piece(false); }
+  else {
+    const push = 150 * cut2;
+    moved(-push, -push * slope, () => half(true, 320, () => piece(true)));
+    half(false, 320, () => piece(true));
+    piece(false);
+  }
+  const sweep = ramp(u, 0.17, 0.27);
+  if (sweep > 0 && u < 0.34) {
+    const x1 = lerp(-100, 2020, sweep);
+    g.strokeStyle = WHITE; g.lineWidth = 9;
+    g.beginPath(); g.moveTo(-100, yAt(-100, 560)); g.lineTo(x1, yAt(x1, 560)); g.stroke();
+  }
+}
+
+/* ---------- shot 4: the words bent like a flag ---------- */
+function wave(t) {
+  const u = step(t - 3, 30);
+  fill(WHITE);
+  const rows = WORDS.length === 1 ? [FIRST, FIRST, FIRST] : WORDS.slice(0, 4);
+  const n = rows.length;
+  const gap = 18, H = (900 - gap * (n - 1)) / n;
+  const amp = lerp(30, 96, snap(ramp(u, 0, 0.4)));
+  const STRIPS = 120, x0 = 90, W = 1740;
+  const bend = (v, edge) => Math.sin(v * Math.PI * 2 * 1.15 - u * 7.2 + edge * 1.3) * amp * (0.55 + 0.45 * edge);
+  rows.forEach((word, r) => {
+    const img = line(word, BLACK);
+    const sw = img.width / STRIPS, sh = img.height, dw = W / STRIPS;
+    const e0 = r / n, e1 = (r + 1) / n;
+    const yTop = (v) => 90 + r * (H + gap) + bend(v, e0);
+    const yBot = (v) => 90 + r * (H + gap) + H + bend(v, e1);
+    for (let i = 0; i < STRIPS; i++) {
+      const l = i / STRIPS, rt = (i + 1) / STRIPS;
+      const slope = (yTop(rt) - yTop(l) + yBot(rt) - yBot(l)) / 2;
+      g.save();
+      g.transform(dw / sw, slope / sw, 0, (yBot(l) - yTop(l)) / sh, x0 + i * dw, yTop(l));
+      g.drawImage(img, i * sw, 0, sw, sh, 0, 0, sw + 1.5 * sw / dw, sh);
+      g.restore();
+    }
+  });
+}
+
+/* ---------- shot 5: three drums roll the words past ---------- */
+function drums(t) {
+  const u = t - 4;
+  fill(BLACK);
+  const cols = 3, cw = 1920 / cols, faces = 8, R = 560, step_ = (Math.PI * 2) / faces;
+  const list = WORDS.length > 1 ? WORDS : [FIRST, FIRST];
+  for (let c = 0; c < cols; c++) {
+    const q = step(u, 30);
+    let turn = 0;
+    for (let k = 0; k < 4; k++) turn += snap(ramp(q, k * 0.25 + c * 0.045, k * 0.25 + c * 0.045 + 0.17));
+    const rot = (turn + c) * step_ * (c === 1 ? -1 : 1);
+    for (let f = 0; f < faces; f++) {
+      const a = Math.atan2(Math.sin(f * step_ + rot), Math.cos(f * step_ + rot));
+      const a0 = a - step_ * 0.47, a1 = a + step_ * 0.47;
+      if (Math.cos(a) <= 0.12) continue;
+      const y0 = 540 + R * Math.sin(clamp(a0, -1.57, 1.57)), y1 = 540 + R * Math.sin(clamp(a1, -1.57, 1.57));
+      const word = list[((f % list.length) + list.length) % list.length];
+      const lit = Math.abs(Math.sin(a)) < 0.3;
+      if (lit) fill(BUTTER, c * cw + 8, y0, cw - 16, y1 - y0);
+      draw(word, lit ? BLACK : BUTTER, c * cw + 30, y0 + 10, cw - 60, Math.max(1, y1 - y0 - 20));
+    }
+  }
+}
+
+/* ---------- shot 6: the first word squeezes and stretches ---------- */
+function squeeze(t) {
+  const u = t - 5;
+  const k = Math.floor(u / 0.12);
+  const [bg, ink] = [[RED, BLACK], [WHITE, BLACK], [BLACK, BUTTER]][clamp(k, 0, 2)];
+  fill(bg);
+  const count = [4, 2, 1][clamp(k, 0, 2)];
+  const w = 1860 / count;
+  for (let i = 0; i < count; i++) draw(FIRST, ink, 30 + i * w + 8, 40, w - 16, 1000);
+}
+
+/* ---------- shot 7: one line, sliced. the slices spin until they agree ---------- */
+const LOCK = 6.3;
+const POSTER = { x: 40, y: 52, w: 1840, h: 976 };
+const cardTop = (t) => lerp(1090, 856, snap(ramp(step(t, 30), 6.72, 6.94)));
+const SLICES = 11;
+const PERIOD = 2040;
+function offsets(t) {
+  const rand = rng(77);
+  return Array.from({ length: SLICES }, (_, i) => {
+    const turns = (i % 2 ? 1 : -1) * (2 + Math.floor(rand() * 2));
+    const phase = (rand() - 0.5) * 0.7;
+    const left = 1 - ramp(step(t, 30), 5.36, LOCK - [4, 1, 3, 0, 2][i % 5] * 0.05);
+    return (turns + phase) * PERIOD * Math.pow(left, 2);
+  });
+}
+function lineSlices(t, ink, ground) {
+  fill(ground);
+  const height = Math.min(POSTER.h, cardTop(t) - 104);
+  if (t >= LOCK && !(t > 7.3 && t < 7.46)) { draw(TITLE, ink, POSTER.x, POSTER.y, POSTER.w, height); return; }
+  const off = offsets(t), bh = height / SLICES;
+  for (let i = 0; i < SLICES; i++) {
+    const nudge = i === 6 && t > 7.3 && t < 7.46 ? 46 : 0;
+    const x = ((off[i] % PERIOD) + PERIOD) % PERIOD + nudge;
+    const gap = t < LOCK ? 5 : 0;
+    clipped(0, POSTER.y + i * bh, 1920, bh - gap + 0.7, () => {
+      for (const d of [-PERIOD, 0]) draw(TITLE, ink, POSTER.x + x + d, POSTER.y, POSTER.w, height);
+    });
+  }
+}
+function card(t) {
+  const q = step(t, 30);
+  if (q <= 6.72) return;
+  const top = cardTop(t);
+  fill(BLACK, 0, top, 1920, 1080 - top);
+  const put = (id, x, y, h, max, right) => {
+    const img = line(text(id), BUTTER, 0.17);
+    const tall = h * (1 + 0.17 / capRatio);
+    const k = Math.min(tall / img.height, max / img.width);
+    const w = img.width * k;
+    g.drawImage(img, right ? x - w : x, top + y, w, img.height * k);
+  };
+  put('kicker', 48, 62, 100, 1050, false);
+  if (q > 6.98) put('date', 1872, 34, 66, 700, true);
+  if (q > 7.1) put('place', 1872, 126, 66, 700, true);
+}
+
+/* ---------- paper and press ---------- */
+const paper = [1, 2, 3].map((seed) => {
+  const c = make(480, 270), x = c.getContext('2d'), r = rng(seed * 31);
+  const img = x.createImageData(480, 270);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = r() < 0.5 ? 0 : 255;
+    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = Math.floor(r() * r() * 60);
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+});
+
+window.seek = (t) => {
+  const press = Math.floor(t * 12);
+  const r = rng(2000 + press);
+  const hit = t >= LOCK ? Math.exp(-(t - LOCK) * 14) * Math.cos((t - LOCK) * 60) : 0;
+  g.setTransform(CW / 1920, 0, 0, CHt / 1080, 0, 0);
+  g.fillStyle = BUTTER; g.fillRect(0, 0, 1920, 1080);
+  g.save();
+  g.translate(960 + (r() - 0.5) * 3, 540 + (r() - 0.5) * 3 + hit * 22);
+  g.scale(1.004 + hit * 0.025, 1.004 + hit * 0.025);
+  g.translate(-960, -540);
+  if (t < 1) bands(t);
+  else if (t < 2) refill(t);
+  else if (t < 3) blade(t);
+  else if (t < 4) wave(t);
+  else if (t < 5) drums(t);
+  else if (t < 5.36) squeeze(t);
+  else if (t < LOCK) lineSlices(t, BUTTER, BLACK);
+  else { lineSlices(t, BLACK, BUTTER); card(t); }
+  g.restore();
+  g.globalAlpha = 0.55;
+  g.drawImage(paper[press % 3], 0, 0, 1920, 1080);
+  g.globalAlpha = 1;
+};
+window.seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.04" data-gain="-6"></audio> <!-- first band clicks in -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.22" data-gain="-7"></audio> <!-- bands click into register -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.39" data-gain="-7"></audio> <!-- bands click into register -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.54" data-gain="-6"></audio> <!-- MAKE is whole -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="0.70" data-gain="-5"></audio> <!-- the top half slides across the bottom -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="0.95" data-gain="-4"></audio> <!-- cut to the repeated rows -->
+<audio src="assets/sfx/tick-001.mp3" data-at="1.30" data-gain="-3"></audio> <!-- letters drop -->
+<audio src="assets/sfx/card-place-2.mp3" data-at="1.40" data-gain="-6"></audio> <!-- rows shunt sideways -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="1.95" data-gain="-4"></audio> <!-- cut to red -->
+<audio src="assets/sfx/card-shove-1.mp3" data-at="2.24" data-gain="-3"></audio> <!-- the blade goes across -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="2.65" data-gain="-5"></audio> <!-- second cut -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="2.95" data-gain="-4"></audio> <!-- cut to the flag -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="3.40" data-gain="-7"></audio> <!-- the wave runs through the rows -->
+<audio src="assets/sfx/card-place-2.mp3" data-at="3.86" data-gain="-4"></audio> <!-- cut to the drums -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="4.28" data-gain="-6"></audio> <!-- drums step -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="4.53" data-gain="-6"></audio> <!-- drums step -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="4.78" data-gain="-6"></audio> <!-- drums step -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="4.95" data-gain="-4"></audio> <!-- width change -->
+<audio src="assets/sfx/tick-001.mp3" data-at="5.24" data-gain="-3"></audio> <!-- width change -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="5.40" data-gain="-5"></audio> <!-- the slices start to run -->
+<audio src="assets/sfx/tick-001.mp3" data-at="6.02" data-gain="-3"></audio> <!-- slices slow -->
+<audio src="assets/sfx/impact-wood-slam-02.mp3" data-at="6.27" data-gain="-2"></audio> <!-- every slice agrees: dead stop -->
+<audio src="assets/sfx/card-place-2.mp3" data-at="6.70" data-gain="-5"></audio> <!-- the details card pushes up -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="7.31" data-gain="-7"></audio> <!-- one slice slips and snaps back -->
+<!-- /sound -->
+</body>
+</html>

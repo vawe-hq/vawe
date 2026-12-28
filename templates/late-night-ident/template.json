@@ -1,0 +1,82 @@
+{
+  "id": "late-night-ident",
+  "title": "Late night ident",
+  "summary": "A 1980s TV station ident on worn tape: a chrome italic name flies in and its colour echoes close into it.",
+  "category": "logos",
+  "tier": "free",
+  "length": 7,
+  "aspect": "16:9",
+  "structure": "tape locks on a sunset sea, the name flies in turned with a stepped trail of six colours, the echoes close into it one by one and it turns to chrome, channel number and tagline, end card",
+  "inputs": [
+    {
+      "key": "name",
+      "label": "Channel name",
+      "default": "NIGHTJAR",
+      "where": "#name"
+    },
+    {
+      "key": "channel",
+      "label": "Channel line",
+      "default": "CHANNEL 37",
+      "where": "#channel"
+    },
+    {
+      "key": "tagline",
+      "label": "Tagline",
+      "default": "ON THE AIR TILL MORNING",
+      "where": "#tagline"
+    },
+    {
+      "key": "night",
+      "label": "Night sky colour",
+      "default": "#07061c",
+      "where": ":root --night"
+    },
+    {
+      "key": "purple",
+      "label": "Purple of the sky and bands",
+      "default": "#5a1f96",
+      "where": ":root --purple"
+    },
+    {
+      "key": "band",
+      "label": "Blue of the light bands",
+      "default": "#3a55e0",
+      "where": ":root --band"
+    },
+    {
+      "key": "horizon",
+      "label": "Horizon glow",
+      "default": "#ff6a1f",
+      "where": ":root --horizon"
+    },
+    {
+      "key": "echo-first",
+      "label": "First echo colour",
+      "default": "#ff3b30",
+      "where": ":root --trail-1"
+    },
+    {
+      "key": "echo-last",
+      "label": "Last echo colour",
+      "default": "#8a2be2",
+      "where": ":root --trail-6"
+    },
+    {
+      "key": "cream",
+      "label": "Channel line colour",
+      "default": "#fdf3d8",
+      "where": ":root --cream"
+    }
+  ],
+  "tags": [
+    "1980s",
+    "vhs",
+    "ident",
+    "chrome",
+    "television",
+    "retro",
+    "logo",
+    "sunset"
+  ]
+}

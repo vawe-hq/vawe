@@ -1,0 +1,70 @@
+{
+  "id": "sliced-type",
+  "title": "Sliced type",
+  "summary": "A talk title as kinetic poster type: huge condensed italics cut, repeated, waved and rolled until one line locks.",
+  "category": "titles",
+  "tier": "free",
+  "length": 8,
+  "aspect": "16:9",
+  "structure": "first word in bands, title repeated with dropping letters, last word cut by a blade on red, words waved like a flag, three drums, width steps, sliced line rolls and locks, details card",
+  "inputs": [
+    {
+      "key": "title",
+      "label": "Title (two to four short words)",
+      "default": "MAKE THE CUT",
+      "where": "#title"
+    },
+    {
+      "key": "kicker",
+      "label": "What it is",
+      "default": "A TALK ON FILM EDITING",
+      "where": "#kicker"
+    },
+    {
+      "key": "date",
+      "label": "Date and time",
+      "default": "THURSDAY 18 JUNE, 19.00",
+      "where": "#date"
+    },
+    {
+      "key": "place",
+      "label": "Place",
+      "default": "PRINT YARD, HALL B",
+      "where": "#place"
+    },
+    {
+      "key": "butter",
+      "label": "Butter yellow",
+      "default": "#f6e17a",
+      "where": ":root --butter"
+    },
+    {
+      "key": "black",
+      "label": "Black ink",
+      "default": "#13120e",
+      "where": ":root --black"
+    },
+    {
+      "key": "white",
+      "label": "Paper white",
+      "default": "#f1eee4",
+      "where": ":root --white"
+    },
+    {
+      "key": "red",
+      "label": "Red shot",
+      "default": "#ea391c",
+      "where": ":root --red"
+    }
+  ],
+  "tags": [
+    "kinetic",
+    "typography",
+    "poster",
+    "condensed",
+    "italic",
+    "event",
+    "talk",
+    "titles"
+  ]
+}

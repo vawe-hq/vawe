@@ -1,0 +1,520 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="7">
+<meta name="aspect" content="16:9">
+<meta name="message" content="nightjar, channel 37, on through the night">
+<meta name="spectacle" content="3.95">
+<meta name="loudness" content="-20">
+<title>Late night ident</title>
+<style>
+  @font-face { font-family: "Kanit"; src: url("assets/Kanit.woff2") format("woff2"); font-weight: 900; font-style: italic; }
+  :root {
+    --night: #07061c;
+    --purple: #5a1f96;
+    --band: #3a55e0;
+    --horizon: #ff6a1f;
+    --trail-1: #ff3b30;
+    --trail-2: #ff8a12;
+    --trail-3: #ffd522;
+    --trail-4: #27d9e8;
+    --trail-5: #2f62ff;
+    --trail-6: #8a2be2;
+    --cream: #fdf3d8;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--night); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .copy { position: absolute; left: 0; top: 0; margin: 0; visibility: hidden; font: italic 900 10px "Kanit"; }
+</style>
+</head>
+<body>
+<canvas id="tape"></canvas>
+<h1 class="copy" id="name">NIGHTJAR</h1>
+<p class="copy" id="channel">CHANNEL 37</p>
+<p class="copy" id="tagline">ON THE AIR TILL MORNING</p>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+await document.fonts.load('italic 900 100px "Kanit"');
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = {
+  night: css('--night'), purple: css('--purple'), band: css('--band'), horizon: css('--horizon'), cream: css('--cream'),
+  trail: [1, 2, 3, 4, 5, 6].map((i) => css(`--trail-${i}`)),
+};
+const text = (id) => document.getElementById(id).textContent.trim();
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const out3 = (p) => 1 - Math.pow(1 - p, 3);
+const lerp = (a, b, p) => a + (b - a) * p;
+
+const W = Math.round(innerWidth * devicePixelRatio), H = Math.round(innerHeight * devicePixelRatio);
+const out = document.getElementById('tape');
+out.width = W; out.height = H;
+const o = out.getContext('2d');
+
+/* the picture is drawn at 1280x720 and blown up: that is the softness of the tape */
+const SW = 1280, SH = 720;
+const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const scene = make(SW, SH), g = scene.getContext('2d');
+
+/* ---------- word sprites ---------- */
+const FONT = (px) => `italic 900 ${px}px "Kanit"`;
+function metrics(word, px, track = 0) {
+  const x = make(4, 4).getContext('2d');
+  x.font = FONT(px);
+  const widths = [...word].map((ch) => x.measureText(ch).width + track * px);
+  return { widths, total: widths.reduce((a, b) => a + b, 0) - track * px };
+}
+function fit(word, px, max, track) {
+  const m = metrics(word, px, track);
+  return m.total > max ? px * max / m.total : px;
+}
+function sprite(word, px, track, paint) {
+  const m = metrics(word, px, track);
+  const pad = Math.ceil(px * 0.34);
+  const w = Math.ceil(m.total) + pad * 2, h = Math.ceil(px * 1.1) + pad;
+  const c = make(w, h), x = c.getContext('2d');
+  const base = pad / 2 + px * 0.9;
+  const glyphs = (ctx, dx, dy, stroke) => {
+    ctx.font = FONT(px);
+    ctx.textBaseline = 'alphabetic';
+    let cx = pad;
+    [...word].forEach((ch, i) => {
+      if (stroke) ctx.strokeText(ch, cx + dx, base + dy);
+      else ctx.fillText(ch, cx + dx, base + dy);
+      cx += m.widths[i];
+    });
+  };
+  paint(x, { w, h, px, top: base - px * 0.66, base, glyphs, pad });
+  return c;
+}
+function flat(word, px, track, color, keyline) {
+  return sprite(word, px, track, (x, s) => {
+    if (keyline) {
+      x.strokeStyle = keyline; x.lineWidth = px * 0.035; x.lineJoin = 'miter';
+      s.glyphs(x, 0, 0, true);
+    }
+    x.fillStyle = color;
+    s.glyphs(x, 0, 0);
+  });
+}
+// a thin lit or dark edge: the glyph minus itself shifted
+function edge(s, dx, dy, color) {
+  const c = make(s.w, s.h), x = c.getContext('2d');
+  x.fillStyle = color;
+  s.glyphs(x, 0, 0);
+  x.globalCompositeOperation = 'destination-out';
+  x.fillStyle = '#000';
+  s.glyphs(x, dx, dy);
+  return c;
+}
+function face(word, px, track, fill, stripes) {
+  return sprite(word, px, track, (x, s) => {
+    x.fillStyle = '#fff';
+    s.glyphs(x, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    fill(x, s);
+    if (stripes) {
+      x.fillStyle = 'rgba(20,6,40,0.55)';
+      const from = s.top + (s.base - s.top) * 0.52;
+      for (let y = from, i = 0; y < s.base; i++, y += px * 0.048) x.fillRect(0, y, s.w, px * (0.008 + i * 0.0018));
+    }
+    const b = px * 0.022;
+    x.drawImage(edge(s, b, b, '#ffffff'), 0, 0);
+    x.drawImage(edge(s, -b, -b, 'rgba(24,4,44,0.8)'), 0, 0);
+    x.globalCompositeOperation = 'source-over';
+  });
+}
+const chromeFill = (x, s) => {
+  const gr = x.createLinearGradient(0, s.top, 0, s.base);
+  [[0, '#4a63c8'], [0.22, '#a9d4ff'], [0.45, '#ffffff'], [0.5, '#2a0e48'], [0.53, '#6a2a3a'], [0.68, '#e0662a'], [0.84, '#ffc24a'], [1, '#fff6cf']]
+    .forEach(([p, col]) => gr.addColorStop(p, col));
+  x.fillStyle = gr;
+  x.fillRect(0, 0, s.w, s.h);
+};
+const rainbowFill = (x, s) => {
+  const gr = x.createLinearGradient(s.pad, 0, s.w - s.pad, s.h * 0.25);
+  [C.trail[0], C.trail[1], C.trail[2], '#7ee04a', C.trail[3], C.trail[4]].forEach((col, i) => gr.addColorStop(i / 5, col));
+  x.fillStyle = gr;
+  x.fillRect(0, 0, s.w, s.h);
+};
+
+const NAME = text('name');
+const NPX = fit(NAME, 262, 1040, -0.005);
+const chrome = face(NAME, NPX, -0.005, chromeFill, true);
+const rainbow = face(NAME, NPX, -0.005, rainbowFill, false);
+const flats = C.trail.map((col) => flat(NAME, NPX, -0.005, col, '#12042a'));
+const sides = C.trail.map((col) => flat(NAME, NPX, -0.005, col));
+const mask = flat(NAME, NPX, -0.005, '#ffffff');
+const dark = flat(NAME, NPX, -0.005, '#0b0318', '#0b0318');
+
+const CH = text('channel');
+const chPx = fit(CH, 84, 620, 0.1);
+const chSprite = face(CH, chPx, 0.1, (x, s) => {
+  x.fillStyle = C.cream; x.fillRect(0, 0, s.w, s.h);
+  const gr = x.createLinearGradient(0, s.top, 0, s.base);
+  gr.addColorStop(0.45, 'rgba(255,180,60,0)'); gr.addColorStop(1, 'rgba(255,150,40,0.85)');
+  x.fillStyle = gr; x.fillRect(0, 0, s.w, s.h);
+}, false);
+const chShade = flat(CH, chPx, 0.1, '#16052e', '#16052e');
+const chFlats = C.trail.slice(1, 5).map((col) => flat(CH, chPx, 0.1, col, '#12042a'));
+const TL = text('tagline');
+const tlPx = fit(TL, 43, 660, 0.22);
+
+/* ---------- ground: a tape sunset ---------- */
+const HORIZON = 512;
+function ground(t) {
+  const sky = g.createLinearGradient(0, 0, 0, HORIZON);
+  sky.addColorStop(0, C.night); sky.addColorStop(0.42, '#190d4a'); sky.addColorStop(0.68, C.purple);
+  sky.addColorStop(0.86, '#b32a5e'); sky.addColorStop(1, C.horizon);
+  g.fillStyle = sky; g.fillRect(0, 0, SW, HORIZON);
+  const sea = g.createLinearGradient(0, HORIZON, 0, SH);
+  sea.addColorStop(0, '#5a1646'); sea.addColorStop(0.25, '#1d0b3a'); sea.addColorStop(1, '#05030f');
+  g.fillStyle = sea; g.fillRect(0, HORIZON, SW, SH - HORIZON);
+
+  const stars = rng(7);
+  for (let i = 0; i < 46; i++) {
+    const x = stars() * SW, y = stars() * 270, r = stars();
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * (1 + r * 3) + i));
+    g.fillStyle = `rgba(230,230,255,${(0.12 + r * 0.4) * tw})`;
+    g.fillRect(x, y, r > 0.82 ? 3 : 2, 2);
+  }
+
+  const sx = 1052, sy = HORIZON - 30;
+  g.globalCompositeOperation = 'lighter';
+  const halo = g.createRadialGradient(sx, sy, 0, sx, sy, 330);
+  const flick = 1 + 0.05 * Math.sin(t * 17) + 0.03 * Math.sin(t * 41);
+  halo.addColorStop(0, `rgba(255,120,40,${0.62 * flick})`); halo.addColorStop(0.35, 'rgba(200,40,80,0.22)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = halo; g.fillRect(sx - 340, sy - 340, 680, 680);
+  g.globalCompositeOperation = 'source-over';
+  g.save();
+  g.beginPath(); g.rect(0, 0, SW, HORIZON); g.clip();
+  const sun = g.createLinearGradient(0, sy - 70, 0, sy + 40);
+  sun.addColorStop(0, '#fff3b0'); sun.addColorStop(0.55, '#ffb020'); sun.addColorStop(1, '#ff4a2a');
+  g.fillStyle = sun;
+  g.beginPath(); g.arc(sx, sy, 68, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 6; i++) {
+    g.fillStyle = '#a8285a';
+    g.fillRect(sx - 80, sy - 6 + i * 11, 160, 1.5 + i * 0.9);
+  }
+  g.restore();
+
+  const water = rng(19);
+  for (let i = 0; i < 90; i++) {
+    const d = water(), y = HORIZON + 3 + d * d * 196;
+    const near = water() < 0.55;
+    const x = near ? sx + (water() - 0.5) * (90 + d * 320) : water() * SW;
+    const len = 20 + water() * 110 * (0.4 + d);
+    const flow = Math.sin(t * (1.2 + water() * 2) + i) * 9;
+    g.fillStyle = near ? `rgba(255,${130 + Math.round(90 * water())},50,${0.6 - d * 0.35})` : `rgba(150,80,220,${0.32 - d * 0.18})`;
+    g.fillRect(x - len / 2 + flow, y, len, 2 + d * 3);
+  }
+  g.fillStyle = 'rgba(255,190,110,0.8)';
+  g.fillRect(0, HORIZON - 1, SW, 2);
+}
+
+/* ---------- light bands ---------- */
+function band(y, h, color, core, x0, x1, alpha = 1) {
+  const gr = g.createLinearGradient(x0, 0, x1, 0);
+  gr.addColorStop(0, `${color}00`); gr.addColorStop(0.3, color); gr.addColorStop(0.86, color); gr.addColorStop(1, `${color}00`);
+  g.globalAlpha = alpha;
+  g.fillStyle = gr; g.fillRect(x0, y, x1 - x0, h);
+  g.fillStyle = core; g.fillRect(x0 + (x1 - x0) * 0.22, y + h * 0.16, (x1 - x0) * 0.66, Math.max(2, h * 0.16));
+  g.globalAlpha = 1;
+}
+// three rails that sit behind the word from the close onwards
+function rails(t) {
+  const p = out3(ramp(t, 3.95, 4.35));
+  if (p <= 0) return;
+  [[234, 7, 0.55], [437, 24, 0.95], [467, 8, 0.75]].forEach(([y, h, a], i) => {
+    const from = i % 2 ? SW + 40 : -SW - 40;
+    band(y, h, C.band, '#b9d4ff', -80 + from * (1 - p), SW + 80 + from * (1 - p), a);
+  });
+}
+const STREAKS = [
+  [0.45, 116, 28, 0, -1], [0.62, 608, 40, 1, 1], [1.05, 210, 12, 1, -1], [1.3, 564, 22, 0, -1],
+  [2.0, 92, 14, 0, 1], [2.42, 640, 30, 1, -1], [2.95, 150, 10, 1, 1], [3.95, 80, 34, 0, 1],
+  [3.98, 660, 36, 1, -1], [5.55, 70, 9, 1, -1], [6.15, 668, 8, 0, 1],
+];
+function streaks(t) {
+  for (const [at, y, h, hue, dir] of STREAKS) {
+    const p = (t - at) / 0.55;
+    if (p <= 0 || p >= 1) continue;
+    const len = 920;
+    const x = dir > 0 ? lerp(-len, SW, p) : lerp(SW, -len, p);
+    g.globalCompositeOperation = 'lighter';
+    band(y, h, hue ? C.band : C.purple, '#e6d8ff', x, x + len, 0.95);
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
+/* ---------- the word in space ---------- */
+const F = 900, CY = 330;
+function project(img, pose, alpha = 1) {
+  const { x: px, y: py, z: pz, yaw } = pose;
+  const sw = img.width, sh = img.height, N = Math.abs(yaw) < 0.002 ? 1 : 110, du = sw / N;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (u) => {
+    const k = F / (F + u * s + pz);
+    return [SW / 2 + (u * c + px) * k, k];
+  };
+  g.globalAlpha = alpha;
+  for (let i = 0; i < N; i++) {
+    const [a, ka] = at(-sw / 2 + i * du), [b, kb] = at(-sw / 2 + (i + 1) * du);
+    const k = (ka + kb) / 2, h = sh * k;
+    g.drawImage(img, i * du, 0, du, sh, a, CY + py * k - h / 2, b - a + (N > 1 ? 0.8 : 0), h);
+  }
+  g.globalAlpha = 1;
+}
+// p is the place on the flight path: 0 far up right and turned away, 1 flat to camera
+function path(p) {
+  const q = 1 - p;
+  return { x: 1900 * q, y: -1420 * q, z: 3600 * q, yaw: 0.9 * q * q };
+}
+const FLY = 0.35, ARRIVE = 2.35;
+const flight = (t) => 1 - Math.pow(1 - ramp(t, FLY, ARRIVE), 2.2);
+const lead = (t) => {
+  const p = path(flight(t));
+  p.y += Math.sin(t * 2.2) * 3 * ramp(t, 2.4, 3.2);
+  return p;
+};
+const CLOSE = 3.42, STEP = 0.105;
+const gapAt = (t, k) => {
+  const T = CLOSE + (k - 1) * STEP;
+  return 0.08 * k * (1 + 0.1 * Math.sin(t * 5 - k * 0.8) * ramp(t, 2.1, 2.5)) * (1 - Math.pow(ramp(t, T - 0.24, T), 2));
+};
+const EX = 3.4, EY = 3.8;
+function word(t) {
+  if (t < FLY) return;
+  const twelve = Math.floor(t * 12) / 12;
+  const closed = CLOSE + 5 * STEP;
+  if (t < closed) {
+    for (let k = 6; k >= 1; k--) {
+      const T = CLOSE + (k - 1) * STEP;
+      if (t >= T) continue;
+      const p = flight(t) - gapAt(twelve, k) - (1 - ramp(t, 0.5, 1.6)) * 0.015 * k;
+      if (p > -0.04) project(flats[k - 1], path(p));
+    }
+  }
+  const at = lead(t);
+  const landed = [1, 2, 3, 4, 5, 6].filter((k) => t >= CLOSE + (k - 1) * STEP);
+  const n = at.z < 1 && at.yaw < 0.002 ? landed.length : 0;
+  if (n) project(dark, { ...at, x: at.x + (n + 1) * EX, y: at.y + (n + 1) * EY }, 0.85);
+  for (let i = n; i >= 1; i--) project(sides[i - 1], { ...at, x: at.x + i * EX, y: at.y + i * EY });
+  const punch = t >= closed ? Math.exp(-(t - closed) * 9) * Math.cos((t - closed) * 26) : 0;
+  const pose = { ...at, z: at.z - 90 * punch };
+  if (t < closed) {
+    project(rainbow, pose);
+    const hit = landed.length ? t - (CLOSE + (landed.length - 1) * STEP) : 9;
+    if (hit < 0.034) { g.globalCompositeOperation = 'lighter'; project(mask, pose, 0.22); g.globalCompositeOperation = 'source-over'; }
+  } else {
+    project(chrome, pose);
+    const flash = Math.pow(1 - ramp(t, closed, closed + 0.4), 2);
+    if (flash > 0) { g.globalCompositeOperation = 'lighter'; project(mask, pose, flash * 0.55); g.globalCompositeOperation = 'source-over'; }
+  }
+}
+
+/* glint: a slanted bar of light that only the letters can catch */
+const lit = make(mask.width, mask.height), lg = lit.getContext('2d');
+function glint(t, from, dur) {
+  const p = ramp(t, from, from + dur);
+  if (p <= 0 || p >= 1) return;
+  lg.globalCompositeOperation = 'source-over';
+  lg.clearRect(0, 0, lit.width, lit.height);
+  const x = lerp(-240, lit.width + 240, p);
+  lg.save();
+  lg.translate(x, lit.height / 2);
+  lg.rotate(0.36);
+  const gr = lg.createLinearGradient(-90, 0, 90, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  lg.fillStyle = gr; lg.fillRect(-90, -lit.height, 180, lit.height * 2);
+  lg.fillStyle = '#fff'; lg.fillRect(120, -lit.height, 14, lit.height * 2);
+  lg.restore();
+  lg.globalCompositeOperation = 'destination-in';
+  lg.drawImage(mask, 0, 0);
+  g.globalCompositeOperation = 'lighter';
+  project(lit, lead(t));
+  g.globalCompositeOperation = 'source-over';
+}
+function star(x, y, r, a) {
+  if (a <= 0) return;
+  g.globalCompositeOperation = 'lighter';
+  const glow = g.createRadialGradient(x, y, 0, x, y, r * 0.55);
+  glow.addColorStop(0, `rgba(255,255,255,${a})`); glow.addColorStop(1, 'rgba(120,160,255,0)');
+  g.fillStyle = glow; g.fillRect(x - r, y - r, r * 2, r * 2);
+  g.fillStyle = `rgba(235,240,255,${a})`;
+  for (const [w, h] of [[r * 2.6, 3], [3, r * 1.5]]) {
+    g.beginPath();
+    g.moveTo(x - w / 2, y); g.lineTo(x, y - h / 2); g.lineTo(x + w / 2, y); g.lineTo(x, y + h / 2);
+    g.closePath(); g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+const twinkle = (t, at, len) => Math.sin(Math.PI * ramp(t, at, at + len));
+
+/* ---------- the two lines under the name ---------- */
+const CHAN = 4.55, TAG = 5.25;
+function channel(t) {
+  if (t < CHAN) return;
+  const y = 560;
+  const steps = Math.floor((t - CHAN) * 20);
+  const off = (k) => 210 * Math.pow(1 - clamp((steps - k) / 6), 2);
+  const x = SW / 2 - chSprite.width / 2, top = y - chSprite.height / 2;
+  for (let k = 4; k >= 1; k--) {
+    if (steps < 6 + k) g.drawImage(chFlats[k - 1], x, top + off(k * 1.2) + k * 7 * (1 - clamp((steps - 5) / 5)));
+  }
+  g.drawImage(chShade, x + 6, top + off(0) + 7);
+  g.drawImage(chSprite, x, top + off(0));
+  const rule = out3(ramp(t, 4.9, 5.2));
+  const half = chSprite.width / 2 - chPx * 0.2;
+  [-1, 1].forEach((side) => {
+    for (let i = 0; i < 3; i++) {
+      g.fillStyle = C.trail[[1, 2, 3][i]];
+      const len = (190 - i * 34) * rule;
+      const from = SW / 2 + side * (half + 26);
+      g.fillRect(side > 0 ? from : from - len, y - 18 + i * 14, len, 6);
+    }
+  });
+}
+function tagline(t) {
+  if (t < TAG) return;
+  g.font = FONT(tlPx);
+  g.textBaseline = 'alphabetic';
+  const m = metrics(TL, tlPx, 0.22);
+  const n = Math.floor((t - TAG) * 36);
+  let x = SW / 2 - m.total / 2;
+  [...TL].forEach((ch, i) => {
+    if (i < n) {
+      g.fillStyle = '#0a0320'; g.fillText(ch, x + 3, 646);
+      g.fillStyle = i === n - 1 && n < TL.length ? '#ffffff' : '#aee9ff'; g.fillText(ch, x, 643);
+    }
+    x += m.widths[i];
+  });
+}
+
+/* ---------- the tape ---------- */
+const chromaLow = make(220, 360), cl = chromaLow.getContext('2d');
+const fringe = make(SW / 2, SH / 2), fg = fringe.getContext('2d');
+const frame = make(W, H), fc = frame.getContext('2d');
+const noise = [0, 1, 2, 3].map((seed) => {
+  const c = make(480, 270), x = c.getContext('2d'), r = rng(101 + seed);
+  const img = x.createImageData(480, 270);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.floor(r() * 255);
+    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+});
+const fault = (t) => Math.max(1 - ramp(t, 0.06, 0.5), t >= 3.95 ? (1 - ramp(t, 3.95, 4.14)) * 0.34 : 0);
+function tape(t) {
+  const step = Math.floor(t * 30), r = rng(5000 + step);
+  const u = H / 1080;
+  o.imageSmoothingEnabled = true;
+  o.globalCompositeOperation = 'source-over';
+  o.globalAlpha = 1;
+  o.drawImage(scene, 0, 0, W, H);
+  /* colour is recorded at a fraction of the width of brightness, and arrives late */
+  cl.drawImage(scene, 0, 0, 220, 360);
+  o.globalCompositeOperation = 'color';
+  o.globalAlpha = 0.7;
+  o.drawImage(chromaLow, 9 * u, 0, W, H);
+  fg.globalCompositeOperation = 'source-over';
+  fg.drawImage(scene, 0, 0, SW / 2, SH / 2);
+  fg.globalCompositeOperation = 'multiply';
+  fg.fillStyle = '#ff1030'; fg.fillRect(0, 0, SW / 2, SH / 2);
+  o.globalCompositeOperation = 'lighter';
+  o.globalAlpha = 0.2;
+  o.drawImage(fringe, -7 * u, 0, W, H);
+  o.fillStyle = 'rgb(46,30,70)';
+  o.fillRect(0, 0, W, H);
+  o.globalCompositeOperation = 'source-over';
+
+  o.globalAlpha = 0.075;
+  o.drawImage(noise[step % 4], -r() * 60, -r() * 40, W + 80, H + 60);
+  o.globalAlpha = 1;
+  o.fillStyle = 'rgba(0,0,6,0.2)';
+  for (let y = 0; y < H; y += 4 * u) o.fillRect(0, y, W, 1.7 * u);
+  o.fillStyle = 'rgba(200,190,255,0.035)';
+  o.fillRect(0, ((t * 0.31) % 1.25 - 0.2) * H, W, 90 * u);
+
+  for (let i = 0; i < 5; i++) {
+    const y = r() * H, x = r() * W, len = (20 + r() * 130) * u;
+    if (r() < 0.45) { o.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.4})`; o.fillRect(x, y, len, 2 * u); }
+  }
+
+  fc.clearRect(0, 0, W, H);
+  fc.drawImage(out, 0, 0);
+  const shift = (y, h, dx) => {
+    o.fillStyle = C.night;
+    o.fillRect(0, y, W, h);
+    o.drawImage(frame, 0, y, W, h, dx, y, W, h);
+  };
+  const bad = fault(t);
+  if (bad > 0.02) {
+    for (let y = 0; y < H; y += 18 * u) {
+      const wave = Math.sin(y * 0.021 + t * 40) * 34 + (r() - 0.5) * 90;
+      shift(y, 18 * u, wave * bad * bad * u * 2.2);
+    }
+    const by = ((t * 2.3) % 1) * H;
+    for (let i = 0; i < 260; i++) {
+      o.fillStyle = `rgba(255,255,255,${r() * 0.7 * bad})`;
+      o.fillRect(r() * W, by + (r() - 0.5) * 110 * u, r() * 60 * u, 3 * u);
+    }
+  }
+  /* head switching: the last lines of every field skew and tear */
+  for (let i = 0; i < 9; i++) {
+    const y = H - (27 - i * 3) * u;
+    shift(y, 3 * u, (8 + i * i * 1.5 + r() * 14) * u);
+  }
+  for (let i = 0; i < 40; i++) {
+    o.fillStyle = `rgba(255,255,255,${r() * 0.55})`;
+    o.fillRect(r() * W, H - r() * 16 * u, r() * 44 * u, 2 * u);
+  }
+  const vig = o.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 1.08);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,0.55)');
+  o.fillStyle = vig; o.fillRect(0, 0, W, H);
+  const on = ramp(t, 0, 0.16);
+  if (on < 1) { o.globalAlpha = 1 - on; o.fillStyle = C.night; o.fillRect(0, 0, W, H); o.globalAlpha = 1; }
+}
+
+window.seek = (t) => {
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  ground(t);
+  streaks(t);
+  rails(t);
+  word(t);
+  glint(t, 4.3, 0.6);
+  glint(t, 6.05, 0.55);
+  const at = lead(t);
+  const wx = (u) => SW / 2 + at.x + u * mask.width;
+  star(wx(-0.3), CY - NPX * 0.34, 90, twinkle(t, 4.3, 0.45));
+  star(wx(0.33), CY - NPX * 0.34, 120, twinkle(t, 4.78, 0.5));
+  star(wx(-0.02), CY - NPX * 0.34, 80, twinkle(t, 6.45, 0.5));
+  channel(t);
+  tagline(t);
+  tape(t);
+};
+window.seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/switch-metallatch.mp3" data-at="0.04" data-gain="-8"></audio> <!-- the deck engages -->
+<audio src="assets/sfx/glitch-machine-02.mp3" data-at="0.15" data-gain="-8"></audio> <!-- tape tracking tears, then locks -->
+<audio src="assets/sfx/whoosh-swish-4.mp3" data-at="0.68" data-gain="-8"></audio> <!-- a purple band streaks by, the word appears far off -->
+<audio src="assets/sfx/whoosh-swish-9.mp3" data-at="1.25" data-gain="-8"></audio> <!-- bands cross as the word flies in -->
+<audio src="assets/sfx/swosh-swoosh-whoosh-air-sound-fr-f1dc60.mp3" data-at="2.05" data-gain="-6"></audio> <!-- the word turns flat to camera -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="3.42" data-gain="-9"></audio> <!-- red echo closes -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="3.53" data-gain="-9"></audio> <!-- orange echo closes -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="3.63" data-gain="-8"></audio> <!-- yellow echo closes -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="3.74" data-gain="-8"></audio> <!-- cyan echo closes -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="3.84" data-gain="-7"></audio> <!-- blue echo closes -->
+<audio src="assets/sfx/impact-impactmetal-001.mp3" data-at="3.95" data-gain="-1"></audio> <!-- the last echo closes and the word turns to chrome -->
+<audio src="assets/sfx/chime-bell-01.mp3" data-at="4.04" data-gain="-6"></audio> <!-- ident chime on the chrome -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="4.60" data-gain="-7"></audio> <!-- channel number slides in -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="5.26" data-gain="-9"></audio> <!-- tagline starts to print -->
+<audio src="assets/sfx/chime-glass-004.mp3" data-at="6.32" data-gain="-9"></audio> <!-- glint on the chrome -->
+<!-- /sound -->
+</body>
+</html>
