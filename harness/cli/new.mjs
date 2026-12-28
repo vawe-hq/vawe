@@ -564,7 +564,7 @@ export function askLines(name, request, from, open, fromUrl) {
   const base = answerCommand(name, request, from, fromUrl);
   lines.push('', 'Write the answers to a file (Write tool), one `key: value` line each, for example:', ...open.slice(0, 3).map((d) => `  ${d.key}: ${d.example}`), 'then run:', `  ${base} --answers <file>`,
     'or give each one on the command line:', `  ${base} --detail ${open[0].key}="..." --detail ${open[1]?.key ?? open[0].key}="..."`,
-    'For an unattended run that guesses instead, add --defaults.');
+    'For an unattended run that guesses instead, add --defaults.', `To start from a finished film instead: vawe new ${name} --template list`);
   return lines;
 }
 

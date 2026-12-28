@@ -20,7 +20,7 @@ licence.
 
 ```bash
 npm install
-bin/vawe new hello                       # films/hello/page.html and brief.md
+bin/vawe new hello --template kinetic-quote   # films/hello/page.html
 bin/vawe dev films/hello/page.html       # -> out/hello-draft.mp4
 bin/vawe --help                          # every verb; bin/vawe <verb> --help lists its flags
 ```

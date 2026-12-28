@@ -38,9 +38,12 @@ or [llms.txt](https://vawe.dev/llms.txt).
 
 ```bash
 npm install @vawe/cli
-npx vawe new my-film --request "a 10 second title card"
+npx vawe new my-film --template kinetic-quote
 npx vawe dev films/my-film/page.html
 ```
+
+`new` prints which words to change in `page.html`. `npx vawe new my-film --template list` shows the other templates. For
+a film of your own, ask your coding agent: it starts with `--request "<the ask>"` and answers a few questions first.
 
 Needs Node 22+ and ffmpeg on PATH. The film goes in `films/` and the mp4 in `out/`, in the folder you run it
 from. The first render that needs Chrome fetches it once (about 150 MB). The package is `@vawe/cli`; its command is `vawe`. `npx vawe --help` lists the verbs. In the docs, read
@@ -52,7 +55,7 @@ From source, for work on vawe itself:
 git clone https://github.com/vawe-hq/vawe.git && cd vawe
 npm install                                  # Node 22+; ffmpeg must be on PATH
 npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
-bin/vawe new hello --request "a 10 s sting for a coffee brand"
+bin/vawe new hello --template kinetic-quote
 # then run the next: line that each command prints (AGENTS.md is the map)
 ```
 

@@ -237,7 +237,7 @@ function writeResult(verbName, call, code, reason) {
 const quietFooter =(rest) => rest.includes('--json') || rest.includes('--questions-json');
 
 function preflightNotice(verbName, rest) {
-  const untagged = untaggedLine(verbName);
+  const untagged = CHECKOUT && untaggedLine(verbName);
   if (untagged) console.error(untagged);
   if (!['new', 'dev', 'ship'].includes(verbName) || quietFooter(rest)) return;
   const st = checkInstall({ root: WORK, engine: ROOT });
@@ -319,7 +319,7 @@ async function main(args) {
     writeResult(verb.name, bareCall(), 0, null);
     return console.log(verbHelp(verb));
   }
-  const untagged = untaggedLine(verb.name);
+  const untagged = CHECKOUT && untaggedLine(verb.name);
   if (untagged) console.error(untagged);
   const asJson = JSON_RESULT_VERBS.has(verb.name) && rest.includes('--json');
   const stdoutWrite = process.stdout.write;
