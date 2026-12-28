@@ -33,4 +33,5 @@ The pixels do not name a font. The starter uses Geist; try PlusJakartaSans, Manr
 
 1. `vawe dev page.html --from <s> --to <s>` for a draft of your seconds.
 2. `vawe critique page.html --ref <ref.mp4>`: fix the worst delta first.
-3. Judge taste and the look; the numbers are already measured.
+3. `vawe frame page.html --vs <ref.mp4> --at <s,s,s>`: the ground, light, colours, glow, blur and type style must match. Change only the content.
+4. Before you show a storyboard, run `vawe frame page.html --board`: it exits 1 while a shot does not look like the reference.

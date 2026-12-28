@@ -24,6 +24,6 @@
     "Read AGENTS.md for the page contract before writing a page.",
     "Never write an em dash (U+2014) in on-screen text.",
     "Run bin/vawe dev <page> for a draft, then bin/vawe critique <page> in a session that did not write the page.",
-    "Start with the skill html-to-video in skills/: it routes to vawe-brief, vawe-page, vawe-critique, vawe-reference and vawe-transitions."
+    "Start with guides/ROUTING.md: it picks the film type. Then load the skill vawe-page in skills/, vawe-transitions for the cuts and vawe-critique for the review."
   ]
 }

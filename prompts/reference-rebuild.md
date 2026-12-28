@@ -50,8 +50,9 @@ down when the reference disagrees.
 ```
 <swap>
 Read the Spec. For every line, write KEEP or SWAP and one reason.
-KEEP: anything the reference does that we want exactly (light, pacing, curves, type scale).
-SWAP: the content (our strings, our captures, our brand from its kit), anything the reference does
+KEEP: the whole look and the whole motion: ground, light, colours, gradients, glow, blur, grain, type style
+and scale, pacing, curves, transitions. "Remix this video" means this: the same film, other content.
+SWAP: the content (our strings, our logo, our captures), anything the reference does
 that breaks a house rule (an em dash on screen, a hook over 12 words, an exit slower than its entrance,
 two adjacent transitions in one direction), anything measured off the grid, and any effect the reference shows before its cause
 in our story: a burst before the press, a pop before the window opens, a sound before its action. Our cause-effect order wins
@@ -85,11 +86,14 @@ Ask in this order; the first changes the film most. A skipped question takes its
 1. **Reference**: the mp4 to match? Default: `quality/refs/kinetic-promo/source.mp4`. Why: the SPEC comes from it, frame by frame.
 2. **Privacy**: does the film stay private with its reference? Default: private; references are in-house and never published. Why: it decides where the film lives (`films/recreations/` is ignored by git).
 3. **Content**: the strings and captures that replace the reference's? Default: vawe's own strings and captures from https://vawe.dev. Why: every SWAP line needs its replacement before the rebuild.
-4. **Kit**: the brand kit? Default: `themes/vawe.css`. Why: every colour on a SWAP line comes from it.
+4. **Look**: keep the reference's colours and type, or use a brand kit? Default: keep them. Why: a remix that changes the palette and the light no longer looks like the reference. Use a kit (`themes/vawe.css`) only when the person asks.
 5. **Threshold**: the match score that ends the loop? Default: 0.70 combined, then the frame-locked critique. Why: three passes without progress stop the loop; a number says when it is done.
 
 ## Gotchas
 
+- Before you show a storyboard, run `bin/vawe frame <page> --board`. When the folder has a `reference.json`, it
+  compares each shot with the reference and exits 1 while the light or the colours are off. It does not measure
+  glow, blur or type: look at those with `bin/vawe frame <page> --vs <ref.mp4> --at <s,s,s>`.
 - The stills before the motion: a wrong background makes every later score wrong for a reason that
   is not the motion.
 - Scene detection catches hard cuts only; a crossfade boundary still wants an eye check.

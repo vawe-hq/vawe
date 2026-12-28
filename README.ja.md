@@ -152,8 +152,8 @@ brief -> reference study -> design and kit -> key frames -> board -> draft -> mo
 
 - Codex、Cursor などのエージェントは `AGENTS.md` を読みます: セットアップ、守るべきルール、ループ、ドキュメントの索引が入っています。
   Claude Code は `CLAUDE.md` を読み、それが `AGENTS.md` を指しています。
-- `skills/` には、エージェントが段階ごとに読み込む skills があります: `html-to-video`（ここから始める）、`vawe-brief`、
-  `vawe-page`、`vawe-critique`、`vawe-transitions`、`vawe-reference`。どのエージェントでも
+- `skills/` には、エージェントが段階ごとに読み込む skills があります: `vawe-page`（ここから始める）、
+  `vawe-transitions`、`vawe-critique`、`vawe-approve`。どのエージェントでも
   `SKILL.md` を読めます。skills は `vawe` コマンドを呼びます: `npx vawe` はどこでも使え、チェックアウトした中では `bin/vawe` を使います。
   インストール方法は 2 通りあります:
 
@@ -222,7 +222,7 @@ harness/cli/       the verb table and argument parser behind it
 harness/media/     render-page.mjs · page-audio.mjs · see.mjs (the views) · ref-spec.mjs · review.mjs
 quality/gates/     page-check.mjs · anim-traps.mjs · judge.mjs · doc-refs.mjs
 prompts/           one template per film type, and prompts/moves/ (moves to copy, with clips)
-skills/            html-to-video (start here) · vawe-brief · vawe-page · vawe-critique · vawe-reference · vawe-transitions
+skills/            vawe-page (start here) · vawe-transitions · vawe-critique · vawe-approve
 taste/             rules/ (one rule per file) · craft/ · build/ (generated) · README.md (the index)
 guides/            engine and process guides (ROUTING.md picks a film type) · judge.md
 films/             <name>/page.html per film; films/examples/ holds the reference films

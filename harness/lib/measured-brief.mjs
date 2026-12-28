@@ -10,7 +10,7 @@ export const DEFAULT_LENGTH = 4;
 export const DEFAULT_TITLE = 'Say the one thing';
 
 // The facts a good brief needs, most film-changing first; look and family are phase 3 design choices, not asked here. `vawe new` asks the unanswered ones,
-// the vawe-brief skill asks them of a person, ANATOMY.md names them: this list is the only copy.
+// `vawe new` asks them of a person, ANATOMY.md names them: this list is the only copy.
 // A `required` detail stops `vawe new` until answered (or --defaults). `seen` is the request wording
 // that counts as an answer; when unsure a detail is unanswered.
 export const DETAILS = [
@@ -176,7 +176,7 @@ const swapText = (study) => `${table(['item', 'keep or swap', 'what replaces it'
   ...(study?.light ? [] : [['light map', `KEEP ${GUESS}`, 'nothing']]),
   ['strings', 'SWAP', 'our own copy'],
   ['captures', 'SWAP', 'our own captures'],
-])}\n\nMark every line of the reference's SPEC.md KEEP or SWAP. An unmarked line is a bug.`;
+])}\n\nKeep the whole look (ground, light, colours, glow, blur, type style) and the motion. Swap the content only. Mark every line of the reference's SPEC.md KEEP or SWAP. An unmarked line is a bug.`;
 
 const gatesText = (name) => `Do the gates in order. A failed gate sends you back to the one before it.
 

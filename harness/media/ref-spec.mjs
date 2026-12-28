@@ -310,8 +310,10 @@ async function analyseText(video, dir, V, W, H, fps, textFps = TEXT_FPS) {
 // ── SPEC.md ──────────────────────────────────────────────────────────────────────────────────────
 const KEEP_CHANGE = `## KEEP / CHANGE (edit this before rebuilding)
 
-KEEP (copy from the numbers below, frame for frame): timing, cuts, camera, easing, positions, blur, transitions.
-CHANGE (make your own): brand, logo, colours, fonts, copy, product screens, faces, platform UI.
+KEEP (copy from the reference, frame for frame): the whole look and the whole motion. Ground, light, colours, gradients, glow, blur, grain, type style and sizes, positions, timing, cuts, camera, easing, transitions.
+CHANGE (make your own): the content only. Words, logo, pictures, product screens, faces, platform UI.
+
+Use your own colours or fonts only when the person asks for them.
 
 Add or remove items per film. A KEEP item is checked with \`bin/vawe critique <page.html> --ref <ref.mp4>\`.
 `;

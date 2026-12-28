@@ -18,18 +18,16 @@
 
 # vawe skills
 
-Six agent skills for [vawe](https://github.com/vawe-hq/vawe), the open-source framework that renders
+Four agent skills for [vawe](https://github.com/vawe-hq/vawe), the open-source framework that renders
 one HTML page to an mp4. They take a coding agent from a film request to a brief, a page, a critique
 and a re-render.
 
 | Skill | Use it when |
 |---|---|
-| `html-to-video` | you want a video and no film exists yet; start here |
-| `vawe-brief` | you turn a request into a brief with the facts a film needs |
-| `vawe-page` | you write or edit the film's `page.html` |
+| `vawe-page` | you write or edit the film's `page.html`; start here |
 | `vawe-transitions` | you plan what carries over at each cut |
 | `vawe-critique` | you review a rendered film in a fresh session |
-| `vawe-reference` | you match a reference film line by line |
+| `vawe-approve` | the person approves a draft for the final render |
 
 ## Install
 

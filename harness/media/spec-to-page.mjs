@@ -277,7 +277,7 @@ function singlePage(spec, opts, shots, tokens, tg) {
   return `${headHtml(spec, opts, tokens, tg)}
 <body>
 <!-- ${opts.name}: starter written by \`vawe new --ref ${opts.refBase}\`. Read GUIDE.md and SPEC.md next to this file. A literal ends with
-     its error (measured ±N) or "default" (yours to decide). Keep the timing, change the brand. Loop: \`vawe critique page.html --ref ${opts.refBase}\`. -->
+     its error (measured ±N) or "default" (yours to decide). Keep the look and the timing, change only the content. Loop: \`vawe critique page.html --ref ${opts.refBase}\`. -->
 <div id="stage"></div>
 ${audioTags(spec, tg).join('\n')}
 <script type="module">
@@ -373,7 +373,7 @@ function guideMd(spec, opts, shots, tokens, groups) {
       row(['file', 'shots', 'from s', 'to s']), row(['---', '---', '---', '---']),
       ...groups.map((g, i) => row([`chapter-${i + 1}.js`, `${g[0].index}-${g[g.length - 1].index}`, g[0].show0, g[g.length - 1].show1])), '');
   }
-  L.push('## The loop', '', '1. `vawe dev page.html --from <s> --to <s>` for a draft of your seconds.', '2. `vawe critique page.html --ref <ref.mp4>`: fix the worst delta first.', '3. Judge taste and the look; the numbers are already measured.', '');
+  L.push('## The loop', '', '1. `vawe dev page.html --from <s> --to <s>` for a draft of your seconds.', '2. `vawe critique page.html --ref <ref.mp4>`: fix the worst delta first.', '3. `vawe frame page.html --vs <ref.mp4> --at <s,s,s>`: the ground, light, colours, glow, blur and type style must match. Change only the content.', '4. Before you show a storyboard, run `vawe frame page.html --board`: it exits 1 while a shot does not look like the reference.', '');
   return L.join('\n');
 }
 

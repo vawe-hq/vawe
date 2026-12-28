@@ -22,6 +22,12 @@ test('request words and length pick the other rows from ROUTING.md', () => {
   assert.equal(pickTemplate({ length: 90 }, table).template, 'prompts/directors-brief-long-form.md');
 });
 
+test('a remix of a video takes the reference rebuild template', () => {
+  for (const request of ['remix this video with content about vawe', 'a remix of clip.mp4', 'recreate this film']) {
+    assert.equal(pickTemplate({ request, length: 16 }, table).template, 'prompts/reference-rebuild.md', request);
+  }
+});
+
 test('a 20 to 30 s request names its RECIPES.md chain; other lengths name none', () => {
   const recipes = readRecipes(root);
   const chain = (request, length = 22) => pickRecipe({ request, length }, recipes)?.heading.split(',')[0] ?? null;

@@ -17,6 +17,14 @@ this skill holds the code a first draft gets wrong. Taste pitfalls: `taste/build
 
 Before DESIGN.md, decide how each look is rendered: fill `## Technique` in the brief from `taste/craft/technique.md` (what the look needs, 2 or more candidates, the pick, one `need: reason` per need). `bin/vawe` refuses the page until it is filled or waived, and the judge checks the film against the pick.
 
+## A remix of a reference video
+
+"Remix this video" means the same film with other content. Follow `prompts/reference-rebuild.md`.
+- KEEP the whole look and motion: ground, light, colours, gradients, glow, blur, grain, type style and sizes, timing, transitions.
+- CHANGE the content only: words, logo, pictures, product screens. Use your own colours only when the person asks.
+- Before you show a storyboard, run `bin/vawe frame <page> --board`. It exits 1 while a shot does not match the light and colours of the reference.
+- It does not measure glow, blur or type. Look at each effect with `bin/vawe frame <page> --vs <ref.mp4> --at s,s,s` and fix the worst pair first.
+
 ## Design system and kit (stage 3)
 
 Write `films/<name>/DESIGN.md` and `films/<name>/kit/`: ground layers, and each moving part (word, mark, bar, card, icon,

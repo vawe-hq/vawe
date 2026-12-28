@@ -22,6 +22,7 @@ import { readPlanFindings, loadOpened } from './plan-read.mjs';
 import { planLines } from '../lib/plan-findings.mjs';
 import { storyboardHtml } from '../lib/storyboard-html.mjs';
 import { resolveDuration } from './page-duration.mjs';
+import { referenceLook } from './reference-look.mjs';
 import { WORK } from '../lib/workspace.mjs';
 import { isMain } from '../lib/is-main.mjs';
 
@@ -166,6 +167,9 @@ async function main(argv) {
     if (!board.plan.length) console.log('from the docs: no finding');
     else if (showAll) console.log([`from the docs and the page, before any render (${board.plan.length}; advice, the page keeps what it does on purpose):`, ...board.plan.map((l) => `  ${l}`)].join('\n'));
     else console.log(`advice: ${docLines.length} from the docs, ${plan.advice.length} from the page (the page keeps what it does on purpose); all of it is on the board, or run with --all`);
+    const look = referenceLook(abs, board.shots.map((s) => ({ id: s.id, at: s.at, file: path.join(dir, images[s.id]) })));
+    if (look) console.log(look.lines.join('\n'));
+    if (look && !look.ok) process.exitCode = 1;
   } catch (e) {
     die(e.stack || String(e));
   } finally {

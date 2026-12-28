@@ -37,7 +37,7 @@ look, and write one line per finding under each view:
 
 With a reference: frame-locked. Pull the same five timestamps from both. For each pair write light,
 type scale, and the curve of the one thing that moves: same or not. Anything the draft added without
-a KEEP/CHANGE line is a rejection (`vawe-reference`).
+a KEEP/CHANGE line is a rejection (`prompts/reference-rebuild.md`).
 
 ## The look verbs
 

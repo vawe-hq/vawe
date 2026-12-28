@@ -22,7 +22,7 @@ const URL_WORDS = /(https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|io|ai|app|dev|co|ne
 const INVENTED_WORDS = /\b(invented|fictional|fictitious|imaginary|made[- ]up|fake|hypothetical|placeholder)\b/;
 
 const WORDS = [
-  ['reference rebuild', /\b(recreat\w*|rebuild|remake|reference)\b/],
+  ['reference rebuild', /\b(recreat\w*|remix\w*|rebuild|remake|reference)\b/],
   ['edit', /\b(my clips?|my footage|raw footage|edit (?:my|these|the) (?:clips?|videos?|recordings?))\b/],
   ['sting', /\b(sting|bumper|ident|logo reveal|intro|outro|title card|lower third|motion graphic|stat hit|teaser)\b/],
   ['long form', /\b(long form|long-form|chapters?|documentary)\b/],
