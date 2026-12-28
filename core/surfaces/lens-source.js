@@ -114,6 +114,9 @@ function pseudoSpan(src, which, parent) {
   return span;
 }
 
+// An element with no box paints nothing; one that holds SVG definitions stays, because a visible element can point at them.
+const neverPaints = (src) => src instanceof HTMLElement && getComputedStyle(src).display === 'none' && !src.querySelector('svg [id]');
+
 async function cloneInlined(src, parent = null) {
   if (src instanceof HTMLCanvasElement) {
     const img = document.createElementNS(NS, 'img');
@@ -132,7 +135,7 @@ async function cloneInlined(src, parent = null) {
   const before = src.nodeType === 1 ? pseudoSpan(src, '::before', values) : null;
   if (before) dst.appendChild(before);
   for (const child of src.childNodes) {
-    if (child.nodeType === 1 && /^(SCRIPT|STYLE)$/i.test(child.tagName)) continue;
+    if (child.nodeType === 1 && (/^(SCRIPT|STYLE)$/i.test(child.tagName) || neverPaints(child))) continue;
     dst.appendChild(await cloneInlined(child, values));
   }
   const after = src.nodeType === 1 ? pseudoSpan(src, '::after', values) : null;
