@@ -550,7 +550,7 @@ fn updating_the_timing_does_not_move_the_hold() {
 }
 
 #[test]
-fn a_running_animation_holds_at_its_end_after_the_timeline_passes_it() {
+fn a_running_animation_holds_at_its_end_until_the_timeline_goes_back() {
     let (mut tl, id) = playing(timing(100.0));
     tl.seek(60.0);
     assert_eq!(tl.play_state(id), PlayState::Running);
@@ -558,7 +558,7 @@ fn a_running_animation_holds_at_its_end_after_the_timeline_passes_it() {
     assert_eq!(tl.play_state(id), PlayState::Finished);
     assert_eq!(ct(&tl, id), Some(100.0));
     tl.seek(10.0);
-    assert_eq!(ct(&tl, id), Some(100.0));
+    assert_eq!(ct(&tl, id), Some(10.0));
 }
 
 // ---- vawe's own use: pause, then set currentTime ---------------------------------------------------------------------
@@ -608,4 +608,18 @@ fn css_animation_sync_starts_retimes_and_cancels() {
     tl.sync_css_animations(node, &[]);
     assert!(tl.animations_of(node).is_empty());
     assert!(tl.sample(&NoContext).is_empty());
+}
+
+#[test]
+fn a_finished_animation_runs_again_when_the_timeline_goes_back() {
+    let node = ve_dom::NodeId(1);
+    let mut tl = AnimationTimeline::new();
+    let frames = [KeyframeInput { props: vec![("opacity".into(), "0".into())], ..Default::default() }, KeyframeInput { props: vec![("opacity".into(), "1".into())], ..Default::default() }];
+    let timing = Timing { duration_ms: 1000.0, fill: FillMode::Both, ..Default::default() };
+    tl.animate(Effect::new(Some(node), &frames, timing, Easing::Linear).unwrap());
+    let mut at = |ms: f64| {
+        tl.seek(ms);
+        tl.sample(&NoContext)[0].value.css()
+    };
+    assert_eq!([at(1500.0), at(500.0), at(1000.0), at(250.0), at(0.0)], ["1", "0.5", "1", "0.25", "0"]);
 }

@@ -424,7 +424,7 @@ impl Animation {
         if let Some(p) = previous {
             self.set_current_time_silently(p, now);
         }
-        self.update_finished(now, false);
+        self.update_finished(now, true);
     }
 
     fn play(&mut self, now: f64) -> Result<(), String> {
@@ -493,30 +493,27 @@ impl Animation {
         self.start_time = None;
     }
 
-    /// Spec "update the finished state": a running animation that reached its limit holds there; a held one that is
-    /// no longer finished while it has a start time resumes.
+    /// Spec "update the finished state". When only the timeline moved, a held time does not count: an animation that
+    /// finished runs again when the timeline goes back before its end.
     fn update_finished(&mut self, now: f64, did_seek: bool) {
         let Some(start) = self.start_time else { return };
         if self.rate == 0.0 {
             return;
         }
-        match self.hold_time {
-            None => {
-                let cur = (now - start) * self.rate;
-                if self.is_finished_at(cur) && self.end().is_finite() {
-                    self.hold_time = Some(match (did_seek, self.rate > 0.0) {
-                        (true, _) => cur,
-                        (false, true) => cur.min(self.end()),
-                        (false, false) => cur.max(0.0),
-                    });
-                }
+        let held = self.hold_time.filter(|_| did_seek);
+        let cur = held.unwrap_or((now - start) * self.rate);
+        if self.is_finished_at(cur) && self.end().is_finite() {
+            let (limit, previous) = (if self.rate > 0.0 { self.end() } else { 0.0 }, self.hold_time);
+            self.hold_time = Some(match (did_seek, self.rate > 0.0) {
+                (true, _) => cur,
+                (false, true) => previous.unwrap_or(limit).max(limit),
+                (false, false) => previous.unwrap_or(limit).min(limit),
+            });
+        } else {
+            if let Some(h) = held {
+                self.start_time = Some(now - h / self.rate);
             }
-            Some(h) => {
-                if !self.is_finished_at(h) {
-                    self.start_time = Some(now - h / self.rate);
-                    self.hold_time = None;
-                }
-            }
+            self.hold_time = None;
         }
     }
 }
