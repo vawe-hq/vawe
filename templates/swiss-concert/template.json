@@ -1,0 +1,24 @@
+{
+  "id": "swiss-concert",
+  "title": "Swiss concert",
+  "summary": "A concert programme as a 1960s Swiss poster: circles, red note bars and rings that lock as the page turns black.",
+  "category": "titles",
+  "tier": "free",
+  "length": 10,
+  "aspect": "16:9",
+  "structure": "circles 1:2:4:8 roll into contact, red bars rise as notes with the programme, broken rings turn to grid angles, all lock into one figure as the ground turns black, end poster with a metronome dot",
+  "inputs": [
+    { "key": "series", "label": "Series name", "default": "tonraster", "where": "#series" },
+    { "key": "works", "label": "Programme (a comma starts a new line)", "default": "piano, strings, percussion", "where": "#works" },
+    { "key": "season", "label": "Season line", "default": "concert season 1962/63, third evening", "where": "#season" },
+    { "key": "date", "label": "Date and time", "default": "tuesday 14 march, 20.15", "where": "#date" },
+    { "key": "hall", "label": "Hall", "default": "volkshalle, great hall", "where": "#hall" },
+    { "key": "conductor", "label": "Conductor line", "default": "conductor, mira osk", "where": "#conductor" },
+    { "key": "soloists", "label": "Soloists", "default": "jonas ferrol, piano, ada wren, percussion", "where": "#soloists" },
+    { "key": "tickets", "label": "Tickets line", "default": "tickets fr. 3 to 8, at the door", "where": "#tickets" },
+    { "key": "accent", "label": "Spot colour", "default": "#e43c2a", "where": ":root --accent" },
+    { "key": "paper", "label": "Paper colour", "default": "#edeae1", "where": ":root --paper" },
+    { "key": "ink", "label": "Black ink colour", "default": "#12110f", "where": ":root --ink" }
+  ],
+  "tags": ["swiss", "concert", "poster", "typography", "geometric", "programme", "titles"]
+}

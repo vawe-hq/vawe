@@ -1,0 +1,294 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="10">
+<meta name="aspect" content="16:9">
+<meta name="message" content="tonraster concert evening: piano, strings, percussion">
+<meta name="spectacle" content="7.75">
+<meta name="loudness" content="-20">
+<meta name="signature" content="band=professional; ease=stop-dead; stagger=250; seam=bars; palette=off-white+black+vermilion; thread=the red unit">
+<title>Swiss concert</title>
+<!-- A concert programme as a mid-century Swiss poster, set to 120 bpm. Circles 1:2:4:8 roll into contact, red bars rise as notes, rings of doubling width lock as the ground turns black.
+  Edit the words in the text nodes and the three colours in :root. Lists split into lines at each comma. -->
+<style>
+  @font-face { font-family: "Instrument Sans"; src: url("assets/InstrumentSans.woff2") format("woff2"); font-weight: 400 700; }
+  :root {
+    --paper: #edeae1;
+    --ink: #12110f;
+    --accent: #e43c2a;
+    --u: calc(var(--vh) / 1080);
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--paper); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .t { position: absolute; margin: 0; font-family: "Instrument Sans", sans-serif; color: var(--ink); white-space: nowrap; visibility: hidden; }
+  .big { font-weight: 600; font-size: calc(var(--u) * 176); line-height: 0.94; letter-spacing: -0.048em; }
+  .small { font-weight: 500; font-size: calc(var(--u) * 40); line-height: 1.14; letter-spacing: -0.018em; }
+  .t span { display: block; }
+</style>
+</head>
+<body>
+<canvas id="art"></canvas>
+<h1 class="t big" id="series">tonraster</h1>
+<p class="t big" id="works">piano, strings, percussion</p>
+<p class="t small" id="season">concert season 1962/63, third evening</p>
+<p class="t small" id="date">tuesday 14 march, 20.15</p>
+<p class="t small" id="hall">volkshalle, great hall</p>
+<p class="t small" id="conductor">conductor, mira osk</p>
+<p class="t small" id="soloists">jonas ferrol, piano, ada wren, percussion</p>
+<p class="t small" id="tickets">tickets fr. 3 to 8, at the door</p>
+<script type="module">
+import { grain } from '../../core/surfaces/material.js';
+await document.fonts.load('600 100px "Instrument Sans"');
+await document.fonts.load('500 40px "Instrument Sans"');
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const ramp = (t, from, to) => clamp((t - from) / (to - from));
+const stop = (p) => Math.pow(p, 1.7);
+const snap = (p) => 1 - Math.pow(1 - p, 4);
+const lerp = (a, b, p) => a + (b - a) * p;
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PAPER = css('--paper'), INK = css('--ink'), ACCENT = css('--accent');
+
+const art = $('art');
+const W = Math.round(innerWidth * devicePixelRatio), H = Math.round(innerHeight * devicePixelRatio);
+art.width = W; art.height = H;
+const ctx = art.getContext('2d');
+const K = H / 1080;
+
+function ground(color, seed) {
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = color; g.fillRect(0, 0, W, H);
+  grain(c, 0, { amount: 0.035, seed });
+  return c;
+}
+const paperGround = ground(PAPER, 3), inkGround = ground(INK, 5);
+
+// a comma starts a new line, so one text node holds each list
+function lines(el) {
+  const parts = el.textContent.split(',').map((s) => s.trim()).filter(Boolean);
+  el.textContent = '';
+  parts.forEach((p, i) => {
+    const s = document.createElement('span');
+    s.textContent = i < parts.length - 1 ? `${p},` : p;
+    el.append(s);
+  });
+}
+['works', 'season', 'date', 'hall', 'conductor', 'soloists', 'tickets'].forEach((id) => lines($(id)));
+
+function place(id, x, y, show, { max = 860, color = INK, small } = {}) {
+  const el = $(id);
+  el.style.visibility = show ? 'visible' : 'hidden';
+  if (!show) return;
+  if (small !== undefined) el.className = `t ${small ? 'small' : 'big'}`;
+  el.style.left = `calc(var(--u) * ${x})`;
+  el.style.top = `calc(var(--u) * ${y})`;
+  el.style.color = color;
+  el.style.fontSize = '';
+  const wide = el.offsetWidth * 1080 / innerHeight;
+  if (wide > max) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * max / wide}px`;
+}
+function reveal(id, from) {
+  [...$(id).children].forEach((s, i) => { s.style.visibility = from(i) ? 'inherit' : 'hidden'; });
+}
+
+const rect = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+const disc = (x, y, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
+const rad = (d) => d * Math.PI / 180;
+
+/* circles 1:2:4:8, each rolling round the one before until its beat */
+const R8 = { x: 1700, y: -60, r: 680 };
+const CHAIN = [
+  { r: 340, on: R8, to: 163.8, from: 205, at: 0.45, land: 1.0 },
+  { r: 170, to: 151, from: 252, at: 0.95, land: 1.5 },
+  { r: 85, to: 37, from: 215, at: 1.45, land: 2.0, unit: true },
+];
+function circles(t) {
+  const p = stop(ramp(t, -0.6, 0.25));
+  let prev = { x: lerp(R8.x + 520, R8.x, p), y: lerp(R8.y - 350, R8.y, p), r: R8.r };
+  disc(prev.x, prev.y, prev.r, INK);
+  let still = R8;
+  for (const c of CHAIN) {
+    const d = still.r + c.r;
+    const a = rad(lerp(c.from, c.to, stop(ramp(t, c.at, c.land))));
+    const x = still.x + d * Math.cos(a), y = still.y + d * Math.sin(a);
+    if (t >= c.at) disc(x, y, c.r, c.unit ? ACCENT : INK);
+    still = { x: still.x + d * Math.cos(rad(c.to)), y: still.y + d * Math.sin(rad(c.to)), r: c.r };
+  }
+}
+
+/* bars: they rise to cover the sheet, then stand at note heights */
+const BARS = [
+  { x: 0, w: 954, notes: [[0, 712], [0, 712], [0, 712], [0, 712]] },
+  { x: 960, w: 330, notes: [[282, 1008], [396, 1080], [216, 940], [330, 1008]] },
+  { x: 1296, w: 246, notes: [[486, 1080], [306, 960], [432, 1080], [246, 900]] },
+  { x: 1548, w: 96, notes: [[168, 888], [240, 816], [120, 1008], [444, 1080]] },
+  { x: 1650, w: 270, notes: [[0, 720], [0, 600], [0, 840], [0, 648]] },
+];
+const RISE = [2.5, 2.625, 2.75, 2.8125, 2.875];
+const NOTE_AT = [3.0, 4.0, 4.25, 4.5];
+function barAt(i, t) {
+  const b = BARS[i];
+  if (t < RISE[i]) return null;
+  let top = 1080 * (1 - snap(ramp(t, RISE[i], RISE[i] + 0.3))), bottom = 1080;
+  NOTE_AT.forEach((at, n) => {
+    const p = snap(ramp(t, at + i * 0.03, at + i * 0.03 + 0.2));
+    if (p === 0) return;
+    top = lerp(top, b.notes[n][0], p);
+    bottom = lerp(bottom, b.notes[n][1], p);
+  });
+  const out = stop(ramp(t, 4.95 + i * 0.03, 5.2 + i * 0.03));
+  if (out > 0) {
+    const h = bottom - top;
+    if (i % 2 === 0) { top -= (bottom + 20) * out; bottom = top + h; } else { top += (1100 - top) * out; bottom = top + h; }
+  }
+  return { x: b.x, w: b.w, top, bottom };
+}
+function bars(t) {
+  if (t < 2.5 || t >= 5.6) return;
+  const whole = t < 3.0;
+  BARS.forEach((b, i) => {
+    const s = barAt(i, t);
+    if (s) rect(s.x, s.top, s.w + (whole && i < BARS.length - 1 ? 7 : 0), s.bottom - s.top, ACCENT);
+  });
+}
+
+/* the metronome: the red unit steps along the bar tops, then ticks round the ring centre */
+const HUB = { x: 1380, y: 540 };
+function unit(t) {
+  if (t < 3.25) return;
+  const seat = (i) => { const s = barAt(i, Math.min(t, 4.99)); return { x: s.x + s.w / 2, y: s.top - 48 }; };
+  let pos = seat(1);
+  if (t >= 4.0) pos = seat(2);
+  if (t >= 4.25) pos = seat(3);
+  if (t >= 4.5) pos = seat(1);
+  if (t >= 4.75) pos = seat(2);
+  if (t >= 5.0) {
+    const p = snap(ramp(t, 5.0, 5.3)), from = seat(2);
+    pos = { x: lerp(from.x, HUB.x, p), y: lerp(from.y, HUB.y, p) };
+  }
+  if (t >= 8.25) {
+    const step = Math.floor((t - 8.25) / 0.5) + 1;
+    const a = rad(-90 + 45 * (step - 1) + 45 * snap(ramp(t, 8.25 + (step - 1) * 0.5, 8.37 + (step - 1) * 0.5)));
+    const out = step === 1 ? snap(ramp(t, 8.25, 8.37)) : 1;
+    pos = { x: HUB.x + Math.cos(a) * 128 * out, y: HUB.y + Math.sin(a) * 128 * out };
+  }
+  disc(pos.x, pos.y, 42, ACCENT);
+}
+
+/* rings of doubling width about one centre; every gap meets on one wedge when they lock */
+const RINGS = [
+  { r: 196, w: 4, a: 0, span: 225, land: 5.75, turn: -1 },
+  { r: 214, w: 8, a: 90, span: 180, land: 6.0, turn: 1 },
+  { r: 238, w: 16, a: 315, span: 135, land: 6.25, turn: -1 },
+  { r: 270, w: 32, a: 45, span: 225, land: 6.5, turn: 1 },
+  { r: 318, w: 64, a: 180, span: 90, land: 6.75, turn: -1, accent: true },
+  { r: 398, w: 128, a: 270, span: 180, land: 6.0, turn: 1 },
+  { r: 566, out: 860, w: 256, a: 0, span: 135, land: 5.5, turn: -1 },
+];
+const WIND = 7.25, LOCK = 7.75, WEDGE = 225;
+const enters = (ring) => Math.max(5.25, ring.land - 0.5);
+function ringPose(ring, t) {
+  const p = stop(ramp(t, enters(ring), ring.land));
+  let a = ring.a - ring.turn * 135 * (1 - p), span = ring.span, r = ring.r;
+  const lock = Math.pow(ramp(t, WIND, LOCK), 2.4);
+  if (lock > 0) {
+    const delta = ((WEDGE - ring.a) * ring.turn % 360 + 360) % 360;
+    a = ring.a + ring.turn * delta * lock;
+    span = lerp(ring.span, 270, lock);
+    r = lerp(ring.r, ring.out ?? ring.r, lock);
+  }
+  return { a, span, r };
+}
+function rings(t, color) {
+  if (t < 5.25) return;
+  for (const ring of RINGS) {
+    if (t < enters(ring)) continue;
+    const { a, span, r } = ringPose(ring, t);
+    ctx.fillStyle = ring.accent ? ACCENT : color;
+    ctx.beginPath();
+    ctx.arc(HUB.x, HUB.y, r + ring.w, rad(a), rad(a + span));
+    ctx.arc(HUB.x, HUB.y, r, rad(a + span), rad(a), true);
+    ctx.fill();
+  }
+}
+/* the black ground is swept on like a clock hand while the rings wind to the lock */
+function night(t) {
+  const p = Math.pow(ramp(t, WIND, LOCK), 1.6);
+  if (p <= 0) return;
+  ctx.save();
+  if (p < 1) {
+    ctx.beginPath();
+    ctx.moveTo(HUB.x, HUB.y);
+    ctx.arc(HUB.x, HUB.y, 2600, rad(135), rad(135 + 360 * p));
+    ctx.closePath();
+    ctx.clip();
+  }
+  ctx.drawImage(inkGround, 0, 0, 1920, 1080);
+  rings(t, PAPER);
+  ctx.restore();
+}
+
+function words(t) {
+  const first = t < 2.625, second = t >= 3.0 && t < 5.0, third = t >= LOCK;
+  if (first) place('series', 1066, 812, t >= 0.5, { max: 780, small: false });
+  else place('series', 96, 188, third, { max: 800, color: PAPER, small: false });
+
+  if (third) place('works', 96, 486, true, { max: 360, color: PAPER, small: true });
+  else place('works', 96, 150, second && t >= 3.25, { max: 850, small: false });
+  reveal('works', (i) => third || t >= 3.25 + i * 0.25);
+
+  place('season', 96, 830, first && t >= 0.75, { max: 420 });
+  place('date', third ? 488 : 536, third ? 486 : 830, (first && t >= 1.25) || t >= 8.25, { max: 400, color: third ? PAPER : INK });
+  place('hall', third ? 488 : 536, third ? 602 : 930, (first && t >= 1.25) || t >= 8.25, { max: 400, color: third ? PAPER : INK });
+  place('tickets', 96, 718, t >= 8.25, { max: 800, color: PAPER });
+  const names = t >= 3.5 && t < 6.75, up = t >= 5.25;
+  place('conductor', 96, up ? 96 : 800, names, { max: 340 });
+  place('soloists', up ? 312 : 488, up ? 96 : 800, names && t >= 3.75, { max: up ? 230 : 440 });
+}
+
+window.seek = (t) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(paperGround, 0, 0);
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  if (t < 3.2) circles(t);
+  bars(t);
+  rings(t, INK);
+  night(t);
+  unit(t);
+  words(t);
+};
+window.seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="0.24" data-gain="-8"></audio> <!-- the 8 circle stops -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.49" data-gain="-9"></audio> <!-- series name snaps to its column -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="1.00" data-gain="-8"></audio> <!-- the 4 circle meets it -->
+<audio src="assets/sfx/tick-001.mp3" data-at="1.25" data-gain="-9"></audio> <!-- date block -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="1.50" data-gain="-8"></audio> <!-- the 2 circle meets -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="2.00" data-gain="-7"></audio> <!-- the red unit circle meets -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="2.56" data-gain="-6"></audio> <!-- bars rise over the sheet -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="3.24" data-gain="-9"></audio> <!-- piano -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="3.49" data-gain="-9"></audio> <!-- strings and conductor -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="3.74" data-gain="-9"></audio> <!-- percussion and soloists -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="4.00" data-gain="-8"></audio> <!-- unit steps to the next bar -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="4.25" data-gain="-8"></audio> <!-- unit steps -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="4.50" data-gain="-8"></audio> <!-- unit steps -->
+<audio src="assets/sfx/whoosh-swish-9.mp3" data-at="5.05" data-gain="-10"></audio> <!-- bars leave -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="5.49" data-gain="-9"></audio> <!-- widest ring stops -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="5.75" data-gain="-9"></audio> <!-- thinnest ring stops -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="5.99" data-gain="-9"></audio> <!-- two rings stop -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="6.25" data-gain="-9"></audio> <!-- ring stops -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="6.49" data-gain="-9"></audio> <!-- ring stops -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="6.75" data-gain="-8"></audio> <!-- red ring stops -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="7.39" data-gain="-7"></audio> <!-- rings wind to the lock -->
+<audio src="assets/sfx/impact-impactmetal-001.mp3" data-at="7.75" data-gain="-1"></audio> <!-- rings lock and the ground is black -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="8.24" data-gain="-9"></audio> <!-- unit ticks, ticket block -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="8.74" data-gain="-10"></audio> <!-- unit ticks -->
+<audio src="assets/sfx/chime-glass-004.mp3" data-at="9.00" data-gain="-7"></audio> <!-- end chime -->
+<!-- /sound -->
+</body>
+</html>

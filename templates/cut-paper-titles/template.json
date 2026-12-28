@@ -1,0 +1,24 @@
+{
+  "id": "cut-paper-titles",
+  "title": "Cut paper titles",
+  "summary": "A 12 s thriller title sequence in cut paper: a key, a staircase, a door, then the sheets shut to a slit and tear open.",
+  "category": "titles",
+  "tier": "free",
+  "length": 12,
+  "aspect": "16:9",
+  "structure": "a key lands across paper slabs, the sheet wipes to a climbing staircase, a hand turns the key in a door, two sheets close to a slit and fly apart to the hand-cut title",
+  "inputs": [
+    { "key": "title", "label": "Film title (splits into two lines)", "default": "One Key Too Many", "where": "#title" },
+    { "key": "role-1", "label": "Credit 1 role", "default": "directed by", "where": "#role-1" },
+    { "key": "name-1", "label": "Credit 1 name", "default": "Margo Vellani", "where": "#name-1" },
+    { "key": "role-2", "label": "Credit 2 role", "default": "written by", "where": "#role-2" },
+    { "key": "name-2", "label": "Credit 2 name", "default": "Teodor Hasp", "where": "#name-2" },
+    { "key": "role-3", "label": "Credit 3 role", "default": "music by", "where": "#role-3" },
+    { "key": "name-3", "label": "Credit 3 name", "default": "Ivo Brandling", "where": "#name-3" },
+    { "key": "cream", "label": "Cream paper", "default": "#ebe2ca", "where": ":root --cream" },
+    { "key": "black", "label": "Black paper", "default": "#16130f", "where": ":root --black" },
+    { "key": "orange", "label": "Burnt orange paper", "default": "#d4541f", "where": ":root --orange" },
+    { "key": "blue", "label": "Deep blue paper", "default": "#1e3a68", "where": ":root --blue" }
+  ],
+  "tags": ["cut paper", "stop motion", "title sequence", "mid-century", "thriller", "collage", "hand lettering"]
+}

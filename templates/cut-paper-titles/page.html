@@ -1,0 +1,326 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="16:9">
+<meta name="message" content="One Key Too Many, a thriller">
+<meta name="spectacle" content="9">
+<meta name="loudness" content="-20">
+<meta name="signature" content="band=professional; ease=stop-motion-12fps; stagger=83; seam=paper slabs; palette=cream+black+burnt orange+deep blue; thread=the key">
+<title>Cut paper titles</title>
+<!-- A mid-century thriller title sequence in cut paper, stepped at 12 fps: a key, a staircase, a door, then the slabs close to a slit and fly apart to the title.
+  Edit the words in #words and the colours in :root. The capitals are drawn from assets/letters.js (A to Z, 0 to 9 and common marks). -->
+<style>
+  :root {
+    --cream: #ebe2ca;
+    --black: #16130f;
+    --orange: #d4541f;
+    --blue: #1e3a68;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--cream); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="Cut paper title sequence"></canvas>
+<div id="words" hidden>
+  <h1 id="title">One Key Too Many</h1>
+  <p id="role-1">directed by</p><p id="name-1">Margo Vellani</p>
+  <p id="role-2">written by</p><p id="name-2">Teodor Hasp</p>
+  <p id="role-3">music by</p><p id="name-3">Ivo Brandling</p>
+</div>
+<script type="module">
+import { grain, hash01 } from '../../core/surfaces/material.js';
+import { rng } from '../../core/motion/springs.js';
+import { LETTERS } from './assets/letters.js';
+
+const FPS = 12;
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const CREAM = css('--cream'), BLACK = css('--black'), ORANGE = css('--orange'), BLUE = css('--blue');
+const words = (id) => document.getElementById(id).textContent.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\u2019/g, "'");
+
+const art = document.getElementById('art');
+const W = Math.round(innerWidth * devicePixelRatio), H = Math.round(innerHeight * devicePixelRatio);
+art.width = W; art.height = H;
+const ctx = art.getContext('2d');
+const K = H / 1080;
+
+/* paper tooth: fine speckle and a few fibres, multiplied over everything */
+const tooth = document.createElement('canvas');
+tooth.width = W; tooth.height = H;
+{
+  const g = tooth.getContext('2d');
+  g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H);
+  grain(tooth, 0, { amount: 0.13, seed: 11 });
+  const r = rng(29);
+  g.lineWidth = K;
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * W, y = r() * H, a = r() * Math.PI * 2, l = (4 + r() * 12) * K;
+    g.strokeStyle = r() < 0.5 ? 'rgba(90,80,70,0.16)' : 'rgba(255,255,255,0.6)';
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+}
+
+/* a scissor edge: long sides become a few slightly wrong straight cuts */
+function ragged(pts, seed, amount) {
+  const out = [];
+  pts.forEach(([x, y], i) => {
+    const [nx, ny] = pts[(i + 1) % pts.length];
+    const len = Math.hypot(nx - x, ny - y), cuts = Math.max(1, Math.round(len / 190));
+    for (let k = 0; k < cuts; k++) {
+      const u = k / cuts, j = (hash01(seed, i, k) - 0.5) * 2 * amount;
+      const px = x + (nx - x) * u, py = y + (ny - y) * u;
+      out.push([px - ((ny - y) / (len || 1)) * j, py + ((nx - x) / (len || 1)) * j]);
+    }
+  });
+  return out;
+}
+function trace(rings) {
+  ctx.beginPath();
+  for (const ring of rings) {
+    ring.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+  }
+}
+let frame = 0;
+/* one piece of paper: hand cut outline, a hairline cut shadow, and a boil as if re-placed between exposures */
+function paper(pts, color, seed, { dx = 0, dy = 0, turn = 0, pivot, holes = [], rough = 4, shadow = true } = {}) {
+  const boil = Math.floor(frame / 3);
+  const bx = (hash01(seed, boil, 1) - 0.5) * 2.4, by = (hash01(seed, boil, 2) - 0.5) * 2.4;
+  const rings = [pts, ...holes].map((r, i) => ragged(r, seed + i * 31, rough));
+  const c = pivot ?? pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]);
+  ctx.save();
+  ctx.translate(dx + bx + c[0], dy + by + c[1]);
+  ctx.rotate(turn * Math.PI / 180);
+  ctx.translate(-c[0], -c[1]);
+  if (shadow) {
+    ctx.save(); ctx.translate(3, 4); trace(rings); ctx.fillStyle = 'rgba(12,8,4,0.26)'; ctx.fill('evenodd'); ctx.restore();
+  }
+  trace(rings); ctx.fillStyle = color; ctx.fill('evenodd');
+  ctx.restore();
+}
+const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+const ellipse = (cx, cy, rx, ry, n) => Array.from({ length: n }, (_, i) => {
+  const a = (i / n) * Math.PI * 2 + 0.2;
+  return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
+});
+
+/* hand cut capitals: every letter sits a little off its line */
+const GAP = 9, SPACE = 34;
+const measure = (text) => [...text].reduce((w, ch) => w + (LETTERS[ch] ? LETTERS[ch][0] + GAP : SPACE), -GAP);
+function type(text, x, y, cap, color, { max = 1700, seed = 1, align = 'left', shown = Infinity, shadow = false } = {}) {
+  const wide = measure(text);
+  if (wide <= 0) return;
+  const s = Math.min(cap / 100, max / wide);
+  let pen = align === 'center' ? x - (wide * s) / 2 : x;
+  const twitch = Math.floor(frame / 4);
+  [...text].forEach((ch, i) => {
+    const g = LETTERS[ch];
+    if (!g) { pen += SPACE * s; return; }
+    const [w, outline] = g;
+    const at = pen;
+    pen += (w + GAP) * s;
+    if (i >= shown) return;
+    const k = seed * 101 + i;
+    const size = s * (0.95 + hash01(k, 3) * 0.1);
+    const lift = (hash01(k, 4) - 0.5) * cap * 0.085;
+    const rings = outline.split('/').map((r, n) => r.split(' ').map((p, m) => {
+      const [u, v] = p.split(',').map(Number);
+      return [at + u * size + (hash01(k + n * 17, m, 5) - 0.5) * size * 3, y + lift + (v - 100) * size + cap + (hash01(k + n * 17, m, 6) - 0.5) * size * 3];
+    }));
+    const turn = (hash01(k, 7) - 0.5) * 5 + (hash01(k, twitch, 8) - 0.5) * 0.9;
+    ctx.save();
+    ctx.translate(at + (w * size) / 2, y + cap / 2);
+    ctx.rotate(turn * Math.PI / 180);
+    ctx.translate(-at - (w * size) / 2, -y - cap / 2);
+    if (shadow) { ctx.save(); ctx.translate(3, 4); trace(rings); ctx.fillStyle = 'rgba(12,8,4,0.3)'; ctx.fill('evenodd'); ctx.restore(); }
+    trace(rings); ctx.fillStyle = color; ctx.fill('evenodd');
+    ctx.restore();
+  });
+}
+
+/* stop motion: a piece is off, then jumps in over a few exposures */
+const JERK = [0.3, 0.72, 0.94, 1];
+const jerk = (at) => (frame < at ? 0 : JERK[Math.min(frame - at, JERK.length - 1)]);
+const from = (at, dist) => (1 - jerk(at)) * dist;
+
+/* the key: bow with a cut eye, shaft, two teeth; drawn pointing right from its bow centre */
+function key(x, y, s, color, seed, { turn = 0 } = {}) {
+  const P = (list) => list.map(([u, v]) => [x + u * s, y + v * s]);
+  const pivot = [x, y];
+  paper(P([[150, -38], [1190, -44], [1232, -6], [1190, 40], [1105, 40], [1100, 205], [1022, 208], [1018, 128], [972, 126], [968, 186], [888, 190], [884, 40], [150, 42]]), color, seed + 1, { turn, pivot, rough: 4 * s });
+  paper(P([[-200, -70], [-130, -185], [10, -212], [140, -170], [205, -50], [196, 82], [105, 185], [-40, 210], [-160, 140], [-214, 40]]), color, seed, {
+    turn, pivot, rough: 5 * s, holes: [P([[-92, -46], [-30, -98], [50, -86], [86, -12], [56, 76], [-30, 96], [-90, 40]])],
+  });
+}
+
+/* one scissor-cut hand reaching left, index over thumb, the other fingers curled; (x, y) is the pinch */
+function hand(x, y, color, cuff, grip = 0) {
+  const P = (list) => list.map(([u, v]) => [x + u * 1.18, y + v * 1.18]);
+  paper(P([[304, -108], [700, -140], [700, 160], [318, 122]]), cuff, 71);
+  paper(P([[0, -30], [16, -50], [76, -70], [172, -112], [262, -116], [334, -94], [346, 108], [272, 134], [262, 180], [232, 200], [204, 176], [194, 212], [162, 222], [138, 196], [134, 166], [108, 152], [58, 120], [8, 66 - 36 * grip], [6, 42 - 36 * grip], [30, 30 - 36 * grip], [72, 52 - 24 * grip], [130, 66], [172, 30], [152, -18], [92, -32], [34, -16], [8, -12]]), color, 72, { rough: 2 });
+  for (const [from, to] of [[[262, 180], [214, 116]], [[196, 210], [150, 134]]]) paper(P([from, [to[0] + 4, to[1]], [to[0] - 3, to[1] + 4]]), 'rgba(22,19,15,0.55)', 73, { rough: 1, shadow: false });
+}
+
+/* shot 1: the key is laid across three slabs */
+function shotKey() {
+  ctx.fillStyle = CREAM; ctx.fillRect(0, 0, 1920, 1080);
+  paper(box(-40, -40, 590, 1160), ORANGE, 2);
+  paper([[690, -40], [1960, -40], [1960, 210], [700, 184]], BLACK, 3, { dy: -from(0, 260) });
+  paper([[1716, 640], [1960, 632], [1960, 1120], [1730, 1120]], BLACK, 4, { dx: from(2, 260) });
+  if (frame >= 1) key(392 + (frame >= 18 ? 26 : 0) + (frame >= 30 ? 30 : 0), 446 + from(1, 700), 1.06, BLACK, 10, { turn: frame >= 24 && frame < 28 ? 3 : frame >= 30 ? -2 : 0 });
+  if (frame >= 9) type(words('role-1'), 706, 724, 50, BLACK, { seed: 3, max: 900 });
+  if (frame >= 12) type(words('name-1'), 702, 816, 148, BLACK, { seed: 4, max: 940 });
+}
+
+/* shot 2: the shaft is re-cut into a staircase */
+const STEPS = 7;
+function shotStairs() {
+  ctx.fillStyle = ORANGE; ctx.fillRect(0, 0, 1920, 1080);
+  for (let k = 0; k < STEPS; k++) {
+    const at = 37 + k * 2;
+    if (frame < at) continue;
+    const x = 330 + k * 232, top = 1000 - k * 128;
+    paper([[x, top], [1980, top + 6], [1980, 1130], [x + 6, 1130]], BLACK, 20 + k, { dy: from(at, 150), shadow: false });
+  }
+  if (frame >= 36 && frame < 38) paper(box(230, 962, 1760, 92), BLACK, 19);
+  if (frame >= 50) {
+    const k = Math.min(STEPS - 1, Math.floor((frame - 50) / 2));
+    key(418 + k * 232, 930 - k * 128, 0.24, CREAM, 40, { turn: (frame % 4 < 2 ? -6 : 4) });
+  }
+  if (frame >= 39) type(words('role-2'), 130, 150, 50, BLACK, { seed: 5, max: 700 });
+  if (frame >= 42) type(words('name-2'), 126, 242, 142, BLACK, { seed: 6, max: 940 });
+}
+
+/* shot 3: the hand takes the key to the door */
+const HOLE = [1340, 492];
+const REACH = [760, 560, 400, 300, 230, 150, 70, 24];
+function shotDoor() {
+  ctx.fillStyle = BLUE; ctx.fillRect(0, 0, 1920, 1080);
+  paper([[1074, 74], [1606, 92], [1622, 1120], [1060, 1120]], BLACK, 50, { dy: from(64, 700) });
+  if (frame >= 68) {
+    const [hx, hy] = HOLE;
+    paper(ellipse(hx, hy, 88, 90, 11), CREAM, 51, { rough: 2 });
+    paper([[hx - 40, hy + 60], [hx + 40, hy + 60], [hx + 80, hy + 244], [hx - 76, hy + 240]], CREAM, 52, { rough: 2 });
+  }
+  const open = [28, 70, 118, 170][Math.min(frame - 92, 3)];
+  if (frame >= 92) paper([[1074, 74], [1074 + open, 80], [1060 + open * 0.55, 1120], [1060, 1120]], ORANGE, 53, { rough: 3 });
+  if (frame >= 70) type(words('role-3'), 118, 372, 50, CREAM, { seed: 7, max: 700 });
+  if (frame >= 73) type(words('name-3'), 114, 464, 142, CREAM, { seed: 8, max: 880 });
+  if (frame >= 75) {
+    const reach = REACH[Math.min(frame - 75, REACH.length - 1)];
+    const x = HOLE[0] + 34 + reach;
+    const turn = frame < 88 ? 0 : [30, 62, 90][Math.min(frame - 88, 2)];
+    ctx.save();
+    ctx.beginPath(); ctx.rect(HOLE[0] - 4, 0, 1920, 1080); ctx.clip();
+    ctx.translate(x + 52, HOLE[1] + 6); ctx.scale(-1, 1 - Math.sin(turn * Math.PI / 180) * 0.62); ctx.translate(-(x + 52), -(HOLE[1] + 6));
+    key(x + 52, HOLE[1] + 6, 0.29, ORANGE, 60);
+    ctx.restore();
+    hand(x + 62, HOLE[1] + 14, CREAM, ORANGE, Math.sin(turn * Math.PI / 180));
+  }
+}
+
+/* the title */
+function lines(text) {
+  const parts = text.split(/\s+/);
+  if (parts.length < 2) return [text];
+  let best = 1, score = Infinity;
+  for (let i = 1; i < parts.length; i++) {
+    const s = Math.max(measure(parts.slice(0, i).join(' ')), measure(parts.slice(i).join(' ')));
+    if (s < score) { score = s; best = i; }
+  }
+  return [parts.slice(0, best).join(' '), parts.slice(best).join(' ')];
+}
+function shotTitle() {
+  ctx.fillStyle = CREAM; ctx.fillRect(0, 0, 1920, 1080);
+  const [top, bottom] = lines(words('title'));
+  paper([[96, 48], [1836, 70], [1822, 540], [110, 524]], BLACK, 80, { dy: -from(108, 420), turn: from(108, -5) });
+  paper([[190, 570], [1736, 554], [1748, 878], [182, 894]], ORANGE, 81, { dy: from(108, 420), turn: from(108, 4) });
+  paper([[-40, 952], [1070, 938], [1076, 1120], [-40, 1120]], BLACK, 82, { dx: -from(111, 1300) });
+  paper([[1780, 640], [1960, 636], [1960, 900], [1788, 892]], BLUE, 83, { dx: from(112, 300) });
+  type(top, 960, 130, 326, CREAM, { seed: 9, align: 'center', max: 1540, shown: frame - 108, shadow: true });
+  if (bottom) type(bottom, 960, 612, 226, BLACK, { seed: 12, align: 'center', max: 1420, shown: frame - 110 });
+  if (frame >= 116) key(1290, 980, 0.4, BLACK, 90, { turn: frame % 24 < 12 ? 0 : -5 });
+}
+
+/* two black sheets shut to a slit, hold, then tear away as four pieces */
+const SHUT = [180, 430, 660, 830, 920, 944];
+function shutter() {
+  if (frame < 96) return;
+  if (frame < 108) {
+    const reach = SHUT[Math.min(frame - 96, SHUT.length - 1)] + (frame >= 104 ? (frame - 103) * 2 : 0);
+    if (frame >= 101) { ctx.fillStyle = ORANGE; ctx.fillRect(900, 0, 120, 1080); }
+    paper([[-60, -60], [reach, -60], [reach + 14, 1140], [-60, 1140]], BLACK, 85);
+    paper([[1920 - reach + 12, -60], [1980, -60], [1980, 1140], [1920 - reach - 4, 1140]], BLACK, 86);
+    return;
+  }
+  const out = [0.16, 0.52, 0.86, 1.1][frame - 108];
+  if (out === undefined) return;
+  paper([[-60, -60], [962, -60], [952, 500], [-60, 640]], BLACK, 87, { dx: -1200 * out, dy: -700 * out, turn: -22 * out });
+  paper([[-60, 640], [952, 500], [962, 1140], [-60, 1140]], BLACK, 88, { dx: -1250 * out, dy: 620 * out, turn: 18 * out });
+  paper([[958, -60], [1980, -60], [1980, 420], [968, 590]], BLACK, 89, { dx: 1180 * out, dy: -680 * out, turn: 20 * out });
+  paper([[968, 590], [1980, 420], [1980, 1140], [958, 1140]], BLACK, 91, { dx: 1240 * out, dy: 640 * out, turn: -16 * out });
+}
+
+window.seek = (t) => {
+  frame = Math.floor(t * FPS + 1e-4);
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  if (frame < 36) {
+    shotKey();
+    if (frame >= 33) {
+      const out = [0.14, 0.42, 0.8][frame - 33];
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, 1920, 1080 * out); ctx.clip();
+      ctx.fillStyle = ORANGE; ctx.fillRect(0, 0, 1920, 1080);
+      ctx.restore();
+      paper(box(-60, 1080 * out - 40, 2040, 80), BLACK, 19);
+    }
+  } else if (frame < 66) {
+    shotStairs();
+    if (frame >= 63) {
+      paper([[1980, -60], [1980 - [500, 1150, 1780][frame - 63], -60], [1980 - [620, 1270, 1900][frame - 63], 1140], [1980, 1140]], BLUE, 49);
+      if (frame === 65) paper([[1074, 620], [1606, 638], [1622, 1120], [1060, 1120]], BLACK, 50);
+    }
+  } else if (frame < 108) {
+    shotDoor();
+  } else {
+    shotTitle();
+  }
+  shutter();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(tooth, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+};
+window.seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="0.12" data-gain="-7"></audio> <!-- the black sheet lands -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="0.35" data-gain="-7"></audio> <!-- the key slides up -->
+<audio src="assets/sfx/card-place-2.mp3" data-at="0.74" data-gain="-8"></audio> <!-- directed by -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="0.96" data-gain="-8"></audio> <!-- first name -->
+<audio src="assets/sfx/switch-metallatch.mp3" data-at="1.99" data-gain="-9"></audio> <!-- the key rocks -->
+<audio src="assets/sfx/paper-02.mp3" data-at="2.51" data-gain="-6"></audio> <!-- the sheet wipes to the stairs -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="3.18" data-gain="-8"></audio> <!-- step -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="3.73" data-gain="-8"></audio> <!-- step -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="3.46" data-gain="-8"></audio> <!-- second name -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="4.25" data-gain="-7"></audio> <!-- top step -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="4.50" data-gain="-9"></audio> <!-- the key climbs -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="4.83" data-gain="-9"></audio> <!-- the key climbs -->
+<audio src="assets/sfx/paper-bookflip2.mp3" data-at="5.32" data-gain="-5"></audio> <!-- the blue sheet crosses -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="5.72" data-gain="-7"></audio> <!-- the door stands -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="6.29" data-gain="-8"></audio> <!-- third name -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="6.55" data-gain="-8"></audio> <!-- the hand reaches -->
+<audio src="assets/sfx/switch-metallatch.mp3" data-at="6.81" data-gain="-6"></audio> <!-- the key enters -->
+<audio src="assets/sfx/switch-metallatch.mp3" data-at="7.41" data-gain="-5"></audio> <!-- the key turns -->
+<audio src="assets/sfx/paper-bookflip1.mp3" data-at="7.60" data-gain="-6"></audio> <!-- the door opens -->
+<audio src="assets/sfx/paper-02.mp3" data-at="7.76" data-gain="-6"></audio> <!-- two sheets close -->
+<audio src="assets/sfx/stamp-chop.mp3" data-at="8.42" data-gain="-5"></audio> <!-- the slit is shut -->
+<audio src="assets/sfx/impact-wood-slam-02.mp3" data-at="8.99" data-gain="-2"></audio> <!-- the sheets fly apart -->
+<audio src="assets/sfx/paper-bookflip3.mp3" data-at="9.25" data-gain="-7"></audio> <!-- title letters are laid -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="9.70" data-gain="-8"></audio> <!-- the key is laid -->
+<audio src="assets/sfx/switch-metallatch.mp3" data-at="10.98" data-gain="-10"></audio> <!-- the key rocks -->
+<!-- /sound -->
+</body>
+</html>
