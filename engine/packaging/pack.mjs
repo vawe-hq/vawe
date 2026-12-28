@@ -1,19 +1,14 @@
 // node packaging/pack.mjs <platform> <binary> <version> <outdir> --third-party <THIRD-PARTY.md> [--angle <dir>]
-// Writes the npm package folder @vawe/engine-<platform>. darwin-arm64 needs --angle: the folder scripts/build-angle.sh
+// Writes the npm package folder @vawe/engine-<platform>. darwin-arm64 needs --angle: the folder engine/scripts/build-angle.sh
 // installs, with the ANGLE license beside it as LICENSE-ANGLE. The engine loads ANGLE from the folder of its binary.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { PLATFORMS } from './platforms.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ANGLE_FILES = ['libEGL.dylib', 'libGLESv2.dylib', 'REVISION'];
-const PLATFORMS = {
-  'darwin-arm64': { os: ['darwin'], cpu: ['arm64'] },
-  'darwin-x64': { os: ['darwin'], cpu: ['x64'] },
-  'linux-x64': { os: ['linux'], cpu: ['x64'], libc: ['glibc'] },
-  'linux-arm64': { os: ['linux'], cpu: ['arm64'], libc: ['glibc'] },
-};
 
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { angle: { type: 'string' }, 'third-party': { type: 'string' } } });
 const [platform, binary, version, outdir] = positionals;
@@ -46,7 +41,7 @@ fs.writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify({
   ...PLATFORMS[platform],
   files: ['bin', 'NOTICE', 'THIRD-PARTY.md', 'LICENSE-ANGLE'],
   license: 'Apache-2.0',
-  repository: { type: 'git', url: 'git+https://github.com/vawe-hq/vawe-engine.git' },
+  repository: { type: 'git', url: 'git+https://github.com/vawe-hq/vawe.git', directory: 'engine' },
   publishConfig: { access: 'public' },
 }, null, 2)}\n`);
 console.log(dir);

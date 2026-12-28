@@ -2,9 +2,7 @@
 
 `canvas-all.html` draws every canvas 2d feature the engine supports (gradients, dashes, shadows, clip, composite, blur, text, drawImage). It uses no assets.
 
-Chrome reference: `scripts/chrome-refs.sh <vawe-repo> tests/pages tests/pages/canvas-all.html 0,0.5 refs 960x540`, then `vawe-engine conformance tests/pages --chrome-ref refs`. The page needs the vawe `core/` and `assets/` folders beside it (symlink them). Last SSIM: 0.9943.
-
-Add it to `verify/golden.txt` when that file lands on main.
+Chrome reference: `engine/scripts/chrome-refs.sh engine/tests/pages engine/tests/pages/canvas-all.html 0,0.5 out/refs 960x540`, then `vawe-engine conformance engine/tests/pages --chrome-ref out/refs`. Last SSIM: 0.9943.
 
 `video/page.html` shows five `<video>` layers (trim, rate, object-fit, object-position, opacity) from `video/clip.mp4`, a 2 s testsrc clip made with ffmpeg. Needs ffmpeg and ffprobe. A page reads files in its own folder as well as under the root, so `verify tests/pages` needs no flags; the page's `<meta name="verify-size" content="640x360">` sets its frame size.
 
@@ -16,4 +14,4 @@ Last SSIM: 0.979 at 640x360, with the rotated rounded video. Pictures are filter
 
 `layout/abs-containing-block.html` places absolutely positioned boxes with no positioned ancestor (against the viewport), inside a positioned box with a border, and with auto insets (the static position). Last SSIM: 0.9999.
 
-`motion/webgpu.html` fails verify against a flat Chrome frame. Chrome draws the page (a `vawe dev --engine chrome` draft shows it), but `bin/vawe frame` captures with `--disable-gpu-compositing`, and that capture leaves a WebGPU canvas blank. A new ref from `scripts/chrome-refs.sh` is flat too, so the fix is in the vawe capture lane, not in the ref.
+`motion/webgpu.html` fails verify against a flat Chrome frame. Chrome draws the page (a `vawe dev --engine chrome` draft shows it), but `bin/vawe frame` captures with `--disable-gpu-compositing`, and that capture leaves a WebGPU canvas blank. A new ref from `engine/scripts/chrome-refs.sh` is flat too, so the fix is in the vawe capture lane, not in the ref.

@@ -1,4 +1,4 @@
-//! Every value in tests/css/values.json (scripts/css-values.mjs makes it from the CSS grammar, with Chrome's answers) is
+//! Every value in tests/css/values.json (engine/scripts/css-values.mjs makes it from the CSS grammar, with Chrome's answers) is
 //! either computed as Chrome computes it or refused. tests/css/values-open.txt lists the ones that are not computed yet.
 
 use std::collections::BTreeMap;

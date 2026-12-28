@@ -3,12 +3,12 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.0.1"
+version = "2.0.1"
 edition = "2024"
 rust-version = "1.89"
 publish = false
 license = "Apache-2.0"
-repository = "https://github.com/vawe-hq/vawe-engine"
+repository = "https://github.com/vawe-hq/vawe"
 
 # Every external version is pinned exactly. vello 0.12.1 requires wgpu ^30 (not 31) and peniko/kurbo/skrifa as below;
 # vello_svg 0.12.0 requires usvg ^0.48 (not 0.51). Change a pin only with ARCHITECTURE.md.

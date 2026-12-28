@@ -1,7 +1,7 @@
 # CSS diff report: vawe-engine against Chrome
 
 Pages 524, pass 506, fail 7, error 11, no ref 0. SSIM threshold 0.98 (mean of R, G, B, 7x7 windows), the 320x180 corner of a 1920x1080 render at t=0.
-Engine binary `../../../../../private/tmp/claude-501/s/347155091399/scratchpad/engine-cp2`, repo at 7d33ba1. Regenerate: `node scripts/gen-css-pages.mjs && node scripts/css-diff.mjs`.
+Engine binary `../../../../../private/tmp/claude-501/s/347155091399/scratchpad/engine-cp2`, repo at 7d33ba1. Regenerate: `node engine/scripts/gen-css-pages.mjs && node engine/scripts/css-diff.mjs`.
 Side-by-side (Chrome, engine, difference x4) for each failure: `tests/css/diffs/<page>.png` (not committed).
 
 ## By property (worst first)

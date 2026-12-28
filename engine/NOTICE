@@ -26,4 +26,4 @@ In the compiled binary:
 In the macOS arm64 npm package:
 
 - ANGLE (libEGL.dylib, libGLESv2.dylib), built from the revision in the REVISION file with
-  scripts/build-angle.sh. Its license is in LICENSE-ANGLE.
+  engine/scripts/build-angle.sh. Its license is in LICENSE-ANGLE.

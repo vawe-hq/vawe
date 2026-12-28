@@ -37,13 +37,13 @@ test('dev defaults to auto, ship to chrome', () => {
   assert.equal(parseEngine(parseArgs(verb('ship'), [page]).values.engine), 'chrome');
 });
 
-test('the binary is VAWE_ENGINE_BIN, else package, sibling/local build, or vawe-engine on PATH', () => {
+test('the binary is VAWE_ENGINE_BIN, else the build in engine/, the package, or vawe-engine on PATH', () => {
   assert.equal(engineBin({ VAWE_ENGINE_BIN: '/x/ve' }), '/x/ve');
   assert.equal(engineBin({}, () => { throw new Error('absent'); }, () => false), 'vawe-engine');
-  assert.equal(engineBin({}, (id) => `/n/${id}`), `/n/@vawe/engine-${process.platform}-${process.arch}/bin/vawe-engine`);
+  assert.equal(engineBin({}, (id) => `/n/${id}`, () => false), `/n/@vawe/engine-${process.platform}-${process.arch}/bin/vawe-engine`);
   assert.equal(engineBin({ VAWE_ENGINE_BIN: '/x/ve' }, () => '/never'), '/x/ve');
-  const sibling = engineBin({}, () => { throw new Error('absent'); }, (p) => p.endsWith('vawe-engine/target/release/vawe-engine'));
-  assert.ok(sibling.endsWith('vawe-engine/target/release/vawe-engine'));
+  const built = engineBin({}, () => '/never', (p) => p.endsWith('/engine/target/release/vawe-engine'));
+  assert.ok(built.endsWith('/engine/target/release/vawe-engine'));
 });
 
 test('chrome keeps the Chrome step untouched', () => {

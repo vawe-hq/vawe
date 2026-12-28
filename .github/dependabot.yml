@@ -18,3 +18,12 @@ updates:
     groups:
       engine:
         patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /engine
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      crates:
+        patterns: ["*"]

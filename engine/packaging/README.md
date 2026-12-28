@@ -18,4 +18,4 @@ node packaging/third-party.mjs aarch64-apple-darwin > /tmp/THIRD-PARTY.md
 node packaging/pack.mjs darwin-arm64 target/release/vawe-engine 0.0.1 /tmp/npm --third-party /tmp/THIRD-PARTY.md --angle ~/.cache/vawe-engine/angle
 ```
 
-`--angle` needs `LICENSE-ANGLE` in that folder. `scripts/build-angle.sh` puts it there.
+`--angle` needs `LICENSE-ANGLE` in that folder. `engine/scripts/build-angle.sh` puts it there.

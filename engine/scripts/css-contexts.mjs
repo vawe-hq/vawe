@@ -2,19 +2,15 @@
 // Writes tests/css/contexts.json: the values of tests/css/values.json, and `will-change` of every property, that make a block
 // a stacking context ("s") or the containing block of its absolute ("a") or fixed ("f") descendants in Chrome.
 // crates/ve-style/tests/css_contexts.rs asks the engine for the same.
-// usage: node scripts/css-contexts.mjs <vawe-repo>
+// usage: node engine/scripts/css-contexts.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const [repo] = process.argv.slice(2);
-if (!repo) {
-  console.error('usage: node scripts/css-contexts.mjs <vawe-repo>');
-  process.exit(2);
-}
 const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.join(here, '..', '..');
 const css = path.join(here, '..', 'tests', 'css');
 const values = JSON.parse(fs.readFileSync(path.join(css, 'values.json'), 'utf8'));
 const cases = Object.fromEntries(Object.entries(values).map(([name, of]) => [name, Object.keys(of)]));

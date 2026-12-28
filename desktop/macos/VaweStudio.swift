@@ -315,17 +315,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             }
         }
 
-        var cursor = URL(fileURLWithPath: repoRoot).standardizedFileURL
-        for _ in 0..<8 {
-            let parent = cursor.deletingLastPathComponent()
-            if parent.path == cursor.path { break }
-            let siblingURL = parent
-                .appendingPathComponent("vawe-engine/target/release/vawe-engine")
-                .standardizedFileURL
-            if fm.isExecutableFile(atPath: siblingURL.path) {
-                return siblingURL.path
-            }
-            cursor = parent
+        let repoBuild = (repoRoot as NSString).appendingPathComponent("engine/target/release/vawe-engine")
+        if fm.isExecutableFile(atPath: repoBuild) {
+            return repoBuild
         }
 
         let localBin = (NSHomeDirectory() as NSString).appendingPathComponent(".local/bin/vawe-engine")

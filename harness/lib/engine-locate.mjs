@@ -7,33 +7,21 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const siblingBins = () => {
-  const dirs = [];
-  let cur = ROOT;
-  for (let i = 0; i < 4; i++) {
-    const parent = path.dirname(cur);
-    if (parent === cur) break;
-    dirs.push(path.join(parent, 'vawe-engine', 'target', 'release', 'vawe-engine'));
-    cur = parent;
-  }
-  return dirs;
-};
+const REPO_BUILD = path.join(ROOT, 'engine', 'target', 'release', 'vawe-engine');
 const localBin = () => path.join(os.homedir(), '.local', 'bin', 'vawe-engine');
 
 export const enginePackage = (platform = process.platform, arch = process.arch) => `@vawe/engine-${platform}-${arch}`;
 
 export function locateEngine(env = process.env, resolve = (id) => createRequire(import.meta.url).resolve(id), exists = fs.existsSync) {
   if (env.VAWE_ENGINE_BIN) return { bin: env.VAWE_ENGINE_BIN, source: 'env' };
+  if (exists(REPO_BUILD)) return { bin: REPO_BUILD, source: 'repo' };
   try { return { bin: resolve(`${enginePackage()}/bin/vawe-engine`), source: 'package' }; } catch { /* not installed */ }
-  for (const candidate of siblingBins()) {
-    if (exists(candidate)) return { bin: candidate, source: 'sibling' };
-  }
   const local = localBin();
   if (exists(local)) return { bin: local, source: 'local' };
   return { bin: 'vawe-engine', source: 'path' };
 }
 
-// The binary: VAWE_ENGINE_BIN, then the platform package, then a sibling Rust build or ~/.local/bin, then vawe-engine on PATH.
+// The binary: VAWE_ENGINE_BIN, then the build in engine/, then the platform package, then ~/.local/bin, then vawe-engine on PATH.
 export function engineBin(env = process.env, resolve = (id) => createRequire(import.meta.url).resolve(id), exists = fs.existsSync) {
   return locateEngine(env, resolve, exists).bin;
 }

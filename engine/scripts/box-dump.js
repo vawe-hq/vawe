@@ -1,4 +1,4 @@
-// The boxes of a seeked page, evaluated as `(<this file>)()` in Chrome (scripts/chrome-boxes.mjs) and in the engine
+// The boxes of a seeked page, evaluated as `(<this file>)()` in Chrome (engine/scripts/chrome-boxes.mjs) and in the engine
 // (`vawe-engine verify --boxes`), so both sides measure with the same code. Keys are element paths from <body>.
 async () => {
   const SKIP = new Set(['script', 'style', 'meta', 'link', 'title', 'head', 'template', 'noscript', 'br', 'audio', 'source', 'track']);

@@ -125,7 +125,7 @@ enum Command {
         /// Exit 3 when any page uses an unsupported feature or a frame is below --min-ssim
         #[arg(long)]
         strict: bool,
-        /// Folder of Chrome reference pngs named <page path with / as __>@<seconds>.png (scripts/chrome-refs.sh makes them)
+        /// Folder of Chrome reference pngs named <page path with / as __>@<seconds>.png (engine/scripts/chrome-refs.sh makes them)
         #[arg(long)]
         chrome_ref: Option<PathBuf>,
         #[arg(long, default_value_t = 0.98)]
@@ -161,7 +161,7 @@ enum Command {
         /// Print mean ms per stage for each page
         #[arg(long)]
         timings: bool,
-        /// The vawe checkout whose bin/vawe makes Chrome frames; default $VAWE_REPO
+        /// The vawe checkout whose bin/vawe makes Chrome frames; default $VAWE_REPO, else the checkout around the working directory
         #[arg(long)]
         vawe_repo: Option<PathBuf>,
         /// Where Chrome frames are cached by page hash; default $VE_REFS_CACHE or ~/.cache/vawe-engine/chrome-refs
@@ -277,9 +277,9 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
         Command::Check { page, root } => check::run_check(&page, root.as_deref()),
         Command::Conformance { dir, strict, chrome_ref, min_ssim } => conformance::run_conformance(&dir, strict, chrome_ref.as_deref(), min_ssim),
         Command::Verify { paths, golden, golden_file, at, size, min_ssim, out, no_chrome, boxes, timings, vawe_repo, refs_cache, chrome_jobs, root: core_root } => {
-            let repo = vawe_repo.or_else(|| std::env::var_os("VAWE_REPO").map(PathBuf::from));
+            let repo = vawe_repo.or_else(tools::refs::default_repo);
             let (pages, root, skipped) = if golden {
-                let repo = repo.clone().ok_or_else(|| CliError::new(ExitCode::Usage, "--golden needs the vawe repo", "pass --vawe-repo <checkout> or set VAWE_REPO"))?;
+                let repo = repo.clone().ok_or_else(|| CliError::new(ExitCode::Usage, "--golden needs the vawe repo", "run it inside a vawe checkout, or pass --vawe-repo <checkout>"))?;
                 let (pages, skipped) = tools::verify::golden_pages(golden_file.as_deref(), &repo)?;
                 (pages, Some(repo), skipped)
             } else {

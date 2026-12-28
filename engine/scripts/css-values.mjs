@@ -3,7 +3,7 @@
 // Chrome gives it. crates/ve-style/tests/css_values.rs asks the engine for the same.
 // Writes crates/ve-style/src/typed/initial.tsv too: per property, its computed text undeclared (`currentcolor` for the text
 // color) and the values that compute to the same.
-// usage: node scripts/css-values.mjs <vawe-repo> <node_modules with css-tree and mdn-data>
+// usage: node engine/scripts/css-values.mjs <node_modules with css-tree and mdn-data>
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,9 +11,10 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const [repo, modules] = process.argv.slice(2);
+const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const [modules] = process.argv.slice(2);
 if (!modules) {
-  console.error('usage: node scripts/css-values.mjs <vawe-repo> <node_modules with css-tree and mdn-data>');
+  console.error('usage: node engine/scripts/css-values.mjs <node_modules with css-tree and mdn-data>');
   process.exit(2);
 }
 const need = createRequire(path.join(path.resolve(modules), 'x.js'));

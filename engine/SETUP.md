@@ -79,18 +79,18 @@ Offline or behind a proxy: download `librusty_v8-<version>.a` for the `v8` versi
 
 ## 4. Build ANGLE (for WebGL pages)
 
-A page that calls `getContext('webgl')` or `getContext('webgl2')` needs ANGLE (libEGL and libGLESv2, Metal backend). The engine loads it at run time. Skip this step if no film of yours uses WebGL. Three.js films with the WebGL renderer use it. Without ANGLE the render stops with exit code 3 and a line that names `scripts/build-angle.sh`. The reason for this design is in `docs/webgl-approach.md`.
+A page that calls `getContext('webgl')` or `getContext('webgl2')` needs ANGLE (libEGL and libGLESv2, Metal backend). The engine loads it at run time. Skip this step if no film of yours uses WebGL. Three.js films with the WebGL renderer use it. Without ANGLE the render stops with exit code 3 and a line that names `engine/scripts/build-angle.sh`. The reason for this design is in `docs/webgl-approach.md`.
 
 ```sh
 cd ~/vawe-work/vawe-engine
-scripts/build-angle.sh
+engine/scripts/build-angle.sh
 ```
 
 Expect: the last line is `installed ANGLE <hash> in /Users/<you>/.cache/vawe-engine/angle`.
 
 - It takes about 15 minutes (12 to fetch sources, 4 to compile) and about 9 GB of disk. Keep 12 GB free. After the build you may delete `~/.cache/vawe-engine/angle-build`. The result is 6 MB.
 - It needs network access to chromium.googlesource.com and Google storage, `python3` and `curl`.
-- The Chrome version is fixed in the script (`CHROME`). It must match `.puppeteerrc.cjs` in vawe. If vawe changes that version, run `CHROME=<new version> scripts/build-angle.sh` again. A mismatch makes the engine refuse WebGL (exit 3).
+- The Chrome version is fixed in the script (`CHROME`). It must match `.puppeteerrc.cjs` in vawe. If vawe changes that version, run `CHROME=<new version> engine/scripts/build-angle.sh` again. A mismatch makes the engine refuse WebGL (exit 3).
 - Another install folder: set `OUT=<dir>` for the build, and `VE_ANGLE_DIR=<dir>` when you run the engine.
 
 Check:
@@ -186,7 +186,7 @@ target/release/vawe-engine verify --golden
 Expect: a table with `PASS` and `1 of 1 pages pass`. Then the golden table, with a line `<n> golden page(s) skipped: not in this checkout` when your clone lacks some pages.
 
 - Chrome frames are made once with `bin/vawe frame` and cached in `~/.cache/vawe-engine/chrome-refs`. The first run of a page is slower. A change in the cache path: `VE_REFS_CACHE=<dir>`.
-- `scripts/chrome-refs.sh` makes the frames by hand. Its usage is in the first lines of the file.
+- `engine/scripts/chrome-refs.sh` makes the frames by hand. Its usage is in the first lines of the file.
 - `verify --golden` runs the pages in `verify/golden.txt`, relative to the vawe checkout. A listed page that is not in your vawe clone is skipped and counted (`skipped: not in this checkout`). A page that exists and fails makes the command exit 3.
 
 ## 9. Exit codes
@@ -212,7 +212,7 @@ Measured on one M-series Mac with other builds running at the same time.
 | clone engine | 5 s | 30 MB |
 | clone vawe | 2 min 20 s | 1.2 GB |
 | `cargo build --release -p ve-cli` | 10 min | 2.1 GB (`target/`) |
-| `scripts/build-angle.sh` | 16 min (12 fetch, 4 compile) | 9 GB while building, 6 MB kept |
+| `engine/scripts/build-angle.sh` | 16 min (12 fetch, 4 compile) | 9 GB while building, 6 MB kept |
 | `npm install` and fonts | 20 s | 150 MB |
 | smoke test, `solid.html` | 17 s | |
 | smoke test, `colour-sting` through vawe | 14 s | 6 MB |
@@ -225,8 +225,8 @@ Measured on one M-series Mac with other builds running at the same time.
 | `linker ... not found` or `xcrun: error` during `cargo build` | Install the command line tools (step 1). |
 | `error: font not loaded: <name>: ... file is missing` (exit 3) | Run `node generators/media/fonts.mjs` in vawe (step 5). |
 | `vawe-engine was not found` | The clones are not siblings and `VAWE_ENGINE_BIN` is not set (step 6). |
-| `WebGL needs ANGLE: no ANGLE build` (exit 3) | Run `scripts/build-angle.sh` (step 4). |
-| ANGLE message about another revision (exit 3) | Chrome pin changed in vawe. Rebuild: `CHROME=<version from .puppeteerrc.cjs> scripts/build-angle.sh`. |
+| `WebGL needs ANGLE: no ANGLE build` (exit 3) | Run `engine/scripts/build-angle.sh` (step 4). |
+| ANGLE message about another revision (exit 3) | Chrome pin changed in vawe. Rebuild: `CHROME=<version from .puppeteerrc.cjs> engine/scripts/build-angle.sh`. |
 | `python3_bin_reldir.txt not found` in the ANGLE build | An old copy of `build-angle.sh`. `git pull`, run `depot_tools/ensure_bootstrap` in the `angle-build` folder, run the script again. |
 | `unsupported css property: ...` (exit 3) | The page uses CSS the engine does not draw yet. Change the page, or use `--engine chrome`. |
 | `--engine native cannot render this call: ...` | The call needs a feature only Chrome has. Use `--engine auto`. |

@@ -2,7 +2,7 @@
 # Usage: make dev PAGE=films/<name>/page.html [ARGS="--from 2 --to 6"]
 
 .DEFAULT_GOAL := help
-.PHONY: dev ship critique spec studio e2e test install-hooks help
+.PHONY: dev ship critique spec studio e2e test engine engine-test install-hooks help
 
 dev:      ; @bin/vawe dev $(PAGE) $(ARGS)
 ship:     ; @bin/vawe ship $(PAGE) $(ARGS)
@@ -11,6 +11,8 @@ spec:     ; @bin/vawe see $(REF) --spec $(ARGS)
 studio:   ; @bin/vawe dev $(PAGE) --studio $(ARGS)
 e2e:      ; @bin/vawe-dev e2e
 test:     ; @bin/vawe-dev test
+engine:   ; @cd engine && cargo build --release --locked -p ve-cli
+engine-test: ; @cd engine && cargo test --locked --workspace
 
 install-hooks:
 	git config core.hooksPath .githooks

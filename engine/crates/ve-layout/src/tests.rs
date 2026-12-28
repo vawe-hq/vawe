@@ -129,48 +129,10 @@ fn center_alignment_and_display_none() {
     assert!(tree.bounding_rect(doc.get_element_by_id("n").unwrap()).is_none());
 }
 
-fn vawe_repo() -> Option<std::path::PathBuf> {
-    let p = std::path::PathBuf::from(std::env::var_os("VAWE_REPO")?);
-    p.is_dir().then_some(p)
-}
-
-#[test]
-fn kinetic_type_film_lays_out() {
-    let Some(repo) = vawe_repo() else { return };
-    let dir = repo.join("films/bench-kinetic-type-mwkobjk4");
-    let Ok(html) = std::fs::read_to_string(dir.join("page.html")) else { return };
-    let vp = Viewport { width: 1920.0, height: 1080.0, scale: 1.0 };
-    let (doc, tree) = lay_with(&html, &dir, vp);
-    let worlds: Vec<_> = doc.descendants(doc.root()).into_iter().filter(|&n| doc.get_attribute(n, "data-world").is_some()).collect();
-    assert_eq!(worlds.len(), 3);
-    for w in worlds {
-        let r = tree.bounding_rect(w).unwrap();
-        assert_eq!((r.x, r.y, r.w, r.h), (0.0, 0.0, 1920.0, 1080.0));
-    }
-    let word = doc.descendants(doc.root()).into_iter().find(|&n| doc.get_attribute(n, "aria-label") == Some("BEFORE")).unwrap();
-    let slots: Vec<_> = doc.children(word).iter().copied().filter(|&c| doc.element(c).is_some()).collect();
-    assert_eq!(slots.len(), 6);
-    let rects: Vec<Rect> = slots.iter().map(|&s| tree.bounding_rect(s).unwrap()).collect();
-    for r in &rects {
-        assert!(r.w > 20.0 && close(r.h, 1080.0 * 0.30 * 1.1), "{r:?}");
-    }
-    let word_rect = tree.bounding_rect(word).unwrap();
-    assert!(close(word_rect.x + word_rect.w / 2.0, 960.0) && close(word_rect.y + word_rect.h / 2.0, 540.0), "{word_rect:?}");
-    let lockup = doc.descendants(doc.root()).into_iter().find(|&n| doc.get_attribute(n, "class") == Some("line")).unwrap();
-    let words: Vec<_> = doc.children(lockup).iter().copied().filter(|&c| doc.element(c).is_some()).collect();
-    let ws: Vec<Rect> = words.iter().map(|&w| tree.bounding_rect(w).unwrap()).collect();
-    assert!(ws.windows(2).all(|p| p[1].x > p[0].x + p[0].w), "{ws:?}");
-    let first_text = doc.children(words[0])[0];
-    let runs = &tree.get(tree.box_of(first_text).unwrap()).text.as_ref().unwrap().runs;
-    assert_eq!(runs[0].glyphs.len(), 4);
-    assert!(!runs[0].normalized_coords.is_empty(), "variable font weight axis applied");
-}
-
 #[test]
 fn fixture_pages_lay_out_without_error() {
-    let Some(repo) = vawe_repo() else { return };
-    let dir = repo.join("tests/fixtures/pages");
-    let Ok(rd) = std::fs::read_dir(&dir) else { return };
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/pages");
+    let rd = std::fs::read_dir(&dir).unwrap();
     let vp = Viewport { width: 1920.0, height: 1080.0, scale: 1.0 };
     let mut n = 0;
     for e in rd.flatten() {

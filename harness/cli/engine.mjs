@@ -14,7 +14,7 @@ export { enginePackage, engineBin, angleDir, engineStatus };
 export const ENGINES = ['chrome', 'native', 'auto'];
 export const engineFlag = (fallback) => ({
   name: 'engine', type: 'string', default: fallback,
-  help: 'chrome, native (the vawe-engine binary: VAWE_ENGINE_BIN, else the @vawe/engine-<platform> package, else vawe-engine on PATH) or auto (native when `vawe-engine check` passes, else chrome with one line naming what native lacks). native and auto render in the foreground; the <audio> tags of the page are mixed in as on chrome (a whole render only).',
+  help: 'chrome, native (the vawe-engine binary: VAWE_ENGINE_BIN, else the build in engine/, else the @vawe/engine-<platform> package, else vawe-engine on PATH) or auto (native when `vawe-engine check` passes, else chrome with one line naming what native lacks). native and auto render in the foreground; the <audio> tags of the page are mixed in as on chrome (a whole render only).',
 });
 export const ENGINE_FLAG = engineFlag('chrome');
 
@@ -62,8 +62,8 @@ function refusalReason({ status, output, failure }) {
  * and is called only when the decision needs it. Pure given the probe.
  */
 export function decideEngine({ mode, blockers, probe }) {
-  const missing = 'vawe-engine was not found: build it and set VAWE_ENGINE_BIN to its path, or put it on PATH';
-  const refusedMissing = 'vawe-engine was not found\nfix: build it and set VAWE_ENGINE_BIN to its path, or put it on PATH';
+  const missing = 'vawe-engine was not found: run npm install @vawe/cli again, or make engine in a checkout, or set VAWE_ENGINE_BIN to the path of the binary';
+  const refusedMissing = 'vawe-engine was not found\nfix: run npm install @vawe/cli again, or make engine in a checkout, or set VAWE_ENGINE_BIN to the path of the binary';
   if (mode === 'native') {
     if (blockers.length) return { use: 'refuse', line: `--engine native cannot render this call: ${blockers.join(', ')}\nfix: use --engine chrome, or --engine auto, which falls back to chrome` };
     if (probe().missing) return { use: 'refuse', line: refusedMissing };

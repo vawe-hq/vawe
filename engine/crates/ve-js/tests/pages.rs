@@ -168,9 +168,8 @@ fn timers_run_in_virtual_time() {
     assert_eq!(value(&mut p, "window.order"), r#"["a","raf","b"]"#);
 }
 
-fn repo() -> Option<PathBuf> {
-    let root = PathBuf::from(std::env::var_os("VAWE_REPO")?);
-    root.join("core/engine/page-clock.js").is_file().then_some(root)
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
 fn html_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -187,7 +186,7 @@ fn html_files(dir: &Path, out: &mut Vec<PathBuf>) {
 
 #[test]
 fn vawe_fixture_pages_run() {
-    let Some(root) = repo() else { return };
+    let root = repo();
     let mut files = Vec::new();
     html_files(&root.join("tests/fixtures/pages"), &mut files);
     files.sort();
@@ -225,7 +224,7 @@ fn vawe_fixture_pages_run() {
 
 #[test]
 fn bench_film_runs_and_seeks_deterministically() {
-    let Some(root) = repo() else { return };
+    let root = repo();
     let page = root.join("films/bench-kinetic-type-mwkobjk4/page.html");
     if !page.is_file() {
         return;

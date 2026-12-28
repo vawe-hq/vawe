@@ -1,18 +1,14 @@
 #!/usr/bin/env node
 // Records in tests/anim/chrome.json what Chrome answers for every cell of tests/anim/cascade.html at 0.5 s.
-// usage: node scripts/anim-refs.mjs <vawe-repo>
+// usage: node engine/scripts/anim-refs.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const repo = process.argv[2] || process.env.VAWE_REPO;
-if (!repo) {
-  console.error('usage: node scripts/anim-refs.mjs <vawe-repo>');
-  process.exit(2);
-}
 const scripts = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.join(scripts, '..', '..');
 const dir = path.join(scripts, '..', 'tests', 'anim');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'anim-refs-'));
 const html = fs.readFileSync(path.join(dir, 'cascade.html'), 'utf8');

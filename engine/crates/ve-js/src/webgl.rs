@@ -491,7 +491,7 @@ fn load_angle() -> Result<Angle, String> {
 }
 
 fn angle() -> Result<&'static Angle, JsErrorBox> {
-    ANGLE.get_or_init(load_angle).as_ref().map_err(|e| JsErrorBox::generic(format!("WebGL needs ANGLE: {e}. Build it with scripts/build-angle.sh, or set VE_ANGLE_DIR to the folder of that build")))
+    ANGLE.get_or_init(load_angle).as_ref().map_err(|e| JsErrorBox::generic(format!("WebGL needs ANGLE: {e}. Build it with engine/scripts/build-angle.sh, or set VE_ANGLE_DIR to the folder of that build")))
 }
 
 /// ANGLE's Metal backend draws black when contexts are current on two threads at once (measured: parallel pages read

@@ -1,5 +1,5 @@
 {
-  "_doc": "One entry per property and kind. kind picks a page template in scripts/gen-css-pages.mjs. A value is a string (the test rule sets prop: value on the kind's target) or an object: v (the value), css (raw declarations on the target), host (declarations on #host, for the inherited case). base is raw css added before the test rule. $CHECK and $SVGIMG stand for a data-uri url().",
+  "_doc": "One entry per property and kind. kind picks a page template in engine/scripts/gen-css-pages.mjs. A value is a string (the test rule sets prop: value on the kind's target) or an object: v (the value), css (raw declarations on the target), host (declarations on #host, for the inherited case). base is raw css added before the test rule. $CHECK and $SVGIMG stand for a data-uri url().",
   "props": [
     {"prop": "position", "kind": "abs", "values": ["absolute", "relative", "static", "fixed"]},
     {"prop": "top", "kind": "abs", "values": ["20%", "calc(100% - 40px)", "-30%", "calc(50% + 1em)", "calc(var(--vh) * 10)", "0"]},

@@ -21,6 +21,15 @@ pub fn default_cache() -> PathBuf {
     }
 }
 
+/// `$VAWE_REPO`, else the nearest folder above the working directory that holds `bin/vawe`.
+pub fn default_repo() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("VAWE_REPO") {
+        return Some(PathBuf::from(p));
+    }
+    let cwd = std::env::current_dir().ok()?;
+    cwd.ancestors().find(|d| d.join("bin/vawe").is_file()).map(Path::to_path_buf)
+}
+
 /// The page html plus the names and sizes of the files beside it, so an edited asset or kit file makes new references.
 pub fn page_hash(page: &Path) -> std::io::Result<u64> {
     let mut bytes = std::fs::read(page)?;

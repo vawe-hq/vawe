@@ -1,5 +1,5 @@
 //! A value makes a stacking context ("s") or the containing block of absolute ("a") or fixed ("f") boxes exactly when it does in
-//! Chrome, or it is refused. scripts/css-contexts.mjs asks Chrome for every value of tests/css/values.json.
+//! Chrome, or it is refused. engine/scripts/css-contexts.mjs asks Chrome for every value of tests/css/values.json.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

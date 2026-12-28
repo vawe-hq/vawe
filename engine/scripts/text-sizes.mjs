@@ -3,7 +3,7 @@
 // line-height normal and 1.3, two lines per sample, renders the pages with the engine and with Chrome
 // and reports how many sizes put both baselines on the same pixel as Chrome.
 //
-//   node scripts/text-sizes.mjs [--engine <bin>] [--vawe <checkout>] [--list]
+//   node engine/scripts/text-sizes.mjs [--engine <bin>] [--vawe <checkout>] [--list]
 //
 // Pages go to tests/text-sizes/pages, Chrome refs are cached by page hash in tests/text-sizes/refs.
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ const LINE_HEIGHTS = ['normal', '1.3'];
 const { values: opt } = parseArgs({
   options: {
     engine: { type: 'string', default: process.env.VAWE_ENGINE || path.join(repo, 'target', 'release', 'vawe-engine') },
-    vawe: { type: 'string', default: process.env.VAWE_REPO || '' },
+    vawe: { type: 'string', default: path.join(repo, '..') },
     list: { type: 'boolean', default: false },
   },
 });

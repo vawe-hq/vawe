@@ -94,7 +94,7 @@ fn chrome_boxes(refs: &ChromeRefs, page: &Path, size: (u32, u32), t: f64) -> Res
     let dir = chrome_cache(refs).join(format!("{hash:016x}-{}x{}-{tools:08x}", size.0, size.1));
     let file = dir.join(format!("{}.json", time_key(t)));
     if !file.exists() {
-        let repo = refs.vawe_repo.as_ref().ok_or("no cached Chrome boxes and no vawe repo (set --vawe-repo or VAWE_REPO)")?;
+        let repo = refs.vawe_repo.as_ref().ok_or("no cached Chrome boxes and no vawe repo (run it inside a vawe checkout, or pass --vawe-repo)")?;
         std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
         let (script, dump) = (dir.join("chrome-boxes.mjs"), dir.join("box-dump.js"));
         std::fs::write(&script, CHROME_SCRIPT).and_then(|()| std::fs::write(&dump, DUMP)).map_err(|e| format!("cannot write the Chrome script: {e}"))?;

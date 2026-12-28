@@ -53,6 +53,7 @@
   ],
   "scripts": {
     "setup:audio": "node generators/media/audio-bake.mjs",
+    "version": "node engine/packaging/version.mjs && git add engine/Cargo.toml engine/Cargo.lock",
     "postinstall": "node harness/dev/doctor.mjs --quiet || exit 0"
   },
   "devDependencies": {

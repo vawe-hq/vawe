@@ -7,7 +7,7 @@ Native macOS desktop wrapper for Vawe Studio built with AppKit and WKWebView. Do
 - macOS 12 or newer
 - Xcode Command Line Tools (`swiftc`)
 - Node.js 22 or newer (`node` in `/opt/homebrew/bin`, `/usr/local/bin`, or `PATH`)
-- Optional: Rust `vawe-engine` binary (auto-detected from `VAWE_ENGINE_BIN`, `../vawe-engine/target/release/vawe-engine`, or `~/.local/bin/vawe-engine`)
+- Optional: Rust `vawe-engine` binary (auto-detected from `VAWE_ENGINE_BIN`, `engine/target/release/vawe-engine`, or `~/.local/bin/vawe-engine`)
 
 ## Build
 

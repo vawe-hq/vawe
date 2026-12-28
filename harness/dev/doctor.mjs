@@ -73,7 +73,7 @@ const TOOLS = [
   { id: 'ffprobe', name: 'ffprobe', required: true, probe: () => probeBinary('ffprobe'), pkg: { brew: 'ffmpeg', apt: 'ffmpeg', dnf: 'ffmpeg', pacman: 'ffmpeg', apk: 'ffmpeg', zypper: 'ffmpeg', winget: 'Gyan.FFmpeg', choco: 'ffmpeg' } },
   { id: 'tesseract', name: 'tesseract (optional, OCR for see --spec and check coverage --text)', required: false, probe: () => probeBinary('tesseract', '--version'), pkg: { brew: 'tesseract', apt: 'tesseract-ocr', dnf: 'tesseract', pacman: 'tesseract tesseract-data-eng', apk: 'tesseract-ocr', zypper: 'tesseract-ocr', winget: 'UB-Mannheim.TesseractOCR (then add C:\\Program Files\\Tesseract-OCR to PATH)', choco: 'tesseract' } },
   { id: 'chrome', name: 'puppeteer Chrome', required: true, probe: probeChrome, fix: CHROME_FIX },
-  { id: 'engine', name: 'vawe-engine (optional, native renderer)', required: false, probe: probeEngine, fix: 'clone vawe-hq/vawe-engine next to this folder and follow its SETUP.md (access by invite)' },
+  { id: 'engine', name: 'vawe-engine (optional, native renderer)', required: false, probe: probeEngine, fix: 'make engine (needs Rust; engine/SETUP.md)' },
   { id: 'fonts', name: 'assets/fonts', required: true, probe: probeFile('assets/fonts', true), fix: 'git checkout -- assets/fonts, or node generators/media/fonts.mjs' },
 ];
 
@@ -108,7 +108,7 @@ function installLine(tool, os) {
 
 function probeEngine() {
   const e = engineStatus();
-  return e.found ? found(`${e.version} (${e.source}: ${e.bin}), WebGL ${e.webgl ? 'ready' : 'not ready: scripts/build-angle.sh in vawe-engine'}`) : lacks('vawe-engine not found (private beta; optional, only for --engine native)');
+  return e.found ? found(`${e.version} (${e.source}: ${e.bin}), WebGL ${e.webgl ? 'ready' : 'not ready: engine/scripts/build-angle.sh'}`) : lacks('vawe-engine not found (optional: films render in Chrome without it)');
 }
 
 const os = detectOs();
