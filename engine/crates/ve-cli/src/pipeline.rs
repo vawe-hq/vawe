@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Condvar, Mutex, mpsc};
+use std::sync::{Condvar, Mutex, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 use ve_encode::{Frame, FrameSink, ReorderBuffer};
@@ -11,11 +11,13 @@ use crate::exit::{CliError, ExitCode};
 use crate::render::Renderer;
 use crate::tools::timings::{ENCODE, StageTotals};
 
-/// Slice borders never depend on the worker count. A worker may not run more than `max_ahead` frames past the writer, so
-/// slices are short enough that every worker's slice fits that window (64 frames at 1080p).
+/// Slice borders never depend on the worker count.
 pub const SLICE_FRAMES: u64 = 15;
 pub const MAX_WORKERS: usize = 4;
-const WORKER_BYTES: u64 = 600 << 20;
+/// Two workers keep one GPU busy unless the page needs much CPU: one builds a frame while the other's is drawn.
+const GPU_WORKERS: usize = 2;
+/// The most a worker held at 1080p over the templates, GPU memory and its waiting frames included.
+const WORKER_BYTES: u64 = 1 << 30;
 const BUFFER_BYTES: u64 = 512 << 20;
 
 #[derive(Clone, Debug)]
@@ -26,6 +28,8 @@ pub struct RenderPlan {
     pub size: (u32, u32),
     pub blur: u32,
     pub workers: usize,
+    /// Workers past `GPU_WORKERS` start only when the first slice shows that they would not just wait for the GPU.
+    pub grow: bool,
 }
 
 impl RenderPlan {
@@ -63,6 +67,13 @@ pub fn auto_workers(frames: u64) -> usize {
     worker_count(cores, free_memory_bytes().unwrap_or(WORKER_BYTES), frames)
 }
 
+/// How many workers keep one GPU busy, from the times of one worker that ran beside `running - 1` others. They share the GPU, so each
+/// waits about `running` times as long as one alone would.
+fn useful_workers(running: usize, (cpu_ms, gpu_ms): (f64, f64)) -> usize {
+    let gpu_alone = (gpu_ms / running as f64).max(f64::EPSILON);
+    (1.0 + cpu_ms / gpu_alone).round() as usize
+}
+
 fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
     p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_else(|| "unknown panic".into())
 }
@@ -73,7 +84,10 @@ struct Shared {
     next_slice: AtomicU64,
     written: AtomicU64,
     abort: AtomicBool,
-    max_ahead: u64,
+    /// The workers this render uses; empty until worker 0 knows.
+    crew: OnceLock<usize>,
+    /// Frames that fit `BUFFER_BYTES`.
+    buffer_frames: u64,
     gate: Mutex<()>,
     moved: Condvar,
     stages: Mutex<StageTotals>,
@@ -86,6 +100,33 @@ impl Shared {
         self.moved.notify_all();
     }
 
+    fn hire(&self, crew: usize) {
+        if self.crew.set(crew).is_ok() {
+            let _g = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+            self.moved.notify_all();
+        }
+    }
+
+    /// Blocks until the crew is known; whether `worker` is in it.
+    fn is_hired(&self, worker: usize) -> bool {
+        let mut g = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if self.abort.load(Ordering::SeqCst) {
+                return false;
+            }
+            if let Some(crew) = self.crew.get() {
+                return worker < *crew;
+            }
+            g = self.moved.wait_timeout(g, Duration::from_millis(250)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+    }
+
+    /// Frames a worker may run past the writer: a slice per worker and one more, so that uneven slices do not stall anyone.
+    fn max_ahead(&self) -> u64 {
+        let slices = self.crew.get().map_or(GPU_WORKERS, |n| *n) as u64 + 1;
+        (slices * SLICE_FRAMES).min(self.buffer_frames)
+    }
+
     fn advance(&self, written: u64) {
         self.written.store(written, Ordering::SeqCst);
         let _g = self.gate.lock().unwrap_or_else(|e| e.into_inner());
@@ -95,7 +136,7 @@ impl Shared {
     /// Blocks while `index` is too far ahead of the writer; false when the render was aborted.
     fn wait_turn(&self, index: u64) -> bool {
         let mut g = self.gate.lock().unwrap_or_else(|e| e.into_inner());
-        while index >= self.written.load(Ordering::SeqCst) + self.max_ahead {
+        while index >= self.written.load(Ordering::SeqCst) + self.max_ahead() {
             if self.abort.load(Ordering::SeqCst) {
                 return false;
             }
@@ -120,13 +161,20 @@ fn hand_back(
 }
 
 fn run_worker(
+    worker: usize,
     plan: &RenderPlan,
     slices: &[Range<u64>],
     factory: &RendererFactory,
     shared: &Shared,
     tx: &mpsc::Sender<Result<(u64, Frame), CliError>>,
 ) -> Result<(), CliError> {
+    if worker >= GPU_WORKERS && !shared.is_hired(worker) {
+        return Ok(());
+    }
     let mut renderer = factory()?;
+    if worker == 0 && !renderer.on_gpu() {
+        shared.hire(plan.workers);
+    }
     let mut stages = StageTotals::default();
     let run = (|| loop {
         let k = shared.next_slice.fetch_add(1, Ordering::SeqCst) as usize;
@@ -150,6 +198,9 @@ fn run_worker(
                 return Ok(());
             }
         }
+        if worker == 0 && shared.crew.get().is_none() {
+            shared.hire(useful_workers(GPU_WORKERS.min(plan.workers), stages.cpu_and_gpu()));
+        }
     })();
     shared.stages.lock().unwrap_or_else(|e| e.into_inner()).merge(&stages);
     run
@@ -168,12 +219,12 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
     let slices = slices(plan.frames);
     let frame_bytes = plan.size.0 as u64 * plan.size.1 as u64 * 4;
     let workers = plan.workers.clamp(1, MAX_WORKERS);
-    let max_ahead = (BUFFER_BYTES / frame_bytes.max(1)).max(SLICE_FRAMES);
     let shared = Shared {
         next_slice: AtomicU64::new(0),
         written: AtomicU64::new(0),
         abort: AtomicBool::new(false),
-        max_ahead,
+        crew: if plan.grow { OnceLock::new() } else { OnceLock::from(workers) },
+        buffer_frames: (BUFFER_BYTES / frame_bytes.max(1)).max(SLICE_FRAMES),
         gate: Mutex::new(()),
         moved: Condvar::new(),
         stages: Mutex::new(StageTotals::default()),
@@ -183,10 +234,10 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
     let mut buffer = ReorderBuffer::new();
     let mut encode = Duration::ZERO;
     std::thread::scope(|scope| {
-        for _ in 0..workers {
+        for worker in 0..workers {
             let (tx, slices, shared) = (tx.clone(), &slices, &shared);
             scope.spawn(move || {
-                let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_worker(plan, slices, factory, shared, &tx)));
+                let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_worker(worker, plan, slices, factory, shared, &tx)));
                 let failed = match run {
                     Ok(Ok(())) => None,
                     Ok(Err(e)) => Some(e),
@@ -245,7 +296,7 @@ mod tests {
     use ve_encode::MemorySink;
 
     fn plan(frames: u64, workers: usize, blur: u32) -> RenderPlan {
-        RenderPlan { fps: 30.0, first_frame: 3, frames, size: (64, 36), blur, workers }
+        RenderPlan { fps: 30.0, first_frame: 3, frames, size: (64, 36), blur, workers, grow: false }
     }
 
     fn fake_factory() -> Result<Box<dyn Renderer>, CliError> {
@@ -271,9 +322,48 @@ mod tests {
         let gb = 1u64 << 30;
         assert_eq!(worker_count(16, 64 * gb, 6000), 4);
         assert_eq!(worker_count(4, 64 * gb, 6000), 2);
+        assert_eq!(worker_count(16, 3 * gb, 6000), 3);
         assert_eq!(worker_count(16, gb, 6000), 1);
         assert_eq!(worker_count(16, 64 * gb, 16), 2);
         assert_eq!(worker_count(1, 0, 0), 1);
+    }
+
+    #[test]
+    fn workers_that_only_wait_for_the_gpu_are_not_useful() {
+        assert_eq!(useful_workers(4, (42.0, 305.0)), 2);
+        assert_eq!(useful_workers(4, (1.0, 300.0)), 1);
+        assert_eq!(useful_workers(2, (15.0, 10.0)), 4);
+        assert_eq!(useful_workers(3, (0.0, 0.0)), 1);
+    }
+
+    /// A page that takes `cpu` and `gpu` ms per frame.
+    struct OnGpu(FakeRenderer, u64, u64);
+    impl Renderer for OnGpu {
+        fn frame_at(&mut self, t_ms: f64) -> Result<Frame, CliError> {
+            self.0.frame_at(t_ms)
+        }
+        fn on_gpu(&self) -> bool {
+            true
+        }
+        fn timings(&self) -> ve_render::Timings {
+            ve_render::Timings { style: Duration::from_millis(self.1), gpu: Duration::from_millis(self.2), ..Default::default() }
+        }
+    }
+
+    #[test]
+    fn more_workers_start_only_when_the_page_keeps_the_cpu_busy_and_the_frames_stay_the_same() {
+        let whole = render(&plan(300, 1, 1));
+        for (cpu, gpu, most) in [(1, 30, 2), (30, 4, 4)] {
+            let built = AtomicU64::new(0);
+            let factory = || -> Result<Box<dyn Renderer>, CliError> {
+                built.fetch_add(1, Ordering::SeqCst);
+                Ok(Box::new(OnGpu(FakeRenderer::new((64, 36)), cpu, gpu)))
+            };
+            let mut sink = MemorySink::default();
+            render_frames(&RenderPlan { grow: true, ..plan(300, 4, 1) }, &factory, &mut sink).unwrap();
+            assert_eq!(built.load(Ordering::SeqCst), most, "{cpu} ms of CPU, {gpu} ms of GPU");
+            assert_eq!(sink.frames, whole);
+        }
     }
 
     #[test]

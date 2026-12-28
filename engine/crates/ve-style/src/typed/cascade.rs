@@ -895,6 +895,7 @@ fn pair_overflow(style: &mut ComputedStyle) {
 fn blockify(style: &mut ComputedStyle, parent: Option<&ComputedStyle>) {
     let in_flex_or_grid = parent.is_some_and(|p| matches!(p.display, Display::Flex | Display::Grid | Display::InlineFlex | Display::InlineGrid));
     style.in_flex_or_grid = in_flex_or_grid;
+    style.specified_inline = matches!(style.display, Display::Inline | Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable);
     if !(parent.is_none() || in_flex_or_grid || matches!(style.position, Position::Absolute | Position::Fixed)) {
         return;
     }
@@ -1043,9 +1044,9 @@ pub fn svg_transform(value: &str) -> Option<[f32; 6]> {
     Some([t.a, t.b, t.c, t.d, t.e, t.f].map(|v| v as f32))
 }
 
-/// The `width` and `height` attributes of an image, video or canvas, as the presentational hints they are: below every author rule.
+/// The `width` and `height` attributes of an image, video, canvas or svg, as the presentational hints they are: below every author rule.
 fn size_hints(doc: &Document, node: NodeId) -> Vec<RawDecl> {
-    if !matches!(doc.tag(node), Some("img" | "video" | "canvas")) {
+    if !matches!(doc.tag(node), Some("img" | "video" | "canvas" | "svg")) {
         return Vec::new();
     }
     ["width", "height"]

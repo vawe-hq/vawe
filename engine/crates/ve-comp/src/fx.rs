@@ -12,6 +12,7 @@ use usvg::filter::{
     ColorChannel, ColorInterpolation, ColorMatrixKind, CompositeOperator, EdgeMode, Filter, Input, Kind, LightSource, MorphologyOperator, Primitive,
     TransferFunction, TurbulenceKind,
 };
+use ve_paint::blur_sigma;
 use ve_paint::svgfilter::{Facts, SvgFilter, inputs};
 
 struct Img {
@@ -119,16 +120,25 @@ fn convert(src: &Img, linear: bool) -> Img {
     let l = luts();
     let table: &[f32] = if linear { &l.s2l } else { &l.l2s };
     let n = if linear { S2L } else { L2S };
+    let one = |p: &mut [u8]| {
+        let mut c = unpremul(p);
+        for v in c.iter_mut().take(3) {
+            *v = interp(table, n, *v);
+        }
+        put_premul(p, c);
+    };
+    let opaque: [u8; 256] = std::array::from_fn(|v| {
+        let mut p = [v as u8, 0, 0, 255];
+        one(&mut p);
+        p[0]
+    });
     rows(&mut out.d, src.w, |_, row| {
         for p in row.chunks_exact_mut(4) {
-            if p[3] == 0 {
-                continue;
+            match p[3] {
+                0 => {}
+                255 => p[..3].iter_mut().for_each(|v| *v = opaque[*v as usize]),
+                _ => one(p),
             }
-            let mut c = unpremul(p);
-            for v in c.iter_mut().take(3) {
-                *v = interp(table, n, *v);
-            }
-            put_premul(p, c);
         }
     });
     out
@@ -387,7 +397,7 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    fn input(&self, i: &Input, linear: bool, last: Option<&Img>) -> Result<Img, String> {
+    fn input(&self, i: &Input, linear: bool) -> Result<Img, String> {
         let src = match i {
             Input::SourceGraphic => Some(self.source),
             Input::SourceAlpha => {
@@ -399,7 +409,7 @@ impl Run<'_> {
                 }
                 return Ok(convert(&Img { linear, ..a }, linear));
             }
-            Input::Reference(name) => self.results.iter().rev().find(|(n, ..)| n == name).map(|(_, v, _)| v).or(last),
+            Input::Reference(name) => self.results.iter().rev().find(|(n, ..)| n == name).or(self.results.last()).map(|(_, v, _)| v),
         };
         let src = src.ok_or_else(|| "a filter primitive reads a result that does not exist".to_string())?;
         Ok(convert(src, linear))
@@ -413,11 +423,11 @@ impl Run<'_> {
         }
     }
 
-    fn primitive(&self, p: &Primitive, facts: &Facts, last: Option<&Img>) -> Result<Img, String> {
+    fn primitive(&self, p: &Primitive, facts: &Facts) -> Result<Img, String> {
         let c = self.ctx;
         let linear = p.color_interpolation() == ColorInterpolation::LinearRGB;
         let (w, h) = (c.w, c.h);
-        let inp = |i: &Input| self.input(i, linear, last);
+        let inp = |i: &Input| self.input(i, linear);
         let mut out = match p.kind() {
             Kind::Flood(f) => {
                 let col = flood_color([f.color().red as f32 / 255.0, f.color().green as f32 / 255.0, f.color().blue as f32 / 255.0], linear);
@@ -434,10 +444,10 @@ impl Run<'_> {
                 img
             }
             Kind::Offset(o) => shifted(&inp(o.input())?, ((o.dx() as f64 * c.sx).round() as i64, (o.dy() as f64 * c.sy).round() as i64)),
-            Kind::GaussianBlur(b) => blurred(&inp(b.input())?, b.std_dev_x().get() * c.sx as f32, b.std_dev_y().get() * c.sy as f32),
+            Kind::GaussianBlur(b) => blurred(&inp(b.input())?, blur_sigma(b.std_dev_x().get(), c.sx), blur_sigma(b.std_dev_y().get(), c.sy)),
             Kind::DropShadow(d) => {
                 let src = inp(d.input())?;
-                let blur = blurred(&src, d.std_dev_x().get() * c.sx as f32, d.std_dev_y().get() * c.sy as f32);
+                let blur = blurred(&src, blur_sigma(d.std_dev_x().get(), c.sx), blur_sigma(d.std_dev_y().get(), c.sy));
                 let shadow = shifted(&blur, ((d.dx() as f64 * c.sx).round() as i64, (d.dy() as f64 * c.sy).round() as i64));
                 let col = flood_color([d.color().red as f32 / 255.0, d.color().green as f32 / 255.0, d.color().blue as f32 / 255.0], linear);
                 let k = d.opacity().get();
@@ -659,13 +669,32 @@ impl Run<'_> {
     }
 }
 
+/// The rectangle `(x0, y0, x1, y1)` that holds every pixel with something in it.
+fn ink(img: &Img) -> Option<(usize, usize, usize, usize)> {
+    let mut found: Option<(usize, usize, usize, usize)> = None;
+    for (y, row) in img.d.chunks_exact(img.w.max(1) * 4).enumerate() {
+        let Some(first) = row.iter().position(|v| *v != 0) else { continue };
+        let last = row.iter().rposition(|v| *v != 0).unwrap_or(first);
+        let (x0, x1) = (first / 4, last / 4 + 1);
+        found = Some(found.map_or((x0, y, x1, y + 1), |f| (f.0.min(x0), f.1, f.2.max(x1), y + 1)));
+    }
+    found
+}
+
 fn blurred(src: &Img, sx: f32, sy: f32) -> Img {
-    let mut buf: Vec<f32> = src.d.iter().map(|v| *v as f32 / 255.0).collect();
-    let mut scratch = Vec::new();
-    crate::blur::gaussian_xy(&mut buf, &mut scratch, src.w, src.h, sx, sy);
     let mut img = Img::clear(src.w, src.h, src.linear);
-    for (d, v) in img.d.iter_mut().zip(&buf) {
-        *d = (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
+    let Some((x0, y0, x1, y1)) = ink(src) else { return img };
+    let reach = |sigma: f32| if sigma > 0.0 { crate::blur::reach(sigma) as usize } else { 0 };
+    let (rx, ry) = (reach(sx), reach(sy));
+    let (x0, y0, x1, y1) = (x0.saturating_sub(rx), y0.saturating_sub(ry), (x1 + rx).min(src.w), (y1 + ry).min(src.h));
+    let (w, h) = (x1 - x0, y1 - y0);
+    let part = |y: usize| ((y0 + y) * src.w + x0) * 4..((y0 + y) * src.w + x1) * 4;
+    let mut buf: Vec<f32> = (0..h).flat_map(|y| &src.d[part(y)]).map(|v| *v as f32 / 255.0).collect();
+    crate::blur::gaussian_xy(&mut buf, w, h, sx, sy);
+    for (y, row) in buf.chunks_exact(w * 4).enumerate() {
+        for (d, v) in img.d[part(y)].iter_mut().zip(row) {
+            *d = (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
+        }
     }
     img
 }
@@ -832,15 +861,12 @@ pub fn apply(svg: &SvgFilter, to_texture: [f64; 6], px: &mut [u8], w: usize, h: 
     }
     let ctx = Ctx { w: rw, h: rh, sx: a, sy: d, ox: e - x0 as f64, oy: f - y0 as f64 };
     let mut run = Run { ctx: &ctx, source: &source, region: r, results: Vec::new() };
-    let mut last: Option<Img> = None;
     for (p, facts) in filter.primitives().iter().zip(svg.facts.iter()) {
-        let out = run.primitive(p, facts, last.as_ref())?;
-        let stored = Img { w: out.w, h: out.h, d: out.d.clone(), linear: out.linear };
-        run.results.push((p.result().to_string(), stored, facts.subregion));
-        last = Some(out);
+        let out = run.primitive(p, facts)?;
+        run.results.push((p.result().to_string(), out, facts.subregion));
     }
-    let Some(result) = last else { return Ok(()) };
-    let result = convert(&result, false);
+    let Some((_, result, _)) = run.results.last() else { return Ok(()) };
+    let result = convert(result, false);
     for y in 0..rh {
         let s = ((y0 + y) * w + x0) * 4;
         px[s..s + rw * 4].copy_from_slice(&result.d[y * rw * 4..(y + 1) * rw * 4]);
@@ -883,6 +909,23 @@ mod tests {
         assert!((lum(c) - 0.5).abs() < 1e-5 && c[0] > c[1] && c[1] == c[2], "{c:?}");
         let h = blend_rgb(BlendMode::Hue, [0.2, 0.6, 0.4], [0.0, 0.0, 1.0]);
         assert!((lum(h) - lum([0.2, 0.6, 0.4])).abs() < 1e-5 && (sat(h) - 0.4).abs() < 1e-5 && h[2] > h[0], "{h:?}");
+    }
+
+    #[test]
+    fn a_blur_of_the_part_with_ink_is_the_blur_of_the_whole_image() {
+        let (w, h) = (97, 61);
+        let mut img = Img::clear(w, h, false);
+        for (x, y) in (40..70).flat_map(|x| (20..33).map(move |y| (x, y))) {
+            let a = (x * 7 + y * 13) as u8;
+            img.d[(y * w + x) * 4..][..4].copy_from_slice(&[a / 2, a / 3, a, a]);
+        }
+        for (sx, sy) in [(0.0, 0.0), (2.0, 0.0), (0.0, 7.0), (6.5, 1.5), (12.0, 9.0)] {
+            let mut buf: Vec<f32> = img.d.iter().map(|v| *v as f32 / 255.0).collect();
+            crate::blur::gaussian_xy(&mut buf, w, h, sx, sy);
+            let whole: Vec<u8> = buf.iter().map(|v| (v * 255.0 + 0.5).clamp(0.0, 255.0) as u8).collect();
+            assert_eq!(blurred(&img, sx, sy).d, whole, "deviation {sx} {sy}");
+        }
+        assert!(blurred(&Img::clear(4, 4, false), 3.0, 3.0).d.iter().all(|v| *v == 0));
     }
 
     #[test]

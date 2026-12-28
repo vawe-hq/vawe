@@ -7,12 +7,12 @@ use parley::{
     FontContext, FontStyle, FontWeight, FontWidth, InlineBox, LayoutContext, LineHeight, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse,
 };
 use taffy::style_helpers::{TaffyAuto, length};
-use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
+use taffy::{AvailableSpace, ContainingBlockClaims, CoreStyle, Size, TaffyTree, compute_leaf_layout};
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::typed::{self as css, ComputedStyle, StyleMap};
 
 use crate::list::{self, Marker};
-use crate::map::{Basis, Inner, display_of, intrinsic_widths, resolve_pct, taffy_style, uses_pct, uses_pct_size};
+use crate::map::{Basis, Inner, display_of, filled_width, intrinsic_widths, lp, resolve_pct, taffy_style, uses_pct, uses_pct_size};
 use crate::{BoxKind, FontRegistry, SymbolShape};
 
 pub(crate) type TNode = taffy::NodeId;
@@ -262,7 +262,7 @@ impl TextStyle {
 }
 
 /// `vertical-align` for parley. A percentage is of the element's own line height.
-fn parley_vertical_align(cs: &ComputedStyle) -> VerticalAlign {
+pub(crate) fn parley_vertical_align(cs: &ComputedStyle) -> VerticalAlign {
     match cs.vertical_align() {
         css::VerticalAlign::Baseline => VerticalAlign::BASELINE,
         css::VerticalAlign::Sub => VerticalAlign::SUB,
@@ -348,8 +348,26 @@ pub(crate) enum Item {
     },
 }
 
+/// An out-of-flow box among inline content, just before item `item`.
+#[derive(Clone)]
+pub(crate) struct Anchor {
+    pub built: usize,
+    pub owners: Vec<NodeId>,
+    pub item: usize,
+}
+
+/// A plain inline element that is the containing block of out-of-flow boxes. They are the children of Taffy box `t`, which is in no
+/// tree: it takes the size of the element once the lines are known.
+#[derive(Clone)]
+pub(crate) struct Holder {
+    pub owner: NodeId,
+    pub t: TNode,
+}
+
 /// One inline formatting context: its items, the string handed to parley, and the shaped layout once built.
 pub(crate) struct Ifc {
+    pub anchors: Vec<Anchor>,
+    pub holders: Vec<Holder>,
     /// The block container whose style is the default text style.
     pub owner: NodeId,
     pub items: Vec<Item>,
@@ -375,6 +393,8 @@ pub(crate) struct Built {
     pub ifc: bool,
     /// Inside an atomic inline, whose size the enclosing text took at build time.
     pub in_atomic: bool,
+    /// An out-of-flow box that the text box beside it places.
+    pub anchored: bool,
 }
 
 enum Flow {
@@ -395,7 +415,13 @@ enum Flow {
         start: bool,
     },
     Block(NodeId),
-    Oof(NodeId),
+    Oof(NodeId, Vec<NodeId>),
+    /// A built out-of-flow box and the inline element that holds it, if one does.
+    Anchor {
+        built: usize,
+        owners: Vec<NodeId>,
+        holder: Option<NodeId>,
+    },
     Marker(NodeId),
 }
 
@@ -409,6 +435,8 @@ pub(crate) struct Builder<'a> {
     pub errors: Vec<String>,
     /// How many atomic inlines enclose the box being built.
     pub atomic_depth: u32,
+    /// Out-of-flow boxes taken out of the atomic inlines of the element being built, see `lift_out_of_flow`.
+    pub lifted: Vec<TNode>,
 }
 
 pub(crate) fn keep<T, E: std::fmt::Debug>(errors: &mut Vec<String>, r: Result<T, E>, what: &str) -> Option<T> {
@@ -544,7 +572,7 @@ impl<'a> Builder<'a> {
         let html = self.build_element(root)?;
         let style = taffy::Style { display: taffy::Display::Block, size: Size { width: length(width), height: length(height) }, ..Default::default() };
         let t = keep(&mut self.errors, self.taffy.new_with_children(style, &[self.built[html].t]), "viewport box")?;
-        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![html], ifc: false, in_atomic: false }))
+        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![html], ifc: false, in_atomic: false, anchored: false }))
     }
 
     /// An element box and everything below it.
@@ -556,17 +584,24 @@ impl<'a> Builder<'a> {
             let (size, ratio) = self.replaced_size(node, cs, false);
             let mut style = taffy_style(cs, Inner::Block, Some(size));
             style.aspect_ratio = style.aspect_ratio.or(ratio);
+            if self.fills_width(node, cs) {
+                let width = filled_width(cs);
+                style.box_sizing = taffy::BoxSizing::ContentBox;
+                style.size.width = lp(width).into();
+            }
             let t = keep(&mut self.errors, self.taffy.new_leaf(style), "replaced box")?;
             let kind = if self.doc.tag(node) == Some("svg") { BoxKind::Svg } else { BoxKind::Replaced };
-            return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false, in_atomic: false }));
+            return Some(self.push_built(Built { dom: Some(node), kind, t, children: vec![], ifc: false, in_atomic: false, anchored: false }));
         }
         let mut flow = self.flatten(node, cs, inner);
         if cs.display() == css::Display::ListItem && cs.list_style_position() == css::ListStylePosition::Inside {
             flow.insert(0, Flow::Marker(node));
         }
+        let outer = std::mem::take(&mut self.lifted);
         let children = self.build_children(node, cs, inner, flow);
+        let lifted = std::mem::replace(&mut self.lifted, outer);
         let style = taffy_style(cs, inner, None);
-        let tids: Vec<TNode> = children.iter().map(|&c| self.built[c].t).collect();
+        let tids: Vec<TNode> = children.iter().map(|&c| self.built[c].t).chain(lifted).collect();
         let t = keep(&mut self.errors, self.taffy.new_with_children(style, &tids), "element box")?;
         self.fit_intrinsic_width(t, cs);
         let kind = match inner {
@@ -574,40 +609,56 @@ impl<'a> Builder<'a> {
             Inner::Flex => BoxKind::Flex,
             Inner::Grid => BoxKind::Grid,
         };
-        Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false, in_atomic: false }))
+        Some(self.push_built(Built { dom: Some(node), kind, t, children, ifc: false, in_atomic: false, anchored: false }))
     }
 
     /// `auto_height`: the css height is a percentage of an indefinite height, so the natural ratio gives it.
     fn replaced_size(&self, node: NodeId, cs: &ComputedStyle, auto_height: bool) -> (Size<Option<f32>>, Option<f32>) {
         let attr = |name: &str| self.doc.get_attribute(node, name).and_then(|v| v.trim().trim_end_matches("px").parse::<f32>().ok());
-        let (mut w, mut h) = (attr("width"), attr("height"));
-        if self.doc.tag(node) == Some("svg") && (w.is_none() || h.is_none()) {
-            let vb: Vec<f32> = self.doc.get_attribute(node, "viewBox").map_or_else(Vec::new, |v| v.split([' ', ',']).filter_map(|p| p.parse().ok()).collect());
-            if let [_, _, vw, vh] = vb[..]
-                && vw > 0.0
-                && vh > 0.0
-            {
-                match (w, h) {
-                    (Some(w0), None) => h = Some(w0 * vh / vw),
-                    (None, Some(h0)) => w = Some(h0 * vw / vh),
-                    _ => {
-                        w = Some(vw);
-                        h = Some(vh);
-                    }
-                }
-            }
-        }
+        let (w, h) = (attr("width"), attr("height"));
         let tag = self.doc.tag(node).unwrap_or("");
+        if tag == "svg" {
+            let natural = match (w, h, self.view_box_size(node)) {
+                (Some(w), Some(h), _) => Some((w, h)),
+                (Some(w), None, Some((vw, vh))) => Some((w, w * vh / vw)),
+                (None, Some(h), Some((vw, vh))) => Some((h * vw / vh, h)),
+                (None, None, view_box) => view_box,
+                (_, _, None) => None,
+            };
+            if self.fills_width(node, cs) {
+                return (Size::NONE, natural.map(|(w, h)| w / h));
+            }
+            return natural_size(cs, None, None, natural, (w.unwrap_or(300.0), h.unwrap_or(150.0)), auto_height);
+        }
         if tag == "img" {
-            (w, h) = (None, None);
             let intrinsic = self.env.images.as_ref().zip(self.doc.get_attribute(node, "src")).and_then(|(cache, src)| cache.load(src)).map(|i| i.size());
-            return natural_size(cs, w, h, intrinsic, (0.0, 0.0), auto_height);
+            return natural_size(cs, None, None, intrinsic, (0.0, 0.0), auto_height);
         }
         if tag == "video" {
-            (w, h) = (None, None);
-            return natural_size(cs, w, h, self.doc.intrinsic_size(node), (300.0, 150.0), auto_height);
+            return natural_size(cs, None, None, self.doc.intrinsic_size(node), (300.0, 150.0), auto_height);
         }
         (Size { width: Some(w.unwrap_or(300.0)), height: Some(h.unwrap_or(150.0)) }, None)
+    }
+
+    /// The size in the `viewBox` of an svg.
+    fn view_box_size(&self, node: NodeId) -> Option<(f32, f32)> {
+        let numbers: Vec<f32> = self.doc.get_attribute(node, "viewBox")?.split([' ', ',']).filter_map(|p| p.parse().ok()).collect();
+        match numbers[..] {
+            [_, _, w, h] if w > 0.0 && h > 0.0 => Some((w, h)),
+            _ => None,
+        }
+    }
+
+    /// An svg with a `viewBox` and no size has only a ratio: it is as wide as its containing block, as in Chrome.
+    fn fills_width(&self, node: NodeId, cs: &ComputedStyle) -> bool {
+        let sized = |s: css::Size| matches!(s, css::Size::Lp(_));
+        let attr = |name: &str| self.doc.get_attribute(node, name).is_some();
+        self.doc.tag(node) == Some("svg")
+            && !sized(cs.width())
+            && !sized(cs.height())
+            && !attr("width")
+            && !attr("height")
+            && self.view_box_size(node).is_some()
     }
 
     /// The children of `node` in flow order, looking through plain inline elements.
@@ -617,8 +668,8 @@ impl<'a> Builder<'a> {
         self.flatten_into(node, inner, &mut Vec::new(), &mut out);
         if inner != Inner::Block {
             out.sort_by_key(|f| match f {
-                Flow::Block(c) | Flow::Oof(c) | Flow::Atomic(c, _) => self.style_of(*c).map_or(0, |s| s.order()),
-                Flow::Text { .. } | Flow::Br { .. } | Flow::Edge { .. } | Flow::Marker(_) => 0,
+                Flow::Block(c) | Flow::Oof(c, _) | Flow::Atomic(c, _) => self.style_of(*c).map_or(0, |s| s.order()),
+                Flow::Text { .. } | Flow::Br { .. } | Flow::Edge { .. } | Flow::Marker(_) | Flow::Anchor { .. } => 0,
             });
         }
         out
@@ -643,7 +694,7 @@ impl<'a> Builder<'a> {
                         ve_dom::diag::unsupported("quotes", "auto", "the quote marks of a <q> are not drawn: set `quotes: none` and write them in the text");
                     }
                     if matches!(cs.position(), css::Position::Absolute | css::Position::Fixed) {
-                        out.push(Flow::Oof(c));
+                        out.push(Flow::Oof(c, owners.clone()));
                         continue;
                     }
                     if e.tag == "br" {
@@ -693,16 +744,20 @@ impl<'a> Builder<'a> {
                     let leaf = self.build_ifc(node, cs, vec![Flow::Text { node: tn, owners }]);
                     children.extend(leaf);
                 }
-                Flow::Br { .. } | Flow::Edge { .. } => {}
+                Flow::Br { .. } | Flow::Edge { .. } | Flow::Anchor { .. } => {}
                 Flow::Atomic(c, _) | Flow::Block(c) => {
                     self.flush_run(node, cs, &mut run, &mut children);
                     if let Some(b) = self.build_element(c) {
                         children.push(b);
                     }
                 }
-                Flow::Oof(c) => {
-                    if let Some(b) = self.build_element(c) {
-                        children.push(b);
+                Flow::Oof(c, owners) => {
+                    let Some(built) = self.build_element(c) else { continue };
+                    if anonymous {
+                        children.push(built);
+                    } else {
+                        let holder = self.style_of(c).and_then(|cs| self.holder_among(&owners, cs.position() == css::Position::Fixed));
+                        run.push(Flow::Anchor { built, owners, holder });
                     }
                 }
             }
@@ -716,14 +771,65 @@ impl<'a> Builder<'a> {
             return;
         }
         let items = std::mem::take(run);
-        children.extend(self.build_ifc(node, cs, items));
+        let out_of_flow: Vec<(usize, bool)> =
+            items.iter().filter_map(|f| if let Flow::Anchor { built, holder, .. } = f { Some((*built, holder.is_some())) } else { None }).collect();
+        let ifc = self.build_ifc(node, cs, items);
+        if ifc.is_none() && out_of_flow.iter().any(|(_, held)| *held) {
+            ve_dom::diag::unsupported("position", "absolute", "a box placed against an inline element in a line with no text");
+        }
+        children.extend(out_of_flow.iter().filter(|(_, held)| !held || ifc.is_none()).map(|(built, _)| *built));
+        children.extend(ifc);
+    }
+
+    /// The innermost of `owners`, plain inline elements, that is the containing block of an absolute or fixed box among them.
+    fn holder_among(&self, owners: &[NodeId], fixed: bool) -> Option<NodeId> {
+        let holds = |cs: &ComputedStyle| {
+            let claims = inline_claims(cs);
+            if fixed { claims.fixed } else { claims.absolute }
+        };
+        owners.iter().rev().copied().find(|o| self.style_of(*o).is_some_and(holds))
+    }
+
+    /// Takes the boxes an atomic inline does not hold: those an inline element around it holds, by that element. The rest go up.
+    fn split_lifted(&mut self, from: usize, owners: &[NodeId]) -> Vec<(NodeId, TNode)> {
+        let mut held = Vec::new();
+        for t in self.lifted.split_off(from) {
+            let fixed = self.taffy.style(t).is_ok_and(|s| s.position == taffy::Position::Fixed);
+            match self.holder_among(owners, fixed) {
+                Some(o) => held.push((o, t)),
+                None => self.lifted.push(t),
+            }
+        }
+        held
+    }
+
+    /// One detached Taffy box per inline element that holds out-of-flow boxes.
+    fn holders(&mut self, held: Vec<(NodeId, TNode)>) -> Vec<Holder> {
+        let mut groups: Vec<(NodeId, Vec<TNode>)> = Vec::new();
+        for (owner, t) in held {
+            match groups.iter_mut().find(|(o, _)| *o == owner) {
+                Some((_, ts)) => ts.push(t),
+                None => groups.push((owner, vec![t])),
+            }
+        }
+        let made = groups.into_iter().filter_map(|(owner, ts)| {
+            let t = keep(&mut self.errors, self.taffy.new_with_children(taffy::Style::default(), &ts), "inline containing block")?;
+            Some(Holder { owner, t })
+        });
+        made.collect()
     }
 
     /// One text leaf for a run of text and atomic inlines under `block`.
     fn build_ifc(&mut self, block: NodeId, bcs: &ComputedStyle, flow: Vec<Flow>) -> Option<usize> {
         let mut items: Vec<Item> = Vec::new();
+        let mut anchors: Vec<Anchor> = Vec::new();
+        let mut held: Vec<(NodeId, TNode)> = Vec::new();
         for f in flow {
             match f {
+                Flow::Anchor { built, owners, holder } => {
+                    held.extend(holder.map(|h| (h, self.built[built].t)));
+                    anchors.push(Anchor { built, owners, item: items.len() });
+                }
                 Flow::Text { node, owners } => {
                     let parent = self.doc.parent(node)?;
                     let pcs = self.style_of(parent).unwrap_or(bcs);
@@ -766,6 +872,9 @@ impl<'a> Builder<'a> {
                     self.atomic_depth -= 1;
                     let Some(b) = b else { continue };
                     let t = self.built[b].t;
+                    let above = self.lifted.len();
+                    self.lift_out_of_flow(t, ContainingBlockClaims::NONE);
+                    held.extend(self.split_lifted(above, &owners));
                     self.compute_subtree(t);
                     let lay = *keep(&mut self.errors, self.taffy.layout(t), "atomic inline layout")?;
                     let baseline = self.atomic_baseline(b);
@@ -801,7 +910,10 @@ impl<'a> Builder<'a> {
         // A flex or grid container's text sits in an anonymous item, which does not inherit `text-overflow`.
         let flex_or_grid = matches!(bcs.display(), css::Display::Flex | css::Display::InlineFlex | css::Display::Grid | css::Display::InlineGrid);
         let ellipsis = bcs.text_overflow() == css::TextOverflow::Ellipsis && bcs.overflow_x() != css::Overflow::Visible && !flex_or_grid;
+        anchors.iter().for_each(|a| self.built[a.built].anchored = true);
         let ifc = Ifc {
+            anchors,
+            holders: self.holders(held),
             owner: block,
             items,
             text: String::new(),
@@ -813,7 +925,7 @@ impl<'a> Builder<'a> {
             layout: None,
         };
         let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
-        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false }))
+        Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false, anchored: false }))
     }
 
     fn inside_marker(&mut self, node: NodeId) -> Option<Item> {
@@ -889,8 +1001,9 @@ impl<'a> Builder<'a> {
         let pending: Vec<usize> = (0..self.built.len())
             .filter(|&i| {
                 let replaced = matches!(self.built[i].kind, BoxKind::Replaced);
-                let needs = |cs: &ComputedStyle| (atomics.contains_key(&i) && uses_pct(cs)) || (replaced && auto_sized_under_pct_max(cs));
-                self.built[i].dom.and_then(|n| self.style_of(n)).is_some_and(needs)
+                let atomic = atomics.contains_key(&i);
+                let needs = |n: NodeId, cs: &ComputedStyle| (atomic && (uses_pct(cs) || self.fills_width(n, cs))) || (replaced && auto_sized_under_pct_max(cs));
+                self.built[i].dom.and_then(|n| Some((n, self.style_of(n)?))).is_some_and(|(n, cs)| needs(n, cs))
             })
             .collect();
         if pending.is_empty() {
@@ -901,6 +1014,16 @@ impl<'a> Builder<'a> {
             for &c in &b.children {
                 parent[c] = Some(i);
             }
+        }
+        // True for a box inside one that an inline element holds: that one is laid out only once the lines are known.
+        let in_held = |mut i: usize| {
+            while let Some(up) = parent[i].or_else(|| atomics.get(&i).copied()) {
+                i = up;
+            }
+            i != top
+        };
+        if pending.iter().any(|&i| in_held(i)) {
+            ve_dom::diag::unsupported("width", "%", "a percentage on an inline-block inside a box placed against an inline element");
         }
         let t = self.built[top].t;
         let mut atomic_restyles: HashMap<usize, u32> = HashMap::new();
@@ -914,7 +1037,11 @@ impl<'a> Builder<'a> {
                 if line.is_some() && atomic_restyles.get(&i).is_some_and(|n| *n >= 2) {
                     continue;
                 }
+                let fills = self.fills_width(node, cs);
                 let Some(p) = line.map_or(parent[i], |l| parent[l]) else {
+                    if fills && !uses_pct(cs) {
+                        continue;
+                    }
                     ve_dom::diag::problem("a percentage on an inline-block inside another inline-block is not supported");
                     continue;
                 };
@@ -931,6 +1058,10 @@ impl<'a> Builder<'a> {
                 style.aspect_ratio = style.aspect_ratio.or(replaced.and_then(|r| r.1));
                 if line.is_some() {
                     resolve_pct(&mut style, cs, basis);
+                }
+                if fills {
+                    style.size.width = length(filled_width(cs).resolve(basis.width).max(0.0));
+                    style.box_sizing = taffy::BoxSizing::ContentBox;
                 }
                 if let Some((Size { width: Some(w), height: Some(h) }, _)) = replaced.filter(|_| auto_sized_under_pct_max(cs)) {
                     let max = |s: css::Size, basis: Option<f32>| match s {
@@ -959,6 +1090,33 @@ impl<'a> Builder<'a> {
         }
         ve_dom::diag::problem("a percentage does not settle after 8 layout passes");
         true
+    }
+
+    /// Takes the out-of-flow boxes that no box from the atomic inline down to `t` holds out of it. Taffy lays an atomic
+    /// inline out alone, so it would place them against the inline and not against their containing block further up.
+    fn lift_out_of_flow(&mut self, t: TNode, held: ContainingBlockClaims) {
+        let Some(claims) = keep(&mut self.errors, self.taffy.style(t), "atomic inline style").map(CoreStyle::is_containing_block) else { return };
+        let held = ContainingBlockClaims { absolute: held.absolute || claims.absolute, fixed: held.fixed || claims.fixed };
+        for c in keep(&mut self.errors, self.taffy.children(t), "atomic inline children").into_iter().flatten() {
+            let Some((position, inset)) = keep(&mut self.errors, self.taffy.style(c), "atomic inline style").map(|s| (s.position, s.inset)) else { continue };
+            let free = match position {
+                taffy::Position::Absolute => !held.absolute,
+                taffy::Position::Fixed => !held.fixed,
+                _ => false,
+            };
+            let set = (!inset.left.is_auto() || !inset.right.is_auto(), !inset.top.is_auto() || !inset.bottom.is_auto());
+            match set {
+                (true, true) if free => {
+                    let r = self.taffy.remove_child(t, c);
+                    self.lifted.extend(keep(&mut self.errors, r, "lift an out-of-flow box"));
+                }
+                (true, false) | (false, true) if free => {
+                    let fix = "an absolutely positioned box in an inline-block or inline-flex needs left or right and top or bottom, or a positioned parent";
+                    ve_dom::diag::unsupported("position", "absolute", fix);
+                }
+                _ => self.lift_out_of_flow(c, held),
+            }
+        }
     }
 
     /// Lays atomic box `b` out again and gives its new size to the text box `line` that holds it.
@@ -1008,8 +1166,22 @@ impl<'a> Builder<'a> {
     /// in properties `restyles_in_place` names. False when a box of `nodes` needs the tree built again.
     pub fn restyle(&mut self, boxes: &HashMap<NodeId, usize>, nodes: &HashSet<NodeId>) -> bool {
         let (doc, styles) = (self.doc, self.styles);
+        let edged: HashSet<NodeId> = self
+            .built
+            .iter()
+            .filter_map(|b| self.taffy.get_node_context(b.t))
+            .flat_map(|Ctx::Ifc(ifc)| &ifc.items)
+            .filter_map(|it| if let Item::Edge { owners, .. } = it { owners.last().copied() } else { None })
+            .collect();
         for n in nodes {
-            let Some(&bi) = boxes.get(n) else { continue };
+            let Some(&bi) = boxes.get(n) else {
+                // The sides of a plain inline element are items of its line, made with the tree.
+                let sides = |cs: &ComputedStyle| cs.display() == css::Display::Inline && inline_edges(cs).iter().any(|(margin, size)| margin + size != 0.0);
+                if edged.contains(n) || styles.get(*n).is_some_and(sides) {
+                    return false;
+                }
+                continue;
+            };
             let (t, kind, in_atomic) = (self.built[bi].t, self.built[bi].kind, self.built[bi].in_atomic);
             let inner = match kind {
                 BoxKind::Block => Inner::Block,
@@ -1080,21 +1252,48 @@ impl<'a> Builder<'a> {
         keep(&mut self.errors, r, "inline box layout");
     }
 
+    /// The baseline of inline box `b`, from the top of its border box. `None`: it sits on its bottom margin edge.
     fn atomic_baseline(&mut self, b: usize) -> Option<f32> {
-        let mut y = 0.0;
-        let mut cur = b;
-        loop {
-            let built = &self.built[cur];
-            if built.ifc {
-                let t = built.t;
-                let w = keep(&mut self.errors, self.taffy.layout(t), "baseline layout")?.size.width;
-                let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(t) else { return None };
-                break_lines(ifc, Some(w));
-                return ifc.layout.as_ref()?.last_baseline().map(|bl| y + bl);
+        let clips = self.scrolls(b);
+        if clips && self.built[b].kind == BoxKind::Block { None } else { self.last_baseline(b) }
+    }
+
+    fn scrolls(&mut self, b: usize) -> bool {
+        let style = keep(&mut self.errors, self.taffy.style(self.built[b].t), "baseline style");
+        style.is_some_and(|s| s.overflow.x.is_scroll_container() || s.overflow.y.is_scroll_container())
+    }
+
+    fn last_baseline(&mut self, b: usize) -> Option<f32> {
+        let (t, kind, ifc) = (self.built[b].t, self.built[b].kind, self.built[b].ifc);
+        let size = keep(&mut self.errors, self.taffy.layout(t), "baseline layout")?.size;
+        if ifc {
+            let Some(Ctx::Ifc(ifc)) = self.taffy.get_node_context_mut(t) else { return None };
+            break_lines(ifc, Some(size.width));
+            return ifc.layout.as_ref()?.last_baseline();
+        }
+        let baseline = match kind {
+            BoxKind::Flex | BoxKind::Grid => self.taffy.first_baseline(t),
+            BoxKind::Block => {
+                let children = self.built[b].children.clone();
+                children.into_iter().rev().find_map(|c| {
+                    let top = self.flow_top(c, size.height)?;
+                    self.last_baseline(c).map(|baseline| top + baseline)
+                })
             }
-            let last = *built.children.last()?;
-            y += keep(&mut self.errors, self.taffy.layout(self.built[last].t), "baseline layout")?.location.y;
-            cur = last;
+            _ => None,
+        }?;
+        Some(if self.scrolls(b) { baseline.clamp(0.0, size.height) } else { baseline })
+    }
+
+    /// The top of box `b` in its parent, `height` high, before `position: relative` moves it. `None`: `b` is out of flow.
+    fn flow_top(&mut self, b: usize, height: f32) -> Option<f32> {
+        let y = keep(&mut self.errors, self.taffy.layout(self.built[b].t), "baseline layout")?.location.y;
+        let Some(cs) = self.built[b].dom.and_then(|n| self.style_of(n)) else { return Some(y) };
+        let inset = |edge: css::LengthPercentageAuto| if let css::LengthPercentageAuto::Lp(l) = edge { Some(l.resolve(height)) } else { None };
+        match cs.position() {
+            css::Position::Absolute | css::Position::Fixed => None,
+            css::Position::Relative => Some(y - inset(cs.top()).or(inset(cs.bottom()).map(|b| -b)).unwrap_or(0.0)),
+            _ => Some(y),
         }
     }
 }
@@ -1112,6 +1311,12 @@ fn inline_edges(cs: &ComputedStyle) -> [(f32, f32); 2] {
         (margin(cs.margin_left()), cs.border_left_width() + fixed(cs.padding_left())),
         (margin(cs.margin_right()), cs.border_right_width() + fixed(cs.padding_right())),
     ]
+}
+
+/// What a plain inline box is the containing block of: transforms, perspective and containment do not apply to it.
+fn inline_claims(cs: &ComputedStyle) -> ContainingBlockClaims {
+    let fixed = !cs.filter().is_empty() || !cs.backdrop_filter().is_empty() || cs.will_change_any(&["filter", "backdrop-filter"]);
+    ContainingBlockClaims { absolute: fixed || cs.position() != css::Position::Static || cs.will_change_any(&["position"]), fixed }
 }
 
 /// Drops a collapsible space at the start of the run, after another space and at the end.
@@ -1194,6 +1399,7 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
     let stacks: Vec<String> =
         ifc.items.iter().map(|it| if let Item::Text { style, .. } = it { env.stack(&style.family).into_owned() } else { String::new() }).collect();
     let mut builder = env.layout_cx.ranged_builder(&mut env.font_cx, &text, 1.0, true);
+    builder.set_line_break_override(Some(parley::CHROMIUM_LINE_BREAK_OVERRIDE));
     builder.push_default(StyleProperty::FontFamily(default_stack.as_str().into()));
     builder.push_default(StyleProperty::FontSize(b.size));
     builder.push_default(StyleProperty::FontWeight(FontWeight::new(b.weight)));
@@ -1299,7 +1505,11 @@ pub(crate) fn break_lines(ifc: &mut Ifc, width: Option<f32>) -> Option<f32> {
 /// Taffy measure callback: text leaves size themselves with parley, other leaves are empty boxes.
 pub(crate) fn measure(env: &mut Env, inputs: taffy::LayoutInput, ctx: Option<&mut Ctx>, style: &taffy::Style) -> taffy::LayoutOutput {
     match ctx {
-        Some(Ctx::Ifc(ifc)) => compute_leaf_layout(inputs, style, taffy::px_plus_percent_value, |known, avail| measure_ifc(env, ifc, known, avail)),
+        Some(Ctx::Ifc(ifc)) => {
+            let mut out = compute_leaf_layout(inputs, style, taffy::px_plus_percent_value, |known, avail| measure_ifc(env, ifc, known, avail));
+            out.baselines.first = ifc.layout.as_ref().and_then(|l| l.lines().next()).map(|line| line.metrics().baseline);
+            out
+        }
         None => compute_leaf_layout(inputs, style, taffy::px_plus_percent_value, |_, _| Size::ZERO),
     }
 }

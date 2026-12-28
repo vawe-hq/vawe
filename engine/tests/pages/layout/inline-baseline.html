@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="duration" content="1">
+<style>
+  body { margin: 0; width: 1920px; height: 1080px; background: #fff; position: relative; font: 32px/1.2 sans-serif; color: #111; }
+  .c { position: absolute; width: 440px; height: 150px; background: #eef; }
+  .c::before { content: 'Hx '; background: #fc8; }
+  .c > * { background: #9cf; }
+  .ib { display: inline-block; } .if { display: inline-flex; } .ig { display: inline-grid; }
+  .sq { display: block; width: 40px; height: 40px; background: #d33; }
+  .big { font-size: 56px; }
+</style>
+<div class="c" style="left:20px; top:20px"><span class="if" style="align-items:center; height:90px; padding:0 14px"><b class="sq"></b>text</span></div>
+<div class="c" style="left:480px; top:20px"><span class="if" style="align-items:center; height:90px"><span class="big">Ag</span><span>small</span></span></div>
+<div class="c" style="left:940px; top:20px"><span class="if" style="align-items:baseline"><b class="sq"></b><span class="big">Ag</span><span>small</span></span></div>
+<div class="c" style="left:1400px; top:20px"><span class="if" style="flex-direction:column"><span>one</span><span class="big">two</span></span></div>
+<div class="c" style="left:20px; top:200px"><span class="ib">one<br>two</span></div>
+<div class="c" style="left:480px; top:200px"><span class="ib" style="overflow:hidden">clip</span></div>
+<div class="c" style="left:940px; top:200px"><span class="ib" style="overflow:clip">clip</span></div>
+<div class="c" style="left:1400px; top:200px"><span class="ib"><b class="sq"></b></span></div>
+<div class="c" style="left:20px; top:380px"><span class="ib"><div>one</div><b class="sq"></b></span></div>
+<div class="c" style="left:480px; top:380px"><span class="ib"><div>one</div><div style="position:absolute; left:300px; top:0">abs</div></span></div>
+<div class="c" style="left:940px; top:380px"><span class="ib"><div style="display:flex; align-items:center; height:90px"><span>a</span><b class="sq"></b></div></span></div>
+<div class="c" style="left:1400px; top:380px"><span class="ib" style="margin:10px 0 20px"><b class="sq"></b></span></div>
+<div class="c" style="left:20px; top:560px"><span class="ig" style="grid-template-columns:auto auto"><b class="sq"></b><span>b</span><span>c</span><span class="big">d</span></span></div>
+<div class="c" style="left:480px; top:560px"><span class="ig" style="grid-template-columns:auto auto; align-items:center; height:100px"><span>b</span><span class="big">d</span></span></div>
+<div class="c" style="left:940px; top:560px"><span class="if" style="align-items:flex-end; height:90px; overflow:hidden"><span>end</span><b class="sq"></b></span></div>
+<div class="c" style="left:1400px; top:560px"><span class="if" style="flex-wrap:wrap; width:130px"><span>wrap</span><span class="big">two</span></span></div>
+<div class="c" style="left:20px; top:740px"><span class="if"></span><span class="if" style="width:30px; height:60px"></span></div>
+<div class="c" style="left:480px; top:740px"><span class="if" style="align-items:center; height:90px"><span class="ib" style="overflow:hidden">nest</span><b class="sq"></b></span></div>
+<div class="c" style="left:940px; top:740px"><span class="if" style="align-items:center; height:90px"><span style="align-self:flex-start">top</span><span style="align-self:baseline" class="big">Ag</span></span></div>
+<div class="c" style="left:1400px; top:740px"><span class="if" style="align-items:center; height:90px"><svg width="30" height="50" viewBox="0 0 3 5"><path d="M0 0h3v5z"/></svg>svg</span></div>
+<div class="c" style="left:20px; top:920px"><span class="ib"><div style="position:relative; top:30px">rel</div></span></div>
+<div class="c" style="left:480px; top:920px"><span class="if" style="width:30px; height:60px; margin-bottom:20px"></span></div>
+<div class="c" style="left:940px; top:920px"><span class="ib"><div style="display:flex"><span>one</span><span class="big">two<br>x</span></div></span></div>
+<div class="c" style="left:1400px; top:920px"><span class="ib"><div style="overflow:hidden; height:50px">one<br>two</div></span></div>

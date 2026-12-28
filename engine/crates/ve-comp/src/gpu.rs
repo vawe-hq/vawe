@@ -1,6 +1,7 @@
 //! GPU compositor: vello renders a `ScenePlan` into a texture, css filters run as compute passes on filter layers,
 //! and a resolve pass packs the result (or the running motion-blur sum) into a tight RGBA buffer that is read back once.
 
+use crate::textures::{Held, Pictures, rgba_bytes, stale, write};
 use crate::{CompError, Compositor, blur};
 use std::collections::HashMap;
 use std::future::Future;
@@ -10,6 +11,7 @@ use std::task::{Context, Poll, Wake, Waker};
 use std::thread::Thread;
 use ve_encode::{Frame, PixelFormat};
 use ve_paint::DisplayList;
+use ve_paint::reuse::same_scene;
 use ve_paint::scene::{FilterOp, FilterPass, Pass, SceneBuilder, SvgOp, WarpPass, WarpSource};
 use ve_style::ColorMatrix;
 use vello::low_level::vello_encoding::Encoding;
@@ -95,35 +97,56 @@ fn blur_stages(stages: &mut Vec<Stage>, cur: u8, t: u8, d: u8, sigma: f32) {
     }
 }
 
+/// Pixels of a line one box blur invocation writes: at least the window, whose sum it starts from.
+fn box_span(left: u32, right: u32) -> u32 {
+    (left + right + 1).max(64)
+}
+
+/// The three textures filter stages write in turn, as large as the largest pass. A pass is done with them before the next one
+/// starts, so all passes share them.
+struct Scratch {
+    tex: [Texture; 3],
+    views: [TextureView; 3],
+}
+
 struct PassTextures {
-    /// Three scratch textures and the final image texture (index 3).
-    tex: [Texture; 4],
-    views: [TextureView; 4],
+    /// The result: `OUTPUT` in a stage.
+    view: TextureView,
+    image: vello::peniko::ImageData,
+    held: Held,
     groups: HashMap<(u8, u8, u8), BindGroup>,
     /// The scene and stage uniforms the image texture holds the result of, and the frame that drew it.
     drawn: Option<(Encoding, Vec<u8>, u64)>,
 }
 
+/// The stage index of the texture that holds the result of a pass.
+const OUTPUT: u8 = 3;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Source {
+    Own,
+    Picture(u64),
+}
+
 /// The textures of one warp output: the source it samples and the result vello draws.
 struct WarpTextures {
-    src: Texture,
-    src_view: TextureView,
-    src_size: (u32, u32),
-    _dst: Texture,
+    /// The pixels of a scene or a canvas. A picture is in `GpuCompositor::pictures`.
+    src: Option<(Texture, TextureView)>,
+    dst_view: TextureView,
     uniform: Buffer,
-    group: BindGroup,
+    bound: Option<(Source, BindGroup)>,
     image: vello::peniko::ImageData,
-    uploaded: Option<(u8, u64)>,
+    /// The serial of the canvas in `src`.
+    uploaded: Option<u64>,
     /// The scene in `src` when it came from a scene, and the frame that drew it.
     drawn_scene: Option<(Encoding, u64)>,
     /// The uniform of the last warp into the result texture.
     warped: Option<Vec<u8>>,
-    /// The last frame that drew `image`.
-    used: u64,
+    held: Held,
 }
 
-/// Warp outputs kept between frames; past this the ones the current frame has not drawn are dropped.
-const MAX_WARPS: usize = 64;
+/// Bytes of filter textures, and of warp textures, kept between frames.
+const HELD_BUDGET: u64 = 64 << 20;
 
 struct Pipes {
     warp_layout: BindGroupLayout,
@@ -147,7 +170,8 @@ struct Targets {
     height: u32,
     _texture: Texture,
     view: TextureView,
-    _accum: Buffer,
+    /// Four `u32` per pixel once a frame is blurred, one pixel before that.
+    accum: Buffer,
     out: Buffer,
     /// Two, so one frame maps while the next renders.
     readback: [Buffer; 2],
@@ -175,7 +199,11 @@ pub struct GpuCompositor {
     pipes: Pipes,
     filter_uniform: Buffer,
     passes: HashMap<u64, PassTextures>,
+    scratch: Option<Scratch>,
     warps: HashMap<u64, WarpTextures>,
+    pictures: Pictures,
+    /// Time svg filters took on the CPU since `take_filter_time`.
+    filter_time: std::time::Duration,
     targets: Option<Targets>,
     builder: SceneBuilder,
     /// The frame each pass image was last drawn in; a pass that samples a newer one is drawn again.
@@ -207,7 +235,7 @@ fn new_device() -> Result<(Device, Queue, String), CompError> {
 
 /// Runs an svg filter between two textures of a pass: reads `src` back when the filter uses its pixels, runs it on the CPU and
 /// writes the result to `dst`, premultiplied.
-fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u8), op: &SvgOp, (w, h): (u32, u32)) -> Result<(), CompError> {
+fn run_svg(device: &Device, queue: &Queue, tex: &[Texture; 3], (src, dst): (u8, u8), op: &SvgOp, (w, h): (u32, u32)) -> Result<std::time::Duration, CompError> {
     let err = |e: &dyn std::fmt::Display| CompError::Render(e.to_string());
     let (wz, hz) = (w as usize, h as usize);
     let mut px = vec![0u8; wz * hz * 4];
@@ -221,7 +249,7 @@ fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u
         });
         let mut enc = device.create_command_encoder(&Default::default());
         enc.copy_texture_to_buffer(
-            wgpu::TexelCopyTextureInfo { texture: &pt.tex[src as usize], mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyTextureInfo { texture: &tex[src as usize], mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
             wgpu::TexelCopyBufferInfo {
                 buffer: &buffer,
                 layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(h) },
@@ -243,14 +271,11 @@ fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u
         }
         buffer.unmap();
     }
+    let start = std::time::Instant::now();
     crate::fx::apply(&op.filter, op.to_texture, &mut px, wz, hz).map_err(CompError::Render)?;
-    queue.write_texture(
-        wgpu::TexelCopyTextureInfo { texture: &pt.tex[dst as usize], mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-        &px,
-        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * w), rows_per_image: Some(h) },
-        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-    );
-    Ok(())
+    let took = start.elapsed();
+    write(queue, &tex[dst as usize], (w, h), &px);
+    Ok(took)
 }
 
 fn words(w: &[u32]) -> Vec<u8> {
@@ -261,7 +286,12 @@ fn f(v: f32) -> u32 {
     v.to_bits()
 }
 
-fn storage_texture(device: &Device, w: u32, h: u32, extra: TextureUsages) -> Texture {
+/// Whether the image of a pass was not drawn again after frame `at`: `redrawn` holds the last frame each was drawn.
+fn unchanged_since(redrawn: &HashMap<u64, u64>, at: u64) -> impl Fn(u64) -> bool + '_ {
+    move |id| redrawn.get(&id).is_none_or(|&drawn| drawn <= at)
+}
+
+pub(crate) fn storage_texture(device: &Device, w: u32, h: u32, extra: TextureUsages) -> Texture {
     device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d { width: w.max(1), height: h.max(1), depth_or_array_layers: 1 },
@@ -294,7 +324,10 @@ impl GpuCompositor {
             pipes,
             filter_uniform,
             passes: HashMap::new(),
+            scratch: None,
             warps: HashMap::new(),
+            pictures: Pictures::default(),
+            filter_time: std::time::Duration::ZERO,
             targets: None,
             builder: SceneBuilder::new(),
             redrawn: HashMap::new(),
@@ -317,26 +350,17 @@ impl GpuCompositor {
         let view = texture.create_view(&Default::default());
         let px = w as u64 * h as u64;
         let buf = |label, size, usage| self.device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size, usage, mapped_at_creation: false });
-        let accum = buf("accum", px * 16, wgpu::BufferUsages::STORAGE);
+        let accum = buf("accum", 16, wgpu::BufferUsages::STORAGE);
         let out = buf("out", px * 4, wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
         let readback = [0, 1].map(|_| buf("readback", px * 4, wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST));
         let resolve_uniform = buf("resolve uniform", 16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
-        let resolve_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: None,
-            layout: &self.pipes.resolve_layout,
-            entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
-                wgpu::BindGroupEntry { binding: 1, resource: accum.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 2, resource: out.as_entire_binding() },
-                wgpu::BindGroupEntry { binding: 3, resource: resolve_uniform.as_entire_binding() },
-            ],
-        });
+        let resolve_group = self.pipes.resolve_group(&self.device, &view, [&accum, &out, &resolve_uniform]);
         self.targets = Some(Targets {
             width: w,
             height: h,
             _texture: texture,
             view,
-            _accum: accum,
+            accum,
             out,
             readback,
             next_readback: 0,
@@ -344,6 +368,43 @@ impl GpuCompositor {
             resolve_group,
             accum_count: 0,
         });
+    }
+
+    fn ensure_accum(&mut self) {
+        let Some(t) = self.targets.as_mut() else { return };
+        let size = u64::from(t.width) * u64::from(t.height) * 16;
+        if t.accum.size() < size {
+            t.accum = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("accum"),
+                size,
+                usage: wgpu::BufferUsages::STORAGE,
+                mapped_at_creation: false,
+            });
+            t.resolve_group = self.pipes.resolve_group(&self.device, &t.view, [&t.accum, &t.out, &t.resolve_uniform]);
+        }
+    }
+
+    pub fn take_filter_time(&mut self) -> std::time::Duration {
+        std::mem::take(&mut self.filter_time)
+    }
+
+    /// Drops textures that this frame did not draw while they hold more than their budget.
+    fn trim(&mut self) {
+        for key in stale(self.passes.iter().map(|(&k, p)| (k, p.held)), self.frame, HELD_BUDGET) {
+            if let Some(old) = self.passes.remove(&key) {
+                self.renderer.override_image(&old.image, None);
+            }
+        }
+        for key in stale(self.warps.iter().map(|(&k, w)| (k, w.held)), self.frame, HELD_BUDGET) {
+            if let Some(old) = self.warps.remove(&key) {
+                self.renderer.override_image(&old.image, None);
+            }
+        }
+        for id in self.pictures.trim(self.frame) {
+            for w in self.warps.values_mut().filter(|w| w.bound.as_ref().is_some_and(|b| b.0 == Source::Picture(id))) {
+                w.bound = None;
+            }
+        }
     }
 
     /// Renders the filter passes, then the main scene, into the target texture.
@@ -376,29 +437,49 @@ impl GpuCompositor {
                 &t.view,
                 &RenderParams { base_color: base, width: list.width, height: list.height, antialiasing_method: AA },
             )
-            .map_err(|e| CompError::Render(e.to_string()))
+            .map_err(|e| CompError::Render(e.to_string()))?;
+        self.trim();
+        Ok(())
     }
 
-    fn pass_textures(&mut self, pass: &FilterPass) -> &mut PassTextures {
+    fn ensure_scratch(&mut self, w: u32, h: u32) {
+        let (had_w, had_h) = self.scratch.as_ref().map_or((0, 0), |s| (s.tex[0].width(), s.tex[0].height()));
+        if w <= had_w && h <= had_h {
+            return;
+        }
+        let (w, h) = (w.max(had_w), h.max(had_h));
+        // A bind group keeps the textures it names alive.
+        self.passes.values_mut().for_each(|p| p.groups.clear());
+        self.scratch = None;
+        let tex = [0, 1, 2].map(|_| storage_texture(&self.device, w, h, TextureUsages::COPY_SRC | TextureUsages::COPY_DST));
+        let views = [0, 1, 2].map(|i: usize| tex[i].create_view(&Default::default()));
+        self.scratch = Some(Scratch { tex, views });
+    }
+
+    fn ensure_pass(&mut self, pass: &FilterPass) {
         let key = pass.image.data.id();
         if !self.passes.contains_key(&key) {
-            let mk = |extra| storage_texture(&self.device, pass.width, pass.height, extra);
-            let scratch = TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
-            let tex = [mk(scratch), mk(scratch), mk(scratch), mk(TextureUsages::COPY_SRC)];
-            let views = [0, 1, 2, 3].map(|i| tex[i].create_view(&Default::default()));
-            self.renderer.override_image(
-                &pass.image,
-                Some(wgpu::TexelCopyTextureInfoBase { texture: tex[3].clone(), mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }),
-            );
-            self.passes.insert(key, PassTextures { tex, views, groups: HashMap::new(), drawn: None });
+            let result = storage_texture(&self.device, pass.width, pass.height, TextureUsages::COPY_SRC);
+            let view = result.create_view(&Default::default());
+            self.bind_image(&pass.image, result);
+            let held = Held { used: 0, bytes: rgba_bytes(pass.width, pass.height) };
+            self.passes.insert(key, PassTextures { view, image: pass.image.clone(), held, groups: HashMap::new(), drawn: None });
         }
-        self.passes.get_mut(&key).expect("just inserted")
+        if let Some(p) = self.passes.get_mut(&key) {
+            p.held.used = self.frame;
+        }
+    }
+
+    /// vello draws `texture` where a scene has `image`.
+    fn bind_image(&mut self, image: &vello::peniko::ImageData, texture: Texture) {
+        let whole = wgpu::TexelCopyTextureInfoBase { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All };
+        self.renderer.override_image(image, Some(whole));
     }
 
     fn run_pass(&mut self, pass: &FilterPass) -> Result<(), CompError> {
         let (w, h) = (pass.width, pass.height);
         let key = pass.image.data.id();
-        self.pass_textures(pass);
+        self.ensure_pass(pass);
         // vello writes straight alpha; every filter works on premultiplied pixels
         let mut stages = vec![Stage::Premul(0, 1)];
         let mut cur = 1u8;
@@ -436,7 +517,7 @@ impl GpuCompositor {
             .iter()
             .map(|s| match s {
                 Stage::Blur(_, _, sigma, dir) => words(&[w, h, *dir, 0, f(*sigma), 0, 0, 0, 0, 0, 0, 0]),
-                Stage::Box { dir, left, right, .. } => words(&[w, h, *dir, 0, 0, f(*left as f32), f(*right as f32), 0, 0, 0, 0, 0]),
+                Stage::Box { dir, left, right, .. } => words(&[w, h, *dir, box_span(*left, *right), 0, f(*left as f32), f(*right as f32), 0, 0, 0, 0, 0]),
                 Stage::Combine { dx, dy, color, .. } => words(&[w, h, 0, 1, 0, f(*dx), f(*dy), 0, f(color[0]), f(color[1]), f(color[2]), f(color[3])]),
                 Stage::Unpremul(_) | Stage::Premul(..) => words(&[w, h, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
                 Stage::Mirror { rect, .. } => words(&[[w, h, 0, 0, 0, 0, 0, 0].as_slice(), &rect.map(|v| f(v as f32))].concat()),
@@ -471,18 +552,20 @@ impl GpuCompositor {
         let same = self.passes[&key]
             .drawn
             .as_ref()
-            .is_some_and(|(scene, p, at)| *p == params && crate::reuse::same_scene(scene, pass.scene.encoding(), &self.redrawn, *at));
+            .is_some_and(|(scene, p, at)| *p == params && same_scene(scene, pass.scene.encoding(), unchanged_since(&self.redrawn, *at)));
         if same {
             self.renderer.mark_override_image_dirty(&pass.image);
             return Ok(());
         }
         self.passes.get_mut(&key).expect("created above").drawn = None;
+        self.ensure_scratch(w, h);
+        let scratch = self.scratch.as_ref().ok_or_else(|| CompError::Render("filter textures were not created".into()))?;
         self.renderer
             .render_to_texture(
                 &self.device,
                 &self.queue,
                 &pass.scene,
-                &self.passes[&key].views[0],
+                &scratch.views[0],
                 &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AA },
             )
             .map_err(|e| CompError::Render(e.to_string()))?;
@@ -498,6 +581,7 @@ impl GpuCompositor {
         let uniform = &self.filter_uniform;
         let device = &self.device;
         let pt = self.passes.get_mut(&key).ok_or_else(|| CompError::Render("filter pass textures were not created".into()))?;
+        let view = |index: u8, output: &TextureView| if index == OUTPUT { output.clone() } else { scratch.views[index as usize].clone() };
         let mut groups_needed = Vec::new();
         for s in &stages {
             groups_needed.push(match s {
@@ -507,7 +591,7 @@ impl GpuCompositor {
                 | Stage::Matrix { src, dst, .. }
                 | Stage::Mirror { src, dst, .. } => (*src, *src, *dst),
                 Stage::Combine { src, orig, dst, .. } => (*src, *orig, *dst),
-                Stage::Unpremul(src) => (*src, *src, 3),
+                Stage::Unpremul(src) => (*src, *src, OUTPUT),
                 Stage::Svg { src, dst, .. } => (*src, *src, *dst),
             });
         }
@@ -517,9 +601,9 @@ impl GpuCompositor {
                     label: None,
                     layout: &layout,
                     entries: &[
-                        wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&pt.views[k.0 as usize]) },
-                        wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&pt.views[k.1 as usize]) },
-                        wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&pt.views[k.2 as usize]) },
+                        wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view(k.0, &pt.view)) },
+                        wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&view(k.1, &pt.view)) },
+                        wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&view(k.2, &pt.view)) },
                         wgpu::BindGroupEntry {
                             binding: 3,
                             resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
@@ -538,7 +622,7 @@ impl GpuCompositor {
         while i < stages.len() {
             if let Stage::Svg { src, dst, op } = &stages[i] {
                 self.queue.submit([enc.finish()]);
-                run_svg(device, &self.queue, pt, (*src, *dst), op, (w, h))?;
+                self.filter_time += run_svg(device, &self.queue, &scratch.tex, (*src, *dst), op, (w, h))?;
                 enc = device.create_command_encoder(&Default::default());
                 i += 1;
                 continue;
@@ -559,7 +643,10 @@ impl GpuCompositor {
                 cp.set_pipeline(pipe);
                 cp.set_bind_group(0, &pt.groups[&groups_needed[i]], &[offsets[i]]);
                 match s {
-                    Stage::Box { dir, .. } => cp.dispatch_workgroups(if *dir == 0 { h } else { w }.div_ceil(64), 1, 1),
+                    Stage::Box { dir, left, right, .. } => {
+                        let (lines, len) = if *dir == 0 { (h, w) } else { (w, h) };
+                        cp.dispatch_workgroups(lines.div_ceil(64), len.div_ceil(box_span(*left, *right)), 1);
+                    }
                     _ => cp.dispatch_workgroups(w.div_ceil(8), h.div_ceil(8), 1),
                 }
                 i += 1;
@@ -572,128 +659,83 @@ impl GpuCompositor {
         Ok(())
     }
 
-    fn warp_textures(&mut self, pass: &WarpPass) -> &mut WarpTextures {
+    fn ensure_warp(&mut self, pass: &WarpPass) {
         let key = pass.image.data.id();
-        if self.warps.get(&key).is_some_and(|t| t.src_size != pass.source_size)
-            && let Some(old) = self.warps.remove(&key)
-        {
-            self.renderer.override_image(&old.image, None);
-        }
         if !self.warps.contains_key(&key) {
-            if self.warps.len() >= MAX_WARPS {
-                let (renderer, frame) = (&mut self.renderer, self.frame);
-                self.warps.retain(|_, old| {
-                    if old.used != frame {
-                        renderer.override_image(&old.image, None);
-                    }
-                    old.used == frame
-                });
-            }
-            let (sw, sh) = pass.source_size;
-            let src = storage_texture(&self.device, sw, sh, TextureUsages::COPY_DST);
-            let dst = storage_texture(&self.device, pass.image.width, pass.image.height, TextureUsages::COPY_SRC);
-            let src_view = src.create_view(&Default::default());
+            let (w, h) = (pass.image.width, pass.image.height);
+            let dst = storage_texture(&self.device, w, h, TextureUsages::COPY_SRC);
             let dst_view = dst.create_view(&Default::default());
+            self.bind_image(&pass.image, dst);
             let uniform = self.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("warp uniform"),
                 size: 80,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
-            let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: None,
-                layout: &self.pipes.warp_layout,
-                entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&src_view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&dst_view) },
-                    wgpu::BindGroupEntry { binding: 2, resource: uniform.as_entire_binding() },
-                ],
-            });
-            self.renderer.override_image(
-                &pass.image,
-                Some(wgpu::TexelCopyTextureInfoBase { texture: dst.clone(), mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }),
-            );
-            self.warps.insert(
-                key,
-                WarpTextures {
-                    src,
-                    src_view,
-                    src_size: pass.source_size,
-                    _dst: dst,
-                    uniform,
-                    group,
-                    image: pass.image.clone(),
-                    uploaded: None,
-                    drawn_scene: None,
-                    warped: None,
-                    used: 0,
-                },
-            );
+            let made = WarpTextures {
+                src: None,
+                dst_view,
+                uniform,
+                bound: None,
+                image: pass.image.clone(),
+                uploaded: None,
+                drawn_scene: None,
+                warped: None,
+                held: Held { used: 0, bytes: rgba_bytes(w, h) },
+            };
+            self.warps.insert(key, made);
         }
-        self.warps.get_mut(&key).expect("just inserted")
-    }
-
-    fn upload(queue: &Queue, t: &mut WarpTextures, key: (u8, u64), rgba: &[u8]) {
-        if t.uploaded == Some(key) {
-            return;
+        if let Some(t) = self.warps.get_mut(&key) {
+            t.held.used = self.frame;
         }
-        let (w, h) = t.src_size;
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo { texture: &t.src, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-            rgba,
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * w), rows_per_image: Some(h) },
-            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-        );
-        t.uploaded = Some(key);
     }
 
     fn run_warp(&mut self, pass: &WarpPass) -> Result<(), CompError> {
         let key = pass.image.data.id();
-        self.warp_textures(pass);
+        self.ensure_warp(pass);
         let t = self.warps.get_mut(&key).ok_or_else(|| CompError::Render("warp textures were not created".into()))?;
-        t.used = self.frame;
         let (sw, sh) = pass.source_size;
-        let mut source_changed = true;
-        match &pass.source {
-            WarpSource::Scene(scene) if t.drawn_scene.as_ref().is_some_and(|(d, at)| crate::reuse::same_scene(d, scene.encoding(), &self.redrawn, *at)) => {
-                source_changed = false
-            }
-            WarpSource::Scene(scene) => {
-                t.drawn_scene = None;
-                self.renderer
-                    .render_to_texture(
-                        &self.device,
-                        &self.queue,
-                        scene,
-                        &t.src_view,
-                        &RenderParams { base_color: Color::TRANSPARENT, width: sw, height: sh, antialiasing_method: AA },
-                    )
-                    .map_err(|e| CompError::Render(e.to_string()))?;
-                t.uploaded = None;
-                t.drawn_scene = Some((scene.encoding().clone(), self.frame));
-            }
-            WarpSource::Canvas(image) if t.uploaded == Some((1, image.serial)) => source_changed = false,
-            WarpSource::Picture(image) if t.uploaded == Some((2, image.id)) => source_changed = false,
-            WarpSource::Canvas(image) => {
-                t.drawn_scene = None;
-                Self::upload(&self.queue, t, (1, image.serial), &image.rgba);
-            }
-            WarpSource::Picture(image) => {
-                t.drawn_scene = None;
-                if t.uploaded != Some((2, image.id)) {
-                    let premul: Vec<u8> = image
-                        .rgba
-                        .as_chunks::<4>()
-                        .0
-                        .iter()
-                        .flat_map(|p| {
-                            let a = p[3] as u32;
-                            [0, 1, 2].map(|k| ((p[k] as u32 * a + 127) / 255) as u8).into_iter().chain([p[3]])
-                        })
-                        .collect();
-                    Self::upload(&self.queue, t, (2, image.id), &premul);
+        let (source, picture) = match &pass.source {
+            WarpSource::Picture(image) => (Source::Picture(image.id), Some(self.pictures.view((&self.device, &self.queue), image, self.frame))),
+            _ => (Source::Own, None),
+        };
+        if picture.is_none() && t.src.as_ref().is_none_or(|(tex, _)| (tex.width(), tex.height()) != (sw.max(1), sh.max(1))) {
+            let src = storage_texture(&self.device, sw, sh, TextureUsages::COPY_DST);
+            let view = src.create_view(&Default::default());
+            t.src = Some((src, view));
+            t.held.bytes = rgba_bytes(pass.image.width, pass.image.height) + rgba_bytes(sw, sh);
+            (t.bound, t.uploaded, t.drawn_scene) = (None, None, None);
+        }
+        let mut source_changed = t.bound.as_ref().is_none_or(|b| b.0 != source);
+        match (&pass.source, &t.src) {
+            (WarpSource::Scene(scene), Some((_, view))) => {
+                if !t.drawn_scene.as_ref().is_some_and(|(d, at)| same_scene(d, scene.encoding(), unchanged_since(&self.redrawn, *at))) {
+                    source_changed = true;
+                    t.drawn_scene = None;
+                    self.renderer
+                        .render_to_texture(
+                            &self.device,
+                            &self.queue,
+                            scene,
+                            view,
+                            &RenderParams { base_color: Color::TRANSPARENT, width: sw, height: sh, antialiasing_method: AA },
+                        )
+                        .map_err(|e| CompError::Render(e.to_string()))?;
+                    t.uploaded = None;
+                    t.drawn_scene = Some((scene.encoding().clone(), self.frame));
                 }
             }
+            (WarpSource::Canvas(image), Some((texture, _))) if t.uploaded != Some(image.serial) => {
+                source_changed = true;
+                t.drawn_scene = None;
+                write(&self.queue, texture, (sw, sh), &image.rgba);
+                t.uploaded = Some(image.serial);
+            }
+            _ => {}
+        }
+        let sampled = picture.as_ref().or(t.src.as_ref().map(|s| &s.1)).ok_or_else(|| CompError::Render("a warp has no source".into()))?;
+        if t.bound.as_ref().is_none_or(|b| b.0 != source) {
+            t.bound = Some((source, self.pipes.warp_group(&self.device, sampled, &t.dst_view, &t.uniform)));
         }
         let m = pass.warp.inv;
         let [rx, ry, rw, rh] = pass.warp.region;
@@ -729,7 +771,7 @@ impl GpuCompositor {
         {
             let mut cp = enc.begin_compute_pass(&Default::default());
             cp.set_pipeline(&self.pipes.warp);
-            cp.set_bind_group(0, &t.group, &[]);
+            cp.set_bind_group(0, t.bound.as_ref().map(|b| &b.1), &[]);
             cp.dispatch_workgroups(rw.div_ceil(8), rh.div_ceil(8), 1);
         }
         self.queue.submit([enc.finish()]);
@@ -822,6 +864,7 @@ impl GpuCompositor {
     /// Renders one subframe and adds its 8-bit straight pixels to the running integer sum. Nothing waits for the GPU.
     pub fn add_subframe(&mut self, list: &DisplayList) -> Result<(), CompError> {
         self.draw(list)?;
+        self.ensure_accum();
         let t = self.targets.as_mut().ok_or_else(|| CompError::Render("render targets were not created".into()))?;
         let first = (t.accum_count == 0) as u32;
         self.queue.write_buffer(&t.resolve_uniform, 0, &words(&[t.width, t.height, 0, first]));
@@ -872,6 +915,31 @@ impl Compositor for GpuCompositor {
 }
 
 impl Pipes {
+    fn resolve_group(&self, device: &Device, view: &TextureView, [accum, out, uniform]: [&Buffer; 3]) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.resolve_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) },
+                wgpu::BindGroupEntry { binding: 1, resource: accum.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 2, resource: out.as_entire_binding() },
+                wgpu::BindGroupEntry { binding: 3, resource: uniform.as_entire_binding() },
+            ],
+        })
+    }
+
+    fn warp_group(&self, device: &Device, src: &TextureView, dst: &TextureView, uniform: &Buffer) -> BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.warp_layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(src) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(dst) },
+                wgpu::BindGroupEntry { binding: 2, resource: uniform.as_entire_binding() },
+            ],
+        })
+    }
+
     fn new(device: &Device) -> Pipes {
         let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,

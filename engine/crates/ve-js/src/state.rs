@@ -120,7 +120,7 @@ impl PageState {
         }
         let html = match (d.get_attribute(iframe, "srcdoc"), d.get_attribute(iframe, "src").map(str::trim).filter(|s| !s.is_empty() && *s != "about:blank")) {
             (Some(doc), _) => doc.to_string(),
-            (None, Some(src)) if src.contains("://") || src.starts_with("data:") => {
+            (None, Some(src)) if ve_dom::contain::is_remote(src) || src.starts_with("data:") => {
                 return Err(format!("an <iframe> src of {src} is not supported by vawe-engine yet: use a page file or srcdoc"));
             }
             (None, Some(src)) => {

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use ve_encode::{Frame, PixelFormat};
 use ve_paint::shadow::{Blurred, ShadowCache};
 use ve_paint::transform3d::{LayerRaster, plan_layer};
-use ve_paint::{Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
+use ve_paint::{Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams, blur_sigma};
 use ve_style::{Rgba, apply_color_matrix};
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, Join, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use vello_cpu::peniko::{
@@ -73,7 +73,6 @@ pub struct CpuCompositor {
     /// The filtered backdrop of the layer pushed by an item of this frame.
     backdrops: HashMap<usize, Arc<Pixmap>>,
     buf: Vec<f32>,
-    scratch: Vec<f32>,
     shadow: Vec<f32>,
     warped: Vec<u8>,
 }
@@ -323,7 +322,6 @@ impl CpuCompositor {
             roots: Vec::new(),
             backdrops: HashMap::new(),
             buf: Vec::new(),
-            scratch: Vec::new(),
             shadow: Vec::new(),
             warped: Vec::new(),
         }
@@ -722,12 +720,12 @@ impl CpuCompositor {
                 }
                 Filter::Matrix(m) => ops.push(Op::Matrix(*m)),
                 Filter::Blur(r) => {
-                    let sigma = (*r as f64 * scale) as f32;
+                    let sigma = blur_sigma(*r, scale);
                     reach += blur::reach(sigma);
                     ops.push(Op::Blur { sigma });
                 }
                 Filter::DropShadow { dx, dy, sigma, color: col } => {
-                    let sigma = (*sigma as f64 * scale) as f32;
+                    let sigma = blur_sigma(*sigma, scale);
                     let (ox, oy) = (a * *dx as f64 + c * *dy as f64, b * *dx as f64 + d * *dy as f64);
                     let (ix, iy) = (ox.round_ties_even() as i32, oy.round_ties_even() as i32);
                     reach += blur::reach(sigma);
@@ -818,7 +816,7 @@ impl CpuCompositor {
             match f {
                 Filter::Matrix(m) => ops.push(Op::Matrix(*m)),
                 Filter::Blur(radius) => {
-                    let sigma = (*radius as f64 * scale) as f32;
+                    let sigma = blur_sigma(*radius, scale);
                     pad += blur::reach(sigma) as usize;
                     ops.push(Op::Blur { sigma });
                 }
@@ -870,7 +868,7 @@ impl CpuCompositor {
 
     fn apply(&mut self, op: &Op, (ox, oy): (usize, usize), w: usize, h: usize) -> Result<(), String> {
         match op {
-            Op::Blur { sigma } => blur::gaussian(&mut self.buf, &mut self.scratch, w, h, *sigma),
+            Op::Blur { sigma } => blur::gaussian(&mut self.buf, w, h, *sigma),
             Op::Matrix(m) => {
                 for p in self.buf.as_chunks_mut::<4>().0 {
                     let [r, g, b, a] = *p;
@@ -890,7 +888,7 @@ impl CpuCompositor {
             Op::DropShadow { dx, dy, sigma, color: col } => {
                 let (dx, dy, col, sigma) = (*dx, *dy, *col, *sigma);
                 self.shadow.clone_from(&self.buf);
-                blur::gaussian(&mut self.shadow, &mut self.scratch, w, h, sigma);
+                blur::gaussian(&mut self.shadow, w, h, sigma);
                 for y in 0..h as i32 {
                     for x in 0..w as i32 {
                         let (sx, sy) = (x - dx, y - dy);

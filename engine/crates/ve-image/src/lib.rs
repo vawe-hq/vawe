@@ -1,4 +1,4 @@
-//! Image files for the renderer: decode PNG, JPEG, WebP, GIF (first frame) and SVG, from the page folder or a `data:` URL,
+//! Image files for the renderer: decode PNG, JPEG, WebP, GIF (first frame) and SVG, from the files a page may name or a `data:` URL,
 //! and keep the decoded result per worker. Layout reads sizes, paint reads pixels.
 
 pub mod data_url;
@@ -6,8 +6,8 @@ pub mod mip;
 #[cfg(feature = "svg-sink")]
 pub mod sink;
 
-use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -75,10 +75,39 @@ impl Image {
     }
 }
 
+/// The page folder and the root it may also read from.
+#[derive(Clone, Debug)]
+struct Folders {
+    page: PathBuf,
+    root: PathBuf,
+}
+
+/// Source and reason, in a fixed order.
+type Failures = Arc<Mutex<BTreeMap<String, String>>>;
+
+fn note(failed: &Failures, src: &str, why: String) {
+    if let Ok(mut f) = failed.lock() {
+        f.insert(src.chars().take(120).collect(), why);
+    }
+}
+
+fn read_file(folders: Option<&Folders>, href: &str) -> Result<Vec<u8>, String> {
+    let folders = folders.ok_or("this picture may not read files")?;
+    if ve_dom::contain::is_remote(href) {
+        return Err("remote urls are not fetched".into());
+    }
+    let path = ve_dom::contain::resolve_page_file(&folders.root, &folders.page, href).map_err(|e| e.to_string())?;
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_FILE_BYTES) {
+        return Err("the file is larger than 256 MB".into());
+    }
+    std::fs::read(path).map_err(|_| "cannot read the file".into())
+}
+
 /// Where a page's images live, and everything decoded from it. Share one per worker (clone the `Arc`).
 #[derive(Debug)]
 pub struct ImageCache {
-    root: Option<PathBuf>,
+    folders: Option<Folders>,
+    failed: Failures,
     entries: Mutex<HashMap<String, Option<Image>>>,
     scaled: Mutex<HashMap<(u64, u32, u32), Arc<RasterImage>>>,
     blobs: Mutex<HashMap<(usize, usize), DecodedBlob>>,
@@ -97,10 +126,15 @@ impl PartialEq for ImageCache {
 }
 
 impl ImageCache {
-    /// Files load only from under `base_dir`. `data:` URLs always load.
-    pub fn new(base_dir: &Path) -> Arc<ImageCache> {
+    /// Files load by the rule of `ve_dom::contain::resolve_page_file`. `data:` URLs always load.
+    pub fn new(page_dir: &Path, root: &Path) -> Arc<ImageCache> {
+        Self::with(Some(Folders { page: page_dir.to_path_buf(), root: root.to_path_buf() }))
+    }
+
+    fn with(folders: Option<Folders>) -> Arc<ImageCache> {
         Arc::new(ImageCache {
-            root: base_dir.canonicalize().ok(),
+            folders,
+            failed: Failures::default(),
             entries: Mutex::default(),
             scaled: Mutex::default(),
             blobs: Mutex::default(),
@@ -110,14 +144,14 @@ impl ImageCache {
 
     /// A cache that loads `data:` URLs only.
     pub fn without_files() -> Arc<ImageCache> {
-        Arc::new(ImageCache { root: None, entries: Mutex::default(), scaled: Mutex::default(), blobs: Mutex::default(), fonts: Mutex::default() })
+        Self::with(None)
     }
 
-    pub fn root(&self) -> Option<&Path> {
-        self.root.as_deref()
+    pub fn reads_files(&self) -> bool {
+        self.folders.is_some()
     }
 
-    /// The image a css `url(...)` or `src` attribute names, or `None` when it is missing, outside the page folder or not an image.
+    /// The image a css `url(...)` or `src` attribute names, or `None` when it does not load (`failures` has the reason).
     pub fn load(&self, src: &str) -> Option<Image> {
         let src = src.trim();
         if src.is_empty() {
@@ -126,31 +160,21 @@ impl ImageCache {
         if let Some(hit) = self.entries.lock().ok()?.get(src) {
             return hit.clone();
         }
-        let bytes = if src.starts_with("data:") { data_url::decode(src) } else { self.read_file(src) };
-        let image = bytes.and_then(|b| self.decode(&b));
+        let bytes = match src.starts_with("data:") {
+            true => data_url::decode(src).ok_or_else(|| "the data: url does not decode".to_string()),
+            false => read_file(self.folders.as_ref(), src),
+        };
+        let image = bytes
+            .and_then(|b| self.decode(&b).ok_or_else(|| "not a PNG, JPEG, WebP, GIF or SVG picture the engine can read".into()))
+            .map_err(|why| note(&self.failed, src, why))
+            .ok();
         self.entries.lock().ok()?.insert(src.to_string(), image.clone());
         image
     }
 
-    fn read_file(&self, href: &str) -> Option<Vec<u8>> {
-        let path = self.resolve(href)?;
-        if std::fs::metadata(&path).ok()?.len() > MAX_FILE_BYTES {
-            return None;
-        }
-        std::fs::read(path).ok()
-    }
-
-    /// `href` as a file path under the page folder, after percent-decoding and with `?query` and `#fragment` removed.
-    pub fn resolve(&self, href: &str) -> Option<PathBuf> {
-        let root = self.root.as_ref()?;
-        let clean = href.split(['?', '#']).next().unwrap_or("");
-        let clean = data_url::percent_decode_str(clean);
-        let rel = Path::new(&clean);
-        if rel.components().any(|c| matches!(c, Component::RootDir | Component::Prefix(_))) {
-            return None;
-        }
-        let full = root.join(rel).canonicalize().ok()?;
-        full.starts_with(root).then_some(full)
+    /// What `load` and the `<image>` of an svg could not draw, with the reason. Chrome may draw these, so a frame that misses one is wrong.
+    pub fn failures(&self) -> Vec<String> {
+        self.failed.lock().map(|f| f.iter().map(|(src, why)| format!("image not loaded: {src}: {why}")).collect()).unwrap_or_default()
     }
 
     fn decode(&self, bytes: &[u8]) -> Option<Image> {
@@ -237,9 +261,9 @@ impl ImageCache {
         });
     }
 
-    /// Options for parsing an svg: `<image href>` loads from the page folder or a data URL, never elsewhere.
+    /// Options for parsing an svg: `<image href>` loads by the rule of `load`.
     pub fn svg_options(&self) -> usvg::Options<'static> {
-        let root = self.root.clone();
+        let (folders, failed) = (self.folders.clone(), self.failed.clone());
         let mut opts = usvg::Options { fontdb: self.fonts.lock().expect("no panic while the lock is held").clone(), ..Default::default() };
         opts.font_resolver.select_font = Box::new(|font, fonts| {
             let named = |family: &usvg::FontFamily| match family {
@@ -248,18 +272,12 @@ impl ImageCache {
             };
             font.families().iter().find_map(named)
         });
-        opts.image_href_resolver.resolve_string = Box::new(move |href, opts| {
-            let root = root.as_ref()?;
-            let clean = data_url::percent_decode_str(href.split(['?', '#']).next().unwrap_or(""));
-            if Path::new(&clean).components().any(|c| matches!(c, Component::RootDir | Component::Prefix(_))) {
-                return None;
+        opts.image_href_resolver.resolve_string = Box::new(move |href, opts| match read_file(folders.as_ref(), href) {
+            Ok(data) => (usvg::ImageHrefResolver::default_data_resolver())("text/plain", Arc::new(data), opts),
+            Err(why) => {
+                note(&failed, href, why);
+                None
             }
-            let full = root.join(&clean).canonicalize().ok()?;
-            if !full.starts_with(root) || std::fs::metadata(&full).ok()?.len() > MAX_FILE_BYTES {
-                return None;
-            }
-            let data = std::fs::read(full).ok()?;
-            (usvg::ImageHrefResolver::default_data_resolver())("text/plain", Arc::new(data), opts)
         });
         opts
     }
@@ -351,7 +369,7 @@ mod tests {
     #[test]
     fn every_format_of_the_fixture_decodes() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/images");
-        let cache = ImageCache::new(&dir);
+        let cache = ImageCache::new(&dir, &dir);
         for (file, size) in [
             ("photo.png", (400.0, 300.0)),
             ("photo.jpg", (400.0, 300.0)),
@@ -372,16 +390,26 @@ mod tests {
     }
 
     #[test]
-    fn files_outside_the_page_folder_are_refused() {
+    fn files_load_from_the_page_folder_and_the_root_and_a_refused_one_is_reported() {
         let dir = std::env::temp_dir().join(format!("ve-image-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("page")).unwrap();
         std::fs::write(dir.join("page/a.png"), png_1x1()).unwrap();
-        std::fs::write(dir.join("outside.png"), png_1x1()).unwrap();
-        let cache = ImageCache::new(&dir.join("page"));
+        std::fs::create_dir_all(dir.join("shared")).unwrap();
+        std::fs::write(dir.join("shared/b.png"), png_1x1()).unwrap();
+        std::fs::write(dir.join("page/words.png"), "words").unwrap();
+        let cache = ImageCache::new(&dir.join("page"), &dir.join("page"));
         assert!(cache.load("a.png").is_some());
         assert!(cache.load("./a.png?x=1").is_some());
-        assert!(cache.load("../outside.png").is_none());
-        assert!(cache.load("/etc/hosts").is_none());
+        assert!(cache.failures().is_empty());
+        for (src, why) in
+            [("../shared/b.png", "outside"), ("/etc/hosts", "outside"), ("gone.png", "missing"), ("https://x.test/a.png", "remote"), ("words.png", "not a PNG")]
+        {
+            assert!(cache.load(src).is_none(), "{src}");
+            assert!(cache.failures().iter().any(|f| f.contains(src) && f.contains(why)), "{src}: {:?}", cache.failures());
+        }
+        let wide = ImageCache::new(&dir.join("page"), &dir);
+        assert!(wide.load("../shared/b.png").is_some() && wide.load("/shared/b.png").is_some());
+        assert!(wide.failures().is_empty());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

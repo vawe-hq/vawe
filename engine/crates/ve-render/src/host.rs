@@ -21,6 +21,10 @@ pub struct Timings {
     pub layout: Duration,
     pub paint: Duration,
     pub gpu: Duration,
+    /// The part of `gpu` that svg filters took on the CPU.
+    pub filter: Duration,
+    /// The part of `js` that one worker does at a time (WebGL).
+    pub webgl: Duration,
     pub readback: Duration,
 }
 

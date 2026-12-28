@@ -81,27 +81,33 @@ fn color_matrix(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(dst_t, c, vec4<f32>(n.rgb * n.a, n.a));
 }
 
+fn level(line: i32, i: i32, horizontal: bool) -> vec4<u32> {
+    return vec4<u32>(textureLoad(src_t, select(vec2<i32>(line, i), vec2<i32>(i, line), horizontal), 0) * 255.0 + 0.5);
+}
+
 // Mean of src over [i - left, i + right] along one line (left in dx, right in dy), outside the texture counts as
-// transparent. One invocation per line, running sum, so the cost does not depend on the window.
+// transparent. One invocation per `mode` pixels of a line, running sum, so the cost does not depend on the window. The sum
+// is of whole 8-bit levels, so it is exact wherever the invocation starts.
 @compute @workgroup_size(64)
 fn box_blur(@builtin(global_invocation_id) id: vec3<u32>) {
     let horizontal = p.dir == 0u;
     let len = select(i32(p.dims.y), i32(p.dims.x), horizontal);
     let lines = select(i32(p.dims.x), i32(p.dims.y), horizontal);
     let line = i32(id.x);
-    if (line >= lines) { return; }
+    let start = i32(id.y * p.mode);
+    if (line >= lines || start >= len) { return; }
     let l = i32(p.dx);
     let r = i32(p.dy);
-    let inv = 1.0 / f32(l + r + 1);
-    var acc = vec4<f32>(0.0);
-    for (var i = 0; i <= min(r, len - 1); i++) {
-        acc += textureLoad(src_t, select(vec2<i32>(line, i), vec2<i32>(i, line), horizontal), 0);
+    let inv = 1.0 / (255.0 * f32(l + r + 1));
+    var acc = vec4<u32>(0u);
+    for (var i = max(start - l, 0); i <= min(start + r, len - 1); i++) {
+        acc += level(line, i, horizontal);
     }
-    for (var i = 0; i < len; i++) {
-        textureStore(dst_t, select(vec2<i32>(line, i), vec2<i32>(i, line), horizontal), acc * inv);
+    for (var i = start; i < min(start + i32(p.mode), len); i++) {
+        textureStore(dst_t, select(vec2<i32>(line, i), vec2<i32>(i, line), horizontal), vec4<f32>(acc) * inv);
         let add = i + 1 + r;
-        if (add < len) { acc += textureLoad(src_t, select(vec2<i32>(line, add), vec2<i32>(add, line), horizontal), 0); }
-        if (i >= l) { acc -= textureLoad(src_t, select(vec2<i32>(line, i - l), vec2<i32>(i - l, line), horizontal), 0); }
+        if (add < len) { acc += level(line, add, horizontal); }
+        if (i >= l) { acc -= level(line, i - l, horizontal); }
     }
 }
 

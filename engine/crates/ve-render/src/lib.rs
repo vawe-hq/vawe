@@ -89,12 +89,29 @@ impl Backend {
         Err(CompError::Render("no usable backend: the GPU is missing and the cpu feature is off".into()))
     }
 
+    fn on_gpu(&self) -> bool {
+        #[cfg(feature = "gpu")]
+        if let Backend::Gpu(_) = self {
+            return true;
+        }
+        false
+    }
+
     fn insert_font(&mut self, id: u64, data: std::sync::Arc<Vec<u8>>) {
         match self {
             #[cfg(feature = "gpu")]
             Backend::Gpu(g) => g.builder_mut().fonts.insert(id, data, 0),
             #[cfg(feature = "cpu")]
             Backend::Cpu(c) => c.insert_font(id, data, 0),
+        }
+    }
+
+    fn take_filter_time(&mut self) -> std::time::Duration {
+        match self {
+            #[cfg(feature = "gpu")]
+            Backend::Gpu(g) => g.take_filter_time(),
+            #[cfg(feature = "cpu")]
+            Backend::Cpu(_) => std::time::Duration::ZERO,
         }
     }
 
@@ -178,6 +195,7 @@ pub struct PageRenderer {
     design: Design,
     out: Frame,
     pub missing_fonts: Vec<String>,
+    files: std::sync::Arc<ve_paint::ImageCache>,
     recorded: Vec<ve_dom::diag::Unsupported>,
     pub timings: Timings,
     in_flight: std::collections::VecDeque<InFlight>,
@@ -213,7 +231,8 @@ impl PageRenderer {
         style.set_viewport(design.size.0 as f32, design.size.1 as f32);
         let contract_root = ve_js::contract_root(&path, root.clone());
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base, &contract_root);
-        let shared = Shared::new(style, fonts, design.size, ve_paint::ImageCache::new(&base));
+        let files = ve_paint::ImageCache::new(&base, &contract_root);
+        let shared = Shared::new(style, fonts, design.size, files.clone());
         shared.borrow_mut().set_device_scale(design.scale(size) as f32);
         shared.borrow_mut().set_dirs(base.clone(), contract_root.clone());
         let host = EngineHost::new(base, contract_root, design.size, shared.clone());
@@ -241,6 +260,7 @@ impl PageRenderer {
             design,
             out: empty_frame(),
             missing_fonts,
+            files,
             recorded: Vec::new(),
             timings: Timings::default(),
             in_flight: Default::default(),
@@ -257,7 +277,7 @@ impl PageRenderer {
         self.js.errors()
     }
 
-    /// Everything that makes the frames differ from what the page asks for: `@font-face` sources that did not load,
+    /// Everything that makes the frames differ from what the page asks for: `@font-face` sources and images that did not load,
     /// uncaught page errors, and css or layout input the engine did not understand. Empty means the render is faithful so far.
     pub fn problems(&mut self) -> Vec<String> {
         for p in ve_dom::diag::take() {
@@ -266,6 +286,7 @@ impl PageRenderer {
             }
         }
         let mut out: Vec<String> = self.missing_fonts.iter().map(|f| format!("font not loaded: {f}")).collect();
+        out.extend(self.files.failures());
         out.extend(self.js.errors().into_iter().map(|e| format!("page script error: {e}")));
         out.extend(self.recorded.iter().map(ToString::to_string));
         out
@@ -354,7 +375,11 @@ impl PageRenderer {
         };
         let mut timings = self.shared.borrow().timings;
         timings.gpu = draw;
+        timings.filter = self.backend.take_filter_time();
         timings.js = timings.js.saturating_sub(timings.style + timings.layout + timings.paint);
+        if self.js.draws_webgl() {
+            timings.webgl = timings.js;
+        }
         self.in_flight.push_back(InFlight { timings, drawn });
         Ok(())
     }
@@ -372,6 +397,10 @@ impl PageRenderer {
         };
         self.timings = Timings { readback: start.elapsed(), ..f.timings };
         Ok(frame)
+    }
+
+    pub fn on_gpu(&self) -> bool {
+        self.backend.on_gpu()
     }
 
     pub fn in_flight(&self) -> usize {

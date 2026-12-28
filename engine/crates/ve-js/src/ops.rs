@@ -167,21 +167,31 @@ fn op_ve_set_text_content(state: &mut OpState, id: u32, #[string] text: String) 
     }
 }
 
+/// The DOM standard lowercases attribute names on html elements only: `viewBox` and `stdDeviation` keep their case.
+fn attr_name(d: &Document, n: NodeId, name: String) -> String {
+    if d.element(n).is_some_and(|e| e.namespace == Namespace::Html) { name.to_ascii_lowercase() } else { name }
+}
+
 /// One element when the attribute exists, none otherwise.
 #[op2]
 #[serde]
 fn op_ve_attr_get(state: &mut OpState, id: u32, #[string] name: String) -> Vec<String> {
-    ps(state).document.get_attribute(node(id), &name.to_ascii_lowercase()).map(str::to_string).into_iter().collect()
+    let d = &ps(state).document;
+    d.get_attribute(node(id), &attr_name(d, node(id), name)).map(str::to_string).into_iter().collect()
 }
 
 #[op2(fast)]
 fn op_ve_attr_set(state: &mut OpState, id: u32, #[string] name: String, #[string] value: String) {
-    ps(state).document.set_attribute(node(id), &name.to_ascii_lowercase(), &value);
+    let d = &mut ps(state).document;
+    let name = attr_name(d, node(id), name);
+    d.set_attribute(node(id), &name, &value);
 }
 
 #[op2(fast)]
 fn op_ve_attr_remove(state: &mut OpState, id: u32, #[string] name: String) {
-    ps(state).document.remove_attribute(node(id), &name.to_ascii_lowercase());
+    let d = &mut ps(state).document;
+    let name = attr_name(d, node(id), name);
+    d.remove_attribute(node(id), &name);
 }
 
 #[op2]
@@ -667,8 +677,7 @@ fn op_ve_font_load(
 
 /// `url` as a file the page may read (`ve_dom::contain::resolve_page_file`).
 pub fn resolve_path(base: &std::path::Path, root: &std::path::Path, url: &str) -> Result<PathBuf, JsErrorBox> {
-    let local = url.strip_prefix("file://").map(ve_image::data_url::percent_decode_str);
-    let url = local.as_deref().unwrap_or(url);
+    let url = url.strip_prefix("file://").unwrap_or(url);
     ve_dom::contain::resolve_page_file(root, base, url).map_err(|e| JsErrorBox::generic(format!("NetworkError: {e}")))
 }
 

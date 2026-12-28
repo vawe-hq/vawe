@@ -84,14 +84,14 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
         }
         let module = kind == "module";
         match doc.get_attribute(n, "src") {
-            Some(src) if !src.contains("://") && module => {
+            Some(src) if !ve_dom::contain::is_remote(src) && module => {
                 let relative = if src.starts_with('/') || src.starts_with("./") || src.starts_with("../") { src.to_string() } else { format!("./{src}") };
                 match ve_js::module_path(&root, &page_dir, &page_file, &relative) {
                     Ok(path) => read_module_tree(&root, &page_dir, &path, &mut seen, &mut out, &mut problems),
                     Err(e) => push_unique(&mut problems, format!("cannot read module {src}: {e}")),
                 }
             }
-            Some(src) if !src.contains("://") => match ve_dom::contain::resolve_page_file(&root, &page.base_dir, src) {
+            Some(src) if !ve_dom::contain::is_remote(src) => match ve_dom::contain::resolve_page_file(&root, &page.base_dir, src) {
                 Ok(path) => match std::fs::read_to_string(&path) {
                     Ok(text) => out.push(text),
                     Err(_) => push_unique(&mut problems, format!("cannot read script {src}")),

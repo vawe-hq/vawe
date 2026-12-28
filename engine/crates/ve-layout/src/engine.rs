@@ -12,10 +12,11 @@ use ve_style::FontUnits;
 use ve_style::typed::{ComputedStyle, ListStylePosition, Position, StyleMap};
 
 use crate::build::{Builder, Built, Ctx, Env, Ifc, Item, TextStyle, ensure_layout};
+use crate::inline::Place;
 use crate::list::{self, Marker};
 use crate::{
     BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, SvgText, Symbol,
-    SymbolShape, TextFragment, TextLayout, Viewport,
+    TextFragment, TextLayout, Viewport,
 };
 
 /// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
@@ -129,7 +130,8 @@ impl TaffyLayout {
         let mut tree = LayoutTree::default();
         let Some(root) = doc.document_element() else { return Ok(tree) };
         let kept = self.kept.take().filter(|k| k.key == key && k.changed.iter().chain(changed).all(|(_, p)| restyles_in_place(p)));
-        let mut b = Builder { doc, styles, taffy: TaffyTree::new(), built: Vec::new(), env: &mut self.env, errors: Vec::new(), atomic_depth: 0 };
+        let mut b =
+            Builder { doc, styles, taffy: TaffyTree::new(), built: Vec::new(), env: &mut self.env, errors: Vec::new(), atomic_depth: 0, lifted: Vec::new() };
         let mut reused = None;
         if let Some(k) = kept {
             let nodes = k.changed.iter().chain(changed).map(|(n, _)| *n).collect();
@@ -166,7 +168,7 @@ impl TaffyLayout {
         let device_scale = if viewport.scale > 0.0 { viewport.scale } else { 1.0 };
         let containing_block = b.built.iter().flat_map(|x| b.taffy.hoisted_children(x.t).unwrap_or(&[]).iter().map(move |&h| (h, x.t))).collect();
         let mut walk = Walk { b: &mut b, tree: &mut tree, device_scale, containing_block, corners: HashMap::new() };
-        walk.built(top, (0.0, 0.0), None, false);
+        walk.built(top, (0.0, 0.0), None, (None, None));
         if !b.errors.is_empty() {
             return Err(LayoutError::Failed(b.errors.join("; ")));
         }
@@ -191,24 +193,17 @@ impl LayoutEngine for TaffyLayout {
     }
 }
 
-struct Walk<'w, 'a> {
-    b: &'w mut Builder<'a>,
-    tree: &'w mut LayoutTree,
+pub(crate) struct Walk<'w, 'a> {
+    pub b: &'w mut Builder<'a>,
+    pub tree: &'w mut LayoutTree,
     /// Device pixels per layout pixel.
-    device_scale: f32,
+    pub device_scale: f32,
     /// Taffy gives an absolutely positioned box its location from its containing block, not from its parent.
-    containing_block: HashMap<taffy::NodeId, taffy::NodeId>,
-    corners: HashMap<taffy::NodeId, (f32, f32)>,
+    pub containing_block: HashMap<taffy::NodeId, taffy::NodeId>,
+    pub corners: HashMap<taffy::NodeId, (f32, f32)>,
 }
 
-struct IfcOut {
-    text: HashMap<usize, TextLayout>,
-    atomics: HashMap<usize, (f32, f32)>,
-    /// The U+2026 of every cut line.
-    ellipsis: Option<TextLayout>,
-}
-
-fn union(a: Rect, b: Rect) -> Rect {
+pub(crate) fn union(a: Rect, b: Rect) -> Rect {
     let x0 = a.x.min(b.x);
     let y0 = a.y.min(b.y);
     let x1 = (a.x + a.w).max(b.x + b.w);
@@ -221,18 +216,18 @@ fn edges(r: taffy::Rect<f32>) -> Edges {
 }
 
 impl Walk<'_, '_> {
-    /// `abs`: `origin` is already the border-box corner (an atomic inline placed by the text layout).
-    fn built(&mut self, bi: usize, origin: (f32, f32), parent: Option<BoxId>, abs: bool) -> Option<BoxId> {
+    /// `origin` is the corner of the parent box; `at` is the page position of this box on an axis the text layout decides.
+    pub fn built(&mut self, bi: usize, origin: (f32, f32), parent: Option<BoxId>, at: (Option<f32>, Option<f32>)) -> Option<BoxId> {
         let (t, dom, kind, is_ifc) = {
             let bt = &self.b.built[bi];
             (bt.t, bt.dom, bt.kind, bt.ifc)
         };
         let lay = *crate::build::keep(&mut self.b.errors, self.b.taffy.layout(t), "box layout")?;
         let base = self.containing_block.get(&t).and_then(|cb| self.corners.get(cb)).copied().unwrap_or(origin);
-        let (x, y) = if abs { origin } else { (base.0 + lay.location.x, base.1 + lay.location.y) };
+        let (x, y) = (at.0.unwrap_or(base.0 + lay.location.x), at.1.unwrap_or(base.1 + lay.location.y));
         self.corners.insert(t, (x, y));
         if is_ifc {
-            self.ifc(bi, (x, y), lay.size.width, parent);
+            self.ifc(bi, Place { block: origin, corner: (x, y), width: lay.size.width }, parent);
             return None;
         }
         let id = match dom {
@@ -245,6 +240,7 @@ impl Walk<'_, '_> {
                 text: None,
                 border: edges(lay.border),
                 padding: edges(lay.padding),
+                lines: vec![],
             })),
             None => None,
         };
@@ -252,8 +248,9 @@ impl Walk<'_, '_> {
             self.svg_text(dom);
         }
         let children = self.b.built[bi].children.clone();
-        for c in children {
-            self.built(c, (x, y), id.or(parent), false);
+        for c in children.into_iter().filter(|&c| !self.b.built[c].anchored).collect::<Vec<_>>() {
+            let start = self.aligned_start(bi, c, x);
+            self.built(c, (x, y), id.or(parent), (start, None));
         }
         if let (Some(node), Some(id)) = (dom, id) {
             self.outside_marker(bi, node, id);
@@ -304,7 +301,7 @@ impl Walk<'_, '_> {
         self.push_marker(node, id, out);
     }
 
-    fn push_marker(&mut self, node: NodeId, parent: BoxId, text: TextLayout) {
+    pub fn push_marker(&mut self, node: NodeId, parent: BoxId, text: TextLayout) {
         let rect = text.symbol.map_or_else(|| text.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO), |s| s.rect);
         self.tree.push(LayoutBox {
             node,
@@ -315,6 +312,7 @@ impl Walk<'_, '_> {
             text: Some(text),
             border: Edges::default(),
             padding: Edges::default(),
+            lines: vec![],
         });
     }
 
@@ -376,185 +374,10 @@ impl Walk<'_, '_> {
             self.tree.svg_text.insert(node, SvgText { fonts, variations, synthetic });
         }
     }
-
-    fn ifc(&mut self, bi: usize, origin: (f32, f32), width: f32, parent: Option<BoxId>) {
-        let t = self.b.built[bi].t;
-        let Some(out) = self.shape(t, origin, width) else { return };
-        let mut owner_boxes: HashMap<NodeId, BoxId> = HashMap::new();
-        let mut contributions: Vec<(Vec<NodeId>, Rect)> = Vec::new();
-        let items: Vec<(usize, ItemInfo)> = match self.b.taffy.get_node_context(t) {
-            Some(Ctx::Ifc(ifc)) => ifc.items.iter().enumerate().map(|(i, it)| (i, ItemInfo::of(it))).collect(),
-            None => return,
-        };
-        for (idx, info) in items {
-            let owners = info.owners().to_vec();
-            let mut parent_box = parent;
-            for o in &owners {
-                let id = *owner_boxes.entry(*o).or_insert_with(|| {
-                    self.tree.push(LayoutBox {
-                        node: *o,
-                        kind: BoxKind::Inline,
-                        rect: Rect::default(),
-                        parent: parent_box,
-                        children: vec![],
-                        text: None,
-                        border: Edges::default(),
-                        padding: Edges::default(),
-                    })
-                });
-                parent_box = Some(id);
-            }
-            match info {
-                ItemInfo::Text { node, is_br, .. } => {
-                    if is_br {
-                        continue;
-                    }
-                    let Some(tl) = out.text.get(&idx) else { continue };
-                    let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO);
-                    contributions.push((owners, rect));
-                    self.tree.push(LayoutBox {
-                        node,
-                        kind: BoxKind::Text,
-                        rect,
-                        parent: parent_box,
-                        children: vec![],
-                        text: Some(tl.clone()),
-                        border: Edges::default(),
-                        padding: Edges::default(),
-                    });
-                }
-                ItemInfo::Symbol { node, shape, ascent } => {
-                    let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
-                    let Some(id) = parent_box else { continue };
-                    // The marker box starts 1px before the room taken for it.
-                    let rect = list::symbol_rect(ascent, origin.0 + ax - 1.0, snap(origin.1 + ay, self.device_scale));
-                    self.push_marker(node, id, TextLayout { symbol: Some(Symbol { shape, rect }), ..TextLayout::default() });
-                }
-                ItemInfo::Edge { margin, size, start, ascent, descent, .. } => {
-                    let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
-                    let rect = Rect { x: origin.0 + ax + if start { margin } else { 0.0 }, y: origin.1 + ay - ascent, w: size, h: ascent + descent };
-                    contributions.push((owners, rect));
-                }
-                ItemInfo::Atomic { built, margin_left, margin_top, .. } => {
-                    let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
-                    let id = self.built(built, (origin.0 + ax + margin_left, origin.1 + ay + margin_top), parent_box, true);
-                    if let Some(id) = id {
-                        contributions.push((owners, self.tree.get(id).rect));
-                    }
-                }
-            }
-        }
-        if let Some(tl) = out.ellipsis
-            && let Some(Ctx::Ifc(ifc)) = self.b.taffy.get_node_context(t)
-        {
-            let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO);
-            self.tree.push(LayoutBox {
-                node: ifc.owner,
-                kind: BoxKind::Text,
-                rect,
-                parent,
-                children: vec![],
-                text: Some(tl),
-                border: Edges::default(),
-                padding: Edges::default(),
-            });
-        }
-        for (owners, rect) in contributions {
-            for o in owners {
-                if let Some(&id) = owner_boxes.get(&o) {
-                    let b = &mut self.tree.boxes[id.0 as usize];
-                    b.rect = if b.rect.w == 0.0 && b.rect.h == 0.0 && b.rect.x == 0.0 && b.rect.y == 0.0 { rect } else { union(b.rect, rect) };
-                }
-            }
-        }
-        // Vertical border and padding paint outside the content area and move no line.
-        for (node, id) in owner_boxes {
-            let Some(cs) = self.b.styles.get(node) else { continue };
-            let b = &mut self.tree.boxes[id.0 as usize];
-            if b.rect.h == 0.0 {
-                continue;
-            }
-            let top = cs.border_top_width() + cs.padding_top().px;
-            let bottom = cs.border_bottom_width() + cs.padding_bottom().px;
-            b.rect.y -= top;
-            b.rect.h += top + bottom;
-        }
-    }
-
-    /// Breaks the lines at the final width and reads glyph runs and atomic positions out of parley.
-    fn shape(&mut self, t: taffy::NodeId, origin: (f32, f32), width: f32) -> Option<IfcOut> {
-        let env = &mut *self.b.env;
-        let scale = self.device_scale;
-        let Some(Ctx::Ifc(ifc)) = self.b.taffy.get_node_context_mut(t) else { return None };
-        ensure_layout(env, ifc);
-        ifc.layout.as_mut()?.set_alignment(ifc.align, parley::AlignmentOptions::default());
-        let free = width - crate::build::break_lines(ifc, Some(width))?;
-        // The lines are aligned in the width they were broken at.
-        let shift = match ifc.align {
-            parley::Alignment::Center => free / 2.0,
-            parley::Alignment::Right | parley::Alignment::End => free,
-            parley::Alignment::Justify if free > 0.0 => {
-                ve_dom::diag::unsupported("text-wrap", "balance", "balanced lines are not justified");
-                0.0
-            }
-            _ => 0.0,
-        };
-        let origin = (origin.0 + shift, origin.1);
-        let layout = ifc.layout.as_ref()?;
-        let mut out = IfcOut { text: HashMap::new(), atomics: HashMap::new(), ellipsis: None };
-        let mut ellipsis = ifc.ellipsis.then(|| ellipsis_layout(env, ifc.owner, ifc.block.clone()));
-        let dots = ellipsis.as_mut().and_then(|e| e.layout.as_mut());
-        for line in layout.lines() {
-            let m = line.metrics();
-            let overflows = dots.is_some() && m.advance - m.hanging_advance > width + 0.01;
-            let limit = overflows.then(|| width - dots.as_ref().map_or(0.0, |d| d.full_width()));
-            let mut end = m.offset;
-            let edge = |item: &PositionedLayoutItem<'_, u32>| match item {
-                PositionedLayoutItem::InlineBox(ib) => match ifc.items.get(ib.id as usize) {
-                    Some(Item::Edge { start, .. }) => Some(*start),
-                    _ => None,
-                },
-                PositionedLayoutItem::GlyphRun(_) => None,
-            };
-            let split = line.items().next().as_ref().and_then(edge) == Some(false) || line.items().last().as_ref().and_then(edge) == Some(true);
-            if split {
-                ve_dom::diag::unsupported("padding", "inline", "a line breaks between an inline box's edge and its text");
-            }
-            for item in line.items() {
-                match item {
-                    PositionedLayoutItem::GlyphRun(gr) => {
-                        let tl = out.text.entry(gr.style().brush as usize).or_default();
-                        // The first character of a line stays even when it does not fit.
-                        let keep = |x: f32, advance: f32| limit.is_none_or(|l| x + advance <= l + 0.01 || x <= m.offset + 0.01);
-                        if let Some(right) = push_run(&mut env.font_bytes, tl, &gr, origin, scale, keep) {
-                            end = end.max(right);
-                        }
-                    }
-                    PositionedLayoutItem::InlineBox(ib) => {
-                        if edge(&PositionedLayoutItem::InlineBox(ib.clone())).is_none() && limit.is_some_and(|l| ib.x + ib.width > l + 0.01) {
-                            ve_dom::diag::unsupported("text-overflow", "ellipsis", "an inline block, image or canvas cannot be cut by an ellipsis");
-                        }
-                        out.atomics.insert(ib.id as usize, (ib.x + shift, ib.y));
-                    }
-                }
-            }
-            if overflows && let Some(dots) = &dots {
-                for dot_line in dots.lines() {
-                    let at = (origin.0 + end, origin.1 + m.baseline - dot_line.metrics().baseline);
-                    for item in dot_line.items() {
-                        if let PositionedLayoutItem::GlyphRun(gr) = item {
-                            push_run(&mut env.font_bytes, out.ellipsis.get_or_insert_default(), &gr, at, scale, |_, _| true);
-                        }
-                    }
-                }
-            }
-        }
-        Some(out)
-    }
 }
 
 /// U+2026 shaped alone in the block's own style, which is what draws it.
-fn ellipsis_layout(env: &mut Env, owner: NodeId, block: TextStyle) -> Ifc {
+pub(crate) fn ellipsis_layout(env: &mut Env, owner: NodeId, block: TextStyle) -> Ifc {
     one_line(env, owner, "\u{2026}", block)
 }
 
@@ -619,7 +442,7 @@ pub(crate) fn content_area(env: &mut Env, owner: NodeId, style: TextStyle) -> (f
     })
 }
 
-fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
+pub(crate) fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
     let text = Item::Text {
         node: owner,
         owners: vec![],
@@ -631,6 +454,8 @@ fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
         marker: false,
     };
     let mut ifc = Ifc {
+        anchors: vec![],
+        holders: vec![],
         owner,
         items: vec![text],
         text: String::new(),
@@ -649,7 +474,7 @@ fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
 }
 
 /// Adds the glyphs of one run that `keep(x, advance)` accepts, at `origin`. Returns their right edge within the line.
-fn push_run(
+pub(crate) fn push_run(
     font_bytes: &mut HashMap<u64, Arc<Vec<u8>>>,
     tl: &mut TextLayout,
     gr: &parley::layout::GlyphRun<'_, u32>,
@@ -709,35 +534,6 @@ fn push_run(
 
 /// `v` on a grid of `per_px` steps per layout pixel. Skia places an unrotated glyph on a whole device pixel vertically
 /// and on a quarter device pixel horizontally (its subpixel glyph variants).
-fn snap(v: f32, per_px: f32) -> f32 {
+pub(crate) fn snap(v: f32, per_px: f32) -> f32 {
     (v * per_px).round() / per_px
-}
-
-enum ItemInfo {
-    Text { node: NodeId, owners: Vec<NodeId>, is_br: bool },
-    Atomic { built: usize, owners: Vec<NodeId>, margin_left: f32, margin_top: f32 },
-    Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool, ascent: f32, descent: f32 },
-    Symbol { node: NodeId, shape: SymbolShape, ascent: f32 },
-}
-
-impl ItemInfo {
-    fn of(it: &Item) -> ItemInfo {
-        match it {
-            Item::Text { node, owners, raw, collapse, .. } => ItemInfo::Text { node: *node, owners: owners.clone(), is_br: raw == "\n" && !*collapse },
-            Item::Atomic { built, owners, margin_left, margin_top, .. } => {
-                ItemInfo::Atomic { built: *built, owners: owners.clone(), margin_left: *margin_left, margin_top: *margin_top }
-            }
-            Item::Symbol { node, shape, ascent, .. } => ItemInfo::Symbol { node: *node, shape: *shape, ascent: *ascent },
-            Item::Edge { owners, margin, size, start, ascent, descent, .. } => {
-                ItemInfo::Edge { owners: owners.clone(), margin: *margin, size: *size, start: *start, ascent: *ascent, descent: *descent }
-            }
-        }
-    }
-
-    fn owners(&self) -> &[NodeId] {
-        match self {
-            ItemInfo::Text { owners, .. } | ItemInfo::Atomic { owners, .. } | ItemInfo::Edge { owners, .. } => owners,
-            ItemInfo::Symbol { .. } => &[],
-        }
-    }
 }

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="duration" content="2"><meta name="aspect" content="16:9">
+<style>
+* { margin: 0; box-sizing: border-box }
+body { width: 1920px; height: 1080px; background: #f3ead9; position: relative; overflow: hidden }
+.scene { position: absolute; inset: 0; perspective: 1600px; perspective-origin: 50% 30% }
+.node { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d }
+.face { position: absolute; left: -130px; top: -130px; width: 260px; height: 260px }
+.floor { position: absolute; left: -900px; top: -500px; width: 1800px; height: 1000px; background: #1c3144; transform: translateY(200px) rotateX(90deg) }
+.light { position: absolute; left: -260px; top: -260px; width: 520px; height: 640px; background: #ffc914; transform: translateZ(-160px) }
+@keyframes sway { from { transform: rotateX(-14deg) rotateY(-20deg) } to { transform: rotateX(-14deg) rotateY(25deg) } }
+.world { animation: sway 2s linear both }
+.still { translate: 0 0 0 }
+</style></head><body>
+<div class="scene"><div class="node world">
+<div class="floor"></div>
+<div class="node group">
+<div class="node" style="left:0;top:0;transform:translate3d(-480px,70px,0) rotateY(30deg)">
+<div class="face" style="background:#e4572e;transform:translateZ(130px)"></div>
+<div class="face" style="background:#a33a1c;transform:rotateY(90deg) translateZ(130px)"></div>
+<div class="face" style="background:#c64820;transform:rotateY(-90deg) translateZ(130px)"></div>
+<div class="face" style="background:#f58f6c;transform:rotateX(90deg) translateZ(130px)"></div>
+</div></div>
+<div class="node still" style="left:0;top:0"><div class="light"></div><div class="face" style="background:#17bebb"></div></div>
+</div></div>
+</body></html>

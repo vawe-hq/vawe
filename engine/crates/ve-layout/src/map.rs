@@ -35,8 +35,31 @@ pub fn display_of(cs: &ComputedStyle) -> Option<(Inner, bool)> {
     })
 }
 
+/// The content width of a box as wide as its containing block: what its margin, border and padding leave, and the insets of an
+/// absolutely positioned one.
+pub fn filled_width(cs: &ComputedStyle) -> css::LengthPercentage {
+    let edges = cs.border_left_width() + cs.border_right_width();
+    let inside = [cs.padding_left(), cs.padding_right()];
+    let mut outside = vec![cs.margin_left(), cs.margin_right()];
+    if matches!(cs.position(), css::Position::Absolute | css::Position::Fixed) {
+        outside.extend([cs.left(), cs.right()]);
+    }
+    let limited =
+        [cs.min_width(), cs.max_width(), cs.min_height(), cs.max_height()].iter().any(|s| matches!(s, css::Size::Lp(l) if *l != css::LengthPercentage::ZERO));
+    if limited && cs.box_sizing() == css::BoxSizing::BorderBox && (edges != 0.0 || inside.iter().any(|l| *l != css::LengthPercentage::ZERO)) {
+        ve_dom::diag::unsupported("box-sizing", "border-box", "a min or max size on an <svg> with only a viewBox, a border or padding");
+    }
+    let lengths = outside.into_iter().filter_map(|m| if let css::LengthPercentageAuto::Lp(l) = m { Some(l) } else { None }).chain(inside);
+    let mut width = css::LengthPercentage { px: -edges, percent: 100.0 };
+    for l in lengths {
+        width.px -= l.px;
+        width.percent -= l.percent;
+    }
+    width
+}
+
 /// A length-percentage where a negative value is 0.
-fn lp(v: css::LengthPercentage) -> LengthPercentage {
+pub fn lp(v: css::LengthPercentage) -> LengthPercentage {
     signed(v, false)
 }
 

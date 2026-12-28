@@ -25,7 +25,7 @@ pub fn render_document(doc: &Document, base_dir: &Path, root: &Path, viewport: (
     let doc = &doc;
     let styles = style.resolve(doc);
     let (fonts, _) = load_font_registry(style.font_faces(), base_dir, root);
-    let files = ImageCache::new(base_dir);
+    let files = ImageCache::new(base_dir, root);
     let mut layout = TaffyLayout::new();
     layout.set_images(files.clone());
     let tree = layout.layout(doc, &styles, &fonts, Viewport { width: viewport.0, height: viewport.1, scale }).map_err(|e| e.to_string())?;

@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
-use ve_layout::{BoxId, BoxKind, LayoutTree, Rect, Symbol, SymbolShape};
+use ve_layout::{BoxId, BoxKind, Edges, LayoutTree, Rect, Symbol, SymbolShape};
 use ve_style::typed::{
     self, BackfaceVisibility, BackgroundClip, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2,
     Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, TransformStyle, Visibility, css,
@@ -26,6 +26,39 @@ use ve_style::{Rgba, parse_declarations, substitute_vars};
 
 /// Filter Effects 2: `will-change` of these makes a backdrop root, whatever their value is.
 const BACKDROP_ROOTS: &[&str] = &["opacity", "filter", "backdrop-filter", "mask", "mask-image", "clip-path", "mix-blend-mode"];
+
+/// What a box decoration is painted in: a border box, or one line of an inline box that wraps, cut where the lines break
+/// (`box-decoration-break: slice`).
+struct Frame {
+    rect: Rect,
+    radii: CornerRadii,
+    /// The lines joined end to end, which background images are laid over.
+    strip: Rect,
+    first: bool,
+    last: bool,
+}
+
+impl Frame {
+    /// The widths this frame has of `edges`: none on a side a line break cuts.
+    fn cut(&self, edges: Edges) -> Edges {
+        Edges { left: if self.first { edges.left } else { 0.0 }, right: if self.last { edges.right } else { 0.0 }, ..edges }
+    }
+}
+
+fn wrapped_frames(lines: &[Rect], s: &ComputedStyle) -> Vec<Frame> {
+    let total: f32 = lines.iter().map(|l| l.w).sum();
+    let mut before = 0.0;
+    let frames = lines.iter().enumerate().map(|(n, &rect)| {
+        let strip = Rect { x: rect.x - before, w: total, ..rect };
+        before += rect.w;
+        let (first, last) = (n == 0, n + 1 == lines.len());
+        let (r, none) = (convert::radii(s, rect.w, rect.h), CornerRadii::default());
+        let (left, right) = (if first { r } else { none }, if last { r } else { none });
+        let radii = CornerRadii { top_left: left.top_left, bottom_left: left.bottom_left, top_right: right.top_right, bottom_right: right.bottom_right };
+        Frame { rect, radii, strip, first, last }
+    });
+    frames.filter(|f| f.rect.w > 0.0 && f.rect.h > 0.0).collect()
+}
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 /// The 3D map of the plane of box `id` (style `s`) to its parent's: the parent's `perspective`, then `transform` about its origin.
@@ -243,7 +276,7 @@ impl<'a> Builder<'a> {
 
     fn run(mut self) -> DisplayList {
         let mut background = Rgba::TRANSPARENT;
-        if self.files.root().is_some() {
+        if self.files.reads_files() {
             self.items.push(DisplayItem::Resources(self.files.clone()));
         }
         if let Some(root) = self.layout.root {
@@ -262,7 +295,7 @@ impl<'a> Builder<'a> {
             }
             self.paint_tree(root);
         }
-        DisplayList { width: self.width, height: self.height, background, items: self.items }
+        DisplayList { width: self.width, height: self.height, background, items: crate::clips::sink_into_blends(self.items) }
     }
 
     fn clips_overflow(s: &ComputedStyle) -> bool {
@@ -398,12 +431,12 @@ impl<'a> Builder<'a> {
             && !(Self::clips_overflow(s) && !self.overflow_goes_to_viewport(id))
     }
 
-    /// The children that are planes of their own in the parent's 3D context: those with a layer or a 3D map. The rest draw in the
-    /// parent's plane.
+    /// The children that are planes of their own in the parent's 3D context: those with a layer or a 3D map, and those that extend
+    /// the context with no transform. The rest draw in the parent's plane.
     fn context_children(&self, id: BoxId, out: &mut Vec<BoxId>) {
         for &c in &self.layout.get(id).children {
             match self.style(c) {
-                Some(s) if self.layer_params(c, s).is_some() || self.plane(c, s) != Mat4::IDENTITY => out.push(c),
+                Some(s) if self.layer_params(c, s).is_some() || self.plane(c, s) != Mat4::IDENTITY || self.preserves_3d(c, s) => out.push(c),
                 Some(_) => {}
                 None => self.context_children(c, out),
             }
@@ -661,7 +694,10 @@ impl<'a> Builder<'a> {
     /// The area `overflow` leaves visible. `clip` on one axis has no edge on the other.
     fn overflow_clip(&self, id: BoxId, s: &ComputedStyle) -> (Rect, CornerRadii) {
         const NO_EDGE: f32 = 1e5;
-        let (r, radii) = self.padding_shape(id, self.rect_of(id), self.radii(id, s));
+        let (r, radii) = {
+            let e = self.layout.get(id).border;
+            self.radii(id, s).inset(self.rect_of(id), [e.top, e.right, e.bottom, e.left])
+        };
         match (s.overflow_x(), s.overflow_y()) {
             _ if s.contain().paint => (r, radii),
             (Overflow::Visible, _) => (Rect { x: r.x - NO_EDGE, w: r.w + 2.0 * NO_EDGE, ..r }, CornerRadii::default()),
@@ -702,18 +738,14 @@ impl<'a> Builder<'a> {
         if pixelated(s) && svg_item.iter().any(|i| matches!(i, DisplayItem::Svg { markup, .. } if markup.contains("<image"))) {
             record("image-rendering", s.image_rendering().as_css(), "an <image> inside an inline svg is drawn smooth only");
         }
+        if b.lines.len() > 1 {
+            for frame in wrapped_frames(&b.lines, s) {
+                self.paint_frame(id, s, &frame, &mut svg_item);
+            }
+            return;
+        }
         let radii = self.radii(id, s);
-        let shadows = s.box_shadow();
-        for sh in shadows.iter().filter(|x| !x.inset) {
-            self.push_shadow(s, rect, radii, sh);
-        }
-        self.paint_background(id, s, rect, radii);
-        let (inside, inside_radii) = self.padding_shape(id, rect, radii);
-        for sh in shadows.iter().filter(|x| x.inset) {
-            self.push_shadow(s, inside, inside_radii, sh);
-        }
-        self.items.append(&mut svg_item);
-        self.push_border(s, rect, radii);
+        self.paint_frame(id, s, &Frame { rect, radii, strip: rect, first: true, last: true }, &mut svg_item);
         if b.kind == BoxKind::Replaced && self.doc.is_some_and(|d| d.tag(b.node) == Some("img")) {
             self.paint_img(id, s, rect, radii);
         }
@@ -748,8 +780,38 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Shadows, background and border of one frame, with `content` between the inset shadows and the border.
+    fn paint_frame(&mut self, id: BoxId, s: &ComputedStyle, frame: &Frame, content: &mut Vec<DisplayItem>) {
+        let (rect, radii) = (frame.rect, frame.radii);
+        let shadows = s.box_shadow();
+        for sh in shadows.iter().filter(|x| !x.inset) {
+            self.push_shadow(s, rect, radii, sh);
+        }
+        self.paint_background(id, s, frame);
+        let border = frame.cut(self.layout.get(id).border);
+        let (inside, inside_radii) = radii.inset(rect, [border.top, border.right, border.bottom, border.left]);
+        for sh in shadows.iter().filter(|x| x.inset) {
+            self.push_inset_shadow(s, frame, (inside, inside_radii), sh);
+        }
+        self.items.append(content);
+        self.push_border(s, frame);
+    }
+
+    /// An inset shadow has no edge where a line break cuts the box: it is drawn past the cut and clipped there.
+    fn push_inset_shadow(&mut self, s: &ComputedStyle, frame: &Frame, (inside, radii): (Rect, CornerRadii), sh: &typed::Shadow) {
+        if frame.first && frame.last {
+            return self.push_shadow(s, inside, radii, sh);
+        }
+        let reach = sh.dx.abs() + 2.0 * sh.blur.max(0.0) + sh.spread.max(0.0);
+        let (left, right) = (if frame.first { 0.0 } else { reach }, if frame.last { 0.0 } else { reach });
+        self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: inside, radii }), ..LayerParams::default() }));
+        self.push_shadow(s, Rect { x: inside.x - left, w: inside.w + left + right, ..inside }, radii, sh);
+        self.items.push(DisplayItem::PopLayer);
+    }
+
     /// The background colour and layers, within the area `background-clip` names.
-    fn paint_background(&mut self, id: BoxId, s: &ComputedStyle, rect: Rect, radii: CornerRadii) {
+    fn paint_background(&mut self, id: BoxId, s: &ComputedStyle, frame: &Frame) {
+        let (rect, radii) = (frame.rect, frame.radii);
         let bg_is_canvas = self.canvas_source == Some(id);
         let bg = Self::background_color(s);
         let color = (!bg_is_canvas && bg.a > 0).then(|| DisplayItem::FillRect { rect, radii, brush: Brush::Solid(bg) });
@@ -761,7 +823,7 @@ impl<'a> Builder<'a> {
         if clips.iter().any(|c| *c != clip) {
             record("background-clip", "", "background layers with different clip boxes are not supported");
         }
-        let text = (clip == BackgroundClip::Text).then(|| self.text_mask(id));
+        let text = (clip == BackgroundClip::Text).then(|| self.text_mask(id, frame));
         if text.as_ref().is_some_and(Vec::is_empty) {
             return;
         }
@@ -773,7 +835,7 @@ impl<'a> Builder<'a> {
             BackgroundClip::BorderBox => None,
             BackgroundClip::Text => Some((rect, radii)),
             BackgroundClip::PaddingBox | BackgroundClip::ContentBox => {
-                let (b, p) = (lb.border, if clip == BackgroundClip::ContentBox { lb.padding } else { Default::default() });
+                let (b, p) = (frame.cut(lb.border), if clip == BackgroundClip::ContentBox { frame.cut(lb.padding) } else { Default::default() });
                 Some(radii.inset(rect, [b.top + p.top, b.right + p.right, b.bottom + p.bottom, b.left + p.left]))
             }
         };
@@ -781,7 +843,13 @@ impl<'a> Builder<'a> {
             self.items.push(DisplayItem::PushLayer(LayerParams { isolate: true, clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
         }
         self.items.extend(color);
-        self.paint_backgrounds(id, s, rect, radii);
+        if frame.strip == rect {
+            self.paint_backgrounds(id, s, rect, radii);
+        } else {
+            self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
+            self.paint_backgrounds(id, s, frame.strip, CornerRadii::default());
+            self.items.push(DisplayItem::PopLayer);
+        }
         if let Some(glyphs) = text {
             self.items.push(DisplayItem::PushLayer(LayerParams {
                 blend: BlendMode::DestinationIn,
@@ -797,9 +865,9 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// Every glyph of the element's subtree in opaque black. A descendant that paints in a layer of its own is refused,
+    /// Every glyph of the element's subtree in `frame`, in opaque black. A descendant that paints in a layer of its own is refused,
     /// because its glyphs would not move with the mask.
-    fn text_mask(&self, id: BoxId) -> Vec<DisplayItem> {
+    fn text_mask(&self, id: BoxId, frame: &Frame) -> Vec<DisplayItem> {
         let mut items = Vec::new();
         let mut stack = self.layout.get(id).children.clone();
         while let Some(c) = stack.pop() {
@@ -813,6 +881,14 @@ impl<'a> Builder<'a> {
                 items.extend(self.text_items(c, Some(Rgba::BLACK)));
             }
             stack.extend(b.children.iter().copied());
+        }
+        // Lines closer than their boxes are high overlap: a glyph belongs to the first line that reaches its baseline.
+        let lines = &self.layout.get(id).lines;
+        if lines.len() > 1 {
+            items.retain(|i| match i {
+                DisplayItem::Text { run, .. } => run.glyphs.first().is_some_and(|g| lines.iter().find(|l| g.y <= l.y + l.h) == Some(&frame.rect)),
+                _ => true,
+            });
         }
         items
     }
@@ -882,13 +958,8 @@ impl<'a> Builder<'a> {
     }
 
     fn padding_box(&self, id: BoxId, rect: Rect) -> Rect {
-        self.padding_shape(id, rect, CornerRadii::default()).0
-    }
-
-    /// The padding box and its corners, from the border box.
-    fn padding_shape(&self, id: BoxId, rect: Rect, radii: CornerRadii) -> (Rect, CornerRadii) {
         let e = self.layout.get(id).border;
-        radii.inset(rect, [e.top, e.right, e.bottom, e.left])
+        CornerRadii::default().inset(rect, [e.top, e.right, e.bottom, e.left]).0
     }
 
     /// `background-image` layers, last layer first so the first one ends on top.
@@ -1090,14 +1161,15 @@ impl<'a> Builder<'a> {
         Edge { width, style, color: s.resolve_color(color) }
     }
 
-    fn push_border(&mut self, s: &ComputedStyle, rect: Rect, radii: CornerRadii) {
+    fn push_border(&mut self, s: &ComputedStyle, frame: &Frame) {
+        let width = frame.cut(Edges { top: s.border_top_width(), right: s.border_right_width(), bottom: s.border_bottom_width(), left: s.border_left_width() });
         let edges = [
-            Self::edge(s, s.border_top_width(), s.border_top_style(), s.border_top_color()),
-            Self::edge(s, s.border_right_width(), s.border_right_style(), s.border_right_color()),
-            Self::edge(s, s.border_bottom_width(), s.border_bottom_style(), s.border_bottom_color()),
-            Self::edge(s, s.border_left_width(), s.border_left_style(), s.border_left_color()),
+            Self::edge(s, width.top, s.border_top_style(), s.border_top_color()),
+            Self::edge(s, width.right, s.border_right_style(), s.border_right_color()),
+            Self::edge(s, width.bottom, s.border_bottom_style(), s.border_bottom_color()),
+            Self::edge(s, width.left, s.border_left_style(), s.border_left_color()),
         ];
-        self.items.extend(border::items(rect, radii, edges));
+        self.items.extend(border::items(frame.rect, frame.radii, edges));
     }
 
     /// The outline is a border around the border box, `outline-offset` away, painted over the content.
@@ -1109,6 +1181,9 @@ impl<'a> Builder<'a> {
         };
         if b.kind == BoxKind::Text || b.rect.w <= 0.0 || b.rect.h <= 0.0 {
             return;
+        }
+        if b.lines.len() > 1 {
+            record("outline", s.outline_style().as_css(), "an outline around an inline box that wraps is not supported");
         }
         let edge = Self::edge(s, s.outline_width(), s.outline_style(), s.outline_color());
         let (rect, radii) = self.radii(id, s).inset(b.rect, [-s.outline_offset() - s.outline_width(); 4]);
@@ -1678,6 +1753,7 @@ mod tests {
             text: None::<TextLayout>,
             border: Default::default(),
             padding: Default::default(),
+            lines: vec![],
         })
     }
 
@@ -1834,6 +1910,28 @@ mod tests {
     }
 
     #[test]
+    fn a_child_with_preserve_3d_and_no_transform_extends_the_context() {
+        let html = "<style>div{transform-style:preserve-3d}#a{background:rgb(10,0,0);transform:translateZ(20px)}#b{background:rgb(20,0,0);transform:translateZ(1px)}</style><div id=p><div id=group><div id=a></div></div><div id=b></div></div>";
+        let (doc, styles) = resolved(html);
+        let id = |n: &str| doc.get_element_by_id(n).unwrap();
+        let mut tree = LayoutTree::default();
+        let r = Rect { x: 100.0, y: 50.0, w: 200.0, h: 200.0 };
+        let p = add(&mut tree, id("p"), r, None);
+        let group = add(&mut tree, id("group"), Rect { w: 0.0, h: 0.0, ..r }, Some(p));
+        add(&mut tree, id("a"), r, Some(group));
+        add(&mut tree, id("b"), r, Some(p));
+        let reds: Vec<u8> = build_display_list(&tree, &styles, 400, 300)
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                DisplayItem::FillRect { brush: Brush::Solid(c), .. } => Some(c.r),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(reds, [20, 10], "a is nearer than b, so it is drawn last");
+    }
+
+    #[test]
     fn a_preserve_3d_context_draws_its_planes_back_to_front() {
         let _ = ve_dom::diag::take();
         let page = |far: &str| {
@@ -1867,6 +1965,7 @@ mod tests {
             text: None,
             border: Default::default(),
             padding: Default::default(),
+            lines: vec![],
         });
         let list = build_display_list_with_doc(&doc, &tree, &styles, 200, 100);
         let DisplayItem::Svg { markup, rect, .. } = &list.items[0] else { panic!("no svg item") };
@@ -1890,6 +1989,7 @@ mod tests {
             text: None,
             border: Default::default(),
             padding: Default::default(),
+            lines: vec![],
         });
         let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
         let DisplayItem::Svg { markup, .. } = &list.items[0] else { panic!("no svg item") };
@@ -1911,6 +2011,7 @@ mod tests {
             text: None,
             border: Default::default(),
             padding: Default::default(),
+            lines: vec![],
         });
         let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
         list.items.iter().filter_map(|i| if let DisplayItem::Svg { markup, .. } = i { Some(markup.to_string()) } else { None }).collect()
@@ -1954,6 +2055,7 @@ mod tests {
             text: None,
             border: Default::default(),
             padding: Default::default(),
+            lines: vec![],
         });
         let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
         assert!(

@@ -142,7 +142,7 @@ fn read_source(url: &str, base_dir: &Path, root: &Path) -> Result<Vec<u8>, Strin
     if url.starts_with("data:") {
         return ve_image::data_url::decode(url).ok_or_else(|| "the data: url does not decode".to_string()).and_then(decode_sfnt);
     }
-    if url.contains("://") {
+    if ve_dom::contain::is_remote(url) {
         return Err("remote urls are not fetched".into());
     }
     let path = ve_dom::contain::resolve_page_file(root, base_dir, url).map_err(|e| e.to_string())?;

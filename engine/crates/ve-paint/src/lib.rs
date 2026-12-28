@@ -3,8 +3,17 @@
 
 mod border;
 mod build;
+mod clips;
 mod convert;
 mod dash;
+
+/// Skia's `kMaxSigma` (SkBlurImageFilter.cpp): Chrome blurs no wider than this, in device pixels.
+const MAX_BLUR_SIGMA: f64 = 532.0;
+
+/// The deviation in device pixels of a filter blur of `css` pixels.
+pub fn blur_sigma(css: f32, scale: f64) -> f32 {
+    (f64::from(css) * scale).min(MAX_BLUR_SIGMA) as f32
+}
 
 /// How far past the target's edges a filtered layer has to be drawn: what is off screen still blurs into the frame.
 /// A multiple of 16, so that the buffers keep their sizes while a radius animates.
@@ -13,8 +22,8 @@ pub fn filter_margin(filters: &[Filter], [a, b, c, d, ..]: [f64; 6]) -> u32 {
     let reach: f64 = filters
         .iter()
         .map(|f| match f {
-            Filter::Blur(r) => 3.0 * f64::from(*r) * scale,
-            Filter::DropShadow { dx, dy, sigma, .. } => 3.0 * f64::from(*sigma) * scale + scale * f64::from(dx.abs().max(dy.abs())),
+            Filter::Blur(r) => 3.0 * f64::from(blur_sigma(*r, scale)),
+            Filter::DropShadow { dx, dy, sigma, .. } => 3.0 * f64::from(blur_sigma(*sigma, scale)) + scale * f64::from(dx.abs().max(dy.abs())),
             Filter::Matrix(_) | Filter::Svg(_) => 0.0,
         })
         .sum();
@@ -24,6 +33,8 @@ mod decoration;
 pub mod image;
 mod planes;
 mod resample;
+#[cfg(feature = "vello")]
+pub mod reuse;
 #[cfg(feature = "vello")]
 pub mod scene;
 pub mod shadow;

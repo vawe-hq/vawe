@@ -79,11 +79,12 @@ macro_rules! registry {
             /// The properties an animation writes on this element now. Web Animations: they act as named by `will-change`.
             pub animated: Vec<String>,
             pub(crate) in_flex_or_grid: bool,
+            pub(crate) specified_inline: bool,
         }
 
         impl Clone for ComputedStyle {
             fn clone(&self) -> Self {
-                ComputedStyle { $($f: self.$f.clone(),)* custom: self.custom.clone(), unsupported: self.unsupported.clone(), ctx: self.ctx, animated: self.animated.clone(), in_flex_or_grid: self.in_flex_or_grid }
+                ComputedStyle { $($f: self.$f.clone(),)* custom: self.custom.clone(), unsupported: self.unsupported.clone(), ctx: self.ctx, animated: self.animated.clone(), in_flex_or_grid: self.in_flex_or_grid, specified_inline: self.specified_inline }
             }
 
             /// Field by field, so a field's heap buffer is reused: a frame's animated styles are put back this way.
@@ -94,6 +95,7 @@ macro_rules! registry {
                 self.ctx = from.ctx;
                 self.animated.clone_from(&from.animated);
                 self.in_flex_or_grid = from.in_flex_or_grid;
+                self.specified_inline = from.specified_inline;
             }
         }
 
@@ -106,6 +108,7 @@ macro_rules! registry {
                     ctx: LengthCtx::default(),
                     animated: Vec::new(),
                     in_flex_or_grid: false,
+                    specified_inline: false,
                 }
             }
         }
@@ -439,6 +442,11 @@ impl ComputedStyle {
     /// `z-index` applies to positioned boxes and to flex and grid items.
     pub fn used_z_index(&self) -> Option<i32> {
         self.z_index().filter(|_| self.position != Position::Static || self.in_flex_or_grid)
+    }
+
+    /// Whether `display` was inline-level before the box became block-level. An out-of-flow box starts where the inline box would have.
+    pub fn specified_inline(&self) -> bool {
+        self.specified_inline
     }
 
     /// A `ColorValue` as sRGB: `currentcolor` takes this element's `color`.

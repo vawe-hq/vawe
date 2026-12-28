@@ -151,6 +151,11 @@ pub trait Renderer {
         Ok(None)
     }
 
+    /// Whether one GPU draws for every worker.
+    fn on_gpu(&self) -> bool {
+        false
+    }
+
     /// Stage times of the frame last returned, or of the last `travel_px`.
     fn timings(&self) -> ve_render::Timings {
         ve_render::Timings::default()
@@ -187,6 +192,10 @@ impl Renderer for FrameRenderer {
         let frame = self.inner.collect()?;
         self.inner.check_faithful()?;
         Ok(Some(frame))
+    }
+
+    fn on_gpu(&self) -> bool {
+        self.inner.on_gpu()
     }
 
     fn timings(&self) -> ve_render::Timings {
@@ -339,7 +348,7 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
     }
     let frames = end_frame - first_frame;
     let workers = opts.workers.unwrap_or_else(|| auto_workers(frames));
-    Ok(RenderPlan { fps: opts.fps, first_frame, frames, size, blur: opts.blur, workers })
+    Ok(RenderPlan { fps: opts.fps, first_frame, frames, size, blur: opts.blur, workers, grow: opts.workers.is_none() })
 }
 
 pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliError> {

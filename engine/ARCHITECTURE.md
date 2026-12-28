@@ -55,7 +55,9 @@ Rules that keep four agents apart:
 - `JsRuntime` is not `Send`: create it on the worker thread, never move it.
 - A render of N frames at fps F splits into W contiguous slices. Worker k renders frames `[kN/W, (k+1)N/W)` in order, with its own page load and its own seeks. Frame order at the sink is restored by index (an ordered channel into the single `FrameSink`).
 - Because a frame is a pure function of `t`, a slice may start at any frame: the worker loads the page, seeks to its first `t`, and renders. Page scripts that accumulate state between seeks break this rule and are a contract failure (the Chrome pipeline has the same rule).
-- The GPU adapter is one per process; each `GpuCompositor` opens its own device and queue on it, so workers do not wait on each other's wgpu locks. Workers take 15-frame slices in order and may run at most 512 MB of frames ahead of the writer.
+- The GPU adapter is one per process; each `GpuCompositor` opens its own device and queue on it, so workers do not wait on each other's wgpu locks. Workers take 15-frame slices in order. They run at most one slice for each worker, and one more, ahead of the writer, and never more than 512 MB of frames.
+- A render on the GPU starts two workers. After its first slice, the first worker compares its own CPU time with the time it waited for the GPU and for WebGL, and starts more workers only when the CPU is the slow part (`ve-cli/src/pipeline.rs`, `useful_workers`). `--workers` sets a fixed number.
+- One worker keeps at most 128 MB of picture textures, 64 MB of filter results and 64 MB of warp results between frames (`ve-comp/src/textures.rs`). The filter stages of all layers share three scratch textures.
 
 ## Canvas size
 
@@ -122,8 +124,8 @@ Docs used:
 
 ## Images
 
-- `ve-image` decodes PNG, JPEG, WebP, GIF (first frame) and SVG from the page folder or a `data:` URL. A file outside the page folder, an absolute path and a remote URL do not load. AVIF is not supported (it needs a C decoder).
-- Layout reads the intrinsic size (`TaffyLayout::set_images`); an `<img>` with a missing file is 0 by 0. Paint emits `DisplayItem::Image` (a raster, tiled by the compositor with extend modes) or an `Svg` item for svg files. `DisplayItem::Resources` carries the cache so inline svg `<image href>` loads from the page folder.
+- `ve-image` decodes PNG, JPEG, WebP, GIF (first frame) and SVG from a file the page may name (`ve_dom::contain::resolve_page_file`: the page folder or the root, as for fonts and scripts) or a `data:` URL. A picture that does not load is a problem of the render (`ImageCache::failures`), so the frame fails with the reason. AVIF is not supported (it needs a C decoder).
+- Layout reads the intrinsic size (`TaffyLayout::set_images`); an `<img>` with a missing file is 0 by 0. Paint emits `DisplayItem::Image` (a raster, tiled by the compositor with extend modes) or an `Svg` item for svg files. `DisplayItem::Resources` carries the cache so inline svg `<image href>` loads by the same rule.
 - A `url()` in a linked stylesheet is relative to the stylesheet: `collect_style_sources` rewrites each relative url of the sheet to the page folder when it reads the sheet.
 - An `<iframe>` has a document of its own (`iframe.contentDocument`), made from `srcdoc`, else the page file `src` names under the root, else `about:blank`. Its nodes share the page's `ve_dom::Document` arena under a second document node (`Document::create_frame_document`). Only the UA sheet and the frame's own sheets style it. The iframe is a replaced element: `Shared::frame_images` draws the frame document at the content box size in device pixels on the CPU compositor. Scripts in a frame document, and a remote or `data:` `src`, are refused by name.
 - An SVG `data:` image whose drawing is HTML in `<foreignObject>` (`new Image()`, then `drawImage`) is drawn by the engine itself (`ve-render/src/snapshot.rs`): each `<foreignObject>` becomes a document of its own size with the image's `<style>` text, laid out and painted like a page, and drawn on the CPU compositor at the image's own pixel size, so the bytes do not depend on the GPU. Fonts load from `data:` urls. SVG drawing beside the `<foreignObject>` is refused by name.

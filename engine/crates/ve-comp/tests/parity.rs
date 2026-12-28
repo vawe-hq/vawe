@@ -121,3 +121,15 @@ fn images_that_never_fit_together_fail_the_frame() {
     let Ok(mut g) = GpuCompositor::new() else { panic!("does not fit the image atlas") };
     let _ = ve_comp::Compositor::render(&mut g, &big_layers(4100.0, &[Rgba::new(255, 0, 0, 255), Rgba::new(0, 0, 255, 255)]));
 }
+
+#[test]
+fn a_backdrop_draws_the_filtered_layers_under_it_once() {
+    let blurred = [
+        DisplayItem::PushLayer(LayerParams { filters: vec![Filter::Blur(4.0)], ..Default::default() }),
+        DisplayItem::FillRect { rect: rect(20.0, 20.0, 80.0, 60.0), radii: CornerRadii::default(), brush: Brush::Solid(RED) },
+        DisplayItem::PopLayer,
+    ];
+    let glass = backdrop(WHITE, 1.0);
+    let passes = |items: Vec<DisplayItem>| ve_paint::scene::SceneBuilder::new().build(&list(items)).passes.len();
+    assert_eq!(passes([blurred.to_vec(), glass.clone()].concat()), 1 + passes(glass));
+}

@@ -17,6 +17,8 @@ fn stage_ms(t: &Timings) -> [f64; 6] {
 pub struct StageTotals {
     sum: [f64; 7],
     seen: [bool; 7],
+    /// Ms of `draw` on the CPU, less the ms of `seek` that workers take turns for.
+    parallel: f64,
     frames: u32,
     subframes: u64,
 }
@@ -34,6 +36,7 @@ impl StageTotals {
             self.sum[i] += v;
             self.seen[i] = true;
         }
+        self.parallel += (t.filter.as_secs_f64() - t.webgl.as_secs_f64()) * 1000.0;
         self.subframes += subframes;
     }
 
@@ -51,8 +54,14 @@ impl StageTotals {
             self.sum[i] += other.sum[i];
             self.seen[i] |= other.seen[i];
         }
+        self.parallel += other.parallel;
         self.frames += other.frames;
         self.subframes += other.subframes;
+    }
+
+    /// Ms of work that workers do side by side, and ms on the GPU or in WebGL, which they share.
+    pub fn cpu_and_gpu(&self) -> (f64, f64) {
+        (self.sum[..4].iter().sum::<f64>() + self.parallel, self.sum[4..6].iter().sum::<f64>() - self.parallel)
     }
 
     pub fn frames(&self) -> u32 {

@@ -260,16 +260,18 @@
       return this._faces;
     }
     get size() { return this._all().length; }
-    get ready() {
+    _settle() {
       const loaded = ops.op_ve_fonts_settle('');
-      if (loaded) {
-        for (const f of this._all()) {
-          if (f._css && f.status === 'unloaded' && loaded.includes(f.family.toLowerCase())) {
-            f.status = 'loaded';
-            f._d.resolve(f);
-          }
+      if (!loaded) return this._loadUsed();
+      for (const f of this._all()) {
+        if (f._css && f.status === 'unloaded' && loaded.includes(f.family.toLowerCase())) {
+          f.status = 'loaded';
+          f._d.resolve(f);
         }
-      } else this._loadUsed();
+      }
+    }
+    get ready() {
+      this._settle();
       return Promise.all(this._all().filter((f) => f.status === 'loading').map((f) => f.loaded.catch(() => {}))).then(() => this);
     }
     // Without a layout host: Chrome loads an @font-face face once text in the page asks for its family, so after `ready`
@@ -304,7 +306,9 @@
     }
     check(font) {
       const family = familyOfShorthand(font).toLowerCase();
-      return this._all().filter((f) => f.family.toLowerCase() === family).every((f) => f.status === 'loaded');
+      const faces = this._all().filter((f) => f.family.toLowerCase() === family);
+      if (faces.some((f) => f.status === 'unloaded')) this._settle();
+      return faces.every((f) => f.status === 'loaded');
     }
   }
   hide('FontFace', FontFace);

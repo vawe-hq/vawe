@@ -3841,6 +3841,7 @@ dependencies = [
  "kurbo",
  "peniko",
  "usvg",
+ "ve-dom",
  "vello_svg",
 ]
 

@@ -431,6 +431,40 @@ fn a_css_font_face_reads_loaded_after_ready_only_when_text_uses_it() {
 }
 
 #[test]
+fn fonts_check_is_true_for_a_face_the_text_uses_without_ready() {
+    let page = temp_page(
+        "font-check",
+        &[(
+            "page.html",
+            r#"<style>@font-face{font-family:Used;src:url(f.ttf)} @font-face{font-family:Idle;src:url(f.ttf)} p{font-family:"Used",serif}</style><body><p>hi</p><script>
+            window.out = ['700 18px Used', '18px Idle', '18px sans-serif'].map((f) => document.fonts.check(f));
+            </script></body>"#,
+        )],
+    );
+    std::fs::write(page.with_file_name("f.ttf"), b"font bytes").unwrap();
+    let mut p = JsPage::open(&page, PageOptions::default()).unwrap();
+    assert_eq!(value(&mut p, "window.out"), "[true,false,true]");
+}
+
+#[test]
+fn attribute_names_keep_their_case_on_svg_elements_only() {
+    let mut p = open(
+        "attr-case",
+        r#"<body><p id=p></p><svg id=s viewBox="0 0 1 1"><filter><feGaussianBlur id=b stdDeviation="0 0"/></filter></svg><script type="module">
+    const [p, s, b] = ['p', 's', 'b'].map((i) => document.getElementById(i));
+    p.setAttribute('dataFoo', '1'); s.setAttribute('viewBox', '0 0 9 9'); b.setAttribute('stdDeviation', '3 0');
+    const made = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); made.setAttribute('viewBox', '0 0 2 2');
+    window.out = [p.getAttribute('DATAFOO'), s.getAttribute('viewBox'), s.getAttribute('viewbox'), b.attributes.length, b.outerHTML, made.outerHTML];
+    s.removeAttribute('viewBox'); window.out.push(s.hasAttribute('viewBox'));
+    </script></body>"#,
+    );
+    assert_eq!(
+        value(&mut p, "window.out"),
+        r#"["1","0 0 9 9",null,2,"<feGaussianBlur id=\"b\" stdDeviation=\"3 0\"></feGaussianBlur>","<svg viewBox=\"0 0 2 2\"></svg>",false]"#
+    );
+}
+
+#[test]
 fn text_and_comment_nodes_have_before_after_and_replace_with() {
     let mut p = open(
         "child-node",

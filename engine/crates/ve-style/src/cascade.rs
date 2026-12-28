@@ -38,11 +38,11 @@ pub fn collect_style_sources_in(doc: &Document, document: NodeId, base_dir: &Pat
             Some("style") => sheets.push(doc.sheet_text(n)),
             Some("link") if doc.get_attribute(n, "rel") == Some("stylesheet") => {
                 let Some(href) = doc.get_attribute(n, "href") else { continue };
-                if href.contains("://") {
+                if ve_dom::contain::is_remote(href) {
                     continue;
                 }
                 if let Ok(text) =
-                    ve_dom::contain::resolve_contained(base_dir, base_dir, href).map_err(|_| ()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ()))
+                    ve_dom::contain::resolve_page_file(base_dir, base_dir, href).map_err(|_| ()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ()))
                 {
                     sheets.push(crate::rebase::rebase_urls(&text, href));
                 }

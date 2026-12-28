@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+  body { margin: 0; width: 1920px; height: 1080px; background: #f4f1ea; position: relative; }
+  .box { position: absolute; top: 340px; width: 400px; height: 400px; background: linear-gradient(90deg, #d8432b 50%, #16324f 50%); }
+</style>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="x" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur id="bx" stdDeviation="0 0"/></filter>
+  <filter id="y" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur id="by" stdDeviation="0 0"/></filter>
+</svg>
+<div class="box" style="left:300px; filter:url(#x)"></div>
+<div class="box" style="left:1220px; filter:url(#y)"></div>
+<script>
+  window.seek = (t) => {
+    document.getElementById('bx').setAttribute('stdDeviation', `${(10 + 20 * t).toFixed(2)} 0`);
+    document.getElementById('by').setAttribute('stdDeviation', `0 ${(50 - 20 * t).toFixed(2)}`);
+  };
+  window.seek(0);
+</script>

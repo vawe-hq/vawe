@@ -512,6 +512,12 @@ static GL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 thread_local! {
     static SESSION: std::cell::RefCell<Option<std::sync::MutexGuard<'static, ()>>> = const { std::cell::RefCell::new(None) };
     static CURRENT: Cell<usize> = const { Cell::new(0) };
+    static USED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether this thread's page has made a WebGL call.
+pub(crate) fn used() -> bool {
+    USED.with(|u| u.get())
 }
 
 fn bind(a: &Angle, ctx: Ptr) {
@@ -519,6 +525,7 @@ fn bind(a: &Angle, ctx: Ptr) {
         let mut s = s.borrow_mut();
         if s.is_none() {
             *s = Some(GL_LOCK.lock().unwrap_or_else(|e| e.into_inner()));
+            USED.with(|u| u.set(true));
         }
     });
     if CURRENT.with(|c| c.get()) != ctx as usize {

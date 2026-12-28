@@ -7,6 +7,7 @@ mod build;
 mod engine;
 #[cfg(feature = "engine")]
 mod fonts;
+mod inline;
 #[cfg(feature = "engine")]
 mod line;
 #[cfg(feature = "engine")]
@@ -153,6 +154,8 @@ pub struct LayoutBox {
     pub text: Option<TextLayout>,
     pub border: Edges,
     pub padding: Edges,
+    /// The border box on each line, set on `BoxKind::Inline` boxes; `rect` is their union.
+    pub lines: Vec<Rect>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -266,6 +269,7 @@ impl LayoutEngine for ViewportOnlyLayout {
                 text: None,
                 border: Edges::default(),
                 padding: Edges::default(),
+                lines: vec![],
             });
         }
         Ok(tree)

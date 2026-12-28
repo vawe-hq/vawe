@@ -298,6 +298,11 @@ impl Cache {
         }
     }
 
+    /// The output of the last full layout, whatever its inputs were
+    pub(crate) fn final_layout(&self) -> Option<&LayoutOutput> {
+        self.final_layout_entry.as_ref().map(|entry| &entry.content)
+    }
+
     /// Store a computed size in the cache
     pub fn store(&mut self, input: &LayoutInput, layout_output: LayoutOutput) {
         if input.run_mode == RunMode::PerformHiddenLayout {

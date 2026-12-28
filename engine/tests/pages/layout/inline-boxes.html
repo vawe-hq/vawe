@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="duration" content="1">
+<style>
+  body { margin: 0; width: 960px; height: 540px; position: relative; background: #fff; color: #111; font: 500 20px/1.5 sans-serif; }
+  .c { position: absolute; width: 200px; height: 110px; outline: 1px solid #bbb; }
+  .r { position: relative; }
+  .u { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #d22; }
+  .b { position: absolute; top: -4px; right: -8px; width: 10px; height: 10px; background: #28c; }
+  .f { position: absolute; inset: 0; background: #fd8; opacity: .6; }
+  .ib { display: inline-block; background: #cde; padding: 6px 14px; }
+  .k::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 60%; height: 4px; background: #0a7; }
+</style>
+<div class="c" style="left:10px;top:10px">one <span class="r">two<i class="u"></i></span> three</div>
+<div class="c" style="left:230px;top:10px">one <span class="r">two<i class="b"></i></span> three</div>
+<div class="c" style="left:450px;top:10px">one <span class="r" style="padding:4px 10px;border:3px solid #999">two<i class="f"></i></span> three</div>
+<div class="c" style="left:670px;top:10px">one <span class="r">two words that wrap over lines<i class="u"></i></span></div>
+<div class="c" style="left:10px;top:150px">aa <span class="r">bb <span class="ib">icon<b class="b"></b></span> cc</span></div>
+<div class="c" style="left:230px;top:150px">one <span class="k r">pseudo</span> three</div>
+<div class="c" style="left:450px;top:150px;text-align:center">one <span class="r">two <b style="font-size:34px">BIG</b><i class="f"></i></span></div>
+<div class="c" style="left:670px;top:150px">one <span class="r"><b style="font-size:34px">BIG</b><i class="f"></i></span></div>
+<div class="c" style="left:10px;top:290px">one <span class="r">two<span style="position:absolute;left:100%;top:0;white-space:nowrap;background:#cfc">tip text</span></span></div>
+<div class="c" style="left:230px;top:290px">one <span class="r" style="top:6px;left:4px;background:#eee">two<i class="u"></i></span> three</div>
+<div class="c" style="left:450px;top:290px">one <span style="background:#fd8">two <b style="font-size:34px">BIG</b></span> six</div>
+<div class="c" style="left:670px;top:290px">one <span style="background:#fd8">two <b class="ib" style="padding:14px 6px">ib</b></span> six</div>
+<div class="c" style="left:10px;top:420px">one two<i style="position:absolute;width:14px;height:14px;background:#d22"></i> three</div>
+<div class="c" style="left:230px;top:420px">one <span class="r"><em class="r">two<i class="u"></i></em> six<i class="b"></i></span></div>
+<div class="c" style="left:450px;top:420px;display:flex;gap:8px"><div>one <span class="r">two<i class="u"></i></span></div><div>x</div></div>
+<div class="c" style="left:670px;top:420px">one <span style="background:#fd8">wrapped text on two or three lines</span> six</div>

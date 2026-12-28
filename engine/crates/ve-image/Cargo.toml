@@ -12,6 +12,7 @@ default = []
 svg-sink = ["dep:vello_svg", "dep:peniko", "dep:kurbo"]
 
 [dependencies]
+ve-dom.workspace = true
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 usvg.workspace = true
 vello_svg = { workspace = true, optional = true }

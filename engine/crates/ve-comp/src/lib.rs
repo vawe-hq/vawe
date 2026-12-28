@@ -7,7 +7,7 @@ pub mod fx;
 pub mod gpu;
 pub mod lighting;
 #[cfg(feature = "gpu")]
-mod reuse;
+mod textures;
 pub mod turbulence;
 pub mod warp;
 #[cfg(feature = "gpu")]

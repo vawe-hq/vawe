@@ -429,6 +429,14 @@ impl JsPage {
         }
     }
 
+    /// Whether the page draws with WebGL, which one worker does at a time.
+    pub fn draws_webgl(&self) -> bool {
+        #[cfg(feature = "webgl")]
+        return webgl::used();
+        #[cfg(not(feature = "webgl"))]
+        false
+    }
+
     /// Runs timers, promises and image loads to quiet.
     fn pump(&mut self, what: &str) {
         let _gl = GlTurn;

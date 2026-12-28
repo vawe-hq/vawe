@@ -192,6 +192,53 @@ fn img_size_comes_from_the_file_then_attributes_and_css() {
 }
 
 #[test]
+fn an_svg_is_sized_as_in_chrome() {
+    // (container style, svg attributes, the size Chrome 159 gives it)
+    let cases = [
+        ("", "viewBox='0 0 40 20'", (500.0, 250.0)),
+        ("", "viewBox='0 0 40 20' style='display:block'", (500.0, 250.0)),
+        ("", "viewBox='0 0 40 20' style='height:60px'", (120.0, 60.0)),
+        ("", "viewBox='0 0 40 20' style='width:60px'", (60.0, 30.0)),
+        ("", "viewBox='0 0 40 20' style='max-width:60px'", (60.0, 30.0)),
+        ("", "viewBox='0 0 40 20' style='max-height:60px'", (120.0, 60.0)),
+        ("display:flex", "viewBox='0 0 40 20'", (500.0, 250.0)),
+        ("display:flex", "viewBox='0 0 40 20' style='height:60px'", (120.0, 60.0)),
+        ("display:flex;align-items:center", "viewBox='0 0 40 20'", (500.0, 250.0)),
+        ("display:flex;flex-direction:column;align-items:flex-start", "viewBox='0 0 40 20'", (500.0, 250.0)),
+        ("display:grid;grid-template-columns:1fr 1fr", "viewBox='0 0 40 20'", (250.0, 125.0)),
+        ("position:absolute;height:300px", "viewBox='0 0 40 20' style='position:absolute'", (500.0, 250.0)),
+        ("position:absolute;height:300px", "viewBox='0 0 40 20' style='position:absolute;height:60px'", (120.0, 60.0)),
+        ("", "", (300.0, 150.0)),
+        ("", "style='height:60px'", (300.0, 60.0)),
+        ("", "viewBox='0 0 40 20' height=60", (120.0, 60.0)),
+        ("", "viewBox='0 0 40 20' width=60", (60.0, 30.0)),
+        ("", "viewBox='0 0 40 20' width='100%'", (500.0, 250.0)),
+        ("", "viewBox='0 0 40 20' width=60 height=60 style='height:30px'", (60.0, 30.0)),
+        ("", "viewBox='0 0 40 20' width=60 height=60 style='height:30px;width:auto'", (30.0, 30.0)),
+        ("", "viewBox='0 0 10 10' width=60 height=30 style='width:90px;height:auto'", (90.0, 45.0)),
+        ("", "width=60 height=30 style='width:90px;height:auto'", (90.0, 45.0)),
+    ];
+    let boxes: Vec<String> =
+        cases.iter().enumerate().map(|(i, (style, svg, _))| format!("<div style='width:500px;{style}'><svg id=s{i} {svg}></svg></div>")).collect();
+    let (doc, tree) = lay(&format!("<style>*{{margin:0;box-sizing:border-box}}</style><body>{}", boxes.concat()));
+    for (i, (style, svg, want)) in cases.iter().enumerate() {
+        let r = rect(&doc, &tree, &format!("s{i}"));
+        assert!(close(r.w, want.0) && close(r.h, want.1), "<div style='{style}'><svg {svg}>: {}x{}, Chrome {want:?}", r.w, r.h);
+    }
+}
+
+#[test]
+fn ascii_text_breaks_where_chrome_breaks_it() {
+    // (text, lines in a box 0 px wide in Chrome 159)
+    let cases = [("+$3,200", 1), ("-$1,840", 1), ("a/b", 1), ("a-b", 2), ("a-1", 2), ("-1", 1), ("a?b", 2), ("a|b", 1), ("$(x)", 1), ("50%(a)", 2)];
+    let html: String = cases.iter().enumerate().map(|(i, (text, _))| format!("<div id=t{i} style='width:0;line-height:20px'>{text}</div>")).collect();
+    let (doc, tree) = lay(&html);
+    for (i, (text, lines)) in cases.iter().enumerate() {
+        assert_eq!(rect(&doc, &tree, &format!("t{i}")).h, 20.0 * *lines as f32, "{text}");
+    }
+}
+
+#[test]
 fn an_inline_box_takes_its_percentage_size_from_the_block_around_its_line() {
     let img = |id: &str, w: u32, h: u32, style: &str| {
         format!("<img id={id} style=\"{style}\" src=\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}'></svg>\">")
@@ -810,6 +857,42 @@ fn an_absolute_box_is_placed_against_its_css_containing_block() {
 }
 
 #[test]
+fn an_absolute_box_in_an_inline_block_is_placed_against_its_css_containing_block() {
+    let (doc, tree) = lay(
+        "<style>body{margin:0} .p{position:absolute;width:5px;height:5px} .ib{display:inline-block;margin-left:20px} #rel{position:relative;margin:40px}</style>\
+         <body><div id=rel><span class=ib>one<b class=p id=a style='left:100px;top:10px'></b><span style='display:inline-flex'><b class=p id=n style='right:0;bottom:0'></b>two</span></span>\
+         <span class=ib id=held style='position:relative'>x<b class=p id=h style='left:3px;top:4px'></b></span><span class=ib id=still>y<b class=p id=s></b></span>\
+         <span class=ib><b id=f style='position:fixed;left:7px;top:8px'>z</b></span></div>",
+    );
+    let at = |id| (rect(&doc, &tree, id).x, rect(&doc, &tree, id).y);
+    let rel = rect(&doc, &tree, "rel");
+    assert_eq!(at("a"), (rel.x + 100.0, rel.y + 10.0), "the positioned ancestor of the inline-block");
+    assert_eq!(at("n"), (rel.x + rel.w - 5.0, rel.y + rel.h - 5.0), "from two inline boxes deep");
+    assert_eq!(at("h"), (at("held").0 + 3.0, at("held").1 + 4.0), "a positioned inline-block holds its own");
+    assert!(at("s").0 >= at("still").0 && at("s").1 >= at("still").1, "auto insets keep the static position");
+    assert_eq!(at("f"), (7.0, 8.0), "fixed: the viewport");
+}
+
+#[test]
+fn an_inline_box_sits_on_the_baseline_of_what_it_holds() {
+    let text_top = |inner: &str| {
+        let (doc, tree) = lay(&format!(
+            "<style>body{{margin:0;font:20px/24px sans-serif}} b{{display:block;width:10px;height:10px}}</style><body><div><span id=m style='display:inline-block'>m</span>{inner}</div>"
+        ));
+        rect(&doc, &tree, "m").y
+    };
+    assert_eq!(text_top("<span style='display:inline-block'>a</span>"), 0.0, "text on text");
+    assert_eq!(text_top("<span style='display:inline-flex;height:60px;align-items:center'>a</span>"), 18.0, "the text in the middle of a flex row");
+    assert_eq!(text_top("<span style='display:inline-flex;flex-direction:column'><i>a</i><i>b</i></span>"), 0.0, "the first line of a flex column");
+    assert_eq!(text_top("<span style='display:inline-block'>a<br>b</span>"), 24.0, "the last line of a block");
+    assert_eq!(
+        text_top("<span style='display:inline-block'><div style='position:relative;top:30px'>a</div></span>"),
+        0.0,
+        "a relative offset does not move the baseline"
+    );
+}
+
+#[test]
 fn an_inline_box_is_the_font_content_area_not_the_line_box() {
     let (doc, tree) = lay("<html><body style='margin:0'><div style='font:100px/300px monospace'><span id=s>ab</span></div></body></html>");
     let r = rect(&doc, &tree, "s");
@@ -895,4 +978,38 @@ fn a_negative_calc_is_zero_for_a_size_and_kept_for_a_margin() {
     let (doc, tree) = calc_page("#c{width:calc(10% - 100px);height:10px;padding-left:calc(10% - 50px);margin-left:calc(10% - 50px)}");
     let r = rect(&doc, &tree, "c");
     assert_eq!((r.x, r.w), (-10.0, 0.0));
+}
+
+#[test]
+fn an_inline_box_has_one_rect_per_line_and_holds_its_absolute_children() {
+    let (doc, tree) = lay(r#"<style>body{margin:0;font:20px/20px monospace}div{width:100px}span{position:relative}
+        i{position:absolute;left:0;right:0;bottom:0;height:5px}</style>
+        <div>aa <span id=one>bb<i id=under></i></span></div><div>aa <span id=two>bb cccc dd</span></div>"#);
+    let (one, under) = (rect(&doc, &tree, "one"), rect(&doc, &tree, "under"));
+    assert!(close(under.x, one.x) && close(under.w, one.w) && close(under.y + under.h, one.y + one.h), "{one:?} {under:?}");
+    let two = tree.get(tree.box_of(doc.get_element_by_id("two").unwrap()).unwrap());
+    let rows: Vec<f32> = two.lines.iter().map(|l| l.y - two.lines[0].y).collect();
+    assert!(rows.len() == 2 && close(rows[1], 20.0), "{:?}", two.lines);
+    assert!(two.lines[0].x > two.lines[1].x, "{:?}", two.lines);
+}
+
+#[test]
+fn a_relative_offset_moves_an_inline_box_and_not_the_text_after_it() {
+    let page = |style: &str| {
+        lay(&format!(
+            "<style>body{{margin:0;font:20px/20px monospace}}</style><div>aa <span id=s style='position:relative;{style}'>bb</span> <b id=n>cc</b></div>"
+        ))
+    };
+    let ((d0, t0), (d1, t1)) = (page(""), page("top:6px;left:4px"));
+    let (still, moved) = (rect(&d0, &t0, "s"), rect(&d1, &t1, "s"));
+    assert!(close(moved.x, still.x + 4.0) && close(moved.y, still.y + 6.0), "{still:?} {moved:?}");
+    assert_eq!(rect(&d0, &t0, "n"), rect(&d1, &t1, "n"));
+}
+
+#[test]
+fn an_absolute_box_without_insets_stays_where_the_line_put_it() {
+    let (doc, tree) = lay(r#"<style>body{margin:0;font:20px/20px monospace}i{position:absolute;width:14px;height:14px}</style>
+        <div><b id=t>one two</b><i id=i></i> three</div>"#);
+    let (text, abs) = (rect(&doc, &tree, "t"), rect(&doc, &tree, "i"));
+    assert!(close(abs.x, text.x + text.w), "{text:?} {abs:?}");
 }

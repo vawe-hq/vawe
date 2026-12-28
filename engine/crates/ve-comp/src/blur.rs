@@ -45,67 +45,68 @@ pub fn kernel(sigma: f32) -> Vec<f32> {
     w.into_iter().map(|v| v / sum).collect()
 }
 
-/// Blurs `buf` (`w * h * 4` floats) in place. `scratch` is resized as needed.
-pub fn gaussian(buf: &mut Vec<f32>, scratch: &mut Vec<f32>, w: usize, h: usize, sigma: f32) {
-    gaussian_xy(buf, scratch, w, h, sigma, sigma);
+/// Rows or columns blurred together. Their sums do not depend on each other, so the CPU adds them side by side.
+const LINES: usize = 32;
+
+/// The passes along one axis.
+enum Passes {
+    Boxes([BoxWindow; 3]),
+    Kernel(Vec<f32>),
+}
+
+impl Passes {
+    fn new(sigma: f32) -> Passes {
+        if sigma < BOX_MIN_SIGMA { Passes::Kernel(kernel(sigma)) } else { Passes::Boxes(box_windows(sigma)) }
+    }
+}
+
+/// Blurs `buf` (`w * h * 4` floats) in place.
+pub fn gaussian(buf: &mut [f32], w: usize, h: usize, sigma: f32) {
+    gaussian_xy(buf, w, h, sigma, sigma);
 }
 
 /// Blurs `buf` in place with deviation `sx` along x and `sy` along y; an axis whose deviation is zero keeps its pixels.
-pub fn gaussian_xy(buf: &mut Vec<f32>, scratch: &mut Vec<f32>, w: usize, h: usize, sx: f32, sy: f32) {
+pub fn gaussian_xy(buf: &mut [f32], w: usize, h: usize, sx: f32, sy: f32) {
     if w == 0 || h == 0 {
         return;
     }
-    scratch.resize(buf.len(), 0.0);
     if sx > 0.0 {
-        if sx < BOX_MIN_SIGMA {
-            conv_h(buf, scratch, w, h, &kernel(sx));
-            std::mem::swap(buf, scratch);
-        } else {
-            for b in box_windows(sx) {
-                box_h(buf, scratch, w, h, b);
-                std::mem::swap(buf, scratch);
-            }
-        }
+        blur_lines(buf, (w, 1), (h, w), sx);
     }
     if sy > 0.0 {
-        if sy < BOX_MIN_SIGMA {
-            conv_v(buf, scratch, w, h, &kernel(sy));
-            std::mem::swap(buf, scratch);
-        } else {
-            for b in box_windows(sy) {
-                box_v(buf, scratch, w, h, b);
-                std::mem::swap(buf, scratch);
-            }
-        }
+        blur_lines(buf, (h, w), (w, 1), sy);
     }
 }
 
-fn box_h(src: &[f32], dst: &mut [f32], w: usize, h: usize, b: BoxWindow) {
-    let (l, r) = (b.left as usize, b.right as usize);
-    let inv = 1.0 / (l + r + 1) as f32;
-    for y in 0..h {
-        let row = &src[y * w * 4..(y + 1) * w * 4];
-        let out = &mut dst[y * w * 4..(y + 1) * w * 4];
-        let mut s = [0.0f32; 4];
-        for i in 0..=r.min(w - 1) {
-            for c in 0..4 {
-                s[c] += row[i * 4 + c];
+/// Blurs along lines of `len` pixels that lie `step` pixels apart; the `lines` start `next` pixels apart.
+fn blur_lines(buf: &mut [f32], (len, step): (usize, usize), (lines, next): (usize, usize), sigma: f32) {
+    let passes = Passes::new(sigma);
+    let (mut part, mut scratch) = (Vec::new(), Vec::new());
+    for first in (0..lines).step_by(LINES) {
+        let n = LINES.min(lines - first);
+        part.resize(len * n * 4, 0.0);
+        scratch.resize(len * n * 4, 0.0);
+        let at = |i: usize, j: usize| (i * step + (first + j) * next) * 4;
+        for (i, row) in part.chunks_exact_mut(n * 4).enumerate() {
+            for (j, p) in row.chunks_exact_mut(4).enumerate() {
+                p.copy_from_slice(&buf[at(i, j)..][..4]);
             }
         }
-        for x in 0..w {
-            for c in 0..4 {
-                out[x * 4 + c] = s[c] * inv;
+        match &passes {
+            Passes::Kernel(k) => {
+                conv_v(&part, &mut scratch, n, len, k);
+                std::mem::swap(&mut part, &mut scratch);
             }
-            let add = x + 1 + r;
-            if add < w {
-                for c in 0..4 {
-                    s[c] += row[add * 4 + c];
+            Passes::Boxes(windows) => {
+                for b in windows {
+                    box_v(&part, &mut scratch, n, len, *b);
+                    std::mem::swap(&mut part, &mut scratch);
                 }
             }
-            if x >= l {
-                for c in 0..4 {
-                    s[c] -= row[(x - l) * 4 + c];
-                }
+        }
+        for (i, row) in part.chunks_exact(n * 4).enumerate() {
+            for (j, p) in row.chunks_exact(4).enumerate() {
+                buf[at(i, j)..][..4].copy_from_slice(p);
             }
         }
     }
@@ -135,26 +136,6 @@ fn box_v(src: &[f32], dst: &mut [f32], w: usize, h: usize, b: BoxWindow) {
             for (a, v) in s.iter_mut().zip(&src[(y - l) * stride..(y - l + 1) * stride]) {
                 *a -= v;
             }
-        }
-    }
-}
-
-fn conv_h(src: &[f32], dst: &mut [f32], w: usize, h: usize, k: &[f32]) {
-    let r = (k.len() / 2) as isize;
-    for y in 0..h {
-        let row = &src[y * w * 4..(y + 1) * w * 4];
-        let out = &mut dst[y * w * 4..(y + 1) * w * 4];
-        for x in 0..w as isize {
-            let mut s = [0.0f32; 4];
-            for (j, wt) in k.iter().enumerate() {
-                let sx = x + j as isize - r;
-                if sx >= 0 && sx < w as isize {
-                    for c in 0..4 {
-                        s[c] += wt * row[sx as usize * 4 + c];
-                    }
-                }
-            }
-            out[x as usize * 4..x as usize * 4 + 4].copy_from_slice(&s);
         }
     }
 }
@@ -211,8 +192,7 @@ mod tests {
         for sigma in [5.0f32, 9.0, 20.0] {
             let n = (8.0 * sigma) as usize | 1;
             let mut buf = impulse(n);
-            let mut scratch = Vec::new();
-            gaussian(&mut buf, &mut scratch, n, n, sigma);
+            gaussian(&mut buf, n, n, sigma);
             let want = reference(n, sigma);
             let peak = want.iter().cloned().fold(0.0, f32::max);
             let err = (0..n * n).map(|i| (buf[i * 4 + 3] - want[i * 4 + 3]).abs()).fold(0.0, f32::max);
@@ -225,10 +205,53 @@ mod tests {
         for sigma in [1.0f32, 7.0] {
             let n = 101;
             let mut buf = impulse(n);
-            let mut scratch = Vec::new();
-            gaussian(&mut buf, &mut scratch, n, n, sigma);
+            gaussian(&mut buf, n, n, sigma);
             let sum: f32 = (0..n * n).map(|i| buf[i * 4 + 3]).sum();
             assert!((sum - 1.0).abs() < 0.01, "sigma {sigma}: sum {sum}");
+        }
+    }
+
+    /// One box or kernel sum per pixel and channel, along one row or column.
+    fn line(v: &[f32], sigma: f32) -> Vec<f32> {
+        let n = v.len() as isize;
+        if sigma < BOX_MIN_SIGMA {
+            let k = kernel(sigma);
+            let r = (k.len() / 2) as isize;
+            let at =
+                |x: isize| k.iter().enumerate().filter_map(|(j, wt)| v.get(usize::try_from(x + j as isize - r).ok()?).map(|v| wt * v)).fold(0.0, |s, v| s + v);
+            return (0..n).map(at).collect();
+        }
+        box_windows(sigma).iter().fold(v.to_vec(), |v, b| {
+            let (l, r, inv) = (b.left as usize, b.right as usize, 1.0 / (b.left + b.right + 1) as f32);
+            let mut s = v.iter().take(r + 1).fold(0.0, |s, v| s + v);
+            (0..v.len())
+                .map(|x| {
+                    let out = s * inv;
+                    s += v.get(x + 1 + r).unwrap_or(&0.0);
+                    s -= if x >= l { v[x - l] } else { 0.0 };
+                    out
+                })
+                .collect()
+        })
+    }
+
+    #[test]
+    fn lines_blurred_together_give_the_bits_of_each_line_alone() {
+        let (w, h) = (LINES * 2 + 7, LINES + 13);
+        let buf: Vec<f32> = (0..w * h * 4).map(|i| ((i * 7919) % 256) as f32 / 255.0).collect();
+        for (sx, sy) in [(0.0, 0.0), (1.5, 0.0), (0.0, 2.5), (8.0, 0.0), (0.0, 8.0), (30.0, 3.0), (3.0, 30.0)] {
+            let mut want = buf.clone();
+            let mut one_axis = |sigma: f32, (len, step): (usize, usize), (lines, next): (usize, usize)| {
+                for at in (0..lines).flat_map(|j| (0..4).map(move |c| j * next * 4 + c)).filter(|_| sigma > 0.0) {
+                    let v: Vec<f32> = (0..len).map(|i| want[at + i * step * 4]).collect();
+                    line(&v, sigma).iter().enumerate().for_each(|(i, v)| want[at + i * step * 4] = *v);
+                }
+            };
+            one_axis(sx, (w, 1), (h, w));
+            one_axis(sy, (h, w), (w, 1));
+            let mut got = buf.clone();
+            gaussian_xy(&mut got, w, h, sx, sy);
+            assert!(got == want, "deviation {sx} {sy}");
         }
     }
 
@@ -236,8 +259,7 @@ mod tests {
     fn edges_count_as_transparent() {
         let (w, h) = (16usize, 4usize);
         let mut buf = vec![1.0f32; w * h * 4];
-        let mut scratch = Vec::new();
-        gaussian(&mut buf, &mut scratch, w, h, 4.0);
+        gaussian(&mut buf, w, h, 4.0);
         assert!(buf[(2 * w) * 4 + 3] < 0.6, "left edge fades: {}", buf[(2 * w) * 4 + 3]);
     }
 }

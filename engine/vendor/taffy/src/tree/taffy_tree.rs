@@ -942,6 +942,11 @@ impl<NodeContext> TaffyTree<NodeContext> {
         }
     }
 
+    /// The first baseline of the laid out `node`, from the top of its border box
+    pub fn first_baseline(&self, node: NodeId) -> Option<f32> {
+        self.nodes[node.into()].cache.final_layout()?.baselines.first
+    }
+
     /// Returns this node layout with unrounded values relative to its parent.
     #[inline]
     pub fn unrounded_layout(&self, node: NodeId) -> &Layout {

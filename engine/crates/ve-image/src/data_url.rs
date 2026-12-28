@@ -3,29 +3,7 @@
 pub fn decode(url: &str) -> Option<Vec<u8>> {
     let rest = url.strip_prefix("data:")?;
     let (meta, payload) = rest.split_once(',')?;
-    if meta.split(';').any(|p| p.eq_ignore_ascii_case("base64")) { decode_base64(payload) } else { Some(percent_decode(payload)) }
-}
-
-pub fn percent_decode_str(s: &str) -> String {
-    String::from_utf8_lossy(&percent_decode(s)).into_owned()
-}
-
-fn percent_decode(s: &str) -> Vec<u8> {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%'
-            && let Some(v) = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok())
-        {
-            out.push(v);
-            i += 3;
-        } else {
-            out.push(b[i]);
-            i += 1;
-        }
-    }
-    out
+    if meta.split(';').any(|p| p.eq_ignore_ascii_case("base64")) { decode_base64(payload) } else { Some(ve_dom::contain::percent_decode(payload)) }
 }
 
 fn sextet(c: u8) -> Option<u32> {
@@ -40,7 +18,7 @@ fn sextet(c: u8) -> Option<u32> {
 }
 
 fn decode_base64(s: &str) -> Option<Vec<u8>> {
-    let clean = percent_decode(s);
+    let clean = ve_dom::contain::percent_decode(s);
     let mut out = Vec::with_capacity(clean.len() * 3 / 4);
     let (mut acc, mut bits) = (0u32, 0);
     for c in clean.into_iter().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {

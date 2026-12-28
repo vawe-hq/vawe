@@ -12,9 +12,9 @@ const EVICT_AFTER_GENERATIONS: u64 = 2;
 
 #[derive(Default)]
 pub struct Images<'a> {
-    /// Width of the square image atlas texture.
+    /// Width of the image atlas texture.
     pub width: u32,
-    /// Height of the square image atlas texture.
+    /// Height of the image atlas texture.
     pub height: u32,
     /// Number of resident images evicted during the current resolve pass.
     ///
@@ -36,7 +36,7 @@ struct ResidentImage {
 
 pub(crate) struct ImageCache {
     atlas: AtlasAllocator,
-    /// Maximum side length for the square image atlas texture.
+    /// Maximum side length for the image atlas texture.
     max_size: i32,
     /// Monotonic counter for resolve passes, used to track when resident images were last used.
     generation: u64,
@@ -106,16 +106,23 @@ impl ImageCache {
         }
     }
 
+    /// Doubles the shorter side, so the texture is at most twice what the images need.
     pub(crate) fn bump_size(&mut self) -> bool {
-        let mut new_size = self.atlas.size().width * 2;
-        while new_size <= self.max_size {
-            if self.repack_to_size(new_size) {
+        let (mut width, mut height) = (self.atlas.size().width, self.atlas.size().height);
+        loop {
+            if height < width {
+                height *= 2;
+            } else {
+                width *= 2;
+            }
+            if width.max(height) > self.max_size {
+                return false;
+            }
+            if self.repack_to_size(width, height) {
                 self.images.clear();
                 return true;
             }
-            new_size *= 2;
         }
-        false
     }
 
     pub(crate) fn get_or_insert(&mut self, image: &ImageData) -> Option<(u32, u32)> {
@@ -196,8 +203,8 @@ impl ImageCache {
         self.evicted_in_resolve != 0
     }
 
-    fn repack_to_size(&mut self, size: i32) -> bool {
-        let mut atlas = AtlasAllocator::new(size2(size, size));
+    fn repack_to_size(&mut self, width: i32, height: i32) -> bool {
+        let mut atlas = AtlasAllocator::new(size2(width, height));
         let mut entries: Vec<_> = self.map.iter().collect();
         entries.sort_by_key(|(id, _)| *id);
         let mut map = HashMap::with_capacity(self.map.len());
@@ -354,7 +361,7 @@ mod tests {
         cache.begin_resolve();
         let xy = cache.get_or_insert(&image).unwrap();
 
-        assert!(!cache.repack_to_size(8));
+        assert!(!cache.repack_to_size(8, 8));
         assert_eq!(cache.atlas.size().width, 16);
         assert_eq!(cache.get_or_insert(&image), Some(xy));
         assert_eq!(cache.map.len(), 1);

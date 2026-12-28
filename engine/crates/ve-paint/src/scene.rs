@@ -2,12 +2,14 @@
 //! become `FilterPass`es: the layer's content is drawn into its own scene, the compositor blurs it on the GPU,
 //! and the main scene draws the result back as an image at the layer's place in paint order.
 
+use crate::reuse::same_scene;
 use crate::shadow::Blurred;
 use crate::transform3d::{Homography, LayerRaster, Warp, plan_layer, warp};
-use crate::{Affine, Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
+use crate::{Affine, Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams, blur_sigma};
 use kurbo::{BezPath, Join, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::Arc;
 use vello::Scene;
 
@@ -103,6 +105,17 @@ pub enum WarpSource {
     Picture(Arc<ve_image::RasterImage>),
 }
 
+impl WarpSource {
+    fn same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Scene(a), Self::Scene(b)) => same_scene(a.encoding(), b.encoding(), |_| true),
+            (Self::Canvas(a), Self::Canvas(b)) => Arc::ptr_eq(a, b),
+            (Self::Picture(a), Self::Picture(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
 /// A source resampled through a homography by the compositor's own shader (`ve_comp::warp`): a projected layer, or a picture,
 /// whose bilinear filtering must not depend on where vello's atlas puts it.
 pub struct WarpPass {
@@ -138,7 +151,7 @@ enum Kind {
     Neutral,
     Layer,
     Filter { params: LayerParams, margin: f64 },
-    Project { params: LayerParams, plan: Option<LayerRaster> },
+    Project { params: LayerParams, plan: Option<LayerRaster>, at: usize },
 }
 
 struct Frame {
@@ -371,10 +384,9 @@ impl SceneBuilder {
             background: list.background,
             roots: Vec::new(),
             backdrops: HashMap::new(),
+            planes: Vec::new(),
         };
-        for i in 0..list.items.len() {
-            st.item(&list.items, i);
-        }
+        st.items(&list.items, 0..list.items.len());
         while st.frames.len() > 1 {
             st.pop();
         }
@@ -424,6 +436,33 @@ struct State<'a> {
     roots: Vec<(usize, usize)>,
     /// The filtered backdrop of the layer pushed by an item: a later backdrop draws the same image again.
     backdrops: HashMap<usize, (ImageData, kurbo::Affine)>,
+    planes: Vec<DrawnPlane>,
+}
+
+/// A projected layer of this frame. The pieces of a cut plane, and a backdrop that holds the plane, draw the same image.
+struct DrawnPlane {
+    /// The item that pushed the layer.
+    at: usize,
+    tf: kurbo::Affine,
+    target: Rect,
+    image: ImageData,
+    place: Rect,
+}
+
+/// The item after the one that closes the layer pushed by item `at`.
+fn layer_end(items: &[DisplayItem], at: usize) -> usize {
+    let mut depth = 0usize;
+    for (i, item) in items.iter().enumerate().skip(at) {
+        match item {
+            DisplayItem::PushLayer(_) => depth += 1,
+            DisplayItem::PopLayer => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 {
+            return i + 1;
+        }
+    }
+    items.len()
 }
 
 impl State<'_> {
@@ -446,10 +485,40 @@ impl State<'_> {
         }
     }
 
+    fn items(&mut self, items: &[DisplayItem], span: Range<usize>) {
+        let mut i = span.start;
+        while i < span.end {
+            i = self.drawn_plane(items, i, span.end).unwrap_or_else(|| {
+                self.item(items, i);
+                i + 1
+            });
+        }
+    }
+
+    /// Draws the projected layer pushed by item `at` from the image of an equal one, and returns the item after it.
+    fn drawn_plane(&mut self, items: &[DisplayItem], at: usize, limit: usize) -> Option<usize> {
+        let DisplayItem::PushLayer(p) = &items[at] else { return None };
+        p.projection?;
+        let (tf, target) = (self.tf(), self.target());
+        let end = layer_end(items, at);
+        let layer = &items[at..end];
+        let reads_backdrop = || layer.iter().any(|i| matches!(i, DisplayItem::PushLayer(p) if p.backdrop.is_some()));
+        if end > limit || reads_backdrop() {
+            return None;
+        }
+        let same = |d: &&DrawnPlane| d.tf == tf && d.target == target && items[d.at..].starts_with(layer);
+        let (image, place) = self.planes.iter().find(same).map(|d| (d.image.clone(), d.place))?;
+        self.place_plane(p, image, place);
+        if let Some(parent) = self.frames.last_mut() {
+            parent.bbox = union(parent.bbox, place);
+        }
+        Some(end)
+    }
+
     fn item(&mut self, items: &[DisplayItem], i: usize) {
         match &items[i] {
             DisplayItem::PushLayer(p) => {
-                self.push(p);
+                self.push(p, i);
                 if let Some(b) = &p.backdrop {
                     self.backdrop(items, i, b);
                 }
@@ -524,7 +593,7 @@ impl State<'_> {
         }
     }
 
-    fn push(&mut self, p: &LayerParams) {
+    fn push(&mut self, p: &LayerParams, at: usize) {
         let tf = self.tf() * kaffine(p.transform);
         if let Some(proj) = &p.projection {
             let target = self.target();
@@ -534,7 +603,7 @@ impl State<'_> {
             scene.push_clip_layer(Fill::NonZero, kurbo::Affine::IDENTITY, &Rect::new(1.0, 1.0, size.0 as f64 - 1.0, size.1 as f64 - 1.0));
             self.scenes.push(scene);
             self.targets.push(Rect::new(0.0, 0.0, size.0 as f64, size.1 as f64));
-            self.frames.push(Frame { tf: raster, kind: Kind::Project { params: p.clone(), plan }, bbox: None });
+            self.frames.push(Frame { tf: raster, kind: Kind::Project { params: p.clone(), plan, at }, bbox: None });
             return;
         }
         if !p.filters.is_empty() {
@@ -576,12 +645,12 @@ impl State<'_> {
                 let sub = self.scenes.pop().unwrap_or_default();
                 bbox = self.finish_filter(f.tf, params, sub, f.bbox, margin);
             }
-            Kind::Project { params, plan } => {
+            Kind::Project { params, plan, at } => {
                 #[allow(clippy::disallowed_methods, reason = "a vello Scene, not a CSS value")]
                 let mut sub = self.scenes.pop().unwrap_or_default();
                 sub.pop_layer();
                 self.targets.pop();
-                bbox = plan.and_then(|plan| self.finish_project(&params, plan, sub));
+                bbox = plan.map(|plan| self.finish_project(&params, plan, sub, at));
             }
         }
         if let (Some(b), Some(parent)) = (bbox, self.frames.last_mut()) {
@@ -600,9 +669,7 @@ impl State<'_> {
         self.scenes.push(scene);
         self.frames.push(Frame { tf, kind: Kind::Neutral, bbox: None });
         let depth = self.frames.len();
-        for i in start..end {
-            self.item(items, i);
-        }
+        self.items(items, start..end);
         while self.frames.len() > depth {
             self.pop();
         }
@@ -629,9 +696,9 @@ impl State<'_> {
                 match f {
                     Filter::Matrix(m) => ops.push(FilterOp::Matrix(*m)),
                     Filter::Blur(radius) => {
-                        let sigma = *radius as f64 * scale;
-                        pad += (3.0 * sigma).ceil() + 3.0;
-                        ops.push(FilterOp::Blur { sigma: sigma as f32 });
+                        let sigma = blur_sigma(*radius, scale);
+                        pad += (3.0 * f64::from(sigma)).ceil() + 3.0;
+                        ops.push(FilterOp::Blur { sigma });
                     }
                     Filter::Svg(_) | Filter::DropShadow { .. } => self.problems.push("backdrop-filter draws blur and colour functions only".into()),
                 }
@@ -644,8 +711,7 @@ impl State<'_> {
             let below = self.prefix(items, at);
             let mut scene = Scene::new();
             scene.append(&below, Some(place.inverse()));
-            let image = self.b.image_for(self.passes.len(), tw, th);
-            self.passes.push(Pass::Filter(Box::new(FilterPass { scene, width: tw, height: th, origin: (x0 as u32, y0 as u32), ops, image: image.clone() })));
+            let image = self.add_filter(scene, (tw, th), (x0 as u32, y0 as u32), ops);
             self.backdrops.insert(at, (image, place));
         }
         let (image, place) = self.backdrops[&at].clone();
@@ -678,20 +744,20 @@ impl State<'_> {
                 }
                 Filter::Matrix(m) => ops.push(FilterOp::Matrix(*m)),
                 Filter::Blur(r) => {
-                    let sigma = *r as f64 * scale;
-                    reach += 3.0 * sigma;
-                    ops.push(FilterOp::Blur { sigma: sigma as f32 });
+                    let sigma = blur_sigma(*r, scale);
+                    reach += 3.0 * f64::from(sigma);
+                    ops.push(FilterOp::Blur { sigma });
                 }
                 Filter::DropShadow { dx, dy, sigma, color: c } => {
-                    let sigma = *sigma as f64 * scale;
+                    let sigma = blur_sigma(*sigma, scale);
                     let (ox, oy) =
                         (tf.as_coeffs()[0] * *dx as f64 + tf.as_coeffs()[2] * *dy as f64, tf.as_coeffs()[1] * *dx as f64 + tf.as_coeffs()[3] * *dy as f64);
-                    reach += 3.0 * sigma;
+                    reach += 3.0 * f64::from(sigma);
                     shift = (shift.0.max(ox.abs()), shift.1.max(oy.abs()));
                     ops.push(FilterOp::DropShadow {
                         dx: ox as f32,
                         dy: oy as f32,
-                        sigma: sigma as f32,
+                        sigma,
                         color: [c.r as f32 / 255.0, c.g as f32 / 255.0, c.b as f32 / 255.0, c.a as f32 / 255.0],
                     });
                 }
@@ -725,9 +791,7 @@ impl State<'_> {
         }
         let mut local = Scene::new();
         local.append(&sub, Some(kurbo::Affine::translate((-x0, -y0))));
-        let slot = self.passes.len();
-        let image = self.b.image_for(slot, w, h);
-        self.passes.push(Pass::Filter(Box::new(FilterPass { scene: local, width: w, height: h, origin: (x0 as u32, y0 as u32), ops, image: image.clone() })));
+        let image = self.add_filter(local, (w, h), (x0 as u32, y0 as u32), ops);
 
         // The content was drawn `margin` pixels in from the edges of a larger canvas.
         self.targets.pop();
@@ -749,6 +813,22 @@ impl State<'_> {
         Some(back.transform_rect_bbox(Rect::new(x0, y0, x1, y1)).intersect(self.target()))
     }
 
+    /// Queues a filter pass and returns its image. A backdrop draws the layers under it again: an equal pass runs once.
+    fn add_filter(&mut self, scene: Scene, (width, height): (u32, u32), origin: (u32, u32), ops: Vec<FilterOp>) -> ImageData {
+        let equal = self.passes.iter().find_map(|p| match p {
+            Pass::Filter(f) if (f.width, f.height) == (width, height) && f.ops == ops && same_scene(f.scene.encoding(), scene.encoding(), |_| true) => {
+                Some(f.image.clone())
+            }
+            _ => None,
+        });
+        if let Some(image) = equal {
+            return image;
+        }
+        let image = self.b.image_for(self.passes.len(), width, height);
+        self.passes.push(Pass::Filter(Box::new(FilterPass { scene, width, height, origin, ops, image: image.clone() })));
+        image
+    }
+
     /// Queues a warp of `source` and returns its image and where it lands, in target pixels. The region is widened to whole
     /// `QUANT` blocks so a moving source reuses a few texture sizes.
     fn add_warp(&mut self, source: WarpSource, source_size: (u32, u32), mut w: Warp, repeat: (bool, bool), nearest: bool) -> (ImageData, Rect) {
@@ -759,10 +839,19 @@ impl State<'_> {
         let x1 = (((x + rw) / QUANT).ceil() * QUANT).min(t.x1.ceil()).max(x + rw);
         let y1 = (((y + rh) / QUANT).ceil() * QUANT).min(t.y1.ceil()).max(y + rh);
         w.region = [x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32];
-        let slot = self.passes.len();
-        let image = self.b.warp_image_for(slot, w.region[2], w.region[3]);
+        let place = Rect::new(x0, y0, x1, y1);
+        let equal = self.passes.iter().find_map(|p| match p {
+            Pass::Warp(q) if q.warp == w && (q.source_size, q.repeat, q.nearest) == (source_size, repeat, nearest) && q.source.same(&source) => {
+                Some(q.image.clone())
+            }
+            _ => None,
+        });
+        if let Some(image) = equal {
+            return (image, place);
+        }
+        let image = self.b.warp_image_for(self.passes.len(), w.region[2], w.region[3]);
         self.passes.push(Pass::Warp(WarpPass { source, source_size, warp: w, repeat, nearest, image: image.clone() }));
-        (image, Rect::new(x0, y0, x1, y1))
+        (image, place)
     }
 
     /// Draws `source` (`bt` maps its pixels to the current space) over `src`, its pixels to cover, inside the `clips`.
@@ -783,8 +872,14 @@ impl State<'_> {
         }
     }
 
-    fn finish_project(&mut self, p: &LayerParams, plan: LayerRaster, sub: Scene) -> Option<Rect> {
-        let (image, at) = self.add_warp(WarpSource::Scene(Box::new(sub)), plan.size, plan.warp, (false, false), false);
+    fn finish_project(&mut self, p: &LayerParams, plan: LayerRaster, sub: Scene, at: usize) -> Rect {
+        let (image, place) = self.add_warp(WarpSource::Scene(Box::new(sub)), plan.size, plan.warp, (false, false), false);
+        self.planes.push(DrawnPlane { at, tf: self.tf(), target: self.target(), image: image.clone(), place });
+        self.place_plane(p, image, place);
+        place
+    }
+
+    fn place_plane(&mut self, p: &LayerParams, image: ImageData, at: Rect) {
         let grouped = p.opacity < 1.0 || p.blend != BlendMode::Normal || p.isolate;
         if grouped {
             push_clip_with(self.scene(), Fill::NonZero, kurbo::Affine::IDENTITY, &at, Some((blend(p.blend), p.opacity)));
@@ -793,7 +888,6 @@ impl State<'_> {
         if grouped {
             self.scene().pop_layer();
         }
-        Some(at)
     }
 
     #[allow(clippy::too_many_arguments)]
