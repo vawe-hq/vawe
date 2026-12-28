@@ -83,7 +83,7 @@ codegen-units = 16
 # parley_engine 0.14.0 with Blink's macOS ascent rounding for Times and Helvetica: vendor/parley_engine/src/shape/shaped_text.rs, `blink_mac_ascent`.
 # fontique 0.14.0 with Blink's `@font-face` weight range: vendor/fontique/src/font.rs, `FontInfoOverride::weight_range`.
 # taffy 0.16.1 with `calc()` in its own tree: vendor/taffy/src/tree/taffy_tree.rs, `px_plus_percent`. A containing block without `position`: vendor/taffy/src/style/mod.rs, `Style::holds`.
-# vello_shaders 0.12.1 without a data race between two fills of a tile: vendor/vello_shaders/shader/fine.wgsl, `fill_path_ms`.
+# vello_shaders 0.12.1 without a data race between two fills of a tile, and with gradients sampled at pixel centres: vendor/vello_shaders/shader/fine.wgsl.
 # vello_encoding 0.12.1 that never drops an image from a full atlas: vendor/vello_encoding/src/resolve.rs, `resolve_pending_images`.
 [patch.crates-io]
 parley_engine = { path = "vendor/parley_engine" }
