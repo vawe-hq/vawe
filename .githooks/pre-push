@@ -1,7 +1,7 @@
 #!/bin/sh
 # pre-push: push-guard on the pushed range, then harness/dev/pre-push.mjs: the guards that always run
-# (em dash scan, doc references, bench) and the unit tests the changed paths can affect; e2e runs in CI (VAWE_E2E=1 runs it here). It prints
-# what it chose and why; a path it does not know runs everything. Ratchets and doc references warn, they do not block.
+# (the static gates and bench) and the unit tests the changed paths can affect; e2e and the Rust checks run in CI. It prints what it chose
+# and why; a path it does not know runs everything. The bench only warns. `vawe-dev verify` runs the same plan with nothing left out.
 # Bypass with `git push --no-verify` when you know better. Installed by `make install-hooks`.
 
 hooks_path="$(git config core.hooksPath 2>/dev/null || true)"

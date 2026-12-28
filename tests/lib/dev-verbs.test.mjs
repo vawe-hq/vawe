@@ -75,7 +75,7 @@ test('no workflow, Makefile target or git hook calls a verb that its binary lack
       if (m[2] === 'check' && m[3] && /^[a-z]/.test(m[3])) assert.ok(GATES[m[3]], `${file}: no gate ${m[3]}`);
     }
   }
-  assert.ok(seen.includes('vawe-dev e2e') && seen.includes('vawe-dev test') && seen.includes('vawe-dev check'), seen.join(', '));
+  assert.ok(seen.includes('vawe-dev e2e') && seen.includes('vawe-dev test') && seen.includes('vawe-dev verify'), seen.join(', '));
 });
 
 test('judge lives in vawe-dev, keeps its flags and defaults the reference like critique does', () => {

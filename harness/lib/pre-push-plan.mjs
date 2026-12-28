@@ -1,19 +1,23 @@
 // Pure parts of the pre-push hook (harness/dev/pre-push.mjs): which checks a set of changed files can affect, and the e2e cache key.
-// The guards (push-guard, no-emdash, doc-refs, bench) always run and are not planned here.
+// The guards (push-guard, STATIC_GATES, bench) always run and are not planned here.
 
-export const CHECKS = ['unit', 'e2e'];
+/** The gates that need only the source. The hook, CI and `vawe-dev verify` all run this list. */
+export const STATIC_GATES = ['no-emdash', 'doc-refs', 'rule-length', 'skill-reach', 'dead-branch', 'code-quality'];
+export const CHECKS = ['unit', 'e2e', 'engine'];
 
 const RULES = [
-  { re: /^(README|CONTRIBUTING)\.md$|^(LICENSE|NOTICE|context7\.json)$|^(guides|research|research_notes)\//, kind: 'docs', checks: [] },
+  { re: /^(README|CONTRIBUTING|ROADMAP)(\.[\w-]+)?\.md$|^(LICENSE|NOTICE|context7\.json|\.editorconfig)$|^(docs|guides|research)\/|^engine\/.*\.md$/, kind: 'docs', checks: [] },
+  { re: /^engine\//, kind: 'native engine', checks: ['engine'] },
+  { re: /^core\/engine\/|^tests\/fixtures\/pages\//, kind: 'page runtime, shared with the native engine', checks: ['unit', 'e2e', 'engine'] },
   { re: /^(AGENTS|CLAUDE)\.md$|^(skills|prompts|taste)\/.*\.md$/, kind: 'agent docs', checks: ['unit'] },
   { re: /^(films|assets|resources)\//, kind: 'render input', checks: ['e2e'] },
-  { re: /^(core|harness|quality|bin|themes|generators|vendor|studio|taste|tests|\.githooks|\.github)\/|^(package\.json|package-lock\.json|Makefile|\.chrome-version|\.oxlintrc\.json)$/, kind: 'engine', checks: ['unit', 'e2e'] },
+  { re: /^(core|harness|quality|bin|themes|generators|vendor|studio|taste|tests|\.githooks|\.github)\/|^(package\.json|package-lock\.json|Makefile|\.chrome-version|\.oxlintrc\.json)$/, kind: 'framework', checks: ['unit', 'e2e'] },
 ];
 
 const EXAMPLES = 3;
 
 /**
- * The checks the changed files can affect: { checks: ['unit' | 'e2e'], reasons: { check: 'why' } }.
+ * The checks the changed files can affect: { checks: ['unit' | 'e2e' | 'engine'], reasons: { check: 'why' } }.
  * An empty list or a path no rule names runs every check.
  */
 export function planChecks(files) {
@@ -35,7 +39,7 @@ export function planChecks(files) {
   return { checks, reasons };
 }
 
-const NOT_RENDER_INPUT = /^(guides|research|research_notes|skills|\.github)$|^[^/]*\.md$|^(LICENSE|NOTICE|context7\.json|\.oxlintrc\.json)$/;
+const NOT_RENDER_INPUT = /^(docs|guides|research|skills|\.github)$|^[^/]*\.md$|^(LICENSE|NOTICE|context7\.json|\.oxlintrc\.json)$/;
 
 /** The top-level entries of `git ls-tree HEAD` that can change a render: everything except a short list of dirs and files no render reads. */
 export function renderEntries(lsTree) {

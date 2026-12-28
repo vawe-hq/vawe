@@ -25,7 +25,7 @@ function lintContent(rel, content) {
     let diags = [];
     try { diags = (JSON.parse(r.stdout).diagnostics || []); } catch { return []; }
     return diags
-      .map((d) => ({ rule: (/eslint\(([^)]+)\)/.exec(d.code) || [, ''])[1], message: d.message,
+      .map((d) => ({ rule: (/eslint\(([^)]+)\)/.exec(d.code) || ['', ''])[1], message: d.message,
                      line: d.labels && d.labels[0] ? d.labels[0].span.line : 0 }))
       .filter((d) => SHAPE.has(d.rule));
   } finally {
@@ -102,7 +102,7 @@ function codeQuality(file) {
     + 'Split it so each function does one job. A function that needs a paragraph to describe what it\n'
     + 'does is usually two functions. Keep the comments, move each one with the code it explains.\n\n'
     + 'If the shape you wrote is genuinely right and the rule is wrong here, say so in your reply and\n'
-    + 'run: vawe-dev check code-quality WRITE=1  (that accepts the new number as the line to hold).\n\n'
+    + 'run: vawe-dev check code-quality --write  (that accepts the new number as the line to hold).\n\n'
     + 'Refused by harness/live/post-edit.mjs. Limits live in .oxlintrc.json.\n';
 
   return { text: summarize('code-quality', rel, full) + '\n', block: true };

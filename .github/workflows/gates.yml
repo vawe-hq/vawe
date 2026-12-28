@@ -42,11 +42,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx puppeteer browsers install chrome
       - name: static gates
-        run: |
-          for g in no-emdash rule-length skill-reach; do
-            node bin/vawe-dev check "$g"
-          done
-          node quality/gates/doc-refs.mjs
+        run: node bin/vawe-dev verify --static
       - name: fetch the locked faces
         run: node generators/media/fonts.mjs
       - run: node --test --test-concurrency=4 'tests/lib/*.test.mjs' 'tests/motion/*.test.mjs' 'tests/hooks/*.test.mjs'

@@ -1,32 +1,22 @@
-// quality/gates/code-quality.mjs: the codebase may get simpler, never more tangled.
+// The code may get simpler, never more tangled: a ratchet, not a threshold.
 //
-//   node quality/gates/code-quality.mjs           # check
-//   node quality/gates/code-quality.mjs --write   # accept the current state as the new baseline
-//   node quality/gates/code-quality.mjs --top     # what is worst right now
+//   node quality/gates/code-quality.mjs           check against the baseline
+//   node quality/gates/code-quality.mjs --write   accept the current state as the new baseline
+//   node quality/gates/code-quality.mjs --top     what is worst right now
 //
-// WHY A RATCHET AND NOT A THRESHOLD. This repo has 5615 functions and 333 of them break one of the
-// size rules today. Turning that into a blocking threshold would fail every build on day one, and
-// CLAUDE.md already records what happens next: a rule waived by reflex has been repealed and nobody
-// wrote it down. So the rule here is not "be under 20". It is "do not make it worse than it is", which
-// is enforceable from the first minute and cannot be satisfied by adding a waiver.
-//
-// The baseline holds a COUNT per file per rule. Adding a tangled function to a file fails. Fixing one
-// and running --write lowers the number permanently, and the gate then holds the new, better line. The
-// debt can only be paid down, never re-borrowed.
-//
-// WHAT THIS CANNOT DO. Cyclomatic complexity counts branches. It cannot see a bad name, a wrong
-// abstraction, or a function that is short and still does four jobs. A 30-case switch scores 31 and
-// reads fine. Treat a number here as a question, never a verdict, and read CLAUDE.md's rule: when
-// satisfying a gate requires making the code worse, suspect the gate.
+// The baseline holds a count per file per rule: oxlint findings (limits in .oxlintrc.json), and file-size, one per started
+// 100 lines over 600, for JavaScript and Rust. A number is a question, not a verdict: a flat 30-case switch scores 31.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { gateFindings } from '../../harness/lib/findings.mjs';
+import { sizeFindings } from '../../harness/lib/file-size.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASELINE = path.join(ROOT, 'quality/baselines/code-quality-baseline.json');
-const SCAN = ['core', 'blocks', 'scripts', 'harness', 'quality', 'generators', 'research', 'films', 'scene', 'cli', 'tools', 'studio'];
+const SCAN = ['core', 'scripts', 'harness', 'quality', 'generators', 'films', 'studio'];
+const SIZED = ['core', 'scripts', 'harness', 'quality', 'generators', 'studio', 'engine/crates'];
 const write = process.argv.includes('--write');
 const top = process.argv.includes('--top');
 
@@ -46,10 +36,16 @@ export function lint(paths = SCAN) {
   }
   return (out.diagnostics || []).map((d) => ({
     file: d.filename,
-    rule: (/eslint\(([^)]+)\)/.exec(d.code) || [, d.code])[1],
+    rule: (/eslint\(([^)]+)\)/.exec(d.code) || [null, d.code])[1],
     line: d.labels && d.labels[0] ? d.labels[0].span.line : 0,
     message: d.message,
   }));
+}
+
+function sizes() {
+  const files = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', ...SIZED], { cwd: ROOT, encoding: 'utf8' }).stdout.split('\n');
+  return files.filter((f) => /\.(js|mjs|rs)$/.test(f) && !/(^|\/)(tests|vendor)(\/|\.rs$)/.test(f) && fs.existsSync(path.join(ROOT, f)))
+    .flatMap((f) => sizeFindings(f, fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').length - 1));
 }
 
 const tally = (rows) => {
@@ -58,7 +54,7 @@ const tally = (rows) => {
   return t;
 };
 
-const rows = lint();
+const rows = [...lint(), ...sizes()];
 const now = tally(rows);
 
 if (top) {
@@ -101,7 +97,7 @@ if (better.length) {
   console.log(`  ${better.length} file/rule pair(s) improved since the baseline:`);
   for (const [k, was, has] of better.slice(0, 10)) console.log(`    ${k.replace('::', '  ')}  ${was} -> ${has}`);
   if (better.length > 10) console.log(`    and ${better.length - 10} more`);
-  console.log(`  Lock it in: vawe-dev check code-quality WRITE=1\n`);
+  console.log(`  Lock it in: vawe-dev check code-quality --write\n`);
 }
 
 if (!worse.length) {
@@ -114,11 +110,10 @@ const f = gateFindings({ line: (r) => r.summary });
 console.error(`✗ code-quality: ${worse.length} file/rule pair(s) got WORSE than the baseline.\n`);
 for (const [k, had, n] of worse) {
   const [file, rule] = k.split('::');
-  const lines = rows.filter((x) => x.file === file && x.rule === rule)
-    .map((r) => `      :${r.line}  ${r.message}`).join('\n');
+  const lines = [...new Set(rows.filter((x) => x.file === file && x.rule === rule).map((r) => `      :${r.line}  ${r.message}`))].join('\n');
   f.fail('code-quality-worse', `  ${file}  ${rule}: ${had} -> ${n}\n${lines}`, { at: `${file}::${rule}` });
 }
 f.emit();
-console.error(`\n  Split the function so it does one job. The rules and their limits are in .oxlintrc.json.`);
-console.error(`  If the new shape is genuinely right and the rule is wrong, say so and run: vawe-dev check code-quality WRITE=1`);
+console.error(`\n  Split the function or the file so it does one job. The rules and their limits are in .oxlintrc.json.`);
+console.error(`  If the new shape is genuinely right and the rule is wrong, say so and run: vawe-dev check code-quality --write`);
 process.exit(f.records.some((r) => r.severity === 'error') ? 1 : 0);

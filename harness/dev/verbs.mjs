@@ -81,6 +81,16 @@ export const DEV_VERBS = [
     next: () => 'vawe-dev claim rm <name> when the work lands',
   },
   {
+    name: 'verify', summary: 'run this after a code change: reads what the branch and its uncommitted files changed, and runs only the checks that can break (static gates, unit tests, film drafts, Rust fmt, clippy and tests)',
+    positional: [],
+    flags: [
+      { name: 'dry-run', type: 'bool', help: 'print the plan and the reason for each check, run nothing' },
+      { name: 'static', type: 'bool', help: 'only the gates that need the source, about 2 s' },
+    ],
+    example: 'vawe-dev verify   |   vawe-dev verify --dry-run',
+    build: (v) => [{ script: 'harness/dev/pre-push.mjs', args: [...(v['dry-run'] ? ['--dry-run'] : []), ...(v.static ? ['--static'] : [])] }],
+  },
+  {
     name: 'e2e', summary: 'page tests plus a parallel half-size draft of every film (about 5 s)',
     positional: [], flags: [],
     example: 'vawe-dev e2e',

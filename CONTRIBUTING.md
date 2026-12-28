@@ -48,17 +48,18 @@ the engine does not. Read `engine/ARCHITECTURE.md` first: it says which crate ow
 ## Before you open a PR
 
 ```bash
-bin/vawe-dev e2e                       # page tests plus a draft of every film, about 4 s
+bin/vawe-dev verify                    # runs only the checks your change can break
+bin/vawe-dev verify --dry-run          # prints that plan and the reason for each check
 bin/vawe-dev test                      # the whole test suite (tests/**/*.test.mjs)
-bin/vawe-dev check code-quality            # nothing got more tangled
 ```
 
-`make install-hooks` turns on the pre-commit hook (no em dash, `node --check`, doc references) and the
-pre-push hook (the same, plus the unit tests that the changed paths can affect; it
-prints which it chose and why, and a path it does not know runs everything). CI runs the e2e renders on
-every push to main; `VAWE_E2E=1 git push` runs them locally first.
+`verify` reads the files that changed on your branch. It runs the static gates each time, and adds the unit tests, a draft
+of every film, or `cargo fmt`, `clippy` and `test` when the change can affect them.
 
-The last check is a **ratchet, not a threshold**. The repo has known complexity debt recorded in
+`make install-hooks` turns on the pre-commit hook (no em dash, `node --check`, doc references) and the pre-push hook (the
+`verify` plan without the film drafts and the Rust checks, which CI runs).
+
+The `code-quality` gate is a **ratchet, not a threshold**. The repo has known complexity debt recorded in
 `quality/baselines/code-quality-baseline.json`; the gate fails only if your change makes a file worse than that
 line. Fixing something and running `bin/vawe-dev check code-quality --write` lowers the line permanently.
 
@@ -67,6 +68,10 @@ only acceptable outcomes are "no film changed" or "these N changed, and here is 
 positive". One film going from pass to fail is a regression until proven otherwise. This rule exists
 because a gate that measures the wrong thing does not merely miss defects, it manufactures them, and
 the author pays by deforming good work until a number moves.
+
+**The same mistake twice becomes a check.** Do not leave it as a reminder in a review or a doc. Pick the first of these that
+can hold it: a type, a lint rule in `.oxlintrc.json` or `engine/Cargo.toml`, a test, a static gate. A test must fail on the
+broken code: break the line it guards and see it fail before you commit it.
 
 ## Things this repo will push back on
 
