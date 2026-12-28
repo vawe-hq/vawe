@@ -4,10 +4,12 @@
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use ve_anim::{CssAnimationSpec, KeyframeInput, specs_from_style};
+use std::sync::Arc;
+use ve_anim::{AnimatedCustomValue, CssAnimationSpec, KeyframeInput, specs_from_style};
 use ve_dom::{Document, NodeId};
-use ve_style::typed::{ComputedStyle, Longhand, StyleEngine, StyleMap};
-use ve_style::{FontFaceRule, KeyframesRule, SelectorList, StyleSources, collect_style_sources};
+use ve_style::registered::RegisteredProperty;
+use ve_style::typed::{AnimatedCustom, ComputedStyle, Longhand, StyleEngine, StyleMap};
+use ve_style::{FontFaceRule, FontUnits, KeyframesRule, SelectorList, StyleSources, collect_style_sources};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -46,6 +48,10 @@ pub trait PageHost {
     fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
         self.computed_property(doc, node, name)
     }
+    /// The custom properties an animation sets now: `computed_property` and `animation_base` answer with them in force.
+    fn animate_custom(&mut self, values: Vec<AnimatedCustomValue>);
+    /// The `@property` rule of a custom property.
+    fn registered(&mut self, doc: &Document, name: &str) -> Option<Arc<RegisteredProperty>>;
     /// Every `@keyframes` rule of the document's style sheets.
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)>;
     fn font_faces(&mut self, doc: &Document) -> Vec<FontFaceDecl>;
@@ -139,11 +145,21 @@ pub struct BasicHost {
     sources: Vec<String>,
     engine: StyleEngine,
     cache: Option<(u64, Rc<StyleMap>)>,
+    custom: AnimatedCustom,
+}
+
+/// Sampled custom properties as the cascade takes them.
+pub fn by_node(values: Vec<AnimatedCustomValue>) -> AnimatedCustom {
+    let mut out = AnimatedCustom::new();
+    for v in values {
+        out.entry(v.node).or_default().push((v.name, v.value));
+    }
+    out
 }
 
 impl BasicHost {
     pub fn new(base_dir: &Path, viewport: (f64, f64)) -> BasicHost {
-        BasicHost { base_dir: base_dir.to_path_buf(), viewport, sources: Vec::new(), engine: StyleEngine::default(), cache: None }
+        BasicHost { base_dir: base_dir.to_path_buf(), viewport, sources: Vec::new(), engine: StyleEngine::default(), cache: None, custom: AnimatedCustom::new() }
     }
 
     /// The typed cascade of the document, rebuilt when the style sheets or the document changed.
@@ -163,6 +179,17 @@ impl BasicHost {
         self.cache = Some((doc.version(), map.clone()));
         map
     }
+
+    /// `styles` with the animated custom properties in force.
+    fn styles_now(&mut self, doc: &Document) -> Rc<StyleMap> {
+        let base = self.styles(doc);
+        if self.custom.is_empty() {
+            return base;
+        }
+        let mut map = (*base).clone();
+        self.engine.resolve_animated(doc, &mut map, &self.custom, &mut |s| FontUnits::fallback(s.font_size()));
+        Rc::new(map)
+    }
 }
 
 impl PageHost for BasicHost {
@@ -171,7 +198,7 @@ impl PageHost for BasicHost {
     }
 
     fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        let styles = self.styles(doc);
+        let styles = self.styles_now(doc);
         style_property(styles.get(node).filter(|_| doc.element(node).is_some())?, name)
     }
 
@@ -186,8 +213,17 @@ impl PageHost for BasicHost {
     }
 
     fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        let styles = self.styles(doc);
+        let styles = self.styles_now(doc);
         style_base(styles.get(node).filter(|_| doc.element(node).is_some())?, name)
+    }
+
+    fn animate_custom(&mut self, values: Vec<AnimatedCustomValue>) {
+        self.custom = by_node(values);
+    }
+
+    fn registered(&mut self, doc: &Document, name: &str) -> Option<Arc<RegisteredProperty>> {
+        self.styles(doc);
+        self.engine.registered(name)
     }
 
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)> {

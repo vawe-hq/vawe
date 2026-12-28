@@ -12,6 +12,8 @@ lightningcss.workspace = true
 selectors.workspace = true
 cssparser.workspace = true
 thiserror.workspace = true
+# The version lightningcss parses with, whose `Parser` its value parsers take.
+lightningcss-parser = { package = "cssparser", version = "0.37.0" }
 precomputed-hash = "=0.1.1"
 static-self = "0.1.2"
 # Pinned to the version usvg 0.48 uses, so the svg transform attribute parses as usvg reads it.

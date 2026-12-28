@@ -7,6 +7,7 @@ use lightningcss::rules::style::StyleRule;
 use lightningcss::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
 use lightningcss::traits::ToCss;
 
+use crate::registered::RegisteredProperty;
 use crate::selector::SelectorList;
 use crate::text::{RawDecl, parse_declarations, split_top, split_ws};
 
@@ -101,6 +102,7 @@ pub struct ParsedSheet {
     pub rules: Vec<Rule>,
     pub font_faces: Vec<FontFaceRule>,
     pub keyframes: Vec<KeyframesRule>,
+    pub registered: Vec<RegisteredProperty>,
 }
 
 fn media_applies(query: &str) -> bool {
@@ -120,6 +122,7 @@ fn collect(css: &str, rules: &[CssRule], out: &mut ParsedSheet) {
             CssRule::Supports(m) => collect(css, &m.rules.0, out),
             CssRule::LayerBlock(m) => collect(css, &m.rules.0, out),
             CssRule::Keyframes(k) => out.keyframes.push(keyframes_of(k)),
+            CssRule::Property(p) => out.registered.extend(RegisteredProperty::from_rule(p)),
             CssRule::FontFace(_) => {
                 if let Ok(text) = rule.to_css_string(printer())
                     && let Some(face) = parse_font_face(&text)

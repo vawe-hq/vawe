@@ -7,6 +7,7 @@ mod color_filter;
 pub mod inline;
 mod selector;
 mod rebase;
+pub mod registered;
 mod sheet;
 mod text;
 pub mod typed;

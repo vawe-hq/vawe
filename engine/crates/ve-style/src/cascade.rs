@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use ve_dom::{Document, NodeId};
 
+use crate::registered::RegisteredProperty;
 use crate::sheet::Rule;
 use crate::text::RawDecl;
 
@@ -105,17 +106,23 @@ pub(crate) fn rank(origin: Origin, important: bool) -> u8 {
 
 pub(crate) const PRESENTATION: [&str; 13] = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "fill-opacity", "fill-rule", "stroke-opacity", "stroke-miterlimit", "stop-color", "stop-opacity"];
 
-pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, cands: &[Candidate]) -> Arc<BTreeMap<String, String>> {
+/// `animated`: the values an animation gives this element's custom properties now.
+pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, cands: &[Candidate], registered: &BTreeMap<String, Arc<RegisteredProperty>>, animated: &[(String, String)]) -> Arc<BTreeMap<String, String>> {
     let own: Vec<&RawDecl> = cands.iter().map(|c| c.decl).filter(|d| d.name.starts_with("--")).collect();
-    if own.is_empty() {
+    if own.is_empty() && registered.is_empty() && animated.is_empty() {
         return parent.cloned().unwrap_or_default();
     }
     let mut merged: BTreeMap<String, String> = parent.map(|p| (**p).clone()).unwrap_or_default();
+    for r in registered.values().filter(|r| !r.inherits) {
+        merged.remove(&r.name);
+    }
     let mut names: Vec<String> = Vec::new();
+    let mut important: Vec<&str> = Vec::new();
     for d in own {
         let value = d.value.trim();
         let kept = match value.to_ascii_lowercase().as_str() {
             "initial" => None,
+            "unset" if registered.get(&d.name).is_some_and(|r| !r.inherits) => None,
             "inherit" | "unset" => parent.and_then(|p| p.get(&d.name)).cloned(),
             _ => Some(value.to_string()),
         };
@@ -126,7 +133,14 @@ pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, can
         if !names.contains(&d.name) {
             names.push(d.name.clone());
         }
+        if d.important {
+            important.push(&d.name);
+        }
     }
+    for (name, value) in animated.iter().filter(|(n, _)| !important.contains(&n.as_str())) {
+        merged.insert(name.clone(), value.clone());
+    }
+    fill_initial(&mut merged, registered);
     for _ in 0..4 {
         for n in &names {
             let Some(text) = merged.get(n).cloned() else { continue };
@@ -142,7 +156,24 @@ pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, can
             merged.remove(n);
         }
     }
+    for r in names.iter().filter_map(|n| registered.get(n)) {
+        let Some(text) = merged.get(&r.name) else { continue };
+        let value = r.computed(text).or_else(|| parent.filter(|_| r.inherits)?.get(&r.name).cloned());
+        match value {
+            Some(v) => merged.insert(r.name.clone(), v),
+            None => merged.remove(&r.name),
+        };
+    }
+    fill_initial(&mut merged, registered);
     Arc::new(merged)
+}
+
+fn fill_initial(values: &mut BTreeMap<String, String>, registered: &BTreeMap<String, Arc<RegisteredProperty>>) {
+    for r in registered.values() {
+        if let Some(initial) = &r.initial {
+            values.entry(r.name.clone()).or_insert_with(|| initial.clone());
+        }
+    }
 }
 
 /// Replaces each `var(--x, fallback)`. `None`: a name has no value and no fallback, so the declaration is invalid.

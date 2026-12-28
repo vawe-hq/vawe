@@ -1,5 +1,6 @@
 //! A keyframe effect: normalised keyframes (offsets, easing), per-property tracks, and sampling at a progress.
 
+use crate::custom::{CustomPage, CustomTrack};
 use crate::easing::Easing;
 use crate::timing::Timing;
 use crate::css::split_top;
@@ -7,7 +8,9 @@ use crate::value::{AnimValue, camel_to_kebab, interpolate};
 use lightningcss::properties::{Property as P, PropertyId};
 use lightningcss::values::color::RGBA;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use ve_dom::NodeId;
+use ve_style::registered::RegisteredProperty;
 use ve_style::typed::{ComputedStyle, Longhand, parse_declaration, wide_longhands};
 
 /// What the effect needs from the style system while it samples.
@@ -18,6 +21,10 @@ pub trait SampleContext {
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String>;
     /// The element `inherit` reads from.
     fn parent(&self, _node: NodeId) -> Option<NodeId> {
+        None
+    }
+    /// The `@property` rule of a custom property.
+    fn registered(&self, _name: &str) -> Option<Arc<RegisteredProperty>> {
         None
     }
 }
@@ -88,6 +95,7 @@ pub struct Effect {
     pub composite: String,
     keyframes: Vec<Keyframe>,
     tracks: Vec<Track>,
+    custom: Vec<CustomTrack>,
     default_easing: Easing,
 }
 
@@ -160,7 +168,7 @@ impl Effect {
     pub fn new(target: Option<NodeId>, inputs: &[KeyframeInput], timing: Timing, default_easing: Easing) -> Result<Effect, String> {
         timing.validate()?;
         let keyframes = normalize_keyframes(inputs, &default_easing)?;
-        let mut effect = Effect { target, timing, composite: "replace".into(), keyframes: vec![], tracks: vec![], default_easing };
+        let mut effect = Effect { target, timing, composite: "replace".into(), keyframes: vec![], tracks: vec![], custom: vec![], default_easing };
         effect.set_keyframes_normalized(keyframes);
         Ok(effect)
     }
@@ -194,6 +202,7 @@ impl Effect {
                 Track { prop, frames, memo: None }
             })
             .collect();
+        self.custom = custom_tracks(&keyframes);
         self.keyframes = keyframes;
     }
 
@@ -202,8 +211,28 @@ impl Effect {
     }
 
     pub fn properties(&self) -> Vec<&str> {
-        let set: BTreeSet<&str> = self.tracks.iter().map(|t| t.prop.as_str()).collect();
+        let set: BTreeSet<&str> = self.tracks.iter().map(|t| t.prop.as_str()).chain(self.custom_names()).collect();
         set.into_iter().collect()
+    }
+
+    pub(crate) fn custom_names(&self) -> impl Iterator<Item = &str> {
+        self.custom.iter().map(|t| t.name.as_str())
+    }
+
+    /// The custom properties at `progress`: name, value, and whether the value was read from the page.
+    pub(crate) fn sample_custom(&self, progress: f64, ctx: &dyn SampleContext, out: &mut Vec<(String, String, bool)>) {
+        let Some(target) = self.target else { return };
+        for track in &self.custom {
+            let reads_page = std::cell::Cell::new(false);
+            let value = |name: &str| {
+                reads_page.set(true);
+                ctx.custom_property(target, name)
+            };
+            let page = CustomPage { value: &value, registered: ctx.registered(&track.name) };
+            if let Some(v) = track.sample(progress, &self.default_easing, &page) {
+                out.push((track.name.clone(), v, reads_page.get()));
+            }
+        }
     }
 
     /// Values of every track at `progress` (the transformed progress of the timing model).
@@ -250,6 +279,23 @@ impl Effect {
     }
 }
 
+fn custom_tracks(keyframes: &[Keyframe]) -> Vec<CustomTrack> {
+    let mut out: Vec<CustomTrack> = Vec::new();
+    for k in keyframes {
+        for (name, text) in k.props.iter().filter(|(n, _)| n.starts_with("--")) {
+            if is_wide(text) || text.trim().to_ascii_lowercase().starts_with("revert") {
+                ve_dom::diag::unsupported(name, text, "this keyword in a custom property keyframe");
+            }
+            let at = out.iter().position(|t| t.name == *name).unwrap_or_else(|| {
+                out.push(CustomTrack { name: name.clone(), frames: Vec::new() });
+                out.len() - 1
+            });
+            out[at].frames.push((k.computed_offset, text.trim().to_string(), k.easing.clone()));
+        }
+    }
+    out
+}
+
 /// The longhands one keyframe declares, shorthands expanded; a later declaration of a longhand replaces an earlier one.
 fn keyframe_values(props: &[(String, String)]) -> Vec<(String, FrameValue)> {
     let mut out: Vec<(String, FrameValue)> = Vec::new();
@@ -258,7 +304,7 @@ fn keyframe_values(props: &[(String, String)]) -> Vec<(String, FrameValue)> {
         None => out.push((name, value)),
     };
     for (name, text) in props {
-        if name == "offset" || name == "easing" || name == "composite" {
+        if name.starts_with("--") || name == "offset" || name == "easing" || name == "composite" {
             continue;
         }
         if is_wide(text) {
@@ -383,24 +429,33 @@ fn frame_value(f: &TrackFrame) -> Option<&P<'static>> {
 }
 
 fn sample_points(pts: &[(f64, &P<'static>, &Easing)], p: f64, current: &dyn Fn() -> Option<RGBA>) -> P<'static> {
-    if pts.len() == 1 {
-        return pts[0].1.clone();
+    match spot(pts, p) {
+        Spot::At(i) => pts[i].1.clone(),
+        Spot::Between(i, j, t) => interpolate(pts[i].1, pts[j].1, t, current),
     }
+}
+
+/// Where a progress falls among keyframes: on one of them, or between two at an eased fraction.
+pub(crate) enum Spot {
+    At(usize),
+    Between(usize, usize, f64),
+}
+
+pub(crate) fn spot<V>(pts: &[(f64, V, &Easing)], p: f64) -> Spot {
     let n = pts.len();
-    let end = pts.iter().position(|k| k.0 > p).unwrap_or(n);
-    let (si, ei) = match end {
+    if n == 1 {
+        return Spot::At(0);
+    }
+    let (start, stop) = match pts.iter().position(|k| k.0 > p).unwrap_or(n) {
         0 => (0, 1),
         e if e == n => (n - 2, n - 1),
         e => (e - 1, e),
     };
-    let (start, stop) = (&pts[si], &pts[ei]);
-    let span = stop.0 - start.0;
+    let span = pts[stop].0 - pts[start].0;
     if span <= 0.0 {
-        return if p < start.0 { start.1.clone() } else { stop.1.clone() };
+        return Spot::At(if p < pts[start].0 { start } else { stop });
     }
-    let local = (p - start.0) / span;
-    let eased = start.2.apply(local);
-    interpolate(start.1, stop.1, eased, current)
+    Spot::Between(start, stop, pts[start].2.apply((p - pts[start].0) / span))
 }
 
 /// Replaces `var(--name[, fallback])` with the custom property value.

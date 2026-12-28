@@ -346,7 +346,7 @@
   hide('focus', () => {}); hide('blur', () => {}); hide('open', () => null); hide('close', () => {}); hide('alert', () => {}); hide('postMessage', () => {});
   hide('getSelection', () => document.getSelection());
   hide('visualViewport', { width: info.width, height: info.height, scale: 1, offsetLeft: 0, offsetTop: 0, addEventListener() {}, removeEventListener() {} });
-  hide('CSS', { supports: () => true, escape: (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, (c) => '\\' + c), registerProperty() {} });
+  hide('CSS', { supports: () => true, escape: (s) => String(s).replace(/[^a-zA-Z0-9_-]/g, (c) => '\\' + c), registerProperty: (d) => ops.op_ve_unsupported('CSS.registerProperty', String(d?.name), 'not supported yet: use an @property rule') });
   hide('isSecureContext', true);
   hide('origin', 'null');
   hide('name', '');

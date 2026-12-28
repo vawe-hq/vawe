@@ -1,7 +1,7 @@
 //! The typed cascade: declarations are parsed by lightningcss into typed longhands, applied in cascade order onto a
 //! `ComputedStyle`, and every declaration that does not map is recorded as `Unsupported`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use lightningcss::properties::{Property as P, PropertyId};
@@ -13,12 +13,16 @@ use super::registry::{ComputedStyle, Longhand};
 use super::types::{BorderStyle, Content, ContentItem, Display, Position, QuoteMark, Quotes};
 use super::unsupported::Unsupported;
 use crate::cascade::{Candidate, Origin, PRESENTATION, RankedRule, UA_CSS, rank, resolve_custom};
+use crate::registered::RegisteredProperty;
 use crate::sheet::{FontFaceRule, KeyframesRule, PseudoElement, parse_opts, parse_sheet};
 use crate::text::{RawDecl, parse_declarations};
 use crate::{FontUnits, LengthCtx, Rgba, StyleSources, substitute_vars};
 
 /// The font-relative units of a computed style's font.
 pub type Measure<'a> = &'a mut dyn FnMut(&ComputedStyle) -> FontUnits;
+
+/// The value an animation gives each custom property now, by element.
+pub type AnimatedCustom = BTreeMap<NodeId, Vec<(String, String)>>;
 
 #[derive(Clone, Copy, Debug)]
 enum Wide {
@@ -323,6 +327,7 @@ pub struct StyleEngine {
     rules: Arc<Vec<RankedRule>>,
     font_faces: Arc<Vec<FontFaceRule>>,
     keyframes: Arc<Vec<KeyframesRule>>,
+    registered: Arc<BTreeMap<String, Arc<RegisteredProperty>>>,
     unsupported: Arc<Vec<Unsupported>>,
     cache: Arc<Mutex<HashMap<(String, String), Parsed>>>,
 
@@ -346,6 +351,7 @@ impl StyleEngine {
         let mut rules: Vec<RankedRule> = parse_sheet(UA_CSS).rules.into_iter().map(|rule| RankedRule { origin: Origin::UserAgent, rule }).collect();
         let mut font_faces = Vec::new();
         let mut keyframes = Vec::new();
+        let mut registered = BTreeMap::new();
         let mut warnings = Vec::new();
         for css in &sources.sheets {
             let sheet = parse_sheet(css);
@@ -353,8 +359,9 @@ impl StyleEngine {
             rules.extend(sheet.rules.into_iter().map(|rule| RankedRule { origin: Origin::Author, rule }));
             font_faces.extend(sheet.font_faces);
             keyframes.extend(sheet.keyframes);
+            registered.extend(sheet.registered.into_iter().map(|r| (r.name.clone(), Arc::new(r))));
         }
-        let engine = StyleEngine { rules: Arc::new(rules), font_faces: Arc::new(font_faces), keyframes: Arc::new(keyframes), unsupported: Arc::new(Vec::new()), cache: Arc::default(), viewport: (1920.0, 1080.0) };
+        let engine = StyleEngine { rules: Arc::new(rules), font_faces: Arc::new(font_faces), keyframes: Arc::new(keyframes), registered: Arc::new(registered), unsupported: Arc::new(Vec::new()), cache: Arc::default(), viewport: (1920.0, 1080.0) };
         let mut found = warnings;
         found.extend(engine.scan_rules());
         StyleEngine { unsupported: Arc::new(found), ..engine }
@@ -403,6 +410,11 @@ impl StyleEngine {
     /// Every `@keyframes` rule of the page sheets, in source order.
     pub fn keyframes(&self) -> &[KeyframesRule] {
         &self.keyframes
+    }
+
+    /// The `@property` rule of a custom property.
+    pub fn registered(&self, name: &str) -> Option<Arc<RegisteredProperty>> {
+        self.registered.get(name).cloned()
     }
 
     /// Stylesheet-level findings: parse warnings and declarations (without `var()`) that do not map. Element-level
@@ -491,7 +503,31 @@ impl StyleEngine {
         self.resolve_into(doc, map, node, root_fs, &mut |s| FontUnits::fallback(s.font_size));
     }
 
+    /// Cascades again, with `animated` over the declared custom properties, every element that can read one of them.
+    pub fn resolve_animated(&self, doc: &Document, map: &mut StyleMap, animated: &AnimatedCustom, measure: Measure) {
+        let Some(root) = doc.document_element() else { return };
+        let quotes = doc.flat_descendants(root).into_iter().any(|n| doc.is_pseudo(n) && self.has_quotes(doc, n));
+        let root_fs = map.get(root).map_or(16.0, ComputedStyle::font_size);
+        let inside = |n: NodeId| std::iter::successors(doc.parent(n), |&p| doc.parent(p)).any(|p| animated.contains_key(&p));
+        for node in animated.keys().copied().filter(|&n| !inside(n)) {
+            self.resolve_over(doc, map, if quotes { root } else { node }, root_fs, animated, measure);
+            if quotes {
+                resolve_quotes(doc, map, root);
+                return;
+            }
+        }
+    }
+
+    fn has_quotes(&self, doc: &Document, pseudo: NodeId) -> bool {
+        let Some(of) = doc.parent(pseudo) else { return false };
+        self.rules.iter().any(|r| r.rule.decls.iter().any(|d| d.name == "content" && d.value.contains("quote")) && r.rule.selectors.match_specificity(doc, of, None).is_some())
+    }
+
     fn resolve_into(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32, measure: Measure) {
+        self.resolve_over(doc, map, start, root_fs, &AnimatedCustom::new(), measure);
+    }
+
+    fn resolve_over(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32, animated: &AnimatedCustom, measure: Measure) {
         let mut root_fs = root_fs;
         let mut stack = vec![start];
         while let Some(n) = stack.pop() {
@@ -499,7 +535,7 @@ impl StyleEngine {
                 continue;
             }
             let parent_style = doc.parent(n).filter(|p| doc.element(*p).is_some()).and_then(|p| map.get(p)).cloned();
-            let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs, measure);
+            let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs, animated.get(&n).map_or(&[], Vec::as_slice), measure);
             if n == start && doc.parent(n).is_some_and(|p| matches!(doc.node(p).kind, ve_dom::NodeKind::Document)) {
                 root_fs = style.font_size;
             }
@@ -510,7 +546,7 @@ impl StyleEngine {
         }
     }
 
-    fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32, measure: Measure) -> ComputedStyle {
+    fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32, animated: &[(String, String)], measure: Measure) -> ComputedStyle {
         // A pseudo-element matches through its originating element.
         let of = doc.is_pseudo(node).then(|| doc.parent(node)).flatten();
         let wanted = of.map(|_| if doc.tag(node) == Some("::before") { PseudoElement::Before } else { PseudoElement::After });
@@ -555,7 +591,7 @@ impl StyleEngine {
             return ComputedStyle::default();
         }
 
-        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands);
+        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands, &self.registered, animated);
         let mut style = ComputedStyle::default();
         if let Some(p) = parent {
             style.inherit_from(p);

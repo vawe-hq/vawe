@@ -113,6 +113,13 @@ macro_rules! registry {
                 $(if $inh { self.$f = parent.$f.clone(); })*
             }
 
+            /// The longhands whose value is not the one in `other`.
+            pub fn differing(&self, other: &ComputedStyle) -> Vec<Longhand> {
+                let mut out = Vec::new();
+                $(if self.$f != other.$f { out.push(Longhand::$var); })*
+                out
+            }
+
             /// Copies one longhand from `from` (`inherit` copies from the parent, `initial` from a default style).
             pub(crate) fn copy_longhand(&mut self, from: &ComputedStyle, l: Longhand) {
                 match l { $(Longhand::$var => self.$f = from.$f.clone()),* }

@@ -7,6 +7,7 @@ use lightningcss::properties::background::BackgroundSize;
 use lightningcss::properties::border::BorderSideWidth;
 use lightningcss::properties::font::{AbsoluteFontWeight, FontSize, FontStretch, FontWeight, LineHeight, VerticalAlign};
 use lightningcss::values::percentage::Percentage;
+use ve_style::registered::leading_zeros;
 use ve_style::typed::{font_stretch_percent, font_variations};
 use lightningcss::properties::masking::ClipPath;
 use lightningcss::properties::position::ZIndex;
@@ -51,24 +52,6 @@ impl AnimValue {
             }
         }
     }
-}
-
-/// lightningcss prints `0.5` as `.5`; script reads such as `getComputedStyle` expect the browser's form.
-fn leading_zeros(css: &str) -> String {
-    if css.contains("url(") {
-        return css.to_string();
-    }
-    let mut out = String::with_capacity(css.len() + 2);
-    let mut prev = ' ';
-    let mut chars = css.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '.' && chars.peek().is_some_and(char::is_ascii_digit) && !prev.is_ascii_digit() {
-            out.push('0');
-        }
-        out.push(c);
-        prev = c;
-    }
-    out
 }
 
 pub fn camel_to_kebab(name: &str) -> String {
@@ -479,12 +462,11 @@ mod tests {
     #[test]
     fn what_the_engine_cannot_hold_is_recorded_not_defaulted() {
         let _ = ve_dom::diag::take_problems();
-        assert!(sample("0", "1", "--progress", 0.5).is_empty());
         assert!(sample("0px", "10px", "offset-distance", 0.5).is_empty());
         assert_eq!(sample("wide", "10px", "width", 0.5), vec![("width".to_string(), "10px".to_string())]);
         assert_eq!(sample("block", "revert", "display", 0.5), vec![("display".to_string(), "block".to_string())]);
         let problems = ve_dom::diag::take_problems().join("\n");
-        for want in ["--progress", "offset-distance", "wide", "revert"] {
+        for want in ["offset-distance", "wide", "revert"] {
             assert!(problems.contains(want), "{want} missing in {problems}");
         }
     }

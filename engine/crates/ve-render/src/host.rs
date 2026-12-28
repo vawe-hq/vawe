@@ -6,11 +6,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ve_anim::{AnimValue, AnimatedValue, CssAnimationSpec, KeyframeInput, specs_from_style};
+use ve_anim::{AnimValue, AnimatedCustomValue, AnimatedValue, CssAnimationSpec, KeyframeInput, specs_from_style};
 use ve_dom::{Document, NodeId};
-use ve_js::{FontFaceDecl, PageHost, Rect, animation_nodes, font_decls, keyframe_inputs, style_base, style_property};
+use ve_js::{FontFaceDecl, PageHost, Rect, animation_nodes, by_node, font_decls, keyframe_inputs, style_base, style_property};
 use ve_layout::{FontFace, FontRegistry, LayoutTree, LineShaper, TaffyLayout, Viewport, load_font_registry, to_sfnt};
 use ve_paint::{DisplayList, ImageCache, RasterImage, build_display_list_with_files};
+use ve_style::registered::RegisteredProperty;
 use ve_style::typed::{self, Consumer, Longhand};
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -29,6 +30,14 @@ fn paint_only(name: &str) -> bool {
         name,
         "opacity" | "transform" | "translate" | "rotate" | "scale" | "transform-origin" | "filter" | "color" | "background-color" | "background" | "background-image" | "box-shadow" | "clip-path" | "mix-blend-mode" | "border-radius" | "visibility" | "fill" | "stroke" | "stroke-width" | "stroke-dasharray" | "stroke-dashoffset" | "isolation" | "fill-opacity" | "fill-rule" | "stroke-opacity" | "stroke-miterlimit" | "stop-color" | "stop-opacity"
     )
+}
+
+fn record_unsupported(found: impl Iterator<Item = typed::Unsupported>) {
+    for u in found {
+        if u.property == "transform" || Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
+            ve_dom::diag::record(u);
+        }
+    }
 }
 
 /// The document layout that script rect reads ask for and the animated layout of the frame live side by side.
@@ -68,6 +77,16 @@ impl Overlay {
     }
 }
 
+/// The styles of the document with its animated custom properties in force.
+struct AnimatedStyles {
+    /// The styles of the document these were made from.
+    base: Rc<typed::StyleMap>,
+    now: Rc<typed::StyleMap>,
+    /// The values that move a box, as `layout_for` takes them.
+    signature: String,
+    changed: Vec<(NodeId, String)>,
+}
+
 /// State of one page that the host and the renderer both read. One per worker thread.
 pub struct Shared {
     style: typed::StyleEngine,
@@ -79,6 +98,9 @@ pub struct Shared {
     device_scale: f32,
     files: Arc<ImageCache>,
     styles: Option<(u64, Rc<typed::StyleMap>)>,
+    /// The custom properties an animation sets now, and the styles made with them.
+    custom: typed::AnimatedCustom,
+    animated: Option<Rc<AnimatedStyles>>,
     /// The sheets `style` was built from, and the document version they were last compared at.
     sheets: Option<(u64, Vec<String>)>,
     trees: Vec<(String, Rc<LayoutTree>)>,
@@ -113,7 +135,7 @@ impl Shared {
         let mut layout = TaffyLayout::new();
         layout.set_images(files.clone());
         let web_fonts = style.font_faces().iter().map(|f| (f.family.to_ascii_lowercase(), WebFont::Unrequested)).collect();
-        Rc::new(RefCell::new(Shared { web_fonts, loading_lazily: true, style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, sheets: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), measured: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
+        Rc::new(RefCell::new(Shared { web_fonts, loading_lazily: true, style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, custom: Default::default(), animated: None, sheets: None, trees: Vec::new(), laid: Overlay::default(), painted: Overlay::default(), measured: Overlay::default(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
     }
 
     pub fn set_device_scale(&mut self, scale: f32) {
@@ -170,11 +192,7 @@ impl Shared {
                 typed::StyleEngine::new(ve_style::collect_style_sources_in(doc, document, &self.dirs.0)).resolve_document(doc, &mut map, document, &mut |s| ve_style::FontUnits::fallback(s.font_size()));
             }
         }
-        for u in self.style.unsupported().iter().cloned().chain(map.unsupported()) {
-            if u.property == "transform" || Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
-                ve_dom::diag::record(u);
-            }
-        }
+        record_unsupported(self.style.unsupported().iter().cloned().chain(map.unsupported()));
         self.timings.style += t.elapsed();
         self.request_web_fonts(doc, &map);
         if self.layout.hold_families(self.held_families()) {
@@ -183,6 +201,44 @@ impl Shared {
         let s = Rc::new(map);
         self.styles = Some((doc.version(), s.clone()));
         s
+    }
+
+    /// `base_styles` with the animated custom properties in force; `None` when nothing animates one.
+    fn animated_styles(&mut self, doc: &Document) -> Option<Rc<AnimatedStyles>> {
+        let base = self.base_styles(doc);
+        if self.custom.is_empty() {
+            return None;
+        }
+        if let Some(a) = self.animated.as_ref().filter(|a| Rc::ptr_eq(&a.base, &base)) {
+            return Some(a.clone());
+        }
+        for &n in self.custom.keys().filter(|&&n| in_frame(doc, n)) {
+            ve_dom::diag::unsupported("animate", doc.tag(n).unwrap_or(""), "an animated custom property inside an iframe");
+        }
+        let t = Instant::now();
+        let (layout, fonts) = (&mut self.layout, &self.fonts);
+        let mut map = (*base).clone();
+        self.style.resolve_animated(doc, &mut map, &self.custom, &mut |s| layout.font_units(fonts, s));
+        record_unsupported(map.unsupported().into_iter());
+        let (mut signature, mut changed) = (String::new(), Vec::new());
+        for n in self.custom.keys().flat_map(|&n| doc.flat_descendants(n)).collect::<std::collections::BTreeSet<_>>() {
+            let (Some(was), Some(now)) = (base.get(n), map.get(n)) else { continue };
+            for l in now.differing(was).into_iter().filter(|l| !paint_only(l.name())) {
+                signature.push_str(&format!("{n:?}:{}:{};", l.name(), now.longhand_text(l)));
+                changed.push((n, l.name().to_string()));
+            }
+        }
+        self.timings.style += t.elapsed();
+        let made = Rc::new(AnimatedStyles { base, now: Rc::new(map), signature, changed });
+        self.animated = Some(made.clone());
+        Some(made)
+    }
+
+    fn styles_now(&mut self, doc: &Document) -> Rc<typed::StyleMap> {
+        match self.animated_styles(doc) {
+            Some(a) => a.now.clone(),
+            None => self.base_styles(doc),
+        }
     }
 
     fn held_families(&self) -> std::collections::HashSet<String> {
@@ -255,15 +311,19 @@ impl Shared {
     pub fn list(&mut self, doc: &Document, samples: &[AnimatedValue], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let base = self.base_styles(doc);
         self.settle_web_fonts(doc, &base, None);
-        let base = self.base_styles(doc);
+        if let Some(a) = self.animated_styles(doc) {
+            self.settle_web_fonts(doc, &a.now, None);
+        }
+        let (base, mut signature, mut changed) = match self.animated_styles(doc) {
+            Some(a) => (a.now.clone(), a.signature.clone(), a.changed.clone()),
+            None => (self.base_styles(doc), String::new(), Vec::new()),
+        };
         if samples.is_empty() {
-            return self.list_with(doc, &base, &base, "", &[], images);
+            return self.list_with(doc, &base, &base, &signature, &changed, images);
         }
         let (mut laid, mut painted) = (std::mem::take(&mut self.laid), std::mem::take(&mut self.painted));
         laid.reset(&base);
         painted.reset(&base);
-        let mut signature = String::new();
-        let mut changed = Vec::new();
         for s in samples {
             self.override_layout(&mut laid, s.node, &s.property, &s.value);
             self.override_paint(&mut painted, s.node, &s.property, &s.value);
@@ -410,6 +470,12 @@ impl EngineHost {
         let styles = self.shared.borrow_mut().base_styles(doc);
         styles.get(node).map(f)
     }
+
+    fn with_style_now<R>(&self, doc: &Document, node: NodeId, f: impl FnOnce(&ve_style::typed::ComputedStyle) -> R) -> Option<R> {
+        doc.element(node)?;
+        let styles = self.shared.borrow_mut().styles_now(doc);
+        styles.get(node).map(f)
+    }
 }
 
 impl PageHost for EngineHost {
@@ -420,7 +486,7 @@ impl PageHost for EngineHost {
     }
 
     fn computed_property(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        self.with_style(doc, node, |s| style_property(s, name)).flatten()
+        self.with_style_now(doc, node, |s| style_property(s, name)).flatten()
     }
 
     fn computed_names(&mut self, doc: &Document, node: NodeId) -> Vec<String> {
@@ -432,7 +498,19 @@ impl PageHost for EngineHost {
     }
 
     fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
-        self.with_style(doc, node, |s| style_base(s, name)).flatten()
+        self.with_style_now(doc, node, |s| style_base(s, name)).flatten()
+    }
+
+    fn animate_custom(&mut self, values: Vec<AnimatedCustomValue>) {
+        let mut shared = self.shared.borrow_mut();
+        shared.custom = by_node(values);
+        shared.animated = None;
+    }
+
+    fn registered(&mut self, doc: &Document, name: &str) -> Option<Arc<RegisteredProperty>> {
+        let mut shared = self.shared.borrow_mut();
+        shared.follow_sheets(doc);
+        shared.style.registered(name)
     }
 
     fn keyframes(&mut self, doc: &Document) -> Vec<(String, Vec<KeyframeInput>)> {
@@ -446,8 +524,14 @@ impl PageHost for EngineHost {
 
     fn bounding_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
         let mut shared = self.shared.borrow_mut();
-        let styles = shared.base_styles(doc);
-        match shared.layout_for(doc, &styles, "", &[]).and_then(|t| t.bounding_rect(node)) {
+        let tree = match shared.animated_styles(doc) {
+            Some(a) => shared.layout_for(doc, &a.now, &a.signature, &a.changed),
+            None => {
+                let styles = shared.base_styles(doc);
+                shared.layout_for(doc, &styles, "", &[])
+            }
+        };
+        match tree.and_then(|t| t.bounding_rect(node)) {
             Some(r) => Rect { x: r.x as f64, y: r.y as f64, width: r.w as f64, height: r.h as f64 },
             None if matches!(doc.tag(node), Some("html" | "body")) => Rect { x: 0.0, y: 0.0, width: self.viewport.0, height: self.viewport.1 },
             None => Rect::default(),
@@ -457,7 +541,13 @@ impl PageHost for EngineHost {
     fn client_rect(&mut self, doc: &Document, node: NodeId, animated: &[(NodeId, String, String)]) -> Rect {
         let mut shared = self.shared.borrow_mut();
         let styles = shared.base_styles(doc);
-        let tree = shared.layout_for(doc, &styles, "", &[]);
+        let (styles, tree) = match shared.animated_styles(doc) {
+            Some(a) => (a.now.clone(), shared.layout_for(doc, &a.now, &a.signature, &a.changed)),
+            None => {
+                let tree = shared.layout_for(doc, &styles, "", &[]);
+                (styles, tree)
+            }
+        };
         let mut overlay = std::mem::take(&mut shared.measured);
         if !animated.is_empty() {
             overlay.reset(&styles);
@@ -526,4 +616,9 @@ impl PageHost for EngineHost {
         let styles = self.shared.borrow_mut().base_styles(doc);
         animation_nodes(doc, &styles)
     }
+}
+
+fn in_frame(doc: &Document, node: NodeId) -> bool {
+    let top = std::iter::successors(Some(node), |&n| doc.parent(n)).last();
+    doc.frame_documents().any(|(_, d)| Some(d) == top)
 }

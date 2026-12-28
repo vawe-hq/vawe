@@ -57,6 +57,16 @@ pub struct AnimatedValue {
     pub value: AnimValue,
 }
 
+/// A custom property has no longhand type: the cascade reads its text through `var()`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AnimatedCustomValue {
+    pub node: NodeId,
+    pub name: String,
+    pub value: String,
+    /// The value was computed from the page without animations: a `var()` or a missing first or last keyframe.
+    pub reads_page: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct AnimationTimeline {
     animations: Vec<Animation>,
@@ -324,16 +334,14 @@ impl AnimationTimeline {
 
     // ---- sampling -------------------------------------------------------------------------------------------------
 
-    /// The animated value of every property of every node at the current time. A later animation overrides an earlier one.
-    pub fn sample(&mut self, ctx: &dyn SampleContext) -> Vec<AnimatedValue> {
+    /// Calls `visit` with each effect in force now, its target and its progress; a later one overrides an earlier one.
+    fn each_active(&mut self, mut visit: impl FnMut(&mut Effect, NodeId, f64)) {
         let now = self.now_ms;
         let mut order: Vec<usize> = (0..self.animations.len()).collect();
         order.sort_by_key(|&i| match &self.animations[i].source {
             AnimationSource::Css { order, .. } => (0u8, *order, i),
             AnimationSource::Waapi => (1u8, 0, i),
         });
-        let mut out: BTreeMap<(NodeId, String), AnimValue> = BTreeMap::new();
-        let mut scratch = Vec::new();
         for i in order {
             let a = &mut self.animations[i];
             if a.css_dead {
@@ -342,12 +350,29 @@ impl AnimationTimeline {
             let Some(node) = a.effect.target else { continue };
             let timing = a.effect.timing.compute(a.current_time(now), a.rate < 0.0);
             let Some(progress) = timing.progress else { continue };
-            scratch.clear();
-            a.effect.sample(progress, ctx, &mut scratch);
-            for (prop, value) in scratch.drain(..) {
-                out.insert((node, prop), value);
-            }
+            visit(&mut a.effect, node, progress);
         }
+    }
+
+    /// The value of every animated custom property at the current time, by node and name.
+    pub fn sample_custom(&mut self, ctx: &dyn SampleContext) -> Vec<AnimatedCustomValue> {
+        let mut out: BTreeMap<(NodeId, String), (String, bool)> = BTreeMap::new();
+        let mut scratch = Vec::new();
+        self.each_active(|effect, node, progress| {
+            effect.sample_custom(progress, ctx, &mut scratch);
+            out.extend(scratch.drain(..).map(|(name, value, reads_page)| ((node, name), (value, reads_page))));
+        });
+        out.into_iter().map(|((node, name), (value, reads_page))| AnimatedCustomValue { node, name, value, reads_page }).collect()
+    }
+
+    /// The animated value of every longhand of every node at the current time. A later animation overrides an earlier one.
+    pub fn sample(&mut self, ctx: &dyn SampleContext) -> Vec<AnimatedValue> {
+        let mut out: BTreeMap<(NodeId, String), AnimValue> = BTreeMap::new();
+        let mut scratch = Vec::new();
+        self.each_active(|effect, node, progress| {
+            effect.sample(progress, ctx, &mut scratch);
+            out.extend(scratch.drain(..).map(|(prop, value)| ((node, prop), value)));
+        });
         out.into_iter().map(|((node, property), value)| AnimatedValue { node, property, value }).collect()
     }
 }

@@ -8,6 +8,7 @@
 mod animation;
 mod color;
 pub mod css;
+mod custom;
 mod easing;
 mod effect;
 mod length;
@@ -19,7 +20,7 @@ pub mod value;
 #[cfg(test)]
 mod wpt;
 
-pub use animation::{AnimatedValue, Animation, AnimationId, AnimationSource, AnimationTimeline, PlayState};
+pub use animation::{AnimatedCustomValue, AnimatedValue, Animation, AnimationId, AnimationSource, AnimationTimeline, PlayState};
 pub use css::{CssAnimationSpec, specs_from_style};
 pub use easing::{Easing, Jump};
 pub use effect::{Effect, Keyframe, KeyframeInput, NoContext, SampleContext, normalize_keyframes, substitute_vars};
