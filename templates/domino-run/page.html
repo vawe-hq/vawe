@@ -1,0 +1,466 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="8.6">
+<meta name="aspect" content="16:9">
+<meta name="message" content="The fallen blocks spell the name">
+<meta name="spectacle" content="4.8">
+<meta name="loudness" content="-19">
+<title>Domino run</title>
+<style>
+  @font-face { font-family: 'Toy'; font-weight: 800; src: url('assets/Jost.woff2') format('woff2'); }
+  :root {
+    --ground: #356a70;
+    --print: #2c5960;
+    --cream: #f3e8c8;
+    --ink: #1f2a52;
+    --red: #d2432a;
+    --yellow: #efb42c;
+    --wood: #d9a866;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #line { position: absolute; left: 0; right: 0; top: 76%; text-align: center; font-family: 'Toy', sans-serif; font-weight: 800; font-size: 3.3vw; line-height: 1; margin: 0; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cream); text-shadow: 0.07em 0.07em 0 var(--ink); }
+</style>
+<script type="application/json" id="authoring">{"allow": ["spectacle-weak@4.6-6.2"], "_why": {"spectacle-weak@4.6-6.2": "the spectacle at 4.6 s is drawn on the canvas, about 400 blocks falling; the check reads only DOM elements and sees the 0.19 s line at 6.05 s"}}</script>
+</head>
+<body>
+<h1 id="name" hidden>Tumble</h1>
+<canvas id="art" role="img" aria-label="A run of painted wooden dominoes falls and its painted sides spell the name"></canvas>
+<p id="line">knock it all down</p>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { H, W, S, LANE, WIDE, HIT, REST, FALL, TAP, LAST, STEP, RUN, along, lean, monotone } from './assets/run.js';
+
+await document.fonts.load("800 100px 'Toy'");
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const tone = (c, k) => `rgb(${c.map((v) => Math.min(255, Math.round(v * k))).join(',')})`;
+const GROUND = css('--ground'), PRINT = css('--print');
+const CREAM = rgb(css('--cream')), INK = rgb(css('--ink')), RED = rgb(css('--red')), YELLOW = rgb(css('--yellow')), WOOD = rgb(css('--wood'));
+const PALE = WOOD.map((c, i) => (c + CREAM[i]) / 2);
+
+const art = document.getElementById('art');
+const WW = Math.round(innerWidth * devicePixelRatio), HH = Math.round(innerHeight * devicePixelRatio);
+art.width = WW; art.height = HH;
+const ctx = art.getContext('2d');
+const F = WW * 0.86;
+const K = WW / 1920;
+
+/* the name, set once on the floor of the block field: letters are measured in world units */
+const name = [...document.getElementById('name').textContent.trim().toUpperCase()].slice(0, 8);
+const measure = document.createElement('canvas').getContext('2d');
+measure.font = "800 100px 'Toy'";
+const CAPEM = 0.7, TRACK = 0.07;
+const widths = name.map((ch) => measure.measureText(ch).width / 100 / CAPEM);
+const ratio = widths.reduce((a, w) => a + w + TRACK, -TRACK);
+const CAP = Math.min(6.2, 24 / ratio);
+const ROWS = (() => { const n = Math.round(CAP / LANE) + 2; return n % 2 ? n : n + 1; })();
+const MID = (ROWS - 1) / 2;
+const FIRST = 0.75;
+const NAME0 = 1.3, NAME1 = NAME0 + ratio * CAP;
+const BASE = CAP / 2;
+let pen = NAME0;
+const glyphs = name.map((ch, i) => {
+  const g = { ch, x: pen, w: widths[i] * CAP, ink: i % 2 ? RED : INK };
+  pen += g.w + TRACK * CAP;
+  return g;
+});
+
+/* the lanes stop where the ink stops, so the late block is the last one and carries the end of the last letter */
+const [lastRow, inkEnd] = (() => {
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(NAME1 * 20) + 4; c.height = Math.ceil(CAP * 20);
+  const g = c.getContext('2d');
+  g.font = `800 ${(CAP / CAPEM) * 20}px 'Toy'`;
+  const last = glyphs[glyphs.length - 1];
+  g.fillText(last.ch, last.x * 20, CAP * 20);
+  const data = g.getImageData(0, 0, c.width, c.height).data;
+  let edge = 0, row = MID;
+  for (let r = 0; r < ROWS; r++) {
+    const y = Math.round(((r - MID) * LANE + BASE) * 20);
+    if (y < 0 || y >= c.height) continue;
+    for (let x = c.width - 1; x > 0; x--) if (data[(y * c.width + x) * 4 + 3] > 128) { if (x / 20 > edge - 0.2) { row = r; edge = Math.max(edge, x / 20); } break; }
+  }
+  return [row, edge || NAME1];
+})();
+const TAIL = Math.ceil((inkEnd + 0.12 - 1 - FIRST) / S), COLS = TAIL + 1;
+
+/* every chain: block i is hit at block.at, in the seconds of the fall itself */
+const block = (x, z, dx, dz, at, paint, extra = {}) => ({ x, z, dx, dz, at, paint, curve: FALL, ...extra });
+const spin = [RED, YELLOW, CREAM, INK, YELLOW, RED, CREAM];
+const run = Array.from({ length: RUN }, (_, i) => {
+  const [x, z] = along(i * S), [ax, az] = along(i * S + 0.2), [bx, bz] = along(i * S - 0.2), n = Math.hypot(ax - bx, az - bz);
+  return block(x, z, (ax - bx) / n, (az - bz) / n, i ? TAP.toHit + (i - 1) * STEP : 0, spin[i % spin.length], i ? {} : { curve: TAP });
+});
+const tauJ = run[RUN - 1].at + STEP;
+const junction = block(0, 0, 1, 0, tauJ, YELLOW);
+run.push(junction);
+const headers = [-1, 1].map((side) => Array.from({ length: MID }, (_, k) =>
+  block(-0.1, side * (k + 1) * LANE, 0, side, tauJ + (k + 1) * STEP, k % 2 ? YELLOW : RED)));
+const lanes = Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLS }, (_, j) =>
+  block(FIRST + j * S, (r - MID) * LANE, 1, 0, tauJ + (Math.abs(r - MID) + j + 1) * STEP, CREAM, { field: true })));
+const tauEnd = tauJ + (MID + COLS) * STEP + 0.12;
+const tail = lanes[lastRow][TAIL];
+tail.curve = LAST;
+tail.at = tauEnd - 0.22;
+{
+  for (const lane of lanes) {
+    let next = Math.PI / 2;
+    for (let j = COLS - 1; j >= 0; j--) {
+      const rest = j === COLS - 1 ? Math.PI / 2 : lean(Math.PI / 2, next);
+      lane[j].s = Math.sin(rest);
+      next = rest;
+    }
+  }
+}
+
+/* film seconds to fall seconds: a slow first tip, a wave that gathers speed, then a near stop */
+const flood = tauEnd - tauJ;
+const clock = monotone([
+  [0.8, 0], [1.22, TAP.toHit], [2.2, run[Math.round(RUN * 0.3)].at], [2.9, run[Math.round(RUN * 0.62)].at],
+  [3.55, tauJ], [4.3, tauJ + flood * 0.45], [4.95, tauEnd],
+], 0.55);
+
+function angles(tau) {
+  const set = (chain, gapAfter, after) => {
+    let next = after;
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const b = chain[i];
+      let a = b.curve.at(tau - b.at);
+      if (next !== null) a = lean(a, next, i === chain.length - 1 ? gapAfter : S);
+      b.a = a; next = a;
+    }
+  };
+  for (const lane of lanes) set(lane, S, null);
+  set(run, FIRST, lanes[MID][0].a);
+  for (const h of headers) set(h, LANE, null);
+}
+
+/* camera */
+const D2R = Math.PI / 180;
+const smooth = (u) => { const x = Math.max(0, Math.min(1, u)); return x * x * x * (x * (x * 6 - 15) + 10); };
+const mix = (a, b, u) => a + (b - a) * u;
+const front = (t) => {
+  const tau = clock(Math.max(0.8, t));
+  return tau < TAP.toHit ? (tau / TAP.toHit) * S : S + ((tau - TAP.toHit) / STEP) * S;
+};
+const soft = (t) => {
+  let d = 0;
+  for (let i = -4; i <= 4; i++) d += front(t + i * 0.09) * (5 - Math.abs(i));
+  return d / 25;
+};
+const FIELDW = FIRST + (COLS - 1) * S + 1 + 0.3;
+const DTOP = (F * FIELDW) / (0.86 * WW);
+const CENTER = [(FIRST + (COLS - 1) * S + 1 - 0.55) / 2, 0, (0.06 * HH * DTOP) / F];
+let cam;
+function aim(t) {
+  const d = Math.min(soft(t) + mix(0.2, -1.4, smooth((t - 1) / 1.3)), run.length * S);
+  const [px, pz] = along(d);
+  const [ax, az] = along(d + 2.5), [bx, bz] = along(d - 2.5);
+  const heading = Math.atan2(az - bz, ax - bx);
+  const near = smooth((t - 0.9) / 1.9);
+  const climb = smooth((t - 3.2) / 1.65);
+  const rise = smooth((t - 3.25) / 1.45);
+  // the camera drops to the late block, waits with it, and backs out once the word is whole
+  const peek = smooth((t - 4.8) / 0.5) * (1 - smooth((t - 5.6) / 0.6));
+  const yaw = mix(mix(heading + mix(-66, -50, near) * D2R, -90 * D2R, climb), -68 * D2R, peek);
+  const pitch = mix(mix(mix(15, 25, near), 89.9, rise), 54, peek) * D2R;
+  const chase = mix(mix(3.1, 3.4, smooth(t / 0.8)), 7.2, near);
+  const wide = chase * (DTOP / chase) ** climb * (1 - 0.03 * (1 - smooth((t - 4.4) / 2.2)) * climb);
+  const dist = wide * (8.5 / wide) ** peek;
+  const goal = [
+    mix(mix(px, CENTER[0], climb), tail.x + 0.1, peek), mix(mix(0.5, 0, climb), 0.3, peek), mix(mix(pz, CENTER[2], climb), tail.z - 0.2, peek),
+  ];
+  const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const f = [cy * cp, -sp, sy * cp];
+  cam = {
+    f, u: [cy * sp, cp, sy * sp], r: [-sy, 0, cy],
+    p: [goal[0] - f[0] * dist, goal[1] - f[1] * dist, goal[2] - f[2] * dist],
+  };
+}
+const NEAR = 0.3;
+const view = ([x, y, z]) => {
+  const a = x - cam.p[0], b = y - cam.p[1], c = z - cam.p[2];
+  return [a * cam.r[0] + c * cam.r[2], a * cam.u[0] + b * cam.u[1] + c * cam.u[2], a * cam.f[0] + b * cam.f[1] + c * cam.f[2]];
+};
+const screen = (v) => [WW / 2 + (v[0] / v[2]) * F, HH / 2 - (v[1] / v[2]) * F];
+function project(points) {
+  const v = points.map(view);
+  const out = [];
+  for (let i = 0; i < v.length; i++) {
+    const a = v[i], b = v[(i + 1) % v.length];
+    if (a[2] > NEAR) out.push(screen(a));
+    if ((a[2] > NEAR) !== (b[2] > NEAR)) {
+      const u = (NEAR - a[2]) / (b[2] - a[2]);
+      out.push(screen([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, NEAR]));
+    }
+  }
+  return out;
+}
+const trace = (g, pts) => {
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+};
+const fillWorld = (points, style) => {
+  const p = project(points);
+  if (p.length < 3) return;
+  ctx.beginPath(); trace(ctx, p); ctx.fillStyle = style; ctx.fill();
+};
+
+/* the printed ground: flat shapes from a picture book, fixed to the floor so the camera has something to pass */
+const disc = (cx, cz, r, from = 0, sweep = Math.PI * 2, n = 40) =>
+  Array.from({ length: n + 1 }, (_, i) => { const a = from + (sweep * i) / n; return [cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r]; });
+const marks = [
+  ['print', disc(-20, -3.6, 2.6)], ['yellow', disc(-18, 6.4, 1.1)], ['print', disc(-9.5, 6.8, 3.4, Math.PI, Math.PI)],
+  ['red', disc(-11.5, -5.8, 1.3)], ['print', disc(-4, -9, 4)], ['print', disc(CENTER[0] * 2 + 0.5, -6.5, 4.6)],
+  ['print', disc(2, 10.5, 4.2)], ['red', disc(CENTER[0] * 2 - 0.2, 7.4, 1.2)], ['yellow', disc(4.5, -7, 0.8)],
+];
+const flat = { print: PRINT, yellow: css('--yellow'), red: css('--red') };
+function ground() {
+  ctx.fillStyle = GROUND; ctx.fillRect(0, 0, WW, HH);
+  for (const [colour, pts] of marks) fillWorld(pts, flat[colour]);
+  for (let i = 0; i < 70; i++) {
+    const [x, z] = along(i * 0.55), [ax, az] = along(i * 0.55 + 0.1), n = Math.hypot(ax - x, az - z) || 1;
+    for (const side of [-1, 1]) {
+      if (i % 2 || x > -1) continue;
+      fillWorld(disc(x - ((az - z) / n) * side * 1.25, z + ((ax - x) / n) * side * 1.25, 0.09, 0, Math.PI * 2, 8), 'rgba(243,232,200,0.34)');
+    }
+  }
+}
+
+/* boxes */
+const LIGHT = (() => { const v = [-0.45, 1, 0.5], n = Math.hypot(...v); return v.map((c) => c / n); })();
+const lit = (n) => 0.7 + 0.36 * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+function frameOf(b, angle) {
+  const s = Math.sin(angle), c = Math.cos(angle);
+  const k = b.size ?? 1;
+  const a = [b.dx * s * k, c * k, b.dz * s * k], q = [b.dx * c * k, -s * k, b.dz * c * k], n = [-b.dz * k, 0, b.dx * k];
+  const at = (v, depth, z) => [b.x + a[0] * v - q[0] * depth + n[0] * z, a[1] * v - q[1] * depth + n[1] * z, b.z + a[2] * v - q[2] * depth + n[2] * z];
+  return { a, q, n, at };
+}
+const neg = (v) => [-v[0], -v[1], -v[2]];
+const Z = WIDE / 2;
+function drawBlock(b, angle, detail) {
+  const { a, q, n, at } = frameOf(b, angle);
+  const faces = [
+    { nr: neg(q), back: true, pts: [at(0, W, -Z), at(H, W, -Z), at(H, W, Z), at(0, W, Z)] },
+    { nr: q, pts: [at(0, 0, Z), at(H, 0, Z), at(H, 0, -Z), at(0, 0, -Z)] },
+    { nr: a, pts: [at(H, 0, -Z), at(H, 0, Z), at(H, W, Z), at(H, W, -Z)] },
+    { nr: n, side: true, pts: [at(0, 0, Z), at(0, W, Z), at(H, W, Z), at(H, 0, Z)] },
+    { nr: neg(n), side: true, pts: [at(0, 0, -Z), at(H, 0, -Z), at(H, W, -Z), at(0, W, -Z)] },
+  ];
+  for (const face of faces) {
+    const p0 = face.pts[0];
+    if (face.nr[0] * (cam.p[0] - p0[0]) + face.nr[1] * (cam.p[1] - p0[1]) + face.nr[2] * (cam.p[2] - p0[2]) <= 0) continue;
+    const poly = project(face.pts);
+    if (poly.length < 3) continue;
+    const k = lit(face.nr), wood = b.field ? PALE : WOOD;
+    ctx.beginPath(); trace(ctx, poly);
+    ctx.fillStyle = tone(wood, k * (face.side ? 0.93 : 1)); ctx.fill();
+    ctx.strokeStyle = b.field ? 'rgba(70,38,14,0.22)' : 'rgba(70,38,14,0.45)'; ctx.lineWidth = Math.max(1, 1.2 * K); ctx.stroke();
+    const painted = face.back || face.nr === q;
+    if (painted) {
+      const depth = face.back ? W : 0, m = b.field && face.back ? 0.008 : 0.06, mz = b.field && face.back ? 0.006 : 0.05;
+      fillWorld([at(m, depth, -Z + mz), at(H - m, depth, -Z + mz), at(H - m, depth, Z - mz), at(m, depth, Z - mz)], tone(b.paint, k));
+      if (b.field && face.back) letter(b, at, poly, k);
+      else if (detail && !b.field && face.back && b.pip) fillWorld(b.pip.map(([v, z]) => at(v, depth, z)), tone(b.paint === CREAM ? RED : CREAM, k));
+    } else if (detail) {
+      ctx.strokeStyle = 'rgba(122,72,30,0.34)'; ctx.lineWidth = 1.4 * K;
+      for (const [u, w] of [[0.3, 0.1], [0.66, -0.07]]) {
+        const line = face.side
+          ? project([at(0.02, W * u, face.nr === n ? Z : -Z), at(0.5, W * (u + w), face.nr === n ? Z : -Z), at(0.98, W * u, face.nr === n ? Z : -Z)])
+          : project([at(H, W * u, -Z), at(H, W * (u + w), 0), at(H, W * u, Z)]);
+        if (line.length < 3) continue;
+        ctx.beginPath(); ctx.moveTo(...line[0]); ctx.lineTo(...line[1]); ctx.lineTo(...line[2]); ctx.stroke();
+      }
+    }
+  }
+}
+
+/* the printed letter: each painted face carries its own slice of the word, so the slices meet when all lie down */
+function letter(b, at, poly, k) {
+  const x0 = b.x, x1 = b.x + b.s * H, z0 = b.z - Z, z1 = b.z + Z;
+  if (z1 < BASE - CAP - 0.1 || z0 > BASE + 0.1) return;
+  const hit = glyphs.filter((g) => g.x < x1 + 0.1 && g.x + g.w > x0 - 0.1);
+  if (!hit.length) return;
+  const p0 = view(at(0, W, -Z)), p1 = view(at(H, W, -Z)), p2 = view(at(0, W, Z));
+  if (p0[2] <= NEAR || p1[2] <= NEAR || p2[2] <= NEAR) return;
+  const s0 = screen(p0), s1 = screen(p1), s2 = screen(p2);
+  const ex = [(s1[0] - s0[0]) / (b.s * H * 100), (s1[1] - s0[1]) / (b.s * H * 100)];
+  const ez = [(s2[0] - s0[0]) / (WIDE * 100), (s2[1] - s0[1]) / (WIDE * 100)];
+  ctx.save();
+  ctx.beginPath(); trace(ctx, poly); ctx.clip();
+  ctx.setTransform(ex[0], ex[1], ez[0], ez[1], s0[0] - ex[0] * x0 * 100 - ez[0] * z0 * 100, s0[1] - ex[1] * x0 * 100 - ez[1] * z0 * 100);
+  ctx.font = `800 ${(CAP / CAPEM) * 100}px 'Toy'`;
+  for (const g of hit) {
+    ctx.fillStyle = tone(YELLOW, k); ctx.fillText(g.ch, (g.x + 0.09) * 100, (BASE + 0.08) * 100);
+    ctx.fillStyle = tone(g.ink, k); ctx.fillText(g.ch, g.x * 100, BASE * 100);
+  }
+  ctx.restore();
+}
+
+/* a painted spot or stripe on the run blocks, so the run reads as toys and not as tiles */
+const circle = (v, z, r) => Array.from({ length: 14 }, (_, i) => [v + Math.cos((i / 14) * 7) * r, z + Math.sin((i / 14) * 7) * r]);
+{
+  const r = rng(5);
+  for (const b of run) {
+    const k = r();
+    b.pip = k < 0.33 ? circle(0.68, 0, 0.13) : k < 0.6 ? [[0.56, -Z + 0.05], [0.72, -Z + 0.05], [0.72, Z - 0.05], [0.56, Z - 0.05]] : k < 0.8 ? [[0.5, 0], [0.82, -0.17], [0.82, 0.17]] : null;
+  }
+}
+
+/* shadows are filled small and laid over the floor, which softens their edge */
+const shade = document.createElement('canvas');
+shade.width = Math.round(WW / 5); shade.height = Math.round(HH / 5);
+const sg = shade.getContext('2d');
+function hull(points) {
+  const p = points.slice().sort((m, n) => m[0] - n[0] || m[1] - n[1]);
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const out = [];
+    for (const pt of list) {
+      while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], pt) <= 0) out.pop();
+      out.push(pt);
+    }
+    out.pop();
+    return out;
+  };
+  return half(p).concat(half(p.reverse()));
+}
+function shadows(all) {
+  for (const [pad, throwBy, alpha] of [[0.02, 0.9, 0.3], [0.07, 0, 0.3]]) {
+    sg.clearRect(0, 0, shade.width, shade.height);
+    sg.beginPath();
+    for (const b of all) {
+      const { at } = frameOf(b, b.a);
+      const pts = [];
+      for (const v of [0, H]) for (const d of [-pad, W + pad]) for (const z of [-Z - pad, Z + pad]) {
+        const [x, y, zz] = at(v, d, z);
+        if (!throwBy && v) continue;
+        const up = Math.max(0, y) * throwBy;
+        pts.push([x - (LIGHT[0] / LIGHT[1]) * up, 0, zz - (LIGHT[2] / LIGHT[1]) * up]);
+      }
+      const g = project(hull(pts.map(([x, , z]) => [x, z])).map(([x, z]) => [x, 0, z]));
+      if (g.length > 2) trace(sg, g.map(([x, y]) => [x / 5, y / 5]));
+    }
+    sg.fillStyle = '#08191c'; sg.fill();
+    ctx.globalAlpha = alpha; ctx.drawImage(shade, 0, 0, WW, HH); ctx.globalAlpha = 1;
+  }
+}
+
+const depthOf = (b) => view([b.x + b.dx * 0.3, 0.3, b.z + b.dz * 0.3])[2];
+const visible = (b) => {
+  const v = view([b.x, 0.4, b.z]);
+  return v[2] > 0.5 && Math.abs(v[0] / v[2]) * F < WW / 2 + (2 * F) / v[2] && Math.abs(v[1] / v[2]) * F < HH / 2 + (2 * F) / v[2];
+};
+
+const spare = block(3.2, -(MID + 3.3) * LANE, 0.94, 0.34, 0, YELLOW, { pip: circle(0.68, 0, 0.13), size: 2.5 });
+function rock(t) {
+  const u = t - 5.9;
+  return u <= 0 ? 0 : 0.34 * Math.exp(-0.42 * u) * Math.sin(u * 7.4) * Math.min(1, u * 5);
+}
+
+/* a painted ball rolls up and taps the first block */
+function ball(t) {
+  const u = Math.max(0, Math.min(1, (t - 0.15) / 0.65));
+  const back = u < 1 ? 2.6 * (1 - u) ** 1.6 : 0.16 * Math.sin(Math.min(1, (t - 0.8) / 0.5) * Math.PI / 2);
+  const r = 0.27, d = W + r + back;
+  const b = run[0], x = b.x - b.dx * d, z = b.z - b.dz * d;
+  const c = view([x, r, z]);
+  if (c[2] <= NEAR) return;
+  const [sx, sy] = screen(c), rad = (r / c[2]) * F;
+  fillWorld(disc(x + 0.12, z - 0.12, r * 0.95, 0, Math.PI * 2, 24), 'rgba(8,25,28,0.34)');
+  ctx.save();
+  ctx.beginPath(); ctx.arc(sx, sy, rad, 0, Math.PI * 2); ctx.fillStyle = tone(RED, 0.82); ctx.fill(); ctx.clip();
+  ctx.beginPath(); ctx.arc(sx - rad * 0.2, sy - rad * 0.24, rad * 0.96, 0, Math.PI * 2); ctx.fillStyle = tone(RED, 1.04); ctx.fill();
+  const roll = -back / r;
+  ctx.translate(sx, sy); ctx.rotate(roll);
+  ctx.fillStyle = tone(CREAM, 0.98); ctx.fillRect(-rad, -rad * 0.14, rad * 2, rad * 0.28);
+  ctx.restore();
+}
+
+const grainTile = document.createElement('canvas');
+grainTile.width = WW; grainTile.height = HH;
+{
+  const g = grainTile.getContext('2d'), r = rng(31);
+  for (let i = 0; i < 26000; i++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(255,246,220,0.11)' : 'rgba(20,12,4,0.13)';
+    const s = (1 + r() * 2) * K;
+    g.fillRect(r() * WW, r() * HH, s, s);
+  }
+}
+
+const field = lanes.flat();
+function draw(t) {
+  const tau = clock(t);
+  angles(tau - 0.55 * Math.max(0, clock(t + 0.008) - clock(t - 0.008)));
+  const before = new Map();
+  for (const b of [...run, ...headers.flat(), ...field]) before.set(b, b.a);
+  angles(tau);
+  aim(t);
+  ground();
+  spare.a = Math.abs(rock(t));
+  const lean2 = rock(t) < 0;
+  const spareNow = lean2 ? { ...spare, x: spare.x - spare.dx * W * spare.size, z: spare.z - spare.dz * W * spare.size, dx: -spare.dx, dz: -spare.dz } : spare;
+  spareNow.a = spare.a;
+  const loose = [...run, ...headers.flat(), spareNow].filter(visible);
+  const slabs = field.filter(visible);
+  shadows([...slabs, ...loose]);
+  const col = (b) => Math.round((b.x - FIRST) / S);
+  slabs.sort((m, n) => col(n) - col(m) || Math.abs(n.z - cam.p[2]) - Math.abs(m.z - cam.p[2]));
+  loose.sort((m, n) => depthOf(n) - depthOf(m));
+  const paint = (b) => {
+    const d = depthOf(b), detail = F / d > 90 * K;
+    const was = before.get(b);
+    if (was !== undefined && b.a - was > 0.09) {
+      ctx.globalAlpha = 0.34;
+      drawBlock(b, was, false);
+      drawBlock(b, (b.a + was) / 2, false);
+      ctx.globalAlpha = 0.86;
+      drawBlock(b, b.a, detail);
+      ctx.globalAlpha = 1;
+    } else drawBlock(b, b.a, detail);
+  };
+  const beyond = loose.filter((b) => b.x > 0.3 && b !== spareNow), rest = loose.filter((b) => !beyond.includes(b));
+  beyond.forEach(paint);
+  slabs.forEach(paint);
+  rest.forEach(paint);
+  ball(t);
+  ctx.drawImage(grainTile, 0, 0);
+}
+
+window.seek = draw;
+const line = document.getElementById('line');
+line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, delay: 6050, fill: 'both' });
+line.animate([{ scale: '1.14' }, { scale: '1' }], { duration: 190, delay: 6050, easing: 'cubic-bezier(0.6, 0, 1, 1)', fill: 'both' });
+</script>
+<!-- sound -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="0.79" data-gain="-7"></audio> <!-- the ball taps the first block -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="1.21" data-gain="-7"></audio> <!-- the first block reaches the second -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="1.60" data-gain="-7"></audio> <!-- the run -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="1.94" data-gain="-8"></audio> <!-- the run -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="2.20" data-gain="-6"></audio> <!-- the run -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="2.44" data-gain="-7"></audio> <!-- the run -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="2.65" data-gain="-6"></audio> <!-- the run -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="2.84" data-gain="-6"></audio> <!-- the run -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="3.01" data-gain="-5"></audio> <!-- the run -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="3.17" data-gain="-5"></audio> <!-- the run -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="3.31" data-gain="-4"></audio> <!-- the run -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="3.54" data-gain="-3"></audio> <!-- the run splits in two -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="3.69" data-gain="-6"></audio> <!-- the flood -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="3.90" data-gain="-5"></audio> <!-- the flood -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="4.05" data-gain="-4"></audio> <!-- the flood -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="4.21" data-gain="-4"></audio> <!-- the flood -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="4.32" data-gain="-4"></audio> <!-- the flood -->
+<audio src="assets/sfx/impact-wood-slam-02.mp3" data-at="4.57" data-gain="-1"></audio> <!-- the name comes up -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="4.93" data-gain="-5"></audio> <!-- the last lanes land -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="5.50" data-gain="-2"></audio> <!-- the last block lands -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="6.07" data-gain="-7"></audio> <!-- the line is stamped -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="6.39" data-gain="-7"></audio> <!-- the loose block rocks -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="6.82" data-gain="-5"></audio> <!-- the loose block rocks -->
+<!-- /sound -->
+</body>
+</html>

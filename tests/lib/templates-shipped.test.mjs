@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseSize } from '../../harness/lib/template-slots.mjs';
 import { cardProblem } from '../../harness/lib/template-card.mjs';
+import { gallery, readCards } from '../../harness/lib/template-gallery.mjs';
 import { imageSize } from '../../harness/lib/web-assets.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../../templates');
@@ -32,3 +33,8 @@ for (const id of ids) {
     }
   });
 }
+
+test('templates/README.md shows every template as its card says', () => {
+  const written = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.equal(written, gallery(readCards()), 'run: node harness/lib/template-gallery.mjs');
+});

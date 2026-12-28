@@ -1,0 +1,22 @@
+{
+  "id": "domino-run",
+  "title": "Domino run",
+  "summary": "Painted wooden dominoes chase along an S, flood a block field and fall into the letters of your name.",
+  "category": "launch",
+  "tier": "free",
+  "length": 8.6,
+  "aspect": "16:9",
+  "structure": "a ball taps the first block, the camera chases the front along an S, the run splits and floods a field as the camera climbs, a last late block finishes the name",
+  "inputs": [
+    { "key": "name", "label": "Name (4 to 8 letters)", "default": "Tumble", "where": "#name" },
+    { "key": "line", "label": "Line under the name", "default": "knock it all down", "where": "#line" },
+    { "key": "ground", "label": "Ground paper", "default": "#356a70", "where": ":root --ground" },
+    { "key": "print", "label": "Printed shapes on the ground", "default": "#2c5960", "where": ":root --print" },
+    { "key": "cream", "label": "Cream paint", "default": "#f3e8c8", "where": ":root --cream" },
+    { "key": "ink", "label": "Navy paint", "default": "#1f2a52", "where": ":root --ink" },
+    { "key": "red", "label": "Red paint", "default": "#d2432a", "where": ":root --red" },
+    { "key": "yellow", "label": "Yellow paint", "default": "#efb42c", "where": ":root --yellow" },
+    { "key": "wood", "label": "Bare wood", "default": "#d9a866", "where": ":root --wood" }
+  ],
+  "tags": ["dominoes", "wooden toys", "mid-century", "physics", "name reveal", "launch", "flat print"]
+}

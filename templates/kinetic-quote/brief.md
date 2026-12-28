@@ -29,11 +29,11 @@ Phase 2, before any design file. Study the references (`bin/vawe refs list`, the
 
 | frame (exact path) | what you take |
 |---|---|
-| /Users/vandit/.vawe/refs/frames/521432463128991396/key-1-0.1s.png | one small word alone on a near-white ground; heavy dark ink; the film starts with almost nothing |
-| /Users/vandit/.vawe/refs/frames/521432463128991396/key-3-2.2s.png | a word resolving from broken glyphs: each letter is its own state until it lands |
-| /Users/vandit/.vawe/refs/frames/521432463128991396/key-4-6.1s.png | one heavy grotesque word, centred, no decoration |
-| /Users/vandit/.vawe/refs/frames/521432463128991396/key-6-10.9s.png | the last word as huge tilted letters that bleed past the frame edges |
-| /Users/vandit/.vawe/refs/frames/521432463128991396/key-5-7.2s.png | a hard flip to a black ground for one short beat |
+| ~/.vawe/refs/frames/521432463128991396/key-1-0.1s.png | one small word alone on a near-white ground; heavy dark ink; the film starts with almost nothing |
+| ~/.vawe/refs/frames/521432463128991396/key-3-2.2s.png | a word resolving from broken glyphs: each letter is its own state until it lands |
+| ~/.vawe/refs/frames/521432463128991396/key-4-6.1s.png | one heavy grotesque word, centred, no decoration |
+| ~/.vawe/refs/frames/521432463128991396/key-6-10.9s.png | the last word as huge tilted letters that bleed past the frame edges |
+| ~/.vawe/refs/frames/521432463128991396/key-5-7.2s.png | a hard flip to a black ground for one short beat |
 
 Then study how the references MOVE, since stills do not show it: run `bin/vawe frame <ref-id> --cuts` on 2 reference films, Read the strips, and name 3 moves you take (the ref id, the cut second, the move from prompts/moves).
 
@@ -66,7 +66,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: decode
 - thread: the type, one word per beat, and a red caret or period that marks what is still being said
 - risk: the five entries read as a list of effects, not one sentence.
-- from: /Users/vandit/.vawe/refs/frames/521432463128991396/key-6-10.9s.png
+- from: ~/.vawe/refs/frames/521432463128991396/key-6-10.9s.png
 
 ### B
 
@@ -90,7 +90,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: wipe
 - thread: the fields
 - risk: it is a slideshow of colour cards.
-- from: /Users/vandit/.vawe/refs/frames/521432463128991396/key-5-7.2s.png
+- from: ~/.vawe/refs/frames/521432463128991396/key-5-7.2s.png
 
 - picked: A, because the reference structure is type only and one accent keeps it easy to re-word.
 

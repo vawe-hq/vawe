@@ -85,6 +85,24 @@ Each film is one `page.html`. Click a still to play the mp4.
 More: over 120 moves to copy, each with a clip, at [vawe.dev/moves](https://vawe.dev/moves) and in
 `prompts/moves/README.md`.
 
+## Templates: start from a finished film
+
+Over thirty films to copy, free to use, each with its own fonts, pictures and recorded sounds. All of them:
+[templates/](templates/README.md).
+
+| | | |
+|---|---|---|
+| <a href="templates/domino-run/preview.mp4"><img src="templates/domino-run/poster.webp" width="280" alt="domino-run: painted dominoes flood a field and fall into your name"></a> | <a href="templates/kintsugi-mark/preview.mp4"><img src="templates/kintsugi-mark/poster.webp" width="280" alt="kintsugi-mark: a plate breaks, hangs in slow time, and is mended with gold"></a> | <a href="templates/radiant-lines/preview.mp4"><img src="templates/radiant-lines/poster.webp" width="280" alt="radiant-lines: op art lines grow a word and fall through it"></a> |
+| **[domino-run](templates/domino-run/)**: painted dominoes flood a field and fall into your name | **[kintsugi-mark](templates/kintsugi-mark/)**: a plate breaks, hangs in slow time, and is mended with gold | **[radiant-lines](templates/radiant-lines/)**: op art lines grow a word and fall through it |
+| <a href="templates/cut-paper-titles/preview.mp4"><img src="templates/cut-paper-titles/poster.webp" width="280" alt="cut-paper-titles: a thriller title sequence in cut paper"></a> | <a href="templates/patent-drawing/preview.mp4"><img src="templates/patent-drawing/poster.webp" width="280" alt="patent-drawing: a patent sheet that draws itself, comes apart and lights"></a> | <a href="templates/transit-roadmap/preview.mp4"><img src="templates/transit-roadmap/poster.webp" width="280" alt="transit-roadmap: a plan drawn as a metro map"></a> |
+| **[cut-paper-titles](templates/cut-paper-titles/)**: a thriller title sequence in cut paper | **[patent-drawing](templates/patent-drawing/)**: a patent sheet that draws itself, comes apart and lights | **[transit-roadmap](templates/transit-roadmap/)**: a plan drawn as a metro map |
+| <a href="templates/one-bit-desktop/preview.mp4"><img src="templates/one-bit-desktop/poster.webp" width="280" alt="one-bit-desktop: an app launch on an old one-bit desktop"></a> | <a href="templates/swiss-concert/preview.mp4"><img src="templates/swiss-concert/poster.webp" width="280" alt="swiss-concert: a concert programme as a 1960s Swiss poster"></a> | <a href="templates/flap-board/preview.mp4"><img src="templates/flap-board/poster.webp" width="280" alt="flap-board: a split-flap board that spells the name"></a> |
+| **[one-bit-desktop](templates/one-bit-desktop/)**: an app launch on an old one-bit desktop | **[swiss-concert](templates/swiss-concert/)**: a concert programme as a 1960s Swiss poster | **[flap-board](templates/flap-board/)**: a split-flap board that spells the name |
+
+```bash
+npx vawe new my-film --template domino-run
+```
+
 ## How it works
 
 ### A film is one HTML page

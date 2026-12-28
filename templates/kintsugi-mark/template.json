@@ -1,0 +1,22 @@
+{
+  "id": "kintsugi-mark",
+  "title": "Kintsugi mark",
+  "summary": "A glazed plate with your name breaks, hangs in slow time, returns, and gold runs into every seam.",
+  "category": "logos",
+  "tier": "free",
+  "length": 8,
+  "aspect": "16:9",
+  "structure": "a plate turns in side light, a hairline branches, it bursts and time slows while the camera goes round the shards, they seat one by one, gold fills the seams from the first crack, name and line hold",
+  "inputs": [
+    { "key": "name", "label": "Name on the plate", "default": "ashlune", "where": "#name" },
+    { "key": "line", "label": "Short line", "default": "mended in gold", "where": "#line" },
+    { "key": "glaze", "label": "Glaze colour", "default": "#16202b", "where": ":root --glaze" },
+    { "key": "rim", "label": "Rim and speckle colour", "default": "#6e3c22", "where": ":root --rust" },
+    { "key": "clay", "label": "Raw clay colour", "default": "#c7a47c", "where": ":root --clay" },
+    { "key": "slip", "label": "Name colour", "default": "#e9e0cd", "where": ":root --slip" },
+    { "key": "gold", "label": "Gold colour", "default": "#d6a84c", "where": ":root --gold" },
+    { "key": "ground", "label": "Ground colour", "default": "#b5ab9d", "where": ":root --ground" },
+    { "key": "ink", "label": "Line colour", "default": "#1c1a17", "where": ":root --ink" }
+  ],
+  "tags": ["kintsugi", "ceramic", "logo", "3d", "gold", "slow motion", "webgl"]
+}

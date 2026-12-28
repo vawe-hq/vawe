@@ -1,0 +1,869 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="8">
+<meta name="aspect" content="16:9">
+<meta name="message" content="ashlune: mended in gold">
+<meta name="spectacle" content="5.8">
+<title>Kintsugi mark</title>
+<!-- A glazed plate carries the name, breaks, hangs in slow time, returns and is mended with gold.
+  Edit the words in #name and #line and the colours in :root. -->
+<style>
+  @font-face { font-family: "Plate Serif"; src: url("assets/InstrumentSerif-Italic.woff2") format("woff2"); }
+  @font-face { font-family: "Line Serif"; src: url("assets/InstrumentSerif-Regular.woff2") format("woff2"); }
+  :root {
+    --ground: #b5ab9d;
+    --glaze: #16202b;
+    --rust: #6e3c22;
+    --clay: #c7a47c;
+    --slip: #e9e0cd;
+    --gold: #d6a84c;
+    --ink: #1c1a17;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ground); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #name { display: none; }
+  #line { position: absolute; left: 0; right: 0; bottom: 5.4%; margin: 0; text-align: center; white-space: nowrap;
+    font-family: "Line Serif", serif; font-weight: 400; font-size: min(5.3vh, 5.3vw); letter-spacing: 0.08em; color: var(--ink); visibility: hidden; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="name">ashlune</div>
+<p id="line">mended in gold</p>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+
+const W = window.innerWidth, H = window.innerHeight;
+const stage = document.getElementById('stage');
+stage.width = W; stage.height = H;
+const out = stage.getContext('2d');
+const glc = document.createElement('canvas');
+glc.width = W; glc.height = H;
+const gl = glc.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+const lineEl = document.getElementById('line');
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const mix = (a, b, u) => a + (b - a) * u;
+const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+const smoother = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * u * (u * (u * 6 - 15) + 10); };
+
+const R_WELL = 0.6, THICK = 0.068;
+const profile = (r) => 0.012 * Math.min(1, r / R_WELL) ** 2 + 0.125 * clamp((r - R_WELL + 0.04) / (1.04 - R_WELL)) ** 1.7;
+const slope = (r) => (profile(r + 0.004) - profile(Math.max(0, r - 0.004))) / (0.004 + Math.min(r, 0.004));
+const surf = (x, y) => THICK + profile(Math.hypot(x, y));
+const normalAt = (x, y) => {
+  const r = Math.hypot(x, y) || 1e-5, s = slope(r);
+  return norm([-s * x / r, -s * y / r, 1]);
+};
+const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+
+// ---------- fracture ----------
+const HIT = [0.46, -0.52];
+const lattice = (() => { const r = rng(7); return Array.from({ length: 4096 }, () => r() * 2 - 1); })();
+const vnoise = (x, y) => {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const at = (i, j) => lattice[((i & 63) + (j & 63) * 64) & 4095];
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  return mix(mix(at(ix, iy), at(ix + 1, iy), u), mix(at(ix, iy + 1), at(ix + 1, iy + 1), u), v);
+};
+const warp = ([x, y]) => {
+  const r = Math.hypot(x, y);
+  const near = smooth(0.01, 0.12, Math.hypot(x - HIT[0], y - HIT[1]));
+  const k = near * (1 - 0.55 * smooth(0.9, 1, r));
+  const nx = x + k * (0.045 * vnoise(x * 5.2 + 3, y * 5.2) + 0.014 * vnoise(x * 17, y * 17 + 9) + 0.004 * vnoise(x * 53, y * 53));
+  const ny = y + k * (0.045 * vnoise(x * 5.2, y * 5.2 + 31) + 0.014 * vnoise(x * 17 + 40, y * 17) + 0.004 * vnoise(x * 53 + 7, y * 53));
+  if (r > 0.999) { const l = Math.hypot(nx, ny); return [nx / l, ny / l]; }
+  const l = Math.hypot(nx, ny);
+  return l > 0.999 ? [nx / l * 0.999, ny / l * 0.999] : [nx, ny];
+};
+
+const RAY_ANGLES = [0.36, 1.16, 2.15, 2.86, 3.42, 4.4, 5.55];
+// how far behind the first one each crack runs, in plate radii
+const LAG = [0.34, 0.1, 0, 0.16, 0.05, 0.55, 0.24];
+const lagAt = (i, d) => LAG[i % LAG.length] * (1 - Math.exp(-d * 7));
+const onRim = (a) => {
+  const dx = Math.cos(a), dy = Math.sin(a), b = HIT[0] * dx + HIT[1] * dy;
+  const t = -b + Math.sqrt(b * b - (HIT[0] ** 2 + HIT[1] ** 2 - 1));
+  return [HIT[0] + dx * t, HIT[1] + dy * t];
+};
+const ends = RAY_ANGLES.map(onRim);
+const lerp2 = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u)];
+// cross cracks per sector: [fraction on the ray before, fraction on the ray after]
+const CUTS = [
+  [[0.46, 0.4]],
+  [[0.3, 0.26], [0.78, 0.75]],
+  [[0.3, 0.42], [0.76, 0.84]],
+  [[0.6, 0.66]],
+  [[0.44, 0.6]],
+  [[0.55, 0.5]],
+  [[0.6, 0.5]],
+];
+const N = RAY_ANGLES.length;
+const breaks = Array.from({ length: N }, () => new Set([0, 1]));
+CUTS.forEach((cuts, i) => cuts.forEach(([a, b]) => { breaks[i].add(a); breaks[(i + 1) % N].add(b); }));
+const segment = (a, b) => {
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.022));
+  return Array.from({ length: n + 1 }, (_, k) => warp(lerp2(a, b, k / n)));
+};
+const cracks = [];
+const rays = ends.map((end, i) => {
+  const fr = [...breaks[i]].sort((a, b) => a - b);
+  const parts = fr.slice(1).map((f, k) => ({ from: fr[k], to: f, pts: segment(lerp2(HIT, end, fr[k]), lerp2(HIT, end, f)) }));
+  const len = Math.hypot(end[0] - HIT[0], end[1] - HIT[1]);
+  cracks.push({ pts: parts.flatMap((p, k) => p.pts.slice(k ? 1 : 0)), start: 0, rim: true, lag: (d) => lagAt(i, d) });
+  return { parts, len };
+});
+const rayRange = (i, a, b) => rays[i].parts.filter((p) => p.from >= a - 1e-9 && p.to <= b + 1e-9)
+  .flatMap((p, k) => p.pts.slice(k ? 1 : 0));
+const pieces = [];
+CUTS.forEach((cuts, i) => {
+  const j = (i + 1) % N;
+  const chords = cuts.map(([a, b]) => {
+    const pts = segment(lerp2(HIT, ends[i], a), lerp2(HIT, ends[j], b));
+    const start = a * rays[i].len, lag = lagAt(i, start);
+    cracks.push({ pts, start, rim: false, lag: () => lag });
+    return { a, b, pts };
+  });
+  const bounds = [{ a: 0, b: 0, pts: [warp(HIT)] }, ...chords, { a: 1, b: 1, pts: null }];
+  const a0 = Math.atan2(ends[i][1], ends[i][0]);
+  let a1 = Math.atan2(ends[j][1], ends[j][0]);
+  if (a1 <= a0) a1 += Math.PI * 2;
+  for (let k = 0; k < bounds.length - 1; k++) {
+    const inner = bounds[k], outer = bounds[k + 1];
+    const left = rayRange(i, inner.a, outer.a);
+    const right = rayRange(j, inner.b, outer.b).slice().reverse();
+    let far;
+    if (outer.pts) far = outer.pts;
+    else {
+      const n = Math.ceil((a1 - a0) / 0.022);
+      far = Array.from({ length: n + 1 }, (_, q) => { const a = mix(a0, a1, q / n); return [Math.cos(a), Math.sin(a)]; });
+      far[0] = left[left.length - 1]; far[n] = right[0];
+    }
+    const near = k ? inner.pts.slice().reverse() : [];
+    const loop = [...left.slice(0, -1), ...far.slice(0, -1), ...right.slice(0, -1), ...near.slice(0, -1)];
+    const rimFrom = left.length - 1, rimTo = outer.pts ? rimFrom : rimFrom + far.length - 1;
+    const clean = [], rim = [];
+    loop.forEach((p, q) => {
+      const prev = clean[clean.length - 1];
+      if (prev && Math.hypot(p[0] - prev[0], p[1] - prev[1]) < 0.0015) return;
+      clean.push(p); rim.push(q >= rimFrom && q < rimTo);
+    });
+    pieces.push({ loop: clean, rim });
+  }
+});
+
+const area2 = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+function earClip(pts) {
+  const idx = pts.map((_, i) => i), tris = [];
+  let guard = 0;
+  while (idx.length > 3 && guard++ < 20000) {
+    let best = -1, bestQ = -1;
+    for (let k = 0; k < idx.length; k++) {
+      const i = idx[(k + idx.length - 1) % idx.length], j = idx[k], l = idx[(k + 1) % idx.length];
+      const a = pts[i], b = pts[j], c = pts[l], s = area2(a, b, c);
+      if (s <= 1e-12) continue;
+      const e = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+      const q = s / (e(a, b) + e(b, c) + e(c, a));
+      if (q <= bestQ) continue;
+      let inside = false;
+      for (const m of idx) {
+        if (m === i || m === j || m === l) continue;
+        const p = pts[m];
+        if (area2(a, b, p) >= 0 && area2(b, c, p) >= 0 && area2(c, a, p) >= 0) { inside = true; break; }
+      }
+      if (!inside) { best = k; bestQ = q; }
+    }
+    if (best < 0) best = 0;
+    const n = idx.length;
+    tris.push([idx[(best + n - 1) % n], idx[best], idx[(best + 1) % n]]);
+    idx.splice(best, 1);
+  }
+  tris.push([idx[0], idx[1], idx[2]]);
+  return tris;
+}
+function refine(pts, tris, max) {
+  for (let pass = 0; pass < 8; pass++) {
+    const mids = new Map();
+    const key = (a, b) => (a < b ? a * 100000 + b : b * 100000 + a);
+    const long = (a, b) => Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]) > max;
+    const mid = (a, b) => {
+      const k = key(a, b);
+      if (!mids.has(k)) mids.set(k, pts.push([(pts[a][0] + pts[b][0]) / 2, (pts[a][1] + pts[b][1]) / 2]) - 1);
+      return mids.get(k);
+    };
+    const next = [];
+    let split = false;
+    for (const t of tris) {
+      const marked = [0, 1, 2].map((e) => long(t[e], t[(e + 1) % 3]));
+      const count = marked.filter(Boolean).length;
+      if (!count) { next.push(t); continue; }
+      split = true;
+      const r = count === 3 ? 0 : count === 1 ? marked.indexOf(true) : (marked.indexOf(false) + 1) % 3;
+      const a = t[r], b = t[(r + 1) % 3], c = t[(r + 2) % 3];
+      const ab = mid(a, b);
+      if (count === 1) next.push([a, ab, c], [ab, b, c]);
+      else if (count === 2) { const bc = mid(b, c); next.push([ab, b, bc], [a, ab, bc], [a, bc, c]); }
+      else { const bc = mid(b, c), ca = mid(c, a); next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]); }
+    }
+    tris = next;
+    if (!split) break;
+  }
+  return tris;
+}
+
+// vertex: position, normal, plate uv, kind, extra
+const FLOATS = 10;
+function pieceMesh({ loop, rim }) {
+  const pts = loop.slice();
+  const tris = refine(pts, earClip(loop), 0.075);
+  const v = [];
+  const put = (p, n, uv, kind, extra = 0) => v.push(p[0], p[1], p[2], n[0], n[1], n[2], uv[0], uv[1], kind, extra);
+  let cx = 0, cy = 0, area = 0;
+  for (const t of tris) {
+    const [a, b, c] = t.map((i) => pts[i]);
+    const s = Math.abs(area2(a, b, c)) / 2;
+    area += s; cx += s * (a[0] + b[0] + c[0]) / 3; cy += s * (a[1] + b[1] + c[1]) / 3;
+    for (const p of [a, b, c]) put([p[0], p[1], surf(p[0], p[1])], normalAt(p[0], p[1]), p, 0);
+    for (const p of [a, c, b]) put([p[0], p[1], surf(p[0], p[1]) - THICK], normalAt(p[0], p[1]).map((q) => -q), p, 1);
+  }
+  for (let i = 0; i < loop.length; i++) {
+    const a = loop[i], b = loop[(i + 1) % loop.length];
+    if (rim[i]) {
+      const ring = (p, k) => {
+        const u = k / 8, ang = Math.PI * (0.5 - u), r = Math.hypot(p[0], p[1]), ex = p[0] / r, ey = p[1] / r;
+        const bulge = THICK * 0.62 * Math.cos(ang);
+        return { p: [p[0] + ex * bulge, p[1] + ey * bulge, surf(p[0], p[1]) - THICK / 2 + Math.sin(ang) * THICK / 2],
+          n: norm([ex * Math.cos(ang), ey * Math.cos(ang), Math.sin(ang)]) };
+      };
+      for (let k = 0; k < 8; k++) {
+        const q = [ring(a, k), ring(a, k + 1), ring(b, k + 1), ring(b, k)];
+        for (const j of [0, 1, 2, 0, 2, 3]) put(q[j].p, q[j].n, j < 2 ? a : b, 3, k / 8);
+      }
+      continue;
+    }
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const n = [dy / len, -dx / len, 0];
+    const rows = [0, 0.14, 0.4, 0.68, 0.86, 1];
+    const at = (p, u) => {
+      const rough = u > 0 && u < 1 ? 0.011 * vnoise(p[0] * 31 + u * 9, p[1] * 31 - u * 7) : 0;
+      return [p[0] + n[0] * rough, p[1] + n[1] * rough, surf(p[0], p[1]) - THICK * u];
+    };
+    for (let k = 0; k < rows.length - 1; k++) {
+      const q = [at(a, rows[k]), at(a, rows[k + 1]), at(b, rows[k + 1]), at(b, rows[k])];
+      const uvs = [a, a, b, b], ex = [rows[k], rows[k + 1], rows[k + 1], rows[k]];
+      for (const j of [0, 1, 2, 0, 2, 3]) put(q[j], n, uvs[j], 2, ex[j]);
+    }
+  }
+  return { data: new Float32Array(v), count: v.length / FLOATS, c: [cx / area, cy / area, surf(cx / area, cy / area) - THICK / 2], area, loop };
+}
+
+// ---------- gold seams ----------
+function seamMesh() {
+  const r = rng(31);
+  const v = [], owners = [];
+  const inPiece = (p) => pieces.findIndex(({ loop }) => {
+    let inside = false;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+      const a = loop[i], b = loop[j];
+      if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  });
+  let far = 0;
+  for (const crack of cracks) {
+    const pts = crack.pts, phase = r() * 50;
+    let d = crack.start;
+    const rows = pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      const tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1;
+      if (i) d += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+      const swell = 1 + 0.55 * vnoise(d * 8 + phase, 3) + 0.16 * vnoise(d * 27 + phase, 8);
+      const pool = (crack.rim ? 1 : 0.6) * 1.0 * Math.exp(-d * 9) + (i < 2 || i > pts.length - 3 ? 0.28 : 0);
+      const tip = crack.rim && i === pts.length - 1 ? 0.9 : 1;
+      const run = d + crack.lag(d);
+      far = Math.max(far, run);
+      return { p, d: run, w: 0.0152 * Math.max(0.5, swell + pool) * tip, s: [-ty / tl, tx / tl] };
+    });
+    if (crack.rim) {
+      const last = rows[rows.length - 1], e = last.p, el = Math.hypot(...e), ex = e[0] / el, ey = e[1] / el;
+      for (let k = 1; k <= 6; k++) rows.push({ lip: k / 6, p: e, d: last.d + k * 0.012, w: last.w * (1 - 0.05 * k), s: last.s, ex, ey });
+    }
+    const vert = (row, u) => {
+      const q = [row.p[0] + row.s[0] * u * row.w, row.p[1] + row.s[1] * u * row.w];
+      const h = row.w * 0.4 * Math.sqrt(Math.max(0, 1 - u * u));
+      let base, n;
+      if (row.lip) {
+        const ang = Math.PI * (0.5 - row.lip * 0.62), bulge = THICK * 0.62 * Math.cos(ang);
+        base = [q[0] + row.ex * bulge, q[1] + row.ey * bulge, surf(row.p[0], row.p[1]) - THICK / 2 + Math.sin(ang) * THICK / 2];
+        n = [row.ex * Math.cos(ang), row.ey * Math.cos(ang), Math.sin(ang)];
+      } else {
+        const rq = Math.hypot(...q), k = rq > 1 ? 1 / rq : 1;
+        base = [q[0] * k, q[1] * k, surf(q[0] * k, q[1] * k)];
+        n = normalAt(q[0] * k, q[1] * k);
+      }
+      const tilt = u * u * u * 1.25 + u * 0.25;
+      const sn = [row.s[0] * tilt, row.s[1] * tilt, 0];
+      return { base, n, side: norm([n[0] + sn[0], n[1] + sn[1], n[2] + sn[2]]), h, u, d: row.d, w: row.w, across: row.s };
+    };
+    const US = [-1, -0.8, -0.45, 0, 0.45, 0.8, 1];
+    for (let i = 0; i < rows.length - 1; i++) {
+      const a = rows[i], b = rows[i + 1];
+      const mid = a.lip || b.lip ? a.p : [(a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2];
+      const probe = (sign) => { const q = [mid[0] + a.s[0] * sign * 0.006, mid[1] + a.s[1] * sign * 0.006]; const l = Math.hypot(...q); return inPiece(l > 0.995 ? [q[0] / l * 0.995, q[1] / l * 0.995] : q); };
+      const left = probe(-1), right = probe(1);
+      for (let k = 0; k < US.length - 1; k++) {
+        const owner = Math.max(0, k < 3 ? (left < 0 ? right : left) : (right < 0 ? left : right));
+        const q = [vert(a, US[k]), vert(a, US[k + 1]), vert(b, US[k + 1]), vert(b, US[k])];
+        for (const j of [0, 1, 2, 0, 2, 3]) {
+          const s = q[j];
+          owners[owner] = owners[owner] || [];
+          owners[owner].push(s.base[0], s.base[1], s.base[2], s.side[0], s.side[1], s.side[2], s.n[0] * s.h, s.n[1] * s.h, s.n[2] * s.h, s.d, s.u, s.w, s.across[0], s.across[1]);
+        }
+      }
+    }
+  }
+  return { owners: pieces.map((_, i) => new Float32Array(owners[i] || [])), far };
+}
+
+// ---------- motion ----------
+const T_BREAK = 1.55, T_BACK = 3.6, T_GOLD = 4.82, T_GOLD_END = 6.05;
+// time slows to 8 percent between 1.6 and 2.1
+const slowTime = (t) => {
+  const a = 1.6, len = 0.5, x = t - T_BREAK;
+  if (t <= a) return Math.max(0, x);
+  const u = Math.min(1, (t - a) / len);
+  return (a - T_BREAK) + len * (u - 0.92 * (u * u * u - u * u * u * u / 2)) + Math.max(0, t - a - len) * 0.08;
+};
+const meshes = pieces.map(pieceMesh);
+const order = meshes.map((m, i) => i).sort((a, b) => meshes[a].area - meshes[b].area);
+const rank = []; order.forEach((i, k) => { rank[i] = k / (meshes.length - 1); });
+const flight = meshes.map((m, i) => {
+  const r = rng(101 + i * 17);
+  const dx = m.c[0] - HIT[0], dy = m.c[1] - HIT[1], dist = Math.hypot(dx, dy) || 1e-3;
+  const heavy = rank[i];
+  const speed = mix(2.5, 1.0, heavy) * (0.85 + 0.3 * r());
+  const radial = speed * (0.35 + 0.65 * Math.min(1, dist / 0.8));
+  const cl = Math.hypot(m.c[0], m.c[1]);
+  const vel = [(dx / dist) * radial * 0.72 + m.c[0] * 0.55, (dy / dist) * radial * 0.72 + m.c[1] * 0.55,
+    mix(2.7, 1.05, heavy) * (1.15 - 0.45 * cl) * (0.55 + 0.9 * r())];
+  const axis = norm([-dy / dist + (r() - 0.5) * 1.1, dx / dist + (r() - 0.5) * 1.1, (r() - 0.5) * 0.7]);
+  const spin = mix(3.6, 1.5, heavy) * (0.75 + 0.5 * r()) * (r() < 0.25 ? -0.6 : 1);
+  const arrive = 4.3 + 0.5 * heavy;
+  const start = 3.55 + 0.22 * heavy + 0.06 * r();
+  return { vel, axis, spin, arrive, start, drag: mix(1.8, 0.7, heavy), heavy };
+});
+function pose(i, t) {
+  const f = flight[i];
+  if (t <= T_BREAK) return { off: [0, 0, 0], axis: f.axis, ang: 0, air: 0 };
+  const tau = slowTime(Math.min(t, f.arrive));
+  const go = (1 - Math.exp(-f.drag * tau)) / f.drag;
+  let off = [f.vel[0] * go, f.vel[1] * go, Math.max(0, f.vel[2] * go - 1.2 * tau * tau)];
+  let ang = f.spin * go + f.spin * 0.055 * Math.max(0, t - 2.1);
+  off[2] += 0.022 * smooth(2, 2.6, t) * Math.sin((t - 2) * (1.9 - f.heavy) + i);
+  if (t > f.start) {
+    const u = clamp((t - f.start) / (f.arrive - f.start));
+    const pull = u * u * (0.45 + 0.55 * u * u);
+    const flat = smooth(0, 1, Math.min(1, pull * 1.35));
+    off = [off[0] * (1 - flat), off[1] * (1 - flat), off[2] * (1 - pull)];
+    ang *= 1 - smooth(0, 1, Math.min(1, pull * 1.2));
+  }
+  const after = t - f.arrive;
+  if (after > 0) {
+    off = [0, 0, (0.016 - 0.008 * f.heavy) * Math.abs(Math.sin(Math.PI * after / 0.09)) * Math.exp(-after / 0.07)];
+    ang = 0.02 * Math.sin(after * 70) * Math.exp(-after / 0.06);
+  }
+  return { off, axis: f.axis, ang, air: clamp(Math.hypot(...off) * 6) };
+}
+const rotation = ([x, y, z], a) => {
+  const c = Math.cos(a), s = Math.sin(a), k = 1 - c;
+  return [c + x * x * k, y * x * k + z * s, z * x * k - y * s,
+    x * y * k - z * s, c + y * y * k, z * y * k + x * s,
+    x * z * k + y * s, y * z * k - x * s, c + z * z * k];
+};
+const turn = (t) => -0.17 * (1 - smoother(-0.6, 1.5, t));
+const goldFront = (t, far) => {
+  const u = clamp((t - T_GOLD) / (T_GOLD_END - T_GOLD));
+  return u <= 0 ? -0.05 : (far + 0.12) * (1 - (1 - u) ** 1.7) - 0.01;
+};
+const crackFront = (t, far) => (t < 1.3 ? -1 : t < T_BREAK ? far * 1.05 * (0.55 * smooth(1.3, 1.34, t) * 0.5 + ((t - 1.3) / 0.25) ** 1.8 * 0.72) : 99);
+
+function camera(t) {
+  const arc = smoother(1.85, 3.55, t) - smoother(3.5, 4.95, t);
+  const az = (42 * arc - 9 * smoother(1.6, 2.2, t) * (1 - smoother(2.2, 3.3, t)) + 9 * smoother(2.8, 3.9, t) * (1 - smoother(3.8, 4.7, t))) * Math.PI / 180;
+  const el = (56 - 23 * arc - 3 * smoother(6.2, 8.2, t)) * Math.PI / 180;
+  const lean = smoother(4.5, 5.05, t) - smoother(5.35, 6.35, t);
+  const open = smooth(T_BREAK, 2.1, t) - smoother(3.7, 4.8, t);
+  const fit = Math.max(1, 1.42 / (W / H));
+  const dist = (4.78 + 0.95 * open - 1.25 * arc - 0.5 * lean - 0.12 * smoother(5.8, 8, t)) * fit;
+  const target = [HIT[0] * 0.5 * lean + 0.05 * arc, mix(-0.19, HIT[1] * 0.45, lean), 0.08 + 0.3 * open];
+  const eye = [target[0] + dist * Math.cos(el) * Math.sin(az), target[1] - dist * Math.cos(el) * Math.cos(az), target[2] + dist * Math.sin(el)];
+  const f = norm([target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]]);
+  const s = norm([f[1], -f[0], 0]);
+  const u = [s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2], s[0] * f[1] - s[1] * f[0]];
+  return { eye, f, s, u, tan: Math.tan(13 * Math.PI / 180) };
+}
+
+// ---------- shaders ----------
+const COMMON = `#version 300 es
+precision highp float;
+uniform vec3 uEye, uF, uS, uU;
+uniform float uTan, uAsp, uSweep;
+const vec3 KEY = vec3(-0.561, 0.480, 0.674);
+vec4 project(vec3 p) {
+  vec3 d = p - uEye;
+  float z = dot(d, uF);
+  return vec4(dot(d, uS) / (uTan * uAsp), dot(d, uU) / uTan, z * 1.002 - 0.2002, z);
+}
+float box(vec3 r, vec3 dir, vec2 half_, float soft) {
+  vec3 x = normalize(cross(vec3(0.0, 0.0, 1.0), dir));
+  vec3 y = cross(dir, x);
+  float z = dot(r, dir);
+  if (z <= 0.0) return 0.0;
+  vec2 q = abs(vec2(dot(r, x), dot(r, y)) / z) - half_;
+  return (1.0 - smoothstep(-soft, soft, q.x)) * (1.0 - smoothstep(-soft, soft, q.y));
+}
+vec3 studio(vec3 r) {
+  vec3 c = mix(vec3(0.16, 0.135, 0.11), vec3(0.36, 0.37, 0.40), smoothstep(-0.25, 0.6, r.z));
+  float a = uSweep;
+  vec3 k = vec3(KEY.x * cos(a) - KEY.y * sin(a), KEY.x * sin(a) + KEY.y * cos(a), KEY.z);
+  c += vec3(1.9, 1.8, 1.65) * box(r, normalize(k + vec3(0.14, 0.42, -0.06)), vec2(0.34, 0.12), 0.07);
+  c += vec3(0.55, 0.62, 0.75) * box(r, normalize(vec3(0.95, 0.15, 0.3)), vec2(0.07, 0.6), 0.06);
+  c += vec3(0.9, 0.75, 0.55) * box(r, normalize(vec3(-0.2, -0.95, 0.22)), vec2(0.6, 0.1), 0.2);
+  return c;
+}
+vec3 toneOut(vec3 c) {
+  c = c / (1.0 + max(c - 0.75, 0.0) * 0.55);
+  return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
+const PIECE_VS = `${COMMON}
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNor;
+layout(location=2) in vec4 aData;
+uniform mat3 uRot, uSpin;
+uniform vec3 uCentre, uOff;
+out vec3 vWorld, vNor, vLocal;
+out vec4 vData;
+void main() {
+  vec3 p = uSpin * (uRot * (aPos - uCentre) + uCentre + uOff);
+  vWorld = p; vNor = uSpin * (uRot * aNor); vData = aData; vLocal = aPos;
+  gl_Position = project(p);
+}`;
+
+const PIECE_FS = `${COMMON}
+in vec3 vWorld, vNor, vLocal;
+in vec4 vData;
+uniform sampler2D uSkin;
+uniform vec3 uGlaze, uRust, uClay;
+uniform float uAir;
+out vec4 frag;
+void main() {
+  vec2 p = vData.xy;
+  float kind = vData.z;
+  vec3 n = normalize(vNor);
+  vec3 v = normalize(uEye - vWorld);
+  float r = length(vLocal.xy);
+  vec3 col;
+  if (kind > 1.5 && kind < 2.5) {
+    if (dot(n, v) < 0.0) n = -n;
+    vec3 q = vLocal * 150.0;
+    float g = noise(q.xy + q.z * 1.7), g2 = noise(q.yz * 2.6 + 11.0);
+    n = normalize(n + (vec3(g, g2, noise(q.zx * 2.1)) - 0.5) * 0.8);
+    col = uClay * (0.82 + 0.36 * g) * (0.9 + 0.2 * g2);
+    float skin = 1.0 - smoothstep(0.02, 0.2, vData.w);
+    col = mix(col, uGlaze * 1.6, skin);
+    float diff = max(dot(n, KEY), 0.0);
+    col *= 0.34 + 1.05 * diff + 0.14 * max(n.z, 0.0);
+    col += studio(reflect(-v, n)) * skin * 0.08;
+  } else {
+    if (dot(n, v) < -0.25) n = -n;
+    vec3 wob = vec3(noise(vLocal.xy * 5.0) - 0.5, noise(vLocal.xy * 5.0 + 19.0) - 0.5, 0.0) * 0.02
+      + vec3(noise(vLocal.xy * 46.0) - 0.5, noise(vLocal.xy * 46.0 + 5.0) - 0.5, 0.0) * 0.01;
+    n = normalize(n + wob);
+    vec3 alb = uGlaze;
+    float mottle = noise(vLocal.xy * 4.0) * 0.55 + noise(vLocal.xy * 13.0) * 0.3 + noise(vLocal.xy * 37.0) * 0.15;
+    alb *= 0.7 + 0.6 * mottle;
+    vec2 ring = vLocal.xy / max(r, 0.001);
+    float flow = noise(ring * 7.0 + r * 1.5) * 0.65 + noise(ring * 19.0 + r * 4.0) * 0.35;
+    alb = mix(alb, uRust * 0.55, smoothstep(0.45, 0.95, flow) * smoothstep(0.7, 0.97, r) * 0.45);
+    float cloud = noise(vLocal.xy * 2.1 + 7.0) * 0.65 + noise(vLocal.xy * 8.0) * 0.35;
+    alb = mix(alb, vec3(0.016, 0.034, 0.05), smoothstep(0.35, 0.95, cloud) * 0.55);
+    float rust = smoothstep(0.952, 0.995, r + 0.022 * (mottle - 0.5));
+    if (kind > 2.5) rust = 1.0 - smoothstep(0.25, 0.7, vData.w + 0.2 * (mottle - 0.5));
+    alb = mix(alb, uRust * (0.7 + 0.6 * mottle), rust);
+    alb = mix(alb, uRust * 0.6, 0.22 * exp(-pow((r - 0.62) * 30.0, 2.0)) * smoothstep(0.3, 0.8, noise(vLocal.xy * 5.0)));
+    vec4 skin = texture(uSkin, vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5));
+    if (kind < 0.5) alb = mix(alb, pow(skin.rgb / max(skin.a, 0.001), vec3(2.2)), skin.a);
+    float grit = smoothstep(0.9, 0.97, noise(vLocal.xy * 120.0));
+    alb = mix(alb, uClay * 0.5, grit * 0.35);
+    if (kind > 0.5 && kind < 1.5) {
+      float foot = 1.0 - smoothstep(0.012, 0.02, abs(r - 0.52));
+      alb = mix(alb, uClay * 0.75, max(foot, 0.0));
+    }
+    float diff = max(dot(n, KEY), 0.0);
+    float ao = 1.0 - 0.28 * exp(-pow((r - 0.62) * 13.0, 2.0)) * step(kind, 0.5) * (1.0 - uAir);
+    col = alb * (0.45 + 1.15 * diff) * ao;
+    float fres = 0.045 + 0.955 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+    vec3 refl = reflect(-v, n);
+    vec3 env = studio(refl);
+    col += env * fres * (0.95 - 0.3 * grit) * ao;
+    col += env * 0.008 * step(kind, 0.5);
+    col += vec3(0.85, 0.87, 0.9) * box(refl, normalize(vec3(-0.34, 0.66, 0.67)), vec2(0.24, 0.07), 0.11) * 0.13 * step(kind, 0.5);
+  }
+  vec3 c = toneOut(col);
+  c += (hash(gl_FragCoord.xy) - 0.5) / 120.0;
+  frag = vec4(c, 1.0);
+}`;
+
+const SEAM_VS = `${COMMON}
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNor;
+layout(location=2) in vec3 aLift;
+layout(location=3) in vec3 aData;
+layout(location=4) in vec2 aAcross;
+uniform mat3 uRot, uSpin;
+uniform vec3 uCentre, uOff;
+uniform float uGold, uCrack;
+out vec3 vWorld, vNor, vLocal;
+out vec3 vData;
+void main() {
+  float d = aData.x;
+  float gold = step(d, uGold);
+  float behind = max(uGold - d, 0.0);
+  float live = gold * step(uGold, 4.0);
+  float head = live * exp(-pow((behind - 0.022) * 45.0, 2.0));
+  float thin = live * (1.0 - smoothstep(0.0, 0.2, behind));
+  vec3 side = aNor;
+  vec3 liftDir = length(aLift) > 0.0 ? normalize(aLift) : side;
+  vec3 p = aPos;
+  float u = aData.y, w = aData.z;
+  vec3 across = side - liftDir * dot(side, liftDir);
+  if (gold > 0.5) {
+    p += aLift * (1.0 - 0.6 * thin + 0.55 * head) - across * u * w * (0.78 * thin - 0.2 * head) + liftDir * 0.0025;
+  } else {
+    float open = 0.13 + 0.14 * exp(-max(uCrack - d, 0.0) * 5.0) * step(uCrack, 4.0);
+    p += vec3(-aAcross * u * w * (1.0 - open), 0.0) + liftDir * 0.0016;
+  }
+  vec3 q = uSpin * (uRot * (p - uCentre) + uCentre + uOff);
+  vWorld = q; vNor = uSpin * (uRot * (gold > 0.5 ? aNor : liftDir)); vLocal = aPos; vData = aData;
+  gl_Position = project(q);
+  gl_Position.z -= 0.0004 * gl_Position.w;
+}`;
+
+const SEAM_FS = `${COMMON}
+in vec3 vWorld, vNor, vLocal;
+in vec3 vData;
+uniform float uGold, uCrack, uGlint, uTime;
+uniform vec3 uMetal;
+out vec4 frag;
+void main() {
+  float d = vData.x;
+  vec3 v = normalize(uEye - vWorld);
+  vec3 n = normalize(vNor);
+  if (d > uGold) {
+    if (d > uCrack) discard;
+    float tip = exp(-max(uCrack - d, 0.0) * 9.0) * step(uCrack, 4.0);
+    float edge = smoothstep(0.55, 1.0, -vData.y);
+    vec3 col = mix(vec3(0.004, 0.003, 0.002), vec3(0.22, 0.17, 0.12), edge);
+    col += vec3(0.7, 0.62, 0.5) * tip * tip * (1.0 - abs(vData.y));
+    frag = vec4(toneOut(col), 1.0);
+    return;
+  }
+  vec3 g = vec3(noise(vLocal.xy * 90.0), noise(vLocal.xy * 90.0 + 31.0), noise(vLocal.xy * 90.0 + 57.0)) - 0.5;
+  vec3 g2 = vec3(noise(vLocal.xy * 27.0), noise(vLocal.xy * 27.0 + 3.0), 0.5) - 0.5;
+  n = normalize(n + g * 0.24 + g2 * 0.36);
+  if (dot(n, v) < 0.0) n = normalize(n + v * (0.05 - dot(n, v)));
+  vec3 refl = reflect(-v, n);
+  float nv = clamp(dot(n, v), 0.0, 1.0);
+  vec3 f = uMetal + (1.0 - uMetal) * pow(1.0 - nv, 5.0);
+  vec3 env = studio(refl) * 0.9 + vec3(0.075, 0.052, 0.028);
+  env += vec3(1.2, 1.1, 0.9) * pow(max(dot(refl, normalize(vec3(-0.3, 0.6, 0.74))), 0.0), 40.0);
+  env += vec3(2.1, 1.95, 1.55) * pow(max(dot(refl, KEY), 0.0), 18.0);
+  env += vec3(0.62, 0.52, 0.36) * pow(max(dot(n, KEY), 0.0), 2.0);
+  vec3 col = f * env * (0.82 + 0.36 * noise(vLocal.xy * 41.0));
+  col *= 0.4 + 0.6 * (1.0 - pow(abs(vData.y), 4.0));
+  col *= 0.8 + 0.4 * noise(vLocal.xy * 9.0 + 4.0);
+  float sweep = exp(-pow((dot(vWorld.xy, vec2(0.83, -0.56)) - uGlint) * 5.5, 2.0));
+  col += vec3(1.3, 0.92, 0.36) * sweep * (0.35 + 0.65 * max(0.0, 1.0 - abs(vData.y + 0.25)));
+  float spark = step(0.965, noise(vLocal.xy * 130.0));
+  col += vec3(1.4, 1.2, 0.8) * spark * (0.12 + sweep + 0.5 * pow(max(0.0, sin(uTime * 2.3 + hash(floor(vLocal.xy * 130.0)) * 6.28)), 8.0));
+  float head = exp(-max(uGold - d, 0.0) * 11.0) * step(uGold, 4.0);
+  col = mix(col, vec3(1.45, 0.72, 0.1) * (0.6 + 0.7 * max(dot(n, KEY), 0.0)), head * 0.7);
+  frag = vec4(toneOut(col), 1.0);
+}`;
+
+const SHADOW_VS = `${COMMON}
+layout(location=0) in vec3 aPos;
+uniform mat3 uRot, uSpin;
+uniform vec3 uCentre, uOff;
+out float vZ;
+void main() {
+  vec3 p = uSpin * (uRot * (aPos - uCentre) + uCentre + uOff);
+  vec2 q = p.xy - KEY.xy / KEY.z * max(p.z, 0.0) * 0.7;
+  vZ = p.z;
+  gl_Position = vec4(q / 2.6, 0.0, 1.0);
+}`;
+const SHADOW_FS = `${COMMON}
+in float vZ;
+out vec4 frag;
+void main() { frag = vec4(1.0, clamp(vZ / 1.4, 0.0, 1.0), 0.0, 1.0); }`;
+
+const GROUND_VS = `#version 300 es
+out vec2 vNdc;
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
+  vNdc = p;
+  gl_Position = vec4(p, 0.999999, 1.0);
+}`;
+const GROUND_FS = `${COMMON}
+in vec2 vNdc;
+uniform sampler2D uShade;
+uniform vec3 uGround;
+out vec4 frag;
+void main() {
+  vec3 ray = uF + uS * vNdc.x * uTan * uAsp + uU * vNdc.y * uTan;
+  float k = -uEye.z / min(ray.z, -0.05);
+  vec2 p = (uEye + ray * k).xy;
+  vec2 uv = p / 5.2 + 0.5;
+  float soft = 0.0, tight = 0.0, wsum = 0.0;
+  float h = textureLod(uShade, uv, 5.0).g / max(textureLod(uShade, uv, 5.0).r, 0.001);
+  for (int i = 0; i < 24; i++) {
+    float a = float(i) * 2.39996, rr = sqrt((float(i) + 0.5) / 24.0);
+    vec2 o = vec2(cos(a), sin(a)) * rr;
+    soft += textureLod(uShade, uv + o * (0.028 + 0.05 * h), 2.0 + 2.5 * h).r;
+    vec4 s = textureLod(uShade, uv + o * 0.008, 1.0);
+    tight += s.r * (1.0 - smoothstep(0.02, 0.16, s.g / max(s.r, 0.001)));
+  }
+  soft /= 24.0; tight /= 24.0;
+  float grain = noise(p * 90.0) * 0.6 + noise(p * 260.0) * 0.4;
+  float blot = noise(p * 1.7) * 0.6 + noise(p * 5.3) * 0.4;
+  float pool = exp(-dot(p - vec2(-1.0, 0.8), p - vec2(-1.0, 0.8)) * 0.14);
+  vec3 col = uGround * (0.5 + 0.72 * pool) * (0.95 + 0.1 * blot) * (0.95 + 0.1 * grain);
+  float dark = 1.0 - (1.0 - soft * mix(0.55, 0.28, h)) * (1.0 - tight * 0.6);
+  col *= mix(vec3(1.0), vec3(0.2, 0.17, 0.16), dark);
+  vec2 vg = vNdc * vec2(0.8, 1.0);
+  col *= 1.0 - 0.16 * smoothstep(0.55, 1.7, length(vg));
+  vec3 c = toneOut(col);
+  c += (hash(gl_FragCoord.xy) - 0.5) / 90.0;
+  frag = vec4(c, 1.0);
+}`;
+
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+  const u = {};
+  return { p, u: (name) => (name in u ? u[name] : (u[name] = gl.getUniformLocation(p, name))) };
+}
+const progs = { piece: program(PIECE_VS, PIECE_FS), seam: program(SEAM_VS, SEAM_FS), shadow: program(SHADOW_VS, SHADOW_FS), ground: program(GROUND_VS, GROUND_FS) };
+
+function vao(data, layout) {
+  const a = gl.createVertexArray();
+  gl.bindVertexArray(a);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  const stride = layout.reduce((s, n) => s + n, 0) * 4;
+  let at = 0;
+  layout.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride, at); at += n * 4; });
+  return a;
+}
+const seams = seamMesh();
+const pieceVaos = meshes.map((m) => vao(m.data, [3, 3, 4]));
+const seamVaos = seams.owners.map((d) => vao(d, [3, 3, 3, 3, 2]));
+const empty = gl.createVertexArray();
+
+const SHADE = 512;
+const shadeTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, shadeTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SHADE, SHADE, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+const shadeFbo = gl.createFramebuffer();
+gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFbo);
+gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, shadeTex, 0);
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const linear = (name) => rgb(css(name)).map((c) => c ** 2.2);
+
+let skinTex = null;
+function skin() {
+  if (skinTex) return skinTex;
+  const S = 2048, c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  const text = document.getElementById('name').textContent.trim();
+  const slip = css('--slip'), r = rng(12);
+  let size = S * 0.27;
+  const face = () => `italic ${size}px "Plate Serif"`;
+  g.font = face();
+  size *= Math.min(1, (S * 0.66) / g.measureText(text).width);
+  g.font = face();
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillStyle = slip;
+  const m = g.measureText(text);
+  const y = S * 0.5 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  g.fillText(text, S / 2, y);
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 5200; i++) {
+    g.globalAlpha = 0.25 + 0.55 * r();
+    g.beginPath();
+    g.arc(S * 0.14 + r() * S * 0.72, S * 0.33 + r() * S * 0.34, 0.8 + 2.6 * r() ** 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = slip;
+  for (let i = 0; i < 2600; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * S * 0.485;
+    g.globalAlpha = 0.08 + 0.35 * r() ** 2;
+    g.beginPath();
+    g.arc(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, 0.7 + 2.2 * r() ** 4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = css('--rust');
+  for (let i = 0; i < 1500; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * S * 0.48, size_ = 1.2 + 4.5 * r() ** 4;
+    const x = S / 2 + Math.cos(a) * d, y_ = S / 2 + Math.sin(a) * d;
+    if (Math.abs(x - S / 2) < S * 0.36 && Math.abs(y_ - S / 2) < S * 0.1) continue;
+    g.globalAlpha = 0.25 + 0.55 * r();
+    g.beginPath();
+    g.ellipse(x, y_, size_, size_ * (0.5 + 0.5 * r()), a, 0, Math.PI * 2);
+    g.fill();
+  }
+  skinTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, skinTex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  return skinTex;
+}
+
+function draw(t) {
+  const cam = camera(t);
+  const sweep = 0.55 * (1 - smoother(0, 1.3, t)) - 0.7 * (smoother(2.1, 3.6, t) - smoother(3.6, 5, t)) + 0.9 * (smoother(5.9, 7.7, t));
+  const poses = meshes.map((_, i) => pose(i, t));
+  const spin = rotation([0, 0, 1], turn(t));
+  const use = (prog) => {
+    gl.useProgram(prog.p);
+    gl.uniform3fv(prog.u('uEye'), cam.eye); gl.uniform3fv(prog.u('uF'), cam.f);
+    gl.uniform3fv(prog.u('uS'), cam.s); gl.uniform3fv(prog.u('uU'), cam.u);
+    gl.uniform1f(prog.u('uTan'), cam.tan); gl.uniform1f(prog.u('uAsp'), W / H);
+    gl.uniform1f(prog.u('uSweep'), sweep);
+    gl.uniformMatrix3fv(prog.u('uSpin'), false, spin);
+  };
+  const place = (prog, i) => {
+    gl.uniformMatrix3fv(prog.u('uRot'), false, rotation(poses[i].axis, poses[i].ang));
+    gl.uniform3fv(prog.u('uCentre'), meshes[i].c);
+    gl.uniform3fv(prog.u('uOff'), poses[i].off);
+  };
+  const skinned = skin();
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadeFbo);
+  gl.viewport(0, 0, SHADE, SHADE);
+  gl.disable(gl.DEPTH_TEST);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  use(progs.shadow);
+  meshes.forEach((m, i) => { place(progs.shadow, i); gl.bindVertexArray(pieceVaos[i]); gl.drawArrays(gl.TRIANGLES, 0, m.count); });
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, shadeTex);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  gl.viewport(0, 0, W, H);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  use(progs.ground);
+  gl.uniform1i(progs.ground.u('uShade'), 0);
+  gl.uniform3fv(progs.ground.u('uGround'), linear('--ground'));
+  gl.bindVertexArray(empty);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  use(progs.piece);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, skinned);
+  gl.uniform1i(progs.piece.u('uSkin'), 1);
+  gl.uniform3fv(progs.piece.u('uGlaze'), linear('--glaze'));
+  gl.uniform3fv(progs.piece.u('uRust'), linear('--rust'));
+  gl.uniform3fv(progs.piece.u('uClay'), linear('--clay'));
+  meshes.forEach((m, i) => {
+    place(progs.piece, i);
+    gl.uniform1f(progs.piece.u('uAir'), poses[i].air);
+    gl.bindVertexArray(pieceVaos[i]);
+    gl.drawArrays(gl.TRIANGLES, 0, m.count);
+  });
+
+  use(progs.seam);
+  gl.uniform1f(progs.seam.u('uGold'), goldFront(t, seams.far));
+  gl.uniform1f(progs.seam.u('uGlint'), t < 6.9 ? mix(-1.7, 1.8, smooth(6.0, 6.9, t)) : mix(-1.7, 1.8, smooth(7.05, 7.8, t)));
+  gl.uniform1f(progs.seam.u('uTime'), t);
+  gl.uniform3fv(progs.seam.u('uMetal'), linear('--gold'));
+  seams.owners.forEach((d, i) => {
+    place(progs.seam, i);
+    const seated = t < T_BREAK + 0.02 || t >= flight[i].arrive;
+    gl.uniform1f(progs.seam.u('uCrack'), !seated || t >= T_GOLD_END + 0.1 ? -1 : crackFront(t, seams.far));
+    gl.bindVertexArray(seamVaos[i]);
+    gl.drawArrays(gl.TRIANGLES, 0, d.length / 14);
+  });
+}
+
+// sub-frames only where a shard crosses enough of the frame to blur
+const samples = (t) => (t > T_BREAK && t < 1.95 ? 6 : t > 4.0 && t < 4.86 ? 4 : 1);
+
+window.seek = (t) => {
+  const reveal = smooth(5.95, 6.65, t);
+  lineEl.style.visibility = reveal > 0 ? 'visible' : 'hidden';
+  lineEl.style.clipPath = `inset(-20% ${((1 - reveal) * 100).toFixed(2)}% -20% 0)`;
+  if (window.vawe?.layoutSeek) return;
+  const n = samples(t);
+  for (let k = 0; k < n; k++) {
+    draw(n === 1 ? t : t + (k / n - 0.5) / 60);
+    out.globalAlpha = 1 / (k + 1);
+    out.drawImage(glc, 0, 0);
+  }
+  out.globalAlpha = 1;
+};
+</script>
+<!-- sound -->
+<audio src="assets/sfx/tick-001.mp3" data-at="1.31" data-gain="-2"></audio> <!-- the first hairline -->
+<audio src="assets/sfx/click-004.mp3" data-at="1.40" data-gain="-2"></audio> <!-- the crack branches -->
+<audio src="assets/sfx/tick-002.mp3" data-at="1.48" data-gain="-2"></audio> <!-- the crack reaches the rim -->
+<audio src="assets/sfx/impact-slam-01.mp3" data-at="1.56" data-gain="-1.5"></audio> <!-- the plate breaks -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="1.68" data-gain="-4"></audio> <!-- shards part -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="1.81" data-gain="-4"></audio> <!-- a chip turns -->
+<audio src="assets/sfx/drop-chip-lay-3.mp3" data-at="2.00" data-gain="-7"></audio> <!-- time slows -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="2.63" data-gain="-6"></audio> <!-- the camera goes round -->
+<audio src="assets/sfx/swosh-swoosh-whoosh-air-sound-fr-f1dc60.mp3" data-at="3.88" data-gain="-4"></audio> <!-- the pieces turn back -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="4.31" data-gain="-4"></audio> <!-- first small shard seats -->
+<audio src="assets/sfx/drop-004.mp3" data-at="4.43" data-gain="-6"></audio> <!-- a shard seats -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="4.52" data-gain="-6"></audio> <!-- a shard seats -->
+<audio src="assets/sfx/drop-002.mp3" data-at="4.60" data-gain="-5"></audio> <!-- a heavier shard seats -->
+<audio src="assets/sfx/stamp-wood-hit-07.mp3" data-at="4.69" data-gain="-4"></audio> <!-- a large piece seats -->
+<audio src="assets/sfx/stamp-wood-hammer-01.mp3" data-at="4.80" data-gain="-2"></audio> <!-- the last and heaviest -->
+<audio src="assets/sfx/pouring-liquid-into-a-cup-wav-57ef83.mp3" data-at="4.99" data-gain="-6"></audio> <!-- gold runs in the seams -->
+<audio src="assets/sfx/chime-bell-01.mp3" data-at="6.04" data-gain="-3"></audio> <!-- the last seam fills -->
+<audio src="assets/sfx/whoosh-noise-01.mp3" data-at="6.39" data-gain="-8"></audio> <!-- light crosses the gold -->
+<audio src="assets/sfx/chime-glass-004.mp3" data-at="7.35" data-gain="-8"></audio> <!-- the second glint -->
+<!-- /sound -->
+</body>
+</html>

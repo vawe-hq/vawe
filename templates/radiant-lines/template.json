@@ -1,0 +1,18 @@
+{
+  "id": "radiant-lines",
+  "title": "Radiant lines",
+  "summary": "Op art titles: a dot sends rings that become a word, bulge, wind into a tunnel and open on a second word.",
+  "category": "titles",
+  "tier": "free",
+  "length": 7,
+  "aspect": "16:9",
+  "structure": "dot sends rings, the rings take the first word, a bulge rolls under it, the lines wind into a checked helix, the camera falls through its eye and pulls back out of a letter of the second word",
+  "inputs": [
+    { "key": "word-a", "label": "First word (up to 8 letters)", "default": "PULSE", "where": "#word-a" },
+    { "key": "word-b", "label": "Second word (up to 8 letters, an O works best)", "default": "ORBIT", "where": "#word-b" },
+    { "key": "accent", "label": "Flat colour", "default": "#f2421b", "where": ":root --accent" },
+    { "key": "paper", "label": "White", "default": "#f4f1e8", "where": ":root --paper" },
+    { "key": "ink", "label": "Black", "default": "#0e0d0c", "where": ":root --ink" }
+  ],
+  "tags": ["op art", "1968", "lines", "kinetic type", "tunnel", "titles"]
+}

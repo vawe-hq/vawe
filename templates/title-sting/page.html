@@ -74,11 +74,6 @@
   </div>
 </div>
 <div class="edge" aria-hidden="true"></div>
-<audio data-at="0.05" src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-gain="-10"></audio>
-<audio data-at="0.8" src="assets/sfx/soft-ui-button-click-aa763a.mp3" data-gain="-9"></audio>
-<audio data-at="1.45" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-gain="-7"></audio>
-<audio data-at="3.0" src="assets/sfx/bass-swell-fade-wav-b29301.mp3" data-gain="-8"></audio>
-<audio data-at="3.2" src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-gain="-6"></audio>
 <script type="module">
 import '../../core/engine/page-api.js';
 import { EASE } from '../../core/motion/presets.js';
@@ -118,6 +113,7 @@ cutTo($('[data-world="line"]'), 'visible', beat(4), 'both'); cutTo($('[data-worl
 const wipe = { delay: B3 * 1000, duration: WIPE, easing: EASE.land, fill: 'both' };
 $('.pw').animate([{ clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)' }], wipe);
 $('.edge').animate([{ translate: 'var(--vw) 0', easing: EASE.glide }, { translate: 'calc(var(--vw) * 1.012) 0', offset: 0.12, easing: EASE.land }, { translate: 'calc(var(--vw) * -0.02) 0' }], wipe);
+$('.edge').animate([{ opacity: 0 }, { opacity: 1 }], { delay: B3 * 1000, duration: 1, fill: 'both' });
 $('.edge').animate([{ opacity: 1 }, { opacity: 0 }], { delay: (B3 * 1000) + WIPE - 40, duration: 1, fill: 'forwards' });
 
 // both lockups share one set of moves, so the paper copy matches the night one frame for frame
@@ -165,5 +161,20 @@ function paint(t) {
 vawe.onFrame((t) => { if (!vawe.layoutSeek) paint(t); });
 paint(0);
 </script>
+<!-- sound -->
+<audio src="assets/sfx/pop-2-7b1f82.mp3" data-at="0.04" data-gain="-3"></audio> <!-- the needle pops -->
+<audio src="assets/sfx/whoosh-noise-01.mp3" data-at="0.34" data-gain="-6"></audio> <!-- wind streaks -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.84" data-gain="-7"></audio> <!-- the needle settles -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="1.30" data-gain="-1"></audio> <!-- the name slides out -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="1.59" data-gain="-8"></audio> <!-- a slice lands -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="1.71" data-gain="-7"></audio> <!-- a slice lands -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="1.79" data-gain="-6"></audio> <!-- the name is whole -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="2.55" data-gain="-8"></audio> <!-- the line, word one -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="2.73" data-gain="-6"></audio> <!-- the line, word three -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="3.24" data-gain="-1"></audio> <!-- the paper opens -->
+<audio src="assets/sfx/bass-swell-fade-wav-b29301.mp3" data-at="3.28" data-gain="1"></audio> <!-- the lockup on paper -->
+<audio src="assets/sfx/whoosh-noise-01.mp3" data-at="3.84" data-gain="-13"></audio> <!-- a last breath of wind -->
+<audio src="assets/sfx/chime-glass-004.mp3" data-at="4.05" data-gain="-8"></audio> <!-- rest -->
+<!-- /sound -->
 </body>
 </html>

@@ -105,13 +105,17 @@ const name2Spans = lines($('#name2'), name);
 const scale = window.innerWidth / W;
 $('#stage').style.transform = 'none';
 const unit = $('#stage').getBoundingClientRect().width / W;
-function fitName(el, spans, max, width) {
+function fit(el, spans, max, width) {
   el.style.fontSize = '100px';
   const widest = Math.max(...spans.map((s) => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect().width / unit; }));
   el.style.fontSize = `${Math.min(max, Math.floor((100 * width) / widest))}px`;
 }
-fitName($('#name'), nameSpans, 300, 930);
-fitName($('#name2'), name2Spans, 208, 640);
+fit($('#name'), nameSpans, 300, 930);
+fit($('#name2'), name2Spans, 208, 640);
+document.querySelectorAll('.info.c1').forEach((el) => fit(el, [el], 66, 510));
+document.querySelectorAll('.info.c2').forEach((el) => fit(el, [el], 66, 430));
+for (const id of ['#presenter', '#support', '#support2']) fit($(id), [$(id)], id === '#support' ? 68 : 66, 940);
+fit($('#month2'), [$('#month2')], 200, 940);
 const nameSize = parseFloat($('#name').style.fontSize);
 $('#support').style.top = `${364 + nameSize * 0.84 * nameSpans.length + 44}px`;
 $('#stage').style.transform = `scale(${scale})`;

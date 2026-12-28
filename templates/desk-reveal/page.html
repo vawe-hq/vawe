@@ -92,9 +92,6 @@
   <canvas class="glass" id="glass" width="288" height="180"></canvas>
 </template>
 
-<audio data-at="2.55" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3"></audio>
-<audio data-at="3.95" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
-<audio data-at="8.3" src="assets/sfx/swipe-whoosh-b7ae78.mp3"></audio>
 
 <script type="application/json" id="authoring">{"allow": ["staging", "tile-run@0-4.2", "spectacle-weak", "follow-through", "template-chrome"], "_why": {"staging": "desk: tried one hero per beat and kept the camera lead: at 2.47 s 77 faces move together, the camera moves every face of the scene at once, so no single element leads in those frames; the hero is the tablet lift at 2.6 s and the screen wake at 4.1 s, and the camera ease is the one thing that moves in the rest", "tile-run@0-4.2": "desk: 22 near-identical tiles over 4.2 s in the dark build: tried a 30u camera push, a light sweep over the desk and a blinking light, and kept the low key on purpose because the film opens in a dark room", "spectacle-weak": "desk: 4.6 s is the screen wake that floods the desk with light after the tablet lift (92 degrees in 1.1 s, peak at 3.3 s) and the camera snap before it; the 398.8 frame-heights-per-second peak at 10.4 s at 10.4 s is the camera drift measured on the floor plane, tried moving the spectacle there and kept 4.6 s", "follow-through": "desk: 13 elements stop on one frame at 5.35 s in the nav; tried a translate 1.5 times longer, a scale settle 1.9 times longer and a blur out 0.7 times shorter than the fade, and the check still reads the nav as one landing, kept as it is", "template-chrome": "desk: the window on the device screen is a copied product UI, a panel inside a panel at 9.34 s; tried dropping the chip fill and ring and kept the window because it is the subject"}}</script>
 
@@ -242,5 +239,26 @@ vawe.onFrame((s) => {
   grain(gr, s, { amount: 0.35 });
 });
 </script>
+<!-- sound -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="2.51" data-gain="-5"></audio> <!-- the camera snaps in -->
+<audio src="assets/sfx/reverse-fx-9-wav-2ee8ca.mp3" data-at="1.24" data-gain="-5"></audio> <!-- the tablet lifts -->
+<audio src="assets/sfx/stamp-bookplace2.mp3" data-at="3.69" data-gain="-1"></audio> <!-- it stands -->
+<audio src="assets/sfx/switch-switch1.mp3" data-at="4.15" data-gain="2"></audio> <!-- the screen wakes -->
+<audio src="assets/sfx/chime-gong-02.mp3" data-at="4.39" data-gain="-6"></audio> <!-- the light fills the desk -->
+<audio src="assets/sfx/whoosh-swish-4.mp3" data-at="4.96" data-gain="-3"></audio> <!-- the window opens -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="5.29" data-gain="2"></audio> <!-- the calendar blocks land -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="5.49" data-gain="2"></audio>
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="5.69" data-gain="2"></audio>
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="5.89" data-gain="2"></audio>
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="6.09" data-gain="2"></audio>
+<audio src="assets/sfx/card-place-1.mp3" data-at="6.57" data-gain="0"></audio> <!-- the headline words drop in -->
+<audio src="assets/sfx/card-place-1.mp3" data-at="6.77" data-gain="0"></audio>
+<audio src="assets/sfx/card-place-1.mp3" data-at="7.07" data-gain="0"></audio>
+<audio src="assets/sfx/card-place-1.mp3" data-at="7.27" data-gain="0"></audio>
+<audio src="assets/sfx/card-place-1.mp3" data-at="7.37" data-gain="0"></audio>
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="8.39" data-gain="4"></audio> <!-- the words flow home -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="8.98" data-gain="-3"></audio> <!-- the line under them -->
+<audio src="assets/sfx/chime-confirmation-002.mp3" data-at="9.25" data-gain="-3"></audio> <!-- the page is whole -->
+<!-- /sound -->
 </body>
 </html>

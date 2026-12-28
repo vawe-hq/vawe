@@ -19,4 +19,4 @@
 
 ## Change me
 
-Every text is an entry of `inputs` in template.json. The glow colours and the accent are `--glow-a`, `--glow-b` and `--accent` on `:root`. The three sounds are `<audio>` tags (credits in assets/CREDITS.md).
+Every text is an entry of `inputs` in template.json. The glow colours and the accent are `--glow-a`, `--glow-b` and `--accent` on `:root`. The sounds are the `<audio>` tags at the end of the page (credits in assets/CREDITS.md).

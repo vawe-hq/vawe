@@ -26,10 +26,10 @@ Phase 2, before any design file. Study the references (`bin/vawe refs list`, the
 
 | frame (exact path) | what you take |
 |---|---|
-| /Users/vandit/.vawe/refs/frames/chat-prompt-v0-light-1080/key-1-0.7s.png | layout: a window on a flat light ground, a greeting and a pill composer centred, rail on the left; we use our own sidebar, warm paper ground, one amber accent |
-| /Users/vandit/.vawe/refs/frames/chat-prompt-v0-light-1080/key-3-2.3s.png | the prompt typed with a caret, the send button turns to an up arrow |
-| /Users/vandit/.vawe/refs/frames/chat-prompt-v0-light-1080/key-5-4.4s.png | the sent bubble is tinted and right aligned, the answer is unboxed with a bold heading, the composer has docked low, the send button is a stop square |
-| /Users/vandit/.vawe/refs/frames/chat-prompt-v0-light-1080/key-7-7.0s.png | the finished answer holds still with an action row under it |
+| ~/.vawe/refs/frames/chat-prompt-v0-light-1080/key-1-0.7s.png | layout: a window on a flat light ground, a greeting and a pill composer centred, rail on the left; we use our own sidebar, warm paper ground, one amber accent |
+| ~/.vawe/refs/frames/chat-prompt-v0-light-1080/key-3-2.3s.png | the prompt typed with a caret, the send button turns to an up arrow |
+| ~/.vawe/refs/frames/chat-prompt-v0-light-1080/key-5-4.4s.png | the sent bubble is tinted and right aligned, the answer is unboxed with a bold heading, the composer has docked low, the send button is a stop square |
+| ~/.vawe/refs/frames/chat-prompt-v0-light-1080/key-7-7.0s.png | the finished answer holds still with an action row under it |
 
 The reference is one shot with no cuts, so `--cuts` has nothing to strip; I read the send moment with `bin/vawe frame chat-prompt-v0-light-1080 --at 2.0,2.2,2.4,2.6,2.8,3.0` (the bubble flies from the composer on a spring, the composer drops to the dock in 0.3 s, a dot shows while the model thinks).
 
@@ -64,7 +64,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: land (the number rises 3 percent and fades in).
 - thread: the amber accent.
 - risk: no product shown, so it does not read as a chat demo.
-- from: /Users/vandit/.vawe/refs/frames/chat-prompt-v0-light-1080/key-7-7.0s.png (the finished answer)
+- from: ~/.vawe/refs/frames/chat-prompt-v0-light-1080/key-7-7.0s.png (the finished answer)
 
 ### B
 
@@ -76,7 +76,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: bracket-callout (four corners snap on, EASE.pop).
 - thread: the amber accent.
 - risk: reads as a screenshot if the typing, the send and the stream do not move like the real thing.
-- from: /Users/vandit/.vawe/refs/frames/chat-prompt-v0-light-1080/key-5-4.4s.png
+- from: ~/.vawe/refs/frames/chat-prompt-v0-light-1080/key-5-4.4s.png
 
 ### C
 
@@ -88,7 +88,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: grow (the pill scales from the composer).
 - thread: the pill.
 - risk: hides the real answer, so it shows no chat working.
-- from: /Users/vandit/.vawe/refs/frames/chat-prompt-v0-light-1080/key-3-2.3s.png (the send button)
+- from: ~/.vawe/refs/frames/chat-prompt-v0-light-1080/key-3-2.3s.png (the send button)
 
 - picked: B, because a chat template must show a real prompt, a stream and a call-out working; A is the end card.
 
@@ -170,7 +170,7 @@ Gain: leave the column empty to take the voice's default (`bin/vawe sound` lists
 
 | at s | voice | gain dB | for |
 |---|---|---|---|
-| none | none | | silent: no recorded effect fits and the owner bans synth beds; a remix can add a tick on send |
+| 0.12 to 7.18 | 14 recorded effects in `assets/sfx` | | key taps, send, the answer, the marked number; each `<audio>` line says what it is on |
 
 ## Motion pass
 

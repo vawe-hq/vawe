@@ -1,0 +1,344 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="7">
+<meta name="aspect" content="16:9">
+<meta name="message" content="one dot becomes two words made of parallel lines">
+<meta name="spectacle" content="3.6">
+<meta name="loudness" content="-18">
+<title>Radiant lines</title>
+<style>
+  :root { --accent: #f2421b; --paper: #f4f1e8; --ink: #0e0d0c; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--ink); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<p id="word-a" hidden>PULSE</p>
+<p id="word-b" hidden>ORBIT</p>
+<canvas id="art" role="img"></canvas>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ramp = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, p) => a + (b - a) * p;
+const smooth = (p) => p * p * (3 - 2 * p);
+const settle = (x, w = 14, z = 0.62) => {
+  if (x <= 0) return 0;
+  const d = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * x) * (Math.cos(d * x) + (z * w / d) * Math.sin(d * x));
+};
+const logistic = (x) => 1 / (1 + Math.exp(-x));
+
+/* 1080p design units: A is one line width, so the line pitch is 2A */
+const A = 16, R = 2.5 * A, CAP = 330;
+
+/* letters are centre lines in a box of height 1; arcs are [cx, cy, rx, ry, from, to] in degrees */
+const L = (...p) => ({ line: p });
+const C = (cx, cy, rx, ry, from, to) => ({ arc: [cx, cy, rx, ry, from, to] });
+const GLYPHS = {
+  A: [0.74, L(0, 1, 0, 0.37), C(0.37, 0.37, 0.37, 0.37, 180, 360), L(0.74, 0.37, 0.74, 1), L(0, 0.66, 0.74, 0.66)],
+  B: [0.66, L(0, 0, 0, 1), L(0, 0, 0.38, 0), C(0.38, 0.24, 0.24, 0.24, -90, 90), L(0.38, 0.48, 0, 0.48), C(0.40, 0.74, 0.26, 0.26, -90, 90), L(0.40, 1, 0, 1)],
+  C: [0.78, C(0.5, 0.5, 0.5, 0.5, 42, 318)],
+  D: [0.74, L(0.24, 0, 0, 0, 0, 1, 0.24, 1), C(0.24, 0.5, 0.5, 0.5, -90, 90)],
+  E: [0.62, C(0.36, 0.36, 0.36, 0.36, 180, 270), L(0.36, 0, 0.62, 0), L(0, 0.36, 0, 0.64), C(0.36, 0.64, 0.36, 0.36, 90, 180), L(0.36, 1, 0.62, 1), L(0, 0.5, 0.52, 0.5)],
+  F: [0.6, L(0, 1, 0, 0, 0.6, 0), L(0, 0.48, 0.5, 0.48)],
+  G: [0.86, C(0.5, 0.5, 0.5, 0.5, 0, 318), L(1, 0.5, 0.6, 0.5)],
+  H: [0.66, L(0, 0, 0, 1), L(0.66, 0, 0.66, 1), L(0, 0.5, 0.66, 0.5)],
+  I: [0, L(0, 0, 0, 1)],
+  J: [0.56, L(0.56, 0, 0.56, 0.72), C(0.28, 0.72, 0.28, 0.28, 0, 180)],
+  K: [0.64, L(0, 0, 0, 1), L(0.62, 0, 0, 0.56), L(0.2, 0.4, 0.64, 1)],
+  L: [0.56, L(0, 0, 0, 0.66), C(0.34, 0.66, 0.34, 0.34, 90, 180), L(0.34, 1, 0.56, 1)],
+  M: [0.92, L(0, 1, 0, 0.23), C(0.23, 0.23, 0.23, 0.23, 180, 360), L(0.46, 0.23, 0.46, 1), C(0.69, 0.23, 0.23, 0.23, 180, 360), L(0.92, 0.23, 0.92, 1)],
+  N: [0.68, L(0, 1, 0, 0.34), C(0.34, 0.34, 0.34, 0.34, 180, 360), L(0.68, 0.34, 0.68, 1)],
+  O: [1, C(0.5, 0.5, 0.5, 0.5, 0, 360)],
+  P: [0.66, L(0, 1, 0, 0, 0.36, 0), C(0.36, 0.3, 0.3, 0.3, -90, 90), L(0.36, 0.6, 0, 0.6)],
+  Q: [1, C(0.5, 0.5, 0.5, 0.5, 0, 360), L(0.64, 0.66, 1, 1)],
+  R: [0.66, L(0, 1, 0, 0, 0.36, 0), C(0.36, 0.28, 0.28, 0.28, -90, 90), L(0.36, 0.56, 0, 0.56), L(0.34, 0.56, 0.66, 1)],
+  S: [0.56, C(0.28, 0.25, 0.28, 0.25, -30, -270), C(0.28, 0.75, 0.28, 0.25, -90, 150)],
+  T: [0.66, L(0, 0, 0.66, 0), L(0.33, 0, 0.33, 1)],
+  U: [0.68, L(0, 0, 0, 0.66), C(0.34, 0.66, 0.34, 0.34, 180, 0), L(0.68, 0.66, 0.68, 0)],
+  V: [0.74, L(0, 0, 0.37, 1, 0.74, 0)],
+  W: [1.04, L(0, 0, 0.26, 1, 0.52, 0.2, 0.78, 1, 1.04, 0)],
+  X: [0.68, L(0, 0, 0.68, 1), L(0.68, 0, 0, 1)],
+  Y: [0.7, L(0, 0, 0.35, 0.5, 0.7, 0), L(0.35, 0.5, 0.35, 1)],
+  Z: [0.64, L(0, 0, 0.64, 0, 0, 1, 0.64, 1)],
+  0: [0.68, C(0.34, 0.34, 0.34, 0.34, 180, 360), L(0.68, 0.34, 0.68, 0.66), C(0.34, 0.66, 0.34, 0.34, 0, 180), L(0, 0.66, 0, 0.34)],
+  1: [0.3, L(0, 0.2, 0.3, 0, 0.3, 1)],
+  2: [0.62, C(0.31, 0.3, 0.31, 0.3, 180, 395), L(0.565, 0.47, 0, 1, 0.62, 1)],
+  3: [0.6, C(0.3, 0.25, 0.28, 0.25, -150, 90), C(0.3, 0.74, 0.3, 0.26, -90, 150)],
+  4: [0.66, L(0.48, 1, 0.48, 0, 0, 0.68, 0.66, 0.68)],
+  5: [0.62, L(0.56, 0, 0.06, 0, 0.03, 0.46), C(0.3, 0.68, 0.32, 0.32, -135, 135)],
+  6: [0.66, C(0.33, 0.67, 0.33, 0.33, 0, 360), L(0, 0.67, 0.42, 0)],
+  7: [0.62, L(0, 0, 0.62, 0, 0.18, 1)],
+  8: [0.64, C(0.32, 0.25, 0.27, 0.25, 0, 360), C(0.32, 0.74, 0.32, 0.26, 0, 360)],
+  9: [0.66, C(0.33, 0.33, 0.33, 0.33, 0, 360), L(0.66, 0.33, 0.24, 1)],
+  '-': [0.3, L(0, 0.5, 0.3, 0.5)],
+  ' ': [0.2],
+};
+const COUNTER = { O: [0.5, 0.5], Q: [0.5, 0.5], D: [0.34, 0.5], 6: [0.33, 0.67], 9: [0.33, 0.33], 0: [0.34, 0.5], P: [0.36, 0.3], R: [0.36, 0.28], B: [0.36, 0.74], 8: [0.32, 0.74], A: [0.37, 0.4] };
+
+function layout(text) {
+  const chars = [...text.toUpperCase()].filter((c) => GLYPHS[c]);
+  const gap = 2 * R + A;
+  const unit = chars.reduce((s, c) => s + GLYPHS[c][0], 0);
+  const cap = Math.min(CAP, (1680 - gap * (chars.length - 1) - 2 * R) / unit);
+  const width = unit * cap + gap * (chars.length - 1);
+  const segs = [];
+  const counters = [];
+  let x = -width / 2;
+  for (const c of chars) {
+    const [w, ...parts] = GLYPHS[c];
+    const at = (u, v) => [x + u * cap, (v - 0.5) * cap];
+    for (const part of parts) {
+      const pts = [];
+      if (part.line) for (let i = 0; i < part.line.length; i += 2) pts.push(at(part.line[i], part.line[i + 1]));
+      else {
+        const [cx, cy, rx, ry, from, to] = part.arc;
+        const n = Math.ceil(Math.abs(to - from) / 6);
+        for (let i = 0; i <= n; i++) {
+          const a = (from + (to - from) * i / n) * Math.PI / 180;
+          pts.push(at(cx + rx * Math.cos(a), cy + ry * Math.sin(a)));
+        }
+      }
+      for (let i = 1; i < pts.length; i++) segs.push([...pts[i - 1], ...pts[i]]);
+    }
+    if (COUNTER[c]) counters.push({ c, p: at(...COUNTER[c]) });
+    x += w * cap + gap;
+  }
+  const eye = counters.find((k) => k.c === 'O') ?? counters[0] ?? { p: [0, 0] };
+  return { segs, eye: eye.p, ring: 'OQ'.includes(eye.c) ? cap / 2 : 0 };
+}
+
+/* exact distance to the centre lines, 16 bit in two channels so linear filtering stays correct */
+const FW = 1152, FH = 672, STEP = 2;
+function field(segs) {
+  const data = new Uint8Array(FW * FH * 4);
+  const prep = segs.map(([ax, ay, bx, by]) => {
+    const dx = bx - ax, dy = by - ay;
+    return [ax, ay, dx, dy, 1 / (dx * dx + dy * dy || 1)];
+  });
+  for (let j = 0; j < FH; j++) {
+    const y = (j + 0.5) * STEP - FH * STEP / 2;
+    for (let i = 0; i < FW; i++) {
+      const x = (i + 0.5) * STEP - FW * STEP / 2;
+      let best = 1e12;
+      for (let k = 0; k < prep.length; k++) {
+        const s = prep[k];
+        const px = x - s[0], py = y - s[1];
+        let h = (px * s[2] + py * s[3]) * s[4];
+        h = h < 0 ? 0 : h > 1 ? 1 : h;
+        const ex = px - s[2] * h, ey = py - s[3] * h;
+        const d = ex * ex + ey * ey;
+        if (d < best) best = d;
+      }
+      const v = Math.min(65535, Math.round(Math.sqrt(best) * 32));
+      const o = (j * FW + i) * 4;
+      data[o] = v >> 8; data[o + 1] = v & 255; data[o + 3] = 255;
+    }
+  }
+  return data;
+}
+
+const canvas = $('art');
+canvas.width = Math.round(innerWidth * devicePixelRatio);
+canvas.height = Math.round(innerHeight * devicePixelRatio);
+canvas.setAttribute('aria-label', `${$('word-a').textContent}, ${$('word-b').textContent}`);
+const gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: true });
+
+const VS = 'attribute vec2 v; void main(){ gl_Position = vec4(v, 0.0, 1.0); }';
+const FS = `
+precision highp float;
+uniform sampler2D fa, fb;
+uniform vec2 res, bc, fix, ec;
+uniform vec3 accent, paper, ink;
+uniform float T, reveal, swell, er, zoomRate, travelRate, tzRate, dotR, front, wordR, inl, flood, shift, bulge, twist, wind, tz, spin, swap, eye, zoom, pop, checker;
+const float A = ${A}.0, P = ${2 * A}.0, R = ${R}.0, TAU = 6.2831853;
+
+float dist(sampler2D f, vec2 q) {
+  vec2 size = vec2(${FW * STEP}.0, ${FH * STEP}.0);
+  vec2 near = clamp(q, 4.0 - size * 0.5, size * 0.5 - 4.0);
+  vec2 c = texture2D(f, near / size + 0.5).rg * 255.0;
+  return (c.x * 256.0 + c.y) / 32.0 + length(q - near);
+}
+bool odd(float d, float travel) { return fract((d - travel) / P) >= 0.5; }
+
+vec3 worldB(vec2 p, float dt) {
+  float z = zoom * exp(zoomRate * dt);
+  vec2 q = fix + (p - fix) / z;
+  float d = dist(fb, q) * z;
+  float edge = R * z * pop;
+  if (d < edge) return abs(d - edge * 0.45) < A * 0.36 ? paper : ink;
+  if (d < edge + A) return paper;
+  // inside the counter the rings stay put while the camera pulls back, or they strobe
+  float held = length(q - ec) < er ? (er - R) * (z - 1.0) : 0.0;
+  return odd(d - edge - A - held, shift + dt * travelRate) ? paper : accent;
+}
+
+vec3 worldA(vec2 p, float dt) {
+  float r = length(p - bc);
+  float u = clamp(r / 560.0, 0.0, 1.0);
+  float k = 1.0 - bulge * (1.0 - u * u) * (1.0 - u * u);
+  vec2 q = bc + (p - bc) * k;
+  float l = length(q);
+  float a = twist * exp(-l / 420.0);
+  q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
+  float tr = shift + dt * travelRate;
+  if (length(q) > reveal) {
+    if (length(q) < dotR) return paper;
+    if (length(q) > front) return ink;
+    if (reveal > 0.0 && length(q) < reveal + A) return ink;
+    return odd(length(q) - dotR - A, tr) ? ink : paper;
+  }
+  float s = dist(fa, q / swell) * swell;
+  if (wordR <= 0.0) return odd(s - R - A, tr) ? ink : paper;
+  if (s < wordR) return abs(s - wordR * 0.45) < A * 0.36 * inl ? ink : paper;
+  if (s < wordR + A) return ink;
+  vec3 light = s < flood ? accent : paper;
+  return odd(s - wordR - A, tr) ? ink : light;
+}
+
+vec3 tunnel(vec2 p, float dt) {
+  float r = length(p);
+  float a = atan(p.y, p.x) / TAU + spin;
+  float k = floor(a * 32.0);
+  float slice = k / 32.0 + checker * 0.125 * mod(k, 2.0);
+  float n = log(1.0 + r * 0.0036) / 0.135 + slice * 4.0;
+  bool line = fract(n - tz - dt * tzRate) < 0.5;
+  vec3 dark = r < swap ? paper : ink;
+  return line ? dark : accent;
+}
+
+vec3 shade(vec2 p, float dt) {
+  if (eye > 0.0) {
+    float r = length(p);
+    if (r < eye) return worldB(p, dt);
+    if (r < eye + A) return paper;
+  }
+  if (length(p) < wind) return tunnel(p, dt);
+  if (wind > 0.0 && length(p) < wind + A) return ink;
+  return worldA(p, dt);
+}
+
+void main() {
+  float k = 1080.0 / res.y;
+  vec2 p = vec2(gl_FragCoord.x - res.x * 0.5, res.y * 0.5 - gl_FragCoord.y) * k;
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    float n = float(i);
+    vec2 jitter = vec2(mod(n * 3.0 + 0.5, 8.0), n + 0.5) / 8.0 - 0.5;
+    c += shade(p + jitter * k, (mod(n * 5.0, 8.0) / 7.0 - 0.5) / 180.0);
+  }
+  gl_FragColor = vec4(c * 0.125, 1.0);
+}`;
+
+function shader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const program = gl.createProgram();
+gl.attachShader(program, shader(gl.VERTEX_SHADER, VS));
+gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(program);
+gl.useProgram(program);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const v = gl.getAttribLocation(program, 'v');
+gl.enableVertexAttribArray(v);
+gl.vertexAttribPointer(v, 2, gl.FLOAT, false, 0, 0);
+
+const U = (n) => gl.getUniformLocation(program, n);
+const wa = layout($('word-a').textContent), wb = layout($('word-b').textContent);
+[wa, wb].forEach((w, i) => {
+  gl.activeTexture(gl.TEXTURE0 + i);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FW, FH, 0, gl.RGBA, gl.UNSIGNED_BYTE, field(w.segs));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+});
+gl.uniform1i(U('fa'), 0);
+gl.uniform1i(U('fb'), 1);
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+for (const n of ['accent', 'paper', 'ink']) gl.uniform3fv(U(n), rgb(css(`--${n}`)));
+gl.uniform2f(U('res'), canvas.width, canvas.height);
+gl.viewport(0, 0, canvas.width, canvas.height);
+
+const Z0 = 4.2;
+const fix = wb.eye.map((c) => c / (1 - 1 / Z0));
+
+const grown = (t) => t < 0.68 ? 0 : 30 + 1500 * Math.pow(ramp(t, 0.68, 1.12), 1.5);
+
+function state(t) {
+  const beat = (at) => t < at ? 0 : Math.exp(-(t - at) * 14) * Math.sin(Math.min(1, (t - at) * 9) * Math.PI);
+  const roll = ramp(t, 2.0, 2.85);
+  const out = ramp(t, 3.96, 5.6);
+  return {
+    reveal: grown(t),
+    swell: clamp(grown(t) / 900, 0.05, 1) + 0.07 * (t < 1 ? 0 : Math.exp(-(t - 1) * 7) * Math.sin((t - 1) * 20)),
+    dotR: (24 + 16 * (beat(0.05) + beat(0.3) + beat(0.52))) * (1 - smooth(ramp(t, 0.68, 0.8))),
+    front: t < 0.06 ? 0 : 40 + 1500 * Math.pow(ramp(t, 0.06, 0.8), 1.7) + (t >= 0.8 ? 2000 : 0),
+    wordR: R * settle(t - 1.12, 17, 0.5),
+    inl: smooth(ramp(t, 1.3, 1.55)),
+    flood: t < 1.45 ? 0 : 40 + 1500 * Math.pow(ramp(t, 1.45, 1.98), 2),
+    shift: 48 * t + 100 * (1 - Math.exp(-t * 2.2)),
+    bulge: 0.5 * settle(t - 1.98, 13, 0.55) * (1 - smooth(ramp(t, 2.72, 3.0))),
+    bc: [-620 * Math.sin(Math.PI * 2 * smooth(roll)) * (1 - 0.15 * roll), 0],
+    twist: 2.6 * Math.pow(ramp(t, 2.6, 3.2), 2.2),
+    wind: t < 2.78 ? 0 : 1300 * Math.pow(ramp(t, 2.78, 3.18), 1.8),
+    tz: 1.4 * t + 4.8 * logistic((t - 3.55) / 0.17),
+    checker: smooth(ramp(t, 3.12, 3.4)),
+    spin: 0.04 * t + 0.34 * logistic((t - 3.5) / 0.22),
+    swap: t < 3.42 ? 0 : 1500 * Math.pow(ramp(t, 3.42, 3.75), 1.6),
+    eye: t < 3.3 ? 0 : 24 * Math.pow(70, Math.pow(ramp(t, 3.3, 4.02), 1.5)),
+    zoom: Math.pow(Z0, Math.pow(1 - out, 2.6)),
+    pop: 1 + 0.22 * (t < 5.9 ? 0 : Math.exp(-(t - 5.9) * 6) * Math.sin((t - 5.9) * 22)),
+  };
+}
+
+window.seek = (t) => {
+  const s = state(t), h = 1 / 120;
+  const before = state(t - h), after = state(t + h);
+  const rate = (f) => (f(after) - f(before)) / (2 * h);
+  s.zoomRate = rate((v) => Math.log(v.zoom));
+  s.travelRate = rate((v) => v.shift);
+  s.tzRate = rate((v) => v.tz);
+  for (const [n, value] of Object.entries(s)) {
+    if (n === 'bc') gl.uniform2f(U(n), ...value);
+    else gl.uniform1f(U(n), value);
+  }
+  gl.uniform2f(U('fix'), ...fix);
+  gl.uniform2f(U('ec'), ...wb.eye);
+  gl.uniform1f(U('er'), wb.ring);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+};
+window.seek(0);
+</script>
+<!-- sound -->
+<audio src="assets/sfx/pop-5-6ff2d0.mp3" data-at="0.07" data-gain="-8"></audio> <!-- the dot pulses -->
+<audio src="assets/sfx/pop-5-6ff2d0.mp3" data-at="0.32" data-gain="-9"></audio> <!-- second pulse -->
+<audio src="assets/sfx/pop-5-6ff2d0.mp3" data-at="0.54" data-gain="-9"></audio> <!-- third pulse -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="0.76" data-gain="-7"></audio> <!-- the ring front carries the word out -->
+<audio src="assets/sfx/drop-004.mp3" data-at="1.02" data-gain="-6"></audio> <!-- the word lands -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="1.20" data-gain="-8"></audio> <!-- letters inflate -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="1.41" data-gain="-8"></audio> <!-- the inline track cuts in -->
+<audio src="assets/sfx/whoosh-swish-4.mp3" data-at="1.76" data-gain="-7"></audio> <!-- red floods out from the letters -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="2.00" data-gain="-7"></audio> <!-- the bulge rises and rolls left -->
+<audio src="assets/sfx/whoosh-swish-9.mp3" data-at="2.45" data-gain="-7"></audio> <!-- the bulge rolls right -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="2.88" data-gain="-7"></audio> <!-- the eye of the helix opens -->
+<audio src="assets/sfx/swosh-swoosh-whoosh-air-sound-fr-f1dc60.mp3" data-at="3.05" data-gain="-6"></audio> <!-- the lines wind past the frame -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="3.37" data-gain="-9"></audio> <!-- slices break into checks -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="3.50" data-gain="-5"></audio> <!-- peak fall, colours swap -->
+<audio src="assets/sfx/impact-impactmetal-001.mp3" data-at="4.00" data-gain="-2"></audio> <!-- through the eye into the counter -->
+<audio src="assets/sfx/whoosh-swish-9.mp3" data-at="4.40" data-gain="-8"></audio> <!-- the camera pulls back -->
+<audio src="assets/sfx/click-switch2.mp3" data-at="5.09" data-gain="-8"></audio> <!-- the second word seats -->
+<audio src="assets/sfx/drop-004.mp3" data-at="5.92" data-gain="-7"></audio> <!-- the letters give one beat -->
+<audio src="assets/sfx/chime-glass-004.mp3" data-at="6.00" data-gain="-8"></audio> <!-- end chime -->
+<!-- /sound -->
+</body>
+</html>

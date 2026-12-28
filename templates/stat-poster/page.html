@@ -271,14 +271,13 @@ vawe.onFrame((t) => {
   w2.style.transformOrigin = '50% 50%';
   w2.style.scale = String(push2);
   show(tops[1], t, CUT + 0.1, 0.5, { y: -0.4, blur: 0 });
-  const drift = glide(prog(t, 5.2, 1.8));   // the hold is never still: rows slide apart
   stats.forEach((el, i) => {
     const at = STAT_AT[i];
     counters[i](land(prog(t, at + 0.1, 1.3)));
     const k = land(prog(t, at, 0.8));
     // drops in from above with a settle
     el.style.opacity = String(clamp(k * 2));
-    el.style.translate = `${(-2.2 * drift * u).toFixed(2)}px ${((1 - k) * -9 * u).toFixed(2)}px`;
+    el.style.translate = `0 ${((1 - k) * -9 * u).toFixed(2)}px`;
     el.style.filter = k < 1 ? `blur(${((1 - k) * 0.8 * u).toFixed(2)}px)` : 'none';
     el.querySelector('.r').style.scale = `${land(prog(t, at + 0.05, 0.7))} 1`;
   });
@@ -291,8 +290,6 @@ vawe.onFrame((t) => {
   });
   tag.style.opacity = String(clamp(prog(t, 5.15, 0.3)));
   show(quote, t, QUOTE_AT, 0.8, { y: 0.5 });
-  tops[1].style.translate = `0 ${(-1.2 * drift).toFixed(2)}em`;
-  chart.style.translate = `${(2.4 * drift * u).toFixed(2)}px 0`;
   qLine.style.scale = `${0.25 * land(prog(t, 5.6, 0.9)) + 0.75 * glide(prog(t, 6.2, 0.8))} 1`;
   // a playhead walks the months; the bar under it lights up
   const walk = prog(t, 5.1, 1.7), at12 = walk * 12;
@@ -300,7 +297,8 @@ vawe.onFrame((t) => {
   const gi = clamp(walk * 12 - 0.5, 0, 11), g0 = Math.floor(gi), g1 = Math.min(11, g0 + 1);
   const gh = GROWTH[g0] + (GROWTH[g1] - GROWTH[g0]) * (gi - g0);
   tag.style.left = (clamp(walk, 0.04, 0.96) * 100) + '%';
-  tag.style.bottom = (gh * 86) + '%';
+  playhead.style.top = ((1 - gh * 0.86) * 100 - 4) + '%';
+  tag.style.bottom = (GROWTH[g1] * 86) + '%';
   tag.textContent = pre + fmt(target * gh) + post;
   playhead.style.opacity = String(clamp(walk * 6) * (1 - clamp((walk - 0.97) * 30)));
   bars.forEach((b, i) => {

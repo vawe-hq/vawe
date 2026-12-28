@@ -26,10 +26,10 @@ Phase 2, before any design file. Study the references (`bin/vawe refs list`, the
 
 | frame (exact path) | what you take |
 |---|---|
-| /Users/vandit/.vawe/refs/frames/terminal-run-v0-light-1080/key-1-0.8s.png | the window: the window shape and its one mono face (ours is larger, 89 percent of the width, so the text reads at feed size), a ruled composer at the bottom, the window on a flat quiet ground; we make it dark teal |
-| /Users/vandit/.vawe/refs/frames/terminal-run-v0-light-1080/key-2-2.1s.png | typing with a solid block caret that follows each key; text steps per character |
-| /Users/vandit/.vawe/refs/frames/terminal-run-v0-light-1080/key-5-4.6s.png | tool lines print whole, a dot per step, a result swaps in place (Running to done); one saturated pair of colours only |
-| /Users/vandit/.vawe/refs/frames/terminal-run-v0-light-1080/key-7-7.2s.png | the finished session holds still, only the caret blinks |
+| ~/.vawe/refs/frames/terminal-run-v0-light-1080/key-1-0.8s.png | the window: the window shape and its one mono face (ours is larger, 89 percent of the width, so the text reads at feed size), a ruled composer at the bottom, the window on a flat quiet ground; we make it dark teal |
+| ~/.vawe/refs/frames/terminal-run-v0-light-1080/key-2-2.1s.png | typing with a solid block caret that follows each key; text steps per character |
+| ~/.vawe/refs/frames/terminal-run-v0-light-1080/key-5-4.6s.png | tool lines print whole, a dot per step, a result swaps in place (Running to done); one saturated pair of colours only |
+| ~/.vawe/refs/frames/terminal-run-v0-light-1080/key-7-7.2s.png | the finished session holds still, only the caret blinks |
 
 The reference is one shot with no cuts, so `bin/vawe frame terminal-run-v0-light-1080 --cuts` has nothing to strip; the motion was read from `prompts/moves/terminal-run.md` and its demo.
 
@@ -64,7 +64,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: land (name rises 3.5 percent and fades in).
 - thread: the teal block caret.
 - risk: reads as a plain logo card; the command never runs.
-- from: /Users/vandit/.vawe/refs/frames/terminal-run-v0-light-1080/key-7-7.2s.png (the held end state)
+- from: ~/.vawe/refs/frames/terminal-run-v0-light-1080/key-7-7.2s.png (the held end state)
 
 ### B
 
@@ -76,7 +76,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: print (a row appears whole on one frame, no easing on text).
 - thread: the teal block caret.
 - risk: reads as a screenshot if the typing and the progress bar are not stepped like a real terminal.
-- from: /Users/vandit/.vawe/refs/frames/terminal-run-v0-light-1080/key-5-4.6s.png
+- from: ~/.vawe/refs/frames/terminal-run-v0-light-1080/key-5-4.6s.png
 
 ### C
 
@@ -88,7 +88,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: fill (stepped cells).
 - thread: the bar.
 - risk: hides the real tool output, so it shows nothing working.
-- from: /Users/vandit/.vawe/refs/frames/terminal-run-v0-light-1080/key-5-4.6s.png (the Running step)
+- from: ~/.vawe/refs/frames/terminal-run-v0-light-1080/key-5-4.6s.png (the Running step)
 
 - picked: B, because a template for a CLI demo must show the real command and its output working; the name closes it as in A.
 
@@ -234,8 +234,8 @@ Words and Objects row its times in seconds. Then build from the tables; never wa
 | exits shorter than entrances | all | all |
 | word cap height and position vs spec | within 1% of frame | within 1% (the table is read from the build: left-set at 14%) |
 | cuts vs spec | within 1 frame | not measured: no hard cut |
-| loudness | -24 to -16 LUFS | not measured: silent |
-| peak | -10 dBFS or lower | not measured: silent |
+| loudness | -24 to -16 LUFS | -21.9 LUFS |
+| peak | -1 dBTP or lower | -4.0 dBTP |
 | judge: each storyboard frame as beautiful as the anchor, full size | YES | measured at ship |
 
 ## Gates

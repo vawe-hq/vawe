@@ -5,7 +5,7 @@
 - request: A 5 s logo sting. Ten looks flash behind a centred mark every 0.1 s, the mark turns black to white at 2.5 s, the picture breaks into pixel blocks and settles to a near-black end frame with the mark.
 - aspect: 16:9
 - Length: 5 s
-- Cues: none; the sting is silent
+- Cues: recorded effects, a tick on every other look, then the break
 
 ## Task
 
@@ -27,3 +27,4 @@
 - The picture is one 960x540 canvas drawn as a pure function of t. Each look is drawn once into an offscreen canvas and reused.
 - The look colours are `:root` properties. The photos and the logo are slots in `template.json`.
 - Photos are CC0 (see `assets/web/CREDITS.md`).
+- Safety: the picture changes ten times a second for 2.5 s. Fast flashes can trouble people with photosensitive epilepsy. Say so beside the film, and test the final video before you publish it.

@@ -14,7 +14,7 @@
   :root { --u: calc(var(--vh) / 100); --ground: #efebe4; --surface: #fdfcfa; --side: #f6f3ee; --ink: #17140f; --muted: #6b665d; --faint: #6f6a61; --line: rgba(23, 20, 15, 0.1);
           --accent: #a8620a; --tint: #f4e6d3; --sans: "Inter", system-ui, sans-serif; --rest: #17140f; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ground); }
-  #mesh { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(calc(var(--vh) * 0.8)) saturate(1.5) contrast(1.08); scale: 1.04; }
+  #mesh { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(calc(var(--u) * 0.8)) saturate(1.5) contrast(1.08); scale: 1.04; }
   .cam { position: absolute; inset: 0; }
   .world { position: absolute; inset: 0; font-family: var(--sans); color: var(--ink); }
 
@@ -122,11 +122,6 @@
     </div>
   </div></div>
 </section>
-<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="0.8" data-gain="-14"></audio>
-<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="1.7" data-gain="-16"></audio>
-<audio src="assets/sfx/soft-ui-button-click-aa763a.mp3" data-at="3.0" data-gain="-6"></audio>
-<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="6.1" data-gain="-12"></audio>
-<audio src="assets/sfx/pop-5-6ff2d0.mp3" data-at="7.1" data-gain="-9"></audio>
 
 <script type="module">
 import '../../core/engine/page-api.js';
@@ -265,5 +260,21 @@ breathe(q('#chip'), { at: (CALL_AT + 1500) / 1000, dur: 2.2, scale: 0.04, glow: 
 vawe.onFrame((s) => { if (!vawe.layoutSeek) paint(s); });
 paint(0);
 </script>
+<!-- sound -->
+<audio src="assets/sfx/whoosh-swish-4.mp3" data-at="0.08" data-gain="-6"></audio> <!-- the window settles -->
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="0.86" data-gain="-6"></audio> <!-- typing -->
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="1.16" data-gain="-7"></audio> <!-- typing -->
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="1.46" data-gain="-7"></audio> <!-- typing -->
+<audio src="assets/sfx/typewriter-single-key-type-2-wav-ac715c.mp3" data-at="1.81" data-gain="-7"></audio> <!-- typing -->
+<audio src="assets/sfx/typewriter-single-key-type-1-wav-fafa91.mp3" data-at="2.11" data-gain="-6"></audio> <!-- typing -->
+<audio src="assets/sfx/soft-ui-button-click-aa763a.mp3" data-at="3.03" data-gain="3"></audio> <!-- send -->
+<audio src="assets/sfx/whoosh-swish-9.mp3" data-at="3.10" data-gain="-5"></audio> <!-- the question rises -->
+<audio src="assets/sfx/tick-001.mp3" data-at="3.60" data-gain="-4"></audio> <!-- the answer starts -->
+<audio src="assets/sfx/tick-002.mp3" data-at="4.50" data-gain="-5"></audio> <!-- the answer streams -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="6.14" data-gain="-5"></audio> <!-- the camera leans in -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="6.50" data-gain="-1"></audio> <!-- the number is marked -->
+<audio src="assets/sfx/chime-glass-004.mp3" data-at="6.85" data-gain="-3"></audio> <!-- the frame closes -->
+<audio src="assets/sfx/pop-5-6ff2d0.mp3" data-at="7.17" data-gain="-1"></audio> <!-- the label -->
+<!-- /sound -->
 </body>
 </html>

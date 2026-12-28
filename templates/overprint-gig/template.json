@@ -9,9 +9,9 @@
   "structure": "red cloud plate is pulled, blue steam and rain plate is pulled and the overlap turns navy, type stamps on, both inks sweep the sheet dark, a cloud-shaped knock-out opens on a huge date, the end poster holds",
   "inputs": [
     { "key": "date", "label": "Date as \"weekday, month day\" (the end poster splits it)", "default": "friday, may 14", "where": "#date, world poster" },
-    { "key": "doors", "label": "Doors line (about 12 characters)", "default": "doors 7 pm", "where": "#doors, world poster" },
-    { "key": "venue", "label": "Venue (about 12 characters)", "default": "salt annex", "where": "#venue, world poster" },
-    { "key": "tickets", "label": "Tickets line (about 12 characters)", "default": "tickets $14", "where": "#tickets, world poster" },
+    { "key": "doors", "label": "Doors line", "default": "doors 7 pm", "where": "#doors, world poster" },
+    { "key": "venue", "label": "Venue", "default": "salt annex", "where": "#venue, world poster" },
+    { "key": "tickets", "label": "Tickets line", "default": "tickets $14", "where": "#tickets, world poster" },
     { "key": "presenter", "label": "Presenter line", "default": "slow press presents", "where": "#presenter, world poster" },
     { "key": "name", "label": "Band name, one word per line, sized to fit", "default": "kettle weather", "where": "#name, world poster" },
     { "key": "support", "label": "Support act line", "default": "with ferry sleep", "where": "#support, world poster" },

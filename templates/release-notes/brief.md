@@ -18,8 +18,8 @@
 
 | id | start s | end s | the viewer notices | ground |
 |---|---|---|---|---|
-| version | 0 | 2.2 | the digits roll to 4.0 | ink violet |
-| one | 2.2 | 4.1 | command bar, keys press and a menu opens | ink violet |
+| version | 0 | 1.95 | the digits roll to 4.0 | ink violet |
+| one | 1.95 | 4.1 | command bar, keys press and a menu opens | ink violet |
 | two | 4.1 | 6.0 | offline mode, the switch turns off and work is saved | ink violet |
 | three | 6.0 | 7.9 | live cursors move over a board | ink violet |
 | four | 7.9 | 9.8 | two bars race | ink violet |

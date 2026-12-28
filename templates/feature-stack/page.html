@@ -38,7 +38,7 @@
   #stage[data-tone="2"] { --fg: var(--on-2); }
   #stage[data-tone="3"] { --fg: var(--on-3); }
   #stage[data-tone="4"] { --fg: var(--on-4); }
-  #cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+  #cam { position: absolute; inset: 0; transform-origin: 112px 50%; }
   .world { position: absolute; inset: 0; overflow: hidden; visibility: hidden; color: var(--fg); }
   .world[data-tone="1"] { background: var(--tone-1); --fg: var(--on-1); }
   .world[data-tone="2"] { background: var(--tone-2); --fg: var(--on-2); }
@@ -181,7 +181,7 @@ vawe.onFrame((t) => {
   // camera: one gentle push across the whole shot
   const cp = clamp(t / 8, 0, 1);
   const ce = cp * cp * (3 - 2 * cp);
-  $('#cam').style.transform = `translate(${(-40 * ce).toFixed(2)}px, ${(16 * ce).toFixed(2)}px) scale(${(1 + 0.14 * ce).toFixed(4)})`;
+  $('#cam').style.transform = `scale(${(1 + 0.06 * ce).toFixed(4)})`;
 
   // beat progress bars
   segs.forEach((row, w) => row.forEach((bar, i) => { bar.style.setProperty('--p', i < w ? 1 : i === w ? clamp((t - B[w]) / 0.3, 0, 1).toFixed(3) : 0); }));
@@ -220,13 +220,14 @@ vawe.onFrame((t) => {
   // lift and tilt: the plane tips back and turns; it keeps turning slowly after
   const rx = track(t, [[0, 0], [B[5] - 0.14, -5], [B[5], 54], [B[7], 44]], 120, 20);
   const rz = track(t, [[0, 0], [B[5], -38], [B[7], -22]], 120, 20) - clamp(t - B[5], 0, 5) * 3.4;
-  const gs = track(t, [[0, 1], [B[5] - 0.14, 1.03], [B[5], 0.92], [B[7], 0.78]], 120, 20);
-  const gx = track(t, [[0, 0], [B[5], -30], [B[7], 70]], 110, 22);
+  const gs = track(t, [[0, 1], [B[5] - 0.14, 1.03], [B[5], 0.92], [B[7], 0.75]], 120, 20);
+  const gx = track(t, [[0, 0], [B[5], -90], [B[7], 40]], 110, 22);
   const gy = track(t, [[0, 0], [B[7], 30]], 110, 22);
   $('#stack').style.transform = `translate(${gx.toFixed(2)}px, ${gy.toFixed(2)}px) rotateX(${rx.toFixed(3)}deg) rotateZ(${rz.toFixed(3)}deg) scale(${gs.toFixed(4)})`;
 
   // the lockup moves under the hero line
   const lm = spring(t - B[7], 70, 17);
+  lock.style.opacity = clamp(Math.max(1 - lm * 6, (lm - 0.8) * 6), 0, 1).toFixed(3);
   lock.style.transform = `translate(${(112 + 0 * lm).toFixed(2)}px, ${(84 + 780 * lm).toFixed(2)}px) scale(${(1 + 0.5 * lm).toFixed(4)})`;
   const a = t * 2 * Math.PI * 0.7;
   sat.setAttribute('cx', (32 + 28 * Math.cos(a) * Math.cos(-0.42) - 11 * Math.sin(a) * Math.sin(-0.42)).toFixed(2));

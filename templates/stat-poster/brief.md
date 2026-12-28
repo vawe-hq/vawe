@@ -27,7 +27,7 @@ Template: prompts/beat-sheet.md. Shape: prompts/ANATOMY.md.
 | 3.05 to 3.95 s | one accent disc travels from the bottom left to the top right; the shots swap while it covers the frame |
 | 3.6 to 4.7 s | three stats drop in 0.12 s apart, their rules draw and the values count up |
 | 4.3 to 5.5 s | twelve bars grow, left to right, 0.05 s apart; the axis draws |
-| 5.0 to 7 s | quote and brand rise; a playhead walks the months and lights each bar; rows drift apart |
+| 5.0 to 7 s | quote and brand rise; a playhead walks the months, stops at each bar's height and lights it, with the number above |
 
 ## Rules kept
 

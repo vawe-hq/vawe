@@ -120,10 +120,6 @@
 
 <div class="vig"></div>
 
-<audio data-at="0.1" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3"></audio>
-<audio data-at="4.45" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
-<audio data-at="5.62" src="assets/sfx/pop-5-6ff2d0.mp3"></audio>
-<audio data-at="8.45" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
 
 <script type="application/json" id="authoring">{"allow": [], "_why": {}}</script>
 
@@ -170,8 +166,8 @@ rise(q('#card1 .mark'), 1000, 560);
 
 // shot 2: macro on the number row, a slow push and a small turn, the payment toast goes pending then approved
 q('#card2').animate([
-  { transform: T(40, -50, 20, -10, -3, 3.0) },
-  { transform: T(42, -52, 17, -12, -8.6, 4.2) },
+  { transform: T(40, -42, 20, -10, -3, 3.0) },
+  { transform: T(41, -46, 17, -11, -6, 3.6) },
 ], { duration: 3850, delay: 3867, easing: 'linear', fill: 'both' });
 rise(q('#toast'), 4400, 640, 3, 0.8);
 q('#toast').animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.97 }], { duration: 200, delay: 7500, easing: launch, fill: 'both' });
@@ -231,5 +227,20 @@ vawe.onFrame((s) => {
 });
 paint(0);
 </script>
+<!-- sound -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="0.48" data-gain="2"></audio> <!-- the card rises -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="1.14" data-gain="-3"></audio> <!-- the chip and the mark -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="1.95" data-gain="-3"></audio> <!-- the balance -->
+<audio src="assets/sfx/swipe-whoosh-b7ae78.mp3" data-at="3.81" data-gain="0"></audio> <!-- cut to the number -->
+<audio src="assets/sfx/pop-pluck-002.mp3" data-at="4.55" data-gain="-1"></audio> <!-- the payment appears -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="5.04" data-gain="-8"></audio> <!-- it is pending -->
+<audio src="assets/sfx/chime-confirmation-002.mp3" data-at="5.72" data-gain="1"></audio> <!-- approved -->
+<audio src="assets/sfx/drop-002.mp3" data-at="6.10" data-gain="-4"></audio> <!-- the balance drops -->
+<audio src="assets/sfx/card-shove-1.mp3" data-at="7.71" data-gain="2"></audio> <!-- the card swings in -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="8.25" data-gain="-3"></audio> <!-- the headline -->
+<audio src="assets/sfx/card-slide-3.mp3" data-at="8.73" data-gain="-3"></audio> <!-- rows slide in -->
+<audio src="assets/sfx/tick-002.mp3" data-at="8.95" data-gain="-4"></audio> <!-- a row seats -->
+<audio src="assets/sfx/tick-002.mp3" data-at="9.12" data-gain="-3"></audio> <!-- the last row seats -->
+<!-- /sound -->
 </body>
 </html>

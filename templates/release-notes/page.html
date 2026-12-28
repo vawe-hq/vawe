@@ -127,14 +127,6 @@
   <div id="lock"><img id="logo" src="assets/logo.png" alt=""><span id="brand">Brightfold</span></div>
   <div id="available">Available to everyone today.</div>
 </div>
-<audio src="assets/bass-swell-fade-wav-b29301.mp3" data-at="0.3" data-gain="4"></audio>
-<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="2.2" data-gain="2"></audio>
-<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="4.1" data-gain="2"></audio>
-<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="6.0" data-gain="2"></audio>
-<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="7.9" data-gain="2"></audio>
-<audio src="assets/swipe-whoosh-b7ae78.mp3" data-at="9.8" data-gain="2"></audio>
-<audio src="assets/soft-ui-button-click-aa763a.mp3" data-at="2.75" data-gain="3"></audio>
-<audio src="assets/soft-ui-button-click-aa763a.mp3" data-at="4.7" data-gain="3"></audio>
 
 <script type="module">
 import { spring, track } from '../../core/motion/springs.js';
@@ -209,7 +201,7 @@ let versionWidth = 0;
   columns.push({ strip, turns });
 });
 
-const START = [2.2, 4.1, 6.0, 7.9];
+const START = [1.95, 4.1, 6.0, 7.9];
 const END = 9.8;
 const items = [...document.querySelectorAll('.item')];
 items.forEach((item) => {
@@ -344,5 +336,26 @@ vawe.onFrame((t) => {
   recap.style.visibility = t >= END ? 'visible' : 'hidden';
 });
 </script>
+<!-- sound -->
+<audio src="assets/sfx/bass-swell-fade-wav-b29301.mp3" data-at="0.28" data-gain="2"></audio> <!-- the digits start to roll -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="0.79" data-gain="-8"></audio> <!-- digits roll -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="1.09" data-gain="-6"></audio> <!-- digits slow -->
+<audio src="assets/sfx/drop-004.mp3" data-at="1.50" data-gain="-2"></audio> <!-- the version lands -->
+<audio src="assets/sfx/whoosh-swish-4.mp3" data-at="2.01" data-gain="-6"></audio> <!-- change one rises -->
+<audio src="assets/sfx/enter-key-press-mechanical-keybo-9c14f3.mp3" data-at="2.40" data-gain="-3"></audio> <!-- the keys go down -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="2.68" data-gain="-5"></audio> <!-- the menu opens -->
+<audio src="assets/sfx/whoosh-swish-9.mp3" data-at="4.15" data-gain="-6"></audio> <!-- change two rises -->
+<audio src="assets/sfx/switch-switch1.mp3" data-at="4.71" data-gain="-2"></audio> <!-- the switch turns off -->
+<audio src="assets/sfx/chime-confirmation-002.mp3" data-at="4.95" data-gain="-9"></audio> <!-- the work is saved -->
+<audio src="assets/sfx/whoosh-swish-4.mp3" data-at="6.06" data-gain="-6"></audio> <!-- change three rises -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="6.72" data-gain="-7"></audio> <!-- a cursor glides in -->
+<audio src="assets/sfx/pop-2-7b1f82.mp3" data-at="7.26" data-gain="-7"></audio> <!-- the cursors settle -->
+<audio src="assets/sfx/whoosh-swish-9.mp3" data-at="7.95" data-gain="-6"></audio> <!-- change four rises -->
+<audio src="assets/sfx/tick-switch30.mp3" data-at="8.27" data-gain="-5"></audio> <!-- the race starts -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="8.80" data-gain="-6"></audio> <!-- version 4 finishes first -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="9.80" data-gain="-5"></audio> <!-- the titles stack -->
+<audio src="assets/sfx/tick-chip-lay-2.mp3" data-at="10.29" data-gain="-6"></audio> <!-- the last title lands -->
+<audio src="assets/sfx/chime-glass-004.mp3" data-at="10.75" data-gain="-5"></audio> <!-- the brand arrives -->
+<!-- /sound -->
 </body>
 </html>

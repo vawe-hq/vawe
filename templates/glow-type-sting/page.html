@@ -68,10 +68,6 @@
 </section>
 <div id="flash"></div>
 
-<audio data-at="1.72" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3"></audio>
-<audio data-at="3.92" src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3"></audio>
-<audio data-at="4.6" src="assets/sfx/bass-swell-fade-wav-b29301.mp3"></audio>
-<audio data-at="5.08" src="assets/sfx/soft-ui-button-click-aa763a.mp3"></audio>
 
 <script type="module">
 import '../../core/engine/page-api.js';
@@ -169,5 +165,20 @@ function paint(s) {
 vawe.onFrame((s) => { if (!vawe.layoutSeek) paint(s); });
 paint(0);
 </script>
+<!-- sound -->
+<audio src="assets/sfx/tick-002.mp3" data-at="0.30" data-gain="-10"></audio> <!-- letters rise -->
+<audio src="assets/sfx/tick-002.mp3" data-at="0.50" data-gain="-9"></audio> <!-- letters rise -->
+<audio src="assets/sfx/tap-select-001.mp3" data-at="0.70" data-gain="-9"></audio> <!-- the word is complete -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="1.73" data-gain="-3"></audio> <!-- the word leaves -->
+<audio src="assets/sfx/whoosh-swish-4.mp3" data-at="2.06" data-gain="-7"></audio> <!-- the line slides in -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="3.00" data-gain="-9"></audio> <!-- the first word lights -->
+<audio src="assets/sfx/tap-toggle-004.mp3" data-at="3.35" data-gain="-7"></audio> <!-- the second word lights -->
+<audio src="assets/sfx/tap-glass-006.mp3" data-at="3.70" data-gain="-7"></audio> <!-- the third word lights -->
+<audio src="assets/sfx/reverse-fx-9-wav-2ee8ca.mp3" data-at="2.25" data-gain="-8"></audio> <!-- the flash -->
+<audio src="assets/sfx/13th-whoosh-swing-sound-416a41.mp3" data-at="4.03" data-gain="-5"></audio> <!-- the line leaves -->
+<audio src="assets/sfx/bass-swell-fade-wav-b29301.mp3" data-at="4.46" data-gain="0"></audio> <!-- the logo lands -->
+<audio src="assets/sfx/chime-glass-004.mp3" data-at="5.10" data-gain="-7"></audio> <!-- light crosses the logo -->
+<audio src="assets/sfx/whoosh-noise-01.mp3" data-at="5.59" data-gain="-14"></audio> <!-- the horizon returns -->
+<!-- /sound -->
 </body>
 </html>

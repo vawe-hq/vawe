@@ -27,10 +27,10 @@ Phase 2, before any design file. Study the references (`bin/vawe refs list`, the
 
 | frame (exact path) | what you take |
 |---|---|
-| /Users/vandit/.vawe/refs/frames/521432463128991396/key-4-6.1s.png | one word, heavy grotesque, centred on a near-flat ground: one line, no decoration (type only) |
-| /Users/vandit/.vawe/refs/frames/521432463128991396/key-3-2.2s.png | a word built from displaced slices: the break is the motion, then it resolves (slice idea) |
-| /Users/vandit/.vawe/refs/frames/mnowak/key-3-3.1s.png | one heavy word wide across the frame on a dark ground with a bright streak through it: a horizontal line crossing the word is a light device (we use wind streaks) |
-| /Users/vandit/Developer/code/shortwave/.claude/worktrees/agent-a44bf33a40b0e8f3d/films/examples/colour-sting/page.html | the shape of a sting: quiet mark, one big turn, ink flips with the ground |
+| ~/.vawe/refs/frames/521432463128991396/key-4-6.1s.png | one word, heavy grotesque, centred on a near-flat ground: one line, no decoration (type only) |
+| ~/.vawe/refs/frames/521432463128991396/key-3-2.2s.png | a word built from displaced slices: the break is the motion, then it resolves (slice idea) |
+| ~/.vawe/refs/frames/mnowak/key-3-3.1s.png | one heavy word wide across the frame on a dark ground with a bright streak through it: a horizontal line crossing the word is a light device (we use wind streaks) |
+| films/examples/colour-sting/page.html | the shape of a sting: quiet mark, one big turn, ink flips with the ground |
 
 Then study how the references MOVE, since stills do not show it: run `bin/vawe frame <ref-id> --cuts` on 2 reference films, Read the strips, and name 3 moves you take (the ref id, the cut second, the move from prompts/moves).
 
@@ -63,7 +63,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: slice
 - thread: the wind streaks (they open the film, slice the name, wipe the ground, and drift once more)
 - risk: the bands overlap into an unreadable smear if the stagger is too small.
-- from: /Users/vandit/.vawe/refs/frames/521432463128991396/key-3-2.2s.png
+- from: ~/.vawe/refs/frames/521432463128991396/key-3-2.2s.png
 
 ### B
 
@@ -87,7 +87,7 @@ bin/vawe dev scores the three with the stills judge by itself, once per change o
 - move: fold
 - thread: the cross
 - risk: the cross reads as a flag or a warning sign.
-- from: /Users/vandit/.vawe/refs/frames/521432463128991396/key-4-6.1s.png
+- from: ~/.vawe/refs/frames/521432463128991396/key-4-6.1s.png
 
 - picked: A, because the slices and the streaks are one idea (wind), the name stays the hero, and one accent keeps it easy to re-colour.
 
