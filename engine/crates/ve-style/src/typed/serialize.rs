@@ -128,7 +128,11 @@ fn op_matrix(op: &TransformOp) -> Option<[f32; 6]> {
         TransformOp::Rotate(a) => [a.cos(), a.sin(), -a.sin(), a.cos(), 0.0, 0.0],
         TransformOp::Skew { x, y } => [1.0, y.tan(), x.tan(), 1.0, 0.0, 0.0],
         TransformOp::Matrix { a, b, c, d, e, f } => [a, b, c, d, e, f],
-        TransformOp::Translate3d { .. } | TransformOp::Scale3d { .. } | TransformOp::Rotate3d { .. } | TransformOp::Perspective(_) | TransformOp::Matrix3d(_) => return None,
+        TransformOp::Translate3d { .. }
+        | TransformOp::Scale3d { .. }
+        | TransformOp::Rotate3d { .. }
+        | TransformOp::Perspective(_)
+        | TransformOp::Matrix3d(_) => return None,
     })
 }
 
@@ -179,18 +183,26 @@ fn transform_matrix(ops: &[TransformOp]) -> String {
 }
 
 fn decoration_line(l: TextDecorationLine) -> String {
-    let words: Vec<&str> = [(l.underline, "underline"), (l.overline, "overline"), (l.line_through, "line-through")].iter().filter(|(on, _)| *on).map(|(_, w)| *w).collect();
+    let words: Vec<&str> =
+        [(l.underline, "underline"), (l.overline, "overline"), (l.line_through, "line-through")].iter().filter(|(on, _)| *on).map(|(_, w)| *w).collect();
     if words.is_empty() { "none".into() } else { words.join(" ") }
 }
 
 fn numeric_features(f: NumericFeatures) -> String {
-    let names = [(f.lining, "lining-nums"), (f.oldstyle, "oldstyle-nums"), (f.proportional, "proportional-nums"), (f.tabular, "tabular-nums"), (f.slashed_zero, "slashed-zero")];
+    let names = [
+        (f.lining, "lining-nums"),
+        (f.oldstyle, "oldstyle-nums"),
+        (f.proportional, "proportional-nums"),
+        (f.tabular, "tabular-nums"),
+        (f.slashed_zero, "slashed-zero"),
+    ];
     let on: Vec<&str> = names.iter().filter(|(set, _)| *set).map(|(_, n)| *n).collect();
     if on.is_empty() { "normal".into() } else { on.join(" ") }
 }
 
 fn ligatures(l: Ligatures) -> String {
-    let kinds = [(l.common, "common-ligatures"), (l.discretionary, "discretionary-ligatures"), (l.historical, "historical-ligatures"), (l.contextual, "contextual")];
+    let kinds =
+        [(l.common, "common-ligatures"), (l.discretionary, "discretionary-ligatures"), (l.historical, "historical-ligatures"), (l.contextual, "contextual")];
     if kinds.iter().all(|(on, _)| *on == Some(false)) {
         return "none".into();
     }
@@ -321,13 +333,25 @@ impl ComputedStyle {
             Longhand::FontSize => px(self.font_size),
             Longhand::FontWeight => num(self.font_weight),
             Longhand::FontStyle => self.font_style.as_css().into(),
-            Longhand::LetterSpacing => if self.letter_spacing == 0.0 { "normal".into() } else { px(self.letter_spacing) },
+            Longhand::LetterSpacing => {
+                if self.letter_spacing == 0.0 {
+                    "normal".into()
+                } else {
+                    px(self.letter_spacing)
+                }
+            }
             Longhand::LineHeight => match self.line_height {
                 LineHeight::Normal => "normal".into(),
                 LineHeight::Number(n) => px(n * self.font_size),
                 LineHeight::Px(v) => px(v),
             },
-            Longhand::WordSpacing => if self.word_spacing == 0.0 { "normal".into() } else { px(self.word_spacing) },
+            Longhand::WordSpacing => {
+                if self.word_spacing == 0.0 {
+                    "normal".into()
+                } else {
+                    px(self.word_spacing)
+                }
+            }
             Longhand::FontStretch => format!("{}%", num(self.font_stretch)),
             Longhand::FontVariationSettings => match self.font_variation_settings.as_slice() {
                 [] => "normal".into(),
@@ -359,7 +383,13 @@ impl ComputedStyle {
             Longhand::TextDecorationSkipInk => self.text_decoration_skip_ink.as_css().into(),
             Longhand::WhiteSpaceCollapse => self.white_space_collapse.as_css().into(),
             Longhand::TextWrapMode => self.text_wrap_mode.as_css().into(),
-            Longhand::WillChange => if self.will_change.is_empty() { "auto".into() } else { self.will_change.join(", ") },
+            Longhand::WillChange => {
+                if self.will_change.is_empty() {
+                    "auto".into()
+                } else {
+                    self.will_change.join(", ")
+                }
+            }
             Longhand::Contain => match self.contain {
                 Containment { size: true, layout: true, style: true, paint: true, .. } => "strict".into(),
                 Containment { size: false, inline_size: false, layout: true, style: true, paint: true } => "content".into(),
@@ -376,7 +406,13 @@ impl ComputedStyle {
             Longhand::OverflowWrap => self.overflow_wrap.as_css().into(),
             Longhand::FontVariantNumeric => numeric_features(self.font_variant_numeric),
             Longhand::FontVariantLigatures => ligatures(self.font_variant_ligatures),
-            Longhand::FontFeatureSettings => if self.font_feature_settings.is_empty() { "normal".into() } else { list(&self.font_feature_settings, |f| format!("\"{}\" {}", String::from_utf8_lossy(&f.tag), f.value)) },
+            Longhand::FontFeatureSettings => {
+                if self.font_feature_settings.is_empty() {
+                    "normal".into()
+                } else {
+                    list(&self.font_feature_settings, |f| format!("\"{}\" {}", String::from_utf8_lossy(&f.tag), f.value))
+                }
+            }
             Longhand::Color => rgba_text(self.color),
             Longhand::Opacity => num(self.opacity),
             Longhand::Transform => transform_matrix(&self.transform),
@@ -407,8 +443,20 @@ impl ComputedStyle {
             },
             Longhand::Filter => filters(&self.filter, cx),
             Longhand::BackdropFilter => filters(&self.backdrop_filter, cx),
-            Longhand::TextShadow => if self.text_shadow.is_empty() { "none".into() } else { list(&self.text_shadow, |s| text_shadow(s, cx)) },
-            Longhand::BoxShadow => if self.box_shadow.is_empty() { "none".into() } else { list(&self.box_shadow, |s| shadow(s, cx)) },
+            Longhand::TextShadow => {
+                if self.text_shadow.is_empty() {
+                    "none".into()
+                } else {
+                    list(&self.text_shadow, |s| text_shadow(s, cx))
+                }
+            }
+            Longhand::BoxShadow => {
+                if self.box_shadow.is_empty() {
+                    "none".into()
+                } else {
+                    list(&self.box_shadow, |s| shadow(s, cx))
+                }
+            }
             Longhand::ClipPath => self.clip_path.as_ref().map_or_else(|| "none".into(), css),
             Longhand::MixBlendMode => self.mix_blend_mode.as_css().into(),
             Longhand::Isolation => self.isolation.as_css().into(),
@@ -440,7 +488,13 @@ impl ComputedStyle {
             Longhand::TextStrokeColor => rgba_text(self.resolve_color(self.text_stroke_color)),
             Longhand::PaintOrder => self.paint_order.as_css().into(),
             Longhand::BackgroundColor => rgba_text(self.resolve_color(self.background_color)),
-            Longhand::BackgroundImage => if self.background_image.is_empty() { "none".into() } else { list(&self.background_image, css) },
+            Longhand::BackgroundImage => {
+                if self.background_image.is_empty() {
+                    "none".into()
+                } else {
+                    list(&self.background_image, css)
+                }
+            }
             Longhand::BackgroundPositionX => list(&self.background_position_x, |l| lp(*l)),
             Longhand::BackgroundPositionY => list(&self.background_position_y, |l| lp(*l)),
             Longhand::BackgroundSize => list(&self.background_size, |s| match s {
@@ -448,15 +502,25 @@ impl ComputedStyle {
                 BackgroundSize::Contain => "contain".into(),
                 BackgroundSize::Explicit(a, b) => format!("{} {}", size_side(*a), size_side(*b)),
             }),
-            Longhand::BackgroundRepeat => list(&self.background_repeat, |r| if r.x == r.y { repeat_axis(r.x).to_string() } else { format!("{} {}", repeat_axis(r.x), repeat_axis(r.y)) }),
-            Longhand::MaskImage => if self.mask_image.is_empty() { "none".into() } else { list(&self.mask_image, css) },
+            Longhand::BackgroundRepeat => {
+                list(&self.background_repeat, |r| if r.x == r.y { repeat_axis(r.x).to_string() } else { format!("{} {}", repeat_axis(r.x), repeat_axis(r.y)) })
+            }
+            Longhand::MaskImage => {
+                if self.mask_image.is_empty() {
+                    "none".into()
+                } else {
+                    list(&self.mask_image, css)
+                }
+            }
             Longhand::MaskPosition => list(&self.mask_position, |o| format!("{} {}", lp(o.x), lp(o.y))),
             Longhand::MaskSize => list(&self.mask_size, |s| match s {
                 BackgroundSize::Cover => "cover".into(),
                 BackgroundSize::Contain => "contain".into(),
                 BackgroundSize::Explicit(a, b) => format!("{} {}", size_side(*a), size_side(*b)),
             }),
-            Longhand::MaskRepeat => list(&self.mask_repeat, |r| if r.x == r.y { repeat_axis(r.x).to_string() } else { format!("{} {}", repeat_axis(r.x), repeat_axis(r.y)) }),
+            Longhand::MaskRepeat => {
+                list(&self.mask_repeat, |r| if r.x == r.y { repeat_axis(r.x).to_string() } else { format!("{} {}", repeat_axis(r.x), repeat_axis(r.y)) })
+            }
             Longhand::MaskMode => list(&self.mask_mode, |v| v.as_css().into()),
             Longhand::MaskComposite => list(&self.mask_composite, |v| v.as_css().into()),
             Longhand::MaskClip => list(&self.mask_clip, |v| v.as_css().into()),
@@ -475,11 +539,23 @@ impl ComputedStyle {
             Longhand::DominantBaseline => self.dominant_baseline.as_css().into(),
             Longhand::StrokeLinecap => self.stroke_linecap.as_css().into(),
             Longhand::StrokeLinejoin => self.stroke_linejoin.as_css().into(),
-            Longhand::StrokeDasharray => if self.stroke_dasharray.is_empty() { "none".into() } else { list(&self.stroke_dasharray, |v| px(*v)) },
+            Longhand::StrokeDasharray => {
+                if self.stroke_dasharray.is_empty() {
+                    "none".into()
+                } else {
+                    list(&self.stroke_dasharray, |v| px(*v))
+                }
+            }
             Longhand::StrokeDashoffset => px(self.stroke_dashoffset),
             Longhand::ImageRendering => self.image_rendering.as_css().into(),
             Longhand::ObjectFit => self.object_fit.as_css().into(),
-            Longhand::AnimationName => if self.animation_name.is_empty() { "none".into() } else { self.animation_name.join(", ") },
+            Longhand::AnimationName => {
+                if self.animation_name.is_empty() {
+                    "none".into()
+                } else {
+                    self.animation_name.join(", ")
+                }
+            }
             Longhand::AnimationDuration => list(&self.animation_duration, |v| seconds(*v)),
             Longhand::AnimationDelay => list(&self.animation_delay, |v| seconds(*v)),
             Longhand::AnimationTimingFunction => list(&self.animation_timing_function, TimingFunction::text),
@@ -506,7 +582,12 @@ impl ComputedStyle {
         }
         let get = |n: &str| Longhand::from_name(n).map(|l| self.computed_longhand(l));
         let sides = |prefix: &str, suffix: &str| -> Option<String> {
-            Some(four(get(&format!("{prefix}-top{suffix}"))?, get(&format!("{prefix}-right{suffix}"))?, get(&format!("{prefix}-bottom{suffix}"))?, get(&format!("{prefix}-left{suffix}"))?))
+            Some(four(
+                get(&format!("{prefix}-top{suffix}"))?,
+                get(&format!("{prefix}-right{suffix}"))?,
+                get(&format!("{prefix}-bottom{suffix}"))?,
+                get(&format!("{prefix}-left{suffix}"))?,
+            ))
         };
         match name {
             "list-style" => Some(format!("{} none {}", get("list-style-position")?, get("list-style-type")?)),
@@ -533,7 +614,9 @@ impl ComputedStyle {
             "flex" => Some(format!("{} {} {}", get("flex-grow")?, get("flex-shrink")?, get("flex-basis")?)),
             "font" => Some(self.font_shorthand()),
             "outline" => Some(format!("{} {} {}", get("outline-color")?, get("outline-style")?, get("outline-width")?)),
-            "border-top" | "border-right" | "border-bottom" | "border-left" => Some(format!("{} {} {}", get(&format!("{name}-width"))?, get(&format!("{name}-style"))?, get(&format!("{name}-color"))?)),
+            "border-top" | "border-right" | "border-bottom" | "border-left" => {
+                Some(format!("{} {} {}", get(&format!("{name}-width"))?, get(&format!("{name}-style"))?, get(&format!("{name}-color"))?))
+            }
             // Not drawn, so it can only hold what it holds undeclared.
             _ => super::noop::undeclared(name).map(|t| t.replace("currentcolor", &rgba_text(self.color))),
         }
@@ -556,7 +639,10 @@ impl ComputedStyle {
     /// Every name `computed_text` answers for, in a stable order: the longhands, then the custom properties.
     pub fn computed_names(&self) -> Vec<String> {
         let mut names: Vec<String> = Longhand::ALL.iter().map(|l| l.name().to_string()).collect();
-        names.extend(["margin", "padding", "inset", "border-width", "border-style", "border-color", "border-radius", "gap", "overflow", "flex", "font"].map(String::from));
+        names.extend(
+            ["margin", "padding", "inset", "border-width", "border-style", "border-color", "border-radius", "gap", "overflow", "flex", "font"]
+                .map(String::from),
+        );
         names.extend(self.custom.keys().cloned());
         names
     }
@@ -595,8 +681,8 @@ fn paint(p: &Paint, cx: Rgba) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::typed::StyleEngine;
     use crate::StyleSources;
+    use crate::typed::StyleEngine;
     use ve_dom::Document;
 
     fn style_of(css: &str, html: &str) -> ComputedStyle {
@@ -609,7 +695,10 @@ mod tests {
 
     #[test]
     fn lengths_colours_and_numbers_print_like_chrome() {
-        let s = style_of("#a{font-size:50px;letter-spacing:-0.02em;margin:1em 2rem;width:50%;color:#0c1a14;background-color:rgba(70,160,112,.3);line-height:1.5;opacity:.5}", "<div id=a>x</div>");
+        let s = style_of(
+            "#a{font-size:50px;letter-spacing:-0.02em;margin:1em 2rem;width:50%;color:#0c1a14;background-color:rgba(70,160,112,.3);line-height:1.5;opacity:.5}",
+            "<div id=a>x</div>",
+        );
         assert_eq!(s.computed_text("letter-spacing").unwrap(), "-1px");
         assert_eq!(s.computed_text("margin").unwrap(), "50px 32px");
         assert_eq!(s.computed_text("width").unwrap(), "50%");

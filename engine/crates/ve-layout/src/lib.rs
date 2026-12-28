@@ -19,9 +19,9 @@ pub mod outline;
 #[cfg(feature = "engine")]
 pub use engine::TaffyLayout;
 #[cfg(feature = "engine")]
-pub use line::{LineShaper, ShapedLine};
-#[cfg(feature = "engine")]
 pub use fonts::{load_font_registry, to_sfnt};
+#[cfg(feature = "engine")]
+pub use line::{LineShaper, ShapedLine};
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -257,7 +257,16 @@ impl LayoutEngine for ViewportOnlyLayout {
         let mut tree = LayoutTree::default();
         if let Some(root) = doc.document_element() {
             let rect = Rect { x: 0.0, y: 0.0, w: viewport.width, h: viewport.height };
-            tree.push(LayoutBox { node: root, kind: BoxKind::Block, rect, parent: None, children: vec![], text: None, border: Edges::default(), padding: Edges::default() });
+            tree.push(LayoutBox {
+                node: root,
+                kind: BoxKind::Block,
+                rect,
+                parent: None,
+                children: vec![],
+                text: None,
+                border: Edges::default(),
+                padding: Edges::default(),
+            });
         }
         Ok(tree)
     }

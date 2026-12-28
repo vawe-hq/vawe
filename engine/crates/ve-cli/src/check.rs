@@ -35,7 +35,10 @@ fn is_script_type(kind: &str) -> bool {
 /// Relative and `/absolute` module specifiers of static `import ... from`, `import "x"` and `export ... from`.
 fn static_imports(source: &str) -> Vec<String> {
     let re = Regex::new(r#"(?m)(?:^|[;}\s])(?:import|export)\s*(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]"#).expect("import pattern");
-    re.captures_iter(source).map(|c| c[1].to_string()).filter(|spec| (spec.starts_with("./") || spec.starts_with("../") || (spec.starts_with('/') && !spec.starts_with("//"))) && !spec.contains("://")).collect()
+    re.captures_iter(source)
+        .map(|c| c[1].to_string())
+        .filter(|spec| (spec.starts_with("./") || spec.starts_with("../") || (spec.starts_with('/') && !spec.starts_with("//"))) && !spec.contains("://"))
+        .collect()
 }
 
 fn read_module_tree(root: &Path, page_dir: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
@@ -88,15 +91,13 @@ fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
                     Err(e) => push_unique(&mut problems, format!("cannot read module {src}: {e}")),
                 }
             }
-            Some(src) if !src.contains("://") => {
-                match ve_dom::contain::resolve_page_file(&root, &page.base_dir, src) {
-                    Ok(path) => match std::fs::read_to_string(&path) {
-                        Ok(text) => out.push(text),
-                        Err(_) => push_unique(&mut problems, format!("cannot read script {src}")),
-                    },
-                    Err(e) => push_unique(&mut problems, format!("cannot read script {src}: {e}")),
-                }
-            }
+            Some(src) if !src.contains("://") => match ve_dom::contain::resolve_page_file(&root, &page.base_dir, src) {
+                Ok(path) => match std::fs::read_to_string(&path) {
+                    Ok(text) => out.push(text),
+                    Err(_) => push_unique(&mut problems, format!("cannot read script {src}")),
+                },
+                Err(e) => push_unique(&mut problems, format!("cannot read script {src}: {e}")),
+            },
             Some(_) => {}
             None => {
                 let text = doc.text_content(n);
@@ -244,7 +245,9 @@ mod tests {
 
     #[test]
     fn a_3d_transform_and_its_properties_pass_the_check() {
-        let r = check_source(&page("<style>a{transform:rotateY(10deg);perspective:800px;perspective-origin:0 0;transform-style:flat;backface-visibility:hidden}</style><script>el.animate([{transform:'perspective(900px) rotateX(4deg)'}])</script>"));
+        let r = check_source(&page(
+            "<style>a{transform:rotateY(10deg);perspective:800px;perspective-origin:0 0;transform-style:flat;backface-visibility:hidden}</style><script>el.animate([{transform:'perspective(900px) rotateX(4deg)'}])</script>",
+        ));
         assert!(r.is_clean(), "{r:?}");
     }
 
@@ -271,7 +274,9 @@ mod tests {
 
     #[test]
     fn dom_apis_the_engine_runs_pass_the_check() {
-        let r = check_source(&page("<script>const i = new Image(); await fetch('a.txt'); a.cloneNode(true); document.createElementNS(ns, 'svg'); a.insertBefore(b, c); document.getElementsByClassName('x'); document.getElementsByTagName('p')</script>"));
+        let r = check_source(&page(
+            "<script>const i = new Image(); await fetch('a.txt'); a.cloneNode(true); document.createElementNS(ns, 'svg'); a.insertBefore(b, c); document.getElementsByClassName('x'); document.getElementsByTagName('p')</script>",
+        ));
         assert!(r.unsupported_dom.is_empty(), "{:?}", r.unsupported_dom);
     }
 

@@ -28,7 +28,25 @@ fn page(name: &str) -> PathBuf {
 }
 
 fn hashes(path: &Path, workers: usize) -> Vec<u64> {
-    let opts = RenderOpts { fps: 30.0, duration: None, from: None, to: None, size: SIZE, quality: Quality::Draft, blur: 4, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None, motion: None, still: None };
+    let opts = RenderOpts {
+        fps: 30.0,
+        duration: None,
+        from: None,
+        to: None,
+        size: SIZE,
+        quality: Quality::Draft,
+        blur: 4,
+        workers: Some(workers),
+        videotoolbox: false,
+        fake: false,
+        search: String::new(),
+        prores: false,
+        root: None,
+        timings: false,
+        hash_frames: None,
+        motion: None,
+        still: None,
+    };
     let source = PageSource::load(path).unwrap();
     let plan = plan_for(&source, &opts).unwrap();
     let factory = || -> Result<Box<dyn Renderer>, CliError> { Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?, SIZE)?)) };

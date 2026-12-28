@@ -1,8 +1,8 @@
 //! The canvas a page lays out at. Chrome lays a page out at the aspect's own pixels (1920x1080 for 16:9) and scales the capture, so a
 //! page written in px must not see the smaller size of a draft.
 
-use ve_style::Rgba;
 use ve_paint::{Affine, DisplayItem, DisplayList, LayerParams};
+use ve_style::Rgba;
 
 const ASPECTS: [(&str, (u32, u32)); 5] = [("16:9", (1920, 1080)), ("9:16", (1080, 1920)), ("1:1", (1080, 1080)), ("4:5", (1080, 1350)), ("4:3", (1440, 1080))];
 

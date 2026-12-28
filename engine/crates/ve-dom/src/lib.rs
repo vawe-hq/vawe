@@ -79,7 +79,15 @@ impl Default for Document {
 
 impl Document {
     pub fn empty() -> Self {
-        Document { nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![], pseudos: None }], version: 0, sheet_rules: Default::default(), intrinsic: Default::default(), frames: Default::default(), templates: Default::default(), generate_pseudos: false }
+        Document {
+            nodes: vec![Node { kind: NodeKind::Document, parent: None, children: vec![], pseudos: None }],
+            version: 0,
+            sheet_rules: Default::default(),
+            intrinsic: Default::default(),
+            frames: Default::default(),
+            templates: Default::default(),
+            generate_pseudos: false,
+        }
     }
 
     pub fn parse(html: &str) -> Document {
@@ -375,11 +383,7 @@ impl Document {
     }
 
     pub fn inner_text_of_scripts(&self) -> Vec<(NodeId, String)> {
-        self.descendants(self.root())
-            .into_iter()
-            .filter(|&n| self.tag(n) == Some("script"))
-            .map(|n| (n, self.text_content(n)))
-            .collect()
+        self.descendants(self.root()).into_iter().filter(|&n| self.tag(n) == Some("script")).map(|n| (n, self.text_content(n))).collect()
     }
 
     fn push_node(&mut self, kind: NodeKind) -> NodeId {
@@ -467,11 +471,7 @@ impl Document {
                 } else {
                     Namespace::Other
                 };
-                let attrs = attrs
-                    .borrow()
-                    .iter()
-                    .map(|a| Attribute { name: a.name.local.to_string(), value: a.value.to_string() })
-                    .collect();
+                let attrs = attrs.borrow().iter().map(|a| Attribute { name: a.name.local.to_string(), value: a.value.to_string() }).collect();
                 NodeKind::Element(Element { tag: name.local.to_string(), namespace, attrs })
             }
             NodeData::Text { contents } => NodeKind::Text(contents.borrow().to_string()),

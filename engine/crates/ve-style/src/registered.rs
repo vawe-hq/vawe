@@ -1,10 +1,10 @@
 //! `@property`: custom properties with a type, whether they inherit, and an initial value.
 
-use lightningcss_parser::{Parser, ParserInput};
 use lightningcss::rules::property::PropertyRule;
 use lightningcss::traits::ToCss;
 use lightningcss::values::color::{CssColor, RGBA};
 pub use lightningcss::values::syntax::{ParsedComponent, SyntaxString};
+use lightningcss_parser::{Parser, ParserInput};
 use static_self::IntoOwned;
 
 use crate::color::Rgba;
@@ -24,7 +24,12 @@ impl RegisteredProperty {
         if rule.initial_value.as_ref().is_some_and(reads_own_font) {
             return None;
         }
-        Some(RegisteredProperty { name: rule.name.0.to_string(), syntax: rule.syntax.clone(), inherits: rule.inherits, initial: rule.initial_value.as_ref().and_then(component_text) })
+        Some(RegisteredProperty {
+            name: rule.name.0.to_string(),
+            syntax: rule.syntax.clone(),
+            inherits: rule.inherits,
+            initial: rule.initial_value.as_ref().and_then(component_text),
+        })
     }
 
     /// `None`: the text does not match the syntax. A value the engine cannot hold is recorded.
@@ -58,7 +63,9 @@ impl RegisteredProperty {
 /// Such a length computes to px on the element that declares it, before a descendant with another font size reads it.
 fn reads_own_font(value: &ParsedComponent) -> bool {
     match value {
-        ParsedComponent::Length(_) | ParsedComponent::LengthPercentage(_) | ParsedComponent::TransformFunction(_) | ParsedComponent::TransformList(_) => value.to_css_string(printer()).is_ok_and(|t| has_font_unit(&t)),
+        ParsedComponent::Length(_) | ParsedComponent::LengthPercentage(_) | ParsedComponent::TransformFunction(_) | ParsedComponent::TransformList(_) => {
+            value.to_css_string(printer()).is_ok_and(|t| has_font_unit(&t))
+        }
         ParsedComponent::Repeated { components, .. } => components.iter().any(reads_own_font),
         _ => false,
     }
@@ -69,7 +76,10 @@ fn has_math(text: &str) -> bool {
 }
 
 fn has_font_unit(text: &str) -> bool {
-    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '.')).any(|word| word.starts_with(|c: char| c.is_ascii_digit() || c == '.') && matches!(word.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.'), "em" | "ex" | "ch" | "cap" | "ic" | "lh"))
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '.')).any(|word| {
+        word.starts_with(|c: char| c.is_ascii_digit() || c == '.')
+            && matches!(word.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.'), "em" | "ex" | "ch" | "cap" | "ic" | "lh")
+    })
 }
 
 /// A typed value as `getComputedStyle` prints it: a colour as `rgb()`.
@@ -85,7 +95,9 @@ pub fn component_text(value: &ParsedComponent) -> Option<String> {
             Some(parts?.join(if comma { ", " } else { " " }))
         }
         // lightningcss prints a zero length without its unit, which `calc()` then reads as a number.
-        ParsedComponent::Length(_) | ParsedComponent::LengthPercentage(_) => value.to_css_string(printer()).ok().map(|t| if t == "0" { "0px".into() } else { leading_zeros(&t) }),
+        ParsedComponent::Length(_) | ParsedComponent::LengthPercentage(_) => {
+            value.to_css_string(printer()).ok().map(|t| if t == "0" { "0px".into() } else { leading_zeros(&t) })
+        }
         _ => value.to_css_string(printer()).ok().map(|t| leading_zeros(&t)),
     }
 }

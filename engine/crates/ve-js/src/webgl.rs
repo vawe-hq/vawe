@@ -10,8 +10,8 @@ use libloading::Library;
 use std::cell::Cell;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use ve_dom::NodeId;
 
 type Ptr = *const c_void;
@@ -424,14 +424,21 @@ fn angle_dirs() -> Vec<PathBuf> {
 }
 
 fn lib_name(stem: &str) -> String {
-    if cfg!(target_os = "macos") { format!("lib{stem}.dylib") } else if cfg!(windows) { format!("lib{stem}.dll") } else { format!("lib{stem}.so") }
+    if cfg!(target_os = "macos") {
+        format!("lib{stem}.dylib")
+    } else if cfg!(windows) {
+        format!("lib{stem}.dll")
+    } else {
+        format!("lib{stem}.so")
+    }
 }
 
 fn load_angle() -> Result<Angle, String> {
     let dirs = angle_dirs();
-    let dir = dirs.iter().find(|d| d.join(lib_name("GLESv2")).is_file() && d.join(lib_name("EGL")).is_file()).ok_or_else(|| {
-        format!("no ANGLE build (libEGL and libGLESv2) in {}", dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", "))
-    })?;
+    let dir = dirs
+        .iter()
+        .find(|d| d.join(lib_name("GLESv2")).is_file() && d.join(lib_name("EGL")).is_file())
+        .ok_or_else(|| format!("no ANGLE build (libEGL and libGLESv2) in {}", dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", ")))?;
     let revision = std::fs::read_to_string(dir.join("REVISION"));
     if !revision.is_ok_and(|r| r.split_whitespace().any(|w| w == ANGLE_REVISION)) {
         return Err(format!("the ANGLE in {} is not revision {ANGLE_REVISION} (its REVISION file is missing or names another)", dir.display()));
@@ -491,7 +498,9 @@ fn load_angle() -> Result<Angle, String> {
 }
 
 fn angle() -> Result<&'static Angle, JsErrorBox> {
-    ANGLE.get_or_init(load_angle).as_ref().map_err(|e| JsErrorBox::generic(format!("WebGL needs ANGLE: {e}. Build it with engine/scripts/build-angle.sh, or set VE_ANGLE_DIR to the folder of that build")))
+    ANGLE.get_or_init(load_angle).as_ref().map_err(|e| {
+        JsErrorBox::generic(format!("WebGL needs ANGLE: {e}. Build it with engine/scripts/build-angle.sh, or set VE_ANGLE_DIR to the folder of that build"))
+    })
 }
 
 /// ANGLE's Metal backend draws black when contexts are current on two threads at once (measured: parallel pages read
@@ -960,7 +969,21 @@ fn op_ve_gl_names() -> (Vec<&'static str>, Vec<&'static str>) {
 /// A GL call with numeric arguments only: `f` indexes `SCALAR_NAMES`.
 #[op2(fast)]
 #[allow(clippy::too_many_arguments)]
-fn op_ve_gl(state: &mut OpState, ctx: u32, f: u32, a0: f64, a1: f64, a2: f64, a3: f64, a4: f64, a5: f64, a6: f64, a7: f64, a8: f64, a9: f64) -> Result<f64, JsErrorBox> {
+fn op_ve_gl(
+    state: &mut OpState,
+    ctx: u32,
+    f: u32,
+    a0: f64,
+    a1: f64,
+    a2: f64,
+    a3: f64,
+    a4: f64,
+    a5: f64,
+    a6: f64,
+    a7: f64,
+    a8: f64,
+    a9: f64,
+) -> Result<f64, JsErrorBox> {
     let (_lock, a, _) = current(state, ctx)?;
     call_scalar(&a.gl, f, [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9]).ok_or_else(|| JsErrorBox::generic("unknown GL call"))
 }
@@ -969,7 +992,24 @@ fn op_ve_gl(state: &mut OpState, ctx: u32, f: u32, a0: f64, a1: f64, a2: f64, a3
 /// the bound buffer object instead. js/webgl.js checks that `data` holds what the call touches.
 #[op2(fast)]
 #[allow(clippy::too_many_arguments)]
-fn op_ve_gl_data(state: &mut OpState, ctx: u32, f: u32, a0: f64, a1: f64, a2: f64, a3: f64, a4: f64, a5: f64, a6: f64, a7: f64, a8: f64, a9: f64, #[buffer] data: &mut [u8], null: bool, offset: f64) -> Result<f64, JsErrorBox> {
+fn op_ve_gl_data(
+    state: &mut OpState,
+    ctx: u32,
+    f: u32,
+    a0: f64,
+    a1: f64,
+    a2: f64,
+    a3: f64,
+    a4: f64,
+    a5: f64,
+    a6: f64,
+    a7: f64,
+    a8: f64,
+    a9: f64,
+    #[buffer] data: &mut [u8],
+    null: bool,
+    offset: f64,
+) -> Result<f64, JsErrorBox> {
     let (_lock, a, _) = current(state, ctx)?;
     let p = if null { offset as usize as *mut u8 } else { data.as_mut_ptr() };
     // SAFETY: js/webgl.js sized `data` for this call, or passes `null` with an offset into a bound GL buffer.
@@ -1019,7 +1059,11 @@ fn op_ve_gl_info_log(state: &mut OpState, ctx: u32, id: u32, program: bool) -> R
     let mut len = 0;
     // SAFETY: INFO_LOG_LENGTH is one int; the log fits `buf`.
     unsafe {
-        if program { (gl.GetProgramiv)(id, 0x8B84, &mut len) } else { (gl.GetShaderiv)(id, 0x8B84, &mut len) }
+        if program {
+            (gl.GetProgramiv)(id, 0x8B84, &mut len)
+        } else {
+            (gl.GetShaderiv)(id, 0x8B84, &mut len)
+        }
         let mut buf = vec![0u8; len.max(1) as usize];
         let mut written = 0;
         if program {
@@ -1224,7 +1268,8 @@ fn op_ve_gl_present(state: &mut OpState, ctx: u32) -> Result<(), JsErrorBox> {
     if !has(c, FLAG_PRESERVE) {
         c.clear(&a.gl);
     }
-    let frame = CanvasFrame { width: c.width.max(1) as u32, height: c.height.max(1) as u32, version: FRAMES.fetch_add(1, Ordering::Relaxed), rgba: rgba.into() };
+    let frame =
+        CanvasFrame { width: c.width.max(1) as u32, height: c.height.max(1) as u32, version: FRAMES.fetch_add(1, Ordering::Relaxed), rgba: rgba.into() };
     let node = c.node;
     state.borrow_mut::<PageState>().canvas_frames.insert(node, frame);
     Ok(())
@@ -1236,7 +1281,8 @@ fn op_ve_gl_present(state: &mut OpState, ctx: u32) -> Result<(), JsErrorBox> {
 fn op_ve_gl_snapshot(state: &mut OpState, ctx: u32) -> Result<String, JsErrorBox> {
     let (_lock, a, c) = current(state, ctx)?;
     let rgba = c.read_back(&a.gl);
-    let mut bitmap = ve_canvas::Bitmap::new(c.width.max(1) as u32, c.height.max(1) as u32).ok_or_else(|| JsErrorBox::generic("the drawing buffer is too large"))?;
+    let mut bitmap =
+        ve_canvas::Bitmap::new(c.width.max(1) as u32, c.height.max(1) as u32).ok_or_else(|| JsErrorBox::generic("the drawing buffer is too large"))?;
     bitmap.data_mut().copy_from_slice(&rgba);
     let url = format!("ve-gl:{ctx}");
     state.borrow_mut::<PageState>().images.insert(url.clone(), Some(Arc::new(bitmap)));
@@ -1295,7 +1341,20 @@ fn unpremultiplied(premul: &[u8]) -> Vec<u8> {
 /// The pixels are flipped (`flip`), premultiplied (`premultiply`) and packed into `format`/`type` first, as Blink does.
 #[op2(fast)]
 #[allow(clippy::too_many_arguments)]
-fn op_ve_gl_tex_staged(state: &mut OpState, ctx: u32, f: u32, target: u32, level: i32, a2: i32, a3: i32, a4: i32, format: u32, ty: u32, flip: bool, premultiply: bool) -> Result<(), JsErrorBox> {
+fn op_ve_gl_tex_staged(
+    state: &mut OpState,
+    ctx: u32,
+    f: u32,
+    target: u32,
+    level: i32,
+    a2: i32,
+    a3: i32,
+    a4: i32,
+    format: u32,
+    ty: u32,
+    flip: bool,
+    premultiply: bool,
+) -> Result<(), JsErrorBox> {
     let Some((w, h, mut rgba)) = canvases(state).staged.take() else { return Err(JsErrorBox::generic("no staged texture source")) };
     if flip {
         let row = w as usize * 4;
@@ -1310,7 +1369,9 @@ fn op_ve_gl_tex_staged(state: &mut OpState, ctx: u32, f: u32, target: u32, level
             }
         }
     }
-    let packed = pack(&rgba, format, ty).ok_or_else(|| JsErrorBox::type_error(format!("WebGL: texImage from a DOM source to format {format:#x} type {ty:#x} is not supported by the engine")))?;
+    let packed = pack(&rgba, format, ty).ok_or_else(|| {
+        JsErrorBox::type_error(format!("WebGL: texImage from a DOM source to format {format:#x} type {ty:#x} is not supported by the engine"))
+    })?;
     let (_lock, a, c) = current(state, ctx)?;
     let gl = &a.gl;
     let es3 = c.version == 2;
@@ -1372,8 +1433,26 @@ fn pack(rgba: &[u8], format: u32, ty: u32) -> Option<Vec<u8>> {
 deno_core::extension!(
     ve_webgl,
     ops = [
-        op_ve_gl_create, op_ve_gl_default_fb, op_ve_gl_resolve, op_ve_gl_resize, op_ve_gl_names, op_ve_gl, op_ve_gl_data, op_ve_gl_object, op_ve_gl_shader_source,
-        op_ve_gl_info_log, op_ve_gl_named, op_ve_gl_active, op_ve_gl_get, op_ve_gl_string, op_ve_gl_param, op_ve_gl_extension, op_ve_gl_buffer_read, op_ve_gl_present, op_ve_gl_snapshot,
-        op_ve_gl_source, op_ve_gl_tex_staged,
+        op_ve_gl_create,
+        op_ve_gl_default_fb,
+        op_ve_gl_resolve,
+        op_ve_gl_resize,
+        op_ve_gl_names,
+        op_ve_gl,
+        op_ve_gl_data,
+        op_ve_gl_object,
+        op_ve_gl_shader_source,
+        op_ve_gl_info_log,
+        op_ve_gl_named,
+        op_ve_gl_active,
+        op_ve_gl_get,
+        op_ve_gl_string,
+        op_ve_gl_param,
+        op_ve_gl_extension,
+        op_ve_gl_buffer_read,
+        op_ve_gl_present,
+        op_ve_gl_snapshot,
+        op_ve_gl_source,
+        op_ve_gl_tex_staged,
     ]
 );

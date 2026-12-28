@@ -41,7 +41,9 @@ pub fn collect_style_sources_in(doc: &Document, document: NodeId, base_dir: &Pat
                 if href.contains("://") {
                     continue;
                 }
-                if let Ok(text) = ve_dom::contain::resolve_contained(base_dir, base_dir, href).map_err(|_| ()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ())) {
+                if let Ok(text) =
+                    ve_dom::contain::resolve_contained(base_dir, base_dir, href).map_err(|_| ()).and_then(|p| std::fs::read_to_string(p).map_err(|_| ()))
+                {
                     sheets.push(crate::rebase::rebase_urls(&text, href));
                 }
             }
@@ -111,7 +113,12 @@ pub(crate) fn rank(origin: Origin, important: bool) -> u8 {
 }
 
 /// `animated`: the values an animation gives this element's custom properties now.
-pub(crate) fn resolve_custom(parent: Option<&Arc<BTreeMap<String, String>>>, cands: &[Candidate], registered: &BTreeMap<String, Arc<RegisteredProperty>>, animated: &[(String, String)]) -> Arc<BTreeMap<String, String>> {
+pub(crate) fn resolve_custom(
+    parent: Option<&Arc<BTreeMap<String, String>>>,
+    cands: &[Candidate],
+    registered: &BTreeMap<String, Arc<RegisteredProperty>>,
+    animated: &[(String, String)],
+) -> Arc<BTreeMap<String, String>> {
     let own: Vec<&RawDecl> = cands.iter().map(|c| c.decl).filter(|d| d.name.starts_with("--")).collect();
     if own.is_empty() && registered.is_empty() && animated.is_empty() {
         return parent.cloned().unwrap_or_default();

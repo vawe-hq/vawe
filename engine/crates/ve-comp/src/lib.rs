@@ -3,13 +3,13 @@
 
 pub mod blur;
 pub mod fx;
-pub mod lighting;
-pub mod turbulence;
-pub mod warp;
 #[cfg(feature = "gpu")]
 pub mod gpu;
+pub mod lighting;
 #[cfg(feature = "gpu")]
 mod reuse;
+pub mod turbulence;
+pub mod warp;
 #[cfg(feature = "gpu")]
 pub use gpu::GpuCompositor;
 #[cfg(feature = "cpu")]

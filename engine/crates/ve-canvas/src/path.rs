@@ -174,7 +174,9 @@ impl Pen<'_> {
         let (x0, x1) = if w < 0.0 { (x + w, x) } else { (x, x + w) };
         let (y0, y1) = if h < 0.0 { (y + h, y) } else { (y, y + h) };
         let (w, h) = (x1 - x0, y1 - y0);
-        let scale = [(w / (r[0] + r[1]).max(1e-9)), (w / (r[3] + r[2]).max(1e-9)), (h / (r[0] + r[3]).max(1e-9)), (h / (r[1] + r[2]).max(1e-9))].into_iter().fold(1.0f64, f64::min);
+        let scale = [(w / (r[0] + r[1]).max(1e-9)), (w / (r[3] + r[2]).max(1e-9)), (h / (r[0] + r[3]).max(1e-9)), (h / (r[1] + r[2]).max(1e-9))]
+            .into_iter()
+            .fold(1.0f64, f64::min);
         let r: Vec<f64> = r.iter().map(|v| v * scale).collect();
         let rr = RoundedRect::new(x0, y0, x1, y1, RoundedRectRadii::new(r[0], r[1], r[2], r[3]));
         let ctm = self.ctm;

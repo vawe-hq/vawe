@@ -6,10 +6,13 @@
 
 use crate::lighting::{Light, Shading};
 use crate::turbulence::{self, Noise};
-use ve_paint::svgfilter::{Facts, SvgFilter, inputs};
 use std::sync::OnceLock;
 use usvg::BlendMode;
-use usvg::filter::{ColorChannel, ColorInterpolation, ColorMatrixKind, CompositeOperator, EdgeMode, Filter, Input, Kind, LightSource, MorphologyOperator, Primitive, TransferFunction, TurbulenceKind};
+use usvg::filter::{
+    ColorChannel, ColorInterpolation, ColorMatrixKind, CompositeOperator, EdgeMode, Filter, Input, Kind, LightSource, MorphologyOperator, Primitive,
+    TransferFunction, TurbulenceKind,
+};
+use ve_paint::svgfilter::{Facts, SvgFilter, inputs};
 
 struct Img {
     w: usize,
@@ -163,24 +166,54 @@ fn matrix_of(kind: &ColorMatrixKind) -> [f32; 20] {
         ColorMatrixKind::Saturate(s) => {
             let s = s.get();
             [
-                0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s, 0.0, 0.0,
-                0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s, 0.0, 0.0,
-                0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s, 0.0, 0.0,
-                0.0, 0.0, 0.0, 1.0, 0.0,
+                0.213 + 0.787 * s,
+                0.715 - 0.715 * s,
+                0.072 - 0.072 * s,
+                0.0,
+                0.0,
+                0.213 - 0.213 * s,
+                0.715 + 0.285 * s,
+                0.072 - 0.072 * s,
+                0.0,
+                0.0,
+                0.213 - 0.213 * s,
+                0.715 - 0.715 * s,
+                0.072 + 0.928 * s,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
             ]
         }
         ColorMatrixKind::HueRotate(deg) => {
             let (s, c) = deg.to_radians().sin_cos();
             [
-                0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0.0, 0.0,
-                0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0.0, 0.0,
-                0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0.0, 0.0,
-                0.0, 0.0, 0.0, 1.0, 0.0,
+                0.213 + c * 0.787 - s * 0.213,
+                0.715 - c * 0.715 - s * 0.715,
+                0.072 - c * 0.072 + s * 0.928,
+                0.0,
+                0.0,
+                0.213 - c * 0.213 + s * 0.143,
+                0.715 + c * 0.285 + s * 0.140,
+                0.072 - c * 0.072 - s * 0.283,
+                0.0,
+                0.0,
+                0.213 - c * 0.213 - s * 0.787,
+                0.715 - c * 0.715 + s * 0.715,
+                0.072 + c * 0.928 + s * 0.072,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0.0,
             ]
         }
-        ColorMatrixKind::LuminanceToAlpha => [
-            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2125, 0.7154, 0.0721, 0.0, 0.0,
-        ],
+        ColorMatrixKind::LuminanceToAlpha => [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.2125, 0.7154, 0.0721, 0.0, 0.0],
     }
 }
 
@@ -417,7 +450,11 @@ impl Run<'_> {
             }
             Kind::Morphology(m) => {
                 let r = |flat: bool, v: f32, s: f64| if flat { 0 } else { (v as f64 * s).round() as usize };
-                morphology(&inp(m.input())?, m.operator() == MorphologyOperator::Dilate, (r(facts.flat.0, m.radius_x().get(), c.sx), r(facts.flat.1, m.radius_y().get(), c.sy)))
+                morphology(
+                    &inp(m.input())?,
+                    m.operator() == MorphologyOperator::Dilate,
+                    (r(facts.flat.0, m.radius_x().get(), c.sx), r(facts.flat.1, m.radius_y().get(), c.sy)),
+                )
             }
             Kind::ConvolveMatrix(m) => convolve(&inp(m.input())?, m, c.pixel_rect(self.input_rect(m.input()))),
             Kind::Tile(t) => {
@@ -544,8 +581,16 @@ impl Run<'_> {
                 img
             }
             Kind::Turbulence(t) => self.turbulence(t, p.rect(), linear),
-            Kind::DiffuseLighting(l) => self.lighting(&inp(l.input())?, (l.surface_scale(), l.diffuse_constant(), None), l.lighting_color(), l.light_source(), linear),
-            Kind::SpecularLighting(l) => self.lighting(&inp(l.input())?, (l.surface_scale(), 1.0, Some((l.specular_constant(), l.specular_exponent()))), l.lighting_color(), l.light_source(), linear),
+            Kind::DiffuseLighting(l) => {
+                self.lighting(&inp(l.input())?, (l.surface_scale(), l.diffuse_constant(), None), l.lighting_color(), l.light_source(), linear)
+            }
+            Kind::SpecularLighting(l) => self.lighting(
+                &inp(l.input())?,
+                (l.surface_scale(), 1.0, Some((l.specular_constant(), l.specular_exponent()))),
+                l.lighting_color(),
+                l.light_source(),
+                linear,
+            ),
             other => return Err(format!("the filter primitive {} is not supported", kind_name(other))),
         };
         out.linear = linear;
@@ -574,7 +619,12 @@ impl Run<'_> {
         };
         // Skia maps surfaceScale into layer pixels like a z length, so the relief looks the same at any resolution.
         let surface_scale = (surface_scale as f64 * (c.sx + c.sy) / 2.0) as f32;
-        let shading = Shading { surface_scale, kd, specular, color: flood_color([color.red as f32 / 255.0, color.green as f32 / 255.0, color.blue as f32 / 255.0], linear) };
+        let shading = Shading {
+            surface_scale,
+            kd,
+            specular,
+            color: flood_color([color.red as f32 / 255.0, color.green as f32 / 255.0, color.blue as f32 / 255.0], linear),
+        };
         Img { w: src.w, h: src.h, d: crate::lighting::light(&src.d, src.w, src.h, &shading, light), linear }
     }
 
@@ -806,7 +856,9 @@ mod tests {
 
     /// Runs the primitives `body` on an `N` x `N` image whose pixels are `src`, in sRGB, over the whole image.
     fn run(body: &str, src: impl Fn(usize, usize) -> [u8; 4]) -> Vec<[u8; 4]> {
-        let markup = format!("<svg xmlns='http://www.w3.org/2000/svg' width='{N}' height='{N}'><filter id='f' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'>{body}</filter><rect width='{N}' height='{N}' filter='url(#f)'/></svg>");
+        let markup = format!(
+            "<svg xmlns='http://www.w3.org/2000/svg' width='{N}' height='{N}'><filter id='f' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'>{body}</filter><rect width='{N}' height='{N}' filter='url(#f)'/></svg>"
+        );
         let (f, _) = ve_paint::svgfilter::resolve(&markup, (0.0, 0.0)).unwrap();
         let mut px: Vec<u8> = (0..N * N).flat_map(|i| src(i % N, i / N)).collect();
         apply(&f, f.to_layer, &mut px, N, N).unwrap();

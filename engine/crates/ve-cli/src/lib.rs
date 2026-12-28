@@ -251,7 +251,32 @@ enum Command {
 
 fn dispatch(cli: Cli) -> Result<(), CliError> {
     match cli.command {
-        Command::Render { page, fps, duration, from, to, out, size, aspect, final_quality, draft: _, small, blur, workers, videotoolbox, fake, timings, hash_frames, motion, params, prores, still_at, still_out, still_size, root } => {
+        Command::Render {
+            page,
+            fps,
+            duration,
+            from,
+            to,
+            out,
+            size,
+            aspect,
+            final_quality,
+            draft: _,
+            small,
+            blur,
+            workers,
+            videotoolbox,
+            fake,
+            timings,
+            hash_frames,
+            motion,
+            params,
+            prores,
+            still_at,
+            still_out,
+            still_size,
+            root,
+        } => {
             if fps.is_nan() || fps <= 0.0 {
                 return Err(CliError::new(ExitCode::Usage, "--fps must be above 0", "use for example --fps 60"));
             }
@@ -264,22 +289,69 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
                 (None, Some(a)) => render::size_for_aspect(&a, default_size)?,
                 (None, None) => default_size,
             };
-            let quality = if final_quality { Quality::Final } else if small { Quality::Small } else { Quality::Draft };
+            let quality = if final_quality {
+                Quality::Final
+            } else if small {
+                Quality::Small
+            } else {
+                Quality::Draft
+            };
             let still = match (still_at, still_out) {
                 (Some(t), Some(p)) => Some((t, p, still_size.as_deref().map(render::parse_size).transpose()?)),
                 (None, None) => None,
-                _ => return Err(CliError::new(ExitCode::Usage, "--still-at and --still-out must be passed together", "pass both --still-at <s> and --still-out <file.png>")),
+                _ => {
+                    return Err(CliError::new(
+                        ExitCode::Usage,
+                        "--still-at and --still-out must be passed together",
+                        "pass both --still-at <s> and --still-out <file.png>",
+                    ));
+                }
             };
-            let opts = render::RenderOpts { fps, duration, from, to, size, quality, blur, workers, videotoolbox, fake, search: params::search_for(&params)?, prores, root, timings, hash_frames, motion, still };
+            let opts = render::RenderOpts {
+                fps,
+                duration,
+                from,
+                to,
+                size,
+                quality,
+                blur,
+                workers,
+                videotoolbox,
+                fake,
+                search: params::search_for(&params)?,
+                prores,
+                root,
+                timings,
+                hash_frames,
+                motion,
+                still,
+            };
             render::run_render(&page, &opts, &out)
         }
         Command::Still { page, t, out, size, root } => render::run_still(&page, t, render::parse_size(&size)?, &out, root.as_deref()),
         Command::Check { page, root } => check::run_check(&page, root.as_deref()),
         Command::Conformance { dir, strict, chrome_ref, min_ssim } => conformance::run_conformance(&dir, strict, chrome_ref.as_deref(), min_ssim),
-        Command::Verify { paths, golden, golden_file, at, size, min_ssim, out, no_chrome, boxes, timings, vawe_repo, refs_cache, chrome_jobs, root: core_root } => {
+        Command::Verify {
+            paths,
+            golden,
+            golden_file,
+            at,
+            size,
+            min_ssim,
+            out,
+            no_chrome,
+            boxes,
+            timings,
+            vawe_repo,
+            refs_cache,
+            chrome_jobs,
+            root: core_root,
+        } => {
             let repo = vawe_repo.or_else(tools::refs::default_repo);
             let (pages, root, skipped) = if golden {
-                let repo = repo.clone().ok_or_else(|| CliError::new(ExitCode::Usage, "--golden needs the vawe repo", "run it inside a vawe checkout, or pass --vawe-repo <checkout>"))?;
+                let repo = repo.clone().ok_or_else(|| {
+                    CliError::new(ExitCode::Usage, "--golden needs the vawe repo", "run it inside a vawe checkout, or pass --vawe-repo <checkout>")
+                })?;
                 let (pages, skipped) = tools::verify::golden_pages(golden_file.as_deref(), &repo)?;
                 (pages, Some(repo), skipped)
             } else {
@@ -288,7 +360,15 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             for p in &skipped {
                 eprintln!("skipped: not in this checkout: {}", p.display());
             }
-            let opts = tools::verify::VerifyOpts { size: size.as_deref().map(render::parse_size).transpose()?, at: at.map(|a| tools::verify::parse_times(&a)).transpose()?, min_ssim, out, chrome: !no_chrome, timings, root: core_root };
+            let opts = tools::verify::VerifyOpts {
+                size: size.as_deref().map(render::parse_size).transpose()?,
+                at: at.map(|a| tools::verify::parse_times(&a)).transpose()?,
+                min_ssim,
+                out,
+                chrome: !no_chrome,
+                timings,
+                root: core_root,
+            };
             let refs = tools::refs::ChromeRefs { cache: refs_cache.unwrap_or_else(tools::refs::default_cache), vawe_repo: repo, jobs: chrome_jobs };
             let result = if boxes { tools::boxes::run_boxes(&pages, &opts, &refs) } else { tools::verify::run_verify(&pages, root.as_deref(), &opts, &refs) };
             if !skipped.is_empty() {

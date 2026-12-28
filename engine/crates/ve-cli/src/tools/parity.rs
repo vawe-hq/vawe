@@ -43,9 +43,9 @@ pub struct ParamBound {
 
 /// Parses `--param key=min:max:step` into a `ParamBound`.
 pub fn parse_bound(spec: &str) -> Result<ParamBound, CliError> {
-    let (key, rest) = spec.split_once('=').ok_or_else(|| {
-        CliError::new(ExitCode::Usage, format!("invalid --param {spec:?}"), "use --param key=min:max:step (e.g. t5=5.0:5.8:0.15)")
-    })?;
+    let (key, rest) = spec
+        .split_once('=')
+        .ok_or_else(|| CliError::new(ExitCode::Usage, format!("invalid --param {spec:?}"), "use --param key=min:max:step (e.g. t5=5.0:5.8:0.15)"))?;
     let parts: Vec<&str> = rest.split(':').collect();
     if parts.len() != 3 {
         return Err(CliError::new(ExitCode::Usage, format!("invalid bounds {rest:?}"), "use min:max:step"));
@@ -85,21 +85,21 @@ pub fn decode_ref_bank(ref_video: &Path, size: (u32, u32), fps: f64, from: Optio
         "rgba".to_string(),
         "-".to_string(),
     ]);
-    let out = Command::new("ffmpeg")
-        .args(&args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|e| CliError::io(ref_video, &e))?;
+    let out = Command::new("ffmpeg").args(&args).stdout(Stdio::piped()).stderr(Stdio::piped()).output().map_err(|e| CliError::io(ref_video, &e))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(CliError::new(ExitCode::Io, format!("ffmpeg decode failed: {}", err.trim()), "check that ffmpeg is installed and the reference mp4 is readable"));
+        return Err(CliError::new(
+            ExitCode::Io,
+            format!("ffmpeg decode failed: {}", err.trim()),
+            "check that ffmpeg is installed and the reference mp4 is readable",
+        ));
     }
     let frame_bytes = (w as usize) * (h as usize) * 4;
     if frame_bytes == 0 || out.stdout.len() < frame_bytes {
         return Err(CliError::new(ExitCode::Io, "reference video produced 0 frames", "check the reference mp4"));
     }
-    let frames: Vec<Frame> = out.stdout.chunks_exact(frame_bytes).map(|c| Frame { width: w, height: h, format: PixelFormat::Rgba8, data: c.to_vec() }).collect();
+    let frames: Vec<Frame> =
+        out.stdout.chunks_exact(frame_bytes).map(|c| Frame { width: w, height: h, format: PixelFormat::Rgba8, data: c.to_vec() }).collect();
     let curve = motion_curve(&frames);
     let flow_curve = optical_flow_curve(&frames, fps);
     Ok(RefBank { frames, curve, flow_curve, fps, start_s, size })
@@ -196,7 +196,9 @@ pub fn evaluate_in_ram(page: &PageSource, bank: &RefBank, ssim_stride: usize) ->
         for w in 0..workers {
             let lo = w * chunk_size;
             let hi = (lo + chunk_size).min(n);
-            if lo >= hi { continue; }
+            if lo >= hi {
+                continue;
+            }
             handles.push(s.spawn(move || -> Result<Vec<Frame>, CliError> {
                 let mut renderer = FrameRenderer::new(page, bank.size)?;
                 let mut part = Vec::with_capacity(hi - lo);
@@ -243,7 +245,9 @@ pub fn evaluate_in_ram(page: &PageSource, bank: &RefBank, ssim_stride: usize) ->
     for sec in 0..secs {
         let lo = (sec as f64 * bank.fps) as usize;
         let hi = (((sec + 1) as f64 * bank.fps) as usize).min(n);
-        if hi <= lo { continue; }
+        if hi <= lo {
+            continue;
+        }
         let err = (lo..hi).map(|i| (ours_curve[i] / max_o - bank.curve[i] / max_r).abs()).sum::<f64>() / (hi - lo) as f64;
         worst_motion.push((sec, err));
     }
@@ -267,16 +271,18 @@ pub fn read_params(html: &str) -> Option<BTreeMap<String, f64>> {
 
 pub fn write_params(html: &str, params: &BTreeMap<String, f64>) -> String {
     let Ok(block_re) = Regex::new(r"(const\s+PARAMS\s*=\s*\{)([^}]+)(\})") else { return html.to_string() };
-    block_re.replace(html, |caps: &regex::Captures| {
-        let mut body = caps[2].to_string();
-        for (k, v) in params {
-            if let Ok(re) = Regex::new(&format!(r"(\b{}\s*:\s*)-?\d+(?:\.\d+)?", regex::escape(k))) {
-                let formatted = format!("{v:.4}").trim_end_matches('0').trim_end_matches('.').to_string();
-                body = re.replace(&body, format!("${{1}}{formatted}")).into_owned();
+    block_re
+        .replace(html, |caps: &regex::Captures| {
+            let mut body = caps[2].to_string();
+            for (k, v) in params {
+                if let Ok(re) = Regex::new(&format!(r"(\b{}\s*:\s*)-?\d+(?:\.\d+)?", regex::escape(k))) {
+                    let formatted = format!("{v:.4}").trim_end_matches('0').trim_end_matches('.').to_string();
+                    body = re.replace(&body, format!("${{1}}{formatted}")).into_owned();
+                }
             }
-        }
-        format!("{}{}{}", &caps[1], body, &caps[3])
-    }).into_owned()
+            format!("{}{}{}", &caps[1], body, &caps[3])
+        })
+        .into_owned()
 }
 
 pub fn run_parity(
@@ -325,7 +331,17 @@ pub fn run_parity(
     Ok(())
 }
 
-pub fn run_tune(page_path: &Path, ref_video: &Path, bounds: &[ParamBound], rounds: usize, size: (u32, u32), fps: f64, from: Option<f64>, to: Option<f64>, root: Option<&Path>) -> Result<(), CliError> {
+pub fn run_tune(
+    page_path: &Path,
+    ref_video: &Path,
+    bounds: &[ParamBound],
+    rounds: usize,
+    size: (u32, u32),
+    fps: f64,
+    from: Option<f64>,
+    to: Option<f64>,
+    root: Option<&Path>,
+) -> Result<(), CliError> {
     let t0 = Instant::now();
     let html = std::fs::read_to_string(page_path).map_err(|e| CliError::io(page_path, &e))?;
     let mut best = read_params(&html).ok_or_else(|| {
@@ -355,7 +371,9 @@ pub fn run_tune(page_path: &Path, ref_video: &Path, bounds: &[ParamBound], round
             let mut key_imp = false;
             for dir in [-1.0, 1.0] {
                 let cand_val = (cur + dir * step).clamp(b.min, b.max);
-                if (cand_val - cur).abs() < 1e-6 { continue; }
+                if (cand_val - cur).abs() < 1e-6 {
+                    continue;
+                }
                 let mut cand = best.clone();
                 cand.insert(b.key.clone(), cand_val);
                 let loss = eval(&cand)?;
@@ -372,11 +390,20 @@ pub fn run_tune(page_path: &Path, ref_video: &Path, bounds: &[ParamBound], round
                 steps.insert(b.key.clone(), step * 0.5);
             }
         }
-        if !any && r > 1 { break; }
+        if !any && r > 1 {
+            break;
+        }
     }
 
     std::fs::write(page_path, write_params(&html, &best)).map_err(|e| CliError::io(page_path, &e))?;
-    println!("✓ in-RAM tune ({} param(s), {} improvement(s)) in {:.2} s: loss {:.4} -> {:.4}", bounds.len(), improvements, t0.elapsed().as_secs_f64(), start_loss, best_loss);
+    println!(
+        "✓ in-RAM tune ({} param(s), {} improvement(s)) in {:.2} s: loss {:.4} -> {:.4}",
+        bounds.len(),
+        improvements,
+        t0.elapsed().as_secs_f64(),
+        start_loss,
+        best_loss
+    );
     let summary: Vec<String> = best.iter().map(|(k, v)| format!("{k}={v:.3}")).collect();
     println!("  params: {}", summary.join(", "));
     Ok(())
@@ -417,20 +444,28 @@ pub struct DetectedBox {
 /// via border-background differencing and 4-connected component labeling. Pure.
 pub fn extract_frame_boxes(frame: &Frame, max_boxes: usize) -> Vec<DetectedBox> {
     let (w, h) = (frame.width as usize, frame.height as usize);
-    if w < 8 || h < 8 { return Vec::new(); }
+    if w < 8 || h < 8 {
+        return Vec::new();
+    }
     let px = frame.data.as_chunks::<4>().0;
     // Estimate background color from the 4 screen borders.
     let (mut br, mut bg, mut bb, mut bn) = (0u64, 0u64, 0u64, 0u64);
     for x in 0..w {
         for y in [0, h - 1] {
             let p = px[y * w + x];
-            br += p[0] as u64; bg += p[1] as u64; bb += p[2] as u64; bn += 1;
+            br += p[0] as u64;
+            bg += p[1] as u64;
+            bb += p[2] as u64;
+            bn += 1;
         }
     }
     for y in 1..h - 1 {
         for x in [0, w - 1] {
             let p = px[y * w + x];
-            br += p[0] as u64; bg += p[1] as u64; bb += p[2] as u64; bn += 1;
+            br += p[0] as u64;
+            bg += p[1] as u64;
+            bb += p[2] as u64;
+            bn += 1;
         }
     }
     let (mr, mg, mb) = ((br / bn) as f64, (bg / bn) as f64, (bb / bn) as f64);
@@ -438,7 +473,9 @@ pub fn extract_frame_boxes(frame: &Frame, max_boxes: usize) -> Vec<DetectedBox> 
     for i in 0..w * h {
         let p = px[i];
         let d = ((p[0] as f64 - mr).powi(2) + (p[1] as f64 - mg).powi(2) + (p[2] as f64 - mb).powi(2)).sqrt();
-        if d > 48.0 { fg[i] = true; }
+        if d > 48.0 {
+            fg[i] = true;
+        }
     }
     let mut seen = vec![false; w * h];
     let mut queue = Vec::new();
@@ -447,7 +484,9 @@ pub fn extract_frame_boxes(frame: &Frame, max_boxes: usize) -> Vec<DetectedBox> 
     for y in 0..h {
         for x in 0..w {
             let idx = y * w + x;
-            if !fg[idx] || seen[idx] { continue; }
+            if !fg[idx] || seen[idx] {
+                continue;
+            }
             seen[idx] = true;
             queue.clear();
             queue.push((x, y));
@@ -458,8 +497,14 @@ pub fn extract_frame_boxes(frame: &Frame, max_boxes: usize) -> Vec<DetectedBox> 
                 let (cx, cy) = queue[q];
                 q += 1;
                 let p = px[cy * w + cx];
-                sr += p[0] as u64; sg += p[1] as u64; sb += p[2] as u64; cnt += 1;
-                x0 = x0.min(cx); y0 = y0.min(cy); x1 = x1.max(cx); y1 = y1.max(cy);
+                sr += p[0] as u64;
+                sg += p[1] as u64;
+                sb += p[2] as u64;
+                cnt += 1;
+                x0 = x0.min(cx);
+                y0 = y0.min(cy);
+                x1 = x1.max(cx);
+                y1 = y1.max(cy);
                 for (nx, ny) in [(cx.wrapping_sub(1), cy), (cx + 1, cy), (cx, cy.wrapping_sub(1)), (cx, cy + 1)] {
                     if nx < w && ny < h {
                         let ni = ny * w + nx;
@@ -497,8 +542,26 @@ pub fn run_boxes(ref_video: &Path, times: &[f64], size: (u32, u32), out: &Path) 
     let mut json = String::from("{\n  \"shots\": [\n");
     for (idx, &t) in times.iter().enumerate() {
         let res = Command::new("ffmpeg")
-            .args(["-v", "error", "-ss", &format!("{t:.3}"), "-i", &ref_video.to_string_lossy(), "-frames:v", "1", "-vf", &format!("scale={w}:{h}"), "-f", "rawvideo", "-pix_fmt", "rgba", "-"])
-            .stdout(Stdio::piped()).stderr(Stdio::piped()).output()
+            .args([
+                "-v",
+                "error",
+                "-ss",
+                &format!("{t:.3}"),
+                "-i",
+                &ref_video.to_string_lossy(),
+                "-frames:v",
+                "1",
+                "-vf",
+                &format!("scale={w}:{h}"),
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgba",
+                "-",
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()
             .map_err(|e| CliError::io(ref_video, &e))?;
         let boxes = if res.status.success() && res.stdout.len() >= frame_bytes {
             let f = Frame { width: w, height: h, format: PixelFormat::Rgba8, data: res.stdout[..frame_bytes].to_vec() };
@@ -506,12 +569,17 @@ pub fn run_boxes(ref_video: &Path, times: &[f64], size: (u32, u32), out: &Path) 
         } else {
             Vec::new()
         };
-        let bs: Vec<String> = boxes.iter().map(|b| format!("{{\"x\":{:.3},\"y\":{:.3},\"w\":{:.3},\"h\":{:.3},\"area\":{:.3},\"hex\":\"{}\"}}", b.x, b.y, b.w, b.h, b.area, b.hex)).collect();
+        let bs: Vec<String> = boxes
+            .iter()
+            .map(|b| format!("{{\"x\":{:.3},\"y\":{:.3},\"w\":{:.3},\"h\":{:.3},\"area\":{:.3},\"hex\":\"{}\"}}", b.x, b.y, b.w, b.h, b.area, b.hex))
+            .collect();
         json.push_str(&format!("    {{\"t\":{t:.2},\"boxes\":[{}]}}{}\n", bs.join(","), if idx + 1 < times.len() { "," } else { "" }));
     }
     json.push_str("  ]\n}\n");
     if let Some(parent) = out.parent() {
-        if !parent.as_os_str().is_empty() { std::fs::create_dir_all(parent).map_err(|e| CliError::io(parent, &e))?; }
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(|e| CliError::io(parent, &e))?;
+        }
     }
     std::fs::write(out, &json).map_err(|e| CliError::io(out, &e))?;
     println!("✓ layout boxes ({} shot(s) @ {}x{}) in {:.2} s -> {}", times.len(), w, h, t0.elapsed().as_secs_f64(), out.display());

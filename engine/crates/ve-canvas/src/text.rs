@@ -78,7 +78,8 @@ pub fn parse_font(text: &str, base: &FontSpec) -> Option<FontSpec> {
             "bold" => out.weight = 700.0,
             "bolder" => out.weight = 700.0,
             "lighter" => out.weight = 300.0,
-            "normal" | "small-caps" | "condensed" | "expanded" | "semi-condensed" | "semi-expanded" | "ultra-condensed" | "extra-condensed" | "extra-expanded" | "ultra-expanded" => {}
+            "normal" | "small-caps" | "condensed" | "expanded" | "semi-condensed" | "semi-expanded" | "ultra-condensed" | "extra-condensed"
+            | "extra-expanded" | "ultra-expanded" => {}
             w => out.weight = w.parse::<f32>().ok().filter(|v| (1.0..=1000.0).contains(v))?,
         }
         rest = rest[end..].trim();

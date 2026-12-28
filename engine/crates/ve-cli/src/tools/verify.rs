@@ -135,7 +135,8 @@ fn page_fps(source: &PageSource) -> f64 {
 
 pub fn parse_times(list: &str) -> Result<Vec<f64>, CliError> {
     let bad = |s: &str| CliError::new(ExitCode::Usage, format!("--at {s:?} is not a number of seconds"), "use for example --at 0,1.5,3");
-    let times = list.split(',').map(|s| s.trim().parse::<f64>().ok().filter(|t| t.is_finite() && *t >= 0.0).ok_or_else(|| bad(s))).collect::<Result<Vec<_>, _>>()?;
+    let times =
+        list.split(',').map(|s| s.trim().parse::<f64>().ok().filter(|t| t.is_finite() && *t >= 0.0).ok_or_else(|| bad(s))).collect::<Result<Vec<_>, _>>()?;
     Ok(times)
 }
 
@@ -174,7 +175,12 @@ pub fn verify_page(path: &Path, label: &str, opts: &VerifyOpts, refs: &ChromeRef
     let report = check_source(&source);
     r.check_ok = report.is_clean();
     if !r.check_ok {
-        r.problems.push(format!("check: css [{}] dom [{}] page [{}]", report.unsupported_css.join(", "), report.unsupported_dom.join(", "), report.page_problems.join("; ")));
+        r.problems.push(format!(
+            "check: css [{}] dom [{}] page [{}]",
+            report.unsupported_css.join(", "),
+            report.unsupported_dom.join(", "),
+            report.page_problems.join("; ")
+        ));
     }
     let (times, size, seeks) = match plan(&source, opts) {
         Ok(p) => p,
@@ -245,7 +251,9 @@ fn compare_with_chrome(path: &Path, label: &str, size: (u32, u32), opts: &Verify
         r.min_psnr = Some(r.min_psnr.map_or(p, |m| m.min(p)));
         if s < opts.min_ssim {
             let name = format!("{stem}@{}.png", time_key(*t));
-            let written = std::fs::create_dir_all(&opts.out).map_err(|e| e.to_string()).and_then(|()| ve_encode::write_png(&side_by_side(frame, &chrome), &opts.out.join(&name)).map_err(|e| e.to_string()));
+            let written = std::fs::create_dir_all(&opts.out)
+                .map_err(|e| e.to_string())
+                .and_then(|()| ve_encode::write_png(&side_by_side(frame, &chrome), &opts.out.join(&name)).map_err(|e| e.to_string()));
             match written {
                 Ok(()) => r.images.push(IndexRow { title: format!("{label} @ {} s: ssim {s:.4}, psnr {p:.1} dB", time_key(*t)), image: name }),
                 Err(e) => r.problems.push(format!("side-by-side at {} s not written: {e}", time_key(*t))),
@@ -276,7 +284,16 @@ pub fn print_table(results: &[PageResult], opts: &VerifyOpts) {
         let det = cell(r.determinism_ok, |ok| if ok { "ok" } else { "FAIL" }.to_string(), "-");
         let s = cell(r.min_ssim, |v| format!("{v:.4}"), if opts.chrome { "-" } else { "skipped" });
         let p = cell(r.min_psnr, |v| format!("{v:.1}"), if opts.chrome { "-" } else { "skipped" });
-        println!("{:<width$}  {:>5}  {:>11}  {:>6}  {:>8}  {:>8}  {}", r.label, if r.check_ok { "ok" } else { "FAIL" }, det, r.frames, s, p, if r.passed() { "PASS" } else { "FAIL" });
+        println!(
+            "{:<width$}  {:>5}  {:>11}  {:>6}  {:>8}  {:>8}  {}",
+            r.label,
+            if r.check_ok { "ok" } else { "FAIL" },
+            det,
+            r.frames,
+            s,
+            p,
+            if r.passed() { "PASS" } else { "FAIL" }
+        );
     }
     for r in results.iter().filter(|r| !r.passed()) {
         for p in &r.problems {
@@ -344,7 +361,11 @@ pub fn golden_pages(file: Option<&Path>, repo: &Path) -> Result<(Vec<PathBuf>, V
     let (pages, skipped): (Vec<PathBuf>, Vec<PathBuf>) = listed.into_iter().partition(|p| p.is_file());
     if pages.is_empty() {
         let missing: Vec<String> = skipped.iter().map(|p| p.display().to_string()).collect();
-        return Err(CliError::new(ExitCode::Io, format!("golden pages not found:\n{}", missing.join("\n")), "point --vawe-repo at the vawe checkout that holds them"));
+        return Err(CliError::new(
+            ExitCode::Io,
+            format!("golden pages not found:\n{}", missing.join("\n")),
+            "point --vawe-repo at the vawe checkout that holds them",
+        ));
     }
     Ok((pages, skipped))
 }
@@ -368,9 +389,18 @@ pub fn run_verify(pages: &[PathBuf], root: Option<&Path>, opts: &VerifyOpts, ref
     }
     print_table(&results, opts);
     let failed = results.iter().filter(|r| !r.passed()).count();
-    println!("\n{} of {} pages pass{}", results.len() - failed, results.len(), if rows.is_empty() { String::new() } else { format!("; side by side: {}", opts.out.join("index.html").display()) });
+    println!(
+        "\n{} of {} pages pass{}",
+        results.len() - failed,
+        results.len(),
+        if rows.is_empty() { String::new() } else { format!("; side by side: {}", opts.out.join("index.html").display()) }
+    );
     if failed > 0 {
-        return Err(CliError::new(ExitCode::Contract, format!("{failed} page(s) failed verify"), "read the problem lines above; failing frames are in the --out folder"));
+        return Err(CliError::new(
+            ExitCode::Contract,
+            format!("{failed} page(s) failed verify"),
+            "read the problem lines above; failing frames are in the --out folder",
+        ));
     }
     Ok(())
 }

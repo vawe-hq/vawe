@@ -83,7 +83,8 @@ fn longhand_names(id: &PropertyId<'_>, out: &mut Vec<String>) {
 }
 
 /// The shorthand also resets these, which lightningcss does not list among its longhands.
-const FONT_RESETS: [Longhand; 4] = [Longhand::FontVariantNumeric, Longhand::FontVariantLigatures, Longhand::FontFeatureSettings, Longhand::FontVariationSettings];
+const FONT_RESETS: [Longhand; 4] =
+    [Longhand::FontVariantNumeric, Longhand::FontVariantLigatures, Longhand::FontFeatureSettings, Longhand::FontVariationSettings];
 
 /// The longhands `inherit`, `initial` and `unset` on `name` write.
 pub fn wide_longhands(name: &str) -> Vec<String> {
@@ -164,7 +165,9 @@ fn parse_decl(name: &str, value: &str) -> Parsed {
             match Longhand::from_name(&n) {
                 Some(l) => items.push(Item { longhand: Some(l), action: Action::Wide(kind, l) }),
                 // A property the engine cannot set holds its initial value everywhere, so there is nothing to carry over.
-                None if super::noop::NAMES.contains(&n.as_str()) || is_physical_property(&n) => items.push(Item { longhand: None, action: Action::Set(Decl::Inert) }),
+                None if super::noop::NAMES.contains(&n.as_str()) || is_physical_property(&n) => {
+                    items.push(Item { longhand: None, action: Action::Set(Decl::Inert) })
+                }
                 None => return Err(format!("{n} is not supported")),
             }
         }
@@ -219,7 +222,9 @@ fn without_linear(name: &str, value: &str) -> Option<(String, Vec<Option<String>
 
 fn with_linear(items: &[Item], curves: &[Option<String>]) -> Parsed {
     let timing = |item: &Item| match &item.action {
-        Action::Set(Decl::Css(P::AnimationTimingFunction(v, _))) => Some(v.iter().zip(curves).map(|(f, curve)| curve.clone().map_or_else(|| TimingFunction::Css(f.clone()), TimingFunction::Linear)).collect()),
+        Action::Set(Decl::Css(P::AnimationTimingFunction(v, _))) => {
+            Some(v.iter().zip(curves).map(|(f, curve)| curve.clone().map_or_else(|| TimingFunction::Css(f.clone()), TimingFunction::Linear)).collect())
+        }
         _ => None,
     };
     Ok(Arc::new(items.iter().map(|i| timing(i).map_or_else(|| i.clone(), |v| Item { longhand: i.longhand, action: Action::Set(Decl::Timing(v)) })).collect()))
@@ -405,13 +410,27 @@ impl StyleEngine {
         let mut warnings = Vec::new();
         for css in &sources.sheets {
             let sheet = parse_sheet(css);
-            warnings.extend(sheet.warnings.iter().map(|w| Unsupported { element: "<stylesheet>".into(), property: String::new(), value: String::new(), reason: w.clone(), warning: false }));
+            warnings.extend(sheet.warnings.iter().map(|w| Unsupported {
+                element: "<stylesheet>".into(),
+                property: String::new(),
+                value: String::new(),
+                reason: w.clone(),
+                warning: false,
+            }));
             rules.extend(sheet.rules.into_iter().map(|rule| RankedRule { origin: Origin::Author, rule }));
             font_faces.extend(sheet.font_faces);
             keyframes.extend(sheet.keyframes);
             registered.extend(sheet.registered.into_iter().map(|r| (r.name.clone(), Arc::new(r))));
         }
-        let engine = StyleEngine { rules: Arc::new(rules), font_faces: Arc::new(font_faces), keyframes: Arc::new(keyframes), registered: Arc::new(registered), unsupported: Arc::new(Vec::new()), cache: Arc::default(), viewport: (1920.0, 1080.0) };
+        let engine = StyleEngine {
+            rules: Arc::new(rules),
+            font_faces: Arc::new(font_faces),
+            keyframes: Arc::new(keyframes),
+            registered: Arc::new(registered),
+            unsupported: Arc::new(Vec::new()),
+            cache: Arc::default(),
+            viewport: (1920.0, 1080.0),
+        };
         let mut found = warnings;
         found.extend(engine.scan_rules());
         StyleEngine { unsupported: Arc::new(found), ..engine }
@@ -490,7 +509,13 @@ impl StyleEngine {
 
     fn cx_for(&self, style: &ComputedStyle, parent: Option<&ComputedStyle>, root_fs: f32) -> Cx {
         Cx {
-            len: LengthCtx { font_size: style.font_size, root_font_size: root_fs, vw: self.viewport.0, vh: self.viewport.1, font: FontUnits::fallback(style.font_size) },
+            len: LengthCtx {
+                font_size: style.font_size,
+                root_font_size: root_fs,
+                vw: self.viewport.0,
+                vh: self.viewport.1,
+                font: FontUnits::fallback(style.font_size),
+            },
             parent_color: parent.map_or(Rgba::BLACK, |p| p.color),
             parent_weight: parent.map_or(400.0, |p| p.font_weight),
         }
@@ -553,8 +578,10 @@ impl StyleEngine {
     pub fn resolve_animated(&self, doc: &Document, map: &mut StyleMap, animated: &Animated, measure: Measure) -> Vec<NodeId> {
         let Some(root) = doc.document_element() else { return Vec::new() };
         let root_fs = map.get(root).map_or(16.0, ComputedStyle::font_size);
-        let depended_on = |p: &P<'static>| longhand_of(p).is_none_or(|l| l.inherited() || matches!(l, Longhand::Display | Longhand::Position) || map.pinned.contains(&l));
-        let starts: BTreeSet<NodeId> = animated.custom.keys().copied().chain(animated.values.iter().filter(|(_, v)| v.iter().any(depended_on)).map(|(&n, _)| n)).collect();
+        let depended_on =
+            |p: &P<'static>| longhand_of(p).is_none_or(|l| l.inherited() || matches!(l, Longhand::Display | Longhand::Position) || map.pinned.contains(&l));
+        let starts: BTreeSet<NodeId> =
+            animated.custom.keys().copied().chain(animated.values.iter().filter(|(_, v)| v.iter().any(depended_on)).map(|(&n, _)| n)).collect();
         let quotes = !starts.is_empty() && doc.flat_descendants(root).into_iter().any(|n| doc.is_pseudo(n) && self.has_quotes(doc, n));
         let mut cascaded = Vec::new();
         if quotes {
@@ -583,7 +610,9 @@ impl StyleEngine {
 
     fn has_quotes(&self, doc: &Document, pseudo: NodeId) -> bool {
         let Some(of) = doc.parent(pseudo) else { return false };
-        self.rules.iter().any(|r| r.rule.decls.iter().any(|d| d.name == "content" && d.value.contains("quote")) && r.rule.selectors.match_specificity(doc, of, None).is_some())
+        self.rules.iter().any(|r| {
+            r.rule.decls.iter().any(|d| d.name == "content" && d.value.contains("quote")) && r.rule.selectors.match_specificity(doc, of, None).is_some()
+        })
     }
 
     fn resolve_into(&self, doc: &Document, map: &mut StyleMap, start: NodeId, root_fs: f32, measure: Measure) {
@@ -609,7 +638,16 @@ impl StyleEngine {
         }
     }
 
-    fn compute_element(&self, doc: &Document, node: NodeId, parent: Option<&ComputedStyle>, root_fs: f32, animated: &Animated, pinned: &mut Vec<Longhand>, measure: Measure) -> ComputedStyle {
+    fn compute_element(
+        &self,
+        doc: &Document,
+        node: NodeId,
+        parent: Option<&ComputedStyle>,
+        root_fs: f32,
+        animated: &Animated,
+        pinned: &mut Vec<Longhand>,
+        measure: Measure,
+    ) -> ComputedStyle {
         // A pseudo-element matches through its originating element.
         let of = doc.is_pseudo(node).then(|| doc.parent(node)).flatten();
         let wanted = of.map(|_| if doc.tag(node) == Some("::before") { PseudoElement::Before } else { PseudoElement::After });
@@ -654,7 +692,8 @@ impl StyleEngine {
             return ComputedStyle::default();
         }
 
-        let custom = resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands, &self.registered, animated.custom.get(&node).map_or(&[], Vec::as_slice));
+        let custom =
+            resolve_custom(parent.map(ComputedStyle::custom_map).as_ref(), &cands, &self.registered, animated.custom.get(&node).map_or(&[], Vec::as_slice));
         let mut style = ComputedStyle::default();
         if let Some(p) = parent {
             style.inherit_from(p);
@@ -681,7 +720,8 @@ impl StyleEngine {
                 Ok(items) => {
                     for i in items.iter() {
                         // An animated value of this longhand must go through the cascade.
-                        if let Some(l) = i.longhand.filter(|l| (c.decl.important || matches!(i.action, Action::Wide(Wide::Inherit, _))) && !pinned.contains(l)) {
+                        if let Some(l) = i.longhand.filter(|l| (c.decl.important || matches!(i.action, Action::Wide(Wide::Inherit, _))) && !pinned.contains(l))
+                        {
                             pinned.push(l);
                         }
                         work.push((c.decl, i.clone()));
@@ -694,7 +734,12 @@ impl StyleEngine {
 
         let default = ComputedStyle::default();
         // These come first: the other lengths are read in the font they make.
-        let first = |i: &Item| matches!(i.longhand, Some(Longhand::FontSize | Longhand::FontFamily | Longhand::FontWeight | Longhand::FontStyle | Longhand::FontStretch | Longhand::Color));
+        let first = |i: &Item| {
+            matches!(
+                i.longhand,
+                Some(Longhand::FontSize | Longhand::FontFamily | Longhand::FontWeight | Longhand::FontStyle | Longhand::FontStretch | Longhand::Color)
+            )
+        };
         let parent_fs = parent.map_or(16.0, |p| p.font_size);
         for pass_one in [true, false] {
             let font_size = if pass_one { parent_fs } else { style.font_size };
@@ -784,7 +829,9 @@ fn resolve_quotes(doc: &Document, map: &mut StyleMap, root: NodeId) {
         if !items.iter().any(|i| matches!(i, ContentItem::Quote(_))) {
             continue;
         }
-        let foreign = std::iter::successors(Some(n), |&a| doc.parent(a)).find_map(|a| doc.get_attribute(a, "lang")).filter(|l| !l.is_empty() && !l.to_ascii_lowercase().starts_with("en"));
+        let foreign = std::iter::successors(Some(n), |&a| doc.parent(a))
+            .find_map(|a| doc.get_attribute(a, "lang"))
+            .filter(|l| !l.is_empty() && !l.to_ascii_lowercase().starts_with("en"));
         for item in items {
             let ContentItem::Quote(mark) = *item else { continue };
             let glyph = match mark {
@@ -933,10 +980,38 @@ impl StyleMap {
 
 /// The svg presentation attributes that are drawn from a computed style. The others reach the svg parser as they are written.
 const PRESENTATION: [&str; 32] = [
-    "clip-path", "color", "display", "dominant-baseline", "fill", "fill-opacity", "fill-rule", "filter", "font-family", "font-size", "font-stretch",
-    "font-style", "font-variation-settings", "font-weight", "letter-spacing", "mask", "opacity", "paint-order", "stop-color", "stop-opacity", "stroke",
-    "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width", "text-anchor",
-    "text-decoration", "visibility", "word-spacing",
+    "clip-path",
+    "color",
+    "display",
+    "dominant-baseline",
+    "fill",
+    "fill-opacity",
+    "fill-rule",
+    "filter",
+    "font-family",
+    "font-size",
+    "font-stretch",
+    "font-style",
+    "font-variation-settings",
+    "font-weight",
+    "letter-spacing",
+    "mask",
+    "opacity",
+    "paint-order",
+    "stop-color",
+    "stop-opacity",
+    "stroke",
+    "stroke-dasharray",
+    "stroke-dashoffset",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-miterlimit",
+    "stroke-opacity",
+    "stroke-width",
+    "text-anchor",
+    "text-decoration",
+    "visibility",
+    "word-spacing",
 ];
 
 /// The presentation attributes of an svg element: below every author rule, so a

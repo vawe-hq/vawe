@@ -23,8 +23,20 @@ const TIMES: (&str, f32, f32) = ("Times", 1536.0 / 2048.0, 512.0 / 2048.0);
 const MENLO: (&str, f32, f32) = ("Menlo", 1901.0 / 2048.0, 483.0 / 2048.0);
 
 pub const BUNDLED: [Bundled; 8] = [
-    Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Regular.woff"), stands_in_for: HELVETICA.0, ascent: HELVETICA.1, descent: HELVETICA.2 },
-    Bundled { family: "VE Sans", data: include_bytes!("../fonts/LiberationSans-Bold.woff"), stands_in_for: HELVETICA.0, ascent: HELVETICA.1, descent: HELVETICA.2 },
+    Bundled {
+        family: "VE Sans",
+        data: include_bytes!("../fonts/LiberationSans-Regular.woff"),
+        stands_in_for: HELVETICA.0,
+        ascent: HELVETICA.1,
+        descent: HELVETICA.2,
+    },
+    Bundled {
+        family: "VE Sans",
+        data: include_bytes!("../fonts/LiberationSans-Bold.woff"),
+        stands_in_for: HELVETICA.0,
+        ascent: HELVETICA.1,
+        descent: HELVETICA.2,
+    },
     Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Regular.woff"), stands_in_for: TIMES.0, ascent: TIMES.1, descent: TIMES.2 },
     Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Bold.woff"), stands_in_for: TIMES.0, ascent: TIMES.1, descent: TIMES.2 },
     Bundled { family: "VE Serif", data: include_bytes!("../fonts/LiberationSerif-Italic.woff"), stands_in_for: TIMES.0, ascent: TIMES.1, descent: TIMES.2 },
@@ -156,7 +168,14 @@ pub fn load_font_registry(faces: &[FontFaceRule], base_dir: &Path, root: &Path) 
             }
         }
         match loaded {
-            Some(data) => reg.register(FontFace { family: face.family.clone(), weight_min: face.weight_min, weight_max: face.weight_max, italic: face.italic, stretch: face.stretch, data: Arc::new(data) }),
+            Some(data) => reg.register(FontFace {
+                family: face.family.clone(),
+                weight_min: face.weight_min,
+                weight_max: face.weight_max,
+                italic: face.italic,
+                stretch: face.stretch,
+                data: Arc::new(data),
+            }),
             None if reasons.is_empty() => missing.push(format!("{}: the @font-face has no src", face.family)),
             None => missing.push(format!("{}: {}", face.family, reasons.join("; "))),
         }

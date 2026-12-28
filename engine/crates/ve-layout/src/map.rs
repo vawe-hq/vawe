@@ -4,7 +4,10 @@
 use std::str::FromStr;
 
 use taffy::style_helpers::{TaffyAuto, auto, length, percent};
-use taffy::{AlignContent, AlignItems, BoxSizing, Dimension, Display, FlexDirection, FlexWrap, GridAutoFlow, GridPlacement, LengthPercentage, LengthPercentageAuto, Line, Overflow, Point, Position, Rect, Size, Style};
+use taffy::{
+    AlignContent, AlignItems, BoxSizing, Dimension, Display, FlexDirection, FlexWrap, GridAutoFlow, GridPlacement, LengthPercentage, LengthPercentageAuto,
+    Line, Overflow, Point, Position, Rect, Size, Style,
+};
 use ve_style::typed as css;
 use ve_style::typed::ComputedStyle;
 
@@ -20,7 +23,9 @@ pub enum Inner {
 pub fn display_of(cs: &ComputedStyle) -> Option<(Inner, bool)> {
     Some(match cs.display() {
         css::Display::None | css::Display::Contents => return None,
-        css::Display::Block | css::Display::ListItem | css::Display::FlowRoot | css::Display::Table | css::Display::TableRow | css::Display::TableCell => (Inner::Block, false),
+        css::Display::Block | css::Display::ListItem | css::Display::FlowRoot | css::Display::Table | css::Display::TableRow | css::Display::TableCell => {
+            (Inner::Block, false)
+        }
         css::Display::Flex => (Inner::Flex, false),
         css::Display::Grid => (Inner::Grid, false),
         css::Display::InlineBlock | css::Display::InlineTable => (Inner::Block, true),
@@ -96,13 +101,17 @@ pub fn intrinsic_widths(cs: &ComputedStyle) -> [Option<taffy::AvailableSpace>; 3
 }
 
 pub fn uses_pct_size(cs: &ComputedStyle) -> bool {
-    [cs.width(), cs.height(), cs.min_width(), cs.min_height(), cs.max_width(), cs.max_height()].into_iter().any(|s| matches!(s, css::Size::Lp(l) if l.percent != 0.0))
+    [cs.width(), cs.height(), cs.min_width(), cs.min_height(), cs.max_width(), cs.max_height()]
+        .into_iter()
+        .any(|s| matches!(s, css::Size::Lp(l) if l.percent != 0.0))
 }
 
 /// True when a size, a margin or a padding of the box has a percentage.
 pub fn uses_pct(cs: &ComputedStyle) -> bool {
     uses_pct_size(cs)
-        || [cs.margin_top(), cs.margin_right(), cs.margin_bottom(), cs.margin_left()].into_iter().any(|m| matches!(m, css::LengthPercentageAuto::Lp(l) if l.percent != 0.0))
+        || [cs.margin_top(), cs.margin_right(), cs.margin_bottom(), cs.margin_left()]
+            .into_iter()
+            .any(|m| matches!(m, css::LengthPercentageAuto::Lp(l) if l.percent != 0.0))
         || [cs.padding_top(), cs.padding_right(), cs.padding_bottom(), cs.padding_left()].into_iter().any(|l| l.percent != 0.0)
 }
 
@@ -317,7 +326,12 @@ pub fn taffy_style(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Optio
         max_size: Size { width: limit(cs.max_width(), "max-width"), height: limit(cs.max_height(), "max-height") },
         margin: Rect { left: lpa(cs.margin_left()), right: lpa(cs.margin_right()), top: lpa(cs.margin_top()), bottom: lpa(cs.margin_bottom()) },
         padding: Rect { left: lp(cs.padding_left()), right: lp(cs.padding_right()), top: lp(cs.padding_top()), bottom: lp(cs.padding_bottom()) },
-        border: Rect { left: length(cs.border_left_width()), right: length(cs.border_right_width()), top: length(cs.border_top_width()), bottom: length(cs.border_bottom_width()) },
+        border: Rect {
+            left: length(cs.border_left_width()),
+            right: length(cs.border_right_width()),
+            top: length(cs.border_top_width()),
+            bottom: length(cs.border_bottom_width()),
+        },
         align_items: align_items(cs.align_items(), "align-items"),
         align_self: self_align(cs.align_self(), "align-self"),
         justify_items: align_items(cs.justify_items(), "justify-items"),
@@ -349,7 +363,8 @@ pub fn taffy_style(cs: &ComputedStyle, inner: Inner, replaced: Option<Size<Optio
         style.grid_auto_rows = grid_auto(cs.grid_auto_rows(), "grid-auto-rows");
         style.grid_auto_flow = grid_auto_flow(cs.grid_auto_flow());
     }
-    style.grid_column = Line { start: placement_part(cs.grid_column_start(), "grid-column-start"), end: placement_part(cs.grid_column_end(), "grid-column-end") };
+    style.grid_column =
+        Line { start: placement_part(cs.grid_column_start(), "grid-column-start"), end: placement_part(cs.grid_column_end(), "grid-column-end") };
     style.grid_row = Line { start: placement_part(cs.grid_row_start(), "grid-row-start"), end: placement_part(cs.grid_row_end(), "grid-row-end") };
     if let Some(r) = replaced {
         style.item_is_replaced = true;

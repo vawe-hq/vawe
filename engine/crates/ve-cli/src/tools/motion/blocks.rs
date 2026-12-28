@@ -204,7 +204,8 @@ pub fn match_blocks(cur: &Level, prev: &Level, cur_half: &Level, prev_half: &Lev
                 out.push(Block::Flat);
                 continue;
             }
-            let deviation: i64 = (0..BLOCK).flat_map(|j| cur.plane.px[(y0 + j) * cur.plane.w + x0..][..BLOCK].iter()).map(|&v| (AREA * v - sum).abs() as i64).sum();
+            let deviation: i64 =
+                (0..BLOCK).flat_map(|j| cur.plane.px[(y0 + j) * cur.plane.w + x0..][..BLOCK].iter()).map(|&v| (AREA * v - sum).abs() as i64).sum();
             let zero = sad(cur, prev, x0, y0, sum, (x0, y0), i32::MAX);
             let mut best = Best { sad: zero, s: (0, 0) };
             search(cur, prev, Probe { x0, y0, sum }, (0, 0), FINE_RADIUS, &mut best);

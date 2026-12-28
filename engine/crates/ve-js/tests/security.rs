@@ -35,7 +35,11 @@ fn file_ops_refuse_paths_outside_the_page_folder() {
     let (top, page) = site("ops", "<body></body>", &[("ok.txt", "fine")]);
     let mut p = open(&page, Limits::default());
     let abs = top.join("secret.txt").display().to_string();
-    let probe = |url: &str| format!("(() => {{ try {{ return [__ve.ops.op_ve_read_file({url:?}).length, __ve.ops.op_ve_file_exists({url:?})]; }} catch (e) {{ return ['error', String(e), __ve.ops.op_ve_file_exists({url:?})]; }} }})()");
+    let probe = |url: &str| {
+        format!(
+            "(() => {{ try {{ return [__ve.ops.op_ve_read_file({url:?}).length, __ve.ops.op_ve_file_exists({url:?})]; }} catch (e) {{ return ['error', String(e), __ve.ops.op_ve_file_exists({url:?})]; }} }})()"
+        )
+    };
     assert_eq!(p.eval_json(&probe("ok.txt")).unwrap(), "[4,true]");
     for url in ["../secret.txt", "file:///etc/passwd", &abs, &format!("file://{abs}"), "/../secret.txt"] {
         let out = p.eval_json(&probe(url)).unwrap();
@@ -126,7 +130,8 @@ fn file_ops_read_the_root_and_the_page_folder_and_nothing_else() {
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("core.txt"), "root!").unwrap();
     let mut p = JsPage::open(&page, PageOptions { root_dir: Some(root), ..Default::default() }).unwrap();
-    let mut len = |url: &str| p.eval_json(&format!("(() => {{ try {{ return __ve.ops.op_ve_read_file({url:?}).length; }} catch (e) {{ return -1; }} }})()")).unwrap();
+    let mut len =
+        |url: &str| p.eval_json(&format!("(() => {{ try {{ return __ve.ops.op_ve_read_file({url:?}).length; }} catch (e) {{ return -1; }} }})()")).unwrap();
     assert_eq!(len("clip.txt"), "4", "the page's own folder");
     assert_eq!(len("/core.txt"), "5", "the root");
     assert_eq!(len("../secret.txt"), "-1");

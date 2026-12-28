@@ -21,7 +21,12 @@ fn cpu_draws_fill_opacity_and_text() {
     let Some(font) = font_bytes() else { return };
     c.insert_font(3, font.clone(), 0);
     let run = glyph_run(&font, "Hi", 10.0, 80.0, 60.0, 3);
-    let dl = DisplayList { width: 200, height: 100, background: WHITE, items: vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)), stroke: None }] };
+    let dl = DisplayList {
+        width: 200,
+        height: 100,
+        background: WHITE,
+        items: vec![DisplayItem::Text { node: ve_dom::NodeId(0), run, brush: Brush::Solid(Rgba::new(0, 0, 0, 255)), stroke: None }],
+    };
     let f = c.render(&dl).unwrap();
     assert!(f.data.chunks(4).filter(|p| p[0] < 128).count() > 200);
 }
@@ -41,7 +46,8 @@ fn red_box(r: ve_layout::Rect) -> DisplayItem {
 #[test]
 fn cpu_blur_and_drop_shadow() {
     let mut c = CpuCompositor::new();
-    let items = vec![layer(LayerParams { filters: vec![Filter::Blur(8.0)], ..Default::default() }), red_box(rect(78.0, 78.0, 100.0, 100.0)), DisplayItem::PopLayer];
+    let items =
+        vec![layer(LayerParams { filters: vec![Filter::Blur(8.0)], ..Default::default() }), red_box(rect(78.0, 78.0, 100.0, 100.0)), DisplayItem::PopLayer];
     let f = c.render(&list(items)).unwrap();
     assert!(near(px(&f, 128, 128), [255, 0, 0, 255], 4), "blur centre {:?}", px(&f, 128, 128));
     assert_eq!(px(&f, 5, 5), [255, 255, 255, 255]);
@@ -71,7 +77,8 @@ fn cpu_blur_and_drop_shadow() {
 #[test]
 fn cpu_large_blur_stays_fast_and_soft() {
     let mut c = CpuCompositor::new();
-    let items = vec![layer(LayerParams { filters: vec![Filter::Blur(60.0)], ..Default::default() }), red_box(rect(100.0, 100.0, 56.0, 56.0)), DisplayItem::PopLayer];
+    let items =
+        vec![layer(LayerParams { filters: vec![Filter::Blur(60.0)], ..Default::default() }), red_box(rect(100.0, 100.0, 56.0, 56.0)), DisplayItem::PopLayer];
     let t = std::time::Instant::now();
     let f = c.render(&list(items)).unwrap();
     assert!(t.elapsed().as_millis() < 2000);
@@ -85,14 +92,25 @@ fn cpu_inset_shadow_and_svg() {
     let bx = rect(48.0, 48.0, 160.0, 160.0);
     let items = vec![
         DisplayItem::FillRect { rect: bx, radii: CornerRadii::default(), brush: Brush::Solid(Rgba::new(240, 240, 240, 255)) },
-        DisplayItem::BoxShadow { rect: bx, radii: CornerRadii::default(), dx: 0.0, dy: 0.0, blur: 24.0, spread: 0.0, color: Rgba::new(0, 0, 0, 255), inset: true },
+        DisplayItem::BoxShadow {
+            rect: bx,
+            radii: CornerRadii::default(),
+            dx: 0.0,
+            dy: 0.0,
+            blur: 24.0,
+            spread: 0.0,
+            color: Rgba::new(0, 0, 0, 255),
+            inset: true,
+        },
     ];
     let f = c.render(&list(items)).unwrap();
     assert!(px(&f, 50, 128)[0] < 150, "inset shadow darkens the inner edge: {:?}", px(&f, 50, 128));
     assert!(px(&f, 128, 128)[0] > 230, "centre stays light: {:?}", px(&f, 128, 128));
     assert_eq!(px(&f, 20, 128), [255, 255, 255, 255], "nothing outside the box");
 
-    let markup: std::sync::Arc<str> = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="red" stroke="blue" stroke-width="6"/></svg>"#.into();
+    let markup: std::sync::Arc<str> =
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="red" stroke="blue" stroke-width="6"/></svg>"#
+            .into();
     let f = c.render(&list(vec![DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(50.0, 50.0, 100.0, 100.0), markup }])).unwrap();
     assert_eq!(px(&f, 100, 100), [255, 0, 0, 255]);
     assert_eq!(px(&f, 52, 52), [255, 255, 255, 255]);
@@ -102,7 +120,13 @@ fn cpu_inset_shadow_and_svg() {
 fn cpu_motion_blur_averages_subframes() {
     let mut c = CpuCompositor::new();
     let frames: Vec<DisplayList> = (0..4)
-        .map(|i| list(vec![DisplayItem::FillRect { rect: rect(i as f32 * 16.0, 100.0, 64.0, 20.0), radii: CornerRadii::default(), brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }]))
+        .map(|i| {
+            list(vec![DisplayItem::FillRect {
+                rect: rect(i as f32 * 16.0, 100.0, 64.0, 20.0),
+                radii: CornerRadii::default(),
+                brush: Brush::Solid(Rgba::new(0, 0, 0, 255)),
+            }])
+        })
         .collect();
     let mut out = ve_encode::Frame::solid(1, 1, [0; 4]);
     c.render_blurred(&frames, &mut out).unwrap();
@@ -138,7 +162,15 @@ fn cpu_draws_pictures_tiled_clipped_and_in_svg() {
     let rgba = vec![255, 0, 0, 255, 0, 0, 255, 255];
     let image = std::sync::Arc::new(ve_image::RasterImage { id: 9001, width: 2, height: 1, rgba: std::sync::Arc::new(rgba) });
     let mut c = CpuCompositor::new();
-    let item = |repeat_x| DisplayItem::Picture { clip: rect(0.0, 0.0, 100.0, 40.0), radii: CornerRadii::default(), image: image.clone(), dest: rect(10.0, 10.0, 20.0, 10.0), repeat_x, repeat_y: false, pixelated: false };
+    let item = |repeat_x| DisplayItem::Picture {
+        clip: rect(0.0, 0.0, 100.0, 40.0),
+        radii: CornerRadii::default(),
+        image: image.clone(),
+        dest: rect(10.0, 10.0, 20.0, 10.0),
+        repeat_x,
+        repeat_y: false,
+        pixelated: false,
+    };
     let f = c.render(&list(vec![item(false)])).unwrap();
     assert_eq!(px(&f, 12, 15), [255, 0, 0, 255], "left half red");
     assert_eq!(px(&f, 28, 15), [0, 0, 255, 255], "right half blue");

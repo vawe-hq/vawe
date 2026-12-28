@@ -11,9 +11,12 @@ use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::FontUnits;
 use ve_style::typed::{ComputedStyle, ListStylePosition, Position, StyleMap};
 
-use crate::build::{Built, Builder, Ctx, Env, Ifc, Item, TextStyle, ensure_layout};
+use crate::build::{Builder, Built, Ctx, Env, Ifc, Item, TextStyle, ensure_layout};
 use crate::list::{self, Marker};
-use crate::{BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, SvgText, Symbol, SymbolShape, TextFragment, TextLayout, Viewport};
+use crate::{
+    BoxId, BoxKind, Edges, FontRef, FontRegistry, GlyphRun, LayoutBox, LayoutEngine, LayoutError, LayoutTree, PositionedGlyph, Rect, SvgText, Symbol,
+    SymbolShape, TextFragment, TextLayout, Viewport,
+};
 
 /// Block, flex, grid and absolute layout through Taffy, text through Parley. Keep one per worker: it holds the font database.
 pub struct TaffyLayout {
@@ -44,12 +47,36 @@ struct KeptKey {
 fn restyles_in_place(property: &str) -> bool {
     matches!(
         property,
-        "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height"
-            | "margin" | "margin-top" | "margin-right" | "margin-bottom" | "margin-left"
-            | "padding" | "padding-top" | "padding-right" | "padding-bottom" | "padding-left"
-            | "inset" | "top" | "right" | "bottom" | "left"
-            | "gap" | "row-gap" | "column-gap" | "flex-basis" | "flex-grow" | "flex-shrink"
-            | "letter-spacing" | "word-spacing" | "contain"
+        "width"
+            | "height"
+            | "min-width"
+            | "min-height"
+            | "max-width"
+            | "max-height"
+            | "margin"
+            | "margin-top"
+            | "margin-right"
+            | "margin-bottom"
+            | "margin-left"
+            | "padding"
+            | "padding-top"
+            | "padding-right"
+            | "padding-bottom"
+            | "padding-left"
+            | "inset"
+            | "top"
+            | "right"
+            | "bottom"
+            | "left"
+            | "gap"
+            | "row-gap"
+            | "column-gap"
+            | "flex-basis"
+            | "flex-grow"
+            | "flex-shrink"
+            | "letter-spacing"
+            | "word-spacing"
+            | "contain"
     )
 }
 
@@ -85,9 +112,20 @@ impl TaffyLayout {
     }
 
     /// Lays out `doc` with `styles`, the computed styles of the document with the values in `changed` laid over them.
-    pub fn layout_changed(&mut self, doc: &Document, styles: &StyleMap, fonts: &FontRegistry, viewport: Viewport, changed: &[(NodeId, String)]) -> Result<LayoutTree, LayoutError> {
+    pub fn layout_changed(
+        &mut self,
+        doc: &Document,
+        styles: &StyleMap,
+        fonts: &FontRegistry,
+        viewport: Viewport,
+        changed: &[(NodeId, String)],
+    ) -> Result<LayoutTree, LayoutError> {
         self.env.sync_fonts(fonts);
-        let key = KeptKey { doc: doc.version(), fonts: fonts.faces().len(), viewport: [viewport.width.to_bits(), viewport.height.to_bits(), viewport.scale.to_bits()] };
+        let key = KeptKey {
+            doc: doc.version(),
+            fonts: fonts.faces().len(),
+            viewport: [viewport.width.to_bits(), viewport.height.to_bits(), viewport.scale.to_bits()],
+        };
         let mut tree = LayoutTree::default();
         let Some(root) = doc.document_element() else { return Ok(tree) };
         let kept = self.kept.take().filter(|k| k.key == key && k.changed.iter().chain(changed).all(|(_, p)| restyles_in_place(p)));
@@ -234,10 +272,15 @@ impl Walk<'_, '_> {
         };
         let style = TextStyle::marker(cs);
         let ascent = content_area(self.b.env, node, style.clone()).0;
-        let line = one_line(self.b.env, node, match &marker {
-            Marker::Text(text) => text,
-            Marker::Symbol(_) => " ",
-        }, style);
+        let line = one_line(
+            self.b.env,
+            node,
+            match &marker {
+                Marker::Text(text) => text,
+                Marker::Symbol(_) => " ",
+            },
+            style,
+        );
         let Some(layout) = &line.layout else { return };
         let Some(own) = layout.lines().next().map(|l| l.metrics().baseline) else { return };
         // Chrome moves the content down when the marker's line reaches higher than the first line.
@@ -263,7 +306,16 @@ impl Walk<'_, '_> {
 
     fn push_marker(&mut self, node: NodeId, parent: BoxId, text: TextLayout) {
         let rect = text.symbol.map_or_else(|| text.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO), |s| s.rect);
-        self.tree.push(LayoutBox { node, kind: BoxKind::Text, rect, parent: Some(parent), children: vec![], text: Some(text), border: Edges::default(), padding: Edges::default() });
+        self.tree.push(LayoutBox {
+            node,
+            kind: BoxKind::Text,
+            rect,
+            parent: Some(parent),
+            children: vec![],
+            text: Some(text),
+            border: Edges::default(),
+            padding: Edges::default(),
+        });
     }
 
     /// The baseline of the first line in box `bi`, from its top. `None`: there is none, or a box that is not a block comes first.
@@ -302,7 +354,8 @@ impl Walk<'_, '_> {
             if !matches!(doc.tag(node), Some("text" | "tspan" | "textPath" | "a")) {
                 continue;
             }
-            let own: String = doc.children(node).iter().filter_map(|&c| if let NodeKind::Text(t) = &doc.node(c).kind { Some(t.as_str()) } else { None }).collect();
+            let own: String =
+                doc.children(node).iter().filter_map(|&c| if let NodeKind::Text(t) = &doc.node(c).kind { Some(t.as_str()) } else { None }).collect();
             let Some(cs) = self.b.styles.get(node).filter(|_| !own.trim().is_empty()) else { continue };
             let style = TextStyle::of(cs);
             let variations = format!("\"wght\" {}, \"wdth\" {}, {}", style.weight, style.font_stretch, style.variations);
@@ -314,7 +367,11 @@ impl Walk<'_, '_> {
                 }
             }
             let mut fonts: Vec<FontRef> = Vec::new();
-            line.runs.iter().for_each(|r| if !fonts.contains(&r.font) { fonts.push(r.font) });
+            line.runs.iter().for_each(|r| {
+                if !fonts.contains(&r.font) {
+                    fonts.push(r.font)
+                }
+            });
             let synthetic = line.runs.iter().any(|r| r.skew != 0.0 || r.embolden != 0.0);
             self.tree.svg_text.insert(node, SvgText { fonts, variations, synthetic });
         }
@@ -334,7 +391,16 @@ impl Walk<'_, '_> {
             let mut parent_box = parent;
             for o in &owners {
                 let id = *owner_boxes.entry(*o).or_insert_with(|| {
-                    self.tree.push(LayoutBox { node: *o, kind: BoxKind::Inline, rect: Rect::default(), parent: parent_box, children: vec![], text: None, border: Edges::default(), padding: Edges::default() })
+                    self.tree.push(LayoutBox {
+                        node: *o,
+                        kind: BoxKind::Inline,
+                        rect: Rect::default(),
+                        parent: parent_box,
+                        children: vec![],
+                        text: None,
+                        border: Edges::default(),
+                        padding: Edges::default(),
+                    })
                 });
                 parent_box = Some(id);
             }
@@ -346,7 +412,16 @@ impl Walk<'_, '_> {
                     let Some(tl) = out.text.get(&idx) else { continue };
                     let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO);
                     contributions.push((owners, rect));
-                    self.tree.push(LayoutBox { node, kind: BoxKind::Text, rect, parent: parent_box, children: vec![], text: Some(tl.clone()), border: Edges::default(), padding: Edges::default() });
+                    self.tree.push(LayoutBox {
+                        node,
+                        kind: BoxKind::Text,
+                        rect,
+                        parent: parent_box,
+                        children: vec![],
+                        text: Some(tl.clone()),
+                        border: Edges::default(),
+                        padding: Edges::default(),
+                    });
                 }
                 ItemInfo::Symbol { node, shape, ascent } => {
                     let Some(&(ax, ay)) = out.atomics.get(&idx) else { continue };
@@ -373,7 +448,16 @@ impl Walk<'_, '_> {
             && let Some(Ctx::Ifc(ifc)) = self.b.taffy.get_node_context(t)
         {
             let rect = tl.line_rects.iter().copied().reduce(union).unwrap_or(Rect::ZERO);
-            self.tree.push(LayoutBox { node: ifc.owner, kind: BoxKind::Text, rect, parent, children: vec![], text: Some(tl), border: Edges::default(), padding: Edges::default() });
+            self.tree.push(LayoutBox {
+                node: ifc.owner,
+                kind: BoxKind::Text,
+                rect,
+                parent,
+                children: vec![],
+                text: Some(tl),
+                border: Edges::default(),
+                padding: Edges::default(),
+            });
         }
         for (owners, rect) in contributions {
             for o in owners {
@@ -524,13 +608,36 @@ fn font_units(env: &mut Env, cs: &ComputedStyle) -> FontUnits {
 /// The ascent and descent of the font's content area in `style`, each rounded as Blink's inline box is.
 pub(crate) fn content_area(env: &mut Env, owner: NodeId, style: TextStyle) -> (f32, f32) {
     let ifc = one_line(env, owner, "x", style);
-    let run = ifc.layout.as_ref().and_then(|l| l.lines().next()).and_then(|line| line.items().find_map(|i| if let PositionedLayoutItem::GlyphRun(g) = i { Some((g.span_metrics().ascent.round(), g.span_metrics().descent.round())) } else { None }));
+    let run = ifc.layout.as_ref().and_then(|l| l.lines().next()).and_then(|line| {
+        line.items().find_map(|i| {
+            if let PositionedLayoutItem::GlyphRun(g) = i { Some((g.span_metrics().ascent.round(), g.span_metrics().descent.round())) } else { None }
+        })
+    });
     run.unwrap_or_default()
 }
 
 fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
-    let text = Item::Text { node: owner, owners: vec![], raw: raw.into(), style: block.clone(), collapse: false, range: 0..0, align: VerticalAlign::BASELINE, marker: false };
-    let mut ifc = Ifc { owner, items: vec![text], text: String::new(), block, nowrap: true, wrap: Default::default(), ellipsis: false, align: parley::Alignment::Left, layout: None };
+    let text = Item::Text {
+        node: owner,
+        owners: vec![],
+        raw: raw.into(),
+        style: block.clone(),
+        collapse: false,
+        range: 0..0,
+        align: VerticalAlign::BASELINE,
+        marker: false,
+    };
+    let mut ifc = Ifc {
+        owner,
+        items: vec![text],
+        text: String::new(),
+        block,
+        nowrap: true,
+        wrap: Default::default(),
+        ellipsis: false,
+        align: parley::Alignment::Left,
+        layout: None,
+    };
     ensure_layout(env, &mut ifc);
     if let Some(l) = &mut ifc.layout {
         l.break_all_lines(None);
@@ -539,7 +646,14 @@ fn one_line(env: &mut Env, owner: NodeId, raw: &str, block: TextStyle) -> Ifc {
 }
 
 /// Adds the glyphs of one run that `keep(x, advance)` accepts, at `origin`. Returns their right edge within the line.
-fn push_run(font_bytes: &mut HashMap<u64, Arc<Vec<u8>>>, tl: &mut TextLayout, gr: &parley::layout::GlyphRun<'_, u32>, origin: (f32, f32), scale: f32, keep: impl Fn(f32, f32) -> bool) -> Option<f32> {
+fn push_run(
+    font_bytes: &mut HashMap<u64, Arc<Vec<u8>>>,
+    tl: &mut TextLayout,
+    gr: &parley::layout::GlyphRun<'_, u32>,
+    origin: (f32, f32),
+    scale: f32,
+    keep: impl Fn(f32, f32) -> bool,
+) -> Option<f32> {
     let run = gr.run();
     let font = run.font();
     let blob_id = font.data.id();
@@ -607,9 +721,13 @@ impl ItemInfo {
     fn of(it: &Item) -> ItemInfo {
         match it {
             Item::Text { node, owners, raw, collapse, .. } => ItemInfo::Text { node: *node, owners: owners.clone(), is_br: raw == "\n" && !*collapse },
-            Item::Atomic { built, owners, margin_left, margin_top, .. } => ItemInfo::Atomic { built: *built, owners: owners.clone(), margin_left: *margin_left, margin_top: *margin_top },
+            Item::Atomic { built, owners, margin_left, margin_top, .. } => {
+                ItemInfo::Atomic { built: *built, owners: owners.clone(), margin_left: *margin_left, margin_top: *margin_top }
+            }
             Item::Symbol { node, shape, ascent, .. } => ItemInfo::Symbol { node: *node, shape: *shape, ascent: *ascent },
-            Item::Edge { owners, margin, size, start, ascent, descent, .. } => ItemInfo::Edge { owners: owners.clone(), margin: *margin, size: *size, start: *start, ascent: *ascent, descent: *descent },
+            Item::Edge { owners, margin, size, start, ascent, descent, .. } => {
+                ItemInfo::Edge { owners: owners.clone(), margin: *margin, size: *size, start: *start, ascent: *ascent, descent: *descent }
+            }
         }
     }
 

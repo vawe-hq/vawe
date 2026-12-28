@@ -127,11 +127,8 @@ fn crossings(path: &[PathEl], y0: f32, y1: f32) -> Vec<(f32, f32)> {
     let mut spans = Vec::new();
     for k in 0..=4 {
         let y = y0 + (y1 - y0) * k as f32 / 4.0;
-        let mut xs: Vec<f32> = segs
-            .iter()
-            .filter(|s| (s[0][1] <= y) != (s[1][1] <= y))
-            .map(|s| s[0][0] + (y - s[0][1]) / (s[1][1] - s[0][1]) * (s[1][0] - s[0][0]))
-            .collect();
+        let mut xs: Vec<f32> =
+            segs.iter().filter(|s| (s[0][1] <= y) != (s[1][1] <= y)).map(|s| s[0][0] + (y - s[0][1]) / (s[1][1] - s[0][1]) * (s[1][0] - s[0][0])).collect();
         xs.sort_by(f32::total_cmp);
         spans.extend(xs.as_chunks::<2>().0.iter().map(|p| (p[0], p[1])));
     }
@@ -240,7 +237,8 @@ fn lines(tree: &LayoutTree, runs: &[GlyphRun], d: &Decoration, kind: TextDecorat
 /// Pushes the lines of every decorating box for one layer of one text box.
 pub(crate) fn paint(items: &mut Vec<DisplayItem>, tree: &LayoutTree, text: &TextLayout, font_size: f32, decorations: &[Decoration], layer: Layer) {
     let only = |underline, overline, line_through| TextDecorationLine { underline, overline, line_through };
-    let kinds: &[TextDecorationLine] = if layer == Layer::UnderGlyphs { &[only(true, false, false), only(false, true, false)] } else { &[only(false, false, true)] };
+    let kinds: &[TextDecorationLine] =
+        if layer == Layer::UnderGlyphs { &[only(true, false, false), only(false, true, false)] } else { &[only(false, false, true)] };
     for d in decorations.iter().filter(|d| d.color.a > 0) {
         for kind in kinds.iter().filter(|k| (k.underline && d.line.underline) || (k.overline && d.line.overline) || (k.line_through && d.line.line_through)) {
             for frag in &text.fragments {

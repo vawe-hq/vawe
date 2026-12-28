@@ -37,7 +37,9 @@ fn close(a: f32, b: f32) -> bool {
 
 #[test]
 fn block_flow_margins_and_percent() {
-    let (doc, tree) = lay("<style>body{margin:0} #a{height:100px;margin:10px} #b{width:50%;height:30px;padding:5px;box-sizing:border-box}</style><body><div id=a></div><div id=b></div>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0} #a{height:100px;margin:10px} #b{width:50%;height:30px;padding:5px;box-sizing:border-box}</style><body><div id=a></div><div id=b></div>",
+    );
     let a = rect(&doc, &tree, "a");
     assert_eq!((a.x, a.y, a.w, a.h), (10.0, 10.0, 980.0, 100.0));
     let b = rect(&doc, &tree, "b");
@@ -48,7 +50,9 @@ fn block_flow_margins_and_percent() {
 
 #[test]
 fn flex_row_gap_and_centering() {
-    let (doc, tree) = lay("<style>body{margin:0} .r{display:flex;gap:10px;justify-content:center;align-items:center;height:100px} .r div{width:100px;height:40px} #c{height:80px}</style><body><div class=r><div id=a></div><div id=b></div><div id=c></div></div>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0} .r{display:flex;gap:10px;justify-content:center;align-items:center;height:100px} .r div{width:100px;height:40px} #c{height:80px}</style><body><div class=r><div id=a></div><div id=b></div><div id=c></div></div>",
+    );
     let a = rect(&doc, &tree, "a");
     let b = rect(&doc, &tree, "b");
     let c = rect(&doc, &tree, "c");
@@ -58,7 +62,9 @@ fn flex_row_gap_and_centering() {
 
 #[test]
 fn absolute_inset_and_negative_inset() {
-    let (doc, tree) = lay("<style>body{margin:0;height:100%} .w{position:absolute;inset:0;overflow:hidden} .f{position:absolute;inset:-6% -10%} .g{position:absolute;left:50%;top:10px;width:20px;height:20px;translate:-50% 0}</style><body><div class=w id=w><div class=f id=f></div><div class=g id=g></div></div>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0;height:100%} .w{position:absolute;inset:0;overflow:hidden} .f{position:absolute;inset:-6% -10%} .g{position:absolute;left:50%;top:10px;width:20px;height:20px;translate:-50% 0}</style><body><div class=w id=w><div class=f id=f></div><div class=g id=g></div></div>",
+    );
     let w = rect(&doc, &tree, "w");
     assert_eq!((w.x, w.y, w.w, w.h), (0.0, 0.0, 1000.0, 600.0));
     let f = rect(&doc, &tree, "f");
@@ -69,7 +75,9 @@ fn absolute_inset_and_negative_inset() {
 
 #[test]
 fn grid_place_content_centres_one_cell() {
-    let (doc, tree) = lay("<style>body{margin:0} .h{position:absolute;inset:0;display:grid;place-content:center} .h div{width:100px;height:50px}</style><body><div class=h><div id=a></div></div>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0} .h{position:absolute;inset:0;display:grid;place-content:center} .h div{width:100px;height:50px}</style><body><div class=h><div id=a></div></div>",
+    );
     let a = rect(&doc, &tree, "a");
     assert!(close(a.x, 450.0) && close(a.y, 275.0), "{a:?}");
 }
@@ -158,11 +166,12 @@ fn empty_registry_and_missing_fonts_are_fine() {
     let _ = FontRegistry::default();
 }
 
-
 #[test]
 fn img_size_comes_from_the_file_then_attributes_and_css() {
     let svg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='30'><rect width='60' height='30'/></svg>";
-    let html = format!("<style>body{{margin:0}}img{{display:block}}</style><body><img id=a src=\"{svg}\"><img id=b src=\"{svg}\" width=120><img id=c src=\"{svg}\" style=\"height:15px\"><img id=d src=missing.png><img id=e src=\"{svg}\" width=30 height=30 style=\"width:120px;height:auto\">");
+    let html = format!(
+        "<style>body{{margin:0}}img{{display:block}}</style><body><img id=a src=\"{svg}\"><img id=b src=\"{svg}\" width=120><img id=c src=\"{svg}\" style=\"height:15px\"><img id=d src=missing.png><img id=e src=\"{svg}\" width=30 height=30 style=\"width:120px;height:auto\">"
+    );
     let doc = Document::parse(&html);
     let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     engine.set_viewport(1000.0, 600.0);
@@ -184,7 +193,9 @@ fn img_size_comes_from_the_file_then_attributes_and_css() {
 
 #[test]
 fn an_inline_box_takes_its_percentage_size_from_the_block_around_its_line() {
-    let img = |id: &str, w: u32, h: u32, style: &str| format!("<img id={id} style=\"{style}\" src=\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}'></svg>\">");
+    let img = |id: &str, w: u32, h: u32, style: &str| {
+        format!("<img id={id} style=\"{style}\" src=\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}'></svg>\">")
+    };
     let boxed = |inner: String| format!("<div class=box>{inner}</div>");
     let html = [
         "<style>body{margin:0}.box{width:320px;height:220px}.auto{width:320px}span{display:inline-block;height:10px}</style><body>".to_string(),
@@ -207,7 +218,17 @@ fn an_inline_box_takes_its_percentage_size_from_the_block_around_its_line() {
     let mut layout = TaffyLayout::new();
     layout.set_images(ve_image::ImageCache::without_files());
     let tree = layout.layout(&doc, &styles, &fonts, VIEWPORT).unwrap();
-    for (id, w, h) in [("both", 320.0, 220.0), ("wide", 320.0, 213.33), ("tall", 330.0, 220.0), ("half", 160.0, 110.0), ("max", 320.0, 160.0), ("maxblock", 320.0, 160.0), ("maxheight", 110.0, 220.0), ("span", 160.0, 10.0), ("indefinite", 320.0, 213.33)] {
+    for (id, w, h) in [
+        ("both", 320.0, 220.0),
+        ("wide", 320.0, 213.33),
+        ("tall", 330.0, 220.0),
+        ("half", 160.0, 110.0),
+        ("max", 320.0, 160.0),
+        ("maxblock", 320.0, 160.0),
+        ("maxheight", 110.0, 220.0),
+        ("span", 160.0, 10.0),
+        ("indefinite", 320.0, 213.33),
+    ] {
         let r = rect(&doc, &tree, id);
         assert!(close(r.w, w) && close(r.h, h), "{id}: {}x{}, want {w}x{h}", r.w, r.h);
     }
@@ -219,12 +240,23 @@ fn skipped_font_sources_are_reported_with_the_reason() {
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("bad.woff2"), b"wOF2 not really a font").unwrap();
     let src = |url: &str| ve_style::FontSource { url: url.into(), format: None };
-    let face = |family: &str, urls: &[&str]| ve_style::FontFaceRule { family: family.into(), sources: urls.iter().map(|u| src(u)).collect(), weight_min: 400, weight_max: 400, italic: false, stretch: None };
+    let face = |family: &str, urls: &[&str]| ve_style::FontFaceRule {
+        family: family.into(),
+        sources: urls.iter().map(|u| src(u)).collect(),
+        weight_min: 400,
+        weight_max: 400,
+        italic: false,
+        stretch: None,
+    };
     let faces = [face("A", &["data:font/woff2;base64,AAAA", "https://x.test/a.woff2", "gone.ttf"]), face("B", &["bad.woff2"]), face("C", &[])];
     let (reg, missing) = load_font_registry(&faces, &dir, &dir);
     assert!(reg.faces().is_empty());
     assert_eq!(missing.len(), 3);
-    assert!(missing[0].starts_with("A: ") && missing[0].contains("too short") && missing[0].contains("remote urls") && missing[0].contains("gone.ttf"), "{}", missing[0]);
+    assert!(
+        missing[0].starts_with("A: ") && missing[0].contains("too short") && missing[0].contains("remote urls") && missing[0].contains("gone.ttf"),
+        "{}",
+        missing[0]
+    );
     assert!(missing[1].contains("woff2 decode failed"), "{}", missing[1]);
     assert!(missing[2].contains("no src"), "{}", missing[2]);
     std::fs::remove_dir_all(&dir).unwrap();
@@ -267,34 +299,52 @@ fn calc_with_percent_on_an_inline_block_resolves_against_the_parent() {
 
 #[test]
 fn calc_against_a_height_that_insets_give() {
-    let page = |style: &str| lay(&format!("<style>html,body{{margin:0}}#p{{position:absolute;inset:0}}#c{{width:10px;{style}}}</style><div id=p><div id=c></div></div>"));
+    let page = |style: &str| {
+        lay(&format!("<style>html,body{{margin:0}}#p{{position:absolute;inset:0}}#c{{width:10px;{style}}}</style><div id=p><div id=c></div></div>"))
+    };
     let (doc, tree) = page("position:absolute;top:calc(50% + 54px);height:10px");
     assert_eq!(rect(&doc, &tree, "c").y, 354.0);
     let (doc, tree) = page("height:calc(50% + 10px)");
     assert_eq!(rect(&doc, &tree, "c").h, 310.0);
-    let (doc, tree) = lay("<style>html,body{margin:0}#p{position:relative;width:400px;padding:20px}#f{height:100px}#c{position:absolute;top:calc(100% - 10px);width:10px;height:10px}</style><div id=p><div id=f></div><div id=c></div></div>");
+    let (doc, tree) = lay(
+        "<style>html,body{margin:0}#p{position:relative;width:400px;padding:20px}#f{height:100px}#c{position:absolute;top:calc(100% - 10px);width:10px;height:10px}</style><div id=p><div id=f></div><div id=c></div></div>",
+    );
     assert_eq!(rect(&doc, &tree, "c").y, 130.0);
 }
 
 #[test]
 fn calc_resolves_against_the_size_css_gives_the_containing_block() {
     let size = |style: &str| {
-        let (doc, tree) = lay(&format!("<style>html,body{{margin:0}}#p{{position:relative;width:400px;height:300px}}#c{{height:calc(100% - 20px)}}{style}</style><div id=p><div id=q><div id=c></div></div></div>"));
+        let (doc, tree) = lay(&format!(
+            "<style>html,body{{margin:0}}#p{{position:relative;width:400px;height:300px}}#c{{height:calc(100% - 20px)}}{style}</style><div id=p><div id=q><div id=c></div></div></div>"
+        ));
         let r = rect(&doc, &tree, "c");
         (r.w, r.h)
     };
     assert_eq!(size("#q{position:absolute;inset:0}").1, 280.0, "a box sized by its insets");
-    assert_eq!(size("#q{position:absolute;inset:10px;padding:30px}#c{position:absolute;width:calc(100% - 20px)}"), (360.0, 260.0), "the padding box, for an absolute child");
+    assert_eq!(
+        size("#q{position:absolute;inset:10px;padding:30px}#c{position:absolute;width:calc(100% - 20px)}"),
+        (360.0, 260.0),
+        "the padding box, for an absolute child"
+    );
     assert_eq!(size("#p{display:flex}#q{flex:1}").1, 280.0, "a stretched flex item");
     assert_eq!(size("#p{display:flex;flex-direction:column}#q{flex:1}").1, 280.0, "a grown flex item");
     assert_eq!(size("#p{display:grid;grid-template-columns:100px 300px}#q{grid-column:2}#c{width:calc(100% - 20px)}"), (280.0, 280.0), "a grid cell");
-    assert_eq!(size("#p{display:grid;grid-template-columns:100px 300px}#q{display:grid;grid-column:2;grid-template-columns:200px 100px}#c{grid-column:1;width:calc(100% - 20px)}"), (180.0, 280.0), "a cell, not its grid");
+    assert_eq!(
+        size(
+            "#p{display:grid;grid-template-columns:100px 300px}#q{display:grid;grid-column:2;grid-template-columns:200px 100px}#c{grid-column:1;width:calc(100% - 20px)}"
+        ),
+        (180.0, 280.0),
+        "a cell, not its grid"
+    );
     assert_eq!(size("#p{height:auto}").1, 0.0, "an auto height, where the percentage is auto too");
 }
 
 #[test]
 fn display_contents_drops_its_own_box_and_keeps_its_children() {
-    let (doc, tree) = lay("<style>html,body{margin:0}#p{display:grid;grid-template-columns:100px 300px;height:50px}#q{display:contents;padding:9px}</style><div id=p><div id=q><div id=a></div><div id=b></div></div></div>");
+    let (doc, tree) = lay(
+        "<style>html,body{margin:0}#p{display:grid;grid-template-columns:100px 300px;height:50px}#q{display:contents;padding:9px}</style><div id=p><div id=q><div id=a></div><div id=b></div></div></div>",
+    );
     let (a, b) = (rect(&doc, &tree, "a"), rect(&doc, &tree, "b"));
     assert_eq!((a.x, a.y, a.w, a.h), (0.0, 0.0, 100.0, 50.0));
     assert_eq!((b.x, b.y, b.w, b.h), (100.0, 0.0, 300.0, 50.0));
@@ -303,7 +353,8 @@ fn display_contents_drops_its_own_box_and_keeps_its_children() {
 
 #[test]
 fn calc_nested_in_two_levels_settles() {
-    let (doc, tree) = lay("<style>html,body{margin:0}#a{width:calc(100% - 100px)}#b{width:calc(100% - 50px);height:5px}</style><div id=a><div id=b></div></div>");
+    let (doc, tree) =
+        lay("<style>html,body{margin:0}#a{width:calc(100% - 100px)}#b{width:calc(100% - 50px);height:5px}</style><div id=a><div id=b></div></div>");
     assert_eq!(rect(&doc, &tree, "b").w, 1000.0 - 100.0 - 50.0);
 }
 
@@ -324,7 +375,10 @@ fn font_problems(html: &str) -> Vec<String> {
 
 #[test]
 fn generic_families_use_the_pinned_fonts_and_raise_no_problem() {
-    assert_eq!(crate::fonts::pin_generics(&["Inter".to_string(), "system-ui".into(), "sans-serif".into(), "monospace".into()]), "\"Inter\", system-ui, \"VE Sans\", \"VE Mono\"");
+    assert_eq!(
+        crate::fonts::pin_generics(&["Inter".to_string(), "system-ui".into(), "sans-serif".into(), "monospace".into()]),
+        "\"Inter\", system-ui, \"VE Sans\", \"VE Mono\""
+    );
     for stack in ["sans-serif", "serif", "ui-monospace"] {
         let p = font_problems(&format!("<p style='font-family:{stack}'>Hello</p>"));
         assert!(p.is_empty(), "{stack}: {p:?}");
@@ -405,7 +459,13 @@ fn font_stretch_picks_the_face_its_font_face_rule_declares() {
     let base = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/pages/text"));
     let anybody = crate::fonts::decode_sfnt(std::fs::read(base.join("Anybody.woff2")).unwrap()).unwrap();
     let archivo = crate::fonts::decode_sfnt(std::fs::read(base.join("Archivo.woff2")).unwrap()).unwrap();
-    for (stretch, want, name) in [("normal", &archivo, "Archivo"), ("125%", &anybody, "Anybody"), ("expanded", &anybody, "Anybody"), ("112.5%", &anybody, "Anybody"), ("condensed", &archivo, "Archivo")] {
+    for (stretch, want, name) in [
+        ("normal", &archivo, "Archivo"),
+        ("125%", &anybody, "Anybody"),
+        ("expanded", &anybody, "Anybody"),
+        ("112.5%", &anybody, "Anybody"),
+        ("condensed", &archivo, "Archivo"),
+    ] {
         assert!(stretch_face(stretch) == **want, "font-stretch {stretch} draws {name}");
     }
 }
@@ -464,21 +524,27 @@ fn an_unknown_family_alone_is_fatal_and_a_system_family_only_warns() {
 
 #[test]
 fn flex_order_reorders_items() {
-    let (doc, tree) = lay("<style>body{margin:0} .r{display:flex} .r div{width:100px;height:10px} #a{order:2} #b{order:1}</style><body><div class=r><div id=a></div><div id=b></div><div id=c></div></div>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0} .r{display:flex} .r div{width:100px;height:10px} #a{order:2} #b{order:1}</style><body><div class=r><div id=a></div><div id=b></div><div id=c></div></div>",
+    );
     let (a, b, c) = (rect(&doc, &tree, "a"), rect(&doc, &tree, "b"), rect(&doc, &tree, "c"));
     assert!(close(c.x, 0.0) && close(b.x, 100.0) && close(a.x, 200.0), "{a:?} {b:?} {c:?}");
 }
 
 #[test]
 fn calc_mixing_percent_and_px_resolves_against_the_container() {
-    let (doc, tree) = lay("<style>body{margin:0} #p{width:400px;height:100px} #c{width:calc(50% - 4px);height:10px;margin-left:calc(25% + 10px)}</style><body><div id=p><div id=c></div></div>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0} #p{width:400px;height:100px} #c{width:calc(50% - 4px);height:10px;margin-left:calc(25% + 10px)}</style><body><div id=p><div id=c></div></div>",
+    );
     let c = rect(&doc, &tree, "c");
     assert!(close(c.w, 196.0) && close(c.x, 110.0), "{c:?}");
 }
 
 #[test]
 fn grid_lines_and_spans_place_items() {
-    let (doc, tree) = lay("<style>body{margin:0} .g{display:grid;grid-template-columns:100px 100px 100px;grid-auto-rows:20px} #a{grid-column:2 / span 2;grid-row:2}</style><body><div class=g><div id=a></div></div>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0} .g{display:grid;grid-template-columns:100px 100px 100px;grid-auto-rows:20px} #a{grid-column:2 / span 2;grid-row:2}</style><body><div class=g><div id=a></div></div>",
+    );
     let a = rect(&doc, &tree, "a");
     assert!(close(a.x, 100.0) && close(a.w, 200.0) && close(a.y, 20.0), "{a:?}");
 }
@@ -486,7 +552,8 @@ fn grid_lines_and_spans_place_items() {
 #[test]
 fn intrinsic_size_keywords_taffy_cannot_measure_are_recorded_as_unsupported() {
     let _ = ve_dom::diag::take();
-    let _ = lay("<style>#a{min-width:fit-content;min-height:max-content} #b{width:min-content;height:max-content}</style><body><div id=a>x</div><div id=b>x</div>");
+    let _ =
+        lay("<style>#a{min-width:fit-content;min-height:max-content} #b{width:min-content;height:max-content}</style><body><div id=a>x</div><div id=b>x</div>");
     let found: Vec<_> = ve_dom::diag::take().into_iter().map(|u| u.property).collect();
     assert_eq!(found, ["min-width", "min-height"]);
 }
@@ -507,7 +574,9 @@ fn lay_video(html: &str) -> (Document, LayoutTree) {
 
 #[test]
 fn a_video_takes_the_stream_size_and_keeps_its_ratio_when_one_side_is_set() {
-    let (doc, tree) = lay_video("<style>body{margin:0} video{display:block}</style><body><video id=a></video><video id=b style='width:640px'></video><video id=c height=90></video><video id=d width=100 height=100></video>");
+    let (doc, tree) = lay_video(
+        "<style>body{margin:0} video{display:block}</style><body><video id=a></video><video id=b style='width:640px'></video><video id=c height=90></video><video id=d width=100 height=100></video>",
+    );
     let size = |id| {
         let r = rect(&doc, &tree, id);
         (r.w, r.h)
@@ -526,7 +595,9 @@ fn runs_of(doc: &Document, tree: &LayoutTree, id: &str) -> Vec<crate::GlyphRun> 
 #[test]
 fn generic_families_get_the_line_boxes_chrome_gives_helvetica_times_and_menlo_on_macos() {
     // Line height and first baseline measured in Chrome frames. At 16px sans-serif and 17px serif an ascent of 1.15 em rounded once is 1px off.
-    let (doc, tree) = lay("<style>body{margin:0} p{margin:0;position:absolute;top:0;left:0}</style><p id=s style='font:90px sans-serif'>H<br>H</p><p id=m style='font:50px monospace'>H<br>H</p><p id=t style='font:64px serif'>H<br>H</p><p id=s16 style='font:16px sans-serif'>H<br>H</p><p id=t17 style='font:17px serif'>H<br>H</p>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0} p{margin:0;position:absolute;top:0;left:0}</style><p id=s style='font:90px sans-serif'>H<br>H</p><p id=m style='font:50px monospace'>H<br>H</p><p id=t style='font:64px serif'>H<br>H</p><p id=s16 style='font:16px sans-serif'>H<br>H</p><p id=t17 style='font:17px serif'>H<br>H</p>",
+    );
     for (id, line, baseline) in [("s", 104.0, 83.0), ("m", 58.0, 46.0), ("t", 74.0, 58.0), ("s16", 18.0, 14.0), ("t17", 20.0, 16.0)] {
         assert_eq!(rect(&doc, &tree, id).h, 2.0 * line, "#{id}");
         assert_eq!(runs_of(&doc, &tree, id)[0].glyphs[0].y, baseline, "#{id}");
@@ -656,7 +727,8 @@ fn restyled_layout_equals_a_fresh_one() {
     let mut kept = TaffyLayout::new();
     let base = styles_with(html, &[]);
     kept.layout_changed(&doc, &base, &fonts, VIEWPORT, &[]).unwrap();
-    let steps: [&[(&str, &str, &str)]; 3] = [&[("w", "letter-spacing", "3px"), ("s1", "width", "40px")], &[("w", "letter-spacing", "5.5px"), ("s1", "width", "41.25px")], &[]];
+    let steps: [&[(&str, &str, &str)]; 3] =
+        [&[("w", "letter-spacing", "3px"), ("s1", "width", "40px")], &[("w", "letter-spacing", "5.5px"), ("s1", "width", "41.25px")], &[]];
     for set in steps {
         let styles = styles_with(html, set);
         let mut changed: Vec<(ve_dom::NodeId, String)> = Vec::new();
@@ -668,11 +740,11 @@ fn restyled_layout_equals_a_fresh_one() {
         let reused = kept.layout_changed(&doc, &styles, &fonts, VIEWPORT, &changed).unwrap();
         assert_eq!(boxes_text(&reused), boxes_text(&fresh), "{set:?}");
     }
-    let moved = rect(&doc, &kept.layout_changed(&doc, &styles_with(html, &[("s1", "width", "40px")]), &fonts, VIEWPORT, &[(s1, "width".into())]).unwrap(), "s1");
+    let moved =
+        rect(&doc, &kept.layout_changed(&doc, &styles_with(html, &[("s1", "width", "40px")]), &fonts, VIEWPORT, &[(s1, "width".into())]).unwrap(), "s1");
     assert_eq!(moved.w, 40.0);
     let _ = w;
 }
-
 
 #[test]
 fn min_and_max_content_widths_are_the_shrink_to_fit_widths() {
@@ -698,7 +770,14 @@ fn a_font_file_loads_from_inside_the_root_and_not_from_outside() {
     std::fs::create_dir_all(root.join("assets")).unwrap();
     std::fs::write(root.join("assets/f.ttf"), crate::fonts::BUNDLED[0].data).unwrap();
     std::fs::write(top.join("outside.ttf"), crate::fonts::BUNDLED[0].data).unwrap();
-    let face = |url: &str| ve_style::FontFaceRule { family: "F".into(), sources: vec![ve_style::FontSource { url: url.into(), format: None }], weight_min: 400, weight_max: 400, italic: false, stretch: None };
+    let face = |url: &str| ve_style::FontFaceRule {
+        family: "F".into(),
+        sources: vec![ve_style::FontSource { url: url.into(), format: None }],
+        weight_min: 400,
+        weight_max: 400,
+        italic: false,
+        stretch: None,
+    };
     let (reg, missing) = load_font_registry(&[face("../../assets/f.ttf")], &page, &root);
     assert_eq!((reg.faces().len(), missing.len()), (1, 0), "{missing:?}");
     let (reg, missing) = load_font_registry(&[face("../../../outside.ttf")], &page, &root);
@@ -716,12 +795,10 @@ fn a_font_file_loads_from_inside_the_root_and_not_from_outside() {
 
 #[test]
 fn an_absolute_box_is_placed_against_its_css_containing_block() {
-    let (doc, tree) = lay(
-        "<style>body{margin:8px} #wrap{margin:30px;padding:5px} #a{position:absolute;left:100px;top:50px;width:10px;height:10px} \
+    let (doc, tree) = lay("<style>body{margin:8px} #wrap{margin:30px;padding:5px} #a{position:absolute;left:100px;top:50px;width:10px;height:10px} \
          #b{position:absolute;right:0;bottom:0;width:10px;height:10px} #rel{position:relative;margin:40px;border:3px solid} #c{position:absolute;left:10px;top:10px;width:5px;height:5px} \
          #inner{margin:20px} #d{position:absolute;left:1px;top:2px;width:5px;height:5px} #s{position:absolute;width:5px;height:5px}</style>\
-         <body><div id=wrap><div id=a></div><div id=b></div><span id=s></span></div><div id=rel><div id=c></div><div id=inner><div id=d></div></div></div>",
-    );
+         <body><div id=wrap><div id=a></div><div id=b></div><span id=s></span></div><div id=rel><div id=c></div><div id=inner><div id=d></div></div></div>");
     let r = |id| rect(&doc, &tree, id);
     assert_eq!((r("a").x, r("a").y), (100.0, 50.0), "no positioned ancestor: the viewport");
     assert_eq!((r("b").x, r("b").y), (990.0, 590.0), "right and bottom against the viewport");
@@ -742,11 +819,18 @@ fn an_inline_box_is_the_font_content_area_not_the_line_box() {
 
 #[test]
 fn an_ellipsis_cuts_the_line_and_is_its_own_text_box() {
-    let (doc, tree) = lay("<style>body{margin:0;font:20px monospace}#a,#b{width:100px;white-space:nowrap;text-overflow:ellipsis}#a{overflow:hidden}</style><body><div id=a>abcdefghijklmnopqrstuvwxyz</div><div id=b>abcdefghijklmnopqrstuvwxyz</div>");
+    let (doc, tree) = lay(
+        "<style>body{margin:0;font:20px monospace}#a,#b{width:100px;white-space:nowrap;text-overflow:ellipsis}#a{overflow:hidden}</style><body><div id=a>abcdefghijklmnopqrstuvwxyz</div><div id=b>abcdefghijklmnopqrstuvwxyz</div>",
+    );
     let glyphs = |id: &str| {
         let node = doc.get_element_by_id(id).unwrap();
         let block = tree.boxes.iter().position(|b| b.node == node && b.text.is_none()).unwrap();
-        tree.boxes[block].children.iter().filter_map(|c| tree.boxes[c.0 as usize].text.as_ref()).map(|t| (t.runs.iter().map(|r| r.glyphs.len()).sum::<usize>(), t.line_rects[0].x + t.line_rects[0].w)).collect::<Vec<_>>()
+        tree.boxes[block]
+            .children
+            .iter()
+            .filter_map(|c| tree.boxes[c.0 as usize].text.as_ref())
+            .map(|t| (t.runs.iter().map(|r| r.glyphs.len()).sum::<usize>(), t.line_rects[0].x + t.line_rects[0].w))
+            .collect::<Vec<_>>()
     };
     let cut = glyphs("a");
     assert_eq!(cut.len(), 2, "the text and the dots: {cut:?}");

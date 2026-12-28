@@ -42,16 +42,20 @@ fn gpu_scenes() {
     let f = render(&mut g, vec![fill(rect(64.0, 64.0, 128.0, 128.0), RED)]);
     assert_eq!(px(&f, 100, 100), [255, 0, 0, 255]);
     assert_eq!(px(&f, 10, 10), [255, 255, 255, 255]);
-    let f = render(
-        &mut g,
-        vec![DisplayItem::FillRect { rect: rect(64.0, 64.0, 128.0, 128.0), radii: CornerRadii::circular(40.0), brush: Brush::Solid(RED) }],
-    );
+    let f = render(&mut g, vec![DisplayItem::FillRect { rect: rect(64.0, 64.0, 128.0, 128.0), radii: CornerRadii::circular(40.0), brush: Brush::Solid(RED) }]);
     assert!(near(px(&f, 65, 65), [255, 255, 255, 255], 8), "corner is cut: {:?}", px(&f, 65, 65));
     assert_eq!(px(&f, 128, 128), [255, 0, 0, 255]);
 
     // linear gradient left to right
     let stops = vec![GradientStop { offset: 0.0, color: Rgba::new(0, 0, 0, 255) }, GradientStop { offset: 1.0, color: Rgba::new(255, 255, 255, 255) }];
-    let f = render(&mut g, vec![DisplayItem::FillRect { rect: rect(0.0, 0.0, 256.0, 256.0), radii: CornerRadii::default(), brush: Brush::Linear { start: (0.0, 0.0), end: (256.0, 0.0), stops, repeat: false } }]);
+    let f = render(
+        &mut g,
+        vec![DisplayItem::FillRect {
+            rect: rect(0.0, 0.0, 256.0, 256.0),
+            radii: CornerRadii::default(),
+            brush: Brush::Linear { start: (0.0, 0.0), end: (256.0, 0.0), stops, repeat: false },
+        }],
+    );
     assert!(px(&f, 10, 5)[0] < 30 && px(&f, 245, 5)[0] > 225 && near(px(&f, 128, 5), [128, 128, 128, 255], 6), "gradient: {:?}", px(&f, 128, 5));
 
     // opacity layer
@@ -59,7 +63,14 @@ fn gpu_scenes() {
     assert!(near(px(&f, 50, 50), [255, 128, 128, 255], 3), "opacity: {:?}", px(&f, 50, 50));
 
     // transform: translate by 100
-    let f = render(&mut g, vec![layer(LayerParams { transform: Affine::translate(100.0, 0.0), ..Default::default() }), fill(rect(0.0, 0.0, 50.0, 50.0), RED), DisplayItem::PopLayer]);
+    let f = render(
+        &mut g,
+        vec![
+            layer(LayerParams { transform: Affine::translate(100.0, 0.0), ..Default::default() }),
+            fill(rect(0.0, 0.0, 50.0, 50.0), RED),
+            DisplayItem::PopLayer,
+        ],
+    );
     assert_eq!(px(&f, 120, 20), [255, 0, 0, 255]);
     assert_eq!(px(&f, 20, 20), [255, 255, 255, 255]);
 
@@ -71,19 +82,26 @@ fn gpu_scenes() {
 
     // clip-path circle
     let circle = Clip::Path("M 28 128 A 100 100 0 1 0 228 128 A 100 100 0 1 0 28 128 Z".into());
-    let f = render(&mut g, vec![layer(LayerParams { clip: Some(circle), ..Default::default() }), fill(rect(0.0, 0.0, 256.0, 256.0), RED), DisplayItem::PopLayer]);
+    let f =
+        render(&mut g, vec![layer(LayerParams { clip: Some(circle), ..Default::default() }), fill(rect(0.0, 0.0, 256.0, 256.0), RED), DisplayItem::PopLayer]);
     assert_eq!(px(&f, 128, 128), [255, 0, 0, 255]);
     assert_eq!(px(&f, 5, 5), [255, 255, 255, 255]);
 
     // multiply blend: red over grey
     let f = render(
         &mut g,
-        vec![fill(rect(0.0, 0.0, 256.0, 256.0), Rgba::new(128, 128, 128, 255)), layer(LayerParams { blend: BlendMode::Multiply, ..Default::default() }), fill(rect(0.0, 0.0, 128.0, 128.0), RED), DisplayItem::PopLayer],
+        vec![
+            fill(rect(0.0, 0.0, 256.0, 256.0), Rgba::new(128, 128, 128, 255)),
+            layer(LayerParams { blend: BlendMode::Multiply, ..Default::default() }),
+            fill(rect(0.0, 0.0, 128.0, 128.0), RED),
+            DisplayItem::PopLayer,
+        ],
     );
     assert!(near(px(&f, 50, 50), [128, 0, 0, 255], 3), "multiply: {:?}", px(&f, 50, 50));
 
     // blur filter: centre stays solid, far outside stays background, edge is partial
-    let items = vec![layer(LayerParams { filters: vec![Filter::Blur(8.0)], ..Default::default() }), fill(rect(78.0, 78.0, 100.0, 100.0), RED), DisplayItem::PopLayer];
+    let items =
+        vec![layer(LayerParams { filters: vec![Filter::Blur(8.0)], ..Default::default() }), fill(rect(78.0, 78.0, 100.0, 100.0), RED), DisplayItem::PopLayer];
     let f = render(&mut g, items);
     assert!(near(px(&f, 128, 128), [255, 0, 0, 255], 4), "blur centre {:?}", px(&f, 128, 128));
     assert_eq!(px(&f, 5, 5), [255, 255, 255, 255]);
@@ -91,7 +109,11 @@ fn gpu_scenes() {
     assert!(edge[1] > 100 && edge[1] < 160, "blur edge is about half: {edge:?}");
 
     // drop-shadow: shadow appears right of the box, not where nothing is
-    let items = vec![layer(LayerParams { filters: vec![Filter::DropShadow { dx: 40.0, dy: 0.0, blur: 0.0, color: Rgba::new(0, 0, 255, 255) }], ..Default::default() }), fill(rect(20.0, 90.0, 60.0, 60.0), RED), DisplayItem::PopLayer];
+    let items = vec![
+        layer(LayerParams { filters: vec![Filter::DropShadow { dx: 40.0, dy: 0.0, blur: 0.0, color: Rgba::new(0, 0, 255, 255) }], ..Default::default() }),
+        fill(rect(20.0, 90.0, 60.0, 60.0), RED),
+        DisplayItem::PopLayer,
+    ];
     let f = render(&mut g, items);
     assert_eq!(px(&f, 50, 120), [255, 0, 0, 255]);
     assert!(near(px(&f, 100, 120), [0, 0, 255, 255], 6), "shadow {:?}", px(&f, 100, 120));
@@ -100,7 +122,16 @@ fn gpu_scenes() {
     // box shadow (outer) darkens outside the box and leaves the transparent box interior clear
     let f = render(
         &mut g,
-        vec![DisplayItem::BoxShadow { rect: rect(88.0, 88.0, 80.0, 80.0), radii: CornerRadii::default(), dx: 0.0, dy: 0.0, blur: 24.0, spread: 0.0, color: Rgba::new(0, 0, 0, 255), inset: false }],
+        vec![DisplayItem::BoxShadow {
+            rect: rect(88.0, 88.0, 80.0, 80.0),
+            radii: CornerRadii::default(),
+            dx: 0.0,
+            dy: 0.0,
+            blur: 24.0,
+            spread: 0.0,
+            color: Rgba::new(0, 0, 0, 255),
+            inset: false,
+        }],
     );
     assert_eq!(px(&f, 128, 128), [255, 255, 255, 255], "shadow is clipped out of the box");
     assert!(px(&f, 84, 128)[0] < 200, "shadow outside {:?}", px(&f, 84, 128));
@@ -120,7 +151,8 @@ fn gpu_scenes() {
     assert_eq!(px(&f, 210, 210), [0, 255, 0, 255]);
 
     // determinism
-    let items = vec![layer(LayerParams { filters: vec![Filter::Blur(5.0)], ..Default::default() }), fill(rect(10.0, 10.0, 90.0, 90.0), RED), DisplayItem::PopLayer];
+    let items =
+        vec![layer(LayerParams { filters: vec![Filter::Blur(5.0)], ..Default::default() }), fill(rect(10.0, 10.0, 90.0, 90.0), RED), DisplayItem::PopLayer];
     let a = render(&mut g, items.clone());
     let b = render(&mut g, items);
     assert_eq!(a, b);
@@ -152,7 +184,9 @@ fn text_draws_ink() {
 #[test]
 fn inline_svg_draws() {
     let Some(mut g) = gpu() else { return };
-    let markup: std::sync::Arc<str> = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="red" stroke="blue" stroke-width="6"/></svg>"#.into();
+    let markup: std::sync::Arc<str> =
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="red" stroke="blue" stroke-width="6"/></svg>"#
+            .into();
     let dl = list(vec![DisplayItem::Svg { node: ve_dom::NodeId(0), rect: rect(50.0, 50.0, 100.0, 100.0), markup }]);
     let mut out = Frame::solid(1, 1, [0; 4]);
     g.render_into(&dl, &mut out).expect("render");
@@ -164,7 +198,9 @@ fn inline_svg_draws() {
 #[test]
 fn a_pass_drawn_again_with_the_same_scene_keeps_its_pixels_and_a_changed_one_redraws() {
     let Some(mut g) = gpu() else { return };
-    let blurred = |c: Rgba, x: f32| vec![layer(LayerParams { filters: vec![Filter::Blur(4.0)], ..Default::default() }), fill(rect(x, 40.0, 90.0, 90.0), c), DisplayItem::PopLayer];
+    let blurred = |c: Rgba, x: f32| {
+        vec![layer(LayerParams { filters: vec![Filter::Blur(4.0)], ..Default::default() }), fill(rect(x, 40.0, 90.0, 90.0), c), DisplayItem::PopLayer]
+    };
     let nested = |c: Rgba| {
         vec![
             layer(LayerParams { filters: vec![Filter::Blur(3.0)], ..Default::default() }),

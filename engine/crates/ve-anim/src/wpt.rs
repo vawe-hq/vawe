@@ -199,7 +199,7 @@ fn assert_phases(t: Timing, rate: f64, cases: &[(f64, Phase)]) {
 
 #[test]
 fn phase_calculation() {
-    use Phase::{After, Before, Active};
+    use Phase::{Active, After, Before};
     assert_phases(timing(1.0), 1.0, &[(-1.0, Before), (0.0, Active), (1.0, After)]);
     assert_phases(Timing { delay_ms: 1.0, ..timing(1.0) }, 1.0, &[(0.0, Before), (1.0, Active), (2.0, After)]);
     assert_phases(Timing { delay_ms: -1.0, ..timing(1.0) }, 1.0, &[(-2.0, Before), (-1.0, Before), (0.0, After)]);
@@ -614,7 +614,10 @@ fn css_animation_sync_starts_retimes_and_cancels() {
 fn a_finished_animation_runs_again_when_the_timeline_goes_back() {
     let node = ve_dom::NodeId(1);
     let mut tl = AnimationTimeline::new();
-    let frames = [KeyframeInput { props: vec![("opacity".into(), "0".into())], ..Default::default() }, KeyframeInput { props: vec![("opacity".into(), "1".into())], ..Default::default() }];
+    let frames = [
+        KeyframeInput { props: vec![("opacity".into(), "0".into())], ..Default::default() },
+        KeyframeInput { props: vec![("opacity".into(), "1".into())], ..Default::default() },
+    ];
     let timing = Timing { duration_ms: 1000.0, fill: FillMode::Both, ..Default::default() };
     tl.animate(Effect::new(Some(node), &frames, timing, Easing::Linear).unwrap());
     let mut at = |ms: f64| {

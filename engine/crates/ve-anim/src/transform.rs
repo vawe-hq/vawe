@@ -140,9 +140,9 @@ fn prim(t: &Transform) -> Option<Prim> {
         Transform::Perspective(l) => Prim::Perspective(l.clone()),
         Transform::Matrix(m) => Prim::Matrix([m.a, m.b, m.c, m.d, m.e, m.f]),
         Transform::Rotate3d(x, y, z, a) => Prim::Matrix4(axis_angle(*x as f64, *y as f64, *z as f64, deg(a) as f64)),
-        Transform::Matrix3d(m) => Prim::Matrix4([
-            m.m11, m.m12, m.m13, m.m14, m.m21, m.m22, m.m23, m.m24, m.m31, m.m32, m.m33, m.m34, m.m41, m.m42, m.m43, m.m44,
-        ].map(f64::from)),
+        Transform::Matrix3d(m) => {
+            Prim::Matrix4([m.m11, m.m12, m.m13, m.m14, m.m21, m.m22, m.m23, m.m24, m.m31, m.m32, m.m33, m.m34, m.m41, m.m42, m.m43, m.m44].map(f64::from))
+        }
     })
 }
 
@@ -294,10 +294,22 @@ type M4 = [f64; 16];
 fn matrix3d(m: &M4) -> Transform {
     let f = |i: usize| m[i] as f32;
     Transform::Matrix3d(Matrix3d {
-        m11: f(0), m12: f(1), m13: f(2), m14: f(3),
-        m21: f(4), m22: f(5), m23: f(6), m24: f(7),
-        m31: f(8), m32: f(9), m33: f(10), m34: f(11),
-        m41: f(12), m42: f(13), m43: f(14), m44: f(15),
+        m11: f(0),
+        m12: f(1),
+        m13: f(2),
+        m14: f(3),
+        m21: f(4),
+        m22: f(5),
+        m23: f(6),
+        m24: f(7),
+        m31: f(8),
+        m32: f(9),
+        m33: f(10),
+        m34: f(11),
+        m41: f(12),
+        m42: f(13),
+        m43: f(14),
+        m44: f(15),
     })
 }
 
@@ -320,10 +332,22 @@ fn axis_angle(x: f64, y: f64, z: f64, deg: f64) -> M4 {
     let (s, c) = deg.to_radians().sin_cos();
     let k = 1.0 - c;
     [
-        1.0 - k * (y * y + z * z), k * x * y + s * z, k * x * z - s * y, 0.0,
-        k * x * y - s * z, 1.0 - k * (x * x + z * z), k * y * z + s * x, 0.0,
-        k * x * z + s * y, k * y * z - s * x, 1.0 - k * (x * x + y * y), 0.0,
-        0.0, 0.0, 0.0, 1.0,
+        1.0 - k * (y * y + z * z),
+        k * x * y + s * z,
+        k * x * z - s * y,
+        0.0,
+        k * x * y - s * z,
+        1.0 - k * (x * x + z * z),
+        k * y * z + s * x,
+        0.0,
+        k * x * z + s * y,
+        k * y * z - s * x,
+        1.0 - k * (x * x + y * y),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
     ]
 }
 
@@ -399,7 +423,8 @@ fn det4(m: &M4) -> f64 {
         let rows: Vec<usize> = (0..4).filter(|r| *r != skip_r).collect();
         let cols: Vec<usize> = (0..4).filter(|c| *c != skip_c).collect();
         let e = |i: usize, j: usize| a(rows[i], cols[j]);
-        e(0, 0) * (e(1, 1) * e(2, 2) - e(1, 2) * e(2, 1)) - e(0, 1) * (e(1, 0) * e(2, 2) - e(1, 2) * e(2, 0)) + e(0, 2) * (e(1, 0) * e(2, 1) - e(1, 1) * e(2, 0))
+        e(0, 0) * (e(1, 1) * e(2, 2) - e(1, 2) * e(2, 1)) - e(0, 1) * (e(1, 0) * e(2, 2) - e(1, 2) * e(2, 0))
+            + e(0, 2) * (e(1, 0) * e(2, 1) - e(1, 1) * e(2, 0))
     };
     (0..4).map(|c| if c % 2 == 0 { 1.0 } else { -1.0 } * a(0, c) * minor(0, c)).sum()
 }
@@ -513,10 +538,22 @@ fn recompose4(d: &Decomposed4) -> M4 {
     tm[12..15].copy_from_slice(&d.translate);
     let [x, y, z, w] = d.quat;
     let rm: M4 = [
-        1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y + z * w), 2.0 * (x * z - y * w), 0.0,
-        2.0 * (x * y - z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z + x * w), 0.0,
-        2.0 * (x * z + y * w), 2.0 * (y * z - x * w), 1.0 - 2.0 * (x * x + y * y), 0.0,
-        0.0, 0.0, 0.0, 1.0,
+        1.0 - 2.0 * (y * y + z * z),
+        2.0 * (x * y + z * w),
+        2.0 * (x * z - y * w),
+        0.0,
+        2.0 * (x * y - z * w),
+        1.0 - 2.0 * (x * x + z * z),
+        2.0 * (y * z + x * w),
+        0.0,
+        2.0 * (x * z + y * w),
+        2.0 * (y * z - x * w),
+        1.0 - 2.0 * (x * x + y * y),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
     ];
     let mut km = IDENT4;
     km[4] = d.skew[0];

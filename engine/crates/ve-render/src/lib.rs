@@ -7,9 +7,9 @@ pub mod snapshot;
 mod video;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Instant;
 
 use ve_comp::CompError;
@@ -24,9 +24,9 @@ use ve_layout::load_font_registry;
 use ve_paint::{DisplayItem, DisplayList, RasterImage};
 use ve_style::collect_style_sources;
 
-pub use host::Timings;
 use design::{Design, fit_list};
-use host::{EngineHost, SharedRef, Shared};
+pub use host::Timings;
+use host::{EngineHost, Shared, SharedRef};
 
 #[derive(Debug, thiserror::Error)]
 pub enum RenderError {
@@ -217,7 +217,17 @@ impl PageRenderer {
         shared.borrow_mut().set_device_scale(design.scale(size) as f32);
         shared.borrow_mut().set_dirs(base.clone(), contract_root.clone());
         let host = EngineHost::new(base, contract_root, design.size, shared.clone());
-        let options = PageOptions { width: design.size.0, height: design.size.1, device_scale: design.scale(size), render_fps, aspect: design.aspect.clone(), host: Some(Box::new(host)), search: search.to_string(), root_dir: root, ..Default::default() };
+        let options = PageOptions {
+            width: design.size.0,
+            height: design.size.1,
+            device_scale: design.scale(size),
+            render_fps,
+            aspect: design.aspect.clone(),
+            host: Some(Box::new(host)),
+            search: search.to_string(),
+            root_dir: root,
+            ..Default::default()
+        };
         let js = JsPage::from_html(html, &path, options)?;
         shared.borrow_mut().end_page_load();
         Ok(PageRenderer {
@@ -440,7 +450,12 @@ fn canvas_images(s: &ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<Raster
         }
         let fresh = cache.get(&node.0).is_some_and(|(v, _)| *v == frame.version | GPU_SERIAL);
         if !fresh {
-            let image = RasterImage { width: frame.width, height: frame.height, serial: ((node.0 as u64) << 40) | frame.version | GPU_SERIAL, rgba: frame.rgba.to_vec() };
+            let image = RasterImage {
+                width: frame.width,
+                height: frame.height,
+                serial: ((node.0 as u64) << 40) | frame.version | GPU_SERIAL,
+                rgba: frame.rgba.to_vec(),
+            };
             cache.insert(node.0, (frame.version | GPU_SERIAL, Arc::new(image)));
         }
         out.insert(*node, cache[&node.0].1.clone());

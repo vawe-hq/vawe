@@ -73,7 +73,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if (a.w, a.h) != (b.w, b.h) {
         return Err(format!("sizes differ: {}x{} vs {}x{}", a.w, a.h, b.w, b.h).into());
     }
-    let mse = a.rgba.chunks(4).zip(b.rgba.chunks(4)).flat_map(|(p, q)| (0..3).map(move |k| (p[k] as f64 - q[k] as f64).powi(2))).sum::<f64>() / (a.w * a.h * 3) as f64;
+    let mse = a.rgba.chunks(4).zip(b.rgba.chunks(4)).flat_map(|(p, q)| (0..3).map(move |k| (p[k] as f64 - q[k] as f64).powi(2))).sum::<f64>()
+        / (a.w * a.h * 3) as f64;
     let psnr = if mse == 0.0 { f64::INFINITY } else { 10.0 * (255.0f64 * 255.0 / mse).log10() };
     println!("{:.4} {:.2}", ssim(&luma(&a), &luma(&b), a.w, a.h), psnr);
 

@@ -81,7 +81,8 @@ impl Builder<'_> {
         }
         let rect = self.rect_of(id);
         let n = images.len();
-        let (positions, sizes, repeats, modes, composites, clips, origins) = (s.mask_position(), s.mask_size(), s.mask_repeat(), s.mask_mode(), s.mask_composite(), s.mask_clip(), s.mask_origin());
+        let (positions, sizes, repeats, modes, composites, clips, origins) =
+            (s.mask_position(), s.mask_size(), s.mask_repeat(), s.mask_mode(), s.mask_composite(), s.mask_clip(), s.mask_origin());
         let boxes: Vec<(Option<Rect>, Rect)> = (0..n)
             .map(|i| {
                 let origin = match origins[i % origins.len()] {
@@ -103,13 +104,31 @@ impl Builder<'_> {
             (Some(a), false) => a,
             _ => self.ink_bounds(id),
         };
-        let group = |blend| DisplayItem::PushLayer(LayerParams { blend, clip: Some(Clip::Rect { rect: clip, radii: CornerRadii::default() }), isolate: true, ..LayerParams::default() });
+        let group = |blend| {
+            DisplayItem::PushLayer(LayerParams {
+                blend,
+                clip: Some(Clip::Rect { rect: clip, radii: CornerRadii::default() }),
+                isolate: true,
+                ..LayerParams::default()
+            })
+        };
         let mut items = vec![group(BlendMode::DestinationIn)];
         let (current, ctx) = (s.color(), s.length_ctx());
         for i in (0..n).rev() {
             let blend = if i + 1 == n { BlendMode::Normal } else { composite_blend(composites[i % composites.len()]) };
             let (layer_clip, origin) = boxes[i];
-            let layer = self.mask_layer(id, &images[i], modes[i % modes.len()], origin, layer_clip.unwrap_or(clip), sizes[i % sizes.len()], positions[i % positions.len()], repeats[i % repeats.len()], current, ctx);
+            let layer = self.mask_layer(
+                id,
+                &images[i],
+                modes[i % modes.len()],
+                origin,
+                layer_clip.unwrap_or(clip),
+                sizes[i % sizes.len()],
+                positions[i % positions.len()],
+                repeats[i % repeats.len()],
+                current,
+                ctx,
+            );
             items.push(group(blend));
             items.extend(layer);
             items.push(DisplayItem::PopLayer);
@@ -119,7 +138,19 @@ impl Builder<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn mask_layer(&mut self, id: ve_layout::BoxId, image: &css::Image<'static>, mode: MaskMode, area: Rect, clip: Rect, spec: BackgroundSize, pos: Offset2, repeat: BackgroundRepeat, current: Rgba, ctx: ve_style::LengthCtx) -> Vec<DisplayItem> {
+    fn mask_layer(
+        &mut self,
+        id: ve_layout::BoxId,
+        image: &css::Image<'static>,
+        mode: MaskMode,
+        area: Rect,
+        clip: Rect,
+        spec: BackgroundSize,
+        pos: Offset2,
+        repeat: BackgroundRepeat,
+        current: Rgba,
+        ctx: ve_style::LengthCtx,
+    ) -> Vec<DisplayItem> {
         let luminance = mode == MaskMode::Luminance;
         let (g, url) = match image {
             css::Image::None => return vec![],
@@ -156,7 +187,15 @@ impl Builder<'_> {
             let pixelated = self.style(id).is_some_and(pixelated);
             let fitted = if pixelated { r.clone() } else { self.files.mip(r, tile.0 * self.device_scale, tile.1 * self.device_scale) };
             let image = if luminance { self.files.luminance(&fitted) } else { fitted };
-            return vec![DisplayItem::Picture { clip, radii: CornerRadii::default(), image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: rx, repeat_y: ry, pixelated }];
+            return vec![DisplayItem::Picture {
+                clip,
+                radii: CornerRadii::default(),
+                image,
+                dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 },
+                repeat_x: rx,
+                repeat_y: ry,
+                pixelated,
+            }];
         }
         let xs = geo::axis_starts(ox, tile.0, clip.x, clip.x + clip.w, rx);
         let ys = geo::axis_starts(oy, tile.1, clip.y, clip.y + clip.h, ry);
@@ -175,7 +214,9 @@ impl Builder<'_> {
             (Some(g), _) => {
                 for t in &tiles {
                     match convert::gradient(g, *t, current, ctx) {
-                        Ok(b) => items.push(DisplayItem::FillRect { rect: *t, radii: CornerRadii::default(), brush: if luminance { luminance_brush(b) } else { b } }),
+                        Ok(b) => {
+                            items.push(DisplayItem::FillRect { rect: *t, radii: CornerRadii::default(), brush: if luminance { luminance_brush(b) } else { b } })
+                        }
                         Err(reason) => record("mask-image", &convert::css_text(image), &reason),
                     }
                 }
@@ -200,7 +241,8 @@ impl Builder<'_> {
         if tiles.iter().all(|t| contains(clip, *t)) {
             return items;
         }
-        let mut wrapped = vec![DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: clip, radii: CornerRadii::default() }), ..LayerParams::default() })];
+        let mut wrapped =
+            vec![DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect: clip, radii: CornerRadii::default() }), ..LayerParams::default() })];
         wrapped.extend(items);
         wrapped.push(DisplayItem::PopLayer);
         wrapped

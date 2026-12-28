@@ -60,7 +60,10 @@ pub(super) fn url_id(value: &str) -> Option<&str> {
 fn luminance_filter(area: Rect) -> Result<svgfilter::SvgFilter, String> {
     let markup = format!(
         "<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'><filter id='l' filterUnits='userSpaceOnUse' x='{}' y='{}' width='{}' height='{}' color-interpolation-filters='sRGB'><feColorMatrix type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.2126 0.7152 0.0722 0 0'/><feComposite in2='SourceAlpha' operator='arithmetic' k1='1'/></filter><rect width='1' height='1' filter='url(#l)'/></svg>",
-        area.x, area.y, area.w.max(1.0), area.h.max(1.0)
+        area.x,
+        area.y,
+        area.w.max(1.0),
+        area.h.max(1.0)
     );
     svgfilter::resolve(&markup, (0.0, 0.0)).map(|(f, _)| f)
 }
@@ -69,7 +72,17 @@ impl Builder<'_> {
     /// The items that draw `mask` into a mask group, as an svg picture at `at` in page pixels. `luminance` overrides the mask's
     /// own type; the luminance filter runs in the plane of `owner`.
     #[allow(clippy::too_many_arguments)]
-    fn mask_items(&self, doc: &Document, owner: BoxId, mask: NodeId, r: &Resolved, luminance: Option<bool>, at: Rect, view_box: Option<Rect>, layout_rect: Rect) -> Vec<DisplayItem> {
+    fn mask_items(
+        &self,
+        doc: &Document,
+        owner: BoxId,
+        mask: NodeId,
+        r: &Resolved,
+        luminance: Option<bool>,
+        at: Rect,
+        view_box: Option<Rect>,
+        layout_rect: Rect,
+    ) -> Vec<DisplayItem> {
         let node = self.layout.get(owner).node;
         if doc.descendants(mask).into_iter().skip(1).any(|d| ["mask", "filter"].iter().any(|a| doc.get_attribute(d, a).is_some_and(|v| v.contains("url(")))) {
             record("mask", "", "a mask or filter on an element inside a <mask> is not supported");

@@ -2,7 +2,6 @@
 //! backed by an offscreen texture that is read back once per seek into `PageState::canvas_frames`.
 
 use crate::state::{CanvasFrame, PageState};
-use std::sync::atomic::{AtomicU64, Ordering};
 use deno_core::{Extension, OpState, cppgc, op2, v8};
 use deno_error::JsErrorBox;
 use deno_image::image::{DynamicImage, GenericImageView, RgbaImage};
@@ -11,6 +10,7 @@ use deno_webgpu::texture::GPUTextureFormat;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use ve_dom::NodeId;
 
 static FRAMES: AtomicU64 = AtomicU64::new(1);
@@ -48,7 +48,12 @@ fn op_ve_gpu_canvas_alloc(state: &mut OpState, node: u32, w: u32, h: u32) -> u32
 }
 
 #[op2]
-fn op_ve_gpu_canvas_context(state: &mut OpState, scope: &mut v8::PinScope<'_, '_>, id: u32, canvas: v8::Local<v8::Object>) -> Result<v8::Global<v8::Value>, JsErrorBox> {
+fn op_ve_gpu_canvas_context(
+    state: &mut OpState,
+    scope: &mut v8::PinScope<'_, '_>,
+    id: u32,
+    canvas: v8::Local<v8::Object>,
+) -> Result<v8::Global<v8::Value>, JsErrorBox> {
     let image = state.borrow::<Canvases>().0.get(id as usize).map(|e| e.image.clone()).ok_or_else(|| JsErrorBox::generic("unknown canvas"))?;
     let canvas = v8::Global::new(scope, canvas);
     let options: v8::Local<v8::Value> = v8::undefined(scope).into();
@@ -90,7 +95,10 @@ fn op_ve_gpu_canvas_present(state: &mut OpState, scope: &mut v8::PinScope<'_, '_
             px[3] = 255;
         }
     }
-    state.borrow_mut::<PageState>().canvas_frames.insert(node, CanvasFrame { width, height, version: FRAMES.fetch_add(1, Ordering::Relaxed), rgba: rgba.into() });
+    state
+        .borrow_mut::<PageState>()
+        .canvas_frames
+        .insert(node, CanvasFrame { width, height, version: FRAMES.fetch_add(1, Ordering::Relaxed), rgba: rgba.into() });
     Ok(())
 }
 

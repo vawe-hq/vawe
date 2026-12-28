@@ -142,7 +142,12 @@ mod tests {
     fn row_passes_give_the_bytes_of_the_per_pixel_form() {
         let (sw, sh) = (37usize, 23usize);
         let mut seed = 7u32;
-        let src: Vec<u8> = (0..sw * sh * 4).map(|_| { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); (seed >> 24) as u8 }).collect();
+        let src: Vec<u8> = (0..sw * sh * 4)
+            .map(|_| {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                (seed >> 24) as u8
+            })
+            .collect();
         for (dw, dh) in [(1, 1), (5, 3), (36, 22), (37, 23), (38, 24), (111, 70), (400, 9)] {
             let wide = pass_horizontal(&src, sw, sh, dw);
             assert_eq!(wide, reference(&src, sw, sh, dw, true), "{dw}x{sh}");

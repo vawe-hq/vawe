@@ -142,7 +142,11 @@ fn an_iframe_document_is_styled_by_its_own_sheets_and_drawn_in_its_box() {
       blank.remove();
     </script></body></html>"#;
     let mut r = PageRenderer::from_html(html, Path::new("frame.html"), (1920, 1080)).unwrap();
-    assert_eq!(r.eval_json("window.out").unwrap(), r#"["rgb(0, 0, 0)","rgb(0, 255, 0)","rgb(0, 0, 0)","8px","inset"]"#, "the page sheet does not reach into a frame");
+    assert_eq!(
+        r.eval_json("window.out").unwrap(),
+        r#"["rgb(0, 0, 0)","rgb(0, 255, 0)","rgb(0, 0, 0)","8px","inset"]"#,
+        "the page sheet does not reach into a frame"
+    );
     let frame = r.frame_at(0.0).unwrap();
     assert_eq!(pixel(&frame.data, frame.width, 5, 5), [255, 0, 0]);
     assert_eq!(pixel(&frame.data, frame.width, 30, 5), [0, 255, 0]);
@@ -152,7 +156,12 @@ fn an_iframe_document_is_styled_by_its_own_sheets_and_drawn_in_its_box() {
 #[test]
 fn text_measured_before_its_web_font_loads_measures_the_fallback_as_chrome_does() {
     let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages");
-    let file = std::fs::read_dir(&font).unwrap().flatten().flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten()).map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "woff2" || x == "ttf"));
+    let file = std::fs::read_dir(&font)
+        .unwrap()
+        .flatten()
+        .flat_map(|d| std::fs::read_dir(d.path()).into_iter().flatten().flatten())
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|x| x == "woff2" || x == "ttf"));
     let Some(file) = file else { return };
     let dir = std::env::temp_dir().join(format!("ve-webfont-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -177,7 +186,14 @@ fn text_measured_before_its_web_font_loads_measures_the_fallback_as_chrome_does(
 
 #[test]
 fn a_web_font_first_asked_for_in_a_seek_gives_the_same_frame_fresh_or_after_other_frames() {
-    let Some(file) = std::fs::read_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/text")).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "woff2")) else { return };
+    let Some(file) = std::fs::read_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/text"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|x| x == "woff2"))
+    else {
+        return;
+    };
     let dir = std::env::temp_dir().join(format!("ve-webfont-seek-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::copy(&file, dir.join("f.woff2")).unwrap();
@@ -244,9 +260,13 @@ fn an_animation_in_ch_draws_the_same_on_a_workers_first_frame() {
 #[test]
 fn a_canvas_draws_every_image_format_an_img_does_and_names_one_it_cannot_read() {
     let page = |src: &str| {
-        format!("<!DOCTYPE html><html><body><script>window.px = () => {{ const i = new Image(); i.src = '{src}'; const c = document.createElement('canvas'); c.width = c.height = 2; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 2, 2); return [...x.getImageData(1, 1, 1, 1).data]; }};</script></body></html>")
+        format!(
+            "<!DOCTYPE html><html><body><script>window.px = () => {{ const i = new Image(); i.src = '{src}'; const c = document.createElement('canvas'); c.width = c.height = 2; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 2, 2); return [...x.getImageData(1, 1, 1, 1).data]; }};</script></body></html>"
+        )
     };
-    let mut webp = PageRenderer::from_html(&page("data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAUAAAAdQs8p0uf+BiOh/AAA="), Path::new("webp.html"), (480, 270)).unwrap();
+    let mut webp =
+        PageRenderer::from_html(&page("data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAUAAAAdQs8p0uf+BiOh/AAA="), Path::new("webp.html"), (480, 270))
+            .unwrap();
     assert_eq!(webp.eval_json("px()").unwrap(), "[50,102,203,255]");
     let mut bad = PageRenderer::from_html(&page("data:image/avif;base64,AAAA"), Path::new("bad.html"), (480, 270)).unwrap();
     assert_eq!(bad.eval_json("px()").unwrap(), "[0,0,0,0]");

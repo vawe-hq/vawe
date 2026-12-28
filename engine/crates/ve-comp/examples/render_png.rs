@@ -16,7 +16,11 @@ fn main() {
     let mut list = bench_scene(0.0, true, None);
     for (i, (_, items)) in parity_cases().into_iter().enumerate() {
         let t = Affine([1.0, 0.0, 0.0, 1.0, 20.0 + (i % 7) as f64 * 262.0, 20.0 + (i / 7) as f64 * 262.0]);
-        list.items.push(DisplayItem::PushLayer(LayerParams { transform: t, clip: Some(Clip::Rect { rect: rect(0.0, 0.0, 256.0, 256.0), radii: CornerRadii::default() }), ..Default::default() }));
+        list.items.push(DisplayItem::PushLayer(LayerParams {
+            transform: t,
+            clip: Some(Clip::Rect { rect: rect(0.0, 0.0, 256.0, 256.0), radii: CornerRadii::default() }),
+            ..Default::default()
+        }));
         list.items.extend(items);
         list.items.push(DisplayItem::PopLayer);
     }

@@ -3,22 +3,22 @@
 //! blend is discrete: the first value up to 50%, the second after.
 
 use lightningcss::properties::Property as P;
+use lightningcss::properties::align::GapValue;
 use lightningcss::properties::background::BackgroundSize;
 use lightningcss::properties::border::BorderSideWidth;
 use lightningcss::properties::font::{AbsoluteFontWeight, FontSize, FontStretch, FontWeight, LineHeight, VerticalAlign};
-use lightningcss::values::percentage::Percentage;
-use ve_style::registered::leading_zeros;
-use ve_style::typed::{font_stretch_percent, font_variations};
 use lightningcss::properties::masking::ClipPath;
 use lightningcss::properties::position::ZIndex;
+use lightningcss::properties::size::{MaxSize, Size};
 use lightningcss::properties::svg::{SVGPaint, StrokeDasharray};
 use lightningcss::properties::text::{Spacing, TextDecorationThickness};
-use lightningcss::properties::size::{MaxSize, Size};
-use lightningcss::properties::align::GapValue;
 use lightningcss::stylesheet::PrinterOptions;
 use lightningcss::values::alpha::AlphaValue;
 use lightningcss::values::color::RGBA;
 use lightningcss::values::length::{Length, LengthPercentageOrAuto, LengthValue};
+use lightningcss::values::percentage::Percentage;
+use ve_style::registered::leading_zeros;
+use ve_style::typed::{font_stretch_percent, font_variations};
 
 use crate::color::lerp_color;
 use crate::length::{lerp, lerp_len, lerp_lp};
@@ -85,13 +85,17 @@ pub fn interpolate(a: &P<'static>, b: &P<'static>, t: f64, current: CurrentColor
 
 fn discrete(a: &P<'static>, b: &P<'static>, t: f64) -> P<'static> {
     if let (P::Visibility(x), P::Visibility(y)) = (a, b) {
-        let hidden = |v: &lightningcss::properties::display::Visibility| matches!(v, lightningcss::properties::display::Visibility::Hidden | lightningcss::properties::display::Visibility::Collapse);
+        let hidden = |v: &lightningcss::properties::display::Visibility| {
+            matches!(v, lightningcss::properties::display::Visibility::Hidden | lightningcss::properties::display::Visibility::Collapse)
+        };
         if hidden(x) != hidden(y) && t > 0.0 && t < 1.0 {
             return if hidden(x) { b.clone() } else { a.clone() };
         }
     }
     if let (P::Display(x), P::Display(y)) = (a, b) {
-        let none = |v: &lightningcss::properties::display::Display| matches!(v, lightningcss::properties::display::Display::Keyword(lightningcss::properties::display::DisplayKeyword::None));
+        let none = |v: &lightningcss::properties::display::Display| {
+            matches!(v, lightningcss::properties::display::Display::Keyword(lightningcss::properties::display::DisplayKeyword::None))
+        };
         if none(x) != none(y) && t > 0.0 && t < 1.0 {
             return if none(x) { b.clone() } else { a.clone() };
         }
@@ -127,7 +131,9 @@ fn border_width(w: &BorderSideWidth) -> Length {
 
 fn lpa(a: &LengthPercentageOrAuto, b: &LengthPercentageOrAuto, t: f64) -> Option<LengthPercentageOrAuto> {
     match (a, b) {
-        (LengthPercentageOrAuto::LengthPercentage(x), LengthPercentageOrAuto::LengthPercentage(y)) => Some(LengthPercentageOrAuto::LengthPercentage(lerp_lp(x, y, t)?)),
+        (LengthPercentageOrAuto::LengthPercentage(x), LengthPercentageOrAuto::LengthPercentage(y)) => {
+            Some(LengthPercentageOrAuto::LengthPercentage(lerp_lp(x, y, t)?))
+        }
         _ => None,
     }
 }
@@ -219,9 +225,16 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
         (P::LineHeight(LineHeight::Length(x)), P::LineHeight(LineHeight::Length(y))) => Some(P::LineHeight(LineHeight::Length(lerp_lp(x, y, t)?))),
         (P::LetterSpacing(x), P::LetterSpacing(y)) => Some(P::LetterSpacing(Spacing::Length(lerp_len(&spacing(x), &spacing(y), t)?))),
         (P::WordSpacing(x), P::WordSpacing(y)) => Some(P::WordSpacing(Spacing::Length(lerp_len(&spacing(x), &spacing(y), t)?))),
-        (P::VerticalAlign(VerticalAlign::Length(x)), P::VerticalAlign(VerticalAlign::Length(y))) => Some(P::VerticalAlign(VerticalAlign::Length(lerp_lp(x, y, t)?))),
-        (P::FontStretch(x), P::FontStretch(y)) => Some(P::FontStretch(FontStretch::Percentage(Percentage(lerp(font_stretch_percent(x) / 100.0, font_stretch_percent(y) / 100.0, t))))),
-        (P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(x)), P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(y))) => Some(P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(lerp_lp(x, y, t)?))),
+        (P::VerticalAlign(VerticalAlign::Length(x)), P::VerticalAlign(VerticalAlign::Length(y))) => {
+            Some(P::VerticalAlign(VerticalAlign::Length(lerp_lp(x, y, t)?)))
+        }
+        (P::FontStretch(x), P::FontStretch(y)) => {
+            Some(P::FontStretch(FontStretch::Percentage(Percentage(lerp(font_stretch_percent(x) / 100.0, font_stretch_percent(y) / 100.0, t)))))
+        }
+        (
+            P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(x)),
+            P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(y)),
+        ) => Some(P::TextDecorationThickness(TextDecorationThickness::LengthPercentage(lerp_lp(x, y, t)?))),
         (P::Custom(x), P::Custom(y)) if x.name.as_ref() == "font-variation-settings" && y.name.as_ref() == "font-variation-settings" => variations(a, b, t),
         (P::Custom(x), P::Custom(y)) if x.name.as_ref() == "outline-offset" && y.name.as_ref() == "outline-offset" => outline_offset(a, b, t),
         (P::Custom(x), P::Custom(y)) if x.name == y.name && x.name.as_ref().starts_with("stop-") => stop(x.name.as_ref(), a, b, t, cur),
@@ -262,7 +275,11 @@ fn variations(a: &P<'static>, b: &P<'static>, t: f64) -> Option<P<'static>> {
 }
 
 /// `mask-position` and `mask-size` are lists: they blend layer by layer once both are repeated to their common length.
-fn mask_positions(a: &[lightningcss::values::position::Position], b: &[lightningcss::values::position::Position], t: f64) -> Option<Vec<lightningcss::values::position::Position>> {
+fn mask_positions(
+    a: &[lightningcss::values::position::Position],
+    b: &[lightningcss::values::position::Position],
+    t: f64,
+) -> Option<Vec<lightningcss::values::position::Position>> {
     let len = lcm(a.len(), b.len());
     (0..len).map(|i| lerp_origin(&a[i % a.len()], &b[i % b.len()], t)).collect()
 }

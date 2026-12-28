@@ -8,7 +8,12 @@ pub enum Light {
     /// Unit vector from the surface to the light.
     Distant([f32; 3]),
     Point([f32; 3]),
-    Spot { at: [f32; 3], dir: [f32; 3], exponent: f32, cos_outer: f32 },
+    Spot {
+        at: [f32; 3],
+        dir: [f32; 3],
+        exponent: f32,
+        cos_outer: f32,
+    },
 }
 
 /// The spot cone edge is smoothed over this much of its cosine, as Skia does.

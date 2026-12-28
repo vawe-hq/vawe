@@ -100,7 +100,10 @@ fn webgl2_antialias_resolves_four_samples_and_clears_after_present() {
     assert_eq!(px(15, 0), 0, "outside the triangle");
     let edge: Vec<u8> = (0..16).map(|i| px(i, i)).collect();
     assert!(edge.iter().any(|v| *v != 0 && *v != 255), "the diagonal edge is antialiased: {edge:?}");
-    let cleared: Vec<u8> = serde_json::from_str(&p.eval_json("(() => { const b = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return Array.from(b); })()").unwrap()).unwrap();
+    let cleared: Vec<u8> = serde_json::from_str(
+        &p.eval_json("(() => { const b = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return Array.from(b); })()").unwrap(),
+    )
+    .unwrap();
     assert_eq!(cleared, [0, 0, 0, 0], "without preserveDrawingBuffer the buffer is cleared after the present");
 }
 

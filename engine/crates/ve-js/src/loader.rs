@@ -1,6 +1,8 @@
 //! Module loading for pages: file urls, `/absolute` urls against the repo root, no network, no bare specifiers.
 
-use deno_core::{url, ModuleLoadOptions, ModuleLoadReferrer, ModuleLoadResponse, ModuleLoader, ModuleSource, ModuleSourceCode, ModuleSpecifier, ModuleType, ResolutionKind};
+use deno_core::{
+    ModuleLoadOptions, ModuleLoadReferrer, ModuleLoadResponse, ModuleLoader, ModuleSource, ModuleSourceCode, ModuleSpecifier, ModuleType, ResolutionKind, url,
+};
 use deno_error::JsErrorBox;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -23,7 +25,11 @@ impl FsLoader {
         if let Some(target) = self.imports.get(specifier) {
             return Some(target.clone());
         }
-        self.imports.iter().filter(|(k, _)| k.ends_with('/') && specifier.starts_with(k.as_str())).max_by_key(|(k, _)| k.len()).map(|(k, v)| format!("{v}{}", &specifier[k.len()..]))
+        self.imports
+            .iter()
+            .filter(|(k, _)| k.ends_with('/') && specifier.starts_with(k.as_str()))
+            .max_by_key(|(k, _)| k.len())
+            .map(|(k, v)| format!("{v}{}", &specifier[k.len()..]))
     }
 
     fn resolve_target(&self, target: &str) -> Result<ModuleSpecifier, JsErrorBox> {
@@ -104,10 +110,13 @@ impl ModuleLoader for FsLoader {
             return Ok(url);
         }
         if !(specifier.starts_with("./") || specifier.starts_with("../")) {
-            return Err(JsErrorBox::type_error(format!("Failed to resolve module specifier \"{specifier}\": bare specifiers need an entry in the page's import map")));
+            return Err(JsErrorBox::type_error(format!(
+                "Failed to resolve module specifier \"{specifier}\": bare specifiers need an entry in the page's import map"
+            )));
         }
         let base = ModuleSpecifier::parse(referrer).map_err(|e| JsErrorBox::type_error(format!("bad referrer {referrer}: {e}")))?;
-        relative_url(&self.root, &self.page_dir, &base, specifier).map_err(|e| JsErrorBox::type_error(format!("cannot resolve {specifier} from {referrer}: {e}")))
+        relative_url(&self.root, &self.page_dir, &base, specifier)
+            .map_err(|e| JsErrorBox::type_error(format!("cannot resolve {specifier} from {referrer}: {e}")))
     }
 
     fn load(&self, spec: &ModuleSpecifier, _referrer: Option<&ModuleLoadReferrer>, _options: ModuleLoadOptions) -> ModuleLoadResponse {

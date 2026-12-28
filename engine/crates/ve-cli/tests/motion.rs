@@ -15,7 +15,25 @@ fn page(name: &str) -> PathBuf {
 
 fn measure(name: &str, workers: usize, duration: Option<f64>) -> MotionAnalyzer {
     let path = page(name);
-    let opts = RenderOpts { fps: 30.0, duration, from: None, to: None, size: (480, 270), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None, motion: None, still: None };
+    let opts = RenderOpts {
+        fps: 30.0,
+        duration,
+        from: None,
+        to: None,
+        size: (480, 270),
+        quality: Quality::Draft,
+        blur: 1,
+        workers: Some(workers),
+        videotoolbox: false,
+        fake: false,
+        search: String::new(),
+        prores: false,
+        root: None,
+        timings: false,
+        hash_frames: None,
+        motion: None,
+        still: None,
+    };
     let source = PageSource::load(&path).unwrap();
     let plan = plan_for(&source, &opts).unwrap();
     let factory = || -> Result<Box<dyn Renderer>, CliError> { Ok(Box::new(FrameRenderer::new(&PageSource::load(&path)?, (480, 270))?)) };
@@ -89,7 +107,11 @@ fn tracked(name: &str, frames: &[FrameMotion], want: (f64, f64)) -> (f64, f64) {
     let mut ids = Vec::new();
     let mut v = Vec::new();
     for f in frames {
-        let g = f.groups.iter().min_by(|a, b| (a.vx - want.0).hypot(a.vy - want.1).total_cmp(&(b.vx - want.0).hypot(b.vy - want.1))).unwrap_or_else(|| panic!("{name}: no group at {}: {f:?}", f.t));
+        let g = f
+            .groups
+            .iter()
+            .min_by(|a, b| (a.vx - want.0).hypot(a.vy - want.1).total_cmp(&(b.vx - want.0).hypot(b.vy - want.1)))
+            .unwrap_or_else(|| panic!("{name}: no group at {}: {f:?}", f.t));
         ids.push(g.id);
         v.push((g.vx, g.vy));
     }

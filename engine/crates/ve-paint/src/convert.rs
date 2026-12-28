@@ -6,12 +6,14 @@ use crate::transform3d::Mat4;
 use crate::{BlendMode, Brush, Clip, Corner, CornerRadii, Filter, GradientStop};
 use lightningcss::properties::border_radius::BorderRadius;
 use lightningcss::properties::masking::{ClipPath, GeometryBox};
-use lightningcss::values::gradient::{Circle, ConicGradient, Ellipse, EndingShape, Gradient, GradientItem, LineDirection, LinearGradient, RadialGradient, ShapeExtent};
+use lightningcss::traits::ToCss;
+use lightningcss::values::gradient::{
+    Circle, ConicGradient, Ellipse, EndingShape, Gradient, GradientItem, LineDirection, LinearGradient, RadialGradient, ShapeExtent,
+};
 use lightningcss::values::percentage::DimensionPercentage;
 use lightningcss::values::position::{HorizontalPositionKeyword, VerticalPositionKeyword};
 use lightningcss::values::shape::{BasicShape, FillRule, ShapeRadius};
 use lightningcss::values::size::Size2D;
-use lightningcss::traits::ToCss;
 use ve_layout::Rect;
 use ve_style::typed::{self, BlendMode as StyleBlend, ComputedStyle, CornerRadius, FilterOp, TransformOp};
 use ve_style::{LengthCtx, Rgba};
@@ -118,10 +120,11 @@ pub(crate) fn radii(s: &ComputedStyle, w: f32, h: f32) -> CornerRadii {
 
 fn clamp_radii(r: CornerRadii, w: f32, h: f32) -> CornerRadii {
     let ratio = |side: f32, a: f32, b: f32| if a + b > side && a + b > 0.0 { side / (a + b) } else { 1.0 };
-    let f = ratio(w, r.top_left.x, r.top_right.x)
-        .min(ratio(w, r.bottom_left.x, r.bottom_right.x))
-        .min(ratio(h, r.top_left.y, r.bottom_left.y))
-        .min(ratio(h, r.top_right.y, r.bottom_right.y));
+    let f = ratio(w, r.top_left.x, r.top_right.x).min(ratio(w, r.bottom_left.x, r.bottom_right.x)).min(ratio(h, r.top_left.y, r.bottom_left.y)).min(ratio(
+        h,
+        r.top_right.y,
+        r.bottom_right.y,
+    ));
     let k = |c: Corner| Corner { x: c.x * f, y: c.y * f };
     CornerRadii { top_left: k(r.top_left), top_right: k(r.top_right), bottom_right: k(r.bottom_right), bottom_left: k(r.bottom_left) }
 }
@@ -140,7 +143,12 @@ fn inset_radii(b: &BorderRadius, w: f32, h: f32, ctx: LengthCtx) -> Res<CornerRa
     Ok(clamp_radii(r, w, h))
 }
 
-fn stop_offsets(items: &[GradientItem<lightningcss::values::length::LengthPercentage>], line_len: f32, current: Rgba, ctx: LengthCtx) -> Res<Vec<GradientStop>> {
+fn stop_offsets(
+    items: &[GradientItem<lightningcss::values::length::LengthPercentage>],
+    line_len: f32,
+    current: Rgba,
+    ctx: LengthCtx,
+) -> Res<Vec<GradientStop>> {
     let mut raw: Vec<(Rgba, Option<f32>)> = Vec::new();
     for item in items {
         let GradientItem::ColorStop(stop) = item else { return Err("a gradient colour hint is not supported".into()) };
@@ -461,7 +469,15 @@ mod tests {
         let (doc, styles) = first("<div id=a style='border-radius: 10px 20px'></div><div id=b style='border-radius: 100px'></div>");
         let a = styles.get(doc.get_element_by_id("a").unwrap()).unwrap();
         let r = radii(a, 100.0, 100.0);
-        assert_eq!(r, CornerRadii { top_left: Corner::circle(10.0), top_right: Corner::circle(20.0), bottom_right: Corner::circle(10.0), bottom_left: Corner::circle(20.0) });
+        assert_eq!(
+            r,
+            CornerRadii {
+                top_left: Corner::circle(10.0),
+                top_right: Corner::circle(20.0),
+                bottom_right: Corner::circle(10.0),
+                bottom_left: Corner::circle(20.0)
+            }
+        );
         let b = styles.get(doc.get_element_by_id("b").unwrap()).unwrap();
         assert_eq!(radii(b, 100.0, 40.0).top_left, Corner::circle(20.0));
         let (doc, styles) = first("<div id=e style='border-radius: 50% / 20%'></div>");
@@ -471,7 +487,9 @@ mod tests {
 
     #[test]
     fn stops_fill_missing_positions_and_resolve_px() {
-        let (doc, styles) = first("<div id=a style='background-image: linear-gradient(red, blue, lime)'></div><div id=b style='background-image: linear-gradient(to right, red 10px, blue 50%)'></div>");
+        let (doc, styles) = first(
+            "<div id=a style='background-image: linear-gradient(red, blue, lime)'></div><div id=b style='background-image: linear-gradient(to right, red 10px, blue 50%)'></div>",
+        );
         let rect = Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 };
         let g = |id: &str| {
             let s = styles.get(doc.get_element_by_id(id).unwrap()).unwrap();
@@ -487,7 +505,8 @@ mod tests {
 
     #[test]
     fn clip_path_shapes_resolve_against_the_box() {
-        let (doc, styles) = first("<div id=a style='clip-path: inset(10px 20px round 5px)'></div><div id=b style='clip-path: polygon(0 0, 100% 0, 50% 100%)'></div>");
+        let (doc, styles) =
+            first("<div id=a style='clip-path: inset(10px 20px round 5px)'></div><div id=b style='clip-path: polygon(0 0, 100% 0, 50% 100%)'></div>");
         let rect = Rect { x: 10.0, y: 10.0, w: 100.0, h: 50.0 };
         let clip = |id: &str| {
             let s = styles.get(doc.get_element_by_id(id).unwrap()).unwrap();

@@ -52,7 +52,9 @@ pub fn free_memory_bytes() -> Option<u64> {
     let out = std::process::Command::new("vm_stat").output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let page = text.split("page size of ").nth(1)?.split_whitespace().next()?.parse::<u64>().ok()?;
-    let pages = |label: &str| text.lines().find(|l| l.starts_with(label)).and_then(|l| l.split(':').nth(1)).and_then(|v| v.trim().trim_end_matches('.').parse::<u64>().ok());
+    let pages = |label: &str| {
+        text.lines().find(|l| l.starts_with(label)).and_then(|l| l.split(':').nth(1)).and_then(|v| v.trim().trim_end_matches('.').parse::<u64>().ok())
+    };
     Some((pages("Pages free")? + pages("Pages inactive")? + pages("Pages purgeable").unwrap_or(0)) * page)
 }
 
@@ -104,14 +106,26 @@ impl Shared {
 }
 
 /// Sends a frame the renderer handed back under the index it was submitted with; false when the writer is gone.
-fn hand_back(frame: Frame, waiting: &mut VecDeque<(u64, usize)>, r: &dyn Renderer, stages: &mut StageTotals, tx: &mpsc::Sender<Result<(u64, Frame), CliError>>) -> bool {
+fn hand_back(
+    frame: Frame,
+    waiting: &mut VecDeque<(u64, usize)>,
+    r: &dyn Renderer,
+    stages: &mut StageTotals,
+    tx: &mpsc::Sender<Result<(u64, Frame), CliError>>,
+) -> bool {
     let (index, subframes) = waiting.pop_front().expect("a returned frame was submitted");
     stages.add_subframes(&r.timings(), subframes as u64);
     stages.count_frame();
     tx.send(Ok((index, frame))).is_ok()
 }
 
-fn run_worker(plan: &RenderPlan, slices: &[Range<u64>], factory: &RendererFactory, shared: &Shared, tx: &mpsc::Sender<Result<(u64, Frame), CliError>>) -> Result<(), CliError> {
+fn run_worker(
+    plan: &RenderPlan,
+    slices: &[Range<u64>],
+    factory: &RendererFactory,
+    shared: &Shared,
+    tx: &mpsc::Sender<Result<(u64, Frame), CliError>>,
+) -> Result<(), CliError> {
     let mut renderer = factory()?;
     let mut stages = StageTotals::default();
     let run = (|| loop {
@@ -155,7 +169,15 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
     let frame_bytes = plan.size.0 as u64 * plan.size.1 as u64 * 4;
     let workers = plan.workers.clamp(1, MAX_WORKERS);
     let max_ahead = (BUFFER_BYTES / frame_bytes.max(1)).max(SLICE_FRAMES);
-    let shared = Shared { next_slice: AtomicU64::new(0), written: AtomicU64::new(0), abort: AtomicBool::new(false), max_ahead, gate: Mutex::new(()), moved: Condvar::new(), stages: Mutex::new(StageTotals::default()) };
+    let shared = Shared {
+        next_slice: AtomicU64::new(0),
+        written: AtomicU64::new(0),
+        abort: AtomicBool::new(false),
+        max_ahead,
+        gate: Mutex::new(()),
+        moved: Condvar::new(),
+        stages: Mutex::new(StageTotals::default()),
+    };
     let (tx, rx) = mpsc::channel();
     let mut failure: Option<CliError> = None;
     let mut buffer = ReorderBuffer::new();
@@ -168,7 +190,11 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
                 let failed = match run {
                     Ok(Ok(())) => None,
                     Ok(Err(e)) => Some(e),
-                    Err(p) => Some(CliError::new(ExitCode::Engine, format!("a render worker panicked: {}", panic_text(p.as_ref())), "run again; if it repeats, report it with the page")),
+                    Err(p) => Some(CliError::new(
+                        ExitCode::Engine,
+                        format!("a render worker panicked: {}", panic_text(p.as_ref())),
+                        "run again; if it repeats, report it with the page",
+                    )),
                 };
                 if let Some(e) = failed {
                     shared.stop();
@@ -199,7 +225,11 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
     }
     if buffer.next_index() != plan.frames {
         sink.abort();
-        return Err(CliError::new(ExitCode::Engine, format!("only {} of {} frames were rendered", buffer.next_index(), plan.frames), "run again; if it repeats, report it with the page"));
+        return Err(CliError::new(
+            ExitCode::Engine,
+            format!("only {} of {} frames were rendered", buffer.next_index(), plan.frames),
+            "run again; if it repeats, report it with the page",
+        ));
     }
     let start = Instant::now();
     sink.finish()?;

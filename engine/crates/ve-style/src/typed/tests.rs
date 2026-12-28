@@ -78,7 +78,9 @@ fn font_shorthand_expands() {
 
 #[test]
 fn inherit_initial_and_unset() {
-    let (doc, map) = resolve("<style>body{color:#112233;font-size:20px}#a{color:inherit;width:inherit}#b{color:initial}</style><body><div id=wrap style='width:50px'><div id=a></div></div><div id=b>");
+    let (doc, map) = resolve(
+        "<style>body{color:#112233;font-size:20px}#a{color:inherit;width:inherit}#b{color:initial}</style><body><div id=wrap style='width:50px'><div id=a></div></div><div id=b>",
+    );
     assert_eq!(of(&doc, &map, "a").color(), Rgba::new(17, 34, 51, 255));
     assert_eq!(of(&doc, &map, "a").width(), Size::Lp(LengthPercentage::px(50.0)));
     assert_eq!(of(&doc, &map, "b").color(), Rgba::BLACK);
@@ -94,7 +96,9 @@ fn custom_properties_and_vh_units() {
 
 #[test]
 fn a_custom_property_keeps_the_text_the_author_wrote() {
-    let (doc, map) = resolve("<style>/* é😀 { */ @media screen { .\u{1F600}x{} #a { --hex: #FFFFFF; /* a; b */ --num:  0.50 ; color: var(--hex); --s: 'a;}b' } }\n#b{--imp:#ffcc00 !important;--imp:#112233}#c{--n:#ffffff;&:hover{--n:red}}</style><body><div id=a></div><div id=b></div><div id=c>");
+    let (doc, map) = resolve(
+        "<style>/* é😀 { */ @media screen { .\u{1F600}x{} #a { --hex: #FFFFFF; /* a; b */ --num:  0.50 ; color: var(--hex); --s: 'a;}b' } }\n#b{--imp:#ffcc00 !important;--imp:#112233}#c{--n:#ffffff;&:hover{--n:red}}</style><body><div id=a></div><div id=b></div><div id=c>",
+    );
     let a = of(&doc, &map, "a");
     assert_eq!([a.custom("--hex"), a.custom("--num"), a.custom("--s")], [Some("#FFFFFF"), Some("0.50"), Some("'a;}b'")]);
     assert_eq!(a.color(), Rgba::new(255, 255, 255, 255));
@@ -104,7 +108,8 @@ fn a_custom_property_keeps_the_text_the_author_wrote() {
 
 #[test]
 fn transform_properties_are_typed() {
-    let (doc, map) = resolve("<style>#a{font-size:10px;transform:translate(-50%, 1em) rotate(90deg) scale(2);translate:5px 6px;rotate:10deg}</style><body><div id=a>");
+    let (doc, map) =
+        resolve("<style>#a{font-size:10px;transform:translate(-50%, 1em) rotate(90deg) scale(2);translate:5px 6px;rotate:10deg}</style><body><div id=a>");
     let s = of(&doc, &map, "a");
     assert_eq!(s.transform()[0], TransformOp::Translate { x: LengthPercentage::percent(-50.0), y: LengthPercentage::px(10.0) });
     assert_eq!(s.transform()[2], TransformOp::Scale { x: 2.0, y: 2.0 });
@@ -114,13 +119,16 @@ fn transform_properties_are_typed() {
 
 #[test]
 fn three_d_transforms_and_their_properties_are_typed() {
-    let (doc, map) = resolve("<style>#a{transform:perspective(500px) rotateY(30deg) translateZ(2em) scale3d(1,2,3) matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,4,5,6,1);perspective:800px;perspective-origin:left 25%;transform-style:preserve-3d;backface-visibility:hidden;font-size:10px}</style><body><div id=a>");
+    let (doc, map) = resolve(
+        "<style>#a{transform:perspective(500px) rotateY(30deg) translateZ(2em) scale3d(1,2,3) matrix3d(1,0,0,0,0,1,0,0,0,0,1,0,4,5,6,1);perspective:800px;perspective-origin:left 25%;transform-style:preserve-3d;backface-visibility:hidden;font-size:10px}</style><body><div id=a>",
+    );
     let s = of(&doc, &map, "a");
     assert!(s.unsupported().is_empty(), "{:?}", s.unsupported());
     assert_eq!(s.transform()[0], TransformOp::Perspective(500.0));
     assert_eq!(s.transform()[1], TransformOp::Rotate3d { x: 0.0, y: 1.0, z: 0.0, angle: 30f32.to_radians() });
     assert_eq!(s.transform()[2], TransformOp::Translate3d { x: LengthPercentage::ZERO, y: LengthPercentage::ZERO, z: 20.0 });
-    let (doc, map) = resolve("<style>#b{translate:1px 2px 3em;rotate:x 30deg;scale:1 2 3;transform-origin:left 10% 2em;font-size:10px}</style><body><div id=b>");
+    let (doc, map) =
+        resolve("<style>#b{translate:1px 2px 3em;rotate:x 30deg;scale:1 2 3;transform-origin:left 10% 2em;font-size:10px}</style><body><div id=b>");
     let b = of(&doc, &map, "b");
     assert!(b.unsupported().is_empty(), "{:?}", b.unsupported());
     assert_eq!(b.translate(), Some((LengthPercentage::px(1.0), LengthPercentage::px(2.0), 30.0)));
@@ -157,7 +165,9 @@ fn unsupported_inline_style_and_var_declarations_are_recorded() {
 
 #[test]
 fn inert_and_extra_keywords_are_accepted() {
-    let (doc, map) = resolve("<style>#a{cursor:pointer;pointer-events:none;isolation:isolate;object-fit:cover;font-variant-numeric:tabular-nums lining-nums}</style><body><div id=a>");
+    let (doc, map) = resolve(
+        "<style>#a{cursor:pointer;pointer-events:none;isolation:isolate;object-fit:cover;font-variant-numeric:tabular-nums lining-nums}</style><body><div id=a>",
+    );
     let s = of(&doc, &map, "a");
     assert!(s.unsupported().is_empty(), "{:?}", s.unsupported());
     assert_eq!((s.isolation(), s.object_fit()), (Isolation::Isolate, ObjectFit::Cover));
@@ -189,7 +199,8 @@ fn initial_values_of_undrawn_properties_are_not_refused() {
     let css = "mask-image:none;mask:none;-webkit-mask-image:none;mask-size:auto;mask-repeat:repeat;mask-position:0% 0%;mask-composite:add;mask-type:luminance;transform-box:view-box;\
                list-style:none;font-optical-sizing:auto;font-feature-settings:normal;\
                text-decoration:none;font-stretch:100%;word-spacing:normal;vertical-align:baseline;stroke-dasharray:none;stroke-dashoffset:0";
-    let (doc, map) = resolve(&format!("<style>#a{{{css}}}#b{{mask-image:initial;font-feature-settings:unset;mask-size:inherit}}</style><body><div id=a></div><div id=b>"));
+    let (doc, map) =
+        resolve(&format!("<style>#a{{{css}}}#b{{mask-image:initial;font-feature-settings:unset;mask-size:inherit}}</style><body><div id=a></div><div id=b>"));
     for id in ["a", "b"] {
         assert!(of(&doc, &map, id).unsupported().is_empty(), "{id}: {:?}", of(&doc, &map, id).unsupported());
     }
@@ -197,7 +208,15 @@ fn initial_values_of_undrawn_properties_are_not_refused() {
 
 #[test]
 fn other_values_of_undrawn_properties_are_refused() {
-    for decl in ["mask-type:alpha", "transform-box:fill-box", "list-style:armenian", "list-style-image:url(a.png)", "font-feature-settings:tnum", "font-variant-ligatures:common-ligatures no-common-ligatures", "font-optical-sizing:none"] {
+    for decl in [
+        "mask-type:alpha",
+        "transform-box:fill-box",
+        "list-style:armenian",
+        "list-style-image:url(a.png)",
+        "font-feature-settings:tnum",
+        "font-variant-ligatures:common-ligatures no-common-ligatures",
+        "font-optical-sizing:none",
+    ] {
         let (doc, map) = resolve(&format!("<style>#a{{{decl}}}</style><body><div id=a>"));
         assert!(!of(&doc, &map, "a").unsupported().is_empty(), "{decl} must be refused");
     }
@@ -205,7 +224,8 @@ fn other_values_of_undrawn_properties_are_refused() {
 
 #[test]
 fn font_variation_settings_is_typed_inherited_and_printed() {
-    let css = "#a{font-variation-settings:\"wght\" 650, 'wdth' 80.5, \"wght\" 700} #b{font-variation-settings:normal} #d{font-variation-settings:\"toolong\" 1}";
+    let css =
+        "#a{font-variation-settings:\"wght\" 650, 'wdth' 80.5, \"wght\" 700} #b{font-variation-settings:normal} #d{font-variation-settings:\"toolong\" 1}";
     let (doc, map) = resolve(&format!("<style>{css}</style><body><div id=a><span id=c></span></div><div id=b></div><div id=d></div>"));
     let a = of(&doc, &map, "a");
     assert!(a.unsupported().is_empty(), "{:?}", a.unsupported());
@@ -229,11 +249,17 @@ fn text_and_dash_properties_are_typed() {
     assert_eq!((a.text_decoration_thickness(), a.text_underline_offset()), (DecorationThickness::Px(2.0), UnderlineOffset::Px(2.0)));
     assert_eq!((a.stroke_dasharray(), a.stroke_dashoffset()), (&vec![4.0, 2.0, 20.0], 0.3));
     let c = of(&doc, &map, "c");
-    assert_eq!((c.word_spacing(), c.font_stretch(), c.vertical_align(), c.text_underline_offset()), (10.0, 75.0, VerticalAlign::Baseline, UnderlineOffset::Px(2.0)));
+    assert_eq!(
+        (c.word_spacing(), c.font_stretch(), c.vertical_align(), c.text_underline_offset()),
+        (10.0, 75.0, VerticalAlign::Baseline, UnderlineOffset::Px(2.0))
+    );
     assert!(c.text_decoration_line().is_none());
     let b = of(&doc, &map, "b");
     assert_eq!((b.vertical_align(), b.font_stretch(), b.text_decoration_line()), (VerticalAlign::Sub, 112.5, TextDecorationLine::default()));
-    assert_eq!((a.computed_text("word-spacing").unwrap(), a.computed_text("font-stretch").unwrap(), a.computed_text("text-decoration-line").unwrap()), ("10px".to_string(), "75%".to_string(), "underline overline".to_string()));
+    assert_eq!(
+        (a.computed_text("word-spacing").unwrap(), a.computed_text("font-stretch").unwrap(), a.computed_text("text-decoration-line").unwrap()),
+        ("10px".to_string(), "75%".to_string(), "underline overline".to_string())
+    );
 }
 
 #[test]
@@ -246,7 +272,9 @@ fn unsupported_text_decoration_and_dash_values_are_refused() {
 
 #[test]
 fn an_absolute_box_and_a_flex_item_compute_to_block_level() {
-    let (doc, map) = resolve("<html><body><canvas id=a style='position:absolute'></canvas><div style='display:flex'><span id=b style='display:inline-flex'></span></div><span id=c></span></body></html>");
+    let (doc, map) = resolve(
+        "<html><body><canvas id=a style='position:absolute'></canvas><div style='display:flex'><span id=b style='display:inline-flex'></span></div><span id=c></span></body></html>",
+    );
     let display = |id: &str| of(&doc, &map, id).computed_text("display").unwrap();
     assert_eq!((display("a"), display("b"), display("c")), ("block".to_string(), "flex".to_string(), "inline".to_string()));
 }
@@ -269,7 +297,9 @@ fn filter_colour_functions_are_typed_and_print_as_numbers() {
 
 #[test]
 fn text_shadow_is_inherited_and_takes_no_spread() {
-    let (doc, map) = resolve("<style>#a{color:#00ff00;font-size:10px;text-shadow:1em 2px 3px, 0 0 red}#c{text-shadow:none}#d{text-shadow:1px 1px 0 2px}</style><body><div id=a><span id=b></span><span id=c></span></div><div id=d>");
+    let (doc, map) = resolve(
+        "<style>#a{color:#00ff00;font-size:10px;text-shadow:1em 2px 3px, 0 0 red}#c{text-shadow:none}#d{text-shadow:1px 1px 0 2px}</style><body><div id=a><span id=b></span><span id=c></span></div><div id=d>",
+    );
     assert_eq!(of(&doc, &map, "b").computed_text("text-shadow").unwrap(), "rgb(0, 255, 0) 10px 2px 3px, rgb(255, 0, 0) 0px 0px 0px");
     assert_eq!(of(&doc, &map, "c").computed_text("text-shadow").unwrap(), "none");
     assert!(!of(&doc, &map, "d").unsupported().is_empty());
@@ -277,7 +307,9 @@ fn text_shadow_is_inherited_and_takes_no_spread() {
 
 #[test]
 fn text_stroke_shorthand_longhands_and_paint_order() {
-    let (doc, map) = resolve("<style>#a{font-size:96px;color:#ff0000;-webkit-text-stroke:2px #00f}#c{-webkit-text-stroke:thick;paint-order:markers stroke}#d{-webkit-text-stroke:1px 2px}</style><body><div id=a><span id=b></span></div><div id=c></div><div id=d>");
+    let (doc, map) = resolve(
+        "<style>#a{font-size:96px;color:#ff0000;-webkit-text-stroke:2px #00f}#c{-webkit-text-stroke:thick;paint-order:markers stroke}#d{-webkit-text-stroke:1px 2px}</style><body><div id=a><span id=b></span></div><div id=c></div><div id=d>",
+    );
     let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
     assert_eq!((text("b", "-webkit-text-stroke-width"), text("b", "-webkit-text-stroke-color")), ("2px".to_string(), "rgb(0, 0, 255)".to_string()));
     assert_eq!((text("c", "-webkit-text-stroke-width"), text("c", "paint-order")), ("1.66667px".to_string(), "stroke".to_string()));
@@ -286,7 +318,9 @@ fn text_stroke_shorthand_longhands_and_paint_order() {
 
 #[test]
 fn background_clip_and_text_fill_colour() {
-    let (doc, map) = resolve("<style>#a{color:#ff0000;background-clip:text;-webkit-text-fill-color:transparent}#c{-webkit-background-clip:padding-box}#d{background-clip:border-area}</style><body><div id=a><span id=b></span></div><div id=c></div><div id=d>");
+    let (doc, map) = resolve(
+        "<style>#a{color:#ff0000;background-clip:text;-webkit-text-fill-color:transparent}#c{-webkit-background-clip:padding-box}#d{background-clip:border-area}</style><body><div id=a><span id=b></span></div><div id=c></div><div id=d>",
+    );
     let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
     assert_eq!((text("a", "background-clip"), text("b", "background-clip")), ("text".to_string(), "border-box".to_string()));
     assert_eq!((text("b", "-webkit-text-fill-color"), text("c", "background-clip")), ("rgba(0, 0, 0, 0)".to_string(), "padding-box".to_string()));
@@ -295,7 +329,9 @@ fn background_clip_and_text_fill_colour() {
 
 #[test]
 fn font_features_and_ligatures_inherit_and_the_font_shorthand_resets_them() {
-    let (doc, map) = resolve("<style>#a{font-feature-settings:\"tnum\" 1, 'ss01', \"liga\" off;font-variant-ligatures:none;font-variant-numeric:tabular-nums}#c{font:20px serif}#d{font-variant-ligatures:no-common-ligatures contextual}</style><body><div id=a><span id=b></span><span id=c></span></div><div id=d>");
+    let (doc, map) = resolve(
+        "<style>#a{font-feature-settings:\"tnum\" 1, 'ss01', \"liga\" off;font-variant-ligatures:none;font-variant-numeric:tabular-nums}#c{font:20px serif}#d{font-variant-ligatures:no-common-ligatures contextual}</style><body><div id=a><span id=b></span><span id=c></span></div><div id=d>",
+    );
     let text = |id: &str, p: &str| of(&doc, &map, id).computed_text(p).unwrap();
     assert_eq!(text("b", "font-feature-settings"), "\"tnum\" 1, \"ss01\" 1, \"liga\" 0");
     assert_eq!(text("b", "font-variant-ligatures"), "none");
@@ -312,10 +348,12 @@ fn quotes_takes_auto_and_none() {
 
 #[test]
 fn pseudo_elements_take_the_cascade() {
-    let mut doc = Document::parse(r#"<style>:root{--c:#ff0000}p{color:#0000ff;font-size:40px}
+    let mut doc = Document::parse(
+        r#"<style>:root{--c:#ff0000}p{color:#0000ff;font-size:40px}
         p::before{content:"a" attr(data-n) "" attr(data-missing, "z");color:var(--c)}
         p.x:after{content:"low"}#p::after{content:"high"}*{width:5px}
-        q{quotes:auto}</style><body><p class=x id=p data-n="7">t</p><q id=o><q id=i>in</q></q>"#);
+        q{quotes:auto}</style><body><p class=x id=p data-n="7">t</p><q id=o><q id=i>in</q></q>"#,
+    );
     let engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
     engine.prepare(&mut doc);
     let map = engine.resolve(&doc);
@@ -347,9 +385,11 @@ fn an_undrawn_pseudo_element_is_refused_where_it_would_paint() {
 
 #[test]
 fn svg_paint_properties_cascade_from_attribute_class_and_style() {
-    let (doc, map) = resolve(r#"<style>.c{fill-opacity:50%;stroke-miterlimit:8}#s{stop-color:currentColor;color:#ff0000}</style><body>
+    let (doc, map) = resolve(
+        r#"<style>.c{fill-opacity:50%;stroke-miterlimit:8}#s{stop-color:currentColor;color:#ff0000}</style><body>
         <svg><g fill-rule="evenodd" stroke-opacity="0.25" style="stop-opacity:0.5"><path id=p class=c fill-opacity="0.9"/>
-        <linearGradient><stop id=s stop-opacity="40%"/></linearGradient></g></svg>"#);
+        <linearGradient><stop id=s stop-opacity="40%"/></linearGradient></g></svg>"#,
+    );
     let text = |id: &str, name: &str| of(&doc, &map, id).computed_text(name).unwrap();
     assert_eq!(text("p", "fill-opacity"), "0.5", "a class beats the attribute");
     assert_eq!(text("p", "fill-rule"), "evenodd");
@@ -379,7 +419,18 @@ fn inherit_initial_and_unset_work_on_every_property_and_shorthand() {
         <div id=p><div id=i></div><div id=n></div><div id=u></div><div id=ai></div><div id=an></div></div>"#,
     );
     let (p, i, n) = (of(&doc, &map, "p"), of(&doc, &map, "i"), of(&doc, &map, "n"));
-    for l in [Longhand::FontSize, Longhand::FontWeight, Longhand::FontStyle, Longhand::LineHeight, Longhand::Color, Longhand::BackgroundColor, Longhand::AnimationName, Longhand::BorderTopWidth, Longhand::MarginTop, Longhand::Display] {
+    for l in [
+        Longhand::FontSize,
+        Longhand::FontWeight,
+        Longhand::FontStyle,
+        Longhand::LineHeight,
+        Longhand::Color,
+        Longhand::BackgroundColor,
+        Longhand::AnimationName,
+        Longhand::BorderTopWidth,
+        Longhand::MarginTop,
+        Longhand::Display,
+    ] {
         assert_eq!(i.longhand_text(l), p.longhand_text(l), "inherit {}", l.name());
         assert_eq!(of(&doc, &map, "ai").longhand_text(l), p.longhand_text(l), "all: inherit {}", l.name());
     }
@@ -387,7 +438,10 @@ fn inherit_initial_and_unset_work_on_every_property_and_shorthand() {
     assert_eq!(n.longhand_text(Longhand::Color), "rgb(0, 0, 0)");
     assert_eq!(n.longhand_text(Longhand::AnimationName), "none");
     let (u, an) = (of(&doc, &map, "u"), of(&doc, &map, "an"));
-    assert_eq!((u.longhand_text(Longhand::Color), u.longhand_text(Longhand::Display), u.longhand_text(Longhand::MarginTop)), (p.longhand_text(Longhand::Color), "block".into(), "0px".into()));
+    assert_eq!(
+        (u.longhand_text(Longhand::Color), u.longhand_text(Longhand::Display), u.longhand_text(Longhand::MarginTop)),
+        (p.longhand_text(Longhand::Color), "block".into(), "0px".into())
+    );
     assert_eq!((an.longhand_text(Longhand::Color), an.longhand_text(Longhand::FontSize)), ("rgb(0, 0, 0)".into(), "16px".into()));
     for id in ["i", "n", "u", "ai", "an"] {
         assert_eq!(of(&doc, &map, id).unsupported, [], "{id}");

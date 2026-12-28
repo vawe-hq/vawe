@@ -37,7 +37,13 @@ fn push(out: &mut Terms, term: Term) {
                 Some(e) => {
                     let ev = e.to_unit_value().0;
                     let sum = ev + dv;
-                    *e = if ev != 0.0 { scaled(e, sum / ev) } else if dv != 0.0 { scaled(&d, sum / dv) } else { e.clone() };
+                    *e = if ev != 0.0 {
+                        scaled(e, sum / ev)
+                    } else if dv != 0.0 {
+                        scaled(&d, sum / dv)
+                    } else {
+                        e.clone()
+                    };
                 }
                 None => out.push(Term::Dim(d)),
             }

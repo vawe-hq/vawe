@@ -48,7 +48,9 @@ fn escape(s: &str) -> String {
 }
 
 pub fn index_html(rows: &[IndexRow]) -> String {
-    let mut html = String::from("<!doctype html><meta charset=utf-8><title>vawe-engine verify</title><style>body{background:#111;color:#eee;font:14px monospace;margin:16px}img{width:100%;display:block;margin:4px 0 24px}h2{font-size:14px;margin:0}</style><h1>engine | chrome | difference</h1>\n");
+    let mut html = String::from(
+        "<!doctype html><meta charset=utf-8><title>vawe-engine verify</title><style>body{background:#111;color:#eee;font:14px monospace;margin:16px}img{width:100%;display:block;margin:4px 0 24px}h2{font-size:14px;margin:0}</style><h1>engine | chrome | difference</h1>\n",
+    );
     for r in rows {
         html.push_str(&format!("<h2>{}</h2><img src=\"{}\">\n", escape(&r.title), escape(&r.image)));
     }
@@ -57,7 +59,8 @@ pub fn index_html(rows: &[IndexRow]) -> String {
 
 pub fn write_index(dir: &Path, rows: &[IndexRow]) -> Result<(), CliError> {
     let path = dir.join("index.html");
-    std::fs::write(&path, index_html(rows)).map_err(|e| CliError::new(ExitCode::Io, format!("cannot write {}: {e}", path.display()), "check the --out folder is writable"))
+    std::fs::write(&path, index_html(rows))
+        .map_err(|e| CliError::new(ExitCode::Io, format!("cannot write {}: {e}", path.display()), "check the --out folder is writable"))
 }
 
 #[cfg(test)]

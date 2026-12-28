@@ -63,7 +63,17 @@ pub struct MotionAnalyzer {
 
 impl MotionAnalyzer {
     pub fn new(fps: f64, first_frame: u64) -> MotionAnalyzer {
-        MotionAnalyzer { fps, first_frame, size: (0, 0), factor: 1, grid: (0, 0), prev: None, tracker: groups::Tracker::default(), frames: Vec::new(), spent: Duration::ZERO }
+        MotionAnalyzer {
+            fps,
+            first_frame,
+            size: (0, 0),
+            factor: 1,
+            grid: (0, 0),
+            prev: None,
+            tracker: groups::Tracker::default(),
+            frames: Vec::new(),
+            spent: Duration::ZERO,
+        }
     }
 
     pub fn push(&mut self, frame: &Frame) {
@@ -148,7 +158,15 @@ impl MotionAnalyzer {
 
     pub fn to_json(&self) -> String {
         let mut o = String::new();
-        let _ = write!(o, "{{\"v\":1,\"fps\":{},\"w\":{},\"h\":{},\"grid\":[{},{}],\"frames\":[", num(self.fps), self.size.0, self.size.1, self.grid.0, self.grid.1);
+        let _ = write!(
+            o,
+            "{{\"v\":1,\"fps\":{},\"w\":{},\"h\":{},\"grid\":[{},{}],\"frames\":[",
+            num(self.fps),
+            self.size.0,
+            self.size.1,
+            self.grid.0,
+            self.grid.1
+        );
         for (i, f) in self.frames.iter().enumerate() {
             let c = &f.camera;
             let _ = write!(
@@ -164,7 +182,18 @@ impl MotionAnalyzer {
                 num(f.known_share)
             );
             for (j, g) in f.groups.iter().enumerate() {
-                let _ = write!(o, "{}{{\"id\":{},\"area\":{},\"cx\":{},\"cy\":{},\"vx\":{},\"vy\":{},\"speed\":{}}}", if j == 0 { "" } else { "," }, g.id, num(g.area), num(g.cx), num(g.cy), num(g.vx), num(g.vy), num(g.speed));
+                let _ = write!(
+                    o,
+                    "{}{{\"id\":{},\"area\":{},\"cx\":{},\"cy\":{},\"vx\":{},\"vy\":{},\"speed\":{}}}",
+                    if j == 0 { "" } else { "," },
+                    g.id,
+                    num(g.area),
+                    num(g.cx),
+                    num(g.cy),
+                    num(g.vx),
+                    num(g.vy),
+                    num(g.speed)
+                );
             }
             o.push_str("]}");
         }

@@ -51,7 +51,9 @@ pub enum PseudoElement {
 /// A selector without its pseudo-element: `div > ::before` is `before` of `div > *`.
 fn split_pseudo(selector: &str) -> (String, Option<PseudoElement>) {
     let lower = selector.to_ascii_lowercase();
-    let cut = lower.find("::").or_else(|| [":before", ":after", ":first-line", ":first-letter"].iter().find_map(|s| lower.ends_with(s).then(|| lower.len() - s.len())));
+    let cut = lower
+        .find("::")
+        .or_else(|| [":before", ":after", ":first-line", ":first-letter"].iter().find_map(|s| lower.ends_with(s).then(|| lower.len() - s.len())));
     let Some(at) = cut else { return (selector.to_string(), None) };
     let pseudo = match lower[at..].trim_start_matches(':') {
         "before" => PseudoElement::Before,
@@ -199,11 +201,14 @@ fn style_decls(css: &str, s: &StyleRule) -> Vec<RawDecl> {
 fn block_text(css: &str, line: u32, column: u32) -> Option<String> {
     let rule: usize = css.split_inclusive('\n').take(line as usize).map(str::len).sum();
     let mut units = 0;
-    let start = css[rule..].char_indices().find(|(_, c)| {
-        let here = units + 1 >= column as usize;
-        units += c.len_utf16();
-        here
-    })?.0;
+    let start = css[rule..]
+        .char_indices()
+        .find(|(_, c)| {
+            let here = units + 1 >= column as usize;
+            units += c.len_utf16();
+            here
+        })?
+        .0;
     let mut chars = css[rule + start..].chars().peekable();
     let mut quote = None;
     let mut inside = false;
@@ -234,7 +239,10 @@ fn block_text(css: &str, line: u32, column: u32) -> Option<String> {
         if inside {
             out.push(c);
         }
-        if c == '\\' && let Some(n) = chars.next() && inside {
+        if c == '\\'
+            && let Some(n) = chars.next()
+            && inside
+        {
             out.push(n);
         }
     }
@@ -391,8 +399,10 @@ mod tests {
 
     #[test]
     fn cssom_rules_keep_the_sheet_structure() {
-        let r = cssom_rules("@font-face { font-family: \"A B\"; src: url(a.woff2) format(\"woff2\"); font-weight: 100 900 }
-             .a > b, i { color: red !important } @media (min-width: 100px) { .c { color: blue } } @keyframes k { from { opacity: 0 } }");
+        let r = cssom_rules(
+            "@font-face { font-family: \"A B\"; src: url(a.woff2) format(\"woff2\"); font-weight: 100 900 }
+             .a > b, i { color: red !important } @media (min-width: 100px) { .c { color: blue } } @keyframes k { from { opacity: 0 } }",
+        );
         assert_eq!(r.iter().map(|x| x.kind).collect::<Vec<_>>(), [5, 1, 4, 7]);
         let face = |n: &str| r[0].decls.iter().find(|d| d.name == n).map(|d| d.value.clone());
         assert_eq!(face("font-weight").as_deref(), Some("100 900"));
@@ -406,7 +416,15 @@ mod tests {
     fn a_pseudo_element_is_split_from_its_selector() {
         let s = parse_sheet("a, b::before, c > :after, ::-webkit-scrollbar { color: red }");
         let got: Vec<_> = s.rules.iter().map(|r| (r.selectors.text.as_str(), r.pseudo.clone())).collect();
-        assert_eq!(got, [("a", None), ("b", Some(PseudoElement::Before)), ("c > *", Some(PseudoElement::After)), ("*", Some(PseudoElement::Undrawn("-webkit-scrollbar".into())))]);
+        assert_eq!(
+            got,
+            [
+                ("a", None),
+                ("b", Some(PseudoElement::Before)),
+                ("c > *", Some(PseudoElement::After)),
+                ("*", Some(PseudoElement::Undrawn("-webkit-scrollbar".into())))
+            ]
+        );
     }
 
     #[test]

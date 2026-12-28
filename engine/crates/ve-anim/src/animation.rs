@@ -34,7 +34,10 @@ impl PlayState {
 pub enum AnimationSource {
     Waapi,
     /// A CSS animation; `order` is its place in the element's `animation-name` list.
-    Css { name: String, order: u32 },
+    Css {
+        name: String,
+        order: u32,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -188,11 +191,7 @@ impl AnimationTimeline {
             AnimationSource::Css { order, .. } => (*order, a.id),
             AnimationSource::Waapi => (0, a.id),
         });
-        css.into_iter()
-            .chain(self.animations.iter().filter(|a| a.source == AnimationSource::Waapi))
-            .map(|a| a.id)
-            .filter(|id| self.is_relevant(*id))
-            .collect()
+        css.into_iter().chain(self.animations.iter().filter(|a| a.source == AnimationSource::Waapi)).map(|a| a.id).filter(|id| self.is_relevant(*id)).collect()
     }
 
     // ---- control --------------------------------------------------------------------------------------------------
@@ -291,7 +290,10 @@ impl AnimationTimeline {
         let mut kept: Vec<AnimationId> = Vec::new();
         for (order, spec) in specs.iter().enumerate() {
             let existing = self.animations.iter().find(|a| {
-                !a.css_dead && a.effect.target == Some(node) && !kept.contains(&a.id) && matches!(&a.source, AnimationSource::Css { name, .. } if *name == spec.name)
+                !a.css_dead
+                    && a.effect.target == Some(node)
+                    && !kept.contains(&a.id)
+                    && matches!(&a.source, AnimationSource::Css { name, .. } if *name == spec.name)
             });
             if let Some(a) = existing {
                 let id = a.id;

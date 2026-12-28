@@ -3,8 +3,8 @@
 use crate::host::{FontFaceDecl, PageHost, animated_by_node};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::Arc;
 use std::path::PathBuf;
+use std::sync::Arc;
 use ve_anim::{AnimatedValue, AnimationTimeline, SampleContext};
 use ve_dom::{Document, NodeId};
 use ve_style::registered::RegisteredProperty;
@@ -120,7 +120,9 @@ impl PageState {
         }
         let html = match (d.get_attribute(iframe, "srcdoc"), d.get_attribute(iframe, "src").map(str::trim).filter(|s| !s.is_empty() && *s != "about:blank")) {
             (Some(doc), _) => doc.to_string(),
-            (None, Some(src)) if src.contains("://") || src.starts_with("data:") => return Err(format!("an <iframe> src of {src} is not supported by vawe-engine yet: use a page file or srcdoc")),
+            (None, Some(src)) if src.contains("://") || src.starts_with("data:") => {
+                return Err(format!("an <iframe> src of {src} is not supported by vawe-engine yet: use a page file or srcdoc"));
+            }
             (None, Some(src)) => {
                 let path = crate::ops::resolve_path(&self.env.base_dir, &self.env.root_dir, src).map_err(|e| format!("{src}: {e}"))?;
                 std::fs::read_to_string(&path).map_err(|e| format!("{src}: {e}"))?
@@ -142,7 +144,10 @@ impl PageState {
     /// The probe of a video file, run once per file.
     pub fn video_info(&mut self, url: &str) -> Result<Arc<VideoInfo>, String> {
         let path = self.video_path(url)?;
-        self.video_probes.entry(path.clone()).or_insert_with(|| crate::video::probe(&path).map(Arc::new).map_err(|e| format!("{}: {e}", path.display()))).clone()
+        self.video_probes
+            .entry(path.clone())
+            .or_insert_with(|| crate::video::probe(&path).map(Arc::new).map_err(|e| format!("{}: {e}", path.display())))
+            .clone()
     }
 
     /// Lets the host take in style sheets a script wrote, which can call for new pseudo-element nodes.

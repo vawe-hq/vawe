@@ -19,7 +19,25 @@ const INITIAL: &str = include_str!("initial.tsv");
 
 /// Not in the registry, but the undeclared value still does something: it resets a drawn longhand, it beats an svg attribute
 /// of the same name, or Chrome's own stylesheet sets another one.
-const NOT_IDLE: &[&str] = &["font-variant", "grid", "grid-template", "cx", "cy", "r", "rx", "ry", "x", "y", "d", "border-spacing", "border-collapse", "appearance", "-webkit-appearance", "line-clamp", "-webkit-line-clamp"];
+const NOT_IDLE: &[&str] = &[
+    "font-variant",
+    "grid",
+    "grid-template",
+    "cx",
+    "cy",
+    "r",
+    "rx",
+    "ry",
+    "x",
+    "y",
+    "d",
+    "border-spacing",
+    "border-collapse",
+    "appearance",
+    "-webkit-appearance",
+    "line-clamp",
+    "-webkit-line-clamp",
+];
 
 /// Whether `name` is, or sets, a longhand the engine holds.
 fn drawn(name: &str) -> bool {
@@ -38,7 +56,9 @@ static IDLE: LazyLock<HashMap<&str, Vec<&str>>> = LazyLock::new(|| {
         .collect()
 });
 
-static UNDECLARED: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| INITIAL.lines().filter_map(|line| line.split_once('\t')).map(|(name, rest)| (name, rest.split('\t').next().unwrap_or_default())).collect());
+static UNDECLARED: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+    INITIAL.lines().filter_map(|line| line.split_once('\t')).map(|(name, rest)| (name, rest.split('\t').next().unwrap_or_default())).collect()
+});
 
 /// The computed text of an undrawn property, which can only hold what it holds undeclared, with `currentcolor` for the text color.
 pub(crate) fn undeclared(name: &str) -> Option<&'static str> {
@@ -69,10 +89,7 @@ pub(crate) fn check(p: &P<'static>) -> Option<Res<()>> {
 }
 
 /// Every property name `check` or `extra` accepts at its initial value: `inherit`, `initial` and `unset` of these change nothing.
-pub(crate) const NAMES: &[&str] = &[
-    "mask-type",
-    "transform-box", "list-style-image", "font-optical-sizing", "text-underline-position",
-];
+pub(crate) const NAMES: &[&str] = &["mask-type", "transform-box", "list-style-image", "font-optical-sizing", "text-underline-position"];
 
 /// `font-optical-sizing` and `text-underline-position`: lightningcss has no type for them. Only `auto` passes.
 pub(crate) fn untyped(name: &str, value: &str) -> Res<()> {

@@ -242,8 +242,23 @@ fn union(a: usvg::NonZeroRect, b: usvg::NonZeroRect) -> usvg::NonZeroRect {
 }
 
 const PRIMITIVES: [&str; 17] = [
-    "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDropShadow", "feFlood",
-    "feGaussianBlur", "feImage", "feMerge", "feMorphology", "feOffset", "feSpecularLighting", "feTile", "feTurbulence",
+    "feBlend",
+    "feColorMatrix",
+    "feComponentTransfer",
+    "feComposite",
+    "feConvolveMatrix",
+    "feDiffuseLighting",
+    "feDisplacementMap",
+    "feDropShadow",
+    "feFlood",
+    "feGaussianBlur",
+    "feImage",
+    "feMerge",
+    "feMorphology",
+    "feOffset",
+    "feSpecularLighting",
+    "feTile",
+    "feTurbulence",
 ];
 
 /// The facts of each primitive of `f`, read from the `<filter>` element of `markup` that usvg made it from.
@@ -262,11 +277,8 @@ fn facts(markup: &str, f: &usvg::filter::Filter) -> Result<Vec<Facts>, String> {
             Input::Reference(name) => f.primitives()[..i].iter().rposition(|q| q.result() == name).map_or(region, |j| out[j].subregion),
         };
         let ins = inputs(p.kind());
-        let default = if ins.is_empty() || matches!(p.kind(), Kind::Tile(_)) {
-            region
-        } else {
-            ins.iter().map(|i| subregion_of(i)).reduce(union).unwrap_or(region)
-        };
+        let default =
+            if ins.is_empty() || matches!(p.kind(), Kind::Tile(_)) { region } else { ins.iter().map(|i| subregion_of(i)).reduce(union).unwrap_or(region) };
         let r = p.rect();
         let pick = |name: &str, given: f32, fallback: f32| if n.has_attribute(name) { given } else { fallback };
         let (x, y) = (pick("x", r.x(), default.x()), pick("y", r.y(), default.y()));
@@ -274,7 +286,13 @@ fn facts(markup: &str, f: &usvg::filter::Filter) -> Result<Vec<Facts>, String> {
         let subregion = usvg::NonZeroRect::from_xywh(x, y, w, h).ok_or("a filter primitive has an empty subregion")?;
         let mut flat = (false, false);
         if matches!(p.kind(), Kind::Morphology(_)) {
-            let radii: Vec<f32> = n.attribute("radius").unwrap_or("0").split(|c: char| c.is_whitespace() || c == ',').filter(|t| !t.is_empty()).filter_map(|t| t.parse().ok()).collect();
+            let radii: Vec<f32> = n
+                .attribute("radius")
+                .unwrap_or("0")
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|t| !t.is_empty())
+                .filter_map(|t| t.parse().ok())
+                .collect();
             let (rx, ry) = match radii[..] {
                 [r] => (r, r),
                 [rx, ry] => (rx, ry),
@@ -327,8 +345,7 @@ pub fn masks_something(markup: &str) -> bool {
 }
 
 fn count_filtered(g: &usvg::Group) -> usize {
-    usize::from(!g.filters().is_empty())
-        + g.children().iter().map(|n| if let usvg::Node::Group(inner) = n { count_filtered(inner) } else { 0 }).sum::<usize>()
+    usize::from(!g.filters().is_empty()) + g.children().iter().map(|n| if let usvg::Node::Group(inner) = n { count_filtered(inner) } else { 0 }).sum::<usize>()
 }
 
 fn strip_filter_attributes(markup: &str) -> String {

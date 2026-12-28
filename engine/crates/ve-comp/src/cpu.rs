@@ -7,18 +7,20 @@
 //! so the thread count does not change a byte). A filter layer draws into its own canvas-sized surface; the surface is
 //! blurred in f32 on its alpha bounding box and drawn back as an image at a pixel-aligned origin.
 
-use ve_paint::shadow::{Blurred, ShadowCache};
 use crate::blur;
 use crate::{CompError, Compositor};
 use fearless_simd::Level;
 use std::collections::HashMap;
 use std::sync::Arc;
 use ve_encode::{Frame, PixelFormat};
+use ve_paint::shadow::{Blurred, ShadowCache};
 use ve_paint::transform3d::{LayerRaster, plan_layer};
 use ve_paint::{Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use ve_style::{Rgba, apply_color_matrix};
 use vello_cpu::kurbo::{Affine as KAffine, BezPath, Join, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
-use vello_cpu::peniko::{BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix};
+use vello_cpu::peniko::{
+    BlendMode as PBlend, Blob, Color, Compose, Extend, Fill, FontData, Gradient, ImageQuality, ImageSampler, InterpolationAlphaSpace, Mix,
+};
 use vello_cpu::{Image, ImageSource, Pixmap, RenderContext, RenderSettings, Resources};
 
 struct Surface {
@@ -161,7 +163,10 @@ impl Shape for RRect {
 fn rrect(r: Rect, c: CornerRadii) -> RRect {
     if c.is_circular() {
         let radius = |c: ve_paint::Corner| c.x.min(c.y) as f64;
-        return RRect::Round(RoundedRect::from_rect(r, RoundedRectRadii::new(radius(c.top_left), radius(c.top_right), radius(c.bottom_right), radius(c.bottom_left))));
+        return RRect::Round(RoundedRect::from_rect(
+            r,
+            RoundedRectRadii::new(radius(c.top_left), radius(c.top_right), radius(c.bottom_right), radius(c.bottom_left)),
+        ));
     }
     let svg = c.svg_path(ve_paint::Rect { x: r.x0 as f32, y: r.y0 as f32, w: r.width() as f32, h: r.height() as f32 });
     RRect::Path(BezPath::from_svg(&svg).expect("CornerRadii::svg_path writes a well formed path"))
@@ -193,7 +198,22 @@ fn blend(b: BlendMode) -> PBlend {
         BlendMode::SourceOut => Compose::SrcOut,
         BlendMode::Xor => Compose::Xor,
         BlendMode::DestinationIn => Compose::DestIn,
-        BlendMode::Normal | BlendMode::Multiply | BlendMode::Screen | BlendMode::Overlay | BlendMode::Darken | BlendMode::Lighten | BlendMode::ColorDodge | BlendMode::ColorBurn | BlendMode::HardLight | BlendMode::SoftLight | BlendMode::Difference | BlendMode::Exclusion | BlendMode::Hue | BlendMode::Saturation | BlendMode::Color | BlendMode::Luminosity => Compose::SrcOver,
+        BlendMode::Normal
+        | BlendMode::Multiply
+        | BlendMode::Screen
+        | BlendMode::Overlay
+        | BlendMode::Darken
+        | BlendMode::Lighten
+        | BlendMode::ColorDodge
+        | BlendMode::ColorBurn
+        | BlendMode::HardLight
+        | BlendMode::SoftLight
+        | BlendMode::Difference
+        | BlendMode::Exclusion
+        | BlendMode::Hue
+        | BlendMode::Saturation
+        | BlendMode::Color
+        | BlendMode::Luminosity => Compose::SrcOver,
     };
     PBlend::new(mix, compose)
 }
@@ -709,7 +729,12 @@ impl CpuCompositor {
                     let (ix, iy) = (ox.round_ties_even() as i32, oy.round_ties_even() as i32);
                     reach += blur::reach(sigma);
                     shift = (shift.0.max(ix.unsigned_abs()), shift.1.max(iy.unsigned_abs()));
-                    ops.push(Op::DropShadow { dx: ix, dy: iy, sigma, color: [col.r as f32 / 255.0, col.g as f32 / 255.0, col.b as f32 / 255.0, col.a as f32 / 255.0] });
+                    ops.push(Op::DropShadow {
+                        dx: ix,
+                        dy: iy,
+                        sigma,
+                        color: [col.r as f32 / 255.0, col.g as f32 / 255.0, col.b as f32 / 255.0, col.a as f32 / 255.0],
+                    });
                 }
             }
         }
@@ -939,10 +964,23 @@ fn straight_mean(s: [u32; 4], n: u32) -> [u8; 4] {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn shadow(ctx: &mut RenderContext, tf: KAffine, (shadows, pictures): (&mut ShadowCache, &mut HashMap<u64, Arc<Pixmap>>), boxr: Rect, radii: CornerRadii, (dx, dy): (f32, f32), blur: f32, spread: f32, c: Rgba, inset: bool) {
+fn shadow(
+    ctx: &mut RenderContext,
+    tf: KAffine,
+    (shadows, pictures): (&mut ShadowCache, &mut HashMap<u64, Arc<Pixmap>>),
+    boxr: Rect,
+    radii: CornerRadii,
+    (dx, dy): (f32, f32),
+    blur: f32,
+    spread: f32,
+    c: Rgba,
+    inset: bool,
+) {
     let sigma = (blur / 2.0).max(0.0) as f64;
     let sp = spread as f64;
-    let grown = |by: f32| radii.outset(ve_paint::Rect { x: boxr.x0 as f32, y: boxr.y0 as f32, w: boxr.width() as f32, h: boxr.height() as f32 }, by).1.max_radius() as f64;
+    let grown = |by: f32| {
+        radii.outset(ve_paint::Rect { x: boxr.x0 as f32, y: boxr.y0 as f32, w: boxr.width() as f32, h: boxr.height() as f32 }, by).1.max_radius() as f64
+    };
     let offset = vello_cpu::kurbo::Vec2::new(dx as f64, dy as f64);
     ctx.reset_paint_transform();
     ctx.set_paint(color(c));
@@ -979,9 +1017,26 @@ fn shadow(ctx: &mut RenderContext, tf: KAffine, (shadows, pictures): (&mut Shado
 }
 
 #[allow(clippy::too_many_arguments)]
-fn blurred(ctx: &mut RenderContext, tf: KAffine, (shadows, pictures): (&mut ShadowCache, &mut HashMap<u64, Arc<Pixmap>>), (shape, cover): (Rect, Rect), radius: f64, sigma: f64, c: Rgba, invert: bool) {
+fn blurred(
+    ctx: &mut RenderContext,
+    tf: KAffine,
+    (shadows, pictures): (&mut ShadowCache, &mut HashMap<u64, Arc<Pixmap>>),
+    (shape, cover): (Rect, Rect),
+    radius: f64,
+    sigma: f64,
+    c: Rgba,
+    invert: bool,
+) {
     let scale = tf.determinant().abs().sqrt();
-    let spec = Blurred { shape: [shape.x0, shape.y0, shape.x1, shape.y1], cover: [cover.x0, cover.y0, cover.x1, cover.y1], radius, sigma, scale, color: [c.r, c.g, c.b, c.a], invert };
+    let spec = Blurred {
+        shape: [shape.x0, shape.y0, shape.x1, shape.y1],
+        cover: [cover.x0, cover.y0, cover.x1, cover.y1],
+        radius,
+        sigma,
+        scale,
+        color: [c.r, c.g, c.b, c.a],
+        invert,
+    };
     let (image, [x0, y0, x1, y1]) = shadows.mask(&spec);
     let bt = KAffine::translate((x0, y0)) * KAffine::scale_non_uniform((x1 - x0) / f64::from(image.width), (y1 - y0) / f64::from(image.height));
     draw_picture(ctx, tf, pixmap_of(pictures, &image), &Rect::new(x0, y0, x1, y1), bt, (false, false), false);
@@ -1010,7 +1065,12 @@ fn pixmap_of(cache: &mut HashMap<u64, Arc<Pixmap>>, image: &ve_image::RasterImag
 /// Fills `area` with `pm`; `paint_tf` maps picture pixels to user space.
 fn draw_picture(ctx: &mut RenderContext, tf: KAffine, pm: Arc<Pixmap>, area: &Rect, paint_tf: KAffine, (repeat_x, repeat_y): (bool, bool), pixelated: bool) {
     let ext = |on: bool| if on { Extend::Repeat } else { Extend::Pad };
-    let sampler = ImageSampler { x_extend: ext(repeat_x), y_extend: ext(repeat_y), quality: if pixelated { ImageQuality::Low } else { ImageQuality::Medium }, ..Default::default() };
+    let sampler = ImageSampler {
+        x_extend: ext(repeat_x),
+        y_extend: ext(repeat_y),
+        quality: if pixelated { ImageQuality::Low } else { ImageQuality::Medium },
+        ..Default::default()
+    };
     ctx.set_transform(tf);
     ctx.set_paint_transform(paint_tf);
     ctx.set_paint(Image { image: ImageSource::Pixmap(pm), sampler });

@@ -1,7 +1,7 @@
 //! GPU compositor: vello renders a `ScenePlan` into a texture, css filters run as compute passes on filter layers,
 //! and a resolve pass packs the result (or the running motion-blur sum) into a tight RGBA buffer that is read back once.
 
-use crate::{blur, CompError, Compositor};
+use crate::{CompError, Compositor, blur};
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -9,15 +9,13 @@ use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::Thread;
 use ve_encode::{Frame, PixelFormat};
-use ve_paint::scene::{FilterOp, FilterPass, Pass, SceneBuilder, SvgOp, WarpPass, WarpSource};
 use ve_paint::DisplayList;
+use ve_paint::scene::{FilterOp, FilterPass, Pass, SceneBuilder, SvgOp, WarpPass, WarpSource};
 use ve_style::ColorMatrix;
 use vello::low_level::vello_encoding::Encoding;
 use vello::peniko::Color;
 use vello::{AaConfig, AaSupport, RenderParams, Renderer, RendererOptions};
-use wgpu::{
-    BindGroup, BindGroupLayout, Buffer, ComputePipeline, Device, Queue, Texture, TextureFormat, TextureUsages, TextureView,
-};
+use wgpu::{BindGroup, BindGroupLayout, Buffer, ComputePipeline, Device, Queue, Texture, TextureFormat, TextureUsages, TextureView};
 
 fn block_on<F: Future>(fut: F) -> F::Output {
     struct Unpark(Thread);
@@ -48,14 +46,39 @@ const FILTER_UNIFORM: u64 = 112;
 
 enum Stage {
     Blur(u8, u8, f32, u32),
-    Box { src: u8, dst: u8, dir: u32, left: u32, right: u32 },
-    Combine { src: u8, orig: u8, dst: u8, dx: f32, dy: f32, color: [f32; 4] },
+    Box {
+        src: u8,
+        dst: u8,
+        dir: u32,
+        left: u32,
+        right: u32,
+    },
+    Combine {
+        src: u8,
+        orig: u8,
+        dst: u8,
+        dx: f32,
+        dy: f32,
+        color: [f32; 4],
+    },
     Unpremul(u8),
     Premul(u8, u8),
-    Matrix { src: u8, dst: u8, m: ColorMatrix },
-    Mirror { src: u8, dst: u8, rect: [u32; 4] },
+    Matrix {
+        src: u8,
+        dst: u8,
+        m: ColorMatrix,
+    },
+    Mirror {
+        src: u8,
+        dst: u8,
+        rect: [u32; 4],
+    },
     /// An svg filter: the pixels of texture `src` go to the CPU, the result comes back in `dst`.
-    Svg { src: u8, dst: u8, op: SvgOp },
+    Svg {
+        src: u8,
+        dst: u8,
+        op: SvgOp,
+    },
 }
 
 /// A blur of `sigma` as stages from `cur` into `d`, using `t` as the other scratch texture. Small sigma is one pass of
@@ -171,12 +194,14 @@ fn new_device() -> Result<(Device, Queue, String), CompError> {
     let adapter = ADAPTER
         .get_or_init(|| {
             let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-            block_on(instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() })).map_err(|e| e.to_string())
+            block_on(instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() }))
+                .map_err(|e| e.to_string())
         })
         .as_ref()
         .map_err(|e| CompError::NoAdapter(e.clone()))?;
-    let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor { label: Some("ve-comp"), required_limits: adapter.limits(), ..Default::default() }))
-        .map_err(|e| CompError::NoAdapter(e.to_string()))?;
+    let (device, queue) =
+        block_on(adapter.request_device(&wgpu::DeviceDescriptor { label: Some("ve-comp"), required_limits: adapter.limits(), ..Default::default() }))
+            .map_err(|e| CompError::NoAdapter(e.to_string()))?;
     Ok((device, queue, adapter.get_info().name))
 }
 
@@ -188,11 +213,19 @@ fn run_svg(device: &Device, queue: &Queue, pt: &PassTextures, (src, dst): (u8, u
     let mut px = vec![0u8; wz * hz * 4];
     if crate::fx::reads_source(&op.filter.filter) {
         let padded = (w * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor { label: Some("svg filter readback"), size: padded as u64 * h as u64, usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("svg filter readback"),
+            size: padded as u64 * h as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let mut enc = device.create_command_encoder(&Default::default());
         enc.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo { texture: &pt.tex[src as usize], mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-            wgpu::TexelCopyBufferInfo { buffer: &buffer, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(h) } },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(padded), rows_per_image: Some(h) },
+            },
             wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         );
         let submission = queue.submit([enc.finish()]);
@@ -244,11 +277,9 @@ fn storage_texture(device: &Device, w: u32, h: u32, extra: TextureUsages) -> Tex
 impl GpuCompositor {
     pub fn new() -> Result<Self, CompError> {
         let (device, queue, adapter_name) = new_device()?;
-        let renderer = Renderer::new(
-            &device,
-            RendererOptions { antialiasing_support: AaSupport { area: false, msaa8: false, msaa16: true }, ..Default::default() },
-        )
-        .map_err(|e| CompError::Render(e.to_string()))?;
+        let renderer =
+            Renderer::new(&device, RendererOptions { antialiasing_support: AaSupport { area: false, msaa8: false, msaa16: true }, ..Default::default() })
+                .map_err(|e| CompError::Render(e.to_string()))?;
         let pipes = Pipes::new(&device);
         let filter_uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("filter uniforms"),
@@ -256,7 +287,22 @@ impl GpuCompositor {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        Ok(GpuCompositor { device, queue, renderer, pipes, filter_uniform, passes: HashMap::new(), warps: HashMap::new(), targets: None, builder: SceneBuilder::new(), redrawn: HashMap::new(), frame: 0, in_flight: Default::default(), adapter_name, last_split: Default::default() })
+        Ok(GpuCompositor {
+            device,
+            queue,
+            renderer,
+            pipes,
+            filter_uniform,
+            passes: HashMap::new(),
+            warps: HashMap::new(),
+            targets: None,
+            builder: SceneBuilder::new(),
+            redrawn: HashMap::new(),
+            frame: 0,
+            in_flight: Default::default(),
+            adapter_name,
+            last_split: Default::default(),
+        })
     }
 
     pub fn builder_mut(&mut self) -> &mut SceneBuilder {
@@ -285,7 +331,19 @@ impl GpuCompositor {
                 wgpu::BindGroupEntry { binding: 3, resource: resolve_uniform.as_entire_binding() },
             ],
         });
-        self.targets = Some(Targets { width: w, height: h, _texture: texture, view, _accum: accum, out, readback, next_readback: 0, resolve_uniform, resolve_group, accum_count: 0 });
+        self.targets = Some(Targets {
+            width: w,
+            height: h,
+            _texture: texture,
+            view,
+            _accum: accum,
+            out,
+            readback,
+            next_readback: 0,
+            resolve_uniform,
+            resolve_group,
+            accum_count: 0,
+        });
     }
 
     /// Renders the filter passes, then the main scene, into the target texture.
@@ -410,14 +468,23 @@ impl GpuCompositor {
                 }
             }
         }
-        let same = self.passes[&key].drawn.as_ref().is_some_and(|(scene, p, at)| *p == params && crate::reuse::same_scene(scene, pass.scene.encoding(), &self.redrawn, *at));
+        let same = self.passes[&key]
+            .drawn
+            .as_ref()
+            .is_some_and(|(scene, p, at)| *p == params && crate::reuse::same_scene(scene, pass.scene.encoding(), &self.redrawn, *at));
         if same {
             self.renderer.mark_override_image_dirty(&pass.image);
             return Ok(());
         }
         self.passes.get_mut(&key).expect("created above").drawn = None;
         self.renderer
-            .render_to_texture(&self.device, &self.queue, &pass.scene, &self.passes[&key].views[0], &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AA })
+            .render_to_texture(
+                &self.device,
+                &self.queue,
+                &pass.scene,
+                &self.passes[&key].views[0],
+                &RenderParams { base_color: Color::TRANSPARENT, width: w, height: h, antialiasing_method: AA },
+            )
             .map_err(|e| CompError::Render(e.to_string()))?;
         let mut offsets = Vec::new();
         for (i, u) in uniforms.iter().enumerate() {
@@ -434,7 +501,11 @@ impl GpuCompositor {
         let mut groups_needed = Vec::new();
         for s in &stages {
             groups_needed.push(match s {
-                Stage::Blur(src, dst, ..) | Stage::Box { src, dst, .. } | Stage::Premul(src, dst) | Stage::Matrix { src, dst, .. } | Stage::Mirror { src, dst, .. } => (*src, *src, *dst),
+                Stage::Blur(src, dst, ..)
+                | Stage::Box { src, dst, .. }
+                | Stage::Premul(src, dst)
+                | Stage::Matrix { src, dst, .. }
+                | Stage::Mirror { src, dst, .. } => (*src, *src, *dst),
                 Stage::Combine { src, orig, dst, .. } => (*src, *orig, *dst),
                 Stage::Unpremul(src) => (*src, *src, 3),
                 Stage::Svg { src, dst, .. } => (*src, *src, *dst),
@@ -451,7 +522,11 @@ impl GpuCompositor {
                         wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&pt.views[k.2 as usize]) },
                         wgpu::BindGroupEntry {
                             binding: 3,
-                            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: uniform, offset: 0, size: wgpu::BufferSize::new(FILTER_UNIFORM) }),
+                            resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                                buffer: uniform,
+                                offset: 0,
+                                size: wgpu::BufferSize::new(FILTER_UNIFORM),
+                            }),
                         },
                     ],
                 });
@@ -519,7 +594,12 @@ impl GpuCompositor {
             let dst = storage_texture(&self.device, pass.image.width, pass.image.height, TextureUsages::COPY_SRC);
             let src_view = src.create_view(&Default::default());
             let dst_view = dst.create_view(&Default::default());
-            let uniform = self.device.create_buffer(&wgpu::BufferDescriptor { label: Some("warp uniform"), size: 80, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+            let uniform = self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("warp uniform"),
+                size: 80,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
             let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
                 layout: &self.pipes.warp_layout,
@@ -533,7 +613,22 @@ impl GpuCompositor {
                 &pass.image,
                 Some(wgpu::TexelCopyTextureInfoBase { texture: dst.clone(), mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All }),
             );
-            self.warps.insert(key, WarpTextures { src, src_view, src_size: pass.source_size, _dst: dst, uniform, group, image: pass.image.clone(), uploaded: None, drawn_scene: None, warped: None, used: 0 });
+            self.warps.insert(
+                key,
+                WarpTextures {
+                    src,
+                    src_view,
+                    src_size: pass.source_size,
+                    _dst: dst,
+                    uniform,
+                    group,
+                    image: pass.image.clone(),
+                    uploaded: None,
+                    drawn_scene: None,
+                    warped: None,
+                    used: 0,
+                },
+            );
         }
         self.warps.get_mut(&key).expect("just inserted")
     }
@@ -560,11 +655,19 @@ impl GpuCompositor {
         let (sw, sh) = pass.source_size;
         let mut source_changed = true;
         match &pass.source {
-            WarpSource::Scene(scene) if t.drawn_scene.as_ref().is_some_and(|(d, at)| crate::reuse::same_scene(d, scene.encoding(), &self.redrawn, *at)) => source_changed = false,
+            WarpSource::Scene(scene) if t.drawn_scene.as_ref().is_some_and(|(d, at)| crate::reuse::same_scene(d, scene.encoding(), &self.redrawn, *at)) => {
+                source_changed = false
+            }
             WarpSource::Scene(scene) => {
                 t.drawn_scene = None;
                 self.renderer
-                    .render_to_texture(&self.device, &self.queue, scene, &t.src_view, &RenderParams { base_color: Color::TRANSPARENT, width: sw, height: sh, antialiasing_method: AA })
+                    .render_to_texture(
+                        &self.device,
+                        &self.queue,
+                        scene,
+                        &t.src_view,
+                        &RenderParams { base_color: Color::TRANSPARENT, width: sw, height: sh, antialiasing_method: AA },
+                    )
                     .map_err(|e| CompError::Render(e.to_string()))?;
                 t.uploaded = None;
                 t.drawn_scene = Some((scene.encoding().clone(), self.frame));
@@ -578,10 +681,16 @@ impl GpuCompositor {
             WarpSource::Picture(image) => {
                 t.drawn_scene = None;
                 if t.uploaded != Some((2, image.id)) {
-                    let premul: Vec<u8> = image.rgba.as_chunks::<4>().0.iter().flat_map(|p| {
-                        let a = p[3] as u32;
-                        [0, 1, 2].map(|k| ((p[k] as u32 * a + 127) / 255) as u8).into_iter().chain([p[3]])
-                    }).collect();
+                    let premul: Vec<u8> = image
+                        .rgba
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .flat_map(|p| {
+                            let a = p[3] as u32;
+                            [0, 1, 2].map(|k| ((p[k] as u32 * a + 127) / 255) as u8).into_iter().chain([p[3]])
+                        })
+                        .collect();
                     Self::upload(&self.queue, t, (2, image.id), &premul);
                 }
             }
@@ -590,8 +699,26 @@ impl GpuCompositor {
         let [rx, ry, rw, rh] = pass.warp.region;
         let straight = matches!(pass.source, WarpSource::Scene(_));
         let u = words(&[
-            f(m[0]), f(m[1]), f(m[2]), f(if straight { 1.0 } else { 0.0 }), f(m[3]), f(m[4]), f(m[5]), pass.nearest as u32, f(m[6]), f(m[7]), f(m[8]), 0,
-            rx, ry, rw, rh, sw, sh, pass.repeat.0 as u32, pass.repeat.1 as u32,
+            f(m[0]),
+            f(m[1]),
+            f(m[2]),
+            f(if straight { 1.0 } else { 0.0 }),
+            f(m[3]),
+            f(m[4]),
+            f(m[5]),
+            pass.nearest as u32,
+            f(m[6]),
+            f(m[7]),
+            f(m[8]),
+            0,
+            rx,
+            ry,
+            rw,
+            rh,
+            sw,
+            sh,
+            pass.repeat.0 as u32,
+            pass.repeat.1 as u32,
         ]);
         if !source_changed && t.warped.as_ref() == Some(&u) {
             self.renderer.mark_override_image_dirty(&pass.image);
@@ -749,7 +876,11 @@ impl Pipes {
         let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
             count: None,
         };
         let filter_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -760,13 +891,21 @@ impl Pipes {
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
                     visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::StorageTexture { access: wgpu::StorageTextureAccess::WriteOnly, format: FORMAT, view_dimension: wgpu::TextureViewDimension::D2 },
+                    ty: wgpu::BindingType::StorageTexture {
+                        access: wgpu::StorageTextureAccess::WriteOnly,
+                        format: FORMAT,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                    },
                     count: None,
                 },
                 wgpu::BindGroupLayoutEntry {
                     binding: 3,
                     visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(FILTER_UNIFORM) },
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: wgpu::BufferSize::new(FILTER_UNIFORM),
+                    },
                     count: None,
                 },
             ],
@@ -786,7 +925,11 @@ impl Pipes {
                 wgpu::BindGroupLayoutEntry {
                     binding: 3,
                     visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: wgpu::BufferSize::new(16) },
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(16),
+                    },
                     count: None,
                 },
             ],
@@ -798,20 +941,37 @@ impl Pipes {
                 wgpu::BindGroupLayoutEntry {
                     binding: 1,
                     visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::StorageTexture { access: wgpu::StorageTextureAccess::WriteOnly, format: FORMAT, view_dimension: wgpu::TextureViewDimension::D2 },
+                    ty: wgpu::BindingType::StorageTexture {
+                        access: wgpu::StorageTextureAccess::WriteOnly,
+                        format: FORMAT,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                    },
                     count: None,
                 },
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
                     visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: wgpu::BufferSize::new(80) },
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(80),
+                    },
                     count: None,
                 },
             ],
         });
-        let warp_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("warp"), source: wgpu::ShaderSource::Wgsl(include_str!("shaders/warp.wgsl").into()) });
-        let filter_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("filter"), source: wgpu::ShaderSource::Wgsl(include_str!("shaders/filter.wgsl").into()) });
-        let resolve_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("resolve"), source: wgpu::ShaderSource::Wgsl(include_str!("shaders/resolve.wgsl").into()) });
+        let warp_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("warp"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/warp.wgsl").into()),
+        });
+        let filter_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("filter"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/filter.wgsl").into()),
+        });
+        let resolve_mod = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("resolve"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/resolve.wgsl").into()),
+        });
         let pipe = |layout: &BindGroupLayout, module: &wgpu::ShaderModule, entry: &str| {
             let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(layout)], immediate_size: 0 });
             device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {

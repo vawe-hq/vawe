@@ -96,7 +96,8 @@ fn text_wrap(value: &str) -> Option<[String; 2]> {
     let words = top_level_words(value);
     let mode = words.iter().find(|w| matches!(**w, "wrap" | "nowrap"));
     let style = words.iter().find(|w| !matches!(**w, "wrap" | "nowrap"));
-    (!words.is_empty() && words.len() == mode.iter().count() + style.iter().count()).then(|| [mode.copied().unwrap_or("wrap"), style.copied().unwrap_or("auto")].map(str::to_string))
+    (!words.is_empty() && words.len() == mode.iter().count() + style.iter().count())
+        .then(|| [mode.copied().unwrap_or("wrap"), style.copied().unwrap_or("auto")].map(str::to_string))
 }
 
 /// The declarations `name: value` stands for. `None`: `name` is not another name of anything.

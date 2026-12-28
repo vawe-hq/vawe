@@ -16,7 +16,10 @@ fn import_map_resolves_bare_specifiers() {
     let page = temp_page(
         "importmap",
         &[
-            ("page.html", r#"<script type="importmap">{"imports":{"lib":"./lib.js","pkg/":"./pkg/"}}</script><script type="module">import { n } from 'lib'; import { m } from 'pkg/a.js'; window.out = n + m;</script>"#),
+            (
+                "page.html",
+                r#"<script type="importmap">{"imports":{"lib":"./lib.js","pkg/":"./pkg/"}}</script><script type="module">import { n } from 'lib'; import { m } from 'pkg/a.js'; window.out = n + m;</script>"#,
+            ),
             ("lib.js", "export const n = 40;"),
         ],
     );
@@ -133,10 +136,13 @@ fn pixel(p: &mut JsPage, x: usize, y: usize) -> [u8; 4] {
 
 /// The 39 points of a circle of radius 0.4 about the centre, in uv.
 fn circle_points(constructor: &str) -> String {
-    (0..39).map(|i| {
-        let a = i as f64 * std::f64::consts::TAU / 39.0;
-        format!("{constructor}({:.4}, {:.4})", 0.5 + 0.4 * a.cos(), 0.5 + 0.4 * a.sin())
-    }).collect::<Vec<_>>().join(", ")
+    (0..39)
+        .map(|i| {
+            let a = i as f64 * std::f64::consts::TAU / 39.0;
+            format!("{constructor}({:.4}, {:.4})", 0.5 + 0.4 * a.cos(), 0.5 + 0.4 * a.sin())
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 #[test]

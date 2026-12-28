@@ -103,7 +103,8 @@ pub fn render_svg_with_html(svg: &str, base_dir: &Path, root: &Path) -> Result<P
             "foreignObject" => objects.push(n),
             "style" => css.push_str(&parsed.text_content(n)),
             "g" | "svg" => {}
-            t if INERT.contains(&t) || std::iter::successors(parsed.parent(n), |&p| parsed.parent(p)).any(|p| parsed.tag(p).is_some_and(|t| INERT.contains(&t))) => {}
+            t if INERT.contains(&t)
+                || std::iter::successors(parsed.parent(n), |&p| parsed.parent(p)).any(|p| parsed.tag(p).is_some_and(|t| INERT.contains(&t))) => {}
             t => return Err(format!("SVG <{t}> beside <foreignObject> in an image is not supported by vawe-engine yet")),
         }
     }
@@ -121,7 +122,9 @@ pub fn render_svg_with_html(svg: &str, base_dir: &Path, root: &Path) -> Result<P
                 ve_js::serialize_html(&parsed, c, &mut body);
             }
         }
-        let html = format!("<!DOCTYPE html><html><head><style>html,body{{margin:0;padding:0;background:transparent}}</style><style>{css}</style></head><body>{body}</body></html>");
+        let html = format!(
+            "<!DOCTYPE html><html><head><style>html,body{{margin:0;padding:0;background:transparent}}</style><style>{css}</style></head><body>{body}</body></html>"
+        );
         let pixels = render_document(&Document::parse(&html), base_dir, root, (w, h), sx)?;
         over(&mut canvas, out, &pixels, ((x * sx).round() as i64, (y * sy).round() as i64));
     }

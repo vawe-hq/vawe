@@ -2,27 +2,29 @@
 //! `apply_css`, whose match is over lightningcss's property enum (hundreds of variants): it is the "not supported" path.
 #![deny(clippy::wildcard_enum_match_arm)]
 
+use crate::ColorFunction;
 use lightningcss::printer::PrinterOptions;
 use lightningcss::properties::Property as P;
-use crate::ColorFunction;
 use lightningcss::properties::effects::{Filter, FilterList};
-use lightningcss::vendor_prefix::VendorPrefix;
-use lightningcss::properties::font::{FontFamily, FontSize, FontStretch, FontStretchKeyword, FontWeight, LineHeight as CssLineHeight, VerticalAlign as CssVerticalAlign, VerticalAlignKeyword};
+use lightningcss::properties::font::{
+    FontFamily, FontSize, FontStretch, FontStretchKeyword, FontWeight, LineHeight as CssLineHeight, VerticalAlign as CssVerticalAlign, VerticalAlignKeyword,
+};
 use lightningcss::properties::list::{CounterStyle, ListStyleType as CssListStyleType, PredefinedCounterStyle};
 use lightningcss::properties::masking::ClipPath as CssClipPath;
 use lightningcss::properties::position::ZIndex;
 use lightningcss::properties::size::{MaxSize, Size as CssSize};
 use lightningcss::properties::svg::{SVGPaint, StrokeDasharray};
 use lightningcss::properties::text::TextDecorationLine as CssDecorationLine;
-use lightningcss::values::length::Length;
-use lightningcss::values::length::LengthPercentage as CssLp;
 use lightningcss::properties::transform::{Rotate, Scale, Transform, Translate};
+use lightningcss::traits::{Parse, ToCss};
 use lightningcss::values::angle::Angle;
 use lightningcss::values::color::CssColor;
+use lightningcss::values::length::Length;
+use lightningcss::values::length::LengthPercentage as CssLp;
 use lightningcss::values::length::LengthPercentageOrAuto as CssLpa;
 use lightningcss::values::percentage::NumberOrPercentage;
 use lightningcss::values::time::Time;
-use lightningcss::traits::{Parse, ToCss};
+use lightningcss::vendor_prefix::VendorPrefix;
 
 use super::length::{resolve_length, resolve_lp};
 use super::registry::ComputedStyle;
@@ -179,9 +181,9 @@ fn transform_ops(list: &[Transform], c: LengthCtx) -> Res<Vec<TransformOp>> {
             Transform::SkewY(y) => TransformOp::Skew { x: 0.0, y: angle(y) },
             Transform::Perspective(d) => TransformOp::Perspective(resolve_length(d, c)?),
             Transform::Matrix(m) => TransformOp::Matrix { a: m.a, b: m.b, c: m.c, d: m.d, e: m.e, f: m.f },
-            Transform::Matrix3d(m) => TransformOp::Matrix3d([
-                m.m11, m.m12, m.m13, m.m14, m.m21, m.m22, m.m23, m.m24, m.m31, m.m32, m.m33, m.m34, m.m41, m.m42, m.m43, m.m44,
-            ]),
+            Transform::Matrix3d(m) => {
+                TransformOp::Matrix3d([m.m11, m.m12, m.m13, m.m14, m.m21, m.m22, m.m23, m.m24, m.m31, m.m32, m.m33, m.m34, m.m41, m.m42, m.m43, m.m44])
+            }
         });
     }
     Ok(out)
@@ -242,7 +244,12 @@ fn filters(list: &FilterList<'static>, c: LengthCtx) -> Res<Vec<FilterOp>> {
     for f in items {
         out.push(match f {
             Filter::Blur(l) => FilterOp::Blur(resolve_length(l, c)?),
-            Filter::DropShadow(d) => FilterOp::DropShadow { dx: resolve_length(&d.x_offset, c)?, dy: resolve_length(&d.y_offset, c)?, blur: resolve_length(&d.blur, c)?, color: color(&d.color)? },
+            Filter::DropShadow(d) => FilterOp::DropShadow {
+                dx: resolve_length(&d.x_offset, c)?,
+                dy: resolve_length(&d.y_offset, c)?,
+                blur: resolve_length(&d.blur, c)?,
+                color: color(&d.color)?,
+            },
             Filter::Brightness(v) => color_function(ColorFunction::Brightness, v)?,
             Filter::Contrast(v) => color_function(ColorFunction::Contrast, v)?,
             Filter::Grayscale(v) => color_function(ColorFunction::Grayscale, v)?,
@@ -586,7 +593,9 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "text-anchor" => keyword(|t| TextAnchor::from_css(t).map(Decl::TextAnchor)),
         "dominant-baseline" => keyword(|t| DominantBaseline::from_css(t).map(Decl::DominantBaseline)),
         "image-rendering" => keyword(|t| ImageRendering::from_css(t).map(Decl::ImageRendering)),
-        "outline-offset" => lightningcss::values::length::Length::parse_string(&v).map(Decl::OutlineOffset).map_err(|e| format!("outline-offset `{v}` is not supported ({})", e.kind)),
+        "outline-offset" => lightningcss::values::length::Length::parse_string(&v)
+            .map(Decl::OutlineOffset)
+            .map_err(|e| format!("outline-offset `{v}` is not supported ({})", e.kind)),
         "-webkit-text-stroke-width" => stroke_width(&v).map(Decl::StrokeWidth),
         "-webkit-text-stroke-color" => CssColor::parse_string(&v).map(Decl::StrokeColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
         "-webkit-text-fill-color" => CssColor::parse_string(&v).map(Decl::TextFillColor).map_err(|e| format!("{name} `{v}` is not supported ({})", e.kind)),
@@ -597,12 +606,16 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         }
         "paint-order" => paint_order(&v).map(Decl::PaintOrder),
         "object-fit" => keyword(|t| ObjectFit::from_css(t).map(Decl::ObjectFit)),
-        "object-position" => lightningcss::values::position::Position::parse_string(&v).map(Decl::ObjectPosition).map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
+        "object-position" => lightningcss::values::position::Position::parse_string(&v)
+            .map(Decl::ObjectPosition)
+            .map_err(|e| format!("object-position `{v}` is not supported ({})", e.kind)),
         "font-variant-numeric" => numeric_features(&v).map(Decl::Numeric),
         "font-variation-settings" => font_variations(value).map(Decl::Variations),
         "text-underline-offset" => match v.as_str() {
             "auto" => Ok(Decl::UnderlineOffset(None)),
-            _ => CssLp::parse_string(&v).map(|lp| Decl::UnderlineOffset(Some(lp))).map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
+            _ => CssLp::parse_string(&v)
+                .map(|lp| Decl::UnderlineOffset(Some(lp)))
+                .map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
         },
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
         "content" => content(value.trim()).map(Decl::Content),
@@ -834,7 +847,11 @@ fn decoration_line(v: &CssDecorationLine) -> Res<TextDecorationLine> {
     if v.intersects(CssDecorationLine::Blink | CssDecorationLine::SpellingError | CssDecorationLine::GrammarError) {
         return Err("blink, spelling-error and grammar-error are not supported".into());
     }
-    Ok(TextDecorationLine { underline: v.contains(CssDecorationLine::Underline), overline: v.contains(CssDecorationLine::Overline), line_through: v.contains(CssDecorationLine::LineThrough) })
+    Ok(TextDecorationLine {
+        underline: v.contains(CssDecorationLine::Underline),
+        overline: v.contains(CssDecorationLine::Overline),
+        line_through: v.contains(CssDecorationLine::LineThrough),
+    })
 }
 
 fn dash_length(lp: &CssLp, c: LengthCtx, what: &str) -> Res<f32> {
@@ -1020,7 +1037,14 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::BoxShadow(v, _) => {
             let mut out = Vec::new();
             for b in v {
-                out.push(Shadow { dx: resolve_length(&b.x_offset, c)?, dy: resolve_length(&b.y_offset, c)?, blur: resolve_length(&b.blur, c)?, spread: resolve_length(&b.spread, c)?, color: color(&b.color)?, inset: b.inset });
+                out.push(Shadow {
+                    dx: resolve_length(&b.x_offset, c)?,
+                    dy: resolve_length(&b.y_offset, c)?,
+                    blur: resolve_length(&b.blur, c)?,
+                    spread: resolve_length(&b.spread, c)?,
+                    color: color(&b.color)?,
+                    inset: b.inset,
+                });
             }
             s.box_shadow = out;
         }
@@ -1030,7 +1054,14 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
                 if resolve_length(&t.spread, c)? != 0.0 {
                     return Err("text-shadow takes no spread".into());
                 }
-                out.push(Shadow { dx: resolve_length(&t.x_offset, c)?, dy: resolve_length(&t.y_offset, c)?, blur: resolve_length(&t.blur, c)?, spread: 0.0, color: color(&t.color)?, inset: false });
+                out.push(Shadow {
+                    dx: resolve_length(&t.x_offset, c)?,
+                    dy: resolve_length(&t.y_offset, c)?,
+                    blur: resolve_length(&t.blur, c)?,
+                    spread: 0.0,
+                    color: color(&t.color)?,
+                    inset: false,
+                });
             }
             s.text_shadow = out;
         }
@@ -1097,9 +1128,15 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
                 })
                 .collect();
         }
-        P::AnimationDirection(v, _) => s.animation_direction = v.iter().map(|d| key(d, AnimationDirection::from_css, "animation-direction")).collect::<Res<_>>()?,
-        P::AnimationFillMode(v, _) => s.animation_fill_mode = v.iter().map(|d| key(d, AnimationFillMode::from_css, "animation-fill-mode")).collect::<Res<_>>()?,
-        P::AnimationPlayState(v, _) => s.animation_play_state = v.iter().map(|d| key(d, AnimationPlayState::from_css, "animation-play-state")).collect::<Res<_>>()?,
+        P::AnimationDirection(v, _) => {
+            s.animation_direction = v.iter().map(|d| key(d, AnimationDirection::from_css, "animation-direction")).collect::<Res<_>>()?
+        }
+        P::AnimationFillMode(v, _) => {
+            s.animation_fill_mode = v.iter().map(|d| key(d, AnimationFillMode::from_css, "animation-fill-mode")).collect::<Res<_>>()?
+        }
+        P::AnimationPlayState(v, _) => {
+            s.animation_play_state = v.iter().map(|d| key(d, AnimationPlayState::from_css, "animation-play-state")).collect::<Res<_>>()?
+        }
         // Longhands of shorthands that the engine draws only at their initial value.
         P::BackgroundPositionX(v) => s.background_position_x = v.iter().map(|p| origin_component(p, c)).collect::<Res<_>>()?,
         P::BackgroundPositionY(v) => s.background_position_y = v.iter().map(|p| origin_component(p, c)).collect::<Res<_>>()?,
@@ -1112,7 +1149,9 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::FontVariantCaps(v) => require_initial("font-variant-caps", std::slice::from_ref(v), "normal")?,
         P::AnimationComposition(v) => require_initial("animation-composition", v, "replace")?,
         P::AnimationTimeline(v) => require_initial("animation-timeline", v, "auto")?,
-        P::Custom(v) if v.name.as_ref() == "font-variation-settings" => s.font_variation_settings = font_variations(&p.value_to_css_string(PrinterOptions::default()).map_err(|e| e.to_string())?)?,
+        P::Custom(v) if v.name.as_ref() == "font-variation-settings" => {
+            s.font_variation_settings = font_variations(&p.value_to_css_string(PrinterOptions::default()).map_err(|e| e.to_string())?)?
+        }
         P::Custom(v) if matches!(v.name.as_ref(), "stop-color" | "stop-opacity") => {
             let text = p.value_to_css_string(PrinterOptions::default()).map_err(|e| e.to_string())?;
             match extra(v.name.as_ref(), &text) {

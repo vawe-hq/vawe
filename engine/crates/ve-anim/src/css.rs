@@ -79,10 +79,11 @@ pub(crate) fn parse_declarations(text: &str) -> Vec<(String, String, bool)> {
         let mut important = false;
         let lower = value.to_ascii_lowercase();
         if let Some(pos) = lower.rfind("!important")
-            && lower[pos + 10..].trim().is_empty() {
-                value = value[..pos].trim().to_string();
-                important = true;
-            }
+            && lower[pos + 10..].trim().is_empty()
+        {
+            value = value[..pos].trim().to_string();
+            important = true;
+        }
         let name = if name.starts_with("--") { name.to_string() } else { name.to_ascii_lowercase() };
         out.push((name, value, important));
     }
@@ -326,7 +327,16 @@ fn spec_at(name: &str, i: usize, lists: [&Vec<String>; 7]) -> Option<CssAnimatio
     };
     Some(CssAnimationSpec {
         name: name.to_string(),
-        timing: Timing { delay_ms: delay?, duration_ms: duration?, duration_auto: false, iterations: count?, direction: direction?, fill: fill?, easing: Easing::Linear, ..Timing::default() },
+        timing: Timing {
+            delay_ms: delay?,
+            duration_ms: duration?,
+            duration_auto: false,
+            iterations: count?,
+            direction: direction?,
+            fill: fill?,
+            easing: Easing::Linear,
+            ..Timing::default()
+        },
         easing: easing?,
         paused: paused?,
     })

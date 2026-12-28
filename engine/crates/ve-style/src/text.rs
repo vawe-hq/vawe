@@ -100,11 +100,7 @@ pub fn parse_declarations(block: &str) -> Vec<RawDecl> {
 }
 
 pub fn serialize_declarations(decls: &[RawDecl]) -> String {
-    decls
-        .iter()
-        .map(|d| format!("{}: {}{};", d.name, d.value, if d.important { " !important" } else { "" }))
-        .collect::<Vec<_>>()
-        .join(" ")
+    decls.iter().map(|d| format!("{}: {}{};", d.name, d.value, if d.important { " !important" } else { "" })).collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]

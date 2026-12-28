@@ -111,7 +111,11 @@ fn chrome_boxes(refs: &ChromeRefs, page: &Path, size: (u32, u32), t: f64) -> Res
             .map_err(|e| format!("cannot run node: {e}"))?;
         if !out.status.success() || !file.exists() {
             let text = String::from_utf8_lossy(&out.stderr).into_owned();
-            return Err(format!("the Chrome box dump at {} s failed: {}", time_key(t), text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no output")));
+            return Err(format!(
+                "the Chrome box dump at {} s failed: {}",
+                time_key(t),
+                text.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no output")
+            ));
         }
     }
     let text = std::fs::read_to_string(&file).map_err(|e| format!("cannot read {}: {e}", file.display()))?;
@@ -173,7 +177,11 @@ mod tests {
         ]});
         let d = compare(&engine, &chrome);
         let got: Vec<(&str, &str)> = d.iter().map(|d| (d.key.as_str(), d.property.as_str())).collect();
-        assert_eq!(got, [("p:2", "element"), ("span:3", "element"), ("div:1", "rect"), ("div:1", "baseline")], "0.3 px is rounding; an unseen box and the font of a box without text are skipped");
+        assert_eq!(
+            got,
+            [("p:2", "element"), ("span:3", "element"), ("div:1", "rect"), ("div:1", "baseline")],
+            "0.3 px is rounding; an unseen box and the font of a box without text are skipped"
+        );
         assert_eq!(d[2].error, 4.0);
         assert!((d[3].error - 3.8).abs() < 1e-9);
     }

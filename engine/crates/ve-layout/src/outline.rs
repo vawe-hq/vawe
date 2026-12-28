@@ -97,7 +97,12 @@ impl GlyphCache {
         if self.runs.len() > 512 {
             self.runs.clear();
         }
-        let key = RunKey { blob_id: run.font.blob_id, index: run.font.index, coords: run.normalized_coords.clone(), style: [style.size, style.skew, style.dilate, style.lift].map(f32::to_bits) };
+        let key = RunKey {
+            blob_id: run.font.blob_id,
+            index: run.font.index,
+            coords: run.normalized_coords.clone(),
+            style: [style.size, style.skew, style.dilate, style.lift].map(f32::to_bits),
+        };
         let paths = self.runs.entry(key).or_default();
         run.glyphs.iter().map(|g| paths.entry(g.id).or_insert_with(|| glyph_path(font, run.font.index, g.id, style).map(Arc::new)).clone()).collect()
     }
@@ -165,10 +170,13 @@ fn contours(path: &[PathEl]) -> Vec<Contour> {
 }
 
 fn signed_area(p: &[[f32; 2]]) -> f32 {
-    (0..p.len()).map(|i| {
-        let (a, b) = (p[i], p[(i + 1) % p.len()]);
-        a[0] * b[1] - b[0] * a[1]
-    }).sum::<f32>() / 2.0
+    (0..p.len())
+        .map(|i| {
+            let (a, b) = (p[i], p[(i + 1) % p.len()]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f32>()
+        / 2.0
 }
 
 /// The points of one closed contour moved outward. A point that repeats its predecessor (the explicit closing point

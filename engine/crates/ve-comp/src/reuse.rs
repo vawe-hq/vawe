@@ -36,9 +36,10 @@ pub fn same_scene(a: &Encoding, b: &Encoding, redrawn: &HashMap<u64, u64>, since
 
 fn same_patch(a: &Patch, b: &Patch, redrawn: &HashMap<u64, u64>, since: u64) -> bool {
     match (a, b) {
-        (Patch::Ramp { draw_data_offset: o1, stops: s1, extend: e1, interpolation_alpha_space: i1 }, Patch::Ramp { draw_data_offset: o2, stops: s2, extend: e2, interpolation_alpha_space: i2 }) => {
-            o1 == o2 && s1 == s2 && format!("{e1:?}{i1:?}") == format!("{e2:?}{i2:?}")
-        }
+        (
+            Patch::Ramp { draw_data_offset: o1, stops: s1, extend: e1, interpolation_alpha_space: i1 },
+            Patch::Ramp { draw_data_offset: o2, stops: s2, extend: e2, interpolation_alpha_space: i2 },
+        ) => o1 == o2 && s1 == s2 && format!("{e1:?}{i1:?}") == format!("{e2:?}{i2:?}"),
         (Patch::GlyphRun { index: i1 }, Patch::GlyphRun { index: i2 }) => i1 == i2,
         (Patch::Image { draw_data_offset: o1, image: m1 }, Patch::Image { draw_data_offset: o2, image: m2 }) => {
             o1 == o2

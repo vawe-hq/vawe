@@ -61,7 +61,15 @@ fn gpu_and_cpu_agree() {
             assert!(max <= 3, "{name}: max diff {max}");
         }
     }
-    let frames: Vec<DisplayList> = (0..4).map(|i| list(vec![DisplayItem::FillRect { rect: rect(i as f32 * 16.0, 100.0, 64.0, 20.0), radii: CornerRadii::default(), brush: Brush::Solid(Rgba::new(0, 0, 0, 255)) }])).collect();
+    let frames: Vec<DisplayList> = (0..4)
+        .map(|i| {
+            list(vec![DisplayItem::FillRect {
+                rect: rect(i as f32 * 16.0, 100.0, 64.0, 20.0),
+                radii: CornerRadii::default(),
+                brush: Brush::Solid(Rgba::new(0, 0, 0, 255)),
+            }])
+        })
+        .collect();
     g.render_blurred(&frames, &mut gf).unwrap();
     c.render_blurred(&frames, &mut cf).unwrap();
     let (max, psnr) = diff(&gf, &cf);

@@ -86,7 +86,8 @@ pub fn fit(samples: &[Sample]) -> Similarity {
     if samples.len() < MIN_SAMPLES {
         return Similarity::default();
     }
-    let mut model = Similarity { tx: median(samples.iter().map(|s| s.u).collect()), ty: median(samples.iter().map(|s| s.v).collect()), ..Similarity::default() };
+    let mut model =
+        Similarity { tx: median(samples.iter().map(|s| s.u).collect()), ty: median(samples.iter().map(|s| s.v).collect()), ..Similarity::default() };
     let mut weights = vec![1.0; samples.len()];
     for _ in 0..ROUNDS {
         let residuals: Vec<f64> = samples

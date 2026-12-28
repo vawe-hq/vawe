@@ -21,15 +21,15 @@ pub fn filter_margin(filters: &[Filter], [a, b, c, d, ..]: [f64; 6]) -> u32 {
     ((reach / 16.0).ceil() * 16.0).min(1024.0) as u32
 }
 mod decoration;
-mod resample;
-pub mod shadow;
-pub mod svgfilter;
-pub mod transform3d;
 pub mod image;
-#[cfg(test)]
-mod testing;
+mod resample;
 #[cfg(feature = "vello")]
 pub mod scene;
+pub mod shadow;
+pub mod svgfilter;
+#[cfg(test)]
+mod testing;
+pub mod transform3d;
 
 use std::sync::Arc;
 use ve_dom::NodeId;
@@ -37,7 +37,7 @@ pub use ve_image::{Image, ImageCache, SvgImage};
 pub use ve_layout::{GlyphRun, Rect, outline};
 use ve_style::Rgba;
 
-pub use build::{client_rect, build_display_list, build_display_list_with_doc, build_display_list_with_files, build_display_list_with_images};
+pub use build::{build_display_list, build_display_list_with_doc, build_display_list_with_files, build_display_list_with_images, client_rect};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine(pub [f64; 6]);
@@ -119,9 +119,19 @@ impl CornerRadii {
     /// `rect` and these corners with each side moved in by `by` (top, right, bottom, left). A square corner stays square.
     pub fn inset(&self, rect: Rect, by: [f32; 4]) -> (Rect, CornerRadii) {
         let [t, r, b, l] = by;
-        let s = |c: Corner, x: f32, y: f32| if c.x > 0.0 && c.y > 0.0 { Corner { x: (c.x - x).max(0.0), y: (c.y - y).max(0.0) } } else { Corner { x: 0.0, y: 0.0 } };
+        let s = |c: Corner, x: f32, y: f32| {
+            if c.x > 0.0 && c.y > 0.0 { Corner { x: (c.x - x).max(0.0), y: (c.y - y).max(0.0) } } else { Corner { x: 0.0, y: 0.0 } }
+        };
         let inner = Rect { x: rect.x + l, y: rect.y + t, w: (rect.w - l - r).max(0.0), h: (rect.h - t - b).max(0.0) };
-        (inner, CornerRadii { top_left: s(self.top_left, l, t), top_right: s(self.top_right, r, t), bottom_right: s(self.bottom_right, r, b), bottom_left: s(self.bottom_left, l, b) })
+        (
+            inner,
+            CornerRadii {
+                top_left: s(self.top_left, l, t),
+                top_right: s(self.top_right, r, t),
+                bottom_right: s(self.bottom_right, r, b),
+                bottom_left: s(self.bottom_left, l, b),
+            },
+        )
     }
 
     /// `rect` and these corners grown by `by` on every side. A square corner stays square, and a corner smaller than `by`
@@ -165,11 +175,26 @@ pub struct GradientStop {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Brush {
     Solid(Rgba),
-    Linear { start: (f32, f32), end: (f32, f32), stops: Vec<GradientStop>, repeat: bool },
+    Linear {
+        start: (f32, f32),
+        end: (f32, f32),
+        stops: Vec<GradientStop>,
+        repeat: bool,
+    },
     /// `ratio` is the vertical radius over `radius`, so an ellipse is one radius and a ratio.
-    Radial { center: (f32, f32), radius: f32, ratio: f32, stops: Vec<GradientStop>, repeat: bool },
+    Radial {
+        center: (f32, f32),
+        radius: f32,
+        ratio: f32,
+        stops: Vec<GradientStop>,
+        repeat: bool,
+    },
     /// `conic-gradient`: `from` is the start angle in radians clockwise from twelve o'clock; the stops span one turn (0 to 1).
-    Conic { center: (f32, f32), from: f32, stops: Vec<GradientStop> },
+    Conic {
+        center: (f32, f32),
+        from: f32,
+        stops: Vec<GradientStop>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,14 +229,22 @@ pub enum Filter {
     Blur(f32),
     /// A colour function: `brightness()`, `saturate()` and the rest.
     Matrix(ve_style::ColorMatrix),
-    DropShadow { dx: f32, dy: f32, blur: f32, color: Rgba },
+    DropShadow {
+        dx: f32,
+        dy: f32,
+        blur: f32,
+        color: Rgba,
+    },
     /// `filter: url(#id)` or an svg `filter` attribute, resolved to its primitives.
     Svg(svgfilter::SvgFilter),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Clip {
-    Rect { rect: Rect, radii: CornerRadii },
+    Rect {
+        rect: Rect,
+        radii: CornerRadii,
+    },
     /// `clip-path` basic shapes and paths, as an SVG path string in page pixels.
     Path(String),
 }
@@ -256,28 +289,81 @@ pub struct Projection {
 
 impl Default for LayerParams {
     fn default() -> Self {
-        LayerParams { opacity: 1.0, blend: BlendMode::Normal, transform: Affine::IDENTITY, clip: None, filters: vec![], isolate: false, projection: None, backdrop: None, backdrop_root: false }
+        LayerParams {
+            opacity: 1.0,
+            blend: BlendMode::Normal,
+            transform: Affine::IDENTITY,
+            clip: None,
+            filters: vec![],
+            isolate: false,
+            projection: None,
+            backdrop: None,
+            backdrop_root: false,
+        }
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum DisplayItem {
-    FillRect { rect: Rect, radii: CornerRadii, brush: Brush },
-    StrokeRect { rect: Rect, radii: CornerRadii, width: f32, brush: Brush },
+    FillRect {
+        rect: Rect,
+        radii: CornerRadii,
+        brush: Brush,
+    },
+    StrokeRect {
+        rect: Rect,
+        radii: CornerRadii,
+        width: f32,
+        brush: Brush,
+    },
     /// Filled by the nonzero rule.
-    FillPath { path: kurbo::BezPath, brush: Brush },
-    BoxShadow { rect: Rect, radii: CornerRadii, dx: f32, dy: f32, blur: f32, spread: f32, color: Rgba, inset: bool },
+    FillPath {
+        path: kurbo::BezPath,
+        brush: Brush,
+    },
+    BoxShadow {
+        rect: Rect,
+        radii: CornerRadii,
+        dx: f32,
+        dy: f32,
+        blur: f32,
+        spread: f32,
+        color: Rgba,
+        inset: bool,
+    },
     /// Glyphs filled with `brush`, or with `stroke` set, their outlines stroked that wide.
-    Text { node: NodeId, run: GlyphRun, brush: Brush, stroke: Option<f32> },
+    Text {
+        node: NodeId,
+        run: GlyphRun,
+        brush: Brush,
+        stroke: Option<f32>,
+    },
     /// An inline `<svg>`: drawn through usvg and vello_svg.
-    Svg { node: NodeId, rect: Rect, markup: Arc<str> },
+    Svg {
+        node: NodeId,
+        rect: Rect,
+        markup: Arc<str>,
+    },
     /// A raster picture of `dest` size at `dest`, repeated along the axes that ask, clipped to `clip` with `radii`.
     /// `pixelated` samples the nearest texel (`image-rendering`), here and in `Image`.
-    Picture { clip: Rect, radii: CornerRadii, image: Arc<ve_image::RasterImage>, dest: Rect, repeat_x: bool, repeat_y: bool, pixelated: bool },
+    Picture {
+        clip: Rect,
+        radii: CornerRadii,
+        image: Arc<ve_image::RasterImage>,
+        dest: Rect,
+        repeat_x: bool,
+        repeat_y: bool,
+        pixelated: bool,
+    },
     /// Where the page's files are: an inline `<svg>` that holds an `<image href>` loads it from here. First item of a list.
     Resources(Arc<ImageCache>),
     /// Pixels a script drew on a `<canvas>`, stretched over its content box.
-    Image { node: NodeId, rect: Rect, image: Arc<RasterImage>, pixelated: bool },
+    Image {
+        node: NodeId,
+        rect: Rect,
+        image: Arc<RasterImage>,
+        pixelated: bool,
+    },
     PushLayer(LayerParams),
     PopLayer,
 }
@@ -305,4 +391,3 @@ pub struct DisplayList {
     pub background: Rgba,
     pub items: Vec<DisplayItem>,
 }
-

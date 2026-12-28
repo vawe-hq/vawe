@@ -99,7 +99,13 @@ impl PartialEq for ImageCache {
 impl ImageCache {
     /// Files load only from under `base_dir`. `data:` URLs always load.
     pub fn new(base_dir: &Path) -> Arc<ImageCache> {
-        Arc::new(ImageCache { root: base_dir.canonicalize().ok(), entries: Mutex::default(), scaled: Mutex::default(), blobs: Mutex::default(), fonts: Mutex::default() })
+        Arc::new(ImageCache {
+            root: base_dir.canonicalize().ok(),
+            entries: Mutex::default(),
+            scaled: Mutex::default(),
+            blobs: Mutex::default(),
+            fonts: Mutex::default(),
+        })
     }
 
     /// A cache that loads `data:` URLs only.
@@ -120,11 +126,7 @@ impl ImageCache {
         if let Some(hit) = self.entries.lock().ok()?.get(src) {
             return hit.clone();
         }
-        let bytes = if src.starts_with("data:") {
-            data_url::decode(src)
-        } else {
-            self.read_file(src)
-        };
+        let bytes = if src.starts_with("data:") { data_url::decode(src) } else { self.read_file(src) };
         let image = bytes.and_then(|b| self.decode(&b));
         self.entries.lock().ok()?.insert(src.to_string(), image.clone());
         image
@@ -350,7 +352,13 @@ mod tests {
     fn every_format_of_the_fixture_decodes() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/pages/images");
         let cache = ImageCache::new(&dir);
-        for (file, size) in [("photo.png", (400.0, 300.0)), ("photo.jpg", (400.0, 300.0)), ("photo.webp", (400.0, 300.0)), ("photo.gif", (400.0, 300.0)), ("logo.svg", (120.0, 60.0))] {
+        for (file, size) in [
+            ("photo.png", (400.0, 300.0)),
+            ("photo.jpg", (400.0, 300.0)),
+            ("photo.webp", (400.0, 300.0)),
+            ("photo.gif", (400.0, 300.0)),
+            ("logo.svg", (120.0, 60.0)),
+        ] {
             assert_eq!(cache.load(file).unwrap_or_else(|| panic!("{file} did not load")).size(), size, "{file}");
         }
     }
@@ -358,7 +366,8 @@ mod tests {
     #[test]
     fn svg_data_url_gives_its_intrinsic_size() {
         let cache = ImageCache::without_files();
-        let img = cache.load("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='20'><rect width='30' height='20'/></svg>").unwrap();
+        let img =
+            cache.load("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='20'><rect width='30' height='20'/></svg>").unwrap();
         assert_eq!(img.size(), (30.0, 20.0));
     }
 

@@ -55,7 +55,15 @@ pub fn shader<'a>(src: &'a Source, alpha: f32, quality: tiny_skia::FilterQuality
             if s.is_empty() {
                 return None;
             }
-            RadialGradient::new(Point::from_xy(c[0], c[1]), c[2].max(0.0), Point::from_xy(c[3], c[4]), c[5].max(0.0), stops(s, alpha), SpreadMode::Pad, Transform::identity())
+            RadialGradient::new(
+                Point::from_xy(c[0], c[1]),
+                c[2].max(0.0),
+                Point::from_xy(c[3], c[4]),
+                c[5].max(0.0),
+                stops(s, alpha),
+                SpreadMode::Pad,
+                Transform::identity(),
+            )
         }
         Source::Conic { angle, center, stops: s } => {
             if s.is_empty() {

@@ -58,5 +58,10 @@ fn every_valid_value_is_computed_as_in_chrome_or_refused() {
     let known = std::fs::read_to_string(&file).unwrap_or_default();
     let missing = |a: &str, b: &str| a.lines().filter(|l| !b.lines().any(|k| k == *l)).map(str::to_string).collect::<Vec<_>>();
     let (new, gone) = (missing(&now, &known), missing(&known, &now));
-    assert!(new.is_empty() && gone.is_empty(), "not in values-open.txt:\n{}\nfixed, remove from values-open.txt (VE_UPDATE=1 rewrites it):\n{}", new.join("\n"), gone.join("\n"));
+    assert!(
+        new.is_empty() && gone.is_empty(),
+        "not in values-open.txt:\n{}\nfixed, remove from values-open.txt (VE_UPDATE=1 rewrites it):\n{}",
+        new.join("\n"),
+        gone.join("\n")
+    );
 }

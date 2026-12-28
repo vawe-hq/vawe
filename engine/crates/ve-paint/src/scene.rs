@@ -2,10 +2,10 @@
 //! become `FilterPass`es: the layer's content is drawn into its own scene, the compositor blurs it on the GPU,
 //! and the main scene draws the result back as an image at the layer's place in paint order.
 
+use crate::shadow::Blurred;
 use crate::transform3d::{Homography, LayerRaster, Warp, plan_layer, warp};
 use crate::{Affine, Backdrop, BlendMode, Brush, Clip, CornerRadii, DisplayItem, DisplayList, Filter, LayerParams};
 use kurbo::{BezPath, Join, PathEl, Point, Rect, RoundedRect, RoundedRectRadii, Shape, Stroke};
-use crate::shadow::Blurred;
 use peniko::{BlendMode as PBlend, Blob, Color, Compose, Fill, FontData, Gradient, ImageAlphaType, ImageData, ImageFormat, Mix};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -59,9 +59,16 @@ impl AsRef<[u8]> for ArcBytes {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum FilterOp {
-    Blur { sigma: f32 },
+    Blur {
+        sigma: f32,
+    },
     Matrix(ve_style::ColorMatrix),
-    DropShadow { dx: f32, dy: f32, sigma: f32, color: [f32; 4] },
+    DropShadow {
+        dx: f32,
+        dy: f32,
+        sigma: f32,
+        color: [f32; 4],
+    },
     Svg(SvgOp),
     /// Fill the whole texture with the `[x, y, w, h]` part of it, mirrored at that part's bounds.
     Mirror([u32; 4]),
@@ -216,7 +223,10 @@ impl Shape for RRect {
 fn rrect(r: Rect, c: CornerRadii) -> RRect {
     if c.is_circular() {
         let radius = |c: crate::Corner| c.x.min(c.y) as f64;
-        return RRect::Round(RoundedRect::from_rect(r, RoundedRectRadii::new(radius(c.top_left), radius(c.top_right), radius(c.bottom_right), radius(c.bottom_left))));
+        return RRect::Round(RoundedRect::from_rect(
+            r,
+            RoundedRectRadii::new(radius(c.top_left), radius(c.top_right), radius(c.bottom_right), radius(c.bottom_left)),
+        ));
     }
     let svg = c.svg_path(crate::Rect { x: r.x0 as f32, y: r.y0 as f32, w: r.width() as f32, h: r.height() as f32 });
     RRect::Path(BezPath::from_svg(&svg).expect("CornerRadii::svg_path writes a well formed path"))
@@ -248,7 +258,22 @@ fn blend(b: BlendMode) -> PBlend {
         BlendMode::SourceOut => Compose::SrcOut,
         BlendMode::Xor => Compose::Xor,
         BlendMode::DestinationIn => Compose::DestIn,
-        BlendMode::Normal | BlendMode::Multiply | BlendMode::Screen | BlendMode::Overlay | BlendMode::Darken | BlendMode::Lighten | BlendMode::ColorDodge | BlendMode::ColorBurn | BlendMode::HardLight | BlendMode::SoftLight | BlendMode::Difference | BlendMode::Exclusion | BlendMode::Hue | BlendMode::Saturation | BlendMode::Color | BlendMode::Luminosity => Compose::SrcOver,
+        BlendMode::Normal
+        | BlendMode::Multiply
+        | BlendMode::Screen
+        | BlendMode::Overlay
+        | BlendMode::Darken
+        | BlendMode::Lighten
+        | BlendMode::ColorDodge
+        | BlendMode::ColorBurn
+        | BlendMode::HardLight
+        | BlendMode::SoftLight
+        | BlendMode::Difference
+        | BlendMode::Exclusion
+        | BlendMode::Hue
+        | BlendMode::Saturation
+        | BlendMode::Color
+        | BlendMode::Luminosity => Compose::SrcOver,
     };
     PBlend::new(mix, compose)
 }
@@ -322,7 +347,15 @@ fn push_clip(scene: &mut Scene, tf: kurbo::Affine, clip: &Clip, canvas: Rect, pa
 
 impl SceneBuilder {
     pub fn new() -> Self {
-        SceneBuilder { fonts: FontTable::default(), svg_cache: HashMap::new(), images: HashMap::new(), warp_images: HashMap::new(), resources: ve_image::ImageCache::without_files(), glyphs: Default::default(), shadows: Default::default() }
+        SceneBuilder {
+            fonts: FontTable::default(),
+            svg_cache: HashMap::new(),
+            images: HashMap::new(),
+            warp_images: HashMap::new(),
+            resources: ve_image::ImageCache::without_files(),
+            glyphs: Default::default(),
+            shadows: Default::default(),
+        }
     }
 
     pub fn build(&mut self, list: &DisplayList) -> ScenePlan {
@@ -431,9 +464,18 @@ impl State<'_> {
                     return;
                 }
                 self.note(r);
-                let bt = kurbo::Affine::translate((r.x0, r.y0)) * kurbo::Affine::scale_non_uniform(r.width() / image.width as f64, r.height() / image.height as f64);
+                let bt =
+                    kurbo::Affine::translate((r.x0, r.y0)) * kurbo::Affine::scale_non_uniform(r.width() / image.width as f64, r.height() / image.height as f64);
                 let src = [0.0, 0.0, image.width as f64, image.height as f64];
-                self.draw_warped(WarpSource::Canvas(image.clone()), (image.width, image.height), bt, src, (false, false), *pixelated, &[RRect::Round(RoundedRect::from_rect(r, 0.0))]);
+                self.draw_warped(
+                    WarpSource::Canvas(image.clone()),
+                    (image.width, image.height),
+                    bt,
+                    src,
+                    (false, false),
+                    *pixelated,
+                    &[RRect::Round(RoundedRect::from_rect(r, 0.0))],
+                );
             }
             DisplayItem::FillRect { rect, radii, brush } => {
                 let r = rect_of(*rect);
@@ -476,7 +518,9 @@ impl State<'_> {
                     self.b.svg_cache.clear();
                 }
             }
-            DisplayItem::Picture { clip, radii, image, dest, repeat_x, repeat_y, pixelated } => self.picture(*clip, *radii, image, *dest, (*repeat_x, *repeat_y), *pixelated),
+            DisplayItem::Picture { clip, radii, image, dest, repeat_x, repeat_y, pixelated } => {
+                self.picture(*clip, *radii, image, *dest, (*repeat_x, *repeat_y), *pixelated)
+            }
         }
     }
 
@@ -640,7 +684,8 @@ impl State<'_> {
                 }
                 Filter::DropShadow { dx, dy, blur, color: c } => {
                     let sigma = *blur as f64 / 2.0 * scale;
-                    let (ox, oy) = (tf.as_coeffs()[0] * *dx as f64 + tf.as_coeffs()[2] * *dy as f64, tf.as_coeffs()[1] * *dx as f64 + tf.as_coeffs()[3] * *dy as f64);
+                    let (ox, oy) =
+                        (tf.as_coeffs()[0] * *dx as f64 + tf.as_coeffs()[2] * *dy as f64, tf.as_coeffs()[1] * *dx as f64 + tf.as_coeffs()[3] * *dy as f64);
                     reach += 3.0 * sigma;
                     shift = (shift.0.max(ox.abs()), shift.1.max(oy.abs()));
                     ops.push(FilterOp::DropShadow {
@@ -797,7 +842,15 @@ impl State<'_> {
 
     fn blurred(&mut self, shape: Rect, cover: Rect, radius: f64, sigma: f64, c: ve_style::Rgba, invert: bool) {
         let scale = self.tf().determinant().abs().sqrt();
-        let spec = Blurred { shape: [shape.x0, shape.y0, shape.x1, shape.y1], cover: [cover.x0, cover.y0, cover.x1, cover.y1], radius, sigma, scale, color: [c.r, c.g, c.b, c.a], invert };
+        let spec = Blurred {
+            shape: [shape.x0, shape.y0, shape.x1, shape.y1],
+            cover: [cover.x0, cover.y0, cover.x1, cover.y1],
+            radius,
+            sigma,
+            scale,
+            color: [c.r, c.g, c.b, c.a],
+            invert,
+        };
         let (image, [x0, y0, x1, y1]) = self.b.shadows.mask(&spec);
         let (w, h) = (image.width, image.height);
         let bt = kurbo::Affine::translate((x0, y0)) * kurbo::Affine::scale_non_uniform((x1 - x0) / f64::from(w), (y1 - y0) / f64::from(h));
@@ -839,7 +892,15 @@ impl State<'_> {
         }
     }
 
-    fn picture(&mut self, clip: ve_layout::Rect, radii: CornerRadii, image: &Arc<ve_image::RasterImage>, dest: ve_layout::Rect, (repeat_x, repeat_y): (bool, bool), pixelated: bool) {
+    fn picture(
+        &mut self,
+        clip: ve_layout::Rect,
+        radii: CornerRadii,
+        image: &Arc<ve_image::RasterImage>,
+        dest: ve_layout::Rect,
+        (repeat_x, repeat_y): (bool, bool),
+        pixelated: bool,
+    ) {
         let (c, d) = (rect_of(clip), rect_of(dest));
         if d.width() <= 0.0 || d.height() <= 0.0 {
             return;
@@ -888,7 +949,13 @@ fn image_data(cache: &mut HashMap<u64, ImageData>, image: &Arc<ve_image::RasterI
     }
     cache
         .entry(image.id)
-        .or_insert_with(|| ImageData { data: Blob::new(Arc::new(ArcBytes(image.rgba.clone()))), format: ImageFormat::Rgba8, alpha_type: ImageAlphaType::Alpha, width: image.width, height: image.height })
+        .or_insert_with(|| ImageData {
+            data: Blob::new(Arc::new(ArcBytes(image.rgba.clone()))),
+            format: ImageFormat::Rgba8,
+            alpha_type: ImageAlphaType::Alpha,
+            width: image.width,
+            height: image.height,
+        })
         .clone()
 }
 

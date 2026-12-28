@@ -24,7 +24,9 @@ fn list(html: &str) -> DisplayList {
 
 #[test]
 fn border_and_overflow_clip_reach_the_list() {
-    let l = list("<style>body{margin:0}#a{width:100px;height:100px;border:10px solid #0f0;overflow:hidden}#a i{display:block;width:200px;height:200px;background:red}</style><div id=a><i></i></div>");
+    let l = list(
+        "<style>body{margin:0}#a{width:100px;height:100px;border:10px solid #0f0;overflow:hidden}#a i{display:block;width:200px;height:200px;background:red}</style><div id=a><i></i></div>",
+    );
     assert!(l.items.iter().any(|i| matches!(i, DisplayItem::StrokeRect { width, .. } if *width == 10.0)), "{:?}", l.items);
     assert!(l.items.iter().any(|i| matches!(i, DisplayItem::PushLayer(p) if matches!(p.clip, Some(Clip::Rect { .. })))), "no overflow clip");
 }
@@ -44,7 +46,8 @@ fn border_style_alone_is_medium_wide() {
 #[test]
 fn one_sided_border_paints_one_bar() {
     let l = list("<style>body{margin:0}#a{width:100px;height:50px;border-bottom:4px solid #f00}</style><div id=a></div>");
-    let bars: Vec<_> = l.items.iter().filter_map(|i| if let DisplayItem::FillRect { rect, brush: Brush::Solid(_), .. } = i { Some(*rect) } else { None }).collect();
+    let bars: Vec<_> =
+        l.items.iter().filter_map(|i| if let DisplayItem::FillRect { rect, brush: Brush::Solid(_), .. } = i { Some(*rect) } else { None }).collect();
     assert_eq!(bars.len(), 1, "{bars:?}");
     assert_eq!((bars[0].w, bars[0].h), (100.0, 4.0));
 }
@@ -60,7 +63,9 @@ fn img_takes_its_file_size_and_follows_the_ratio() {
 #[test]
 fn raster_img_cover_overflows_and_clips() {
     let l = list(&format!("<style>body{{margin:0}}img{{display:block;width:100px;height:50px;object-fit:cover}}</style><img src=\"{PNG_1X1}\">"));
-    let Some(DisplayItem::Picture { clip, dest, repeat_x, .. }) = l.items.iter().find(|i| matches!(i, DisplayItem::Picture { .. })) else { panic!("no image item: {:?}", l.items) };
+    let Some(DisplayItem::Picture { clip, dest, repeat_x, .. }) = l.items.iter().find(|i| matches!(i, DisplayItem::Picture { .. })) else {
+        panic!("no image item: {:?}", l.items)
+    };
     assert_eq!((clip.w, clip.h), (100.0, 50.0));
     assert_eq!((dest.w, dest.h, dest.y), (100.0, 100.0, -25.0));
     assert!(!repeat_x);
@@ -68,15 +73,21 @@ fn raster_img_cover_overflows_and_clips() {
 
 #[test]
 fn background_size_position_and_repeat() {
-    let l = list(&format!("<style>body{{margin:0}}#a{{width:100px;height:60px;background:url({PNG_1X1}) right bottom / 20px 10px repeat-x}}</style><div id=a></div>"));
-    let Some(DisplayItem::Picture { dest, repeat_x, repeat_y, .. }) = l.items.iter().find(|i| matches!(i, DisplayItem::Picture { .. })) else { panic!("no image item: {:?}", l.items) };
+    let l = list(&format!(
+        "<style>body{{margin:0}}#a{{width:100px;height:60px;background:url({PNG_1X1}) right bottom / 20px 10px repeat-x}}</style><div id=a></div>"
+    ));
+    let Some(DisplayItem::Picture { dest, repeat_x, repeat_y, .. }) = l.items.iter().find(|i| matches!(i, DisplayItem::Picture { .. })) else {
+        panic!("no image item: {:?}", l.items)
+    };
     assert_eq!((dest.x, dest.y, dest.w, dest.h), (80.0, 50.0, 20.0, 10.0));
     assert!(*repeat_x && !*repeat_y);
 }
 
 #[test]
 fn gradient_over_url_keeps_both_layers() {
-    let l = list(&format!("<style>body{{margin:0}}#a{{width:100px;height:60px;background-image:linear-gradient(red,blue),url({PNG_1X1});background-size:auto,cover}}</style><div id=a></div>"));
+    let l = list(&format!(
+        "<style>body{{margin:0}}#a{{width:100px;height:60px;background-image:linear-gradient(red,blue),url({PNG_1X1});background-size:auto,cover}}</style><div id=a></div>"
+    ));
     let image_at = l.items.iter().position(|i| matches!(i, DisplayItem::Picture { .. })).expect("image");
     let grad_at = l.items.iter().position(|i| matches!(i, DisplayItem::FillRect { brush: Brush::Linear { .. }, .. })).expect("gradient");
     assert!(image_at < grad_at, "the first layer paints last");
@@ -87,7 +98,13 @@ fn a_minified_background_image_is_drawn_from_its_mip_level() {
     const PNG_4X4: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGP4z8DwHxkzkC4AADxAH+HggXe0AAAAAElFTkSuQmCC";
     let size = |css: &str| {
         let l = list(&format!("<style>body{{margin:0}}div{{width:40px;height:40px;background:url({PNG_4X4});{css}}}</style><div></div>"));
-        l.items.iter().find_map(|i| match i { DisplayItem::Picture { image, .. } => Some((image.width, image.height)), _ => None }).unwrap()
+        l.items
+            .iter()
+            .find_map(|i| match i {
+                DisplayItem::Picture { image, .. } => Some((image.width, image.height)),
+                _ => None,
+            })
+            .unwrap()
     };
     assert_eq!(size("background-size:1px 1px"), (1, 1));
     assert_eq!(size("background-size:2px 2px"), (2, 2));

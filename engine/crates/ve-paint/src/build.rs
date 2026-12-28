@@ -8,14 +8,20 @@ use crate::convert::{self, record};
 use crate::decoration::{self, Decoration, Layer};
 use crate::image as geo;
 use crate::transform3d::{Homography, Mat4};
-use crate::{Affine, Backdrop, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Filter, Image, ImageCache, LayerParams, Projection, RasterImage, svgfilter};
+use crate::{
+    Affine, Backdrop, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Filter, Image, ImageCache, LayerParams, Projection, RasterImage,
+    svgfilter,
+};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_layout::{BoxId, BoxKind, LayoutTree, Rect, Symbol, SymbolShape};
+use ve_style::typed::{
+    self, BackfaceVisibility, BackgroundClip, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2,
+    Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, TransformStyle, Visibility, css,
+};
 use ve_style::{Rgba, parse_declarations, substitute_vars};
-use ve_style::typed::{self, BackfaceVisibility, TransformStyle, BackgroundClip, BackgroundRepeat, BackgroundSize, BorderStyle, ColorValue, ComputedStyle, Isolation, LengthPercentage, Offset2, Overflow, Paint, PaintOrder, Position, RepeatAxis, StyleMap, Visibility, css};
 
 /// Filter Effects 2: `will-change` of these makes a backdrop root, whatever their value is.
 const BACKDROP_ROOTS: &[&str] = &["opacity", "filter", "backdrop-filter", "mask", "mask-image", "clip-path", "mix-blend-mode"];
@@ -72,7 +78,14 @@ pub fn build_display_list_with_doc(doc: &Document, layout: &LayoutTree, styles: 
 }
 
 /// As `build_display_list_with_doc`, with the pixels of the `<canvas>` elements that a script drew on.
-pub fn build_display_list_with_images(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, images: &HashMap<NodeId, Arc<RasterImage>>) -> DisplayList {
+pub fn build_display_list_with_images(
+    doc: &Document,
+    layout: &LayoutTree,
+    styles: &StyleMap,
+    width: u32,
+    height: u32,
+    images: &HashMap<NodeId, Arc<RasterImage>>,
+) -> DisplayList {
     let mut b = Builder::new(Some(doc), layout, styles, width, height);
     b.images = Some(images);
     b.run()
@@ -81,7 +94,16 @@ pub fn build_display_list_with_images(doc: &Document, layout: &LayoutTree, style
 /// As `build_display_list_with_images`, and the files of the page too (`<img>`, `background-image: url()`, svg `<image>`),
 /// for an output of `device_scale` device pixels per page pixel.
 #[allow(clippy::too_many_arguments)]
-pub fn build_display_list_with_files(doc: &Document, layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32, canvases: &HashMap<NodeId, Arc<RasterImage>>, files: Arc<ImageCache>, device_scale: f32) -> DisplayList {
+pub fn build_display_list_with_files(
+    doc: &Document,
+    layout: &LayoutTree,
+    styles: &StyleMap,
+    width: u32,
+    height: u32,
+    canvases: &HashMap<NodeId, Arc<RasterImage>>,
+    files: Arc<ImageCache>,
+    device_scale: f32,
+) -> DisplayList {
     let mut b = Builder::new(Some(doc), layout, styles, width, height);
     b.images = Some(canvases);
     b.files = files;
@@ -140,7 +162,23 @@ fn symbol_item(symbol: Symbol, color: Rgba) -> DisplayItem {
 
 impl<'a> Builder<'a> {
     fn new(doc: Option<&'a Document>, layout: &'a LayoutTree, styles: &'a StyleMap, width: u32, height: u32) -> Self {
-        Builder { doc, layout, styles, width, height, items: Vec::new(), canvas_source: None, images: None, files: ImageCache::without_files(), device_scale: 1.0, layers: Default::default(), blends: Default::default(), overrides: Default::default(), members: HashSet::new(), emitting: None }
+        Builder {
+            doc,
+            layout,
+            styles,
+            width,
+            height,
+            items: Vec::new(),
+            canvas_source: None,
+            images: None,
+            files: ImageCache::without_files(),
+            device_scale: 1.0,
+            layers: Default::default(),
+            blends: Default::default(),
+            overrides: Default::default(),
+            members: HashSet::new(),
+            emitting: None,
+        }
     }
 
     /// The style of an element box. A text box has none: its element owns the style.
@@ -173,9 +211,17 @@ impl<'a> Builder<'a> {
         while let Some(b) = cur {
             if let Some(s) = self.style(b) {
                 if !s.text_decoration_line().is_none() {
-                    out.push(Decoration { line: s.text_decoration_line(), style: s.text_decoration_style(), color: s.resolve_color(s.text_decoration_color()), thickness: s.text_decoration_thickness(), offset: s.text_underline_offset(), skip_ink: s.text_decoration_skip_ink() });
+                    out.push(Decoration {
+                        line: s.text_decoration_line(),
+                        style: s.text_decoration_style(),
+                        color: s.resolve_color(s.text_decoration_color()),
+                        thickness: s.text_decoration_thickness(),
+                        offset: s.text_underline_offset(),
+                        skip_ink: s.text_decoration_skip_ink(),
+                    });
                 }
-                let atomic = matches!(s.display(), typed::Display::InlineBlock | typed::Display::InlineFlex | typed::Display::InlineGrid | typed::Display::InlineTable);
+                let atomic =
+                    matches!(s.display(), typed::Display::InlineBlock | typed::Display::InlineFlex | typed::Display::InlineGrid | typed::Display::InlineTable);
                 if atomic || matches!(s.position(), Position::Absolute | Position::Fixed) {
                     break;
                 }
@@ -200,20 +246,15 @@ impl<'a> Builder<'a> {
             self.items.push(DisplayItem::Resources(self.files.clone()));
         }
         if let Some(root) = self.layout.root {
-            let body = self
-                .layout
-                .get(root)
-                .children
-                .iter()
-                .copied()
-                .find(|c| self.doc.is_some_and(|d| d.tag(self.layout.get(*c).node) == Some("body")));
+            let body = self.layout.get(root).children.iter().copied().find(|c| self.doc.is_some_and(|d| d.tag(self.layout.get(*c).node) == Some("body")));
             let mut source = Some(root);
             let mut bg = self.style(root).map(Self::background_color).filter(|c| c.a > 0);
             if bg.is_none()
-                && let Some(b) = body {
-                    bg = self.style(b).map(Self::background_color).filter(|c| c.a > 0);
-                    source = Some(b);
-                }
+                && let Some(b) = body
+            {
+                bg = self.style(b).map(Self::background_color).filter(|c| c.a > 0);
+                source = Some(b);
+            }
             if let Some(c) = bg {
                 background = c;
                 self.canvas_source = source;
@@ -293,7 +334,12 @@ impl<'a> Builder<'a> {
         any |= will_be_backdrop_root;
         l.backdrop = self.backdrop(id, s, &l);
         any |= l.backdrop.is_some();
-        l.backdrop_root = l.opacity < 1.0 || will_be_backdrop_root || !l.filters.is_empty() || s.clip_path().is_some() || l.blend != BlendMode::Normal || l.backdrop.is_some();
+        l.backdrop_root = l.opacity < 1.0
+            || will_be_backdrop_root
+            || !l.filters.is_empty()
+            || s.clip_path().is_some()
+            || l.blend != BlendMode::Normal
+            || l.backdrop.is_some();
         if any && l.clip.is_none() && l.filters.is_empty() && (l.opacity < 1.0 || l.blend != BlendMode::Normal || l.isolate) && s.box_shadow().is_empty() {
             l.clip = Some(Clip::Rect { rect: self.ink_bounds(id), radii: CornerRadii::default() });
         }
@@ -321,7 +367,11 @@ impl<'a> Builder<'a> {
             record("backdrop-filter", "", &format!("backdrop-filter {where_} is not supported"));
             return None;
         }
-        Some(Backdrop { filters: convert::filter_list(s, s.backdrop_filter(), &|_| Err("backdrop-filter has no url()".into())), rect, radii: self.radii(id, s) })
+        Some(Backdrop {
+            filters: convert::filter_list(s, s.backdrop_filter(), &|_| Err("backdrop-filter has no url()".into())),
+            rect,
+            radii: self.radii(id, s),
+        })
     }
 
     /// The 3D map of the element's plane to its parent's: the parent's `perspective`, then `transform` about its origin.
@@ -427,7 +477,9 @@ impl<'a> Builder<'a> {
     /// How far a shadow or filter in this subtree can draw outside its boxes and glyphs.
     fn shadow_reach(&self, id: BoxId) -> f32 {
         let reach = |dx: f32, dy: f32, blur: f32| dx.abs().max(dy.abs()) + 1.5 * blur;
-        let text = self.owner_style(id).map_or(0.0, |s| s.text_shadow().iter().fold(0.0f32, |m, sh| m.max(reach(sh.dx, sh.dy, sh.blur))) + 2.0 * s.text_stroke_width());
+        let text = self
+            .owner_style(id)
+            .map_or(0.0, |s| s.text_shadow().iter().fold(0.0f32, |m, sh| m.max(reach(sh.dx, sh.dy, sh.blur))) + 2.0 * s.text_stroke_width());
         let own = self.style(id).map_or(text, |s| {
             let boxed = s.box_shadow().iter().filter(|sh| !sh.inset).fold(text, |m, sh| m.max(reach(sh.dx, sh.dy, sh.blur) + sh.spread));
             let filtered: f32 = s
@@ -448,7 +500,12 @@ impl<'a> Builder<'a> {
         if let Some(hit) = self.blends.borrow().get(&id) {
             return *hit;
         }
-        let found = self.layout.get(id).children.iter().any(|c| self.style(*c).is_some_and(|s| s.mix_blend_mode() != typed::BlendMode::Normal) || self.subtree_blends(*c));
+        let found = self
+            .layout
+            .get(id)
+            .children
+            .iter()
+            .any(|c| self.style(*c).is_some_and(|s| s.mix_blend_mode() != typed::BlendMode::Normal) || self.subtree_blends(*c));
         self.blends.borrow_mut().insert(id, found);
         found
     }
@@ -471,9 +528,11 @@ impl<'a> Builder<'a> {
         }
         let mut layer = style.and_then(|s| self.layer_params(id, s));
         if let (Some(s), None) = (style, &layer)
-            && s.contexts().stacks && self.subtree_blends(id) {
-                layer = Some(LayerParams { isolate: true, ..LayerParams::default() });
-            }
+            && s.contexts().stacks
+            && self.subtree_blends(id)
+        {
+            layer = Some(LayerParams { isolate: true, ..LayerParams::default() });
+        }
         let mask = style.and_then(|s| self.mask_plan(id, s));
         let mut layers = layer.map_or_else(Vec::new, split_projection);
         let mut inner = None;
@@ -488,7 +547,12 @@ impl<'a> Builder<'a> {
             self.items.push(DisplayItem::PushLayer(l.clone()));
         }
         if let Some(m) = &mask {
-            self.items.push(DisplayItem::PushLayer(LayerParams { isolate: true, backdrop_root: true, clip: Some(Clip::Rect { rect: m.clip, radii: CornerRadii::default() }), ..LayerParams::default() }));
+            self.items.push(DisplayItem::PushLayer(LayerParams {
+                isolate: true,
+                backdrop_root: true,
+                clip: Some(Clip::Rect { rect: m.clip, radii: CornerRadii::default() }),
+                ..LayerParams::default()
+            }));
         }
         if let Some(l) = &inner {
             self.items.push(DisplayItem::PushLayer(l.clone()));
@@ -657,7 +721,12 @@ impl<'a> Builder<'a> {
         if let Some(image) = self.images.and_then(|m| m.get(&node)) {
             let lb = self.layout.get(id);
             let (bd, pd) = (lb.border, lb.padding);
-            let content = Rect { x: rect.x + bd.left + pd.left, y: rect.y + bd.top + pd.top, w: rect.w - bd.left - bd.right - pd.left - pd.right, h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom };
+            let content = Rect {
+                x: rect.x + bd.left + pd.left,
+                y: rect.y + bd.top + pd.top,
+                w: rect.w - bd.left - bd.right - pd.left - pd.right,
+                h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom,
+            };
             if content.w > 0.0 && content.h > 0.0 {
                 let dest = snap(geo::object_rect(s.object_fit(), content, (image.width as f32, image.height as f32), s.object_position()));
                 let content = snap(content);
@@ -712,7 +781,12 @@ impl<'a> Builder<'a> {
         self.items.extend(color);
         self.paint_backgrounds(id, s, rect, radii);
         if let Some(glyphs) = text {
-            self.items.push(DisplayItem::PushLayer(LayerParams { blend: BlendMode::DestinationIn, isolate: true, clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
+            self.items.push(DisplayItem::PushLayer(LayerParams {
+                blend: BlendMode::DestinationIn,
+                isolate: true,
+                clip: Some(Clip::Rect { rect, radii }),
+                ..LayerParams::default()
+            }));
             self.items.extend(glyphs);
             self.items.push(DisplayItem::PopLayer);
         }
@@ -752,7 +826,11 @@ impl<'a> Builder<'a> {
                     continue;
                 }
                 let filters = (sh.blur > 0.0).then(|| Filter::Blur(sh.blur / 2.0)).into_iter().collect();
-                self.items.push(DisplayItem::PushLayer(LayerParams { transform: Affine::translate(sh.dx as f64, sh.dy as f64), filters, ..LayerParams::default() }));
+                self.items.push(DisplayItem::PushLayer(LayerParams {
+                    transform: Affine::translate(sh.dx as f64, sh.dy as f64),
+                    filters,
+                    ..LayerParams::default()
+                }));
                 let items = self.text_items(id, Some(color));
                 self.items.extend(items);
                 self.items.push(DisplayItem::PopLayer);
@@ -781,11 +859,15 @@ impl<'a> Builder<'a> {
         }
         let font_size = self.owner_style(id).map_or(16.0, ComputedStyle::font_size);
         decoration::paint(&mut items, self.layout, t, font_size, &decorations, Layer::UnderGlyphs);
-        let glyphs = |color: Rgba, stroke: Option<f32>| t.runs.iter().map(move |run| DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color), stroke });
+        let glyphs = |color: Rgba, stroke: Option<f32>| {
+            t.runs.iter().map(move |run| DisplayItem::Text { node: b.node, run: run.clone(), brush: Brush::Solid(color), stroke })
+        };
         let fill: Vec<_> = if color.a > 0 { glyphs(color, None).collect() } else { Vec::new() };
         let style = self.owner_style(id);
         let outline: Vec<_> = match style {
-            Some(s) if s.text_stroke_width() > 0.0 => glyphs(only.unwrap_or_else(|| s.resolve_color(s.text_stroke_color())), Some(s.text_stroke_width())).collect(),
+            Some(s) if s.text_stroke_width() > 0.0 => {
+                glyphs(only.unwrap_or_else(|| s.resolve_color(s.text_stroke_color())), Some(s.text_stroke_width())).collect()
+            }
             _ => Vec::new(),
         };
         if style.is_some_and(|s| s.paint_order() == PaintOrder::Stroke) {
@@ -872,7 +954,18 @@ impl<'a> Builder<'a> {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn paint_url_layer(&mut self, id: BoxId, rect: Rect, radii: CornerRadii, area: Rect, url: &str, spec: BackgroundSize, pos: Offset2, repeat: BackgroundRepeat, pixelated: bool) {
+    fn paint_url_layer(
+        &mut self,
+        id: BoxId,
+        rect: Rect,
+        radii: CornerRadii,
+        area: Rect,
+        url: &str,
+        spec: BackgroundSize,
+        pos: Offset2,
+        repeat: BackgroundRepeat,
+        pixelated: bool,
+    ) {
         let Some(img) = self.files.load(url) else { return };
         let tile = round_tile(geo::tile_size(spec, Some(img.size()), (area.w, area.h)), &area, repeat);
         if tile.0 <= 0.0 || tile.1 <= 0.0 {
@@ -882,7 +975,15 @@ impl<'a> Builder<'a> {
         match &img {
             Image::Raster(r) => {
                 let image = if pixelated { r.clone() } else { self.files.mip(r, tile.0 * self.device_scale, tile.1 * self.device_scale) };
-                self.items.push(DisplayItem::Picture { clip: rect, radii, image, dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 }, repeat_x: repeats_on(repeat.x), repeat_y: repeats_on(repeat.y), pixelated });
+                self.items.push(DisplayItem::Picture {
+                    clip: rect,
+                    radii,
+                    image,
+                    dest: Rect { x: ox, y: oy, w: tile.0, h: tile.1 },
+                    repeat_x: repeats_on(repeat.x),
+                    repeat_y: repeats_on(repeat.y),
+                    pixelated,
+                });
             }
             Image::Svg(svg) => {
                 let xs = geo::axis_starts(ox, tile.0, rect.x, rect.x + rect.w, repeats_on(repeat.x));
@@ -934,7 +1035,12 @@ impl<'a> Builder<'a> {
     fn paint_img(&mut self, id: BoxId, s: &ComputedStyle, rect: Rect, radii: CornerRadii) {
         let b = self.layout.get(id);
         let (e, p) = (b.border, b.padding);
-        let content = Rect { x: rect.x + e.left + p.left, y: rect.y + e.top + p.top, w: (rect.w - e.left - e.right - p.left - p.right).max(0.0), h: (rect.h - e.top - e.bottom - p.top - p.bottom).max(0.0) };
+        let content = Rect {
+            x: rect.x + e.left + p.left,
+            y: rect.y + e.top + p.top,
+            w: (rect.w - e.left - e.right - p.left - p.right).max(0.0),
+            h: (rect.h - e.top - e.bottom - p.top - p.bottom).max(0.0),
+        };
         let Some(img) = self.doc.and_then(|d| d.get_attribute(b.node, "src")).and_then(|src| self.files.load(src)) else { return };
         let (iw, ih) = img.size();
         if content.w <= 0.0 || content.h <= 0.0 || iw <= 0.0 || ih <= 0.0 {
@@ -995,7 +1101,10 @@ impl<'a> Builder<'a> {
     /// The outline is a border around the border box, `outline-offset` away, painted over the content.
     fn push_outline(&mut self, id: BoxId) {
         let b = self.layout.get(id);
-        let Some(s) = self.style(id).filter(|s| s.outline_style() != BorderStyle::None && s.outline_width() > 0.0 && s.visibility() == Visibility::Visible) else { return };
+        let Some(s) = self.style(id).filter(|s| s.outline_style() != BorderStyle::None && s.outline_width() > 0.0 && s.visibility() == Visibility::Visible)
+        else {
+            return;
+        };
         if b.kind == BoxKind::Text || b.rect.w <= 0.0 || b.rect.h <= 0.0 {
             return;
         }
@@ -1013,7 +1122,8 @@ impl<'a> Builder<'a> {
         if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && shadowed(d)) {
             record("text-shadow", "", "a text shadow on svg text is not supported");
         }
-        let featured = |n: NodeId| self.styles.get(n).is_some_and(|s| !s.font_feature_settings().is_empty() || s.font_variant_ligatures() != Default::default());
+        let featured =
+            |n: NodeId| self.styles.get(n).is_some_and(|s| !s.font_feature_settings().is_empty() || s.font_variant_ligatures() != Default::default());
         if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && featured(d)) {
             record("font-feature-settings", "", "font features on svg text are not supported");
         }
@@ -1099,7 +1209,11 @@ impl<'a> Builder<'a> {
                     let r = filter.filter.rect();
                     let bounds = Rect { x: r.x(), y: r.y(), w: r.width(), h: r.height() };
                     let local = svgfilter::SvgFilter { to_layer: Affine::IDENTITY.0, ..filter };
-                    items.push(DisplayItem::PushLayer(LayerParams { opacity, projection: Some(Projection { matrix: user.0, bounds }), ..LayerParams::default() }));
+                    items.push(DisplayItem::PushLayer(LayerParams {
+                        opacity,
+                        projection: Some(Projection { matrix: user.0, bounds }),
+                        ..LayerParams::default()
+                    }));
                     items.push(DisplayItem::PushLayer(LayerParams { filters: vec![Filter::Svg(local)], ..LayerParams::default() }));
                     items.push(DisplayItem::PushLayer(LayerParams { transform: Affine(back), ..LayerParams::default() }));
                     items.push(DisplayItem::Svg { node, rect, markup });
@@ -1161,7 +1275,9 @@ impl<'a> Builder<'a> {
         let mut def = String::new();
         write_svg(doc, self.styles, &self.layout.svg_text, node, false, rect, &[], &mut def);
         let (w, h) = (rect.w.max(1.0), rect.h.max(1.0));
-        let markup = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><defs>{def}</defs><rect width=\"{w}\" height=\"{h}\" filter=\"url(#{id})\"/></svg>");
+        let markup = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><defs>{def}</defs><rect width=\"{w}\" height=\"{h}\" filter=\"url(#{id})\"/></svg>"
+        );
         svgfilter::resolve(&markup, (rect.x, rect.y)).map(|(f, _)| Filter::Svg(f))
     }
 }
@@ -1187,7 +1303,10 @@ fn filter_bounds(filters: &[Filter], base: Rect) -> Rect {
 
 /// Elements that paint nothing by themselves but are named by others.
 fn is_definition(doc: &Document, node: NodeId) -> bool {
-    matches!(doc.tag(node).map(str::to_ascii_lowercase).as_deref(), Some("defs" | "filter" | "lineargradient" | "radialgradient" | "pattern" | "mask" | "clippath" | "symbol" | "style" | "title" | "desc" | "marker"))
+    matches!(
+        doc.tag(node).map(str::to_ascii_lowercase).as_deref(),
+        Some("defs" | "filter" | "lineargradient" | "radialgradient" | "pattern" | "mask" | "clippath" | "symbol" | "style" | "title" | "desc" | "marker")
+    )
 }
 
 const MAX_TILES: usize = 2048;
@@ -1381,7 +1500,8 @@ fn box_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, root: bool, rect: 
     list.push(("filter", filter));
     let moved = s.translate().is_some() || s.rotate().is_some() || s.scale().is_some();
     let attribute = doc.get_attribute(node, "transform").and_then(typed::svg_transform);
-    let from_attribute = !moved && attribute.is_some_and(|m| matches!(s.transform().as_slice(), [typed::TransformOp::Matrix { a, b, c, d, e, f }] if [*a, *b, *c, *d, *e, *f] == m));
+    let from_attribute = !moved
+        && attribute.is_some_and(|m| matches!(s.transform().as_slice(), [typed::TransformOp::Matrix { a, b, c, d, e, f }] if [*a, *b, *c, *d, *e, *f] == m));
     if from_attribute {
         return list;
     }
@@ -1543,10 +1663,13 @@ fn back_to_front(quads: &[[[f64; 3]; 4]], list: Vec<usize>, out: &mut Vec<usize>
     }
     let (mut back, mut front, mut crossed) = (Vec::new(), Vec::new(), false);
     for &i in rest {
-        let side: Vec<f64> = quads[i].iter().map(|p| {
-            let d = sub(*p, q[0]);
-            if len == 0.0 { 0.0 } else { (n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / len }
-        }).collect();
+        let side: Vec<f64> = quads[i]
+            .iter()
+            .map(|p| {
+                let d = sub(*p, q[0]);
+                if len == 0.0 { 0.0 } else { (n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / len }
+            })
+            .collect();
         const EPS: f64 = 0.01;
         let behind = side.iter().all(|d| *d <= EPS) && side.iter().any(|d| *d < -EPS);
         crossed |= !behind && side.iter().any(|d| *d < -EPS);
@@ -1565,12 +1688,23 @@ mod tests {
     use ve_layout::{LayoutBox, TextLayout};
 
     fn add(tree: &mut LayoutTree, node: NodeId, rect: Rect, parent: Option<BoxId>) -> BoxId {
-        tree.push(LayoutBox { node, kind: BoxKind::Block, rect, parent, children: vec![], text: None::<TextLayout>, border: Default::default(), padding: Default::default() })
+        tree.push(LayoutBox {
+            node,
+            kind: BoxKind::Block,
+            rect,
+            parent,
+            children: vec![],
+            text: None::<TextLayout>,
+            border: Default::default(),
+            padding: Default::default(),
+        })
     }
 
     #[test]
     fn a_gradient_is_laid_over_the_padding_box_and_tiles_under_the_border() {
-        let (doc, styles) = resolved("<html><head><style>#a{border:5px solid #000;background:repeating-linear-gradient(45deg,#fff 0 4px,transparent 4px 11px)}</style></head><body><div id=a></div></body></html>");
+        let (doc, styles) = resolved(
+            "<html><head><style>#a{border:5px solid #000;background:repeating-linear-gradient(45deg,#fff 0 4px,transparent 4px 11px)}</style></head><body><div id=a></div></body></html>",
+        );
         let a = doc.get_element_by_id("a").unwrap();
         let mut tree = LayoutTree::default();
         let r = add(&mut tree, doc.document_element().unwrap(), Rect { x: 0.0, y: 0.0, w: 200.0, h: 200.0 }, None);
@@ -1578,13 +1712,22 @@ mod tests {
         let edges = ve_layout::Edges { top: 5.0, right: 5.0, bottom: 5.0, left: 5.0 };
         tree.boxes[b.0 as usize].border = edges;
         let list = build_display_list(&tree, &styles, 200, 200);
-        let tiles: Vec<Rect> = list.items.iter().filter_map(|i| match i { DisplayItem::FillRect { rect, brush: crate::Brush::Linear { .. }, .. } => Some(*rect), _ => None }).collect();
+        let tiles: Vec<Rect> = list
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                DisplayItem::FillRect { rect, brush: crate::Brush::Linear { .. }, .. } => Some(*rect),
+                _ => None,
+            })
+            .collect();
         assert!(tiles.contains(&Rect { x: 15.0, y: 15.0, w: 100.0, h: 50.0 }), "{tiles:?}");
     }
 
     #[test]
     fn z_index_orders_siblings_and_opacity_makes_a_layer() {
-        let (doc, styles) = resolved("<html><head><style>#a,#b{background:#ff0000}#a{position:relative;z-index:5}#b{opacity:.5}</style></head><body><div id=a></div><div id=b></div></body></html>");
+        let (doc, styles) = resolved(
+            "<html><head><style>#a,#b{background:#ff0000}#a{position:relative;z-index:5}#b{opacity:.5}</style></head><body><div id=a></div><div id=b></div></body></html>",
+        );
         let a = doc.get_element_by_id("a").unwrap();
         let b = doc.get_element_by_id("b").unwrap();
         let root = doc.document_element().unwrap();
@@ -1610,7 +1753,9 @@ mod tests {
 
     #[test]
     fn overflow_clip_spares_an_absolute_child_whose_containing_block_is_outside() {
-        let (doc, styles) = resolved("<html><head><style>#w{overflow:hidden}#a{position:absolute;background:#ff0000}</style></head><body><div id=w><div id=a></div></div></body></html>");
+        let (doc, styles) = resolved(
+            "<html><head><style>#w{overflow:hidden}#a{position:absolute;background:#ff0000}</style></head><body><div id=w><div id=a></div></div></body></html>",
+        );
         let w = doc.get_element_by_id("w").unwrap();
         let a = doc.get_element_by_id("a").unwrap();
         let mut tree = LayoutTree::default();
@@ -1658,7 +1803,8 @@ mod tests {
 
     #[test]
     fn a_rotate_y_under_the_parent_perspective_is_a_projection_about_the_perspective_origin() {
-        let ls = layers_of("<style>#p{perspective:400px;perspective-origin:0 0}#a{transform:rotateY(30deg);background:red}</style><div id=p><div id=a></div></div>");
+        let ls =
+            layers_of("<style>#p{perspective:400px;perspective-origin:0 0}#a{transform:rotateY(30deg);background:red}</style><div id=p><div id=a></div></div>");
         let p = ls[0].projection.expect("projected");
         let m = p.matrix;
         let at = |x: f64, y: f64| ((m[0] * x + m[1] * y + m[2]) / (m[6] * x + m[7] * y + m[8]), (m[3] * x + m[4] * y + m[5]) / (m[6] * x + m[7] * y + m[8]));
@@ -1697,31 +1843,51 @@ mod tests {
         add(&mut tree, id("a"), r, Some(pb));
         add(&mut tree, id("b"), r, Some(pb));
         let list = build_display_list(&tree, &styles, 400, 300);
-        list.items.iter().filter_map(|i| match i {
-            DisplayItem::FillRect { brush: Brush::Solid(c), .. } => Some(c.r),
-            _ => None,
-        }).collect()
+        list.items
+            .iter()
+            .filter_map(|i| match i {
+                DisplayItem::FillRect { brush: Brush::Solid(c), .. } => Some(c.r),
+                _ => None,
+            })
+            .collect()
     }
 
     #[test]
     fn a_preserve_3d_context_draws_its_planes_back_to_front() {
         let _ = ve_dom::diag::take();
-        let page = |far: &str| format!("<style>#p{{perspective:600px;transform-style:preserve-3d}}#a{{background:rgb(10,0,0);transform:translateZ({far})}}#b{{background:rgb(20,0,0);transform:translateZ(1px)}}</style><div id=p><div id=a></div><div id=b></div></div>");
+        let page = |far: &str| {
+            format!(
+                "<style>#p{{perspective:600px;transform-style:preserve-3d}}#a{{background:rgb(10,0,0);transform:translateZ({far})}}#b{{background:rgb(20,0,0);transform:translateZ(1px)}}</style><div id=p><div id=a></div><div id=b></div></div>"
+            )
+        };
         assert_eq!(reds_of(&page("50px")), vec![20, 10], "the nearer plane is drawn last");
         assert_eq!(reds_of(&page("-50px")), vec![10, 20]);
         let flat = page("50px").replace("transform-style:preserve-3d", "transform-style:preserve-3d;opacity:0.5");
         assert_eq!(reds_of(&flat), vec![10, 20], "opacity flattens: DOM order");
         assert!(ve_dom::diag::take_problems().is_empty());
-        reds_of("<style>#p{transform-style:preserve-3d}#a{background:red;transform:rotateY(40deg)}#b{background:blue;transform:rotateY(-40deg)}</style><div id=p><div id=a></div><div id=b></div></div>");
+        reds_of(
+            "<style>#p{transform-style:preserve-3d}#a{background:red;transform:rotateY(40deg)}#b{background:blue;transform:rotateY(-40deg)}</style><div id=p><div id=a></div><div id=b></div></div>",
+        );
         assert!(ve_dom::diag::take_problems().iter().any(|p| p.contains("intersecting")));
     }
 
     #[test]
     fn svg_box_serialises_with_css_paint_and_rect_size() {
-        let (doc, styles) = resolved("<html><head><style>#c{fill:blue}</style></head><body><svg id=s viewBox='0 0 10 10'><circle id=c cx=5 cy=5 r=4 fill=red></circle></svg></body></html>");
+        let (doc, styles) = resolved(
+            "<html><head><style>#c{fill:blue}</style></head><body><svg id=s viewBox='0 0 10 10'><circle id=c cx=5 cy=5 r=4 fill=red></circle></svg></body></html>",
+        );
         let s = doc.get_element_by_id("s").unwrap();
         let mut tree = LayoutTree::default();
-        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 10.0, y: 20.0, w: 80.0, h: 40.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
+        tree.push(LayoutBox {
+            node: s,
+            kind: BoxKind::Svg,
+            rect: Rect { x: 10.0, y: 20.0, w: 80.0, h: 40.0 },
+            parent: None,
+            children: vec![],
+            text: None,
+            border: Default::default(),
+            padding: Default::default(),
+        });
         let list = build_display_list_with_doc(&doc, &tree, &styles, 200, 100);
         let DisplayItem::Svg { markup, rect, .. } = &list.items[0] else { panic!("no svg item") };
         assert_eq!(rect.w, 80.0);
@@ -1735,7 +1901,16 @@ mod tests {
         let (doc, styles) = resolved(html);
         let s = doc.get_element_by_id("s").unwrap();
         let mut tree = LayoutTree::default();
-        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
+        tree.push(LayoutBox {
+            node: s,
+            kind: BoxKind::Svg,
+            rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 },
+            parent: None,
+            children: vec![],
+            text: None,
+            border: Default::default(),
+            padding: Default::default(),
+        });
         let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
         let DisplayItem::Svg { markup, .. } = &list.items[0] else { panic!("no svg item") };
         assert!(markup.contains("transform=\"matrix(1 0 0 1 10 20)\""), "{markup}");
@@ -1747,7 +1922,16 @@ mod tests {
         let (doc, styles) = resolved(html);
         let s = doc.get_element_by_id("s").unwrap();
         let mut tree = LayoutTree::default();
-        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
+        tree.push(LayoutBox {
+            node: s,
+            kind: BoxKind::Svg,
+            rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 },
+            parent: None,
+            children: vec![],
+            text: None,
+            border: Default::default(),
+            padding: Default::default(),
+        });
         let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
         list.items.iter().filter_map(|i| if let DisplayItem::Svg { markup, .. } = i { Some(markup.to_string()) } else { None }).collect()
     }
@@ -1771,15 +1955,31 @@ mod tests {
     #[test]
     fn a_css_filter_or_mask_of_none_turns_off_the_svg_attribute() {
         let defs = "<filter id=f><feOffset dx='4'/></filter><mask id=m><rect width=9 height=9 fill=white /></mask>";
-        let html = |css: &str| format!("<html><head><style>{css}</style></head><body><svg id=s>{defs}<rect id=r width=10 height=10 filter='url(#f)' /><rect id=q width=10 height=10 mask='url(#m)' /></svg></body></html>");
+        let html = |css: &str| {
+            format!(
+                "<html><head><style>{css}</style></head><body><svg id=s>{defs}<rect id=r width=10 height=10 filter='url(#f)' /><rect id=q width=10 height=10 mask='url(#m)' /></svg></body></html>"
+            )
+        };
         let markup = svg_markup(&html("#r{filter:none} #q{mask:none}"));
         assert!(!markup.contains("filter=\"url") && !markup.contains("mask=\"url"), "{markup}");
         let (doc, styles) = resolved(&html(""));
         let s = doc.get_element_by_id("s").unwrap();
         let mut tree = LayoutTree::default();
-        tree.push(LayoutBox { node: s, kind: BoxKind::Svg, rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 }, parent: None, children: vec![], text: None, border: Default::default(), padding: Default::default() });
+        tree.push(LayoutBox {
+            node: s,
+            kind: BoxKind::Svg,
+            rect: Rect { x: 0.0, y: 0.0, w: 100.0, h: 100.0 },
+            parent: None,
+            children: vec![],
+            text: None,
+            border: Default::default(),
+            padding: Default::default(),
+        });
         let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 100);
-        assert!(list.items.iter().any(|i| matches!(i, DisplayItem::PushLayer(l) if matches!(l.filters.as_slice(), [Filter::Svg(_)]))), "the attribute filters without css");
+        assert!(
+            list.items.iter().any(|i| matches!(i, DisplayItem::PushLayer(l) if matches!(l.filters.as_slice(), [Filter::Svg(_)]))),
+            "the attribute filters without css"
+        );
         assert!(list.items.iter().any(|i| matches!(i, DisplayItem::PushLayer(l) if l.blend == BlendMode::DestinationIn)), "the attribute masks without css");
         assert!(ve_dom::diag::take_problems().is_empty());
     }
@@ -1827,7 +2027,10 @@ mod tests {
         let upright = layers_with_doc(&format!("{OFFSET}<div id=p><div id=a style='transform:translate(5px,0) scale(2);filter:url(#f)'></div></div>"));
         assert!(upright.len() == 1 && upright[0].projection.is_none() && upright[0].transform.0[0] == 2.0, "{upright:?}");
         let under = layers_with_doc(&format!("{OFFSET}<div id=p style='transform:scaleX(-1)'><div id=a style='filter:url(#f)'></div></div>"));
-        assert!(under.iter().any(|l| l.projection.is_some_and(|p| p.matrix[0] == 1.0)), "a mirrored parent makes the child's own plane a projection: {under:?}");
+        assert!(
+            under.iter().any(|l| l.projection.is_some_and(|p| p.matrix[0] == 1.0)),
+            "a mirrored parent makes the child's own plane a projection: {under:?}"
+        );
         assert!(ve_dom::diag::take_problems().is_empty());
     }
 
@@ -1855,15 +2058,25 @@ mod tests {
     fn an_svg_mask_draws_its_region_through_a_luminance_filter_unless_it_works_on_alpha() {
         let mask = |attrs: &str| format!("<svg width=0 height=0><mask id=m {attrs}><circle cx=50 cy=50 r=40 fill=white /></mask></svg>");
         let items = items_with_doc(&format!("{}<div id=p><div id=a style='background:red;mask-image:url(#m)'></div></div>", mask("")));
-        let svg = items.iter().find_map(|i| if let DisplayItem::Svg { rect, markup, .. } = i { Some((*rect, markup.clone())) } else { None }).expect("the mask is drawn");
+        let svg = items
+            .iter()
+            .find_map(|i| if let DisplayItem::Svg { rect, markup, .. } = i { Some((*rect, markup.clone())) } else { None })
+            .expect("the mask is drawn");
         let r = svg.0;
-        assert!([r.x - 80.0, r.y - 40.0, r.w - 240.0, r.h - 120.0].iter().all(|d| d.abs() < 1e-3), "the default region is the box grown by 10% on each side: {r:?}");
+        assert!(
+            [r.x - 80.0, r.y - 40.0, r.w - 240.0, r.h - 120.0].iter().all(|d| d.abs() < 1e-3),
+            "the default region is the box grown by 10% on each side: {r:?}"
+        );
         assert!(svg.1.contains("<circle") && svg.1.contains("vawe-mask-region"), "{}", svg.1);
-        let luminance = |items: &[DisplayItem]| items.iter().any(|i| matches!(i, DisplayItem::PushLayer(l) if matches!(l.filters.as_slice(), [Filter::Svg(_)])));
+        let luminance =
+            |items: &[DisplayItem]| items.iter().any(|i| matches!(i, DisplayItem::PushLayer(l) if matches!(l.filters.as_slice(), [Filter::Svg(_)])));
         assert!(luminance(&items));
         let alpha = items_with_doc(&format!("{}<div id=p><div id=a style='background:red;mask-image:url(#m)'></div></div>", mask("mask-type=alpha")));
         assert!(!luminance(&alpha));
-        let forced = items_with_doc(&format!("{}<div id=p><div id=a style='background:red;mask-image:url(#m);mask-mode:luminance'></div></div>", mask("mask-type=alpha")));
+        let forced = items_with_doc(&format!(
+            "{}<div id=p><div id=a style='background:red;mask-image:url(#m);mask-mode:luminance'></div></div>",
+            mask("mask-type=alpha")
+        ));
         assert!(luminance(&forced), "mask-mode overrides mask-type");
         assert!(ve_dom::diag::take_problems().is_empty());
     }
@@ -1884,7 +2097,12 @@ mod tests {
         let mut tree = LayoutTree::default();
         add(&mut tree, doc.get_element_by_id("g").unwrap(), Rect { x: 0.0, y: 0.0, w: 100.0, h: 50.0 }, None);
         let list = build_display_list_with_doc(&doc, &tree, &styles, 100, 50);
-        let filtered: Vec<&LayerParams> = list.items.iter().filter_map(|i| if let DisplayItem::PushLayer(l) = i { Some(l) } else { None }).filter(|l| matches!(l.filters.as_slice(), [Filter::Svg(_)])).collect();
+        let filtered: Vec<&LayerParams> = list
+            .items
+            .iter()
+            .filter_map(|i| if let DisplayItem::PushLayer(l) = i { Some(l) } else { None })
+            .filter(|l| matches!(l.filters.as_slice(), [Filter::Svg(_)]))
+            .collect();
         assert_eq!(filtered.len(), 2, "one filter layer per tile");
         let svgs: Vec<&str> = list.items.iter().filter_map(|i| if let DisplayItem::Svg { markup, .. } = i { Some(&**markup) } else { None }).collect();
         assert!(svgs.len() == 2 && svgs.iter().all(|m| !m.contains("url(#n)")), "{svgs:?}");
@@ -1894,7 +2112,9 @@ mod tests {
     #[test]
     fn a_backdrop_filter_marks_its_layer_and_its_roots_and_refuses_what_it_cannot_draw() {
         let _ = ve_dom::diag::take_problems();
-        let (doc, styles) = resolved("<html><body><div id=a style='opacity:.5'></div><div id=b style='backdrop-filter:blur(4px) saturate(2)'></div><div id=c style='backdrop-filter:blur(4px);rotate:10deg'></div><div id=d style='-webkit-backdrop-filter:blur(4px)'></div></body></html>");
+        let (doc, styles) = resolved(
+            "<html><body><div id=a style='opacity:.5'></div><div id=b style='backdrop-filter:blur(4px) saturate(2)'></div><div id=c style='backdrop-filter:blur(4px);rotate:10deg'></div><div id=d style='-webkit-backdrop-filter:blur(4px)'></div></body></html>",
+        );
         let mut tree = LayoutTree::default();
         let area = Rect { x: 0.0, y: 0.0, w: 40.0, h: 30.0 };
         let root = add(&mut tree, doc.get_element_by_id("a").unwrap(), area, None);

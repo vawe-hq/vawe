@@ -105,9 +105,26 @@ pub fn prores_path(out: &Path) -> PathBuf {
 
 // ffmpeg's RGB to YUV default is BT.601 and untagged: the matrix is named and the tags set, as `toBt709` in render-page.mjs does.
 const PRORES_ARGS: [&str; 20] = [
-    "-map", "0:v", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv422p10le,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv",
-    "-c:v", "prores_ks", "-profile:v", "3", "-pix_fmt", "yuv422p10le", "-vendor", "apl0",
-    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+    "-map",
+    "0:v",
+    "-vf",
+    "scale=out_color_matrix=bt709:out_range=tv,format=yuv422p10le,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv",
+    "-c:v",
+    "prores_ks",
+    "-profile:v",
+    "3",
+    "-pix_fmt",
+    "yuv422p10le",
+    "-vendor",
+    "apl0",
+    "-colorspace",
+    "bt709",
+    "-color_primaries",
+    "bt709",
+    "-color_trc",
+    "bt709",
+    "-color_range",
+    "tv",
 ];
 
 const DITHER: &str = "noise=alls=3:allf=t:all_seed=7";
@@ -118,9 +135,26 @@ fn codec_args(quality: Quality, videotoolbox: bool) -> Vec<&'static str> {
         (Quality::Small, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "6M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
         (Quality::Final, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "60M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
         (Quality::Draft, false) => vec!["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast", "-crf", "20", "-movflags", "+faststart"],
-        (Quality::Small, false) => vec!["-c:v", "libx264", "-pix_fmt", "yuv420p", "-profile:v", "high", "-preset", "fast", "-crf", "24", "-movflags", "+faststart"],
+        (Quality::Small, false) => {
+            vec!["-c:v", "libx264", "-pix_fmt", "yuv420p", "-profile:v", "high", "-preset", "fast", "-crf", "24", "-movflags", "+faststart"]
+        }
         (Quality::Final, false) => vec![
-            "-vf", DITHER, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-profile:v", "high", "-preset", "faster", "-crf", "16", "-x264-params", "aq-mode=3:threads=16", "-movflags", "+faststart",
+            "-vf",
+            DITHER,
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-profile:v",
+            "high",
+            "-preset",
+            "faster",
+            "-crf",
+            "16",
+            "-x264-params",
+            "aq-mode=3:threads=16",
+            "-movflags",
+            "+faststart",
         ],
     }
 }
@@ -137,7 +171,19 @@ pub fn ffmpeg_args(cfg: &EncodeConfig) -> Vec<String> {
     let mut args: Vec<String> = ["-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", cfg.format.ffmpeg_name()].map(String::from).into();
     args.extend(["-s".into(), format!("{}x{}", cfg.width, cfg.height), "-framerate".into(), cfg.fps.to_string(), "-i".into(), "pipe:0".into()]);
     if let Some(audio) = &cfg.audio {
-        args.extend(["-protocol_whitelist".into(), "file".into(), "-i".into(), path_arg(audio), "-map".into(), "0:v".into(), "-map".into(), "1:a".into(), "-c:a".into(), "aac".into(), "-shortest".into()]);
+        args.extend([
+            "-protocol_whitelist".into(),
+            "file".into(),
+            "-i".into(),
+            path_arg(audio),
+            "-map".into(),
+            "0:v".into(),
+            "-map".into(),
+            "1:a".into(),
+            "-c:a".into(),
+            "aac".into(),
+            "-shortest".into(),
+        ]);
     }
     args.extend(codec_args(cfg.quality, cfg.videotoolbox).into_iter().map(String::from));
     args.push(path_arg(&cfg.out));
@@ -226,7 +272,15 @@ impl FfmpegSink {
                 text
             })
         });
-        Ok(FfmpegSink { child, stdin, stderr, outputs: std::iter::once(cfg.out.clone()).chain(cfg.prores.clone()).collect(), size: (cfg.width, cfg.height), frames: 0, done: false })
+        Ok(FfmpegSink {
+            child,
+            stdin,
+            stderr,
+            outputs: std::iter::once(cfg.out.clone()).chain(cfg.prores.clone()).collect(),
+            size: (cfg.width, cfg.height),
+            frames: 0,
+            done: false,
+        })
     }
 
     fn remove_outputs(&self) {
@@ -405,7 +459,17 @@ mod tests {
     }
 
     fn cfg(quality: Quality, videotoolbox: bool, audio: Option<&str>) -> EncodeConfig {
-        EncodeConfig { width: 64, height: 36, fps: 30.0, format: PixelFormat::Rgba8, quality, videotoolbox, audio: audio.map(PathBuf::from), prores: None, out: PathBuf::from("o.mp4") }
+        EncodeConfig {
+            width: 64,
+            height: 36,
+            fps: 30.0,
+            format: PixelFormat::Rgba8,
+            quality,
+            videotoolbox,
+            audio: audio.map(PathBuf::from),
+            prores: None,
+            out: PathBuf::from("o.mp4"),
+        }
     }
 
     #[test]

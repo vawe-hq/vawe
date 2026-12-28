@@ -77,7 +77,9 @@ pub(crate) fn attrs(doc: &Document, node: NodeId, s: &ComputedStyle) -> [(&'stat
                 offset *= k;
             }
             Some(_) => {}
-            None if has_dash => ve_dom::diag::unsupported("pathLength", &declared.to_string(), "the length of this element cannot be measured, so dashes cannot follow it"),
+            None if has_dash => {
+                ve_dom::diag::unsupported("pathLength", &declared.to_string(), "the length of this element cannot be measured, so dashes cannot follow it")
+            }
             None => {}
         }
     }

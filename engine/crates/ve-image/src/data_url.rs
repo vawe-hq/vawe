@@ -3,11 +3,7 @@
 pub fn decode(url: &str) -> Option<Vec<u8>> {
     let rest = url.strip_prefix("data:")?;
     let (meta, payload) = rest.split_once(',')?;
-    if meta.split(';').any(|p| p.eq_ignore_ascii_case("base64")) {
-        decode_base64(payload)
-    } else {
-        Some(percent_decode(payload))
-    }
+    if meta.split(';').any(|p| p.eq_ignore_ascii_case("base64")) { decode_base64(payload) } else { Some(percent_decode(payload)) }
 }
 
 pub fn percent_decode_str(s: &str) -> String {

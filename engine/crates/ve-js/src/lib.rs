@@ -11,18 +11,18 @@ mod loader;
 mod ops;
 mod state;
 pub mod video;
-#[cfg(feature = "webgpu")]
-mod webgpu;
 #[cfg(feature = "webgl")]
 mod webgl;
+#[cfg(feature = "webgpu")]
+mod webgpu;
 
-pub use host::{BasicHost, FontFaceDecl, PageHost, Rect, animation_nodes, animated_by_node, font_decls, keyframe_inputs, style_base, style_property};
+pub use host::{BasicHost, FontFaceDecl, PageHost, Rect, animated_by_node, animation_nodes, font_decls, keyframe_inputs, style_base, style_property};
 pub use loader::module_path;
 pub use ops::serialize as serialize_html;
 pub use state::{CanvasFrame, PageEnv, PageState};
 
-use deno_core::{JsRuntime, ModuleSpecifier, PollEventLoopOptions, RuntimeOptions};
 use deno_core::v8;
+use deno_core::{JsRuntime, ModuleSpecifier, PollEventLoopOptions, RuntimeOptions};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -98,7 +98,18 @@ pub struct PageOptions {
 
 impl Default for PageOptions {
     fn default() -> Self {
-        PageOptions { width: 1920, height: 1080, device_scale: 1.0, render_fps: 60.0, root_dir: None, aspect: "16:9".into(), duration: None, host: None, search: String::new(), limits: Limits::default() }
+        PageOptions {
+            width: 1920,
+            height: 1080,
+            device_scale: 1.0,
+            render_fps: 60.0,
+            root_dir: None,
+            aspect: "16:9".into(),
+            duration: None,
+            host: None,
+            search: String::new(),
+            limits: Limits::default(),
+        }
     }
 }
 
@@ -119,12 +130,17 @@ struct PageFacts {
     render_fps: f64,
 }
 
-const BOOTSTRAP: [(&str, &str); 6] = [("ve:web", include_str!("../js/web.js")), ("ve:dom", include_str!("../js/dom.js")), ("ve:anim", include_str!("../js/anim.js")), ("ve:canvas", include_str!("../js/canvas.js")), ("ve:webgpu", include_str!("../js/webgpu.js")), ("ve:webgl", include_str!("../js/webgl.js"))];
-/// The page contract: the copy under the page's root, so Chrome and this engine run one text, else the copy built in.
-const CONTRACT_SCRIPTS: [(&str, &str); 2] = [
-    ("page-clock.js", include_str!("../../../../core/engine/page-clock.js")),
-    ("page-seek.js", include_str!("../../../../core/engine/page-seek.js")),
+const BOOTSTRAP: [(&str, &str); 6] = [
+    ("ve:web", include_str!("../js/web.js")),
+    ("ve:dom", include_str!("../js/dom.js")),
+    ("ve:anim", include_str!("../js/anim.js")),
+    ("ve:canvas", include_str!("../js/canvas.js")),
+    ("ve:webgpu", include_str!("../js/webgpu.js")),
+    ("ve:webgl", include_str!("../js/webgl.js")),
 ];
+/// The page contract: the copy under the page's root, so Chrome and this engine run one text, else the copy built in.
+const CONTRACT_SCRIPTS: [(&str, &str); 2] =
+    [("page-clock.js", include_str!("../../../../core/engine/page-clock.js")), ("page-seek.js", include_str!("../../../../core/engine/page-seek.js"))];
 
 /// Ends the thread's WebGL session when a JS turn ends, so another worker's page can draw.
 struct GlTurn;
@@ -142,7 +158,9 @@ fn script_error(name: &str, e: impl std::fmt::Display) -> JsError {
 
 /// The folder `/core/...` urls resolve against: `given`, else `$VAWE_ROOT`, else the page folder.
 pub fn contract_root(page: &Path, given: Option<PathBuf>) -> PathBuf {
-    given.or_else(|| std::env::var_os("VAWE_ROOT").filter(|v| !v.is_empty()).map(PathBuf::from)).unwrap_or_else(|| page.parent().unwrap_or(Path::new("/")).to_path_buf())
+    given
+        .or_else(|| std::env::var_os("VAWE_ROOT").filter(|v| !v.is_empty()).map(PathBuf::from))
+        .unwrap_or_else(|| page.parent().unwrap_or(Path::new("/")).to_path_buf())
 }
 
 /// The page-contract files are `export function` modules; as classic scripts the exports are dropped.
@@ -153,14 +171,34 @@ fn strip_exports(source: &str) -> String {
 impl JsPage {
     /// A page with an empty environment and no page scripts run: the shims only.
     pub fn new(document: Document) -> Result<JsPage, JsError> {
-        let env = PageEnv { base_dir: PathBuf::from("/"), root_dir: PathBuf::from("/"), page_url: "file:///page.html".into(), search: String::new(), width: 1920, height: 1080, device_scale: 1.0 };
+        let env = PageEnv {
+            base_dir: PathBuf::from("/"),
+            root_dir: PathBuf::from("/"),
+            page_url: "file:///page.html".into(),
+            search: String::new(),
+            width: 1920,
+            height: 1080,
+            device_scale: 1.0,
+        };
         let host = Box::new(BasicHost::new(&env.base_dir, (1920.0, 1080.0)));
-        JsPage::with_document(document, host, env, PageFacts { aspect: "16:9".into(), width: 1920, height: 1080, duration: None, render_fps: 60.0 }, Limits::default())
+        JsPage::with_document(
+            document,
+            host,
+            env,
+            PageFacts { aspect: "16:9".into(), width: 1920, height: 1080, duration: None, render_fps: 60.0 },
+            Limits::default(),
+        )
     }
 
     fn with_document(document: Document, host: Box<dyn PageHost>, env: PageEnv, facts: PageFacts, limits: Limits) -> Result<JsPage, JsError> {
-        let maps: Vec<String> = document.descendants(document.root()).into_iter().filter(|&n| document.tag(n) == Some("script") && document.get_attribute(n, "type").is_some_and(|t| t.trim().eq_ignore_ascii_case("importmap"))).map(|n| document.text_content(n)).collect();
-        let loader = Rc::new(loader::FsLoader::new(env.root_dir.clone(), env.base_dir.clone(), ModuleSpecifier::parse(&env.page_url).ok(), loader::import_map(&maps)));
+        let maps: Vec<String> = document
+            .descendants(document.root())
+            .into_iter()
+            .filter(|&n| document.tag(n) == Some("script") && document.get_attribute(n, "type").is_some_and(|t| t.trim().eq_ignore_ascii_case("importmap")))
+            .map(|n| document.text_content(n))
+            .collect();
+        let loader =
+            Rc::new(loader::FsLoader::new(env.root_dir.clone(), env.base_dir.clone(), ModuleSpecifier::parse(&env.page_url).ok(), loader::import_map(&maps)));
         let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().map_err(|e| script_error("tokio", e))?;
         let runtime = {
             let _entered = rt.enter();
@@ -205,9 +243,18 @@ impl JsPage {
         let base_dir = page_path.parent().unwrap_or(Path::new("/")).to_path_buf();
         let root_dir = contract_root(page_path, options.root_dir.clone());
         let page_url = ModuleSpecifier::from_file_path(page_path).map(|u| u.to_string()).unwrap_or_else(|_| "file:///page.html".into());
-        let env = PageEnv { base_dir: base_dir.clone(), root_dir, page_url, search: options.search.clone(), width: options.width, height: options.height, device_scale: options.device_scale };
+        let env = PageEnv {
+            base_dir: base_dir.clone(),
+            root_dir,
+            page_url,
+            search: options.search.clone(),
+            width: options.width,
+            height: options.height,
+            device_scale: options.device_scale,
+        };
         let host = options.host.unwrap_or_else(|| Box::new(BasicHost::new(&base_dir, (options.width as f64, options.height as f64))));
-        let facts = PageFacts { aspect: options.aspect, width: options.width, height: options.height, duration: options.duration, render_fps: options.render_fps };
+        let facts =
+            PageFacts { aspect: options.aspect, width: options.width, height: options.height, duration: options.duration, render_fps: options.render_fps };
         let mut host = host;
         let mut document = Document::parse(html);
         host.prepare(&mut document);

@@ -92,7 +92,16 @@ impl PageSource {
     pub fn from_html(html: &str, base_dir: &Path) -> PageSource {
         let doc = Document::parse(html);
         let styles = collect_style_sources(&doc, base_dir);
-        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles, search: String::new(), root: None, render_fps: ve_render::STILL_FPS }
+        PageSource {
+            path: PathBuf::new(),
+            base_dir: base_dir.to_path_buf(),
+            html: html.to_string(),
+            doc,
+            styles,
+            search: String::new(),
+            root: None,
+            render_fps: ve_render::STILL_FPS,
+        }
     }
 
     /// `<meta name="duration">` in seconds.
@@ -101,7 +110,11 @@ impl PageSource {
             CliError::new(ExitCode::Contract, "the page has no <meta name=\"duration\">", "add <meta name=\"duration\" content=\"3\"> or pass --duration")
         })?;
         raw.trim().parse::<f64>().ok().filter(|d| d.is_finite() && *d > 0.0).ok_or_else(|| {
-            CliError::new(ExitCode::Contract, format!("duration {raw:?} is not a positive number of seconds"), "use a number such as 12.4, or pass --duration (auto is not supported yet)")
+            CliError::new(
+                ExitCode::Contract,
+                format!("duration {raw:?} is not a positive number of seconds"),
+                "use a number such as 12.4, or pass --duration (auto is not supported yet)",
+            )
         })
     }
 }
@@ -221,7 +234,13 @@ pub const MAX_FRAMES: u64 = 10_000_000;
 
 /// The one place a size is checked: each edge is rounded up to even (yuv420p needs it), then capped.
 pub fn checked_size(w: u32, h: u32, what: &str) -> Result<(u32, u32), CliError> {
-    let bad = || CliError::new(ExitCode::Usage, format!("{what} {w}x{h} is not a size from 2x2 to {}x{} within {} pixels", ve_comp::MAX_EDGE, ve_comp::MAX_EDGE, ve_comp::MAX_PIXELS), "use for example 1920x1080");
+    let bad = || {
+        CliError::new(
+            ExitCode::Usage,
+            format!("{what} {w}x{h} is not a size from 2x2 to {}x{} within {} pixels", ve_comp::MAX_EDGE, ve_comp::MAX_EDGE, ve_comp::MAX_PIXELS),
+            "use for example 1920x1080",
+        )
+    };
     let even = |v: u32| v.checked_add(1).map(|n| n & !1);
     let (w, h) = (even(w).ok_or_else(bad)?, even(h).ok_or_else(bad)?);
     ve_comp::check_size(w, h).map_err(|_| bad())?;
@@ -283,7 +302,11 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
         None => page.meta_duration()?,
     };
     if !(duration.is_finite() && duration > 0.0 && duration <= MAX_DURATION_SECS) {
-        return Err(CliError::new(ExitCode::Usage, format!("duration {duration} s is outside 0 to {MAX_DURATION_SECS} s"), "use a shorter film or pass --duration"));
+        return Err(CliError::new(
+            ExitCode::Usage,
+            format!("duration {duration} s is outside 0 to {MAX_DURATION_SECS} s"),
+            "use a shorter film or pass --duration",
+        ));
     }
     if !(opts.fps.is_finite() && opts.fps > 0.0 && opts.fps <= MAX_FPS) {
         return Err(CliError::new(ExitCode::Usage, format!("--fps {} is outside 0 to {MAX_FPS}", opts.fps), "use for example --fps 60"));
@@ -291,7 +314,9 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
     let size = checked_size(opts.size.0, opts.size.1, "size")?;
     let from = opts.from.unwrap_or(0.0);
     let to = opts.to.unwrap_or(duration);
-    let bad_number = |name: &str, v: f64| CliError::new(ExitCode::Usage, format!("{name} {v} is not a finite number of seconds, 0 or more"), format!("use a number such as 12.4 for {name}"));
+    let bad_number = |name: &str, v: f64| {
+        CliError::new(ExitCode::Usage, format!("{name} {v} is not a finite number of seconds, 0 or more"), format!("use a number such as 12.4 for {name}"))
+    };
     for (name, v) in [("--duration", duration), ("--from", from), ("--to", to)] {
         if !v.is_finite() || v < 0.0 {
             return Err(bad_number(name, v));
@@ -300,7 +325,11 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
     let first_frame = (from * opts.fps).round() as u64;
     let end_frame = (to * opts.fps).round() as u64;
     if to <= from || end_frame <= first_frame {
-        return Err(CliError::new(ExitCode::Usage, format!("the range --from {from} --to {to} holds no frame at {} fps", opts.fps), "use --from smaller than --to, at least one frame apart"));
+        return Err(CliError::new(
+            ExitCode::Usage,
+            format!("the range --from {from} --to {to} holds no frame at {} fps", opts.fps),
+            "use --from smaller than --to, at least one frame apart",
+        ));
     }
     if end_frame > MAX_FRAMES {
         return Err(CliError::new(ExitCode::Usage, format!("the range holds more than {MAX_FRAMES} frames"), "render a shorter range or use a lower --fps"));
@@ -322,16 +351,16 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
     let mut sink: Box<dyn FrameSink> = match &opts.hash_frames {
         Some(file) => Box::new(HashSink::create(file)?),
         None => Box::new(FfmpegSink::spawn(&EncodeConfig {
-        width: plan.size.0,
-        height: plan.size.1,
-        fps: plan.fps,
-        format: PixelFormat::Rgba8,
-        quality: opts.quality,
-        videotoolbox: opts.videotoolbox,
-        audio: None,
-        prores: opts.prores.then(|| ve_encode::prores_path(out)),
-        out: out.to_path_buf(),
-    })?),
+            width: plan.size.0,
+            height: plan.size.1,
+            fps: plan.fps,
+            format: PixelFormat::Rgba8,
+            quality: opts.quality,
+            videotoolbox: opts.videotoolbox,
+            audio: None,
+            prores: opts.prores.then(|| ve_encode::prores_path(out)),
+            out: out.to_path_buf(),
+        })?),
     };
     let start = Instant::now();
     let size = plan.size;
@@ -373,7 +402,12 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
     }
     if opts.timings {
         let s = &rendered.stages;
-        println!("{:.2} ms per frame wall, {:.1} subframes per frame; ms per frame per worker: {}", secs * 1000.0 / n.max(1) as f64, s.subframes() as f64 / n.max(1) as f64, s.line());
+        println!(
+            "{:.2} ms per frame wall, {:.1} subframes per frame; ms per frame per worker: {}",
+            secs * 1000.0 / n.max(1) as f64,
+            s.subframes() as f64 / n.max(1) as f64,
+            s.line()
+        );
     }
     Ok(())
 }
@@ -451,7 +485,15 @@ pub fn run_bench(path: &Path, frames: u64, size: (u32, u32)) -> Result<(), CliEr
     let per = |d: std::time::Duration| d.as_secs_f64() * 1000.0 / frames.max(1) as f64;
     let ms = start.elapsed().as_secs_f64() * 1000.0 / frames.max(1) as f64;
     println!("bench: {frames} frames at {}x{}: {ms:.3} ms per frame", size.0, size.1);
-    println!("split ms per frame: js seek {:.3}, style {:.3}, layout {:.3}, paint {:.3}, draw {:.3}, readback {:.3}", per(sum.js), per(sum.style), per(sum.layout), per(sum.paint), per(sum.gpu), per(sum.readback));
+    println!(
+        "split ms per frame: js seek {:.3}, style {:.3}, layout {:.3}, paint {:.3}, draw {:.3}, readback {:.3}",
+        per(sum.js),
+        per(sum.style),
+        per(sum.layout),
+        per(sum.paint),
+        per(sum.gpu),
+        per(sum.readback)
+    );
     Ok(())
 }
 
@@ -475,7 +517,25 @@ mod tests {
     const PAGE: &str = "<meta name=duration content=0.5><style>body{background:#336699}</style><body>";
 
     fn opts(workers: usize) -> RenderOpts {
-        RenderOpts { fps: 10.0, duration: None, from: None, to: None, size: (4, 2), quality: Quality::Draft, blur: 1, workers: Some(workers), videotoolbox: false, fake: false, search: String::new(), prores: false, root: None, timings: false, hash_frames: None, motion: None, still: None }
+        RenderOpts {
+            fps: 10.0,
+            duration: None,
+            from: None,
+            to: None,
+            size: (4, 2),
+            quality: Quality::Draft,
+            blur: 1,
+            workers: Some(workers),
+            videotoolbox: false,
+            fake: false,
+            search: String::new(),
+            prores: false,
+            root: None,
+            timings: false,
+            hash_frames: None,
+            motion: None,
+            still: None,
+        }
     }
 
     #[test]
@@ -547,7 +607,10 @@ mod tests {
         let r = FrameRenderer::new(&page, (4, 2));
         assert!(r.is_ok(), "{:?}", r.err().map(|e| e.error));
         let mut js = ve_js::JsPage::from_html(html, Path::new("/x/page.html"), ve_js::PageOptions { search: search.clone(), ..Default::default() }).unwrap();
-        assert_eq!(js.eval_json("[location.search, new URLSearchParams(location.search).get('c'), document.body.style.background]").unwrap(), r#"["?c=red&x=1","red","red10"]"#);
+        assert_eq!(
+            js.eval_json("[location.search, new URLSearchParams(location.search).get('c'), document.body.style.background]").unwrap(),
+            r#"["?c=red&x=1","red","red10"]"#
+        );
     }
 
     #[test]

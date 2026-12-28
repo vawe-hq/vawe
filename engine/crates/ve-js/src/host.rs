@@ -166,7 +166,14 @@ pub fn animated_by_node(custom: Vec<AnimatedCustomValue>, values: &[AnimatedValu
 
 impl BasicHost {
     pub fn new(base_dir: &Path, viewport: (f64, f64)) -> BasicHost {
-        BasicHost { base_dir: base_dir.to_path_buf(), viewport, sources: Vec::new(), engine: StyleEngine::default(), cache: None, animated: Animated::default() }
+        BasicHost {
+            base_dir: base_dir.to_path_buf(),
+            viewport,
+            sources: Vec::new(),
+            engine: StyleEngine::default(),
+            cache: None,
+            animated: Animated::default(),
+        }
     }
 
     /// The typed cascade of the document, rebuilt when the style sheets or the document changed.

@@ -13,11 +13,11 @@ use std::sync::Arc;
 use kurbo::{Affine, BezPath};
 use tiny_skia::{BlendMode, Color, FillRule, FilterQuality, Mask, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, StrokeDash, Transform};
 
-pub use image::{bitmap_from_premultiplied, data_url_bytes, decode as decode_image, png_data_url};
 pub use exec::path_from;
+pub use image::{bitmap_from_premultiplied, data_url_bytes, decode as decode_image, png_data_url};
 pub use style::{Source, parse_color};
-pub use tiny_skia::Pixmap as Bitmap;
 pub use text::{FontSpec, ShapedRun, ShapedText, TextShaper, parse_font};
+pub use tiny_skia::Pixmap as Bitmap;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ImageRef {
@@ -249,7 +249,8 @@ impl Canvas {
         let Some((x0, y0, x1, y1)) = self.device_bounds(path, kind) else { return };
         let margin = filter::margin(&self.state.filter) as f64 + if shadow { (self.state.shadow_blur as f64) * 1.5 + 2.0 } else { 0.0 };
         let (sdx, sdy) = if shadow { (self.state.shadow_dx as f64, self.state.shadow_dy as f64) } else { (0.0, 0.0) };
-        let (mut rx0, mut ry0, mut rx1, mut ry1) = (x0 - margin - 2.0 + sdx.min(0.0), y0 - margin - 2.0 + sdy.min(0.0), x1 + margin + 2.0 + sdx.max(0.0), y1 + margin + 2.0 + sdy.max(0.0));
+        let (mut rx0, mut ry0, mut rx1, mut ry1) =
+            (x0 - margin - 2.0 + sdx.min(0.0), y0 - margin - 2.0 + sdy.min(0.0), x1 + margin + 2.0 + sdx.max(0.0), y1 + margin + 2.0 + sdy.max(0.0));
         if unbounded(self.state.blend) {
             (rx0, ry0, rx1, ry1) = (0.0, 0.0, cw, ch);
         }
@@ -271,7 +272,14 @@ impl Canvas {
             }
             filter::tint(&mut sh, self.state.shadow_color);
             let pp = PixmapPaint { opacity: 1.0, blend_mode: blend, quality: FilterQuality::Nearest };
-            self.pixmap.draw_pixmap(ix0 + self.state.shadow_dx.round() as i32, iy0 + self.state.shadow_dy.round() as i32, sh.as_ref(), &pp, Transform::identity(), mask.as_deref());
+            self.pixmap.draw_pixmap(
+                ix0 + self.state.shadow_dx.round() as i32,
+                iy0 + self.state.shadow_dy.round() as i32,
+                sh.as_ref(),
+                &pp,
+                Transform::identity(),
+                mask.as_deref(),
+            );
         }
         let pp = PixmapPaint { opacity: 1.0, blend_mode: blend, quality: FilterQuality::Nearest };
         self.pixmap.draw_pixmap(ix0, iy0, layer.as_ref(), &pp, Transform::identity(), mask.as_deref());
@@ -486,7 +494,8 @@ impl Canvas {
             None => return,
         };
         let saved = self.state.ctm;
-        self.state.ctm = saved * Affine::new([view.map.sx as f64, view.map.ky as f64, view.map.kx as f64, view.map.sy as f64, view.map.tx as f64, view.map.ty as f64]);
+        self.state.ctm =
+            saved * Affine::new([view.map.sx as f64, view.map.ky as f64, view.map.kx as f64, view.map.sy as f64, view.map.tx as f64, view.map.ty as f64]);
         let src = Source::Pattern { image: image.clone(), repeat_x: false, repeat_y: false };
         self.draw(&p, Kind::Fill(FillRule::Winding), &src);
         self.state.ctm = saved;

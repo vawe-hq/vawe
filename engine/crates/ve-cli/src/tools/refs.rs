@@ -79,7 +79,15 @@ impl ChromeRefs {
         let mut made: Vec<Option<String>> = vec![None; times.len()];
         if !missing.is_empty() {
             let Some(repo) = &self.vawe_repo else {
-                return times.iter().zip(&wanted).map(|(_, p)| if p.exists() { Ok(p.clone()) } else { Err("no cached Chrome frame and no vawe repo (set --vawe-repo or VAWE_REPO)".to_string()) }).collect();
+                return times
+                    .iter()
+                    .zip(&wanted)
+                    .map(
+                        |(_, p)| {
+                            if p.exists() { Ok(p.clone()) } else { Err("no cached Chrome frame and no vawe repo (set --vawe-repo or VAWE_REPO)".to_string()) }
+                        },
+                    )
+                    .collect();
             };
             let next = AtomicUsize::new(0);
             let errors = std::sync::Mutex::new(Vec::new());
@@ -100,11 +108,15 @@ impl ChromeRefs {
                 made[i] = Some(e);
             }
         }
-        wanted.into_iter().zip(made).map(|(p, e)| match e {
-            Some(e) => Err(e),
-            None if p.exists() => Ok(p),
-            None => Err("Chrome frame was not written".to_string()),
-        }).collect()
+        wanted
+            .into_iter()
+            .zip(made)
+            .map(|(p, e)| match e {
+                Some(e) => Err(e),
+                None if p.exists() => Ok(p),
+                None => Err("Chrome frame was not written".to_string()),
+            })
+            .collect()
     }
 }
 

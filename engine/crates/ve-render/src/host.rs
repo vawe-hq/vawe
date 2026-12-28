@@ -28,7 +28,34 @@ pub struct Timings {
 fn paint_only(name: &str) -> bool {
     matches!(
         name,
-        "opacity" | "transform" | "translate" | "rotate" | "scale" | "transform-origin" | "filter" | "color" | "background-color" | "background" | "background-image" | "box-shadow" | "clip-path" | "mix-blend-mode" | "border-radius" | "visibility" | "fill" | "stroke" | "stroke-width" | "stroke-dasharray" | "stroke-dashoffset" | "isolation" | "fill-opacity" | "fill-rule" | "stroke-opacity" | "stroke-miterlimit" | "stop-color" | "stop-opacity"
+        "opacity"
+            | "transform"
+            | "translate"
+            | "rotate"
+            | "scale"
+            | "transform-origin"
+            | "filter"
+            | "color"
+            | "background-color"
+            | "background"
+            | "background-image"
+            | "box-shadow"
+            | "clip-path"
+            | "mix-blend-mode"
+            | "border-radius"
+            | "visibility"
+            | "fill"
+            | "stroke"
+            | "stroke-width"
+            | "stroke-dasharray"
+            | "stroke-dashoffset"
+            | "isolation"
+            | "fill-opacity"
+            | "fill-rule"
+            | "stroke-opacity"
+            | "stroke-miterlimit"
+            | "stop-color"
+            | "stop-opacity"
     )
 }
 
@@ -102,7 +129,27 @@ impl Shared {
         let mut layout = TaffyLayout::new();
         layout.set_images(files.clone());
         let web_fonts = style.font_faces().iter().map(|f| (f.family.to_ascii_lowercase(), WebFont::Unrequested)).collect();
-        Rc::new(RefCell::new(Shared { web_fonts, loading_lazily: true, style, fonts, layout, lines: LineShaper::new(), viewport, device_scale: 1.0, files, styles: None, values: Default::default(), animated: None, custom: None, spare: None, sheets: None, trees: Vec::new(), dirs: Default::default(), frames: Vec::new(), timings: Timings::default() }))
+        Rc::new(RefCell::new(Shared {
+            web_fonts,
+            loading_lazily: true,
+            style,
+            fonts,
+            layout,
+            lines: LineShaper::new(),
+            viewport,
+            device_scale: 1.0,
+            files,
+            styles: None,
+            values: Default::default(),
+            animated: None,
+            custom: None,
+            spare: None,
+            sheets: None,
+            trees: Vec::new(),
+            dirs: Default::default(),
+            frames: Vec::new(),
+            timings: Timings::default(),
+        }))
     }
 
     pub fn set_device_scale(&mut self, scale: f32) {
@@ -156,7 +203,8 @@ impl Shared {
         let mut map = self.style.resolve_with(doc, &mut |s| layout.font_units(fonts, s));
         for (iframe, document) in doc.frame_documents() {
             if crate::connected(doc, iframe) {
-                typed::StyleEngine::new(ve_style::collect_style_sources_in(doc, document, &self.dirs.0)).resolve_document(doc, &mut map, document, &mut |s| ve_style::FontUnits::fallback(s.font_size()));
+                typed::StyleEngine::new(ve_style::collect_style_sources_in(doc, document, &self.dirs.0))
+                    .resolve_document(doc, &mut map, document, &mut |s| ve_style::FontUnits::fallback(s.font_size()));
             }
         }
         record_unsupported(self.style.unsupported().iter().cloned().chain(map.unsupported()));
@@ -309,7 +357,14 @@ impl Shared {
         }
     }
 
-    fn list_with(&mut self, doc: &Document, styles: &typed::StyleMap, signature: &str, changed: &[(NodeId, String)], images: &std::collections::HashMap<NodeId, Arc<RasterImage>>) -> Option<(DisplayList, Rc<LayoutTree>)> {
+    fn list_with(
+        &mut self,
+        doc: &Document,
+        styles: &typed::StyleMap,
+        signature: &str,
+        changed: &[(NodeId, String)],
+        images: &std::collections::HashMap<NodeId, Arc<RasterImage>>,
+    ) -> Option<(DisplayList, Rc<LayoutTree>)> {
         let tree = self.layout_for(doc, styles, signature, changed)?;
         let t = Instant::now();
         let frames = self.frame_images(doc, &tree);
@@ -529,7 +584,14 @@ impl PageHost for EngineHost {
         let mut weights = face.weight.split_whitespace().filter_map(|w| w.parse::<u16>().ok());
         let (lo, hi) = (weights.next().unwrap_or(400), weights.next());
         let italic = face.style.starts_with("italic") || face.style.starts_with("oblique");
-        self.shared.borrow_mut().fonts.register(FontFace { family: face.family.clone(), weight_min: lo, weight_max: hi.unwrap_or(lo), italic, stretch: None, data: Arc::new(data) });
+        self.shared.borrow_mut().fonts.register(FontFace {
+            family: face.family.clone(),
+            weight_min: lo,
+            weight_max: hi.unwrap_or(lo),
+            italic,
+            stretch: None,
+            data: Arc::new(data),
+        });
         Ok(())
     }
 

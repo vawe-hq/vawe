@@ -40,7 +40,9 @@ impl ShadowCache {
         let scale = bucket(b.scale);
         // Relative to the shape, so a shadow that only moves is computed once.
         let cover = [b.cover[0].min(x0 - pad) - x0, b.cover[1].min(y0 - pad) - y0, b.cover[2].max(x1 + pad) - x0, b.cover[3].max(y1 + pad) - y0];
-        let key = [w, h, cover[0], cover[1], cover[2], cover[3], b.radius, b.sigma, scale, f64::from(u32::from_le_bytes(b.color)), f64::from(u8::from(b.invert))].map(f64::to_bits);
+        let key =
+            [w, h, cover[0], cover[1], cover[2], cover[3], b.radius, b.sigma, scale, f64::from(u32::from_le_bytes(b.color)), f64::from(u8::from(b.invert))]
+                .map(f64::to_bits);
         let (image, at) = match self.masks.get(&key) {
             Some(mask) => mask.clone(),
             None => {

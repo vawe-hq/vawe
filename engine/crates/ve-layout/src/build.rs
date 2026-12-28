@@ -3,14 +3,16 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use parley::{FontContext, FontStyle, FontWeight, FontWidth, InlineBox, LayoutContext, LineHeight, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse};
+use parley::{
+    FontContext, FontStyle, FontWeight, FontWidth, InlineBox, LayoutContext, LineHeight, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse,
+};
 use taffy::style_helpers::{TaffyAuto, length};
 use taffy::{AvailableSpace, Size, TaffyTree, compute_leaf_layout};
 use ve_dom::{Document, NodeId, NodeKind};
 use ve_style::typed::{self as css, ComputedStyle, StyleMap};
 
-use crate::map::{Basis, Inner, display_of, intrinsic_widths, resolve_pct, taffy_style, uses_pct, uses_pct_size};
 use crate::list::{self, Marker};
+use crate::map::{Basis, Inner, display_of, intrinsic_widths, resolve_pct, taffy_style, uses_pct, uses_pct_size};
 use crate::{BoxKind, FontRegistry, SymbolShape};
 
 pub(crate) type TNode = taffy::NodeId;
@@ -39,7 +41,20 @@ pub(crate) struct Env {
 
 impl Env {
     pub fn new() -> Self {
-        let mut env = Env { font_cx: FontContext::new(), layout_cx: LayoutContext::new(), font_bytes: HashMap::new(), registered: 0, families: Default::default(), checked: Default::default(), shaped: HashMap::new(), no_shape_cache: std::env::var_os("VE_NO_SHAPE_CACHE").is_some(), held: Default::default(), images: None, units: HashMap::new(), measuring: false };
+        let mut env = Env {
+            font_cx: FontContext::new(),
+            layout_cx: LayoutContext::new(),
+            font_bytes: HashMap::new(),
+            registered: 0,
+            families: Default::default(),
+            checked: Default::default(),
+            shaped: HashMap::new(),
+            no_shape_cache: std::env::var_os("VE_NO_SHAPE_CACHE").is_some(),
+            held: Default::default(),
+            images: None,
+            units: HashMap::new(),
+            measuring: false,
+        };
         for face in &crate::fonts::BUNDLED {
             let data = Arc::new(face.sfnt());
             let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
@@ -281,7 +296,8 @@ fn feature_source(cs: &ComputedStyle) -> String {
     let numeric = [(n.tabular, "tnum"), (n.proportional, "pnum"), (n.lining, "lnum"), (n.oldstyle, "onum"), (n.slashed_zero, "zero")];
     let mut tags: Vec<(&[u8], u32)> = numeric.iter().filter(|(on, _)| *on).map(|(_, tag)| (tag.as_bytes(), 1)).collect();
     let l = cs.font_variant_ligatures();
-    let ligatures: [(Option<bool>, &[&str]); 4] = [(l.common, &["liga", "clig"]), (l.discretionary, &["dlig"]), (l.historical, &["hlig"]), (l.contextual, &["calt"])];
+    let ligatures: [(Option<bool>, &[&str]); 4] =
+        [(l.common, &["liga", "clig"]), (l.discretionary, &["dlig"]), (l.historical, &["hlig"]), (l.contextual, &["calt"])];
     for (on, names) in ligatures {
         if let Some(on) = on {
             tags.extend(names.iter().map(|tag| (tag.as_bytes(), u32::from(on))));
@@ -293,12 +309,43 @@ fn feature_source(cs: &ComputedStyle) -> String {
 
 pub(crate) enum Item {
     /// `marker`: the text of an inside list marker, whose `node` is the list item.
-    Text { node: NodeId, owners: Vec<NodeId>, raw: String, style: TextStyle, collapse: bool, range: std::ops::Range<usize>, align: VerticalAlign, marker: bool },
+    Text {
+        node: NodeId,
+        owners: Vec<NodeId>,
+        raw: String,
+        style: TextStyle,
+        collapse: bool,
+        range: std::ops::Range<usize>,
+        align: VerticalAlign,
+        marker: bool,
+    },
     /// An inside `disc`, `circle` or `square` marker: room at the start of the line.
-    Symbol { node: NodeId, shape: SymbolShape, advance: f32, ascent: f32 },
-    Atomic { built: usize, owners: Vec<NodeId>, width: f32, height: f32, baseline: Option<f32>, margin_left: f32, margin_top: f32, align: VerticalAlign },
+    Symbol {
+        node: NodeId,
+        shape: SymbolShape,
+        advance: f32,
+        ascent: f32,
+    },
+    Atomic {
+        built: usize,
+        owners: Vec<NodeId>,
+        width: f32,
+        height: f32,
+        baseline: Option<f32>,
+        margin_left: f32,
+        margin_top: f32,
+        align: VerticalAlign,
+    },
     /// The margin, border and padding at one side of an inline box: room in the line. `size` is border plus padding.
-    Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool, ascent: f32, descent: f32, align: VerticalAlign },
+    Edge {
+        owners: Vec<NodeId>,
+        margin: f32,
+        size: f32,
+        start: bool,
+        ascent: f32,
+        descent: f32,
+        align: VerticalAlign,
+    },
 }
 
 /// One inline formatting context: its items, the string handed to parley, and the shaped layout once built.
@@ -331,11 +378,22 @@ pub(crate) struct Built {
 }
 
 enum Flow {
-    Text { node: NodeId, owners: Vec<NodeId> },
-    Br { node: NodeId, owners: Vec<NodeId> },
+    Text {
+        node: NodeId,
+        owners: Vec<NodeId>,
+    },
+    Br {
+        node: NodeId,
+        owners: Vec<NodeId>,
+    },
     Atomic(NodeId, Vec<NodeId>),
     /// The start or end of an inline box that takes room in its line.
-    Edge { owners: Vec<NodeId>, margin: f32, size: f32, start: bool },
+    Edge {
+        owners: Vec<NodeId>,
+        margin: f32,
+        size: f32,
+        start: bool,
+    },
     Block(NodeId),
     Oof(NodeId),
     Marker(NodeId),
@@ -370,8 +428,17 @@ fn is_replaced(doc: &Document, n: NodeId) -> bool {
 }
 
 /// The size of a replaced box: what the attributes and css give, else the natural size; the other side follows the aspect ratio.
-fn natural_size(cs: &ComputedStyle, w: Option<f32>, h: Option<f32>, natural: Option<(f32, f32)>, missing: (f32, f32), auto_height: bool) -> (Size<Option<f32>>, Option<f32>) {
-    let Some((iw, ih)) = natural.filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0) else { return (Size { width: Some(w.unwrap_or(missing.0)), height: Some(h.unwrap_or(missing.1)) }, None) };
+fn natural_size(
+    cs: &ComputedStyle,
+    w: Option<f32>,
+    h: Option<f32>,
+    natural: Option<(f32, f32)>,
+    missing: (f32, f32),
+    auto_height: bool,
+) -> (Size<Option<f32>>, Option<f32>) {
+    let Some((iw, ih)) = natural.filter(|(iw, ih)| *iw > 0.0 && *ih > 0.0) else {
+        return (Size { width: Some(w.unwrap_or(missing.0)), height: Some(h.unwrap_or(missing.1)) }, None);
+    };
     let ratio = Some(iw / ih);
     let (css_w, css_h) = (matches!(cs.width(), css::Size::Lp(_)), !auto_height && matches!(cs.height(), css::Size::Lp(_)));
     if w.is_none() && h.is_none() && !css_w && !css_h {
@@ -456,7 +523,11 @@ impl<'a> Builder<'a> {
 
     /// The `vertical-align` of a text run: the nearest inline ancestor that shifts it.
     fn inline_vertical_align(&self, owners: &[NodeId]) -> VerticalAlign {
-        owners.iter().rev().filter_map(|o| self.style_of(*o)).map(parley_vertical_align)
+        owners
+            .iter()
+            .rev()
+            .filter_map(|o| self.style_of(*o))
+            .map(parley_vertical_align)
             .find(|a| *a != VerticalAlign::BASELINE)
             .unwrap_or(VerticalAlign::BASELINE)
     }
@@ -586,7 +657,9 @@ impl<'a> Builder<'a> {
                     if plain_inline {
                         owners.push(c);
                         let [start, end] = inline_edges(cs);
-                        let edge = |(margin, size): (f32, f32), start| (margin != 0.0 || size != 0.0).then(|| Flow::Edge { owners: owners.clone(), margin, size, start });
+                        let edge = |(margin, size): (f32, f32), start| {
+                            (margin != 0.0 || size != 0.0).then(|| Flow::Edge { owners: owners.clone(), margin, size, start })
+                        };
                         let close = edge(end, false);
                         out.extend(edge(start, true));
                         self.flatten_into(c, container_inner, owners, out);
@@ -664,7 +737,16 @@ impl<'a> Builder<'a> {
                 Flow::Br { node, owners } => {
                     let parent = self.doc.parent(node)?;
                     let pcs = self.style_of(parent).unwrap_or(bcs);
-                    items.push(Item::Text { node, owners, raw: "\n".to_string(), style: TextStyle::of(pcs), collapse: false, range: 0..0, align: VerticalAlign::BASELINE, marker: false });
+                    items.push(Item::Text {
+                        node,
+                        owners,
+                        raw: "\n".to_string(),
+                        style: TextStyle::of(pcs),
+                        collapse: false,
+                        range: 0..0,
+                        align: VerticalAlign::BASELINE,
+                        marker: false,
+                    });
                 }
                 Flow::Marker(node) => items.extend(self.inside_marker(node)),
                 Flow::Edge { owners, margin, size, start } => {
@@ -718,7 +800,17 @@ impl<'a> Builder<'a> {
         // A flex or grid container's text sits in an anonymous item, which does not inherit `text-overflow`.
         let flex_or_grid = matches!(bcs.display(), css::Display::Flex | css::Display::InlineFlex | css::Display::Grid | css::Display::InlineGrid);
         let ellipsis = bcs.text_overflow() == css::TextOverflow::Ellipsis && bcs.overflow_x() != css::Overflow::Visible && !flex_or_grid;
-        let ifc = Ifc { owner: block, items, text: String::new(), block: TextStyle::of(bcs), nowrap: bcs.text_wrap_mode() == css::TextWrapMode::NoWrap, wrap: bcs.text_wrap_style(), ellipsis, align, layout: None };
+        let ifc = Ifc {
+            owner: block,
+            items,
+            text: String::new(),
+            block: TextStyle::of(bcs),
+            nowrap: bcs.text_wrap_mode() == css::TextWrapMode::NoWrap,
+            wrap: bcs.text_wrap_style(),
+            ellipsis,
+            align,
+            layout: None,
+        };
         let t = keep(&mut self.errors, self.taffy.new_leaf_with_context(taffy::Style::default(), Ctx::Ifc(Box::new(ifc))), "text box")?;
         Some(self.push_built(Built { dom: None, kind: BoxKind::Block, t, children: vec![], ifc: true, in_atomic: false }))
     }
@@ -754,7 +846,9 @@ impl<'a> Builder<'a> {
             alone.max_size.width = TaffyAuto::AUTO;
             keep(&mut self.errors, self.taffy.set_style(t, alone), "intrinsic width");
             let env = &mut *self.env;
-            let r = self.taffy.compute_layout_with_measure(t, Size { width: space, height: AvailableSpace::MaxContent }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
+            let r = self.taffy.compute_layout_with_measure(t, Size { width: space, height: AvailableSpace::MaxContent }, |inputs, _id, ctx, style| {
+                measure(env, inputs, ctx, style)
+            });
             keep(&mut self.errors, r, "intrinsic width");
             let Some(lay) = keep(&mut self.errors, self.taffy.layout(t), "intrinsic width").copied() else { return };
             let edges = if content_box { lay.padding.left + lay.padding.right + lay.border.left + lay.border.right } else { 0.0 };
@@ -771,7 +865,11 @@ impl<'a> Builder<'a> {
     /// Lays out the whole tree at the viewport size.
     pub fn compute_root(&mut self, t: TNode, width: f32, height: f32) {
         let env = &mut *self.env;
-        let r = self.taffy.compute_layout_with_measure(t, Size { width: AvailableSpace::Definite(width), height: AvailableSpace::Definite(height) }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
+        let r = self.taffy.compute_layout_with_measure(
+            t,
+            Size { width: AvailableSpace::Definite(width), height: AvailableSpace::Definite(height) },
+            |inputs, _id, ctx, style| measure(env, inputs, ctx, style),
+        );
         keep(&mut self.errors, r, "layout");
     }
 
@@ -973,7 +1071,11 @@ impl<'a> Builder<'a> {
 
     pub fn compute_subtree(&mut self, t: TNode) {
         let env = &mut *self.env;
-        let r = self.taffy.compute_layout_with_measure(t, Size { width: AvailableSpace::MaxContent, height: AvailableSpace::MaxContent }, |inputs, _id, ctx, style| measure(env, inputs, ctx, style));
+        let r = self.taffy.compute_layout_with_measure(
+            t,
+            Size { width: AvailableSpace::MaxContent, height: AvailableSpace::MaxContent },
+            |inputs, _id, ctx, style| measure(env, inputs, ctx, style),
+        );
         keep(&mut self.errors, r, "inline box layout");
     }
 
@@ -1089,7 +1191,8 @@ pub(crate) fn ensure_layout(env: &mut Env, ifc: &mut Ifc) {
     }
     let b = &ifc.block;
     let default_stack = env.stack(&b.family).into_owned();
-    let stacks: Vec<String> = ifc.items.iter().map(|it| if let Item::Text { style, .. } = it { env.stack(&style.family).into_owned() } else { String::new() }).collect();
+    let stacks: Vec<String> =
+        ifc.items.iter().map(|it| if let Item::Text { style, .. } = it { env.stack(&style.family).into_owned() } else { String::new() }).collect();
     let mut builder = env.layout_cx.ranged_builder(&mut env.font_cx, &text, 1.0, true);
     builder.push_default(StyleProperty::FontFamily(default_stack.as_str().into()));
     builder.push_default(StyleProperty::FontSize(b.size));

@@ -55,10 +55,13 @@ fn dom_and_style_basics() {
 
 #[test]
 fn meta_content_and_name_are_reflected() {
-    let mut p = open("meta", r#"<head><meta name="duration" content="5.5"><meta charset="utf-8"></head><body><script>
+    let mut p = open(
+        "meta",
+        r#"<head><meta name="duration" content="5.5"><meta charset="utf-8"></head><body><script>
         const m = document.querySelector('meta[name="duration"]');
         window.out = [parseFloat(m.content), m.name, m instanceof HTMLMetaElement, document.querySelector('meta[charset]').charset];
-    </script></body>"#);
+    </script></body>"#,
+    );
     assert!(p.errors().is_empty(), "{:?}", p.errors());
     assert_eq!(value(&mut p, "window.out"), r#"[5.5,"duration",true,"utf-8"]"#);
 }
@@ -119,7 +122,10 @@ fn modules_with_top_level_await_and_relative_imports() {
     let page = temp_page(
         "modules",
         &[
-            ("page.html", r#"<body><script type="module">import { n } from './lib/n.js'; await Promise.resolve(); window.got = n + 1; await document.fonts.ready;</script></body>"#),
+            (
+                "page.html",
+                r#"<body><script type="module">import { n } from './lib/n.js'; await Promise.resolve(); window.got = n + 1; await document.fonts.ready;</script></body>"#,
+            ),
             ("lib/n.js", "export const n = 41;"),
         ],
     );
@@ -298,7 +304,10 @@ fn video_element_reports_the_stream_and_follows_current_time() {
             err: document.getElementById('m').error !== null, mReady: document.getElementById('m').readyState, paused: v.paused };
         })()"#,
     );
-    assert_eq!(json, r#"{"w":320,"h":180,"d":20,"ready":4,"during":true,"after":false,"at":1.5,"clamped":20,"frames":320,"err":true,"mReady":0,"paused":true}"#);
+    assert_eq!(
+        json,
+        r#"{"w":320,"h":180,"d":20,"ready":4,"during":true,"after":false,"at":1.5,"clamped":20,"frames":320,"err":true,"mReady":0,"paused":true}"#
+    );
 }
 
 #[test]
@@ -423,11 +432,14 @@ fn a_css_font_face_reads_loaded_after_ready_only_when_text_uses_it() {
 
 #[test]
 fn text_and_comment_nodes_have_before_after_and_replace_with() {
-    let mut p = open("child-node", r#"<body><p id=p>b</p><script type="module">
+    let mut p = open(
+        "child-node",
+        r#"<body><p id=p>b</p><script type="module">
     const t = document.getElementById('p').firstChild;
     t.before('a'); t.after(document.createElement('i')); t.replaceWith('B');
     window.out = document.getElementById('p').innerHTML;
-    </script></body>"#);
+    </script></body>"#,
+    );
     assert_eq!(value(&mut p, "window.out"), r#""aB<i></i>""#);
 }
 

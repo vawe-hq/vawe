@@ -57,7 +57,12 @@ pub(crate) fn items(rect: Rect, radii: CornerRadii, edges: [Edge; 4]) -> Vec<Dis
     if whole {
         return vec![DisplayItem::FillPath { path: ring(rect, radii, [0.0; 4], widths), brush }];
     }
-    ORDER.iter().enumerate().filter(|(_, side)| edges[**side].shown()).flat_map(|(turn, &side)| one_side(rect, radii, &edges, side, &ORDER[turn + 1..])).collect()
+    ORDER
+        .iter()
+        .enumerate()
+        .filter(|(_, side)| edges[**side].shown())
+        .flat_map(|(turn, &side)| one_side(rect, radii, &edges, side, &ORDER[turn + 1..]))
+        .collect()
 }
 
 /// A box shadow under corners that differ: the shape itself, blurred, where the box does not cover it (or, inset, inside it).
@@ -337,11 +342,18 @@ mod tests {
     fn narrow_dots_end_in_whole_dots() {
         assert_eq!(line(9, 1), "#.#.#.#.#");
         assert_eq!(line(10, 1), "##.#.#.#.#");
-        for (length, start, end) in [(97, "##.##..##..##", "##..##..##"), (98, "##..##..##..#", "##..##..##"), (100, "##.##..##..##", "..##..##.##"), (103, "##...##..##..", "##..##..##")] {
+        for (length, start, end) in [
+            (97, "##.##..##..##", "##..##..##"),
+            (98, "##..##..##..#", "##..##..##"),
+            (100, "##.##..##..##", "..##..##.##"),
+            (103, "##...##..##..", "##..##..##"),
+        ] {
             let line = line(length, 2);
             assert!(line.starts_with(start) && line.ends_with(end), "2px in {length}px: {line}");
         }
-        for (length, start, end) in [(97, "###..###...###", "###...###..###"), (98, "###..###...###", "###...###...###"), (100, "###....###...#", "###...###...###")] {
+        for (length, start, end) in
+            [(97, "###..###...###", "###...###..###"), (98, "###..###...###", "###...###...###"), (100, "###....###...#", "###...###...###")]
+        {
             let line = line(length, 3);
             assert!(line.starts_with(start) && line.ends_with(end), "3px in {length}px: {line}");
         }

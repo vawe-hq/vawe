@@ -182,11 +182,8 @@ impl Timing {
         };
         let Some(active_time) = active_time else { return out };
 
-        let overall = if self.duration_ms == 0.0 {
-            if out.phase == Phase::Before { 0.0 } else { self.iterations }
-        } else {
-            active_time / self.duration_ms
-        } + self.iteration_start;
+        let overall = if self.duration_ms == 0.0 { if out.phase == Phase::Before { 0.0 } else { self.iterations } } else { active_time / self.duration_ms }
+            + self.iteration_start;
 
         let mut simple = if overall.is_infinite() { self.iteration_start % 1.0 } else { overall % 1.0 };
         if simple == 0.0 && matches!(out.phase, Phase::Active | Phase::After) && active_time == active_duration && self.iterations != 0.0 {

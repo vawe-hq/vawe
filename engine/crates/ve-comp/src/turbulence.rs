@@ -149,7 +149,12 @@ impl Params {
             }
             let width = (tw * fx + 0.5) as i64;
             let height = (th * fy + 0.5) as i64;
-            stitch = Some(Stitch { width, height, wrap_x: (tx * fx + PERLIN_N as f64 + width as f64) as i64, wrap_y: (ty * fy + PERLIN_N as f64 + height as f64) as i64 });
+            stitch = Some(Stitch {
+                width,
+                height,
+                wrap_x: (tx * fx + PERLIN_N as f64 + width as f64) as i64,
+                wrap_y: (ty * fy + PERLIN_N as f64 + height as f64) as i64,
+            });
         }
         let mut sum = 0.0f64;
         let mut vec = [point[0] * fx, point[1] * fy];

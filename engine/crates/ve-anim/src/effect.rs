@@ -1,9 +1,9 @@
 //! A keyframe effect: normalised keyframes (offsets, easing), per-property tracks, and sampling at a progress.
 
+use crate::css::split_top;
 use crate::custom::{CustomPage, CustomTrack};
 use crate::easing::Easing;
 use crate::timing::Timing;
-use crate::css::split_top;
 use crate::value::{AnimValue, camel_to_kebab, interpolate};
 use lightningcss::properties::{Property as P, PropertyId};
 use lightningcss::values::color::RGBA;
@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use ve_dom::NodeId;
 use ve_style::registered::RegisteredProperty;
-use ve_style::typed::{ComputedStyle, Longhand, parse_declaration, wide_longhands, unalias};
+use ve_style::typed::{ComputedStyle, Longhand, parse_declaration, unalias, wide_longhands};
 
 /// What the effect needs from the style system while it samples.
 pub trait SampleContext {
@@ -197,7 +197,13 @@ impl Effect {
                 let frames = keyframes
                     .iter()
                     .zip(&per_keyframe)
-                    .filter_map(|(k, values)| values.iter().find(|(p, _)| *p == prop).map(|(_, v)| TrackFrame { offset: k.computed_offset, value: v.clone(), easing: k.easing.clone() }))
+                    .filter_map(|(k, values)| {
+                        values.iter().find(|(p, _)| *p == prop).map(|(_, v)| TrackFrame {
+                            offset: k.computed_offset,
+                            value: v.clone(),
+                            easing: k.easing.clone(),
+                        })
+                    })
                     .collect();
                 Track { prop, frames, memo: None }
             })
@@ -523,7 +529,11 @@ mod tests {
 
     #[test]
     fn offsets_are_distributed() {
-        let k = normalize_keyframes(&[kf(None, &[("a", "1")]), kf(None, &[("a", "2")]), kf(Some(0.8), &[("a", "3")]), kf(None, &[("a", "4")]), kf(None, &[("a", "5")])], &Easing::Linear).unwrap();
+        let k = normalize_keyframes(
+            &[kf(None, &[("a", "1")]), kf(None, &[("a", "2")]), kf(Some(0.8), &[("a", "3")]), kf(None, &[("a", "4")]), kf(None, &[("a", "5")])],
+            &Easing::Linear,
+        )
+        .unwrap();
         let o: Vec<f64> = k.iter().map(|k| k.computed_offset).collect();
         assert_eq!(o[0], 0.0);
         assert!((o[1] - 0.4).abs() < 1e-12);
@@ -550,7 +560,8 @@ mod tests {
                 (p == "opacity").then(|| "0.2".to_string())
             }
         }
-        let mut e = Effect::new(Some(NodeId(3)), &[kf(None, &[("opacity", "1")])], Timing { fill: FillMode::Both, ..Timing::default() }, Easing::Linear).unwrap();
+        let mut e =
+            Effect::new(Some(NodeId(3)), &[kf(None, &[("opacity", "1")])], Timing { fill: FillMode::Both, ..Timing::default() }, Easing::Linear).unwrap();
         let mut out = Vec::new();
         e.sample(0.5, &Base, &mut out);
         assert_eq!(out[0].1.css(), "0.6");
@@ -606,7 +617,13 @@ mod tests {
                 None
             }
         }
-        let mut e = Effect::new(Some(NodeId(1)), &[kf(Some(0.0), &[("translate", "0 0")]), kf(Some(1.0), &[("translate", "calc(var(--vw) * 0.05) 0")])], Timing::default(), Easing::Linear).unwrap();
+        let mut e = Effect::new(
+            Some(NodeId(1)),
+            &[kf(Some(0.0), &[("translate", "0 0")]), kf(Some(1.0), &[("translate", "calc(var(--vw) * 0.05) 0")])],
+            Timing::default(),
+            Easing::Linear,
+        )
+        .unwrap();
         let mut out = Vec::new();
         e.sample(0.5, &Vars, &mut out);
         assert_eq!(out[0].1.css(), "48px");
@@ -623,7 +640,10 @@ mod tests {
                 (p == "color").then(|| self.1.to_string())
             }
         }
-        let frames = [kf(Some(0.0), &[("translate", "0 0"), ("color", "currentcolor")]), kf(Some(1.0), &[("translate", "calc(var(--vw) * 0.05) 0"), ("color", "rgb(0, 0, 0)")])];
+        let frames = [
+            kf(Some(0.0), &[("translate", "0 0"), ("color", "currentcolor")]),
+            kf(Some(1.0), &[("translate", "calc(var(--vw) * 0.05) 0"), ("color", "rgb(0, 0, 0)")]),
+        ];
         let mut e = Effect::new(Some(NodeId(1)), &frames, Timing::default(), Easing::Linear).unwrap();
         let mut sample = |page: &Page| {
             let mut out = Vec::new();

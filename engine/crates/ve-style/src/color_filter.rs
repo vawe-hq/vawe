@@ -17,7 +17,8 @@ pub enum ColorFunction {
 }
 
 impl ColorFunction {
-    const ALL: [ColorFunction; 8] = [Self::Brightness, Self::Contrast, Self::Saturate, Self::Grayscale, Self::Sepia, Self::HueRotate, Self::Invert, Self::Opacity];
+    const ALL: [ColorFunction; 8] =
+        [Self::Brightness, Self::Contrast, Self::Saturate, Self::Grayscale, Self::Sepia, Self::HueRotate, Self::Invert, Self::Opacity];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -82,20 +83,52 @@ fn blend_identity(m: ColorMatrix, amount: f32) -> ColorMatrix {
 fn saturate(s: f32) -> ColorMatrix {
     let (r, g, b) = (0.2126, 0.7152, 0.0722);
     [
-        r + (1.0 - r) * s, g - g * s, b - b * s, 0.0, 0.0,
-        r - r * s, g + (1.0 - g) * s, b - b * s, 0.0, 0.0,
-        r - r * s, g - g * s, b + (1.0 - b) * s, 0.0, 0.0,
-        0.0, 0.0, 0.0, 1.0, 0.0,
+        r + (1.0 - r) * s,
+        g - g * s,
+        b - b * s,
+        0.0,
+        0.0,
+        r - r * s,
+        g + (1.0 - g) * s,
+        b - b * s,
+        0.0,
+        0.0,
+        r - r * s,
+        g - g * s,
+        b + (1.0 - b) * s,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
     ]
 }
 
 fn hue_rotate(deg: f32) -> ColorMatrix {
     let (s, c) = deg.to_radians().sin_cos();
     [
-        0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0.0, 0.0,
-        0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.140, 0.072 - c * 0.072 - s * 0.283, 0.0, 0.0,
-        0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072, 0.0, 0.0,
-        0.0, 0.0, 0.0, 1.0, 0.0,
+        0.213 + c * 0.787 - s * 0.213,
+        0.715 - c * 0.715 - s * 0.715,
+        0.072 - c * 0.072 + s * 0.928,
+        0.0,
+        0.0,
+        0.213 - c * 0.213 + s * 0.143,
+        0.715 + c * 0.285 + s * 0.140,
+        0.072 - c * 0.072 - s * 0.283,
+        0.0,
+        0.0,
+        0.213 - c * 0.213 - s * 0.787,
+        0.715 - c * 0.715 + s * 0.715,
+        0.072 + c * 0.928 + s * 0.072,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
     ]
 }
 
@@ -118,7 +151,8 @@ mod tests {
         assert_eq!(grey, run(ColorFunction::Saturate, 0.0, px));
         assert!(grey[0] == grey[1] && grey[1] == grey[2], "{grey:?}");
         for f in ColorFunction::ALL {
-            let same = if matches!(f, ColorFunction::Brightness | ColorFunction::Contrast | ColorFunction::Saturate | ColorFunction::Opacity) { 1.0 } else { 0.0 };
+            let same =
+                if matches!(f, ColorFunction::Brightness | ColorFunction::Contrast | ColorFunction::Saturate | ColorFunction::Opacity) { 1.0 } else { 0.0 };
             assert_eq!(run(f, same, px), [204, 102, 51, 128], "{}", f.name());
             assert_eq!(ColorFunction::from_name(f.name()), Some(f));
         }

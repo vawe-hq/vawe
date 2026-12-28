@@ -29,6 +29,13 @@ fn run(page: &Path, out: &Path, size: (u32, u32)) -> Result<(), Box<dyn std::err
         eprintln!("page error: {e}");
     }
     let t = r.timings;
-    eprintln!("js {:.1} ms, style {:.1} ms, layout {:.1} ms, paint {:.1} ms, gpu {:.1} ms", t.js.as_secs_f64() * 1e3, t.style.as_secs_f64() * 1e3, t.layout.as_secs_f64() * 1e3, t.paint.as_secs_f64() * 1e3, t.gpu.as_secs_f64() * 1e3);
+    eprintln!(
+        "js {:.1} ms, style {:.1} ms, layout {:.1} ms, paint {:.1} ms, gpu {:.1} ms",
+        t.js.as_secs_f64() * 1e3,
+        t.style.as_secs_f64() * 1e3,
+        t.layout.as_secs_f64() * 1e3,
+        t.paint.as_secs_f64() * 1e3,
+        t.gpu.as_secs_f64() * 1e3
+    );
     Ok(())
 }

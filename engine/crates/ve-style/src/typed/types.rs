@@ -149,15 +149,44 @@ pub enum Paint {
 /// One function of a `transform` list, lengths resolved against the font size and viewport, angles in radians.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TransformOp {
-    Translate { x: LengthPercentage, y: LengthPercentage },
-    Scale { x: f32, y: f32 },
+    Translate {
+        x: LengthPercentage,
+        y: LengthPercentage,
+    },
+    Scale {
+        x: f32,
+        y: f32,
+    },
     Rotate(f32),
-    Skew { x: f32, y: f32 },
-    Matrix { a: f32, b: f32, c: f32, d: f32, e: f32, f: f32 },
-    Translate3d { x: LengthPercentage, y: LengthPercentage, z: f32 },
-    Scale3d { x: f32, y: f32, z: f32 },
+    Skew {
+        x: f32,
+        y: f32,
+    },
+    Matrix {
+        a: f32,
+        b: f32,
+        c: f32,
+        d: f32,
+        e: f32,
+        f: f32,
+    },
+    Translate3d {
+        x: LengthPercentage,
+        y: LengthPercentage,
+        z: f32,
+    },
+    Scale3d {
+        x: f32,
+        y: f32,
+        z: f32,
+    },
     /// A rotation about the axis `(x, y, z)`; `rotateX(a)` is `(1, 0, 0, a)`.
-    Rotate3d { x: f32, y: f32, z: f32, angle: f32 },
+    Rotate3d {
+        x: f32,
+        y: f32,
+        z: f32,
+        angle: f32,
+    },
     /// `perspective(d)` in px; `perspective(none)` is no op.
     Perspective(f32),
     /// `matrix3d()` in its column-major order.
@@ -196,8 +225,16 @@ pub struct Shadow {
 pub enum FilterOp {
     Blur(f32),
     /// `amount` is a number (1 for 100%), or degrees for `hue-rotate`.
-    Color { function: crate::ColorFunction, amount: f32 },
-    DropShadow { dx: f32, dy: f32, blur: f32, color: ColorValue },
+    Color {
+        function: crate::ColorFunction,
+        amount: f32,
+    },
+    DropShadow {
+        dx: f32,
+        dy: f32,
+        blur: f32,
+        color: ColorValue,
+    },
     /// `url(#id)`: the id of an svg `<filter>` element (the text after the `#`).
     Url(String),
 }

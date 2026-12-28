@@ -7,8 +7,8 @@ use deno_core::{OpState, op2};
 use deno_error::JsErrorBox;
 use std::path::PathBuf;
 use ve_anim::{AnimationId, AnimationSource, Direction, Easing, Effect, FillMode, KeyframeInput, PlayState, Timing};
-use ve_style::inline;
 use ve_dom::{Document, Namespace, NodeId, NodeKind};
+use ve_style::inline;
 
 fn ps(state: &mut OpState) -> &mut PageState {
     state.borrow_mut::<PageState>()
@@ -29,17 +29,26 @@ fn valid(doc: &Document, id: u32) -> bool {
 #[string]
 fn op_ve_node_meta(state: &mut OpState, id: u32) -> String {
     (|| -> Value {
-    let doc = &ps(state).document;
-    if !valid(doc, id) {
-        return json!([0, "", 0]);
-    }
-    match &doc.node(node(id)).kind {
-        NodeKind::Document => json!([9, "", 0]),
-        NodeKind::Element(e) => json!([1, e.tag, match e.namespace { Namespace::Html => 0, Namespace::Svg => 1, _ => 2 }]),
-        NodeKind::Text(_) => json!([3, "#text", 0]),
-        NodeKind::Comment(_) => json!([8, "#comment", 0]),
-    }
-})().to_string()
+        let doc = &ps(state).document;
+        if !valid(doc, id) {
+            return json!([0, "", 0]);
+        }
+        match &doc.node(node(id)).kind {
+            NodeKind::Document => json!([9, "", 0]),
+            NodeKind::Element(e) => json!([
+                1,
+                e.tag,
+                match e.namespace {
+                    Namespace::Html => 0,
+                    Namespace::Svg => 1,
+                    _ => 2,
+                }
+            ]),
+            NodeKind::Text(_) => json!([3, "#text", 0]),
+            NodeKind::Comment(_) => json!([8, "#comment", 0]),
+        }
+    })()
+    .to_string()
 }
 
 #[op2(fast)]
@@ -284,7 +293,9 @@ fn op_ve_clone(state: &mut OpState, id: u32, deep: bool) -> u32 {
 #[serde]
 fn op_ve_query_all(state: &mut OpState, scope: u32, #[string] selector: String) -> Result<Vec<u32>, JsErrorBox> {
     let PageState { document, host, .. } = ps(state);
-    host.query_selector_all(document, node(scope), &selector).map(|v| v.into_iter().map(|n| n.0).collect()).map_err(|e| JsErrorBox::generic(format!("SyntaxError: {e}")))
+    host.query_selector_all(document, node(scope), &selector)
+        .map(|v| v.into_iter().map(|n| n.0).collect())
+        .map_err(|e| JsErrorBox::generic(format!("SyntaxError: {e}")))
 }
 
 #[op2(fast)]
@@ -439,21 +450,20 @@ fn parse_timing(v: &Value) -> Result<Timing, JsErrorBox> {
 }
 
 fn parse_keyframes(v: &Value) -> Vec<KeyframeInput> {
-    v.as_array()
-        .map_or_else(Vec::new, |a| {
-            a.iter()
-                .map(|k| KeyframeInput {
-                    offset: k.get("offset").filter(|x| !x.is_null()).map(|x| num(x, f64::NAN)),
-                    easing: k.get("easing").and_then(Value::as_str).map(str::to_string),
-                    composite: k.get("composite").and_then(Value::as_str).map(str::to_string),
-                    props: k
-                        .get("props")
-                        .and_then(Value::as_array)
-                        .map(|p| p.iter().filter_map(|kv| Some((kv.get(0)?.as_str()?.to_string(), kv.get(1)?.as_str()?.to_string()))).collect())
-                        .unwrap_or_else(Vec::new),
-                })
-                .collect()
-        })
+    v.as_array().map_or_else(Vec::new, |a| {
+        a.iter()
+            .map(|k| KeyframeInput {
+                offset: k.get("offset").filter(|x| !x.is_null()).map(|x| num(x, f64::NAN)),
+                easing: k.get("easing").and_then(Value::as_str).map(str::to_string),
+                composite: k.get("composite").and_then(Value::as_str).map(str::to_string),
+                props: k
+                    .get("props")
+                    .and_then(Value::as_array)
+                    .map(|p| p.iter().filter_map(|kv| Some((kv.get(0)?.as_str()?.to_string(), kv.get(1)?.as_str()?.to_string()))).collect())
+                    .unwrap_or_else(Vec::new),
+            })
+            .collect()
+    })
 }
 
 fn parse_json(s: &str) -> Result<Value, JsErrorBox> {
@@ -485,15 +495,24 @@ fn opt(v: Option<f64>) -> Value {
 #[string]
 fn op_ve_anim_info(state: &mut OpState, id: u32) -> String {
     (|| -> Value {
-    let tl = &ps(state).timeline;
-    let a = AnimationId(id);
-    let Some(anim) = tl.get(a) else { return Value::Null };
-    let (kind, name) = match &anim.source {
-        AnimationSource::Waapi => (0, String::new()),
-        AnimationSource::Css { name, .. } => (1, name.clone()),
-    };
-    json!([opt(tl.current_time_of(a)), opt(tl.start_time_of(a)), tl.playback_rate_of(a), tl.play_state(a).name(), anim.effect.target.map_or(-1, |n| n.0 as i64), kind, name])
-})().to_string()
+        let tl = &ps(state).timeline;
+        let a = AnimationId(id);
+        let Some(anim) = tl.get(a) else { return Value::Null };
+        let (kind, name) = match &anim.source {
+            AnimationSource::Waapi => (0, String::new()),
+            AnimationSource::Css { name, .. } => (1, name.clone()),
+        };
+        json!([
+            opt(tl.current_time_of(a)),
+            opt(tl.start_time_of(a)),
+            tl.playback_rate_of(a),
+            tl.play_state(a).name(),
+            anim.effect.target.map_or(-1, |n| n.0 as i64),
+            kind,
+            name
+        ])
+    })()
+    .to_string()
 }
 
 /// The play state as an index into `idle running paused finished`, or -1 when there is no such animation.
@@ -544,17 +563,18 @@ fn op_ve_anim_do(state: &mut OpState, id: u32, #[string] cmd: String, arg: f64, 
 #[string]
 fn op_ve_anim_computed_timing(state: &mut OpState, id: u32) -> String {
     {
-    let tl = &ps(state).timeline;
-    let a = AnimationId(id);
-    let c = tl.computed_timing(a);
-    let t = &tl.get(a).unwrap().effect.timing;
-    json!({
-        "delay": t.delay_ms, "endDelay": t.end_delay_ms, "fill": if t.fill == FillMode::Auto { "none" } else { t.fill.name() },
-        "iterationStart": t.iteration_start, "iterations": opt(Some(t.iterations)), "duration": opt(Some(t.duration_ms)),
-        "direction": t.direction.name(), "endTime": opt(Some(c.end_time)), "activeDuration": opt(Some(c.active_duration)),
-        "localTime": opt(c.local_time), "progress": opt(c.progress), "currentIteration": opt(c.current_iteration),
-    })
-}.to_string()
+        let tl = &ps(state).timeline;
+        let a = AnimationId(id);
+        let c = tl.computed_timing(a);
+        let t = &tl.get(a).unwrap().effect.timing;
+        json!({
+            "delay": t.delay_ms, "endDelay": t.end_delay_ms, "fill": if t.fill == FillMode::Auto { "none" } else { t.fill.name() },
+            "iterationStart": t.iteration_start, "iterations": opt(Some(t.iterations)), "duration": opt(Some(t.duration_ms)),
+            "direction": t.direction.name(), "endTime": opt(Some(c.end_time)), "activeDuration": opt(Some(c.active_duration)),
+            "localTime": opt(c.local_time), "progress": opt(c.progress), "currentIteration": opt(c.current_iteration),
+        })
+    }
+    .to_string()
 }
 
 #[op2(fast)]
@@ -581,16 +601,17 @@ fn op_ve_anim_set_keyframes(state: &mut OpState, id: u32, #[string] keyframes: S
 #[string]
 fn op_ve_anim_keyframes(state: &mut OpState, id: u32) -> String {
     (|| -> Value {
-    let tl = &ps(state).timeline;
-    let Some(a) = tl.get(AnimationId(id)) else { return json!([]) };
-    Value::Array(
-        a.effect
-            .keyframes()
-            .iter()
-            .map(|k| json!({"offset": k.offset, "computedOffset": k.computed_offset, "easing": k.easing_text, "composite": k.composite, "props": k.props}))
-            .collect(),
-    )
-})().to_string()
+        let tl = &ps(state).timeline;
+        let Some(a) = tl.get(AnimationId(id)) else { return json!([]) };
+        Value::Array(
+            a.effect
+                .keyframes()
+                .iter()
+                .map(|k| json!({"offset": k.offset, "computedOffset": k.computed_offset, "easing": k.easing_text, "composite": k.composite, "props": k.props}))
+                .collect(),
+        )
+    })()
+    .to_string()
 }
 
 #[op2]
@@ -620,13 +641,20 @@ fn op_ve_timeline_time(state: &mut OpState) -> f64 {
 #[string]
 fn op_ve_font_faces(state: &mut OpState) -> String {
     {
-    let PageState { document, host, .. } = ps(state);
-    Value::Array(host.font_faces(document).into_iter().map(|f| json!({"family": f.family, "weight": f.weight, "style": f.style, "path": f.path})).collect())
-}.to_string()
+        let PageState { document, host, .. } = ps(state);
+        Value::Array(host.font_faces(document).into_iter().map(|f| json!({"family": f.family, "weight": f.weight, "style": f.style, "path": f.path})).collect())
+    }
+    .to_string()
 }
 
 #[op2(fast)]
-fn op_ve_font_load(state: &mut OpState, #[string] family: String, #[string] weight: String, #[string] style: String, #[string] src: String) -> Result<(), JsErrorBox> {
+fn op_ve_font_load(
+    state: &mut OpState,
+    #[string] family: String,
+    #[string] weight: String,
+    #[string] style: String,
+    #[string] src: String,
+) -> Result<(), JsErrorBox> {
     let s = ps(state);
     let path = if src.is_empty() { String::new() } else { resolve_path(&s.env.base_dir, &s.env.root_dir, &src)?.display().to_string() };
     let face = FontFaceDecl { family, weight, style, path };
@@ -768,7 +796,6 @@ mod async_ops {
 }
 use async_ops::op_ve_yield;
 
-
 // ---- canvas 2d ------------------------------------------------------------------------------------------------------
 
 struct CanvasEnv<'a> {
@@ -820,7 +847,9 @@ fn op_ve_image_prepare(state: &mut OpState, #[string] url: String) -> String {
     if let Some(Some(b)) = s.images.get(&url) {
         return json!({ "size": [b.width(), b.height()] }).to_string();
     }
-    let Some(text) = ve_image::data_url::decode(&url).and_then(|b| String::from_utf8(b).ok()) else { return json!({ "error": "the SVG image does not decode" }).to_string() };
+    let Some(text) = ve_image::data_url::decode(&url).and_then(|b| String::from_utf8(b).ok()) else {
+        return json!({ "error": "the SVG image does not decode" }).to_string();
+    };
     if !text.contains("foreignObject") {
         return "{}".into();
     }
@@ -913,11 +942,73 @@ fn op_ve_canvas_data_url(state: &mut OpState, id: u32, w: u32, h: u32) -> String
 deno_core::extension!(
     ve_page,
     ops = [
-        op_ve_node_meta, op_ve_parent, op_ve_children, op_ve_root, op_ve_is_connected, op_ve_owner_document, op_ve_frame_document, op_ve_document_version, op_ve_unsupported, op_ve_fonts_settle, op_ve_client_rect, op_ve_create_element, op_ve_create_text, op_ve_append, op_ve_insert_before, op_ve_remove, op_ve_text_content,
-        op_ve_set_text_content, op_ve_attr_get, op_ve_attr_set, op_ve_attr_remove, op_ve_attr_list, op_ve_serialize, op_ve_set_inner_html, op_ve_template_content, op_ve_clone, op_ve_query_all, op_ve_matches, op_ve_by_id,
-        op_ve_style_get, op_ve_style_priority, op_ve_style_set, op_ve_style_names, op_ve_computed_get, op_ve_computed_names, op_ve_set_sheet, op_ve_pseudo, op_ve_rect, op_ve_anim_create, op_ve_anim_info, op_ve_anim_state, op_ve_anim_do,
-        op_ve_anim_computed_timing, op_ve_anim_set_timing, op_ve_anim_set_keyframes, op_ve_anim_keyframes, op_ve_doc_animations, op_ve_node_animations, op_ve_timeline_time,
-        op_ve_font_faces, op_ve_font_load, op_ve_style_sheets, op_ve_image_prepare, op_ve_read_file, op_ve_file_exists, op_ve_image_size, op_ve_video_info, op_ve_video_seek, op_ve_page_info, op_ve_console, op_ve_report_error, op_ve_eval_result, op_ve_yield,
-        op_ve_canvas_exec, op_ve_canvas_reset, op_ve_canvas_get_image, op_ve_canvas_put_image, op_ve_canvas_data_url,
+        op_ve_node_meta,
+        op_ve_parent,
+        op_ve_children,
+        op_ve_root,
+        op_ve_is_connected,
+        op_ve_owner_document,
+        op_ve_frame_document,
+        op_ve_document_version,
+        op_ve_unsupported,
+        op_ve_fonts_settle,
+        op_ve_client_rect,
+        op_ve_create_element,
+        op_ve_create_text,
+        op_ve_append,
+        op_ve_insert_before,
+        op_ve_remove,
+        op_ve_text_content,
+        op_ve_set_text_content,
+        op_ve_attr_get,
+        op_ve_attr_set,
+        op_ve_attr_remove,
+        op_ve_attr_list,
+        op_ve_serialize,
+        op_ve_set_inner_html,
+        op_ve_template_content,
+        op_ve_clone,
+        op_ve_query_all,
+        op_ve_matches,
+        op_ve_by_id,
+        op_ve_style_get,
+        op_ve_style_priority,
+        op_ve_style_set,
+        op_ve_style_names,
+        op_ve_computed_get,
+        op_ve_computed_names,
+        op_ve_set_sheet,
+        op_ve_pseudo,
+        op_ve_rect,
+        op_ve_anim_create,
+        op_ve_anim_info,
+        op_ve_anim_state,
+        op_ve_anim_do,
+        op_ve_anim_computed_timing,
+        op_ve_anim_set_timing,
+        op_ve_anim_set_keyframes,
+        op_ve_anim_keyframes,
+        op_ve_doc_animations,
+        op_ve_node_animations,
+        op_ve_timeline_time,
+        op_ve_font_faces,
+        op_ve_font_load,
+        op_ve_style_sheets,
+        op_ve_image_prepare,
+        op_ve_read_file,
+        op_ve_file_exists,
+        op_ve_image_size,
+        op_ve_video_info,
+        op_ve_video_seek,
+        op_ve_page_info,
+        op_ve_console,
+        op_ve_report_error,
+        op_ve_eval_result,
+        op_ve_yield,
+        op_ve_canvas_exec,
+        op_ve_canvas_reset,
+        op_ve_canvas_get_image,
+        op_ve_canvas_put_image,
+        op_ve_canvas_data_url,
     ],
 );
