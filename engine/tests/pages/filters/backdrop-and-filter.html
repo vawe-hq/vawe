@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="duration" content="2"><meta name="aspect" content="16:9"><meta name="verify-size" content="1920x1080">
+<style>
+* { margin: 0; box-sizing: border-box }
+body { width: 1920px; height: 1080px; position: relative; overflow: hidden; background: repeating-linear-gradient(115deg, #1d3557 0 60px, #e63946 60px 120px, #f1faee 120px 180px) }
+.card { position: absolute; width: 480px; height: 380px; border-radius: 40px; background: rgba(255, 255, 255, .25); backdrop-filter: blur(18px) }
+.dot { position: absolute; left: 140px; top: 90px; width: 200px; height: 200px; border-radius: 50%; background: #2a9d8f }
+#a { left: 100px; top: 100px; filter: brightness(1) }
+#b { left: 720px; top: 100px; filter: brightness(1.5) }
+#c { left: 1340px; top: 100px; filter: grayscale(1) }
+#d { left: 100px; top: 600px; filter: blur(6px) }
+#e { left: 720px; top: 600px; filter: hue-rotate(120deg) }
+#f { left: 1340px; top: 600px; filter: drop-shadow(0 20px 20px #000) }
+@keyframes glow { from { filter: brightness(1) } to { filter: brightness(1.6) } }
+#a { animation: glow 2s linear both }
+</style></head><body>
+<div class="card" id="a"><div class="dot"></div></div>
+<div class="card" id="b"><div class="dot"></div></div>
+<div class="card" id="c"><div class="dot"></div></div>
+<div class="card" id="d"><div class="dot"></div></div>
+<div class="card" id="e"><div class="dot"></div></div>
+<div class="card" id="f"><div class="dot"></div></div>
+</body></html>

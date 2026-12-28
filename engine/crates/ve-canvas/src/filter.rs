@@ -145,7 +145,7 @@ pub fn apply(pm: &mut Pixmap, list: &[Filter]) {
             Filter::DropShadow { dx, dy, blur, color } => {
                 let mut sh = pm.clone();
                 if *blur > 0.0 {
-                    crate::blur::gaussian(&mut sh, blur / 2.0, blur / 2.0);
+                    crate::blur::gaussian(&mut sh, *blur, *blur);
                 }
                 tint(&mut sh, *color);
                 let mut out = Pixmap::new(pm.width(), pm.height()).unwrap();

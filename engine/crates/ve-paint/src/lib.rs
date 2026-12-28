@@ -14,7 +14,7 @@ pub fn filter_margin(filters: &[Filter], [a, b, c, d, ..]: [f64; 6]) -> u32 {
         .iter()
         .map(|f| match f {
             Filter::Blur(r) => 3.0 * f64::from(*r) * scale,
-            Filter::DropShadow { dx, dy, blur, .. } => 1.5 * f64::from(*blur) * scale + scale * f64::from(dx.abs().max(dy.abs())),
+            Filter::DropShadow { dx, dy, sigma, .. } => 3.0 * f64::from(*sigma) * scale + scale * f64::from(dx.abs().max(dy.abs())),
             Filter::Matrix(_) | Filter::Svg(_) => 0.0,
         })
         .sum();
@@ -22,6 +22,7 @@ pub fn filter_margin(filters: &[Filter], [a, b, c, d, ..]: [f64; 6]) -> u32 {
 }
 mod decoration;
 pub mod image;
+mod planes;
 mod resample;
 #[cfg(feature = "vello")]
 pub mod scene;
@@ -229,10 +230,11 @@ pub enum Filter {
     Blur(f32),
     /// A colour function: `brightness()`, `saturate()` and the rest.
     Matrix(ve_style::ColorMatrix),
+    /// Filter Effects 1: the third length is the standard deviation, not a blur radius as in `box-shadow`.
     DropShadow {
         dx: f32,
         dy: f32,
-        blur: f32,
+        sigma: f32,
         color: Rgba,
     },
     /// `filter: url(#id)` or an svg `filter` attribute, resolved to its primitives.

@@ -682,8 +682,8 @@ impl State<'_> {
                     reach += 3.0 * sigma;
                     ops.push(FilterOp::Blur { sigma: sigma as f32 });
                 }
-                Filter::DropShadow { dx, dy, blur, color: c } => {
-                    let sigma = *blur as f64 / 2.0 * scale;
+                Filter::DropShadow { dx, dy, sigma, color: c } => {
+                    let sigma = *sigma as f64 * scale;
                     let (ox, oy) =
                         (tf.as_coeffs()[0] * *dx as f64 + tf.as_coeffs()[2] * *dy as f64, tf.as_coeffs()[1] * *dx as f64 + tf.as_coeffs()[3] * *dy as f64);
                     reach += 3.0 * sigma;

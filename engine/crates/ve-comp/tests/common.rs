@@ -195,7 +195,7 @@ pub fn parity_cases() -> Vec<(&'static str, Vec<DisplayItem>)> {
             "drop shadow",
             vec![
                 layer(LayerParams {
-                    filters: vec![Filter::DropShadow { dx: 14.0, dy: 10.0, blur: 16.0, color: Rgba::new(0, 0, 0, 200) }],
+                    filters: vec![Filter::DropShadow { dx: 14.0, dy: 10.0, sigma: 8.0, color: Rgba::new(0, 0, 0, 200) }],
                     ..Default::default()
                 }),
                 DisplayItem::FillRect { rect: rect(50.0, 50.0, 110.0, 110.0), radii: round(20.0), brush: Brush::Solid(RED) },
@@ -317,4 +317,25 @@ pub fn card(deg: f64, opacity: f32, parent: Affine) -> Vec<DisplayItem> {
         DisplayItem::PopLayer,
         DisplayItem::PopLayer,
     ]
+}
+
+/// Two colours that meet at 10.4 px, across and down: pixel 10 has its centre past the edge and its corner before it.
+pub fn hard_stops() -> Vec<DisplayItem> {
+    let stops = |edge: f32| {
+        let (a, b) = (Rgba::new(255, 0, 0, 255), Rgba::new(0, 0, 255, 255));
+        [(0.0, a), (edge, a), (edge, b), (1.0, b)].map(|(offset, color)| GradientStop { offset, color }).to_vec()
+    };
+    let item = |rect, brush| DisplayItem::FillRect { rect, radii: CornerRadii::default(), brush };
+    vec![
+        item(rect(0.0, 0.0, 40.0, 40.0), Brush::Linear { start: (0.0, 0.0), end: (40.0, 0.0), stops: stops(0.26), repeat: false }),
+        item(rect(0.0, 50.0, 40.0, 40.0), Brush::Linear { start: (0.0, 50.0), end: (0.0, 90.0), stops: stops(0.26), repeat: false }),
+        item(rect(60.0, 0.0, 40.0, 40.0), Brush::Radial { center: (60.0, 20.5), radius: 40.0, ratio: 1.0, stops: stops(0.26), repeat: false }),
+    ]
+}
+
+pub fn assert_hard_stops_at_pixel_centres(f: &ve_encode::Frame) {
+    let (red, blue) = ([255, 0, 0, 255], [0, 0, 255, 255]);
+    for (what, before, after) in [("across", (9, 20), (10, 20)), ("down", (20, 59), (20, 60)), ("radial", (69, 20), (70, 20))] {
+        assert_eq!((px(f, before.0, before.1), px(f, after.0, after.1)), (red, blue), "{what}");
+    }
 }

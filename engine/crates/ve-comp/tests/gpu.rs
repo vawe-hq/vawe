@@ -110,7 +110,7 @@ fn gpu_scenes() {
 
     // drop-shadow: shadow appears right of the box, not where nothing is
     let items = vec![
-        layer(LayerParams { filters: vec![Filter::DropShadow { dx: 40.0, dy: 0.0, blur: 0.0, color: Rgba::new(0, 0, 255, 255) }], ..Default::default() }),
+        layer(LayerParams { filters: vec![Filter::DropShadow { dx: 40.0, dy: 0.0, sigma: 0.0, color: Rgba::new(0, 0, 255, 255) }], ..Default::default() }),
         fill(rect(20.0, 90.0, 60.0, 60.0), RED),
         DisplayItem::PopLayer,
     ];
@@ -220,4 +220,10 @@ fn a_pass_drawn_again_with_the_same_scene_keeps_its_pixels_and_a_changed_one_red
     let outer_blue = render(&mut g, nested(Rgba::new(0, 0, 255, 255)));
     assert_ne!(outer_red, outer_blue, "an outer pass over a redrawn inner pass draws again");
     assert_eq!(render(&mut g, nested(RED)), outer_red);
+}
+
+#[test]
+fn a_gradient_is_sampled_at_pixel_centres() {
+    let Some(mut g) = gpu() else { return };
+    assert_hard_stops_at_pixel_centres(&render(&mut g, hard_stops()));
 }

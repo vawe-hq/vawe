@@ -586,10 +586,13 @@ impl CpuCompositor {
                 });
                 let pm = pm.clone();
                 let (sx, sy) = (r.w as f64 / image.width as f64, r.h as f64 / image.height as f64);
-                let quality = if *pixelated || ((sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6) { ImageQuality::Low } else { ImageQuality::Medium };
+                let own_size = (sx - 1.0).abs() < 1e-6 && (sy - 1.0).abs() < 1e-6;
+                let to_frame = tf * KAffine::translate((r.x as f64, r.y as f64)) * KAffine::scale_non_uniform(sx, sy);
+                let texel_per_pixel = to_frame.as_coeffs()[..4].iter().zip([1.0, 0.0, 0.0, 1.0]).all(|(c, one)| (c - one).abs() < 1e-6);
+                let quality = if *pixelated || own_size || texel_per_pixel { ImageQuality::Low } else { ImageQuality::Medium };
                 let ctx = &mut self.cur().ctx;
                 ctx.reset_paint_transform();
-                ctx.set_transform(tf * KAffine::translate((r.x as f64, r.y as f64)) * KAffine::scale_non_uniform(sx, sy));
+                ctx.set_transform(to_frame);
                 ctx.set_paint(Image { image: ImageSource::Pixmap(pm), sampler: ImageSampler { quality, ..Default::default() } });
                 ctx.fill_rect(&Rect::new(0.0, 0.0, image.width as f64, image.height as f64));
             }
@@ -723,8 +726,8 @@ impl CpuCompositor {
                     reach += blur::reach(sigma);
                     ops.push(Op::Blur { sigma });
                 }
-                Filter::DropShadow { dx, dy, blur: bl, color: col } => {
-                    let sigma = (*bl as f64 / 2.0 * scale) as f32;
+                Filter::DropShadow { dx, dy, sigma, color: col } => {
+                    let sigma = (*sigma as f64 * scale) as f32;
                     let (ox, oy) = (a * *dx as f64 + c * *dy as f64, b * *dx as f64 + d * *dy as f64);
                     let (ix, iy) = (ox.round_ties_even() as i32, oy.round_ties_even() as i32);
                     reach += blur::reach(sigma);

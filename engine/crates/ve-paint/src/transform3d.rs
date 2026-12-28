@@ -24,8 +24,13 @@ impl Mat4 {
     /// The point `(x, y, 0)` mapped and divided by w; a w at or below `W_MIN` is held at `W_MIN`.
     pub fn project(&self, x: f64, y: f64) -> [f64; 3] {
         let v = |r: usize| self.at(r, 0) * x + self.at(r, 1) * y + self.at(r, 3);
-        let w = v(3).max(W_MIN);
+        let w = self.w(x, y).max(W_MIN);
         [v(0) / w, v(1) / w, v(2) / w]
+    }
+
+    /// The w of the point `(x, y, 0)`: at 0 it is beside the viewer, below it behind them.
+    pub fn w(&self, x: f64, y: f64) -> f64 {
+        self.at(3, 0) * x + self.at(3, 1) * y + self.at(3, 3)
     }
 
     pub fn translate(x: f64, y: f64, z: f64) -> Mat4 {

@@ -69,7 +69,7 @@ pub(crate) fn filter_list(s: &ComputedStyle, list: &[FilterOp], svg: &dyn Fn(&st
         match *f {
             FilterOp::Blur(r) => out.push(Filter::Blur(r.max(0.0))),
             FilterOp::Color { function, amount } => out.push(Filter::Matrix(function.matrix(amount))),
-            FilterOp::DropShadow { dx, dy, blur, color } => out.push(Filter::DropShadow { dx, dy, blur, color: s.resolve_color(color) }),
+            FilterOp::DropShadow { dx, dy, blur, color } => out.push(Filter::DropShadow { dx, dy, sigma: blur, color: s.resolve_color(color) }),
             FilterOp::Url(ref id) => match svg(id) {
                 Ok(f) => out.push(f),
                 Err(reason) => record("filter", &format!("url(#{id})"), &reason),
@@ -520,6 +520,6 @@ mod tests {
     fn filters_resolve_current_colour() {
         let (doc, styles) = first("<div id=a style='color: red; filter: blur(8px) drop-shadow(2px 3px 4px)'></div>");
         let f = filters(styles.get(doc.get_element_by_id("a").unwrap()).unwrap(), &|_| Err("no svg".into()));
-        assert_eq!(f, vec![Filter::Blur(8.0), Filter::DropShadow { dx: 2.0, dy: 3.0, blur: 4.0, color: Rgba::new(255, 0, 0, 255) }]);
+        assert_eq!(f, vec![Filter::Blur(8.0), Filter::DropShadow { dx: 2.0, dy: 3.0, sigma: 4.0, color: Rgba::new(255, 0, 0, 255) }]);
     }
 }

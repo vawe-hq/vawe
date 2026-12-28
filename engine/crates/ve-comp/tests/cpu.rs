@@ -54,7 +54,7 @@ fn cpu_blur_and_drop_shadow() {
     let edge = px(&f, 78, 128);
     assert!(edge[1] > 100 && edge[1] < 160, "blur edge is about half: {edge:?}");
 
-    let shadow = Filter::DropShadow { dx: 40.0, dy: 0.0, blur: 0.0, color: Rgba::new(0, 0, 255, 255) };
+    let shadow = Filter::DropShadow { dx: 40.0, dy: 0.0, sigma: 0.0, color: Rgba::new(0, 0, 255, 255) };
     let items = vec![layer(LayerParams { filters: vec![shadow], ..Default::default() }), red_box(rect(20.0, 90.0, 60.0, 60.0)), DisplayItem::PopLayer];
     let f = c.render(&list(items)).unwrap();
     assert_eq!(px(&f, 50, 120), [255, 0, 0, 255]);
@@ -254,4 +254,9 @@ fn cpu_projects_a_perspective_layer_and_clips_what_is_behind_the_eye() {
     let right = (0..256).rev().find(|x| px(&f, *x, 128) != [255, 255, 255, 255]).unwrap();
     assert!(128 - left > right - 128, "rotateY turns the left side toward the eye, so it is larger: {left}..{right}");
     c.render(&list(card(75.0, 0.6, Affine([0.9, 0.2, -0.2, 0.9, 20.0, -10.0])))).unwrap();
+}
+
+#[test]
+fn cpu_samples_a_gradient_at_pixel_centres() {
+    assert_hard_stops_at_pixel_centres(&CpuCompositor::new().render(&list(hard_stops())).unwrap());
 }

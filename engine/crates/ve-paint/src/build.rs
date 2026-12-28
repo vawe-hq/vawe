@@ -7,6 +7,7 @@ use crate::border::{self, Edge};
 use crate::convert::{self, record};
 use crate::decoration::{self, Decoration, Layer};
 use crate::image as geo;
+use crate::planes::{self, Plane};
 use crate::transform3d::{Homography, Mat4};
 use crate::{
     Affine, Backdrop, BlendMode, Brush, Clip, Corner, CornerRadii, DisplayItem, DisplayList, Filter, Image, ImageCache, LayerParams, Projection, RasterImage,
@@ -351,11 +352,10 @@ impl<'a> Builder<'a> {
         if s.backdrop_filter().is_empty() || s.visibility() != Visibility::Visible || rect.w <= 0.0 || rect.h <= 0.0 {
             return None;
         }
-        // Chrome filters the backdrop and the content apart under `filter`. A blur gives the same pixels either way.
-        let refusal = if l.filters.iter().any(|f| !matches!(f, Filter::Blur(_))) {
-            Some("on an element with a filter other than blur()")
-        } else if l.blend != BlendMode::Normal {
+        let refusal = if l.blend != BlendMode::Normal {
             Some("on an element with mix-blend-mode")
+        } else if l.filters.iter().any(|f| matches!(f, Filter::Svg(_))) {
+            Some("on an element with filter: url()")
         } else if s.mask_image().iter().any(|i| !matches!(i, css::Image::None)) {
             Some("on an element with a mask")
         } else if !upright(&self.screen_of(Some(id))) || l.projection.is_some() {
@@ -367,11 +367,9 @@ impl<'a> Builder<'a> {
             record("backdrop-filter", "", &format!("backdrop-filter {where_} is not supported"));
             return None;
         }
-        Some(Backdrop {
-            filters: convert::filter_list(s, s.backdrop_filter(), &|_| Err("backdrop-filter has no url()".into())),
-            rect,
-            radii: self.radii(id, s),
-        })
+        let mut filters = convert::filter_list(s, s.backdrop_filter(), &|_| Err("backdrop-filter has no url()".into()));
+        filters.extend(l.filters.iter().filter(|f| matches!(f, Filter::Matrix(_))).cloned());
+        Some(Backdrop { filters, rect, radii: self.radii(id, s) })
     }
 
     /// The 3D map of the element's plane to its parent's: the parent's `perspective`, then `transform` about its origin.
@@ -436,26 +434,28 @@ impl<'a> Builder<'a> {
         }
         self.members.extend(planes.iter().map(|(id, _)| *id));
         let saved = (self.emitting, std::mem::take(&mut self.items));
-        let mut drawn = Vec::new();
+        let (mut shapes, mut drawn) = (Vec::new(), Vec::new());
         for (id, m) in &planes {
             self.emitting = Some(*id);
             self.paint_tree(*id);
             let items = std::mem::take(&mut self.items);
             if items.iter().any(|i| !matches!(i, DisplayItem::PushLayer(_) | DisplayItem::PopLayer)) {
-                let r = self.rect_of(*id);
-                let (x0, y0, x1, y1) = (r.x as f64, r.y as f64, (r.x + r.w) as f64, (r.y + r.h) as f64);
-                drawn.push(([m.project(x0, y0), m.project(x1, y0), m.project(x1, y1), m.project(x0, y1)], items));
+                shapes.push(Plane::new(m, self.rect_of(*id), self.ink_bounds(*id)));
+                drawn.push(items);
             }
         }
         (self.emitting, self.items) = saved;
-        let quads: Vec<_> = drawn.iter().map(|(q, _)| *q).collect();
-        let mut order = Vec::with_capacity(drawn.len());
-        if back_to_front(&quads, (0..drawn.len()).collect(), &mut order) {
-            record("transform-style", "preserve-3d", "intersecting planes in a preserve-3d context are drawn whole, not split");
-        }
-        let mut drawn: Vec<Option<Vec<DisplayItem>>> = drawn.into_iter().map(|(_, items)| Some(items)).collect();
-        for i in order {
-            self.items.extend(drawn[i].take().into_iter().flatten());
+        for piece in planes::back_to_front(shapes) {
+            if piece.cut {
+                if piece.ink.len() < 3 {
+                    continue;
+                }
+                self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(outline(&piece.ink)), ..LayerParams::default() }));
+                self.items.extend_from_slice(&drawn[piece.plane]);
+                self.items.push(DisplayItem::PopLayer);
+            } else {
+                self.items.append(&mut drawn[piece.plane]);
+            }
         }
     }
 
@@ -487,7 +487,7 @@ impl<'a> Builder<'a> {
                 .iter()
                 .map(|f| match *f {
                     typed::FilterOp::Blur(r) => 3.0 * r,
-                    typed::FilterOp::DropShadow { dx, dy, blur, .. } => reach(dx, dy, blur),
+                    typed::FilterOp::DropShadow { dx, dy, blur, .. } => reach(dx, dy, 2.0 * blur),
                     typed::FilterOp::Color { .. } | typed::FilterOp::Url(_) => 0.0,
                 })
                 .sum();
@@ -534,7 +534,7 @@ impl<'a> Builder<'a> {
             layer = Some(LayerParams { isolate: true, ..LayerParams::default() });
         }
         let mask = style.and_then(|s| self.mask_plan(id, s));
-        let mut layers = layer.map_or_else(Vec::new, split_projection);
+        let mut layers = layer.map_or_else(Vec::new, split_layer);
         let mut inner = None;
         if mask.is_some() {
             for l in &mut layers {
@@ -728,11 +728,13 @@ impl<'a> Builder<'a> {
                 h: rect.h - bd.top - bd.bottom - pd.top - pd.bottom,
             };
             if content.w > 0.0 && content.h > 0.0 {
-                let dest = snap(geo::object_rect(s.object_fit(), content, (image.width as f32, image.height as f32), s.object_position()));
-                let content = snap(content);
+                let device = self.device_scale;
+                let dest = snap(geo::object_rect(s.object_fit(), content, (image.width as f32, image.height as f32), s.object_position()), device);
+                let content = snap(content, device);
                 let iframe = self.doc.is_some_and(|d| d.tag(node) == Some("iframe"));
                 let pixelated = pixelated(s);
-                let image = &if iframe || pixelated { image.clone() } else { crate::resample::resized(image, dest.w as u32, dest.h as u32) };
+                let pixels = |side: f32| (side * device).round() as u32;
+                let image = &if iframe || pixelated { image.clone() } else { crate::resample::resized(image, pixels(dest.w), pixels(dest.h)) };
                 let spills = dest != content;
                 if spills || radii != CornerRadii::default() {
                     let (_, radii) = radii.inset(rect, [bd.top + pd.top, bd.right + pd.right, bd.bottom + pd.bottom, bd.left + pd.left]);
@@ -1635,51 +1637,29 @@ fn defs_for(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, re
 
 /// Chrome draws a replaced element's pixels on whole device pixels. The CPU compositor also gives different bytes for the same
 /// scaled picture at a fractional offset depending on what it drew before, so a pixel grid keeps frames deterministic.
-fn snap(r: Rect) -> Rect {
-    let (x0, y0, x1, y1) = (r.x.round(), r.y.round(), (r.x + r.w).round(), (r.y + r.h).round());
+fn snap(r: Rect, device_scale: f32) -> Rect {
+    let whole = |v: f32| (v * device_scale).round() / device_scale;
+    let (x0, y0, x1, y1) = (whole(r.x), whole(r.y), whole(r.x + r.w), whole(r.y + r.h));
     Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
 
 /// A projected layer keeps its compositing (opacity, blend, isolation); its clip and filters move to an inner layer, so they apply
-/// in the element's own plane before the projection, as in Chrome.
-fn split_projection(l: LayerParams) -> Vec<LayerParams> {
-    if l.projection.is_none() || (l.clip.is_none() && l.filters.is_empty()) {
-        return vec![l];
+/// in the element's own plane before the projection, as in Chrome. The filters of a layer with a backdrop move inward too: Chrome
+/// filters the backdrop (by the colour functions only) and the content apart.
+fn split_layer(mut l: LayerParams) -> Vec<LayerParams> {
+    let mut inner = LayerParams::default();
+    if l.projection.is_some() {
+        inner.clip = l.clip.take();
     }
-    let inner = LayerParams { clip: l.clip.clone(), filters: l.filters.clone(), ..LayerParams::default() };
-    vec![LayerParams { clip: None, filters: vec![], ..l }, inner]
+    if l.projection.is_some() || l.backdrop.is_some() {
+        inner.filters = std::mem::take(&mut l.filters);
+    }
+    if inner == LayerParams::default() { vec![l] } else { vec![l, inner] }
 }
 
-/// Chrome's BSP order of the planes of a 3D context without splitting: the first plane in DOM order divides the rest into
-/// those behind it and those in front (coplanar counts as in front), the viewer looking down -z. True if two planes cross.
-fn back_to_front(quads: &[[[f64; 3]; 4]], list: Vec<usize>, out: &mut Vec<usize>) -> bool {
-    let Some((&root, rest)) = list.split_first() else { return false };
-    let q = &quads[root];
-    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    let (u, v) = (sub(q[1], q[0]), sub(q[3], q[0]));
-    let mut n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-    if n[2] < 0.0 {
-        n = n.map(|c| -c);
-    }
-    let (mut back, mut front, mut crossed) = (Vec::new(), Vec::new(), false);
-    for &i in rest {
-        let side: Vec<f64> = quads[i]
-            .iter()
-            .map(|p| {
-                let d = sub(*p, q[0]);
-                if len == 0.0 { 0.0 } else { (n[0] * d[0] + n[1] * d[1] + n[2] * d[2]) / len }
-            })
-            .collect();
-        const EPS: f64 = 0.01;
-        let behind = side.iter().all(|d| *d <= EPS) && side.iter().any(|d| *d < -EPS);
-        crossed |= !behind && side.iter().any(|d| *d < -EPS);
-
-        if behind { back.push(i) } else { front.push(i) }
-    }
-    crossed |= back_to_front(quads, back, out);
-    out.push(root);
-    crossed | back_to_front(quads, front, out)
+fn outline(polygon: &[[f64; 3]]) -> Clip {
+    let points: Vec<String> = polygon.iter().map(|[x, y, _]| format!("{x:.3} {y:.3}")).collect();
+    Clip::Path(format!("M {} Z", points.join(" L ")))
 }
 
 #[cfg(test)]
@@ -1866,10 +1846,9 @@ mod tests {
         let flat = page("50px").replace("transform-style:preserve-3d", "transform-style:preserve-3d;opacity:0.5");
         assert_eq!(reds_of(&flat), vec![10, 20], "opacity flattens: DOM order");
         assert!(ve_dom::diag::take_problems().is_empty());
-        reds_of(
-            "<style>#p{transform-style:preserve-3d}#a{background:red;transform:rotateY(40deg)}#b{background:blue;transform:rotateY(-40deg)}</style><div id=p><div id=a></div><div id=b></div></div>",
-        );
-        assert!(ve_dom::diag::take_problems().iter().any(|p| p.contains("intersecting")));
+        let crossing = "<style>#p{transform-style:preserve-3d}#a{background:red;transform:rotateY(40deg)}#b{background:blue;transform:rotateY(-40deg)}</style><div id=p><div id=a></div><div id=b></div></div>";
+        assert_eq!(reds_of(crossing), vec![0, 255, 0], "the second plane is cut in two");
+        assert!(ve_dom::diag::take_problems().is_empty());
     }
 
     #[test]
@@ -2129,5 +2108,20 @@ mod tests {
         assert_eq!(filtered.len(), 1);
         assert_eq!((filtered[0].rect, filtered[0].filters.len()), (area, 2));
         assert!(ve_dom::diag::take_problems().join("\n").contains("rotated"));
+    }
+
+    #[test]
+    fn a_filter_beside_a_backdrop_filter_colours_the_backdrop_and_the_content_apart() {
+        let _ = ve_dom::diag::take_problems();
+        let (doc, styles) = resolved("<html><body><div id=a style='backdrop-filter:blur(4px);filter:blur(2px) brightness(1.5)'></div></body></html>");
+        let mut tree = LayoutTree::default();
+        add(&mut tree, doc.get_element_by_id("a").unwrap(), Rect { x: 0.0, y: 0.0, w: 40.0, h: 30.0 }, None);
+        let list = build_display_list(&tree, &styles, 100, 100);
+        let layers: Vec<&LayerParams> = list.items.iter().filter_map(|i| if let DisplayItem::PushLayer(l) = i { Some(l) } else { None }).collect();
+        let [outer, inner] = layers[..] else { panic!("{layers:?}") };
+        assert!(outer.filters.is_empty() && inner.backdrop.is_none());
+        assert!(matches!(outer.backdrop.as_ref().unwrap().filters[..], [Filter::Blur(b), Filter::Matrix(_)] if b == 4.0));
+        assert!(matches!(inner.filters[..], [Filter::Blur(b), Filter::Matrix(_)] if b == 2.0));
+        assert!(ve_dom::diag::take_problems().is_empty());
     }
 }
