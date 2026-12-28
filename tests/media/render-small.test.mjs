@@ -41,7 +41,7 @@ test('a small draft is under a third of the plain draft and keeps the picture', 
 
 test('dev --small reaches the encoder, and a plain dev does not', () => {
   const dev = VERBS.find((v) => v.name === 'dev');
-  const encodeArgs = (v) => dev.build(v, ['films/x/page.html']).find((s) => s.script === 'harness/media/render-page.mjs').args;
+  const encodeArgs = (v) => dev.build({ engine: 'chrome', ...v }, ['tests/fixtures/pages/param-look.html']).find((s) => s.script === 'harness/media/render-page.mjs').args;
   assert.ok(encodeArgs({ small: true }).includes('--small'));
   assert.ok(!encodeArgs({}).includes('--small'));
 });

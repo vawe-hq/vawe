@@ -1,5 +1,5 @@
 // tests/media/render-invariants.test.mjs: every render invariant fails on its fixture with one line and
-// exit 2, and passes on its twin. Needs Chrome and ffmpeg.
+// exit 3, and passes on its twin. Needs Chrome and ffmpeg.
 //   node --test tests/media/render-invariants.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,9 +21,9 @@ const FAILS = [
   ['invariants/invariant-throw-bad.html', /^error: \S+invariant-throw-bad\.html: \S+: camera rig missing$/],
 ];
 for (const [page, line] of FAILS) {
-  test(`${page} exits 2 with one line`, () => {
+  test(`${page} exits 3 with one line`, () => {
     const r = render(path.join(dir, page));
-    assert.equal(r.status, 2, r.stderr);
+    assert.equal(r.status, 3, r.stderr);
     assert.match(r.stderr.trim(), line);
     assert.equal(r.stderr.trim().split('\n').length, 1);
   });

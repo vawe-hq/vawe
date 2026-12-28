@@ -16,7 +16,7 @@ const run = (script, args) => spawnSync(process.execPath, [script, ...args], { e
 
 test('a draft whose frames are all one colour fails and names the font generator', () => {
   const r = run('harness/media/render-page.mjs', [PAGE, tmp('draft.mp4')]);
-  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
   assert.match(r.stderr, /^error: every frame is one flat colour: the page drew nothing; fonts missing from assets\/fonts \(gone-not-generated\.woff2\): run `node generators\/media\/fonts\.mjs`/m);
 });
 
@@ -29,7 +29,7 @@ test('the flat-colour line ends with the blank meta; a --from/--to sub-range dra
 
 test('a face the page uses that is missing from the checkout names the font generator too', () => {
   const r = run('harness/media/render-page.mjs', ['tests/fixtures/flat/used-font.html', tmp('used.mp4')]);
-  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
   assert.match(r.stderr, /^error: font Gone failed to load: .*; fonts missing from assets\/fonts \(gone-not-generated\.woff2\): run `node generators\/media\/fonts\.mjs`/m);
 });
 

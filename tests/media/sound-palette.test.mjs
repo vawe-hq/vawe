@@ -58,7 +58,7 @@ test('no voice is a bed: every voice ends within 6 s at default length', () => {
 test('default gains: every palette cue peaks within 4 dB of the others', () => {
   const gains = CUE_VOICES.map((n) => DEFAULT_GAIN_DB[n]);
   assert.ok(Math.max(...gains) - Math.min(...gains) <= 4, `spread ${Math.max(...gains) - Math.min(...gains)} dB`);
-  const tracks = CUE_VOICES.map((synth) => ({ spec: { role: 'sfx', synth, at: 0 }, peakDb: 20 * Math.log10(0.8) + DEFAULT_GAIN_DB[synth] }));
+  const tracks = CUE_VOICES.map((synth, i) => ({ spec: { role: 'sfx', synth, at: i }, peakDb: 20 * Math.log10(0.8) + DEFAULT_GAIN_DB[synth] }));
   assert.deepEqual(cueSpreadWarnings(tracks), []);
 });
 

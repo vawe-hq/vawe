@@ -62,6 +62,7 @@ async function load(src, look, into) {
   const longest = Math.max(1, ...groups.flatMap((g) => g.lines.map((l) => l.map((w) => w.text).join(' ').length)));
   const { side, bottom, size } = captionLayout(window.vawe?.width ?? window.innerWidth, window.vawe?.height ?? window.innerHeight, longest);
   const root = element({ position: 'absolute', zIndex: '10', left: `${side}px`, right: `${side}px`, bottom: `${bottom}px`, display: 'flex', flexDirection: 'column', alignItems: 'center', fontSize: `${size}px`, fontWeight: '700', lineHeight: '1.3', color: INK });
+  root.setAttribute('data-ui', '');
   into.appendChild(root);
   let shown = -1;
   let words = [];

@@ -5,13 +5,15 @@
 <meta name="duration" content="8">
 <meta name="aspect" content="16:9">
 <title>Captions</title>
+<meta name="signature" content="band=cinematic; ease=glide; stagger=0; seam=none; palette=cool neutral; thread=object (the sun)">
+<script type="application/json" id="authoring">{"allow": ["one-band@0", "no-brief"], "_why": {"one-band@0": "an 8 s caption example: one sun drifts behind the words from 0 s to 8 s, with no payoff beat to slow down", "no-brief": "an 8 s caption example: the words of captions.json draw from 0.4 s, the first line holds 2.1 s, and no request asked for it"}}</script>
 <!-- captions.json comes from: bin/vawe footage captions films/examples/captions --from films/examples/captions/talk.vtt --max-chars 26
   (26 characters a line reads in 16:9 and in 9:16). --param style=pop shows the other style. -->
 <style>
   @font-face { font-family: "Unbounded"; src: url("../../../assets/fonts/Unbounded.woff2") format("woff2"); font-weight: 200 900; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #2c4a63; font-family: "Unbounded", sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(#1f3a52, #7f97a3); font-family: "Unbounded", sans-serif; }
   .sun, .hill { position: absolute; border-radius: 50%; }
-  .sun { width: calc(var(--vh) * 0.5); height: calc(var(--vh) * 0.5); left: 12%; top: 14%; background: #f4e3b5; animation: drift 8s linear both; }
+  .sun { width: calc(var(--vh) * 0.5); height: calc(var(--vh) * 0.5); left: 12%; top: 14%; background: #f4e3b5; animation: drift 8s var(--ease-glide) both; }
   .hill { width: 140%; height: 60%; left: -20%; bottom: -22%; background: #d9d3c4; }
   @keyframes drift { to { translate: calc(var(--vw) * 0.5) 0; } }
 </style>
