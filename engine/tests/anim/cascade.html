@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="duration" content="1">
+<style>
+*{margin:0;padding:0}
+html,body{background:#fff}
+.cell{position:absolute;left:0;top:0;width:400px;height:300px;font:400 10px/1.2 sans-serif;color:rgb(0,0,0)}
+</style></head><body><script>
+// One cell: parent .cell > target > child. An animation runs on the target (or the parent, or :root); `reads` names
+// what depends on it. tests/anim/chrome.json holds what Chrome answers halfway through.
+const cells = [];
+const add = (name, cell) => cells.push({ name, on: 'target', target: '', child: '', reads: [], ...cell });
+
+const LENGTHS = ['width', 'height', 'min-width', 'max-height', 'padding-left', 'margin-left', 'left', 'top', 'text-indent', 'letter-spacing', 'word-spacing', 'line-height',
+  'border-top-left-radius', 'column-gap', 'row-gap', 'translate', 'background-size', 'background-position-x', 'perspective', 'outline-offset', 'flex-basis'];
+const WRAPPED = { transform: 'translateX(2em)', filter: 'blur(0.5em)', 'clip-path': 'inset(1em)', 'box-shadow': '0 0 1em rgb(1, 2, 3)', 'text-shadow': '0 0 1em rgb(1, 2, 3)', 'transform-origin': '1em 1em',
+  'border-left-width': '0.5em', 'grid-template-columns': '2em 3em' };
+const base = (p) => ({ 'border-left-width': 'border-left-style:solid;', left: 'position:relative;', top: 'position:relative;', 'grid-template-columns': 'display:grid;' })[p] || '';
+const FONT = [{ fontSize: '10px' }, { fontSize: '30px' }];
+for (const [p, v] of [...LENGTHS.map((p) => [p, '2em']), ...Object.entries(WRAPPED)]) {
+  add(`font-size > ${p}: em`, { frames: FONT, target: `${base(p)}${p}:${v}`, reads: [['target', p]] });
+  add(`font-size > child ${p}: em`, { frames: FONT, child: `${base(p)}${p}:${v}`, reads: [['child', p]] });
+}
+for (const v of ['2em', '150%', 'larger', 'calc(1em + 4px)', 'inherit']) add(`font-size > child font-size: ${v}`, { frames: FONT, child: `font-size:${v};width:1em`, reads: [['child', 'font-size'], ['child', 'width']] });
+add('font-size > line-height: 150%', { frames: FONT, target: 'line-height:150%', reads: [['target', 'line-height'], ['child', 'line-height']] });
+add('font-size > line-height: 1.5', { frames: FONT, target: 'line-height:1.5', reads: [['target', 'line-height'], ['child', 'line-height']] });
+add('font-size of :root > rem', { frames: [{ fontSize: '10px' }, { fontSize: '30px' }], on: 'root', target: 'width:2rem;padding-left:1rem', child: 'width:3rem', reads: [['target', 'width'], ['target', 'padding-left'], ['child', 'width']] });
+add('font-size of the parent > em two levels down', { frames: FONT, on: 'cell', target: 'font-size:2em', child: 'font-size:2em;width:1em', reads: [['target', 'font-size'], ['child', 'font-size'], ['child', 'width']] });
+add('font-size keyframes in em', { frames: [{ fontSize: '1em' }, { fontSize: '3em' }], target: 'width:2em', reads: [['target', 'font-size'], ['target', 'width']] });
+add('font-size and an em width keyframe', { frames: [{ fontSize: '10px', width: '2em' }, { fontSize: '30px', width: '2em' }], reads: [['target', 'width']] });
+add('font-size > !important font-size', { frames: FONT, target: 'font-size:12px!important;width:2em', reads: [['target', 'font-size'], ['target', 'width']] });
+
+const INK = [{ color: 'rgb(0, 0, 0)' }, { color: 'rgb(200, 100, 50)' }];
+for (const p of ['background-color', 'border-top-color', 'outline-color', 'text-decoration-color', 'fill', 'stroke', 'caret-color', '-webkit-text-stroke-color', 'column-rule-color', 'text-emphasis-color']) {
+  add(`color > ${p}: currentcolor`, { frames: INK, target: `${p}:currentcolor`, reads: [['target', p]] });
+  add(`color > child ${p}: currentcolor`, { frames: INK, child: `${p}:currentcolor`, reads: [['child', p]] });
+}
+add('color > box-shadow: currentcolor', { frames: INK, target: 'box-shadow:0 0 4px currentcolor', reads: [['target', 'box-shadow']] });
+add('color > color-mix(currentcolor)', { frames: INK, child: 'color:inherit;background-color:color-mix(in srgb, currentcolor 50%, white)', reads: [['child', 'background-color']] });
+add('color > child color: inherit', { frames: INK, child: 'color:inherit', reads: [['child', 'color']] });
+add('color > child color of its own', { frames: INK, child: 'color:rgb(0, 0, 0)', reads: [['child', 'color']] });
+
+const INHERIT = { width: ['100px', '300px'], height: ['50px', '150px'], paddingLeft: ['10px', '30px'], marginLeft: ['10px', '30px'], opacity: ['0', '1'], transform: ['translateX(0px)', 'translateX(100px)'], backgroundColor: ['rgb(0, 0, 0)', 'rgb(200, 100, 50)'],
+  borderTopLeftRadius: ['0px', '20px'], rowGap: ['0px', '20px'], filter: ['blur(0px)', 'blur(10px)'], clipPath: ['inset(0px)', 'inset(20px)'], boxShadow: ['0 0 0 rgb(0, 0, 0)', '0 0 20px rgb(0, 0, 0)'], translate: ['0px', '100px'], letterSpacing: ['0px', '10px'], wordSpacing: ['0px', '10px'],
+  lineHeight: ['10px', '30px'], fontWeight: ['100', '900'], visibility: ['hidden', 'visible'], textIndent: ['0px', '20px'], flexGrow: ['0', '2'], zIndex: ['0', '10'], strokeWidth: ['0px', '10px'], fillOpacity: ['0', '1'] };
+const css = (p) => p.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+for (const [p, [a, b]] of Object.entries(INHERIT)) {
+  const frames = [{ [p]: a }, { [p]: b }];
+  const flex = p === 'zIndex' ? 'position:relative;' : '';
+  add(`${css(p)} > child ${css(p)}: inherit`, { frames, target: flex, child: `${flex}${css(p)}:inherit`, reads: [['target', css(p)], ['child', css(p)]] });
+}
+add('width > child width: 50%', { frames: [{ width: '100px' }, { width: '300px' }], child: 'width:50%', reads: [['child', 'width'], ['child', 'rect']] });
+add('height > child height: 50%', { frames: [{ height: '100px' }, { height: '300px' }], child: 'height:50%', reads: [['child', 'height'], ['child', 'rect']] });
+add('padding-left > child position', { frames: [{ paddingLeft: '0px' }, { paddingLeft: '40px' }], reads: [['child', 'rect'], ['child', 'offset']] });
+add('width > offsetWidth', { frames: [{ width: '100px' }, { width: '300px' }], reads: [['target', 'offset'], ['target', 'rect']] });
+add('width: !important wins', { frames: [{ width: '100px' }, { width: '300px' }], target: 'width:50px!important', reads: [['target', 'width'], ['target', 'rect']] });
+add('font-size > em in a CSS animation', { css: '@keyframes grow{from{font-size:10px}to{font-size:30px}}', target: 'animation:grow 1s linear both;width:2em', reads: [['target', 'width'], ['target', 'rect']] });
+add('font-size > ::before em', { css: '#t::before{content:"";display:block;width:2em;height:5px}', frames: FONT, target: 'display:inline-block', reads: [['target', 'rect']] });
+
+const LINEAR = { duration: 1000, fill: 'both', easing: 'linear' };
+const only = window.ONLY;
+const shown = cells.filter((c) => only === undefined || c.name === only);
+for (const c of shown) {
+  if (c.css) document.head.append(Object.assign(document.createElement('style'), { textContent: c.css }));
+  const [cell, target, child] = [0, 1, 2].map(() => document.createElement('div'));
+  cell.className = 'cell';
+  target.setAttribute('style', c.target);
+  child.setAttribute('style', c.child);
+  if (c.css && c.css.includes('#t')) target.id = 't';
+  target.append(child);
+  cell.append(target);
+  document.body.append(cell);
+  c.nodes = { root: document.documentElement, cell, target, child };
+  if (c.frames && (c.on !== 'root' || only)) c.nodes[c.on].animate(c.frames, LINEAR);
+}
+const measure = {
+  rect: (el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v * 100) / 100).join(' '); },
+  offset: (el) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight].join(' '),
+};
+window.names = () => cells.map((c) => c.name);
+window.answers = () => Object.fromEntries(shown.map((c) => [c.name, c.reads.map(([on, what]) => (measure[what] ? measure[what](c.nodes[on]) : getComputedStyle(c.nodes[on]).getPropertyValue(what)))]));
+</script></body></html>

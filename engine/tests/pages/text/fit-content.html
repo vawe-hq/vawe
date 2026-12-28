@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta name="duration" content="1">
+<meta name="verify-size" content="960x540">
+<style>
+@font-face { font-family: A; src: url("Archivo.woff2"); font-weight: 100 900; }
+body { margin: 0; background: #fff; font: 24px/1.4 A; }
+.f { width: fit-content; background: #ffd43b; margin: 8px 20px; padding: 6px 12px; border: 4px solid #111; }
+.center { margin-left: auto; margin-right: auto; }
+.col { display: flex; flex-direction: column; width: 500px; margin: 0 20px; background: #e9ecef; }
+.row { display: flex; gap: 8px; margin: 8px 20px; width: 400px; background: #e9ecef; }
+.grid { display: grid; grid-template-columns: 300px 300px; margin: 8px 20px; background: #e9ecef; }
+.abs { position: absolute; right: 20px; top: 20px; }
+.min { width: min-content; }
+.max { width: max-content; }
+</style>
+<div class="f">short block</div>
+<div class="f center">centred by auto margins</div>
+<div class="f">a long sentence that is wider than the page, so fit-content falls back to the width that is available and then wraps onto a second line like a plain block would do here</div>
+<div class="col"><div class="f">in a column</div></div>
+<div class="row"><div class="f">one</div><div class="f">two words</div></div>
+<div class="grid"><div class="f">cell</div><div class="f">a longer cell of text that wraps inside its track</div></div>
+<div class="f min">min content here</div>
+<div class="f max">max content here</div>
+<div class="f abs">absolute</div>
+<div style="position:absolute;left:600px;top:250px;width:300px;height:240px;background:#e9ecef"><div style="position:absolute;left:10px;top:10px;background:#a5d8ff">an absolute box with no width wraps and fills its room</div></div>

@@ -1,0 +1,33 @@
+[package]
+name = "ve-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "ve_cli"
+
+[features]
+default = ["gpu", "cpu"]
+gpu = ["ve-render/gpu"]
+cpu = ["ve-render/cpu"]
+
+[[bin]]
+name = "vawe-engine"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "=1.0.157"
+ve-dom.workspace = true
+ve-style.workspace = true
+ve-anim.workspace = true
+ve-layout.workspace = true
+ve-paint.workspace = true
+ve-comp.workspace = true
+ve-js.workspace = true
+ve-encode.workspace = true
+ve-render = { workspace = true, default-features = false }
+clap.workspace = true
+regex.workspace = true

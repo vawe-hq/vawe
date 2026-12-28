@@ -1,0 +1,23 @@
+[package]
+name = "ve-layout"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# taffy and parley are on by default: the layout engine is the point of this crate.
+default = ["engine"]
+engine = ["dep:taffy", "dep:parley", "dep:fontique", "dep:skrifa", "dep:wuff"]
+
+[dependencies]
+ve-dom.workspace = true
+ve-style.workspace = true
+ve-image.workspace = true
+thiserror.workspace = true
+taffy = { workspace = true, optional = true, features = ["parse"] }
+parley = { workspace = true, optional = true }
+fontique = { workspace = true, optional = true }
+skrifa = { workspace = true, optional = true }
+wuff = { version = "=0.2.10", optional = true }

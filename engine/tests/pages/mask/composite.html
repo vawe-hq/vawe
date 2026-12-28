@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #14161c; }
+.b { position: absolute; width: 400px; height: 300px; border-radius: 24px; background: linear-gradient(135deg, #ff6a3d, #ffc53d 45%, #3dc8ff); }
+
+.b { border: 10px solid #fff; padding: 20px; box-sizing: border-box; }
+#a { left: 80px; top: 80px; mask-image: radial-gradient(circle at 35% 50%, #000 40%, transparent 41%), radial-gradient(circle at 65% 50%, #000 40%, transparent 41%); mask-composite: add; }
+#b { left: 560px; top: 80px; mask-image: radial-gradient(circle at 35% 50%, #000 40%, transparent 41%), radial-gradient(circle at 65% 50%, #000 40%, transparent 41%); mask-composite: subtract; }
+#c { left: 1040px; top: 80px; mask-image: radial-gradient(circle at 35% 50%, #000 40%, transparent 41%), radial-gradient(circle at 65% 50%, #000 40%, transparent 41%); mask-composite: intersect; }
+#d { left: 1500px; top: 80px; width: 340px; mask-image: radial-gradient(circle at 35% 50%, #000 40%, transparent 41%), radial-gradient(circle at 65% 50%, #000 40%, transparent 41%); mask-composite: exclude; }
+#e { left: 80px; top: 560px; mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000); mask-clip: content-box, padding-box; mask-origin: content-box, padding-box; mask-composite: exclude; mask-size: 50% 100%, 100% 50%; mask-repeat: no-repeat; }
+#f { left: 560px; top: 560px; mask-image: linear-gradient(#000, #000); mask-clip: padding-box; }
+#g { left: 1040px; top: 560px; mask-image: linear-gradient(#000, #000); mask-clip: content-box; }
+#h { left: 1500px; top: 560px; width: 340px; -webkit-mask-image: linear-gradient(to bottom, #000, transparent); -webkit-mask-composite: source-in; -webkit-mask-repeat: no-repeat; -webkit-mask-size: 80% 80%; -webkit-mask-position: 100% 0; }
+
+</style></head><body>
+<div class="b" id="a"></div><div class="b" id="b"></div><div class="b" id="c"></div><div class="b" id="d"></div><div class="b" id="e"></div><div class="b" id="f"></div><div class="b" id="g"></div><div class="b" id="h"></div>
+</body></html>

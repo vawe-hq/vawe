@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #14161c; }
+.b { position: absolute; width: 380px; height: 260px; background: linear-gradient(135deg, #ff6a3d, #ffc53d 45%, #3dc8ff); }
+.under { position: absolute; width: 380px; height: 260px; background: linear-gradient(90deg, #1b3cff, #19d36b 50%, #f2f2f2); }
+.top { position: absolute; left: 40px; top: 40px; width: 300px; height: 180px; border-radius: 40px; background: linear-gradient(45deg, rgba(255,40,120,0.9), #ffe14d 60%, #6a00ff); }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="hue" color-interpolation-filters="sRGB"><feFlood flood-color="#2a7fff" result="f"/><feBlend in="f" in2="SourceGraphic" mode="hue"/></filter>
+<filter id="sat"><feFlood flood-color="#30ff60" flood-opacity="0.7" result="f"/><feBlend in="f" in2="SourceGraphic" mode="saturation"/></filter>
+<filter id="col" color-interpolation-filters="sRGB"><feFlood flood-color="#c03cff" result="f"/><feBlend in="f" in2="SourceGraphic" mode="color"/></filter>
+<filter id="lum" color-interpolation-filters="sRGB"><feFlood flood-color="#406080" result="f"/><feBlend in="SourceGraphic" in2="f" mode="luminosity"/></filter>
+</defs></svg>
+<div class="b" style="left:60px;top:60px;filter:url(#hue)"></div>
+<div class="b" style="left:520px;top:60px;filter:url(#sat)"></div>
+<div class="b" style="left:980px;top:60px;filter:url(#col)"></div>
+<div class="b" style="left:1440px;top:60px;filter:url(#lum)"></div>
+<div class="under" style="left:60px;top:500px"><div class="top" style="mix-blend-mode:hue"></div></div>
+<div class="under" style="left:520px;top:500px"><div class="top" style="mix-blend-mode:saturation"></div></div>
+<div class="under" style="left:980px;top:500px"><div class="top" style="mix-blend-mode:color"></div></div>
+<div class="under" style="left:1440px;top:500px"><div class="top" style="mix-blend-mode:luminosity"></div></div>
+</body></html>

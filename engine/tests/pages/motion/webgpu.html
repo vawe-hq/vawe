@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>*{margin:0}html,body{width:1920px;height:1080px;overflow:hidden;background:#20242c}canvas{display:block;width:1920px;height:1080px}</style>
+</head><body><canvas id="c" width="960" height="540"></canvas>
+<script>
+const canvas = document.getElementById("c");
+const shader = `
+struct U { t: f32 };
+@group(0) @binding(0) var<uniform> u: U;
+@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let p = array(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+  return vec4f(p[i], 0.0, 1.0);
+}
+fn hash(c: vec2f, seed: f32) -> f32 {
+  return fract(sin(dot(c, vec2f(12.9898, 78.233)) + seed) * 43758.5453);
+}
+fn cells(p: vec2f, seed: f32) -> f32 {
+  let q = p / 14.0;
+  let c = floor(q);
+  let f = smoothstep(vec2f(0.0), vec2f(1.0), fract(q));
+  let a = mix(hash(c, seed), hash(c + vec2f(1.0, 0.0), seed), f.x);
+  let b = mix(hash(c + vec2f(0.0, 1.0), seed), hash(c + vec2f(1.0, 1.0), seed), f.x);
+  return mix(a, b, f.y);
+}
+@fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+  let origin = vec2f(100.0 + 300.0 * u.t, 190.0);
+  let local = pos.xy - origin;
+  if (local.x >= 0.0 && local.y >= 0.0 && local.x < 160.0 && local.y < 160.0) {
+    let v = cells(local, 7.0);
+    return vec4f(v, 0.6 * v + 0.3, 1.0 - v, 1.0);
+  }
+  let v = cells(pos.xy, 1.0) * 0.8;
+  return vec4f(v, v, v, 1.0);
+}`;
+const ready = (async () => {
+  const adapter = await navigator.gpu.requestAdapter();
+  const device = await adapter.requestDevice();
+  const ctx = canvas.getContext("webgpu");
+  ctx.configure({ device, format: "bgra8unorm", alphaMode: "opaque" });
+  const module = device.createShaderModule({ code: shader });
+  const pipeline = device.createRenderPipeline({ layout: "auto", vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [{ format: "bgra8unorm" }] }, primitive: { topology: "triangle-list" } });
+  const buffer = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const bind = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }] });
+  return { device, ctx, pipeline, buffer, bind };
+})();
+window.seek = async (t) => {
+  const { device, ctx, pipeline, buffer, bind } = await ready;
+  device.queue.writeBuffer(buffer, 0, new Float32Array([t, 0, 0, 0]));
+  const enc = device.createCommandEncoder();
+  const pass = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: "clear", storeOp: "store" }] });
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, bind);
+  pass.draw(3);
+  pass.end();
+  device.queue.submit([enc.finish()]);
+};
+// Without the vawe core under --root nothing calls window.seek; the engine's own hook does.
+window.__pageSeek ??= window.seek;
+</script></body></html>

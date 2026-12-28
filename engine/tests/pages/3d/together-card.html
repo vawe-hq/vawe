@@ -1,0 +1,33 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="3.5">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #fdfdfd; font-family: sans-serif; }
+#cv { position: absolute; left: 0; top: 0; width: 736px; height: 414px; transform: scale(2.6087); transform-origin: 0 0; overflow: hidden; background: #fdfdfd; }
+#card { position: absolute; left: 360px; top: 32px; width: 345px; height: 345px; border-radius: 16px; background: #f8f9fc; border: 1px solid #eef0f5; box-shadow: 0 14px 50px rgba(40, 60, 100, 0.10); transform-origin: 50% 50%; }
+.mrow { position: absolute; left: 22px; width: 300px; height: 44px; }
+.mrow .ic { position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 4px; }
+.mrow .t { position: absolute; left: 26px; top: 2px; width: 110px; height: 10px; border-radius: 3px; background: #1b1b1f; }
+.mrow .s { position: absolute; left: 26px; top: 18px; width: 170px; height: 6px; border-radius: 3px; background: #c4c8d0; }
+</style></head><body>
+<div id="cv"><div id="card"></div></div>
+<script>
+const card = document.getElementById('card');
+const rows = ['#4d6bfe', '#222', '#0a7cff', '#6a5acd', '#6a5acd', '#0a7cff'];
+rows.forEach((c, i) => {
+  const r = document.createElement('div');
+  r.className = 'mrow';
+  r.style.top = (22 + i * 52) + 'px';
+  r.innerHTML = `<div class="ic" style="background:${c}"></div><div class="t"></div><div class="s"></div>`;
+  card.appendChild(r);
+});
+card.animate([
+  { transform: 'perspective(900px) translate(-110px, 60px) scale(2.2) rotateX(10deg) rotateY(14deg) rotateZ(-9deg)' },
+  { transform: 'translate(40px, 20px) scale(1.5) rotateZ(-5deg)', offset: 0.35 },
+  { transform: 'translate(0, 0) scale(1) rotateZ(2.5deg)', offset: 0.65 },
+  { transform: 'translate(0, 0) scale(1) rotateZ(2.5deg)', offset: 0.88 },
+  { transform: 'translate(-100px, -60px) scale(1.3) rotateX(8deg) rotateY(16deg) rotateZ(-6deg)', offset: 0.97 },
+  { transform: 'translate(-420px, -80px) scale(1.5) rotateZ(-8deg)', opacity: 0 },
+], { duration: 3500, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'both' });
+</script>
+</body></html>

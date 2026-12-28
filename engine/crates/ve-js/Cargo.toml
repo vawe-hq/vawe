@@ -1,0 +1,31 @@
+[package]
+name = "ve-js"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["webgpu", "webgl"]
+webgl = ["dep:libloading"]
+webgpu = ["dep:deno_webgpu", "dep:deno_webidl", "dep:deno_web", "dep:deno_image"]
+
+[dependencies]
+ve-dom.workspace = true
+ve-anim.workspace = true
+ve-style.workspace = true
+ve-canvas.workspace = true
+ve-image.workspace = true
+deno_core.workspace = true
+deno_error.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+deno_webgpu = { workspace = true, optional = true }
+deno_webidl = { workspace = true, optional = true }
+deno_web = { workspace = true, optional = true }
+deno_image = { workspace = true, optional = true }
+libloading = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = "=1.0.157"

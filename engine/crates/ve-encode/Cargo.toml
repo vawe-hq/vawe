@@ -1,0 +1,11 @@
+[package]
+name = "ve-encode"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+png.workspace = true
+thiserror.workspace = true

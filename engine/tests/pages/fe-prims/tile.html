@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #14161c; }
+.g { position: absolute; width: 400px; height: 280px; background: linear-gradient(135deg, #ff6a3d, #ffc53d 45%, #3dc8ff); }
+.dot { position: absolute; left: 10px; top: 10px; width: 40px; height: 40px; border-radius: 50%; background: #102040; }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="t1" x="0" y="0" width="100%" height="100%" primitiveUnits="userSpaceOnUse"><feOffset x="0" y="0" width="80" height="60" result="t"/><feTile in="t"/></filter>
+<filter id="t2" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feFlood x="20" y="30" width="50" height="40" flood-color="#33ff88" result="f"/><feComposite in="SourceGraphic" in2="f" operator="in" result="c"/><feTile in="c"/></filter>
+<filter id="t3" filterUnits="userSpaceOnUse" x="-40" y="-40" width="480" height="360"><feOffset x="40" y="20" width="100" height="70" result="t"/><feTile in="t" x="0" y="0" width="300" height="200"/></filter>
+</defs></svg>
+<div class="g" style="left:80px;top:120px;filter:url(#t1)"><div class="dot"></div></div>
+<div class="g" style="left:740px;top:120px;filter:url(#t2)"><div class="dot" style="left:30px;top:30px"></div></div>
+<div class="g" style="left:1400px;top:120px;filter:url(#t3)"><div class="dot" style="left:50px;top:30px"></div></div>
+</body></html>

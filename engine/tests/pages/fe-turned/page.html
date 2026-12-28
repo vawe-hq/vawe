@@ -1,0 +1,30 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #14161c; }
+.b { position: absolute; width: 260px; height: 160px; border-radius: 24px; background: linear-gradient(135deg, #ff6a3d, #ffc53d 45%, #3dc8ff); }
+.dot { position: absolute; left: 20px; top: 20px; width: 40px; height: 40px; border-radius: 50%; background: #102040; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(180deg); } }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="off" x="-30%" y="-30%" width="160%" height="160%"><feOffset dx="30" dy="0" result="o"/><feFlood flood-color="#00e0ff" flood-opacity="0.7"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="streak" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14 0"/></filter>
+<filter id="shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feDropShadow dx="24" dy="0" stdDeviation="3" flood-color="#ff2266"/></filter>
+</defs></svg>
+<div class="b" style="left:80px;top:100px;transform:rotate(25deg);filter:url(#off)"><div class="dot"></div></div>
+<div class="b" style="left:520px;top:100px;transform:skewX(-20deg);filter:url(#shadow)"><div class="dot"></div></div>
+<div class="b" style="left:960px;top:100px;transform:scaleX(-1);filter:url(#off)"><div class="dot"></div></div>
+<div style="position:absolute;left:1400px;top:100px;width:260px;height:160px;transform:rotate(-30deg)"><div class="b" style="left:0;top:0;filter:url(#streak)"><div class="dot"></div></div></div>
+<div class="b" style="left:80px;top:500px;animation:spin 2s linear infinite;filter:url(#shadow)"><div class="dot"></div></div>
+<svg style="position:absolute;left:520px;top:440px" width="360" height="300" viewBox="0 0 360 300">
+  <filter id="kid" x="-30%" y="-30%" width="160%" height="160%"><feOffset dx="26" dy="0" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <rect x="100" y="100" width="160" height="90" rx="12" fill="#ffc53d" transform="rotate(30 180 145)" filter="url(#kid)"/>
+  <circle cx="60" cy="60" r="30" fill="#3dc8ff"/>
+</svg>
+<svg style="position:absolute;left:960px;top:440px" width="300" height="240" filter="url(#streak)">
+  <rect x="60" y="60" width="180" height="120" fill="#ff6a3d"/>
+</svg>
+<svg style="position:absolute;left:1400px;top:440px;transform:rotate(40deg)" width="300" height="240" filter="url(#off)">
+  <rect x="60" y="60" width="180" height="120" fill="#3dc8ff"/>
+</svg>
+</body></html>

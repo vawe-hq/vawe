@@ -1,0 +1,23 @@
+[package]
+name = "ve-paint"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+vello = ["dep:vello", "dep:vello_svg", "dep:peniko", "ve-image/svg-sink"]
+
+[dependencies]
+ve-dom.workspace = true
+ve-style.workspace = true
+ve-layout.workspace = true
+ve-image.workspace = true
+lightningcss.workspace = true
+vello = { workspace = true, optional = true }
+vello_svg = { workspace = true, optional = true, features = ["vello"] }
+usvg.workspace = true
+kurbo = { workspace = true }
+peniko = { workspace = true, optional = true }

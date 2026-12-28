@@ -1,0 +1,19 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1">
+<meta name="aspect" content="16:9">
+<style>
+@font-face{font-family:"Archivo";src:url("Archivo.woff2") format("woff2");font-weight:100 900}
+:root{--vw:3.2px;--vh:1.8px;--u:1.8px;--c:#d6336c;--shadow:0 8px 16px rgba(0,0,0,0.3)}
+html,body{margin:0;width:320px;height:180px;background:#f4f1ea}
+section{position:absolute;left:0;top:0;width:320px;height:180px}
+#wrap{position:absolute;left:20px;top:20px;width:280px;height:140px;background:linear-gradient(90deg,#f59f00,#1971c2)}#host{position:absolute;left:40px;top:20px;width:160px;height:100px}#t{position:absolute;left:-20px;top:30px;width:200px;height:50px;background:#d6336c;mix-blend-mode:multiply}
+#host{isolation:isolate}
+</style>
+</head>
+<body>
+<section data-world="a"><div id="wrap"><div id="host"><div id="t"></div></div></div></section>
+</body>
+</html>

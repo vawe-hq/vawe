@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #14161c; }
+.b { position: absolute; width: 400px; height: 300px; border-radius: 0; background: linear-gradient(135deg, #ff6a3d, #ffc53d 45%, #3dc8ff); }
+svg.g { position: absolute; width: 400px; height: 300px; }
+
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="n1" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="5"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="n2"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="3"/><feColorMatrix type="saturate" values="0"/></filter>
+<filter id="cm1" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0.33 0.33 0.33 0 0  0 0 0 1 0"/></filter>
+<filter id="cm2" color-interpolation-filters="sRGB"><feColorMatrix type="hueRotate" values="90"/></filter>
+<filter id="cm3"><feColorMatrix type="saturate" values="2"/></filter>
+<filter id="ct1" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0 1"/><feFuncG type="gamma" amplitude="1" exponent="2" offset="0"/><feFuncB type="linear" slope="0.5" intercept="0.25"/></feComponentTransfer></filter>
+<filter id="ct2" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="discrete" tableValues="0 0.5 1"/><feFuncG type="discrete" tableValues="1 0.5 0"/><feFuncB type="identity"/></feComponentTransfer></filter>
+<filter id="bl1" color-interpolation-filters="sRGB"><feFlood flood-color="#3355ff" flood-opacity="0.8" result="f"/><feBlend in="SourceGraphic" in2="f" mode="screen"/></filter>
+<filter id="bl2" color-interpolation-filters="sRGB"><feFlood flood-color="#ff3355" result="f"/><feComposite in="f" in2="SourceGraphic" operator="xor"/></filter>
+<filter id="ar1" color-interpolation-filters="sRGB"><feFlood flood-color="#223344" result="f"/><feComposite in="SourceGraphic" in2="f" operator="arithmetic" k1="0.2" k2="0.9" k3="0.4" k4="0"/></filter>
+<filter id="dm1" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="2" seed="8" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="60" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="of1" color-interpolation-filters="sRGB" x="-20%" y="-20%" width="140%" height="140%"><feOffset dx="30" dy="20" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs></svg><div class="b" style="left:80px;top:80px"></div><div style="position:absolute;left:80px;top:80px;width:400px;height:300px;background:#808080;filter:url(#n2);opacity:0.4"></div><div class="b" style="left:560px;top:80px;filter:url(#cm1);"></div><div class="b" style="left:1040px;top:80px;filter:url(#cm2);"></div><div class="b" style="left:1500px;top:80px;filter:url(#cm3);"></div><div class="b" style="left:80px;top:560px;filter:url(#ct1);"></div><div class="b" style="left:560px;top:560px;filter:url(#ct2);"></div><div class="b" style="left:1040px;top:560px;filter:url(#bl1);"></div><div class="b" style="left:1500px;top:560px;filter:url(#bl2);"></div>
+</body></html>

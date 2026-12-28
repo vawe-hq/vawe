@@ -1,0 +1,10 @@
+target/
+out/
+*.mp4
+!tests/pages/video/clip.mp4
+tests/pages/video/core
+tests/pages/video/assets
+tests/css/out/
+tests/css/diffs/
+tests/text-sizes/out/
+tests/text-sizes/off.txt

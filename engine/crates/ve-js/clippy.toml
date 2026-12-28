@@ -1,0 +1,4 @@
+disallowed-methods = [
+  { path = "core::option::Option::unwrap_or_default", reason = "a CSS value that fails to map is Unsupported, never a default" },
+  { path = "core::result::Result::unwrap_or_default", reason = "a CSS value that fails to map is Unsupported, never a default" },
+]

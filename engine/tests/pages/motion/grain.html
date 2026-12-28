@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>*{margin:0}html,body{width:1920px;height:1080px;overflow:hidden;background:#20242c}#f{position:absolute;inset:0}#g{position:absolute;inset:0;width:1920px;height:1080px;opacity:0.35}</style>
+</head><body><div id="f"></div><canvas id="g" width="960" height="540"></canvas>
+<script>
+function field(el, w, h, n, seed) {
+  let s = seed;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement("div");
+    const size = 24 + r() * 90;
+    d.style.cssText = `position:absolute;left:${r() * w}px;top:${r() * h}px;width:${size}px;height:${size * (0.5 + r())}px;border-radius:${r() * 50}%;background:hsl(${r() * 360} 70% ${15 + r() * 70}%)`;
+    el.appendChild(d);
+  }
+}
+field(document.getElementById("f"), 1920, 1080, 700, 31);
+const g = document.getElementById("g").getContext("2d");
+const img = g.createImageData(960, 540);
+window.seek = (t) => {
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = Math.random() * 255;
+    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+};
+// Without the vawe core under --root nothing calls window.seek; the engine's own hook does.
+window.__pageSeek ??= window.seek;
+</script></body></html>

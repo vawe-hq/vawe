@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="duration" content="1"><style>body{margin:0;background:#fff}</style></head><body>
+<svg width="960" height="540" viewBox="0 0 960 540" font-family="Arial" font-size="28">
+<defs>
+<clipPath id="two"><rect x="20" y="150" width="60" height="60"/><circle cx="90" cy="190" r="35"/></clipPath>
+<clipPath id="word"><text x="200" y="210" font-size="60" font-weight="bold">CLIP</text></clipPath>
+<pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#fd6"/><circle cx="6" cy="6" r="4" fill="#06c"/></pattern>
+<linearGradient id="g"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient>
+</defs>
+<g transform="translate(40 50)"><text>moved group</text><g transform="rotate(10)"><text x="200">rotated twice</text></g></g>
+<g transform="translate(480 20) scale(1.5)" opacity=".5"><text y="20">big faded</text></g>
+<g color="green"><text x="780" y="50" fill="currentColor">green</text></g>
+<g clip-path="url(#two)"><rect y="140" width="300" height="120" fill="url(#g)"/></g>
+<g clip-path="url(#word)"><rect x="180" y="140" width="300" height="120" fill="url(#g)"/></g>
+<text x="420" y="210" font-size="60" font-weight="bold" fill="url(#dots)">DOTS</text>
+<rect x="620" y="150" width="120" height="70" fill="none" stroke="url(#dots)" stroke-width="20"/>
+<g style="visibility:hidden"><rect x="780" y="150" width="50" height="50" fill="red"/><rect x="840" y="150" width="50" height="50" fill="green" style="visibility:visible"/></g>
+<g style="mix-blend-mode:multiply"><rect x="20" y="280" width="100" height="80" fill="#fc0"/><rect x="60" y="300" width="100" height="80" fill="#0cf" style="mix-blend-mode:multiply"/></g>
+<rect x="200" y="280" width="100" height="80" fill="#0c0" stroke="#000" stroke-width="16" paint-order="stroke"/>
+<rect x="340" y="280" width="100" height="80" fill="#0c0" stroke="#000" stroke-width="16" display="none"/>
+<text x="340" y="330" font-family="Times">Times 日本 ✓</text>
+<text x="600" y="330" font-family="monospace">mono it</text>
+<g transform="translate(20 420)"><text font-family="Georgia, serif"><tspan font-weight="bold">bold</tspan> then <tspan dy="10" fill="red">red</tspan></text></g>
+</svg></body></html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1.2">
+<script type="importmap">{"imports":{"three":"./vendor/three.webgpu.min.js"}}</script>
+<style>
+  html, body { margin: 0; background: #0b0d10; overflow: hidden; }
+  #gl { display: block; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<script type="module">
+import * as THREE from 'three';
+
+const canvas = document.getElementById('gl');
+const w = window.innerWidth, h = window.innerHeight;
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: false });
+renderer.setPixelRatio(1);
+renderer.setSize(w, h, false);
+const ready = renderer.init().then(() => {
+  window.__backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl';
+  if (window.__backend !== 'webgpu') console.error('three.js fell back to its WebGL2 backend');
+});
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0b0d10');
+const camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 100);
+camera.position.set(0, 0, 4);
+
+scene.add(new THREE.AmbientLight('#8899bb', 0.7));
+const key = new THREE.DirectionalLight('#ffffff', 2.6);
+key.position.set(2, 3, 4);
+scene.add(key);
+const rim = new THREE.DirectionalLight('#6aa0ff', 1.4);
+rim.position.set(-3, -1, -2);
+scene.add(rim);
+
+const star = new THREE.Shape();
+const points = 4, outer = 1, inner = 0.34;
+for (let i = 0; i < points * 2; i++) {
+  const r = i % 2 === 0 ? outer : inner;
+  const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2;
+  const x = Math.cos(a) * r, y = Math.sin(a) * r;
+  if (i === 0) star.moveTo(x, y); else star.lineTo(x, y);
+}
+star.closePath();
+const geometry = new THREE.ExtrudeGeometry(star, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 3 });
+geometry.center();
+const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: '#c9d6ff', metalness: 0.55, roughness: 0.28 }));
+scene.add(mesh);
+
+window.seek = async (t) => {
+  await ready;
+  mesh.scale.setScalar(0.4 + 0.6 * Math.min(1, t / 0.3));
+  mesh.rotation.y = Math.PI / 2 + t * (Math.PI / 0.3);
+  mesh.rotation.x = 0.18;
+  renderer.render(scene, camera);
+};
+</script>
+</body>
+</html>

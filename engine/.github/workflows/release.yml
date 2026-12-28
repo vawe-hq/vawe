@@ -1,0 +1,100 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { target: darwin-arm64, rust: aarch64-apple-darwin, runner: macos-14, rustflags: '' }
+          - { target: darwin-x64, rust: x86_64-apple-darwin, runner: macos-15-intel, rustflags: '' }
+          - { target: linux-x64, rust: x86_64-unknown-linux-gnu, runner: ubuntu-24.04, rustflags: '-C target-cpu=x86-64-v3' }
+          - { target: linux-arm64, rust: aarch64-unknown-linux-gnu, runner: ubuntu-24.04-arm, rustflags: '-C target-feature=+neon' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The tag names the workspace version
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --target ${{ matrix.rust }} && rustup default stable
+      - name: Build
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+        run: cargo build --release --locked -p ve-cli --target ${{ matrix.rust }} ${{ startsWith(matrix.target, 'linux') && '--no-default-features --features cpu' || '' }}
+      - name: Restore ANGLE
+        if: matrix.target == 'darwin-arm64'
+        id: angle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: angle
+          key: angle-${{ hashFiles('scripts/build-angle.sh') }}
+      - name: Build ANGLE
+        if: matrix.target == 'darwin-arm64' && steps.angle.outputs.cache-hit != 'true'
+        run: OUT="$PWD/angle" WORK="$RUNNER_TEMP/angle-build" sh scripts/build-angle.sh
+      - name: npm package
+        run: |
+          mkdir -p dist npm
+          node packaging/third-party.mjs ${{ matrix.rust }} ${{ startsWith(matrix.target, 'linux') && '--no-default-features --features cpu' || '' }} > THIRD-PARTY.md
+          node packaging/pack.mjs ${{ matrix.target }} target/${{ matrix.rust }}/release/vawe-engine "${GITHUB_REF_NAME#v}" npm --third-party THIRD-PARTY.md ${{ matrix.target == 'darwin-arm64' && '--angle angle' || '' }}
+          npm/engine-${{ matrix.target }}/bin/vawe-engine --version
+          npm pack ./npm/engine-${{ matrix.target }} --pack-destination dist
+      - name: Release files
+        run: |
+          cp target/${{ matrix.rust }}/release/vawe-engine dist/vawe-engine-${{ matrix.target }}
+          cd dist
+          shasum -a 256 vawe-engine-${{ matrix.target }} > vawe-engine-${{ matrix.target }}.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vawe-engine-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes dist/* \
+            || gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+
+  npm:
+    needs: build
+    if: vars.PUBLISH_NPM == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish with npm trusted publishing
+        run: for tarball in dist/*.tgz; do npm publish "./$tarball" --access public; done

@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #f4f1ea; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; perspective: 900px; }
+.t { position: absolute; top: 380px; width: 320px; height: 320px; border-radius: 30px; }
+#a { left: 180px; background: #e8553d; animation: tz 2s ease-in-out both; }
+#b { left: 800px; background: #222a3a; animation: ry 2s ease-in-out both; }
+#c { left: 1420px; background: #3d8bff; scale: 1 1 3; rotate: x 35deg; }
+@keyframes tz { from { translate: 0 0 -300px; } to { translate: 0 0 200px; } }
+@keyframes ry { from { rotate: y 0deg; } to { rotate: y 70deg; } }
+</style></head><body>
+<div id="stage"><div class="t" id="a"></div><div class="t" id="b"></div><div class="t" id="c"></div></div>
+</body></html>

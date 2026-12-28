@@ -1,0 +1,33 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #f4f1ea; }
+svg { position: absolute; left: 80px; top: 80px; width: 1760px; height: 920px; fill: none; stroke: #d6336c; stroke-width: 14px; stroke-linecap: round; stroke-linejoin: round; }
+#num { stroke-dasharray: 1; stroke-dashoffset: 1; }
+#str { stroke: #2b6cb0; stroke-dasharray: 800; stroke-dashoffset: 800; }
+#gt { fill: #2f9e44; stroke: none; }
+#gr { fill: #e8590c; stroke: none; }
+#gt2 { fill: #7048e8; stroke: none; }
+#gs { fill: #1098ad; stroke: none; }
+#cur { position: absolute; left: 1500px; top: 760px; width: 120px; height: 120px; background: #17142e; border-radius: 24px; }
+</style></head><body>
+<svg viewBox="0 0 1760 920">
+<path id="num" pathLength="1" d="M60 160 C 260 -20, 520 -20, 700 160 S 1000 340, 1180 160"/>
+<path id="str" d="M60 320 L 860 320"/>
+<g id="gt"><rect x="60" y="440" width="120" height="120"/></g>
+<g id="gt2"><rect x="60" y="640" width="120" height="120"/></g>
+<g id="gr"><rect x="500" y="440" width="160" height="80"/></g>
+<g id="gs"><rect x="900" y="440" width="120" height="120"/></g>
+</svg>
+<div id="cur"></div>
+<script>
+const o = { duration: 2000, fill: 'both', easing: 'linear' };
+document.getElementById('num').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], o);
+document.getElementById('str').animate([{ strokeDashoffset: '800' }, { strokeDashoffset: '0' }], o);
+document.getElementById('gt').animate([{ translate: '0 0' }, { translate: '600px 40px' }], o);
+document.getElementById('gt2').animate([{ transform: 'translate(0px, 0px)' }, { transform: 'translate(300px, 20px)' }], o);
+document.getElementById('gr').animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(90deg)' }], o);
+document.getElementById('gs').animate([{ scale: '1' }, { scale: '2' }], o);
+document.getElementById('cur').animate([{ opacity: 1 }, { opacity: 0 }, { opacity: 1 }, { opacity: 0 }, { opacity: 1 }], o);
+</script>
+</body></html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #0f1115; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; perspective: 1200px; }
+#cube { position: absolute; left: 810px; top: 390px; width: 300px; height: 300px; transform-style: preserve-3d; animation: spin 2s linear both; }
+.f { position: absolute; left: 0; top: 0; width: 300px; height: 300px; border-radius: 18px; border: 6px solid rgba(255,255,255,0.85); box-sizing: border-box; }
+#f1 { background: #e8553d; transform: translateZ(150px); }
+#f2 { background: #3d8bff; transform: rotateY(180deg) translateZ(150px); }
+#f3 { background: #2ee59d; transform: rotateY(90deg) translateZ(150px); }
+#f4 { background: #ffc53d; transform: rotateY(-90deg) translateZ(150px); }
+#f5 { background: #b46bff; transform: rotateX(90deg) translateZ(150px); }
+#f6 { background: #20c9c9; transform: rotateX(-90deg) translateZ(150px); }
+@keyframes spin { from { transform: rotateX(-25deg) rotateY(20deg); } to { transform: rotateX(-25deg) rotateY(200deg); } }
+</style></head><body>
+<div id="stage"><div id="cube"><div class="f" id="f1"></div><div class="f" id="f2"></div><div class="f" id="f3"></div><div class="f" id="f4"></div><div class="f" id="f5"></div><div class="f" id="f6"></div></div></div>
+</body></html>

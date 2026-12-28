@@ -1,0 +1,58 @@
+//! The DOM API surface the engine promises. `vawe-engine check` scans page scripts against these lists.
+//! The ve-js agent moves an entry from `UNSUPPORTED` to `SUPPORTED` when its op lands.
+
+/// The MVP subset (owner-approved list first, then the companions the list implies).
+pub const SUPPORTED_DOM_APIS: &[&str] = &[
+    "animate",
+    "style",
+    "querySelector",
+    "querySelectorAll",
+    "document.fonts",
+    "fonts.ready",
+    "getBoundingClientRect",
+    "createElement",
+    "textContent",
+    "setAttribute",
+    "getElementById",
+    "appendChild",
+    "getContext",
+    "innerHTML",
+    "classList",
+    "children",
+    "parentElement",
+    "documentElement",
+    "getAnimations",
+    "getAttribute",
+    "hasAttribute",
+    "removeAttribute",
+    "removeChild",
+    "createTextNode",
+    "getComputedStyle",
+    "new Image",
+    "cloneNode",
+    "createElementNS",
+    "insertBefore",
+    "insertAdjacentHTML",
+    "getElementsByClassName",
+    "getElementsByTagName",
+    "fetch",
+];
+
+/// APIs the engine answers with null so that the page takes its fallback path (`getContext('2d')` and the WebGL contexts are real).
+pub const NULL_FALLBACK_APIS: &[&str] = &[];
+
+/// (regex, label): APIs found in real pages that the engine does not provide yet.
+pub const UNSUPPORTED_DOM_APIS: &[(&str, &str)] = &[
+    (r"\bIntersectionObserver\b", "IntersectionObserver"),
+    (r"\bResizeObserver\b", "ResizeObserver"),
+    (r"\bMutationObserver\b", "MutationObserver"),
+    (r"\bcustomElements\b", "customElements"),
+    (r"\battachShadow\b", "attachShadow"),
+    (r"\bXMLHttpRequest\b", "XMLHttpRequest"),
+    (r"\bnew\s+Worker\b", "Worker"),
+    (r"\bWebSocket\b", "WebSocket"),
+    (r"\bAudioContext\b", "AudioContext"),
+    (r"\bmatchMedia\b", "matchMedia"),
+    (r"\bscrollIntoView\b", "scrollIntoView"),
+    (r"\bdocument\.write\b", "document.write"),
+];

@@ -1,0 +1,43 @@
+[package]
+name = "ve-render"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "ve_render"
+
+[features]
+default = ["gpu", "cpu"]
+gpu = ["ve-comp/gpu", "ve-paint/vello"]
+cpu = ["ve-comp/cpu"]
+
+[[bin]]
+name = "still"
+path = "src/bin/still.rs"
+
+[dependencies]
+ve-dom.workspace = true
+ve-js.workspace = true
+ve-anim.workspace = true
+ve-canvas.workspace = true
+ve-style.workspace = true
+ve-layout = { workspace = true, features = ["engine"] }
+ve-paint.workspace = true
+ve-comp.workspace = true
+ve-encode.workspace = true
+thiserror.workspace = true
+png.workspace = true
+
+[[bin]]
+name = "compare"
+path = "src/bin/compare.rs"
+
+[[bin]]
+name = "determinism"
+path = "src/bin/determinism.rs"
+
+[dev-dependencies]
+serde_json = "=1.0.157"

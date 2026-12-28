@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #f4f1ea; }
+svg { position: absolute; left: 80px; top: 80px; width: 1760px; height: 920px; fill: none; stroke: #d6336c; stroke-width: 14px; stroke-linecap: round; stroke-linejoin: round; }
+#draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2s linear forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+#px { stroke: #2b6cb0; stroke-dasharray: 40 24; animation: march 2s linear infinite; }
+@keyframes march { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -128px; } }
+#circle { stroke: #2f9e44; stroke-width: 18px; stroke-linecap: butt; stroke-dasharray: 0.2 0.05 0.1 0.05; }
+#rect { stroke: #222; stroke-width: 6px; stroke-dasharray: 12 8 2 8; stroke-dashoffset: 5px; stroke-linecap: butt; }
+#poly { stroke: #e8590c; stroke-dasharray: 60; stroke-dashoffset: 20; stroke-linecap: butt; }
+</style></head><body>
+<svg viewBox="0 0 1760 920">
+<path id="draw" pathLength="1" d="M60 260 C 260 -20, 520 -20, 700 200 S 1000 480, 1180 220"/>
+<path id="px" d="M60 420 L 1180 420"/>
+<circle id="circle" pathLength="1" cx="1450" cy="200" r="150"/>
+<rect id="rect" x="1300" y="470" width="360" height="200" rx="30"/>
+<polyline id="poly" points="60,560 300,820 540,560 780,820 1020,560" />
+</svg>
+</body></html>

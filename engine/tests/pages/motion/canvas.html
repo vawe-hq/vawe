@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>*{margin:0}html,body{width:1920px;height:1080px;overflow:hidden;background:#20242c}canvas{display:block}</style>
+</head><body><canvas id="c" width="1920" height="1080"></canvas>
+<script>
+const g = document.getElementById("c").getContext("2d");
+function dots(seed, n, w, h) {
+  let s = seed;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const out = [];
+  for (let i = 0; i < n; i++) out.push([r() * w, r() * h, 12 + r() * 45, `hsl(${r() * 360}, 70%, ${15 + r() * 70}%)`]);
+  return out;
+}
+const back = dots(43, 700, 1920, 1080);
+const front = dots(47, 40, 320, 320);
+function draw(list, ox, oy) {
+  for (const [x, y, rad, c] of list) { g.fillStyle = c; g.beginPath(); g.arc(ox + x, oy + y, rad, 0, Math.PI * 2); g.fill(); }
+}
+window.seek = (t) => {
+  g.fillStyle = "#20242c"; g.fillRect(0, 0, 1920, 1080);
+  draw(back, 0, 0);
+  const x = 200 + 600 * t, y = 380;
+  g.save(); g.beginPath(); g.rect(x, y, 320, 320); g.clip();
+  g.fillStyle = "#f4f1ea"; g.fillRect(x, y, 320, 320);
+  draw(front, x, y);
+  g.restore();
+};
+// Without the vawe core under --root nothing calls window.seek; the engine's own hook does.
+window.__pageSeek ??= window.seek;
+</script></body></html>

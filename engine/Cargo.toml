@@ -1,0 +1,84 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+license = "Apache-2.0"
+repository = "https://github.com/vawe-hq/vawe-engine"
+
+# Every external version is pinned exactly. vello 0.12.1 requires wgpu ^30 (not 31) and peniko/kurbo/skrifa as below;
+# vello_svg 0.12.0 requires usvg ^0.48 (not 0.51). Change a pin only with ARCHITECTURE.md.
+[workspace.dependencies]
+ve-dom = { path = "crates/ve-dom" }
+ve-style = { path = "crates/ve-style" }
+ve-anim = { path = "crates/ve-anim" }
+ve-layout = { path = "crates/ve-layout" }
+ve-paint = { path = "crates/ve-paint" }
+ve-comp = { path = "crates/ve-comp" }
+ve-js = { path = "crates/ve-js" }
+ve-encode = { path = "crates/ve-encode" }
+ve-render = { path = "crates/ve-render" }
+ve-image = { path = "crates/ve-image" }
+ve-canvas = { path = "crates/ve-canvas" }
+
+deno_core = "=0.414.0"
+deno_error = "=0.7.1"
+deno_webgpu = "=0.228.0"
+deno_webidl = "=0.261.0"
+deno_web = "=0.292.0"
+deno_image = "=0.37.0"
+libloading = "=0.8.9"
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "time"] }
+html5ever = "=0.40.1"
+markup5ever_rcdom = "=0.40.1"
+selectors = "=0.43.0"
+cssparser = "=0.38.0"
+lightningcss = { version = "=1.0.0-alpha.72", default-features = false, features = ["into_owned"] }
+taffy = "=0.16.1"
+parley = "=0.14.0"
+fontique = "=0.14.0"
+skrifa = "=0.50.0"
+vello = "=0.12.1"
+vello_cpu = "=0.5.0"
+fearless_simd = "=1.3.0"
+vello_svg = { version = "=0.12.0", default-features = false }
+usvg = "=0.48.0"
+kurbo = "=0.13.1"
+peniko = "=0.6.1"
+wgpu = "=30.0.2"
+clap = { version = "=4.6.10", features = ["derive"] }
+regex = "=1.13.2"
+png = "=0.18.1"
+thiserror = "=2.0.21"
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Full debug info for a debugger session: cargo build --profile debugging
+[profile.debugging]
+inherits = "dev"
+debug = true
+
+[profile.release]
+lto = "thin"
+codegen-units = 16
+
+# parley_engine 0.14.0 with Blink's macOS ascent rounding for Times and Helvetica: vendor/parley_engine/src/shape/shaped_text.rs, `blink_mac_ascent`.
+# fontique 0.14.0 with Blink's `@font-face` weight range: vendor/fontique/src/font.rs, `FontInfoOverride::weight_range`.
+# taffy 0.16.1 with `calc()` in its own tree: vendor/taffy/src/tree/taffy_tree.rs, `px_plus_percent`. A containing block without `position`: vendor/taffy/src/style/mod.rs, `Style::holds`.
+# vello_shaders 0.12.1 without a data race between two fills of a tile: vendor/vello_shaders/shader/fine.wgsl, `fill_path_ms`.
+# vello_encoding 0.12.1 that never drops an image from a full atlas: vendor/vello_encoding/src/resolve.rs, `resolve_pending_images`.
+[patch.crates-io]
+parley_engine = { path = "vendor/parley_engine" }
+fontique = { path = "vendor/fontique" }
+vello_encoding = { path = "vendor/vello_encoding" }
+vello_shaders = { path = "vendor/vello_shaders" }
+taffy = { path = "vendor/taffy" }

@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; background: #f7f3ea; }
+#stage { position: absolute; left: 610px; top: 190px; width: 700px; height: 700px; perspective: 1100px; }
+.face { position: absolute; left: 110px; top: 110px; width: 480px; height: 480px; border-radius: 40px; backface-visibility: hidden; }
+#front { background: #222a3a; animation: front 2s linear both; }
+#back { background: #e8553d; animation: back 2s linear both; }
+.face b { position: absolute; left: 80px; top: 80px; width: 120px; height: 120px; border-radius: 60px; background: #ffffff; }
+@keyframes front { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+@keyframes back { from { transform: rotateY(180deg); } to { transform: rotateY(540deg); } }
+</style></head><body>
+<div id="stage"><div class="face" id="front"><b></b></div><div class="face" id="back"><b></b></div></div>
+</body></html>

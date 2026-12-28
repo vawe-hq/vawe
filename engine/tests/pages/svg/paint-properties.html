@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta name="duration" content="2">
+<meta name="verify-size" content="960x540">
+<style>
+body { margin: 0; background: #f4f1ea; }
+svg { display: block; }
+.soft { fill-opacity: 0.35; }
+.group { stroke-opacity: 0.5; fill-rule: evenodd; }
+.a { stop-color: #e8590c; }
+.b { stop-color: #1c7ed6; stop-opacity: 0.4; }
+.anim { animation: fade 2s linear both; }
+@keyframes fade { from { fill-opacity: 1; stroke-opacity: 0; } to { fill-opacity: 0; stroke-opacity: 1; } }
+.stop-anim { animation: hue 2s linear both; }
+@keyframes hue { from { stop-color: #2b8a3e; } to { stop-color: #862e9c; } }
+</style>
+<svg width="960" height="540" viewBox="0 0 960 540">
+  <defs>
+    <linearGradient id="g1"><stop class="a" offset="0"/><stop class="b" offset="1"/></linearGradient>
+    <linearGradient id="g2"><stop class="stop-anim" offset="0"/><stop offset="1" stop-color="#fab005" style="stop-opacity: 0.8"/></linearGradient>
+  </defs>
+  <rect x="30" y="30" width="420" height="80" fill="url(#g1)"/>
+  <rect x="490" y="30" width="420" height="80" fill="url(#g2)"/>
+  <rect x="30" y="140" width="130" height="130" fill="#2b8a3e" fill-opacity="0.5"/>
+  <rect class="soft" x="180" y="140" width="130" height="130" fill="#2b8a3e" fill-opacity="0.9"/>
+  <rect x="330" y="140" width="130" height="130" style="fill: #2b8a3e; fill-opacity: 20%"/>
+  <g class="group">
+    <path d="M490 140h130v130h-130z M520 170h70v70h-70z" fill="#495057" stroke="#e8590c" stroke-width="14"/>
+    <path d="M700 140l40 130l-105-80h130l-105 80z" fill="#1c7ed6"/>
+  </g>
+  <path d="M790 270l30-110l30 110" fill="none" stroke="#111" stroke-width="22" stroke-miterlimit="10"/>
+  <path d="M870 270l30-110l30 110" fill="none" stroke="#111" stroke-width="22" style="stroke-miterlimit: 2"/>
+  <circle class="anim" cx="120" cy="400" r="80" fill="#862e9c" stroke="#111" stroke-width="16"/>
+  <g fill-opacity="0.4" fill="#d9480f"><circle cx="320" cy="400" r="80"/><circle cx="420" cy="400" r="80"/></g>
+</svg>

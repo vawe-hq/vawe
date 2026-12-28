@@ -1,0 +1,54 @@
+[package]
+name = "ve-comp"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+gpu = ["ve-paint/vello", "dep:wgpu", "dep:vello"]
+cpu = ["dep:vello_cpu", "dep:vello_svg", "dep:fearless_simd", "ve-image/svg-sink"]
+
+[dependencies]
+ve-paint.workspace = true
+ve-image.workspace = true
+ve-style.workspace = true
+ve-encode.workspace = true
+thiserror.workspace = true
+wgpu = { workspace = true, optional = true }
+vello = { workspace = true, optional = true }
+vello_cpu = { workspace = true, optional = true, features = ["multithreading"] }
+vello_svg = { workspace = true, optional = true }
+usvg.workspace = true
+fearless_simd = { workspace = true, optional = true, features = ["force_support_fallback"] }
+
+[dev-dependencies]
+ve-layout.workspace = true
+ve-dom.workspace = true
+skrifa.workspace = true
+
+[[example]]
+name = "bench"
+required-features = ["gpu"]
+
+[[test]]
+name = "gpu"
+required-features = ["gpu"]
+
+[[test]]
+name = "cpu"
+required-features = ["cpu"]
+
+[[test]]
+name = "parity"
+required-features = ["gpu", "cpu"]
+
+[[example]]
+name = "bench_cpu"
+required-features = ["cpu"]
+
+[[example]]
+name = "render_png"
+required-features = ["cpu"]

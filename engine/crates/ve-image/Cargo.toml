@@ -1,0 +1,19 @@
+[package]
+name = "ve-image"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# The vello_svg sink helper: pattern fills and raster `<image>` for both compositors.
+svg-sink = ["dep:vello_svg", "dep:peniko", "dep:kurbo"]
+
+[dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+usvg.workspace = true
+vello_svg = { workspace = true, optional = true }
+peniko = { workspace = true, optional = true }
+kurbo = { workspace = true, optional = true }

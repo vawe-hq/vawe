@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="duration" content="2">
+<style>*{margin:0}html,body{width:1920px;height:1080px;overflow:hidden;background:#20242c}#f{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:960px 540px}</style>
+</head><body><div id="f"></div>
+<script>
+function field(el, w, h, n, seed) {
+  let s = seed;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement("div");
+    const size = 24 + r() * 90;
+    d.style.cssText = `position:absolute;left:${r() * w}px;top:${r() * h}px;width:${size}px;height:${size * (0.5 + r())}px;border-radius:${r() * 50}%;background:hsl(${r() * 360} 70% ${15 + r() * 70}%)`;
+    el.appendChild(d);
+  }
+}
+const f = document.getElementById("f");
+field(f, 1920, 1080, 700, 13);
+const steps = [];
+for (let i = 0; i <= 20; i++) steps.push({ transform: `scale(${Math.exp(0.2 * 2 * i / 20)})` });
+f.animate(steps, { duration: 2000, fill: "both", easing: "linear" });
+</script></body></html>

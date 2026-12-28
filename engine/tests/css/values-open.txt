@@ -1,0 +1,2207 @@
+refused  -webkit-appearance
+refused  -webkit-border-before: #11223344
+refused  -webkit-border-before: 0 none red
+refused  -webkit-border-before: 10px dashed red
+refused  -webkit-border-before: 10px dotted red
+refused  -webkit-border-before: 10px double red
+refused  -webkit-border-before: 10px groove red
+refused  -webkit-border-before: 10px hidden red
+refused  -webkit-border-before: 10px inset red
+refused  -webkit-border-before: 10px none #11223344
+refused  -webkit-border-before: 10px none hsl(120 50% 50%)
+refused  -webkit-border-before: 10px none oklch(0.6 0.1 200)
+refused  -webkit-border-before: 10px none red
+refused  -webkit-border-before: 10px none rgb(10 20 30 / 0.5)
+refused  -webkit-border-before: 10px none transparent
+refused  -webkit-border-before: 10px outset red
+refused  -webkit-border-before: 10px ridge red
+refused  -webkit-border-before: 10px solid red
+refused  -webkit-border-before: 2em none red
+refused  -webkit-border-before: dashed
+refused  -webkit-border-before: dotted
+refused  -webkit-border-before: double
+refused  -webkit-border-before: groove
+refused  -webkit-border-before: hidden
+refused  -webkit-border-before: hsl(120 50% 50%)
+refused  -webkit-border-before: inset
+refused  -webkit-border-before: medium none red
+refused  -webkit-border-before: oklch(0.6 0.1 200)
+refused  -webkit-border-before: outset
+refused  -webkit-border-before: red
+refused  -webkit-border-before: rgb(10 20 30 / 0.5)
+refused  -webkit-border-before: ridge
+refused  -webkit-border-before: solid
+refused  -webkit-border-before: thick none red
+refused  -webkit-border-before: thin none red
+refused  -webkit-border-before: transparent
+refused  -webkit-border-before-color: #11223344
+refused  -webkit-border-before-color: hsl(120 50% 50%)
+refused  -webkit-border-before-color: oklch(0.6 0.1 200)
+refused  -webkit-border-before-color: red
+refused  -webkit-border-before-color: rgb(10 20 30 / 0.5)
+refused  -webkit-border-before-color: transparent
+refused  -webkit-border-before-style: dashed
+refused  -webkit-border-before-style: dotted
+refused  -webkit-border-before-style: double
+refused  -webkit-border-before-style: groove
+refused  -webkit-border-before-style: hidden
+refused  -webkit-border-before-style: inset
+refused  -webkit-border-before-style: outset
+refused  -webkit-border-before-style: ridge
+refused  -webkit-border-before-style: solid
+refused  -webkit-box-reflect
+refused  -webkit-line-clamp
+unread   -webkit-mask
+refused  -webkit-mask: border
+refused  -webkit-mask: content
+refused  -webkit-mask: padding
+refused  -webkit-mask: space
+refused  -webkit-mask: text
+unread   -webkit-mask-clip
+refused  -webkit-mask-clip: border
+refused  -webkit-mask-clip: content
+refused  -webkit-mask-clip: content-box, text
+refused  -webkit-mask-clip: padding
+refused  -webkit-mask-clip: text
+refused  -webkit-mask-composite: clear
+refused  -webkit-mask-composite: clear, xor
+refused  -webkit-mask-composite: copy
+refused  -webkit-mask-composite: destination-atop
+refused  -webkit-mask-composite: destination-in
+refused  -webkit-mask-composite: destination-out
+refused  -webkit-mask-composite: destination-over
+refused  -webkit-mask-composite: source-atop
+differs  -webkit-mask-composite: source-in | add | Chrome source-in
+differs  -webkit-mask-composite: source-out | add | Chrome source-out
+differs  -webkit-mask-composite: source-over | add | Chrome source-over
+differs  -webkit-mask-composite: xor | add | Chrome xor
+unread   -webkit-mask-image
+unread   -webkit-mask-origin
+refused  -webkit-mask-origin: border
+refused  -webkit-mask-origin: content
+refused  -webkit-mask-origin: content-box, content
+refused  -webkit-mask-origin: padding
+unread   -webkit-mask-position
+refused  -webkit-mask-position-x: 10px
+refused  -webkit-mask-position-x: 10px, right
+refused  -webkit-mask-position-x: 25%
+refused  -webkit-mask-position-x: calc(10% + 5px)
+refused  -webkit-mask-position-x: center
+refused  -webkit-mask-position-x: right
+refused  -webkit-mask-position-y: 10px
+refused  -webkit-mask-position-y: 10px, bottom
+refused  -webkit-mask-position-y: 25%
+refused  -webkit-mask-position-y: bottom
+refused  -webkit-mask-position-y: calc(10% + 5px)
+refused  -webkit-mask-position-y: center
+unread   -webkit-mask-repeat
+refused  -webkit-mask-repeat: space
+unread   -webkit-mask-size
+unread   -webkit-tap-highlight-color
+differs  -webkit-text-fill-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  -webkit-text-stroke: #11223344 | 0px rgb(0, 0, 0) | Chrome 0px rgba(17, 34, 51, 0.267)
+differs  -webkit-text-stroke: 0 red | 0px rgb(0, 0, 0) | Chrome 0px rgb(255, 0, 0)
+differs  -webkit-text-stroke: 10px | 0px rgb(0, 0, 0) | Chrome 10px rgb(0, 0, 0)
+differs  -webkit-text-stroke: 10px #11223344 | 0px rgb(0, 0, 0) | Chrome 10px rgba(17, 34, 51, 0.267)
+differs  -webkit-text-stroke: 10px currentcolor | 0px rgb(0, 0, 0) | Chrome 10px rgb(0, 0, 0)
+differs  -webkit-text-stroke: 10px hsl(120 50% 50%) | 0px rgb(0, 0, 0) | Chrome 10px rgb(64, 191, 64)
+differs  -webkit-text-stroke: 10px oklch(0.6 0.1 200) | 0px rgb(0, 0, 0) | Chrome 10px oklch(0.6 0.1 200)
+differs  -webkit-text-stroke: 10px red | 0px rgb(0, 0, 0) | Chrome 10px rgb(255, 0, 0)
+differs  -webkit-text-stroke: 10px rgb(10 20 30 / 0.5) | 0px rgb(0, 0, 0) | Chrome 10px rgba(10, 20, 30, 0.5)
+differs  -webkit-text-stroke: 10px transparent | 0px rgb(0, 0, 0) | Chrome 10px rgba(0, 0, 0, 0)
+differs  -webkit-text-stroke: 2em | 0px rgb(0, 0, 0) | Chrome 32px rgb(0, 0, 0)
+differs  -webkit-text-stroke: 2em red | 0px rgb(0, 0, 0) | Chrome 32px rgb(255, 0, 0)
+differs  -webkit-text-stroke: hsl(120 50% 50%) | 0px rgb(0, 0, 0) | Chrome 0px rgb(64, 191, 64)
+differs  -webkit-text-stroke: oklch(0.6 0.1 200) | 0px rgb(0, 0, 0) | Chrome 0px oklch(0.6 0.1 200)
+differs  -webkit-text-stroke: red | 0px rgb(0, 0, 0) | Chrome 0px rgb(255, 0, 0)
+differs  -webkit-text-stroke: rgb(10 20 30 / 0.5) | 0px rgb(0, 0, 0) | Chrome 0px rgba(10, 20, 30, 0.5)
+differs  -webkit-text-stroke: transparent | 0px rgb(0, 0, 0) | Chrome 0px rgba(0, 0, 0, 0)
+differs  -webkit-text-stroke-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  -webkit-user-modify: read-write
+refused  -webkit-user-modify: read-write-plaintext-only
+unread   -webkit-user-select
+refused  accent-color: #11223344
+refused  accent-color: currentcolor
+refused  accent-color: hsl(120 50% 50%)
+refused  accent-color: oklch(0.6 0.1 200)
+refused  accent-color: red
+refused  accent-color: rgb(10 20 30 / 0.5)
+refused  accent-color: transparent
+refused  align-content: safe center
+refused  align-content: unsafe center
+refused  align-items: last baseline
+refused  align-items: safe center
+refused  align-items: unsafe center
+refused  align-self: anchor-center
+refused  align-self: last baseline
+refused  align-self: safe center
+refused  align-self: unsafe center
+refused  alignment-baseline
+refused  anchor-name: --foo
+refused  anchor-name: --foo, --foo
+refused  anchor-scope: --foo
+refused  anchor-scope: --foo, --foo
+refused  anchor-scope: all
+unread   animation
+refused  animation-composition: accumulate
+refused  animation-composition: add
+refused  animation-composition: replace, accumulate
+refused  animation-duration: auto
+refused  animation-duration: auto, 250ms
+refused  animation-range: 10px
+refused  animation-range: 25%
+refused  animation-range: calc(10% + 5px)
+refused  animation-range: contain
+refused  animation-range: cover
+refused  animation-range: cover 10px
+refused  animation-range: cover 25%
+refused  animation-range: cover calc(10% + 5px)
+refused  animation-range: entry
+refused  animation-range: entry-crossing
+refused  animation-range: exit
+refused  animation-range: exit-crossing
+refused  animation-range: normal 10px
+refused  animation-range: normal 25%
+refused  animation-range: normal calc(10% + 5px)
+refused  animation-range: normal contain
+refused  animation-range: normal cover
+refused  animation-range: normal cover 10px
+refused  animation-range: normal cover 25%
+refused  animation-range: normal cover calc(10% + 5px)
+refused  animation-range: normal entry
+refused  animation-range: normal entry-crossing
+refused  animation-range: normal exit
+refused  animation-range: normal exit-crossing
+refused  animation-range: normal normal, cover calc(10% + 5px)
+refused  animation-range: normal, cover calc(10% + 5px)
+refused  animation-range: normal, normal normal, cover calc(10% + 5px)
+refused  animation-range-end: 10px
+refused  animation-range-end: 25%
+refused  animation-range-end: calc(10% + 5px)
+refused  animation-range-end: contain
+refused  animation-range-end: cover
+refused  animation-range-end: cover 10px
+refused  animation-range-end: cover 25%
+refused  animation-range-end: cover calc(10% + 5px)
+refused  animation-range-end: entry
+refused  animation-range-end: entry-crossing
+refused  animation-range-end: exit
+refused  animation-range-end: exit-crossing
+refused  animation-range-end: normal, cover calc(10% + 5px)
+refused  animation-range-start: 10px
+refused  animation-range-start: 25%
+refused  animation-range-start: calc(10% + 5px)
+refused  animation-range-start: contain
+refused  animation-range-start: cover
+refused  animation-range-start: cover 10px
+refused  animation-range-start: cover 25%
+refused  animation-range-start: cover calc(10% + 5px)
+refused  animation-range-start: entry
+refused  animation-range-start: entry-crossing
+refused  animation-range-start: exit
+refused  animation-range-start: exit-crossing
+refused  animation-range-start: normal, cover calc(10% + 5px)
+refused  animation-timeline: --foo
+refused  animation-timeline: none
+refused  animation-timeline: scroll()
+refused  animation-timeline: scroll(block)
+refused  animation-timeline: scroll(inline)
+refused  animation-timeline: scroll(nearest block)
+refused  animation-timeline: scroll(nearest)
+refused  animation-timeline: scroll(root block)
+refused  animation-timeline: scroll(root inline)
+refused  animation-timeline: scroll(root x)
+refused  animation-timeline: scroll(root y)
+refused  animation-timeline: scroll(root)
+refused  animation-timeline: scroll(self block)
+refused  animation-timeline: scroll(self)
+refused  animation-timeline: scroll(x)
+refused  animation-timeline: scroll(y)
+refused  animation-timeline: view()
+refused  animation-timeline: view(10px)
+refused  animation-timeline: view(25%)
+refused  animation-timeline: view(auto calc(10% + 5px))
+refused  animation-timeline: view(auto)
+refused  animation-timeline: view(block 10px)
+refused  animation-timeline: view(block 25%)
+refused  animation-timeline: view(block auto calc(10% + 5px))
+refused  animation-timeline: view(block auto)
+refused  animation-timeline: view(block calc(10% + 5px))
+refused  animation-timeline: view(block)
+refused  animation-timeline: view(calc(10% + 5px))
+refused  animation-timeline: view(inline auto)
+refused  animation-timeline: view(inline)
+refused  animation-timeline: view(x auto)
+refused  animation-timeline: view(x)
+refused  animation-timeline: view(y auto)
+refused  animation-timeline: view(y)
+differs  animation-timing-function: linear(1.5, 1.5 25% 25%) | linear(1.5, 1.5 25% 25%) | Chrome linear(1.5 0%, 1.5 25%, 1.5 25%)
+differs  animation-timing-function: linear, steps(2, end) | linear, steps(2, end) | Chrome linear, steps(2)
+differs  animation-timing-function: step-end | step-end | Chrome steps(1)
+differs  animation-timing-function: step-start | step-start | Chrome steps(1, start)
+differs  animation-timing-function: steps(2, end) | steps(2, end) | Chrome steps(2)
+differs  animation-timing-function: steps(2, jump-end) | steps(2, end) | Chrome steps(2)
+differs  animation-timing-function: steps(2, jump-start) | steps(2, start) | Chrome steps(2, jump-start)
+refused  animation-trigger: --foo none
+refused  animation-trigger: --foo none replay
+refused  animation-trigger: --foo pause
+refused  animation-trigger: --foo play
+refused  animation-trigger: --foo play-backwards
+refused  animation-trigger: --foo play-forwards
+refused  animation-trigger: --foo play-once
+refused  animation-trigger: --foo replay
+refused  animation-trigger: --foo reset
+refused  appearance
+differs  aspect-ratio: 16 / 9 | 1.77778 | Chrome 16 / 9
+differs  aspect-ratio: auto 16 / 9 | 1.77778 | Chrome auto 16 / 9
+refused  backdrop-filter: blur() url("a.png")
+refused  backdrop-filter: drop-shadow(#11223344 10px 10px)
+refused  backdrop-filter: drop-shadow(0 0)
+refused  backdrop-filter: drop-shadow(10px 10px 0)
+refused  backdrop-filter: drop-shadow(10px 10px)
+refused  backdrop-filter: drop-shadow(2em 2em)
+refused  backdrop-filter: drop-shadow(currentcolor 10px 10px)
+refused  backdrop-filter: drop-shadow(hsl(120 50% 50%) 10px 10px)
+refused  backdrop-filter: drop-shadow(oklch(0.6 0.1 200) 10px 10px)
+refused  backdrop-filter: drop-shadow(red 10px 10px)
+refused  backdrop-filter: drop-shadow(rgb(10 20 30 / 0.5) 10px 10px)
+refused  backdrop-filter: drop-shadow(transparent 10px 10px)
+differs  backdrop-filter: grayscale(1.5) | grayscale(1.5) | Chrome grayscale(1)
+differs  backdrop-filter: invert(1.5) | invert(1.5) | Chrome invert(1)
+differs  backdrop-filter: opacity(1.5) | opacity(1.5) | Chrome opacity(1)
+differs  backdrop-filter: sepia(1.5) | sepia(1.5) | Chrome sepia(1)
+refused  backdrop-filter: url("a.png")
+unread   background
+refused  background: border-box, url("a.png")
+refused  background: conic-gradient(from 10deg, red 0, blue 50%) left repeat-x scroll content-box content-box, url("a.png")
+refused  background: content-box, url("a.png")
+refused  background: fixed, url("a.png")
+refused  background: linear-gradient(red, blue) left repeat-x scroll content-box content-box, url("a.png")
+refused  background: local, url("a.png")
+refused  background: none left repeat-x scroll content-box content-box, url("a.png")
+refused  background: space, url("a.png")
+refused  background: url("a.png") 10px repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") 10px top repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") 25% repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") 25% top repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") bottom repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") calc(10% + 5px) repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") calc(10% + 5px) top repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") center center repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") center repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") center top repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left 10px center repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left 10px repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left 25% center repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left 25% repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left bottom repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left calc(10% + 5px) center repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left calc(10% + 5px) repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left center repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") left top repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") right center repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") right repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") right top repeat-x scroll content-box content-box, url("a.png")
+refused  background: url("a.png") top repeat-x scroll content-box content-box, url("a.png")
+refused  background-attachment: fixed
+refused  background-attachment: local
+refused  background-blend-mode: color
+refused  background-blend-mode: color-burn
+refused  background-blend-mode: color-dodge
+refused  background-blend-mode: darken
+refused  background-blend-mode: difference
+refused  background-blend-mode: exclusion
+refused  background-blend-mode: hard-light
+refused  background-blend-mode: hue
+refused  background-blend-mode: lighten
+refused  background-blend-mode: luminosity
+refused  background-blend-mode: multiply
+refused  background-blend-mode: overlay
+refused  background-blend-mode: saturation
+refused  background-blend-mode: screen
+refused  background-blend-mode: soft-light
+refused  background-clip: border-area
+differs  background-clip: content-box, text | content-box, text | Chrome content-box
+differs  background-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  background-image: conic-gradient(from 10deg, red 0, blue 50%) | conic-gradient(from 10deg, red 0deg, #00f 50%) | Chrome conic-gradient(from 10deg, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 50%)
+differs  background-image: linear-gradient(red, blue) | linear-gradient(red, #00f) | Chrome linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+refused  background-origin: border-box
+refused  background-origin: content-box
+refused  background-origin: content-box, border-box
+unread   background-position
+differs  background-position-x: center, calc(10% + 5px) | 50%, calc(10% + 5px) | Chrome 50%
+differs  background-position-x: left | 0px | Chrome 0%
+differs  background-position-y: center, calc(10% + 5px) | 50%, calc(10% + 5px) | Chrome 50%
+differs  background-position-y: top | 0px | Chrome 0%
+differs  background-repeat: repeat no-repeat | repeat no-repeat | Chrome repeat-x
+differs  background-repeat: repeat-x | repeat no-repeat | Chrome repeat-x
+differs  background-repeat: repeat-x, repeat no-repeat | repeat no-repeat, repeat no-repeat | Chrome repeat-x
+differs  background-repeat: repeat-y | no-repeat repeat | Chrome repeat-y
+refused  background-repeat: space
+differs  background-size: 10px, contain | 10px auto, contain | Chrome 10px auto
+differs  background-size: auto | auto auto | Chrome auto
+refused  baseline-shift: 10px
+refused  baseline-shift: 25%
+refused  baseline-shift: calc(10% + 5px)
+refused  baseline-shift: sub
+refused  baseline-shift: super
+refused  baseline-source: first
+refused  baseline-source: last
+unread   border
+differs  border-block: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-block: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-block-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  border-block-end: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-block-end: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-block-end-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  border-block-start: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-block-start: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-block-start-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  border-bottom: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-bottom: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-bottom-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  border-collapse
+differs  border-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  border-image: conic-gradient(from 10deg, red 0, blue 50%) | none | Chrome conic-gradient(from 10deg, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 50%) 100% / 1 / 0 stretch
+differs  border-image: conic-gradient(from 10deg, red 0, blue 50%) 1.5 stretch | none | Chrome conic-gradient(from 10deg, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 50%) 2 / 1 / 0 stretch
+differs  border-image: linear-gradient(red, blue) | none | Chrome linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)) 100% / 1 / 0 stretch
+differs  border-image: linear-gradient(red, blue) 1.5 stretch | none | Chrome linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255)) 2 / 1 / 0 stretch
+differs  border-image: url("a.png") | none | Chrome url("a.png") 100% / 1 / 0 stretch
+differs  border-image: url("a.png") 1.5 stretch | none | Chrome url("a.png") 2 / 1 / 0 stretch
+refused  border-image-outset: 1.5
+refused  border-image-outset: 10px
+refused  border-image-outset: 10px 1.5
+refused  border-image-outset: 2em
+refused  border-image-repeat: repeat
+refused  border-image-repeat: round
+refused  border-image-repeat: space
+refused  border-image-repeat: stretch space
+refused  border-image-slice
+refused  border-image-source: conic-gradient(from 10deg, red 0, blue 50%)
+refused  border-image-source: linear-gradient(red, blue)
+refused  border-image-source: url("a.png")
+refused  border-image-width
+differs  border-inline: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-inline: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-inline-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  border-inline-end: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-inline-end: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-inline-end-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  border-inline-start: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-inline-start: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-inline-start-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  border-left: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-left: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-left-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+differs  border-right: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-right: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-right-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  border-spacing
+differs  border-top: 10px none oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-top: oklch(0.6 0.1 200) | 0px none rgb(13, 146, 152) | Chrome 0px none oklch(0.6 0.1 200)
+differs  border-top-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  bottom: anchor(inside, 10px)
+refused  bottom: anchor(inside, 25%)
+refused  bottom: anchor(inside, calc(10% + 5px))
+refused  box-decoration-break: clone
+differs  box-shadow: 10px 10px oklch(0.6 0.1 200) | rgb(13, 146, 152) 10px 10px 0px 0px | Chrome oklch(0.6 0.1 200) 10px 10px 0px 0px
+unread   break-after
+unread   break-before
+unread   break-inside
+refused  caption-side: bottom
+unread   caret-animation
+unread   caret-color
+unread   caret-shape
+refused  clear: both
+refused  clear: inline-end
+refused  clear: inline-start
+refused  clear: left
+refused  clear: right
+differs  clip-path: circle(0) | circle(0) | Chrome circle(0px)
+differs  clip-path: circle(2em) | circle(2em) | Chrome circle(32px)
+differs  clip-path: circle(at 10px) | circle(at 10px) | Chrome circle(at 10px 50%)
+differs  clip-path: circle(at 25%) | circle(at 25%) | Chrome circle(at 25% 50%)
+differs  clip-path: circle(at bottom) | circle(at bottom) | Chrome circle(at 50% 100%)
+differs  clip-path: circle(at calc(10% + 5px)) | circle(at calc(10% + 5px)) | Chrome circle(at calc(10% + 5px) 50%)
+differs  clip-path: circle(at center top) | circle(at top) | Chrome circle(at 50% 0%)
+differs  clip-path: circle(at center) | circle() | Chrome circle(at 50% 50%)
+differs  clip-path: circle(at left 10px bottom 10px) | circle(at left 10px bottom 10px) | Chrome circle(at 10px calc(100% - 10px))
+differs  clip-path: circle(at left 10px) | circle(at 0 10px) | Chrome circle(at 0% 10px)
+differs  clip-path: circle(at left 25%) | circle(at 0 25%) | Chrome circle(at 0% 25%)
+differs  clip-path: circle(at left bottom) | circle(at 0 100%) | Chrome circle(at 0% 100%)
+differs  clip-path: circle(at left calc(10% + 5px)) | circle(at 0 calc(10% + 5px)) | Chrome circle(at 0% calc(10% + 5px))
+differs  clip-path: circle(at left center) | circle(at 0) | Chrome circle(at 0% 50%)
+differs  clip-path: circle(at left top) | circle(at 0 0) | Chrome circle(at 0% 0%)
+differs  clip-path: circle(at left) | circle(at 0) | Chrome circle(at 0% 50%)
+differs  clip-path: circle(at right 10px top 10px) | circle(at right 10px top 10px) | Chrome circle(at calc(100% - 10px) 10px)
+differs  clip-path: circle(at right top) | circle(at 100% 0) | Chrome circle(at 100% 0%)
+differs  clip-path: circle(at right) | circle(at 100%) | Chrome circle(at 100% 50%)
+differs  clip-path: circle(at top) | circle(at top) | Chrome circle(at 50% 0%)
+refused  clip-path: rect(10px 10px 10px 10px round 10px / 10px calc(10% + 5px))
+refused  clip-path: rect(10px 10px 10px 10px round 10px / 10px)
+refused  clip-path: rect(10px 10px 10px 10px round 10px / 25%)
+refused  clip-path: rect(10px 10px 10px 10px round 10px / calc(10% + 5px))
+refused  clip-path: rect(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  clip-path: rect(10px 10px 10px 10px round 10px)
+refused  clip-path: rect(10px 10px 10px 10px round 25%)
+refused  clip-path: rect(10px 10px 10px 10px round calc(10% + 5px))
+refused  clip-path: rect(10px 10px 10px 10px)
+refused  clip-path: rect(25% 25% 25% 25%)
+refused  clip-path: rect(auto auto auto auto)
+refused  clip-path: rect(calc(10% + 5px) calc(10% + 5px) calc(10% + 5px) calc(10% + 5px))
+refused  clip-path: xywh(10px 10px 10px 10px round 10px / 10px calc(10% + 5px))
+refused  clip-path: xywh(10px 10px 10px 10px round 10px / 10px)
+refused  clip-path: xywh(10px 10px 10px 10px round 10px / 25%)
+refused  clip-path: xywh(10px 10px 10px 10px round 10px / calc(10% + 5px))
+refused  clip-path: xywh(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  clip-path: xywh(10px 10px 10px 10px round 10px)
+refused  clip-path: xywh(10px 10px 10px 10px round 25%)
+refused  clip-path: xywh(10px 10px 10px 10px round calc(10% + 5px))
+refused  clip-path: xywh(10px 10px 10px 10px)
+refused  clip-path: xywh(10px 10px 25% 25%)
+refused  clip-path: xywh(10px 10px calc(10% + 5px) calc(10% + 5px))
+refused  clip-path: xywh(25% 25% 10px 10px)
+refused  clip-path: xywh(calc(10% + 5px) calc(10% + 5px) 10px 10px)
+refused  clip-rule: evenodd
+differs  color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  color-interpolation-filters: auto
+refused  color-interpolation-filters: sRGB
+refused  color-scheme: dark
+refused  color-scheme: foo
+refused  color-scheme: light
+refused  color-scheme: light foo
+refused  color-scheme: light only
+refused  column-count: 2
+refused  column-fill: auto
+refused  column-height: 0
+refused  column-height: 10px
+refused  column-height: 2em
+refused  column-rule: #11223344
+refused  column-rule: 0
+refused  column-rule: 0 none red
+refused  column-rule: 10px
+refused  column-rule: 10px dashed red
+refused  column-rule: 10px dotted red
+refused  column-rule: 10px double red
+refused  column-rule: 10px groove red
+refused  column-rule: 10px hidden red
+refused  column-rule: 10px inset red
+refused  column-rule: 10px none #11223344
+refused  column-rule: 10px none currentcolor
+refused  column-rule: 10px none hsl(120 50% 50%)
+refused  column-rule: 10px none oklch(0.6 0.1 200)
+refused  column-rule: 10px none red
+refused  column-rule: 10px none rgb(10 20 30 / 0.5)
+refused  column-rule: 10px none transparent
+refused  column-rule: 10px outset red
+refused  column-rule: 10px ridge red
+refused  column-rule: 10px solid red
+refused  column-rule: 2em
+refused  column-rule: 2em none red
+refused  column-rule: dashed
+refused  column-rule: dotted
+refused  column-rule: double
+refused  column-rule: groove
+refused  column-rule: hidden
+refused  column-rule: hsl(120 50% 50%)
+refused  column-rule: inset
+refused  column-rule: medium none red
+refused  column-rule: oklch(0.6 0.1 200)
+refused  column-rule: outset
+refused  column-rule: red
+refused  column-rule: rgb(10 20 30 / 0.5)
+refused  column-rule: ridge
+refused  column-rule: solid
+refused  column-rule: thick
+refused  column-rule: thick none red
+refused  column-rule: thin
+refused  column-rule: thin none red
+refused  column-rule: transparent
+refused  column-rule-color: #11223344
+refused  column-rule-color: hsl(120 50% 50%)
+refused  column-rule-color: oklch(0.6 0.1 200)
+refused  column-rule-color: red
+refused  column-rule-color: rgb(10 20 30 / 0.5)
+refused  column-rule-color: transparent
+refused  column-rule-style: dashed
+refused  column-rule-style: dotted
+refused  column-rule-style: double
+refused  column-rule-style: groove
+refused  column-rule-style: hidden
+refused  column-rule-style: inset
+refused  column-rule-style: outset
+refused  column-rule-style: ridge
+refused  column-rule-style: solid
+refused  column-rule-width: 0
+refused  column-rule-width: 10px
+refused  column-rule-width: 2em
+refused  column-rule-width: thick
+refused  column-rule-width: thin
+refused  column-span: all
+refused  column-width: 0
+refused  column-width: 10px
+refused  column-width: 2em
+refused  column-wrap: nowrap
+refused  column-wrap: wrap
+refused  columns: 0
+refused  columns: 0 2
+refused  columns: 10px
+refused  columns: 10px 2
+refused  columns: 2
+refused  columns: 2em
+refused  columns: 2em 2
+refused  columns: auto / 0
+refused  columns: auto / 10px
+refused  columns: auto / 2em
+refused  columns: auto 2
+refused  contain-intrinsic-block-size: 0
+refused  contain-intrinsic-block-size: 10px
+refused  contain-intrinsic-block-size: 2em
+refused  contain-intrinsic-block-size: auto none
+refused  contain-intrinsic-height: 0
+refused  contain-intrinsic-height: 10px
+refused  contain-intrinsic-height: 2em
+refused  contain-intrinsic-height: auto none
+refused  contain-intrinsic-inline-size: 0
+refused  contain-intrinsic-inline-size: 10px
+refused  contain-intrinsic-inline-size: 2em
+refused  contain-intrinsic-inline-size: auto none
+refused  contain-intrinsic-size: 0
+refused  contain-intrinsic-size: 10px
+refused  contain-intrinsic-size: 2em
+refused  contain-intrinsic-size: auto none
+refused  contain-intrinsic-size: none 0
+refused  contain-intrinsic-width: 0
+refused  contain-intrinsic-width: 10px
+refused  contain-intrinsic-width: 2em
+refused  contain-intrinsic-width: auto none
+refused  container: foo
+refused  container: foo foo
+refused  container: none / inline-size
+refused  container: none / inline-size scroll-state
+refused  container: none / scroll-state
+refused  container: none / size
+refused  container: none / size scroll-state
+refused  container-name: foo
+refused  container-name: foo foo
+refused  container-type: inline-size
+refused  container-type: inline-size scroll-state
+refused  container-type: scroll-state
+refused  container-type: size
+refused  container-type: size scroll-state
+refused  content: "a" counters(foo, "a", foo)
+refused  content: conic-gradient(from 10deg, red 0, blue 50%)
+refused  content: counters(foo, "a", foo)
+refused  content: linear-gradient(red, blue)
+differs  content: none | none | Chrome normal
+refused  content: url("a.png")
+refused  content: url("a.png") / "a"
+refused  content: url("a.png") / "a" counters(foo, "a", foo)
+refused  content: url("a.png") / counters(foo, "a", foo)
+refused  content-visibility: auto
+refused  content-visibility: hidden
+refused  corner-block-end-shape: bevel
+refused  corner-block-end-shape: notch
+refused  corner-block-end-shape: round superellipse(-infinity)
+refused  corner-block-end-shape: scoop
+refused  corner-block-end-shape: square
+refused  corner-block-end-shape: squircle
+refused  corner-block-end-shape: superellipse(-infinity)
+refused  corner-block-end-shape: superellipse(0)
+refused  corner-block-end-shape: superellipse(1.5)
+refused  corner-block-end-shape: superellipse(infinity)
+refused  corner-block-start-shape: bevel
+refused  corner-block-start-shape: notch
+refused  corner-block-start-shape: round superellipse(-infinity)
+refused  corner-block-start-shape: scoop
+refused  corner-block-start-shape: square
+refused  corner-block-start-shape: squircle
+refused  corner-block-start-shape: superellipse(-infinity)
+refused  corner-block-start-shape: superellipse(0)
+refused  corner-block-start-shape: superellipse(1.5)
+refused  corner-block-start-shape: superellipse(infinity)
+refused  corner-bottom-left-shape: bevel
+refused  corner-bottom-left-shape: notch
+refused  corner-bottom-left-shape: scoop
+refused  corner-bottom-left-shape: square
+refused  corner-bottom-left-shape: squircle
+refused  corner-bottom-left-shape: superellipse(-infinity)
+refused  corner-bottom-left-shape: superellipse(0)
+refused  corner-bottom-left-shape: superellipse(1.5)
+refused  corner-bottom-left-shape: superellipse(infinity)
+refused  corner-bottom-right-shape: bevel
+refused  corner-bottom-right-shape: notch
+refused  corner-bottom-right-shape: scoop
+refused  corner-bottom-right-shape: square
+refused  corner-bottom-right-shape: squircle
+refused  corner-bottom-right-shape: superellipse(-infinity)
+refused  corner-bottom-right-shape: superellipse(0)
+refused  corner-bottom-right-shape: superellipse(1.5)
+refused  corner-bottom-right-shape: superellipse(infinity)
+refused  corner-bottom-shape: bevel
+refused  corner-bottom-shape: notch
+refused  corner-bottom-shape: round superellipse(-infinity)
+refused  corner-bottom-shape: scoop
+refused  corner-bottom-shape: square
+refused  corner-bottom-shape: squircle
+refused  corner-bottom-shape: superellipse(-infinity)
+refused  corner-bottom-shape: superellipse(0)
+refused  corner-bottom-shape: superellipse(1.5)
+refused  corner-bottom-shape: superellipse(infinity)
+refused  corner-end-end-shape: bevel
+refused  corner-end-end-shape: notch
+refused  corner-end-end-shape: scoop
+refused  corner-end-end-shape: square
+refused  corner-end-end-shape: squircle
+refused  corner-end-end-shape: superellipse(-infinity)
+refused  corner-end-end-shape: superellipse(0)
+refused  corner-end-end-shape: superellipse(1.5)
+refused  corner-end-end-shape: superellipse(infinity)
+refused  corner-end-start-shape: bevel
+refused  corner-end-start-shape: notch
+refused  corner-end-start-shape: scoop
+refused  corner-end-start-shape: square
+refused  corner-end-start-shape: squircle
+refused  corner-end-start-shape: superellipse(-infinity)
+refused  corner-end-start-shape: superellipse(0)
+refused  corner-end-start-shape: superellipse(1.5)
+refused  corner-end-start-shape: superellipse(infinity)
+refused  corner-inline-end-shape: bevel
+refused  corner-inline-end-shape: notch
+refused  corner-inline-end-shape: round superellipse(-infinity)
+refused  corner-inline-end-shape: scoop
+refused  corner-inline-end-shape: square
+refused  corner-inline-end-shape: squircle
+refused  corner-inline-end-shape: superellipse(-infinity)
+refused  corner-inline-end-shape: superellipse(0)
+refused  corner-inline-end-shape: superellipse(1.5)
+refused  corner-inline-end-shape: superellipse(infinity)
+refused  corner-inline-start-shape: bevel
+refused  corner-inline-start-shape: notch
+refused  corner-inline-start-shape: round superellipse(-infinity)
+refused  corner-inline-start-shape: scoop
+refused  corner-inline-start-shape: square
+refused  corner-inline-start-shape: squircle
+refused  corner-inline-start-shape: superellipse(-infinity)
+refused  corner-inline-start-shape: superellipse(0)
+refused  corner-inline-start-shape: superellipse(1.5)
+refused  corner-inline-start-shape: superellipse(infinity)
+refused  corner-left-shape: bevel
+refused  corner-left-shape: notch
+refused  corner-left-shape: round superellipse(-infinity)
+refused  corner-left-shape: scoop
+refused  corner-left-shape: square
+refused  corner-left-shape: squircle
+refused  corner-left-shape: superellipse(-infinity)
+refused  corner-left-shape: superellipse(0)
+refused  corner-left-shape: superellipse(1.5)
+refused  corner-left-shape: superellipse(infinity)
+refused  corner-right-shape: bevel
+refused  corner-right-shape: notch
+refused  corner-right-shape: round superellipse(-infinity)
+refused  corner-right-shape: scoop
+refused  corner-right-shape: square
+refused  corner-right-shape: squircle
+refused  corner-right-shape: superellipse(-infinity)
+refused  corner-right-shape: superellipse(0)
+refused  corner-right-shape: superellipse(1.5)
+refused  corner-right-shape: superellipse(infinity)
+refused  corner-shape: bevel
+refused  corner-shape: notch
+refused  corner-shape: round superellipse(-infinity)
+refused  corner-shape: scoop
+refused  corner-shape: square
+refused  corner-shape: squircle
+refused  corner-shape: superellipse(-infinity)
+refused  corner-shape: superellipse(0)
+refused  corner-shape: superellipse(1.5)
+refused  corner-shape: superellipse(infinity)
+refused  corner-start-end-shape: bevel
+refused  corner-start-end-shape: notch
+refused  corner-start-end-shape: scoop
+refused  corner-start-end-shape: square
+refused  corner-start-end-shape: squircle
+refused  corner-start-end-shape: superellipse(-infinity)
+refused  corner-start-end-shape: superellipse(0)
+refused  corner-start-end-shape: superellipse(1.5)
+refused  corner-start-end-shape: superellipse(infinity)
+refused  corner-start-start-shape: bevel
+refused  corner-start-start-shape: notch
+refused  corner-start-start-shape: scoop
+refused  corner-start-start-shape: square
+refused  corner-start-start-shape: squircle
+refused  corner-start-start-shape: superellipse(-infinity)
+refused  corner-start-start-shape: superellipse(0)
+refused  corner-start-start-shape: superellipse(1.5)
+refused  corner-start-start-shape: superellipse(infinity)
+refused  corner-top-left-shape: bevel
+refused  corner-top-left-shape: notch
+refused  corner-top-left-shape: scoop
+refused  corner-top-left-shape: square
+refused  corner-top-left-shape: squircle
+refused  corner-top-left-shape: superellipse(-infinity)
+refused  corner-top-left-shape: superellipse(0)
+refused  corner-top-left-shape: superellipse(1.5)
+refused  corner-top-left-shape: superellipse(infinity)
+refused  corner-top-right-shape: bevel
+refused  corner-top-right-shape: notch
+refused  corner-top-right-shape: scoop
+refused  corner-top-right-shape: square
+refused  corner-top-right-shape: squircle
+refused  corner-top-right-shape: superellipse(-infinity)
+refused  corner-top-right-shape: superellipse(0)
+refused  corner-top-right-shape: superellipse(1.5)
+refused  corner-top-right-shape: superellipse(infinity)
+refused  corner-top-shape: bevel
+refused  corner-top-shape: notch
+refused  corner-top-shape: round superellipse(-infinity)
+refused  corner-top-shape: scoop
+refused  corner-top-shape: square
+refused  corner-top-shape: squircle
+refused  corner-top-shape: superellipse(-infinity)
+refused  corner-top-shape: superellipse(0)
+refused  corner-top-shape: superellipse(1.5)
+refused  corner-top-shape: superellipse(infinity)
+refused  counter-increment: foo
+refused  counter-increment: foo 2
+refused  counter-increment: foo foo 2
+refused  counter-reset: foo
+refused  counter-reset: foo 2
+refused  counter-set: foo
+refused  counter-set: foo 2
+refused  counter-set: foo foo 2
+unread   cursor
+refused  cx
+refused  cy
+refused  d
+refused  direction: rtl
+refused  display: block ruby
+refused  display: flow-root list-item
+refused  display: inline list-item
+refused  display: ruby
+refused  display: ruby-text
+refused  display: table-caption
+refused  display: table-column
+refused  display: table-column-group
+refused  display: table-footer-group
+refused  display: table-header-group
+refused  display: table-row-group
+refused  dynamic-range-limit: constrained
+refused  dynamic-range-limit: dynamic-range-limit-mix(constrained 25%, constrained 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%, dynamic-range-limit-mix(constrained 25%, constrained 25%) 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%, dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(standard 25%, standard 25%)
+refused  dynamic-range-limit: dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, dynamic-range-limit-mix(standard 25%, standard 25%, constrained 25%) 25%) 25%) 25%) 25%)
+refused  dynamic-range-limit: standard
+refused  empty-cells: hide
+refused  field-sizing: content
+refused  fill: context-fill
+refused  fill: context-stroke
+differs  fill: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  fill: url("a.png") #11223344
+refused  fill: url("a.png") currentcolor
+refused  fill: url("a.png") hsl(120 50% 50%)
+refused  fill: url("a.png") none
+refused  fill: url("a.png") oklch(0.6 0.1 200)
+refused  fill: url("a.png") red
+refused  fill: url("a.png") rgb(10 20 30 / 0.5)
+refused  fill: url("a.png") transparent
+refused  filter: blur() url("a.png")
+differs  filter: drop-shadow(oklch(0.6 0.1 200) 10px 10px) | drop-shadow(rgb(13, 146, 152) 10px 10px 0px) | Chrome drop-shadow(oklch(0.6 0.1 200) 10px 10px 0px)
+differs  filter: grayscale(1.5) | grayscale(1.5) | Chrome grayscale(1)
+differs  filter: invert(1.5) | invert(1.5) | Chrome invert(1)
+differs  filter: opacity(1.5) | opacity(1.5) | Chrome opacity(1)
+differs  filter: sepia(1.5) | sepia(1.5) | Chrome sepia(1)
+refused  filter: url("a.png")
+refused  flex: content
+refused  flex: fit-content
+refused  flex: max-content
+refused  flex: min-content
+refused  flex-basis: content
+refused  flex-basis: fit-content
+refused  flex-basis: max-content
+refused  flex-basis: min-content
+unread   flex-flow
+refused  float: inline-end
+refused  float: inline-start
+refused  float: left
+refused  float: right
+refused  flood-color: #11223344
+refused  flood-color: hsl(120 50% 50%)
+refused  flood-color: oklch(0.6 0.1 200)
+refused  flood-color: red
+refused  flood-color: rgb(10 20 30 / 0.5)
+refused  flood-color: transparent
+refused  flood-opacity: 0
+refused  flood-opacity: 25%
+differs  font: 10px "a" | 400 10px a | Chrome 10px a
+differs  font: 25% "a" | 400 4px a | Chrome 6px a
+differs  font: calc(10% + 5px) "a" | 400 6.6px a | Chrome 6.6px a
+refused  font: caption
+differs  font: condensed xx-small "a" | 400 9px a | Chrome condensed 9px a
+differs  font: expanded xx-small "a" | 400 9px a | Chrome expanded 9px a
+differs  font: extra-condensed xx-small "a" | 400 9px a | Chrome extra-condensed 9px a
+differs  font: extra-expanded xx-small "a" | 400 9px a | Chrome extra-expanded 9px a
+refused  font: icon
+differs  font: italic normal normal normal xx-small "a" | italic 400 9px a | Chrome italic 9px a
+differs  font: italic xx-small "a" | italic 400 9px a | Chrome italic 9px a
+differs  font: large "a" | 400 18px a | Chrome 18px a
+differs  font: larger "a" | 400 19.2px a | Chrome 19.2px a
+refused  font: math "a"
+differs  font: medium "a" | 400 16px a | Chrome 16px a
+refused  font: menu
+refused  font: message-box
+differs  font: normal normal normal condensed xx-small "a" | 400 9px a | Chrome condensed 9px a
+differs  font: normal normal normal expanded xx-small "a" | 400 9px a | Chrome expanded 9px a
+differs  font: normal normal normal extra-condensed xx-small "a" | 400 9px a | Chrome extra-condensed 9px a
+differs  font: normal normal normal extra-expanded xx-small "a" | 400 9px a | Chrome extra-expanded 9px a
+differs  font: normal normal normal normal xx-small "a" | 400 9px a | Chrome 9px a
+differs  font: normal normal normal semi-condensed xx-small "a" | 400 9px a | Chrome semi-condensed 9px a
+differs  font: normal normal normal semi-expanded xx-small "a" | 400 9px a | Chrome semi-expanded 9px a
+differs  font: normal normal normal ultra-condensed xx-small "a" | 400 9px a | Chrome ultra-condensed 9px a
+differs  font: normal normal normal ultra-expanded xx-small "a" | 400 9px a | Chrome ultra-expanded 9px a
+refused  font: normal small-caps normal normal xx-small "a"
+differs  font: normal xx-small "a" | 400 9px a | Chrome 9px a
+differs  font: oblique 0.25turn normal normal normal xx-small "a" | oblique 400 9px a | Chrome oblique 90deg 9px a
+differs  font: oblique 0.25turn xx-small "a" | oblique 400 9px a | Chrome oblique 90deg 9px a
+differs  font: oblique 30deg normal normal normal xx-small "a" | oblique 400 9px a | Chrome oblique 30deg 9px a
+differs  font: oblique 30deg xx-small "a" | oblique 400 9px a | Chrome oblique 30deg 9px a
+differs  font: oblique normal normal normal xx-small "a" | oblique 400 9px a | Chrome oblique 9px a
+differs  font: oblique xx-small "a" | oblique 400 9px a | Chrome oblique 9px a
+differs  font: semi-condensed xx-small "a" | 400 9px a | Chrome semi-condensed 9px a
+differs  font: semi-expanded xx-small "a" | 400 9px a | Chrome semi-expanded 9px a
+differs  font: small "a" | 400 13px a | Chrome 13px a
+refused  font: small-caps xx-small "a"
+refused  font: small-caption
+differs  font: smaller "a" | 400 13.3333px a | Chrome 13.3333px a
+differs  font: ultra-condensed xx-small "a" | 400 9px a | Chrome ultra-condensed 9px a
+differs  font: ultra-expanded xx-small "a" | 400 9px a | Chrome ultra-expanded 9px a
+differs  font: x-large "a" | 400 24px a | Chrome 24px a
+differs  font: x-small "a" | 400 10px a | Chrome 10px a
+differs  font: xx-large "a" | 400 32px a | Chrome 32px a
+differs  font: xx-small "a" | 400 9px a | Chrome 9px a
+differs  font: xx-small "a", "a", fangsong | 400 9px a, a, fangsong | Chrome 9px a, a, fangsong
+differs  font: xx-small "a", fangsong | 400 9px a, fangsong | Chrome 9px a, fangsong
+differs  font: xx-small / 0 "a" | 400 9px/0px a | Chrome 9px / 0px a
+differs  font: xx-small / 1.5 "a" | 400 9px/13.5px a | Chrome 9px / 13.5px a
+differs  font: xx-small / 10px "a" | 400 9px/10px a | Chrome 9px / 10px a
+differs  font: xx-small / 25% "a" | 400 9px/2.25px a | Chrome 9px / 2.25px a
+differs  font: xx-small / 2em "a" | 400 9px/18px a | Chrome 9px / 18px a
+differs  font: xx-small / normal "a" | 400 9px a | Chrome 9px a
+differs  font: xx-small cursive | 400 9px cursive | Chrome 9px cursive
+differs  font: xx-small emoji | 400 9px emoji | Chrome 9px emoji
+differs  font: xx-small fangsong | 400 9px fangsong | Chrome 9px fangsong
+differs  font: xx-small fantasy | 400 9px fantasy | Chrome 9px fantasy
+differs  font: xx-small foo | 400 9px foo | Chrome 9px foo
+differs  font: xx-small foo foo | 400 9px "foo foo" | Chrome 9px "foo foo"
+differs  font: xx-small math | 400 9px math | Chrome 9px math
+differs  font: xx-small monospace | 400 9px monospace | Chrome 9px monospace
+differs  font: xx-small sans-serif | 400 9px sans-serif | Chrome 9px sans-serif
+differs  font: xx-small serif | 400 9px serif | Chrome 9px serif
+differs  font: xx-small system-ui | 400 9px system-ui | Chrome 9px system-ui
+differs  font: xx-small ui-monospace | 400 9px ui-monospace | Chrome 9px ui-monospace
+differs  font: xx-small ui-rounded | 400 9px ui-rounded | Chrome 9px ui-rounded
+differs  font: xx-small ui-sans-serif | 400 9px ui-sans-serif | Chrome 9px ui-sans-serif
+differs  font: xx-small ui-serif | 400 9px ui-serif | Chrome 9px ui-serif
+refused  font: xxx-large "a"
+refused  font-kerning: none
+refused  font-kerning: normal
+refused  font-language-override: "a"
+refused  font-optical-sizing: none
+refused  font-palette: --foo
+refused  font-palette: dark
+refused  font-palette: light
+refused  font-palette: palette-mix(in srgb, --foo, --foo)
+refused  font-palette: palette-mix(in srgb, dark, dark)
+refused  font-palette: palette-mix(in srgb, light, light)
+refused  font-palette: palette-mix(in srgb, palette-mix(in srgb, --foo, --foo), palette-mix(in srgb, --foo, --foo))
+refused  font-palette: palette-mix(in srgb, palette-mix(in srgb, dark, dark), palette-mix(in srgb, dark, dark))
+refused  font-palette: palette-mix(in srgb, palette-mix(in srgb, light, light), palette-mix(in srgb, light, light))
+refused  font-palette: palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, --foo, --foo), palette-mix(in srgb, --foo, --foo)), palette-mix(in srgb, palette-mix(in srgb, --foo, --foo), palette-mix(in srgb, --foo, --foo)))
+refused  font-palette: palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, dark, dark), palette-mix(in srgb, dark, dark)), palette-mix(in srgb, palette-mix(in srgb, dark, dark), palette-mix(in srgb, dark, dark)))
+refused  font-palette: palette-mix(in srgb, palette-mix(in srgb, palette-mix(in srgb, light, light), palette-mix(in srgb, light, light)), palette-mix(in srgb, palette-mix(in srgb, light, light), palette-mix(in srgb, light, light)))
+differs  font-size: 25% | 4px | Chrome 6px
+refused  font-size: math
+refused  font-size: xxx-large
+refused  font-size-adjust: 0
+refused  font-size-adjust: 1.5
+refused  font-size-adjust: cap-height from-font
+refused  font-size-adjust: ch-width from-font
+refused  font-size-adjust: ex-height from-font
+refused  font-size-adjust: from-font
+refused  font-size-adjust: ic-height from-font
+refused  font-size-adjust: ic-width from-font
+differs  font-style: oblique 0.25turn | oblique | Chrome oblique 90deg
+differs  font-style: oblique 30deg | oblique | Chrome oblique 30deg
+unread   font-synthesis
+refused  font-synthesis-small-caps: none
+refused  font-synthesis-style: none
+refused  font-synthesis-weight: none
+refused  font-variant
+refused  font-variant-alternates: annotation(foo)
+refused  font-variant-alternates: character-variant(foo)
+refused  font-variant-alternates: character-variant(foo, foo)
+refused  font-variant-alternates: historical-forms
+refused  font-variant-alternates: ornaments(foo)
+refused  font-variant-alternates: styleset(foo)
+refused  font-variant-alternates: styleset(foo, foo)
+refused  font-variant-alternates: stylistic(foo)
+refused  font-variant-alternates: stylistic(foo) historical-forms styleset(foo) character-variant(foo) swash(foo) ornaments(foo) annotation(foo)
+refused  font-variant-alternates: stylistic(foo) historical-forms styleset(foo) character-variant(foo, foo) swash(foo) ornaments(foo) annotation(foo)
+refused  font-variant-alternates: stylistic(foo) historical-forms styleset(foo, foo) character-variant(foo) swash(foo) ornaments(foo) annotation(foo)
+refused  font-variant-alternates: swash(foo)
+refused  font-variant-caps: all-petite-caps
+refused  font-variant-caps: all-small-caps
+refused  font-variant-caps: petite-caps
+refused  font-variant-caps: small-caps
+refused  font-variant-caps: titling-caps
+refused  font-variant-caps: unicase
+refused  font-variant-east-asian: full-width
+refused  font-variant-east-asian: jis04
+refused  font-variant-east-asian: jis04 full-width ruby
+refused  font-variant-east-asian: jis78
+refused  font-variant-east-asian: jis78 full-width ruby
+refused  font-variant-east-asian: jis78 proportional-width ruby
+refused  font-variant-east-asian: jis83
+refused  font-variant-east-asian: jis83 full-width ruby
+refused  font-variant-east-asian: jis90
+refused  font-variant-east-asian: jis90 full-width ruby
+refused  font-variant-east-asian: proportional-width
+refused  font-variant-east-asian: ruby
+refused  font-variant-east-asian: simplified
+refused  font-variant-east-asian: simplified full-width ruby
+refused  font-variant-east-asian: traditional
+refused  font-variant-east-asian: traditional full-width ruby
+refused  font-variant-emoji: emoji
+refused  font-variant-emoji: text
+refused  font-variant-emoji: unicode
+refused  font-variant-numeric: diagonal-fractions
+refused  font-variant-numeric: lining-nums proportional-nums diagonal-fractions ordinal slashed-zero
+refused  font-variant-numeric: lining-nums proportional-nums stacked-fractions ordinal slashed-zero
+refused  font-variant-numeric: lining-nums tabular-nums diagonal-fractions ordinal slashed-zero
+refused  font-variant-numeric: oldstyle-nums proportional-nums diagonal-fractions ordinal slashed-zero
+refused  font-variant-numeric: ordinal
+refused  font-variant-numeric: stacked-fractions
+refused  font-variant-position: sub
+refused  font-variant-position: super
+unread   forced-color-adjust
+refused  grid
+unread   grid-area
+refused  grid-auto-flow: dense
+differs  grid-auto-flow: row dense | row dense | Chrome dense
+unread   grid-column
+unread   grid-row
+refused  grid-template
+refused  grid-template-areas: "a"
+refused  grid-template-areas: "a" "a"
+refused  hyphenate-character: "a"
+refused  hyphenate-limit-chars: 2
+refused  hyphenate-limit-chars: auto 2
+refused  hyphens: auto
+refused  hyphens: none
+refused  initial-letter: 1.5
+refused  initial-letter: 1.5 2
+refused  inset: anchor(inside, 10px)
+refused  inset: anchor(inside, 25%)
+refused  inset: anchor(inside, calc(10% + 5px))
+refused  inset-block: anchor(inside, 10px)
+refused  inset-block: anchor(inside, 25%)
+refused  inset-block: anchor(inside, calc(10% + 5px))
+refused  inset-block-end: anchor(inside, 10px)
+refused  inset-block-end: anchor(inside, 25%)
+refused  inset-block-end: anchor(inside, calc(10% + 5px))
+refused  inset-block-start: anchor(inside, 10px)
+refused  inset-block-start: anchor(inside, 25%)
+refused  inset-block-start: anchor(inside, calc(10% + 5px))
+refused  inset-inline: anchor(inside, 10px)
+refused  inset-inline: anchor(inside, 25%)
+refused  inset-inline: anchor(inside, calc(10% + 5px))
+refused  inset-inline-end: anchor(inside, 10px)
+refused  inset-inline-end: anchor(inside, 25%)
+refused  inset-inline-end: anchor(inside, calc(10% + 5px))
+refused  inset-inline-start: anchor(inside, 10px)
+refused  inset-inline-start: anchor(inside, 25%)
+refused  inset-inline-start: anchor(inside, calc(10% + 5px))
+unread   interactivity
+unread   interest-delay
+unread   interest-delay-end
+unread   interest-delay-start
+refused  interpolate-size: allow-keywords
+refused  justify-content: safe center
+refused  justify-content: unsafe center
+refused  justify-items: last baseline
+refused  justify-items: legacy
+refused  justify-items: legacy center
+refused  justify-items: legacy left
+refused  justify-items: legacy right
+refused  justify-items: safe center
+refused  justify-items: unsafe center
+refused  justify-self: anchor-center
+refused  justify-self: last baseline
+refused  justify-self: safe center
+refused  justify-self: unsafe center
+refused  left: anchor(inside, 10px)
+refused  left: anchor(inside, 25%)
+refused  left: anchor(inside, calc(10% + 5px))
+refused  lighting-color
+refused  line-break: anywhere
+refused  line-break: loose
+refused  line-break: normal
+refused  line-break: strict
+refused  list-style: "a"
+refused  list-style: "a" inside url("a.png")
+refused  list-style: conic-gradient(from 10deg, red 0, blue 50%)
+refused  list-style: foo
+refused  list-style: foo inside conic-gradient(from 10deg, red 0, blue 50%)
+refused  list-style: foo inside linear-gradient(red, blue)
+refused  list-style: foo inside none
+refused  list-style: foo inside url("a.png")
+refused  list-style: foo outside url("a.png")
+refused  list-style: inside
+refused  list-style: linear-gradient(red, blue)
+differs  list-style: none | outside none disc | Chrome outside none none
+refused  list-style: none inside url("a.png")
+refused  list-style: url("a.png")
+refused  list-style-image: conic-gradient(from 10deg, red 0, blue 50%)
+refused  list-style-image: linear-gradient(red, blue)
+refused  list-style-image: url("a.png")
+differs  list-style-position: inside | outside | Chrome inside
+refused  list-style-type: "a"
+refused  list-style-type: foo
+differs  list-style-type: none | disc | Chrome none
+refused  marker: url("a.png")
+refused  marker-end: url("a.png")
+refused  marker-mid: url("a.png")
+refused  marker-start: url("a.png")
+unread   mask
+refused  mask: space
+differs  mask-clip: content-box, no-clip | content-box, no-clip | Chrome content-box
+differs  mask-composite: add, exclude | add, exclude | Chrome add
+differs  mask-image: conic-gradient(from 10deg, red 0, blue 50%) | conic-gradient(from 10deg, red 0deg, #00f 50%) | Chrome conic-gradient(from 10deg, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 50%)
+differs  mask-image: linear-gradient(red, blue) | linear-gradient(red, #00f) | Chrome linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
+differs  mask-image: none, conic-gradient(from 10deg, red 0, blue 50%) | none, conic-gradient(from 10deg, red 0deg, #00f 50%) | Chrome none, conic-gradient(from 10deg, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 50%)
+differs  mask-mode: alpha, match-source | alpha, match-source | Chrome alpha
+differs  mask-origin: content-box, view-box | content-box, view-box | Chrome content-box
+differs  mask-position: center top | 50% 0px | Chrome 50% 0%
+differs  mask-position: left | 0px 50% | Chrome 0% 50%
+differs  mask-position: left 10px | 0px 10px | Chrome 0% 10px
+differs  mask-position: left 25% | 0px 25% | Chrome 0% 25%
+differs  mask-position: left bottom | 0px 100% | Chrome 0% 100%
+differs  mask-position: left calc(10% + 5px) | 0px calc(10% + 5px) | Chrome 0% calc(10% + 5px)
+differs  mask-position: left center | 0px 50% | Chrome 0% 50%
+differs  mask-position: left top | 0px 0px | Chrome 0% 0%
+differs  mask-position: left, left 10px top calc(10% + 5px) | 0px 50%, 10px calc(10% + 5px) | Chrome 0% 50%
+differs  mask-position: right top | 100% 0px | Chrome 100% 0%
+differs  mask-position: top | 50% 0px | Chrome 50% 0%
+differs  mask-repeat: repeat no-repeat | repeat no-repeat | Chrome repeat-x
+differs  mask-repeat: repeat-x | repeat no-repeat | Chrome repeat-x
+differs  mask-repeat: repeat-x, repeat no-repeat | repeat no-repeat, repeat no-repeat | Chrome repeat-x
+differs  mask-repeat: repeat-y | no-repeat repeat | Chrome repeat-y
+refused  mask-repeat: space
+differs  mask-size: 10px, contain | 10px auto, contain | Chrome 10px auto
+differs  mask-size: auto | auto auto | Chrome auto
+refused  mask-type: alpha
+refused  math-depth: 2
+refused  math-depth: add(2)
+refused  math-shift: compact
+refused  math-style: compact
+differs  min-block-size: auto | auto | Chrome 0px
+differs  min-height: auto | auto | Chrome 0px
+differs  min-inline-size: auto | auto | Chrome 0px
+differs  min-width: auto | auto | Chrome 0px
+refused  mix-blend-mode: plus-lighter
+differs  object-position: center top | 50% 0px | Chrome 50% 0%
+differs  object-position: left | 0px 50% | Chrome 0% 50%
+differs  object-position: left 10px | 0px 10px | Chrome 0% 10px
+differs  object-position: left 25% | 0px 25% | Chrome 0% 25%
+differs  object-position: left bottom | 0px 100% | Chrome 0% 100%
+differs  object-position: left calc(10% + 5px) | 0px calc(10% + 5px) | Chrome 0% calc(10% + 5px)
+differs  object-position: left center | 0px 50% | Chrome 0% 50%
+differs  object-position: left top | 0px 0px | Chrome 0% 0%
+differs  object-position: right top | 100% 0px | Chrome 100% 0%
+differs  object-position: top | 50% 0px | Chrome 50% 0%
+refused  object-view-box: inset(10px calc(10% + 5px))
+refused  object-view-box: inset(10px round 10px / 10px calc(10% + 5px))
+refused  object-view-box: inset(10px round 10px / 10px)
+refused  object-view-box: inset(10px round 10px / 25%)
+refused  object-view-box: inset(10px round 10px / calc(10% + 5px))
+refused  object-view-box: inset(10px round 10px calc(10% + 5px))
+refused  object-view-box: inset(10px round 10px)
+refused  object-view-box: inset(10px round 25%)
+refused  object-view-box: inset(10px round calc(10% + 5px))
+refused  object-view-box: inset(10px)
+refused  object-view-box: inset(25%)
+refused  object-view-box: inset(calc(10% + 5px))
+refused  object-view-box: rect(10px 10px 10px 10px round 10px / 10px calc(10% + 5px))
+refused  object-view-box: rect(10px 10px 10px 10px round 10px / 10px)
+refused  object-view-box: rect(10px 10px 10px 10px round 10px / 25%)
+refused  object-view-box: rect(10px 10px 10px 10px round 10px / calc(10% + 5px))
+refused  object-view-box: rect(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  object-view-box: rect(10px 10px 10px 10px round 10px)
+refused  object-view-box: rect(10px 10px 10px 10px round 25%)
+refused  object-view-box: rect(10px 10px 10px 10px round calc(10% + 5px))
+refused  object-view-box: rect(10px 10px 10px 10px)
+refused  object-view-box: rect(25% 25% 25% 25%)
+refused  object-view-box: rect(auto auto auto auto)
+refused  object-view-box: rect(calc(10% + 5px) calc(10% + 5px) calc(10% + 5px) calc(10% + 5px))
+refused  object-view-box: xywh(10px 10px 10px 10px round 10px / 10px calc(10% + 5px))
+refused  object-view-box: xywh(10px 10px 10px 10px round 10px / 10px)
+refused  object-view-box: xywh(10px 10px 10px 10px round 10px / 25%)
+refused  object-view-box: xywh(10px 10px 10px 10px round 10px / calc(10% + 5px))
+refused  object-view-box: xywh(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  object-view-box: xywh(10px 10px 10px 10px round 10px)
+refused  object-view-box: xywh(10px 10px 10px 10px round 25%)
+refused  object-view-box: xywh(10px 10px 10px 10px round calc(10% + 5px))
+refused  object-view-box: xywh(10px 10px 10px 10px)
+refused  object-view-box: xywh(10px 10px 25% 25%)
+refused  object-view-box: xywh(10px 10px calc(10% + 5px) calc(10% + 5px))
+refused  object-view-box: xywh(25% 25% 10px 10px)
+refused  object-view-box: xywh(calc(10% + 5px) calc(10% + 5px) 10px 10px)
+refused  offset: 10px
+refused  offset: 25%
+refused  offset: auto
+refused  offset: bottom
+refused  offset: calc(10% + 5px)
+refused  offset: center
+refused  offset: center top
+refused  offset: inset(10px calc(10% + 5px))
+refused  offset: inset(10px round 10px / 10px calc(10% + 5px))
+refused  offset: inset(10px round 10px / 10px)
+refused  offset: inset(10px round 10px / 25%)
+refused  offset: inset(10px round 10px / calc(10% + 5px))
+refused  offset: inset(10px round 10px calc(10% + 5px))
+refused  offset: inset(10px round 10px)
+refused  offset: inset(10px round 25%)
+refused  offset: inset(10px round calc(10% + 5px))
+refused  offset: inset(10px)
+refused  offset: inset(25%)
+refused  offset: inset(calc(10% + 5px))
+refused  offset: left
+refused  offset: left 10px
+refused  offset: left 10px bottom 10px
+refused  offset: left 10px top 10px
+refused  offset: left 10px top 25%
+refused  offset: left 10px top calc(10% + 5px)
+refused  offset: left 25%
+refused  offset: left 25% top 10px
+refused  offset: left bottom
+refused  offset: left calc(10% + 5px)
+refused  offset: left calc(10% + 5px) top 10px
+refused  offset: left center
+refused  offset: left top
+refused  offset: ray(0.25turn)
+refused  offset: ray(30deg at 10px)
+refused  offset: ray(30deg at 25%)
+refused  offset: ray(30deg at bottom)
+refused  offset: ray(30deg at calc(10% + 5px))
+refused  offset: ray(30deg at center top)
+refused  offset: ray(30deg at center)
+refused  offset: ray(30deg at left 10px bottom 10px)
+refused  offset: ray(30deg at left 10px top 10px)
+refused  offset: ray(30deg at left 10px top 25%)
+refused  offset: ray(30deg at left 10px top calc(10% + 5px))
+refused  offset: ray(30deg at left 10px)
+refused  offset: ray(30deg at left 25% top 10px)
+refused  offset: ray(30deg at left 25%)
+refused  offset: ray(30deg at left bottom)
+refused  offset: ray(30deg at left calc(10% + 5px) top 10px)
+refused  offset: ray(30deg at left calc(10% + 5px))
+refused  offset: ray(30deg at left center)
+refused  offset: ray(30deg at left top)
+refused  offset: ray(30deg at left)
+refused  offset: ray(30deg at right 10px top 10px)
+refused  offset: ray(30deg at right top)
+refused  offset: ray(30deg at right)
+refused  offset: ray(30deg at top)
+refused  offset: ray(30deg closest-corner)
+refused  offset: ray(30deg closest-side)
+refused  offset: ray(30deg contain)
+refused  offset: ray(30deg farthest-corner)
+refused  offset: ray(30deg farthest-side)
+refused  offset: ray(30deg sides)
+refused  offset: ray(30deg)
+refused  offset: right
+refused  offset: right 10px top 10px
+refused  offset: right top
+refused  offset: top
+refused  offset: url("a.png")
+refused  offset: xywh(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  offset: xywh(10px 10px 10px 10px round 10px)
+refused  offset: xywh(10px 10px 10px 10px round 25%)
+refused  offset: xywh(10px 10px 10px 10px round calc(10% + 5px))
+refused  offset: xywh(10px 10px 10px 10px)
+refused  offset: xywh(10px 10px 25% 25%)
+refused  offset: xywh(10px 10px calc(10% + 5px) calc(10% + 5px))
+refused  offset: xywh(25% 25% 10px 10px)
+refused  offset: xywh(calc(10% + 5px) calc(10% + 5px) 10px 10px)
+refused  offset-anchor: 10px
+refused  offset-anchor: 25%
+refused  offset-anchor: bottom
+refused  offset-anchor: calc(10% + 5px)
+refused  offset-anchor: center
+refused  offset-anchor: center top
+refused  offset-anchor: left
+refused  offset-anchor: left 10px
+refused  offset-anchor: left 10px bottom 10px
+refused  offset-anchor: left 10px top 10px
+refused  offset-anchor: left 10px top 25%
+refused  offset-anchor: left 10px top calc(10% + 5px)
+refused  offset-anchor: left 25%
+refused  offset-anchor: left 25% top 10px
+refused  offset-anchor: left bottom
+refused  offset-anchor: left calc(10% + 5px)
+refused  offset-anchor: left calc(10% + 5px) top 10px
+refused  offset-anchor: left center
+refused  offset-anchor: left top
+refused  offset-anchor: right
+refused  offset-anchor: right 10px top 10px
+refused  offset-anchor: right top
+refused  offset-anchor: top
+refused  offset-distance
+refused  offset-path: circle()
+refused  offset-path: circle(0)
+refused  offset-path: circle(10px)
+refused  offset-path: circle(2em)
+refused  offset-path: circle(closest-side)
+refused  offset-path: circle(farthest-side)
+refused  offset-path: inset(10px calc(10% + 5px))
+refused  offset-path: inset(10px round 10px / 10px calc(10% + 5px))
+refused  offset-path: inset(10px round 10px / 10px)
+refused  offset-path: inset(10px round 10px / 25%)
+refused  offset-path: inset(10px round 10px / calc(10% + 5px))
+refused  offset-path: inset(10px round 10px calc(10% + 5px))
+refused  offset-path: inset(10px round 10px)
+refused  offset-path: inset(10px round 25%)
+refused  offset-path: inset(10px round calc(10% + 5px))
+refused  offset-path: inset(10px)
+refused  offset-path: inset(25%)
+refused  offset-path: inset(calc(10% + 5px))
+refused  offset-path: ray(0.25turn)
+refused  offset-path: ray(30deg at 10px)
+refused  offset-path: ray(30deg at 25%)
+refused  offset-path: ray(30deg at bottom)
+refused  offset-path: ray(30deg at calc(10% + 5px))
+refused  offset-path: ray(30deg at center top)
+refused  offset-path: ray(30deg at center)
+refused  offset-path: ray(30deg at left 10px bottom 10px)
+refused  offset-path: ray(30deg at left 10px top 10px)
+refused  offset-path: ray(30deg at left 10px top 25%)
+refused  offset-path: ray(30deg at left 10px top calc(10% + 5px))
+refused  offset-path: ray(30deg at left 10px)
+refused  offset-path: ray(30deg at left 25% top 10px)
+refused  offset-path: ray(30deg at left 25%)
+refused  offset-path: ray(30deg at left bottom)
+refused  offset-path: ray(30deg at left calc(10% + 5px) top 10px)
+refused  offset-path: ray(30deg at left calc(10% + 5px))
+refused  offset-path: ray(30deg at left center)
+refused  offset-path: ray(30deg at left top)
+refused  offset-path: ray(30deg at left)
+refused  offset-path: ray(30deg at right 10px top 10px)
+refused  offset-path: ray(30deg at right top)
+refused  offset-path: ray(30deg at right)
+refused  offset-path: ray(30deg at top)
+refused  offset-path: ray(30deg closest-corner)
+refused  offset-path: ray(30deg closest-side)
+refused  offset-path: ray(30deg contain)
+refused  offset-path: ray(30deg farthest-corner)
+refused  offset-path: ray(30deg farthest-side)
+refused  offset-path: ray(30deg sides)
+refused  offset-path: ray(30deg)
+refused  offset-path: rect(10px 10px 10px 10px round 10px / 10px calc(10% + 5px))
+refused  offset-path: rect(10px 10px 10px 10px round 10px / 10px)
+refused  offset-path: rect(10px 10px 10px 10px round 10px / 25%)
+refused  offset-path: rect(10px 10px 10px 10px round 10px / calc(10% + 5px))
+refused  offset-path: rect(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  offset-path: rect(10px 10px 10px 10px round 10px)
+refused  offset-path: rect(10px 10px 10px 10px round 25%)
+refused  offset-path: rect(10px 10px 10px 10px round calc(10% + 5px))
+refused  offset-path: rect(10px 10px 10px 10px)
+refused  offset-path: rect(25% 25% 25% 25%)
+refused  offset-path: rect(auto auto auto auto)
+refused  offset-path: rect(calc(10% + 5px) calc(10% + 5px) calc(10% + 5px) calc(10% + 5px))
+refused  offset-path: url("a.png")
+refused  offset-path: xywh(10px 10px 10px 10px round 10px / 10px calc(10% + 5px))
+refused  offset-path: xywh(10px 10px 10px 10px round 10px / 10px)
+refused  offset-path: xywh(10px 10px 10px 10px round 10px / 25%)
+refused  offset-path: xywh(10px 10px 10px 10px round 10px / calc(10% + 5px))
+refused  offset-path: xywh(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  offset-path: xywh(10px 10px 10px 10px round 10px)
+refused  offset-path: xywh(10px 10px 10px 10px round 25%)
+refused  offset-path: xywh(10px 10px 10px 10px round calc(10% + 5px))
+refused  offset-path: xywh(10px 10px 10px 10px)
+refused  offset-path: xywh(10px 10px 25% 25%)
+refused  offset-path: xywh(10px 10px calc(10% + 5px) calc(10% + 5px))
+refused  offset-path: xywh(25% 25% 10px 10px)
+refused  offset-path: xywh(calc(10% + 5px) calc(10% + 5px) 10px 10px)
+refused  offset-position: 10px
+refused  offset-position: 25%
+refused  offset-position: auto
+refused  offset-position: bottom
+refused  offset-position: calc(10% + 5px)
+refused  offset-position: center
+refused  offset-position: center top
+refused  offset-position: left
+refused  offset-position: left 10px
+refused  offset-position: left 10px bottom 10px
+refused  offset-position: left 10px top 10px
+refused  offset-position: left 10px top 25%
+refused  offset-position: left 10px top calc(10% + 5px)
+refused  offset-position: left 25%
+refused  offset-position: left 25% top 10px
+refused  offset-position: left bottom
+refused  offset-position: left calc(10% + 5px)
+refused  offset-position: left calc(10% + 5px) top 10px
+refused  offset-position: left center
+refused  offset-position: left top
+refused  offset-position: right
+refused  offset-position: right 10px top 10px
+refused  offset-position: right top
+refused  offset-position: top
+refused  offset-rotate: 0.25turn
+refused  offset-rotate: 30deg
+refused  offset-rotate: auto 0.25turn
+refused  offset-rotate: auto 30deg
+refused  offset-rotate: reverse
+refused  offset-rotate: reverse 30deg
+unread   orphans
+refused  outline: 10px auto #11223344
+refused  outline: 10px auto currentcolor
+refused  outline: 10px auto hsl(120 50% 50%)
+refused  outline: 10px auto oklch(0.6 0.1 200)
+refused  outline: 10px auto red
+refused  outline: 10px auto rgb(10 20 30 / 0.5)
+refused  outline: 10px auto transparent
+refused  outline: auto
+differs  outline: oklch(0.6 0.1 200) | rgb(13, 146, 152) none 3px | Chrome oklch(0.6 0.1 200) none 3px
+differs  outline-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  outline-style: auto
+refused  overflow-anchor: none
+refused  overflow-clip-margin: 10px
+refused  overflow-clip-margin: 2em
+refused  overflow-clip-margin: border-box
+refused  overflow-clip-margin: border-box 10px
+refused  overflow-clip-margin: content-box
+refused  overflow-clip-margin: content-box 0
+refused  overflow-clip-margin: content-box 10px
+refused  overflow-clip-margin: content-box 2em
+refused  overflow-clip-margin: padding-box 10px
+unread   overscroll-behavior
+unread   overscroll-behavior-block
+unread   overscroll-behavior-inline
+unread   overscroll-behavior-x
+unread   overscroll-behavior-y
+unread   page
+differs  paint-order: fill | normal | Chrome fill
+differs  paint-order: fill stroke markers | normal | Chrome fill
+differs  paint-order: markers | normal | Chrome markers
+differs  perspective-origin: center top | 50% 0px | Chrome 50% 0%
+differs  perspective-origin: left | 0px 50% | Chrome 0% 50%
+differs  perspective-origin: left 10px | 0px 10px | Chrome 0% 10px
+differs  perspective-origin: left 25% | 0px 25% | Chrome 0% 25%
+differs  perspective-origin: left bottom | 0px 100% | Chrome 0% 100%
+differs  perspective-origin: left calc(10% + 5px) | 0px calc(10% + 5px) | Chrome 0% calc(10% + 5px)
+differs  perspective-origin: left center | 0px 50% | Chrome 0% 50%
+differs  perspective-origin: left top | 0px 0px | Chrome 0% 0%
+differs  perspective-origin: right top | 100% 0px | Chrome 100% 0%
+differs  perspective-origin: top | 50% 0px | Chrome 50% 0%
+unread   place-content
+refused  place-content: normal safe center
+refused  place-content: normal unsafe center
+refused  place-content: safe center
+refused  place-content: unsafe center
+unread   place-items
+refused  place-items: last baseline
+refused  place-items: normal last baseline
+refused  place-items: normal legacy
+refused  place-items: normal legacy center
+refused  place-items: normal legacy left
+refused  place-items: normal legacy right
+refused  place-items: normal safe center
+refused  place-items: normal unsafe center
+refused  place-items: safe center
+refused  place-items: unsafe center
+unread   place-self
+refused  place-self: anchor-center
+refused  place-self: auto anchor-center
+refused  place-self: auto last baseline
+refused  place-self: auto safe center
+refused  place-self: auto unsafe center
+refused  place-self: last baseline
+refused  place-self: safe center
+refused  place-self: unsafe center
+unread   pointer-events
+refused  position-anchor
+refused  position-area: block-end
+refused  position-area: block-end inline-start
+refused  position-area: block-start
+refused  position-area: block-start center
+refused  position-area: block-start inline-end
+refused  position-area: block-start inline-start
+refused  position-area: block-start span-all
+refused  position-area: block-start span-inline-end
+refused  position-area: block-start span-inline-start
+refused  position-area: bottom
+refused  position-area: center
+refused  position-area: center inline-start
+refused  position-area: center top
+refused  position-area: inline-end
+refused  position-area: inline-start
+refused  position-area: left
+refused  position-area: left bottom
+refused  position-area: left center
+refused  position-area: left span-all
+refused  position-area: left span-bottom
+refused  position-area: left span-top
+refused  position-area: left span-y-end
+refused  position-area: left span-y-start
+refused  position-area: left top
+refused  position-area: left y-end
+refused  position-area: left y-start
+refused  position-area: right
+refused  position-area: right top
+refused  position-area: self-block-end
+refused  position-area: self-block-start
+refused  position-area: self-inline-end
+refused  position-area: self-inline-start
+refused  position-area: span-all
+refused  position-area: span-all inline-start
+refused  position-area: span-all top
+refused  position-area: span-block-end
+refused  position-area: span-block-end inline-start
+refused  position-area: span-block-start
+refused  position-area: span-block-start inline-start
+refused  position-area: span-bottom
+refused  position-area: span-inline-end
+refused  position-area: span-inline-start
+refused  position-area: span-left
+refused  position-area: span-left top
+refused  position-area: span-right
+refused  position-area: span-right top
+refused  position-area: span-self-block-end
+refused  position-area: span-self-block-start
+refused  position-area: span-self-inline-start
+refused  position-area: span-top
+refused  position-area: span-x-end
+refused  position-area: span-x-end top
+refused  position-area: span-x-start
+refused  position-area: span-x-start top
+refused  position-area: span-y-end
+refused  position-area: span-y-start
+refused  position-area: top
+refused  position-area: x-end
+refused  position-area: x-end top
+refused  position-area: x-start
+refused  position-area: x-start top
+refused  position-area: y-end
+refused  position-area: y-start
+refused  position-try: --foo
+refused  position-try: --foo flip-block
+refused  position-try: --foo flip-block flip-inline flip-start
+refused  position-try: --foo flip-inline
+refused  position-try: --foo flip-start
+refused  position-try: block-end
+refused  position-try: block-end inline-start
+refused  position-try: block-start
+refused  position-try: block-start inline-start
+refused  position-try: bottom
+refused  position-try: center
+refused  position-try: center inline-start
+refused  position-try: center top
+refused  position-try: flip-block
+refused  position-try: flip-block flip-inline flip-start
+refused  position-try: flip-inline
+refused  position-try: flip-start
+refused  position-try: inline-end
+refused  position-try: inline-start
+refused  position-try: left
+refused  position-try: left bottom
+refused  position-try: left center
+refused  position-try: left span-all
+refused  position-try: left span-bottom
+refused  position-try: left span-top
+refused  position-try: left span-y-end
+refused  position-try: left span-y-start
+refused  position-try: left top
+refused  position-try: left y-end
+refused  position-try: left y-start
+refused  position-try: most-block-size none
+refused  position-try: most-height none
+refused  position-try: most-inline-size none
+refused  position-try: most-width none
+refused  position-try: right
+refused  position-try: right top
+refused  position-try: span-all
+refused  position-try: span-all top
+refused  position-try: span-block-end
+refused  position-try: span-block-start
+refused  position-try: span-block-start inline-start
+refused  position-try: span-bottom
+refused  position-try: span-inline-end
+refused  position-try: span-inline-start
+refused  position-try: span-left
+refused  position-try: span-left top
+refused  position-try: span-right
+refused  position-try: span-right top
+refused  position-try: span-top
+refused  position-try: span-x-end
+refused  position-try: span-x-end top
+refused  position-try: span-x-start
+refused  position-try: span-x-start top
+refused  position-try: span-y-end
+refused  position-try: span-y-start
+refused  position-try: top
+refused  position-try: x-end
+refused  position-try: x-end top
+refused  position-try: x-start
+refused  position-try: x-start top
+refused  position-try: y-end
+refused  position-try: y-start
+refused  position-try-fallbacks: --foo
+refused  position-try-fallbacks: --foo flip-block
+refused  position-try-fallbacks: --foo flip-block flip-inline flip-start
+refused  position-try-fallbacks: --foo flip-inline
+refused  position-try-fallbacks: --foo flip-start
+refused  position-try-fallbacks: block-end
+refused  position-try-fallbacks: block-end inline-start
+refused  position-try-fallbacks: block-start
+refused  position-try-fallbacks: block-start center
+refused  position-try-fallbacks: block-start inline-end
+refused  position-try-fallbacks: block-start inline-start
+refused  position-try-fallbacks: block-start span-inline-start
+refused  position-try-fallbacks: bottom
+refused  position-try-fallbacks: center
+refused  position-try-fallbacks: center inline-start
+refused  position-try-fallbacks: center top
+refused  position-try-fallbacks: flip-block
+refused  position-try-fallbacks: flip-block flip-inline flip-start
+refused  position-try-fallbacks: flip-inline
+refused  position-try-fallbacks: flip-start
+refused  position-try-fallbacks: inline-end
+refused  position-try-fallbacks: inline-start
+refused  position-try-fallbacks: left
+refused  position-try-fallbacks: left bottom
+refused  position-try-fallbacks: left center
+refused  position-try-fallbacks: left span-all
+refused  position-try-fallbacks: left span-bottom
+refused  position-try-fallbacks: left span-top
+refused  position-try-fallbacks: left span-y-end
+refused  position-try-fallbacks: left span-y-start
+refused  position-try-fallbacks: left top
+refused  position-try-fallbacks: left y-end
+refused  position-try-fallbacks: left y-start
+refused  position-try-fallbacks: right
+refused  position-try-fallbacks: right top
+refused  position-try-fallbacks: span-all
+refused  position-try-fallbacks: span-all inline-start
+refused  position-try-fallbacks: span-all top
+refused  position-try-fallbacks: span-block-end
+refused  position-try-fallbacks: span-block-end inline-start
+refused  position-try-fallbacks: span-block-start
+refused  position-try-fallbacks: span-block-start inline-start
+refused  position-try-fallbacks: span-bottom
+refused  position-try-fallbacks: span-inline-end
+refused  position-try-fallbacks: span-inline-start
+refused  position-try-fallbacks: span-left
+refused  position-try-fallbacks: span-left top
+refused  position-try-fallbacks: span-right
+refused  position-try-fallbacks: span-right top
+refused  position-try-fallbacks: span-top
+refused  position-try-fallbacks: span-x-end
+refused  position-try-fallbacks: span-x-end top
+refused  position-try-fallbacks: span-x-start
+refused  position-try-fallbacks: span-x-start top
+refused  position-try-fallbacks: span-y-end
+refused  position-try-fallbacks: span-y-start
+refused  position-try-fallbacks: top
+refused  position-try-fallbacks: x-end
+refused  position-try-fallbacks: x-end top
+refused  position-try-fallbacks: x-start
+refused  position-try-fallbacks: x-start top
+refused  position-try-fallbacks: y-end
+refused  position-try-fallbacks: y-start
+refused  position-try-order: most-block-size
+refused  position-try-order: most-height
+refused  position-try-order: most-inline-size
+refused  position-try-order: most-width
+refused  position-visibility: always
+refused  position-visibility: no-overflow
+unread   print-color-adjust
+refused  quotes: "a" "a"
+refused  quotes: "a" "a" "a" "a"
+refused  r
+refused  reading-flow: flex-flow
+refused  reading-flow: flex-visual
+refused  reading-flow: grid-columns
+refused  reading-flow: grid-order
+refused  reading-flow: grid-rows
+refused  reading-flow: source-order
+refused  reading-order
+refused  resize: block
+refused  resize: both
+refused  resize: horizontal
+refused  resize: inline
+refused  resize: vertical
+refused  right: anchor(inside, 10px)
+refused  right: anchor(inside, 25%)
+refused  right: anchor(inside, calc(10% + 5px))
+differs  rotate: x 0.25turn | 1 0 0 90deg | Chrome x 90deg
+differs  rotate: x 30deg | 1 0 0 30deg | Chrome x 30deg
+differs  rotate: y 30deg | 0 1 0 30deg | Chrome y 30deg
+refused  ruby-align: center
+refused  ruby-align: space-between
+refused  ruby-align: start
+refused  ruby-overhang: none
+refused  ruby-position: under
+refused  rx
+refused  ry
+unread   scroll-behavior
+refused  scroll-initial-target: nearest
+unread   scroll-margin
+unread   scroll-margin-block
+unread   scroll-margin-block-end
+unread   scroll-margin-block-start
+unread   scroll-margin-bottom
+unread   scroll-margin-inline
+unread   scroll-margin-inline-end
+unread   scroll-margin-inline-start
+unread   scroll-margin-left
+unread   scroll-margin-right
+unread   scroll-margin-top
+refused  scroll-marker-group: after
+refused  scroll-marker-group: before
+unread   scroll-padding
+unread   scroll-padding-block
+unread   scroll-padding-block-end
+unread   scroll-padding-block-start
+unread   scroll-padding-bottom
+unread   scroll-padding-inline
+unread   scroll-padding-inline-end
+unread   scroll-padding-inline-start
+unread   scroll-padding-left
+unread   scroll-padding-right
+unread   scroll-padding-top
+unread   scroll-snap-align
+unread   scroll-snap-stop
+unread   scroll-snap-type
+refused  scroll-target-group: auto
+refused  scroll-timeline: --foo
+refused  scroll-timeline: none inline
+refused  scroll-timeline: none x
+refused  scroll-timeline: none y
+refused  scroll-timeline: none, --foo
+refused  scroll-timeline-axis: block, y
+refused  scroll-timeline-axis: inline
+refused  scroll-timeline-axis: x
+refused  scroll-timeline-axis: y
+refused  scroll-timeline-name: --foo
+refused  scroll-timeline-name: none, --foo
+unread   scrollbar-color
+unread   scrollbar-gutter
+unread   scrollbar-width
+refused  shape-image-threshold: 1.5
+refused  shape-image-threshold: 25%
+refused  shape-margin
+refused  shape-outside: border-box
+refused  shape-outside: circle()
+refused  shape-outside: circle(0)
+refused  shape-outside: circle(10px)
+refused  shape-outside: circle(2em)
+refused  shape-outside: circle(at 10px)
+refused  shape-outside: circle(at 25%)
+refused  shape-outside: circle(at bottom)
+refused  shape-outside: circle(at calc(10% + 5px))
+refused  shape-outside: circle(at center top)
+refused  shape-outside: circle(at center)
+refused  shape-outside: circle(at left 10px bottom 10px)
+refused  shape-outside: circle(at left 10px top 10px)
+refused  shape-outside: circle(at left 10px top 25%)
+refused  shape-outside: circle(at left 10px top calc(10% + 5px))
+refused  shape-outside: circle(at left 10px)
+refused  shape-outside: circle(at left 25% top 10px)
+refused  shape-outside: circle(at left 25%)
+refused  shape-outside: circle(at left bottom)
+refused  shape-outside: circle(at left calc(10% + 5px) top 10px)
+refused  shape-outside: circle(at left calc(10% + 5px))
+refused  shape-outside: circle(at left center)
+refused  shape-outside: circle(at left top)
+refused  shape-outside: circle(at left)
+refused  shape-outside: circle(at right 10px top 10px)
+refused  shape-outside: circle(at right top)
+refused  shape-outside: circle(at right)
+refused  shape-outside: circle(at top)
+refused  shape-outside: circle(closest-side)
+refused  shape-outside: circle(farthest-side)
+refused  shape-outside: content-box
+refused  shape-outside: ellipse()
+refused  shape-outside: inset(10px calc(10% + 5px))
+refused  shape-outside: inset(10px round 10px / 10px calc(10% + 5px))
+refused  shape-outside: inset(10px round 10px / 10px)
+refused  shape-outside: inset(10px round 10px / 25%)
+refused  shape-outside: inset(10px round 10px / calc(10% + 5px))
+refused  shape-outside: inset(10px round 10px calc(10% + 5px))
+refused  shape-outside: inset(10px round 10px)
+refused  shape-outside: inset(10px round 25%)
+refused  shape-outside: inset(10px round calc(10% + 5px))
+refused  shape-outside: inset(10px)
+refused  shape-outside: inset(25%)
+refused  shape-outside: inset(calc(10% + 5px))
+refused  shape-outside: margin-box
+refused  shape-outside: padding-box
+refused  shape-outside: rect(10px 10px 10px 10px round 10px / 10px calc(10% + 5px))
+refused  shape-outside: rect(10px 10px 10px 10px round 10px / 10px)
+refused  shape-outside: rect(10px 10px 10px 10px round 10px / 25%)
+refused  shape-outside: rect(10px 10px 10px 10px round 10px / calc(10% + 5px))
+refused  shape-outside: rect(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  shape-outside: rect(10px 10px 10px 10px round 10px)
+refused  shape-outside: rect(10px 10px 10px 10px round 25%)
+refused  shape-outside: rect(10px 10px 10px 10px round calc(10% + 5px))
+refused  shape-outside: rect(10px 10px 10px 10px)
+refused  shape-outside: rect(25% 25% 25% 25%)
+refused  shape-outside: rect(auto auto auto auto)
+refused  shape-outside: rect(calc(10% + 5px) calc(10% + 5px) calc(10% + 5px) calc(10% + 5px))
+refused  shape-outside: xywh(10px 10px 10px 10px round 10px / 10px calc(10% + 5px))
+refused  shape-outside: xywh(10px 10px 10px 10px round 10px / 10px)
+refused  shape-outside: xywh(10px 10px 10px 10px round 10px / 25%)
+refused  shape-outside: xywh(10px 10px 10px 10px round 10px / calc(10% + 5px))
+refused  shape-outside: xywh(10px 10px 10px 10px round 10px calc(10% + 5px))
+refused  shape-outside: xywh(10px 10px 10px 10px round 10px)
+refused  shape-outside: xywh(10px 10px 10px 10px round 25%)
+refused  shape-outside: xywh(10px 10px 10px 10px round calc(10% + 5px))
+refused  shape-outside: xywh(10px 10px 10px 10px)
+refused  shape-outside: xywh(10px 10px 25% 25%)
+refused  shape-outside: xywh(10px 10px calc(10% + 5px) calc(10% + 5px))
+refused  shape-outside: xywh(25% 25% 10px 10px)
+refused  shape-outside: xywh(calc(10% + 5px) calc(10% + 5px) 10px 10px)
+refused  shape-rendering: crispEdges
+refused  shape-rendering: geometricPrecision
+refused  shape-rendering: optimizeSpeed
+differs  stop-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  stroke: context-fill
+refused  stroke: context-stroke
+differs  stroke: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  stroke: url("a.png") #11223344
+refused  stroke: url("a.png") currentcolor
+refused  stroke: url("a.png") hsl(120 50% 50%)
+refused  stroke: url("a.png") none
+refused  stroke: url("a.png") oklch(0.6 0.1 200)
+refused  stroke: url("a.png") red
+refused  stroke: url("a.png") rgb(10 20 30 / 0.5)
+refused  stroke: url("a.png") transparent
+refused  stroke-dasharray: 25%
+refused  stroke-dasharray: calc(10% + 5px)
+refused  stroke-dashoffset: 25%
+refused  stroke-dashoffset: calc(10% + 5px)
+refused  stroke-miterlimit: 0
+refused  stroke-width: 25%
+refused  stroke-width: calc(10% + 5px)
+refused  tab-size
+refused  table-layout: fixed
+refused  text-align-last: center
+refused  text-align-last: end
+refused  text-align-last: justify
+refused  text-align-last: left
+refused  text-align-last: right
+refused  text-align-last: start
+refused  text-autospace
+refused  text-box: auto
+refused  text-box: none text
+refused  text-box: none text alphabetic
+refused  text-box: none text text
+refused  text-box: text
+refused  text-box: text alphabetic
+refused  text-box: text text
+refused  text-box: trim-both
+refused  text-box: trim-both auto
+refused  text-box: trim-end
+refused  text-box: trim-end auto
+refused  text-box: trim-start
+refused  text-box: trim-start auto
+refused  text-box-edge: text
+refused  text-box-edge: text alphabetic
+refused  text-box-edge: text text
+refused  text-box-trim: trim-both
+refused  text-box-trim: trim-end
+refused  text-box-trim: trim-start
+refused  text-combine-upright: all
+unread   text-decoration
+refused  text-decoration: blink
+refused  text-decoration: blink solid red auto
+refused  text-decoration: grammar-error
+refused  text-decoration: grammar-error solid red auto
+refused  text-decoration: spelling-error
+refused  text-decoration: spelling-error solid red auto
+refused  text-decoration: underline overline line-through blink
+refused  text-decoration: underline overline line-through blink solid red auto
+differs  text-decoration-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
+refused  text-decoration-line: blink
+refused  text-decoration-line: grammar-error
+refused  text-decoration-line: spelling-error
+refused  text-decoration-line: underline overline line-through blink
+differs  text-decoration-thickness: 25% | 4px | Chrome 25%
+refused  text-emphasis: "a"
+refused  text-emphasis: "a" red
+refused  text-emphasis: #11223344
+refused  text-emphasis: circle
+refused  text-emphasis: circle red
+refused  text-emphasis: dot
+refused  text-emphasis: dot red
+refused  text-emphasis: double-circle
+refused  text-emphasis: double-circle red
+refused  text-emphasis: filled
+refused  text-emphasis: filled circle
+refused  text-emphasis: filled circle red
+refused  text-emphasis: filled dot
+refused  text-emphasis: filled dot red
+refused  text-emphasis: filled double-circle
+refused  text-emphasis: filled double-circle red
+refused  text-emphasis: filled red
+refused  text-emphasis: filled sesame
+refused  text-emphasis: filled sesame red
+refused  text-emphasis: filled triangle
+refused  text-emphasis: filled triangle red
+refused  text-emphasis: hsl(120 50% 50%)
+refused  text-emphasis: none #11223344
+refused  text-emphasis: none hsl(120 50% 50%)
+refused  text-emphasis: none oklch(0.6 0.1 200)
+refused  text-emphasis: none red
+refused  text-emphasis: none rgb(10 20 30 / 0.5)
+refused  text-emphasis: none transparent
+refused  text-emphasis: oklch(0.6 0.1 200)
+refused  text-emphasis: open
+refused  text-emphasis: open dot
+refused  text-emphasis: open dot red
+refused  text-emphasis: open red
+refused  text-emphasis: red
+refused  text-emphasis: rgb(10 20 30 / 0.5)
+refused  text-emphasis: sesame
+refused  text-emphasis: sesame red
+refused  text-emphasis: transparent
+refused  text-emphasis: triangle
+refused  text-emphasis: triangle red
+refused  text-emphasis-color: #11223344
+refused  text-emphasis-color: hsl(120 50% 50%)
+refused  text-emphasis-color: oklch(0.6 0.1 200)
+refused  text-emphasis-color: red
+refused  text-emphasis-color: rgb(10 20 30 / 0.5)
+refused  text-emphasis-color: transparent
+refused  text-emphasis-position: over left
+refused  text-emphasis-position: under
+refused  text-emphasis-style: "a"
+refused  text-emphasis-style: circle
+refused  text-emphasis-style: dot
+refused  text-emphasis-style: double-circle
+refused  text-emphasis-style: filled
+refused  text-emphasis-style: filled circle
+refused  text-emphasis-style: filled dot
+refused  text-emphasis-style: filled double-circle
+refused  text-emphasis-style: filled sesame
+refused  text-emphasis-style: filled triangle
+refused  text-emphasis-style: open
+refused  text-emphasis-style: open dot
+refused  text-emphasis-style: sesame
+refused  text-emphasis-style: triangle
+refused  text-indent
+refused  text-justify: inter-character
+refused  text-justify: inter-word
+refused  text-justify: none
+refused  text-orientation: sideways
+refused  text-orientation: upright
+unread   text-rendering
+differs  text-shadow: 10px 10px oklch(0.6 0.1 200) | rgb(13, 146, 152) 10px 10px 0px | Chrome oklch(0.6 0.1 200) 10px 10px 0px
+refused  text-size-adjust: 25%
+refused  text-size-adjust: none
+refused  text-spacing-trim: space-all
+refused  text-spacing-trim: space-first
+refused  text-spacing-trim: trim-start
+refused  text-transform: math-auto
+differs  text-underline-offset: 25% | 4px | Chrome 25%
+refused  text-underline-position: from-font
+refused  text-underline-position: left
+refused  text-underline-position: right
+refused  text-underline-position: under
+refused  text-underline-position: under left
+refused  text-underline-position: under right
+refused  timeline-scope: --foo
+refused  timeline-scope: --foo, --foo
+refused  timeline-trigger: --foo auto normal
+refused  timeline-trigger: --foo, --foo auto normal
+refused  timeline-trigger: none
+refused  timeline-trigger: none --foo normal
+refused  timeline-trigger: none auto 10px
+refused  timeline-trigger: none auto 25%
+refused  timeline-trigger: none auto calc(10% + 5px)
+refused  timeline-trigger: none auto contain
+refused  timeline-trigger: none auto cover
+refused  timeline-trigger: none auto cover 10px
+refused  timeline-trigger: none auto cover 25%
+refused  timeline-trigger: none auto cover calc(10% + 5px)
+refused  timeline-trigger: none auto entry
+refused  timeline-trigger: none auto entry-crossing
+refused  timeline-trigger: none auto exit
+refused  timeline-trigger: none auto exit-crossing
+refused  timeline-trigger: none auto normal
+refused  timeline-trigger: none auto normal 10px
+refused  timeline-trigger: none auto normal 25%
+refused  timeline-trigger: none auto normal calc(10% + 5px)
+refused  timeline-trigger: none auto normal contain
+refused  timeline-trigger: none auto normal cover
+refused  timeline-trigger: none auto normal cover 10px
+refused  timeline-trigger: none auto normal cover 25%
+refused  timeline-trigger: none auto normal cover calc(10% + 5px)
+refused  timeline-trigger: none auto normal entry
+refused  timeline-trigger: none auto normal entry-crossing
+refused  timeline-trigger: none auto normal exit
+refused  timeline-trigger: none auto normal exit-crossing
+refused  timeline-trigger: none auto normal normal
+refused  timeline-trigger: none auto normal normal, cover calc(10% + 5px)
+refused  timeline-trigger: none auto normal, cover calc(10% + 5px)
+refused  timeline-trigger: none auto normal, normal normal, cover calc(10% + 5px)
+refused  timeline-trigger: none scroll() normal
+refused  timeline-trigger: none scroll(block) normal
+refused  timeline-trigger: none scroll(inline) normal
+refused  timeline-trigger: none scroll(nearest block) normal
+refused  timeline-trigger: none scroll(nearest) normal
+refused  timeline-trigger: none scroll(root block) normal
+refused  timeline-trigger: none scroll(root inline) normal
+refused  timeline-trigger: none scroll(root x) normal
+refused  timeline-trigger: none scroll(root y) normal
+refused  timeline-trigger: none scroll(root) normal
+refused  timeline-trigger: none scroll(self block) normal
+refused  timeline-trigger: none scroll(self) normal
+refused  timeline-trigger: none scroll(x) normal
+refused  timeline-trigger: none scroll(y) normal
+refused  timeline-trigger: none view() normal
+refused  timeline-trigger: none view(10px) normal
+refused  timeline-trigger: none view(25%) normal
+refused  timeline-trigger: none view(auto calc(10% + 5px)) normal
+refused  timeline-trigger: none view(auto) normal
+refused  timeline-trigger: none view(block 10px) normal
+refused  timeline-trigger: none view(block 25%) normal
+refused  timeline-trigger: none view(block auto calc(10% + 5px)) normal
+refused  timeline-trigger: none view(block auto) normal
+refused  timeline-trigger: none view(block calc(10% + 5px)) normal
+refused  timeline-trigger: none view(block) normal
+refused  timeline-trigger: none view(calc(10% + 5px)) normal
+refused  timeline-trigger: none view(inline auto) normal
+refused  timeline-trigger: none view(inline) normal
+refused  timeline-trigger: none view(x auto) normal
+refused  timeline-trigger: none view(x) normal
+refused  timeline-trigger: none view(y auto) normal
+refused  timeline-trigger: none view(y) normal
+refused  timeline-trigger-name: --foo
+refused  timeline-trigger-name: --foo, --foo
+refused  timeline-trigger-source: --foo
+refused  timeline-trigger-source: none
+refused  timeline-trigger-source: scroll()
+refused  timeline-trigger-source: scroll(block)
+refused  timeline-trigger-source: scroll(inline)
+refused  timeline-trigger-source: scroll(nearest block)
+refused  timeline-trigger-source: scroll(nearest)
+refused  timeline-trigger-source: scroll(root block)
+refused  timeline-trigger-source: scroll(root inline)
+refused  timeline-trigger-source: scroll(root x)
+refused  timeline-trigger-source: scroll(root y)
+refused  timeline-trigger-source: scroll(root)
+refused  timeline-trigger-source: scroll(self block)
+refused  timeline-trigger-source: scroll(self)
+refused  timeline-trigger-source: scroll(x)
+refused  timeline-trigger-source: scroll(y)
+refused  timeline-trigger-source: view()
+refused  timeline-trigger-source: view(10px)
+refused  timeline-trigger-source: view(25%)
+refused  timeline-trigger-source: view(auto calc(10% + 5px))
+refused  timeline-trigger-source: view(auto)
+refused  timeline-trigger-source: view(block 10px)
+refused  timeline-trigger-source: view(block 25%)
+refused  timeline-trigger-source: view(block auto calc(10% + 5px))
+refused  timeline-trigger-source: view(block auto)
+refused  timeline-trigger-source: view(block calc(10% + 5px))
+refused  timeline-trigger-source: view(block)
+refused  timeline-trigger-source: view(calc(10% + 5px))
+refused  timeline-trigger-source: view(inline auto)
+refused  timeline-trigger-source: view(inline)
+refused  timeline-trigger-source: view(x auto)
+refused  timeline-trigger-source: view(x)
+refused  timeline-trigger-source: view(y auto)
+refused  timeline-trigger-source: view(y)
+refused  top: anchor(inside, 10px)
+refused  top: anchor(inside, 25%)
+refused  top: anchor(inside, calc(10% + 5px))
+unread   touch-action
+refused  transform: matrix(1.5, 1.5, 1.5, 1.5, 1.5, 1.5) perspective(none)
+differs  transform: perspective(0) | perspective(0px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -1, 0, 0, 0, 1)
+differs  transform: perspective(10px) | perspective(10px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.1, 0, 0, 0, 1)
+differs  transform: perspective(2em) | perspective(32px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, -0.03125, 0, 0, 0, 1)
+refused  transform: perspective(none)
+differs  transform: rotate(0.25turn) | matrix(-0.000000043711, 1, -1, -0.000000043711, 0, 0) | Chrome matrix(0, 1, -1, 0, 0, 0)
+differs  transform: rotate3d(0, 1.5, 1.5, 30deg) | rotate3d(0, 1.5, 1.5, 30deg) | Chrome matrix3d(0.866025, 0.353553, -0.353553, 0, -0.353553, 0.933013, 0.0669873, 0, 0.353553, 0.0669873, 0.933013, 0, 0, 0, 0, 1)
+differs  transform: rotate3d(1.5, 0, 1.5, 30deg) | rotate3d(1.5, 0, 1.5, 30deg) | Chrome matrix3d(0.933013, 0.353553, 0.0669873, 0, -0.353553, 0.866025, 0.353553, 0, 0.0669873, -0.353553, 0.933013, 0, 0, 0, 0, 1)
+differs  transform: rotate3d(1.5, 1.5, 0, 30deg) | rotate3d(1.5, 1.5, 0, 30deg) | Chrome matrix3d(0.933013, 0.0669873, -0.353553, 0, 0.0669873, 0.933013, 0.353553, 0, 0.353553, -0.353553, 0.866025, 0, 0, 0, 0, 1)
+differs  transform: rotate3d(1.5, 1.5, 1.5, 0) | rotate3d(1.5, 1.5, 1.5, 0deg) | Chrome matrix(1, 0, 0, 1, 0, 0)
+differs  transform: rotate3d(1.5, 1.5, 1.5, 0.25turn) | rotate3d(1.5, 1.5, 1.5, 90deg) | Chrome matrix3d(0.333333, 0.910684, -0.244017, 0, -0.244017, 0.333333, 0.910684, 0, 0.910684, -0.244017, 0.333333, 0, 0, 0, 0, 1)
+differs  transform: rotate3d(1.5, 1.5, 1.5, 30deg) | rotate3d(1.5, 1.5, 1.5, 30deg) | Chrome matrix3d(0.910684, 0.333333, -0.244017, 0, -0.244017, 0.910684, 0.333333, 0, 0.333333, -0.244017, 0.910684, 0, 0, 0, 0, 1)
+differs  transform: rotateX(0) | rotate3d(1, 0, 0, 0deg) | Chrome matrix(1, 0, 0, 1, 0, 0)
+differs  transform: rotateX(0.25turn) | rotate3d(1, 0, 0, 90deg) | Chrome matrix3d(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1)
+differs  transform: rotateX(30deg) | rotate3d(1, 0, 0, 30deg) | Chrome matrix3d(1, 0, 0, 0, 0, 0.866025, 0.5, 0, 0, -0.5, 0.866025, 0, 0, 0, 0, 1)
+differs  transform: rotateY(0) | rotate3d(0, 1, 0, 0deg) | Chrome matrix(1, 0, 0, 1, 0, 0)
+differs  transform: rotateY(0.25turn) | rotate3d(0, 1, 0, 90deg) | Chrome matrix3d(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1)
+differs  transform: rotateY(30deg) | rotate3d(0, 1, 0, 30deg) | Chrome matrix3d(0.866025, 0, -0.5, 0, 0, 1, 0, 0, 0.5, 0, 0.866025, 0, 0, 0, 0, 1)
+differs  transform: rotateZ(0.25turn) | matrix(-0.000000043711, 1, -1, -0.000000043711, 0, 0) | Chrome matrix(0, 1, -1, 0, 0, 0)
+differs  transform: scale3d(0, 0, 0) | scale3d(0, 0, 0) | Chrome matrix3d(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+differs  transform: scale3d(1.5, 1.5, 1.5) | scale3d(1.5, 1.5, 1.5) | Chrome matrix3d(1.5, 0, 0, 0, 0, 1.5, 0, 0, 0, 0, 1.5, 0, 0, 0, 0, 1)
+differs  transform: scale3d(25%, 25%, 25%) | scale3d(0.25, 0.25, 0.25) | Chrome matrix3d(0.25, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 1)
+differs  transform: scaleZ(0) | scale3d(1, 1, 0) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1)
+differs  transform: scaleZ(1.5) | scale3d(1, 1, 1.5) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1.5, 0, 0, 0, 0, 1)
+differs  transform: scaleZ(25%) | scale3d(1, 1, 0.25) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0.25, 0, 0, 0, 0, 1)
+differs  transform: skew(30deg, 0.25turn) | matrix(1, -22877332, 0.57735, 1, 0, 0) | Chrome matrix(1, 1.63312e+16, 0.57735, 1, 0, 0)
+differs  transform: skewX(0.25turn) | matrix(1, 0, -22877332, 1, 0, 0) | Chrome matrix(1, 0, 1.63312e+16, 1, 0, 0)
+differs  transform: skewY(0.25turn) | matrix(1, -22877332, 0, 1, 0, 0) | Chrome matrix(1, 1.63312e+16, 0, 1, 0, 0)
+differs  transform: translate(10px, 25%) | translate(10px, 25%) | Chrome matrix(1, 0, 0, 1, 10, 0)
+differs  transform: translate(10px, calc(10% + 5px)) | translate(10px, calc(10% + 5px)) | Chrome matrix(1, 0, 0, 1, 10, 5)
+differs  transform: translate3d(10px, 10px, 0) | translate3d(10px, 10px, 0px) | Chrome matrix(1, 0, 0, 1, 10, 10)
+differs  transform: translate3d(10px, 10px, 10px) | translate3d(10px, 10px, 10px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 10, 10, 1)
+differs  transform: translate3d(10px, 10px, 2em) | translate3d(10px, 10px, 32px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 10, 32, 1)
+differs  transform: translate3d(10px, 25%, 10px) | translate3d(10px, 25%, 10px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 10, 1)
+differs  transform: translate3d(10px, calc(10% + 5px), 10px) | translate3d(10px, calc(10% + 5px), 10px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 5, 10, 1)
+differs  transform: translate3d(25%, 10px, 10px) | translate3d(25%, 10px, 10px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 476, 10, 10, 1)
+differs  transform: translate3d(calc(10% + 5px), 10px, 10px) | translate3d(calc(10% + 5px), 10px, 10px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 195.4, 10, 10, 1)
+differs  transform: translateX(25%) | translate(25%, 0px) | Chrome matrix(1, 0, 0, 1, 476, 0)
+differs  transform: translateX(calc(10% + 5px)) | translate(calc(10% + 5px), 0px) | Chrome matrix(1, 0, 0, 1, 195.4, 0)
+differs  transform: translateY(25%) | translate(0px, 25%) | Chrome matrix(1, 0, 0, 1, 0, 0)
+differs  transform: translateY(calc(10% + 5px)) | translate(0px, calc(10% + 5px)) | Chrome matrix(1, 0, 0, 1, 0, 5)
+differs  transform: translateZ(0) | translate3d(0px, 0px, 0px) | Chrome matrix(1, 0, 0, 1, 0, 0)
+differs  transform: translateZ(10px) | translate3d(0px, 0px, 10px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 10, 1)
+differs  transform: translateZ(2em) | translate3d(0px, 0px, 32px) | Chrome matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 32, 1)
+refused  transform-box: border-box
+refused  transform-box: content-box
+refused  transform-box: fill-box
+refused  transform-box: stroke-box
+differs  transform-origin: 10px top | 10px 0px | Chrome 10px 0%
+differs  transform-origin: left | 0px 50% | Chrome 0% 50%
+differs  transform-origin: left 10px | 0px 10px | Chrome 0% 10px
+differs  transform-origin: top | 50% 0px | Chrome 50% 0%
+refused  transition: 1s
+refused  transition: 250ms
+refused  transition: all 1s linear 1s normal
+refused  transition: allow-discrete
+refused  transition: cubic-bezier(0, 1.5, 0, 1.5)
+refused  transition: ease-in
+refused  transition: ease-in-out
+refused  transition: ease-out
+refused  transition: foo
+refused  transition: foo 1s linear 1s normal
+refused  transition: linear
+refused  transition: linear(1.5, 1.5 25% 25%)
+refused  transition: none
+refused  transition: none 1s cubic-bezier(0, 1.5, 0, 1.5) 1s normal
+refused  transition: none 1s ease 1s normal
+refused  transition: none 1s ease-in 1s normal
+refused  transition: none 1s ease-in-out 1s normal
+refused  transition: none 1s ease-out 1s normal
+refused  transition: none 1s linear 1s allow-discrete
+refused  transition: none 1s linear 1s normal
+refused  transition: none 1s linear 250ms normal
+refused  transition: none 1s linear(1.5, 1.5 25% 25%) 1s normal
+refused  transition: none 1s step-end 1s normal
+refused  transition: none 1s step-start 1s normal
+refused  transition: none 1s steps(2, end) 1s normal
+refused  transition: none 1s steps(2, jump-both) 1s normal
+refused  transition: none 1s steps(2, jump-end) 1s normal
+refused  transition: none 1s steps(2, jump-none) 1s normal
+refused  transition: none 1s steps(2, jump-start) 1s normal
+refused  transition: none 1s steps(2, start) 1s normal
+refused  transition: none 250ms linear 1s normal
+refused  transition: step-end
+refused  transition: step-start
+refused  transition: steps(2, end)
+refused  transition: steps(2, jump-both)
+refused  transition: steps(2, jump-end)
+refused  transition: steps(2, jump-none)
+refused  transition: steps(2, jump-start)
+refused  transition: steps(2, start)
+refused  transition-behavior: allow-discrete
+refused  transition-behavior: normal, allow-discrete
+refused  transition-delay
+refused  transition-duration
+refused  transition-property: all, foo
+refused  transition-property: foo
+refused  transition-property: none
+refused  transition-timing-function: cubic-bezier(0, 1.5, 0, 1.5)
+refused  transition-timing-function: ease-in
+refused  transition-timing-function: ease-in-out
+refused  transition-timing-function: ease-out
+refused  transition-timing-function: linear
+refused  transition-timing-function: linear(1.5, 1.5 25% 25%)
+refused  transition-timing-function: linear, steps(2, end)
+refused  transition-timing-function: step-end
+refused  transition-timing-function: step-start
+refused  transition-timing-function: steps(2, end)
+refused  transition-timing-function: steps(2, jump-both)
+refused  transition-timing-function: steps(2, jump-end)
+refused  transition-timing-function: steps(2, jump-none)
+refused  transition-timing-function: steps(2, jump-start)
+refused  transition-timing-function: steps(2, start)
+refused  trigger-scope: --foo
+refused  trigger-scope: --foo, --foo
+refused  trigger-scope: all
+refused  unicode-bidi: bidi-override
+refused  unicode-bidi: embed
+refused  unicode-bidi: isolate-override
+refused  unicode-bidi: normal
+refused  unicode-bidi: plaintext
+unread   user-select
+refused  vector-effect: non-scaling-stroke
+refused  view-timeline: --foo
+refused  view-timeline: none 10px
+refused  view-timeline: none 25%
+refused  view-timeline: none auto calc(10% + 5px)
+refused  view-timeline: none block 10px
+refused  view-timeline: none block 25%
+refused  view-timeline: none block auto calc(10% + 5px)
+refused  view-timeline: none block calc(10% + 5px)
+refused  view-timeline: none calc(10% + 5px)
+refused  view-timeline: none inline
+refused  view-timeline: none inline auto
+refused  view-timeline: none x
+refused  view-timeline: none x auto
+refused  view-timeline: none y
+refused  view-timeline: none y auto
+refused  view-timeline: none, --foo
+refused  view-timeline-axis: block, y
+refused  view-timeline-axis: inline
+refused  view-timeline-axis: x
+refused  view-timeline-axis: y
+refused  view-timeline-inset: 10px
+refused  view-timeline-inset: 25%
+refused  view-timeline-inset: auto calc(10% + 5px)
+refused  view-timeline-inset: auto, auto calc(10% + 5px)
+refused  view-timeline-inset: calc(10% + 5px)
+refused  view-timeline-name: --foo
+refused  view-timeline-name: none, --foo
+refused  view-transition-class: foo
+refused  view-transition-class: foo foo
+refused  view-transition-name: foo
+refused  view-transition-name: match-element
+unread   widows
+refused  word-break: auto-phrase
+differs  word-spacing: 0 | normal | Chrome 0px
+differs  word-spacing: normal | normal | Chrome 0px
+refused  writing-mode: sideways-lr
+refused  writing-mode: sideways-rl
+refused  writing-mode: vertical-lr
+refused  writing-mode: vertical-rl
+refused  x
+refused  y
+refused  zoom: 1.5
+refused  zoom: 25%
