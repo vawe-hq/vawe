@@ -11,7 +11,7 @@ One tag releases the CLI and the engine. They have the same version, and `packag
 3. Raise the version: `npm version minor` (or `patch`, `major`). It writes every file that holds the version, commits, and makes the tag `v<version>`.
 4. Push the commit and the tag: `git push --follow-tags`.
 5. The workflow builds each platform, makes the GitHub release with the binaries and their sha256 files, and publishes to npm.
-6. Check a clean install: `cd "$(mktemp -d)" && npm install @vawe/cli && npx vawe doctor`.
+6. Check a clean install: `cd "$(mktemp -d)" && npm install github:vawe-hq/vawe#v<version> && npx vawe doctor`.
 
 ## The first release with the engine
 
