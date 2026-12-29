@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const EXT = /\.(mp4|mov|m4v|webm|mkv)$/i;
 const STANDARD_FPS = [[24000, 1001], [24, 1], [25, 1], [30000, 1001], [30, 1], [50, 1], [60000, 1001], [60, 1]];
 const MAX_FPS = 60;
-// Measured on a 12 s 1080p30 clip, 40 random seeks in Chrome, median ms / MB: -g 1 166 / 25.4, -g 15 145 / 15.1, -g 30 228 / 14.5, -g 250 878 / 14.1.
+// Measured on a 12 s 1080p30 clip, 40 random seeks, median ms / MB: -g 1 166 / 25.4, -g 15 145 / 15.1, -g 30 228 / 14.5, -g 250 878 / 14.1.
 export const GOP = 15;
 const SOURCES = '.sources.json';
 const MODEL_NAMES = ['ggml-base.en.bin', 'ggml-small.en.bin', 'ggml-base.bin', 'ggml-small.bin'];

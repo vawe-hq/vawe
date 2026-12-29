@@ -99,13 +99,13 @@ pub struct EncodeConfig {
     pub out: PathBuf,
 }
 
-/// `<out>.prores.mov`, next to the mp4, as `proresOut` in render-page.mjs names it.
+/// `<out>.prores.mov`, next to the mp4.
 pub fn prores_path(out: &Path) -> PathBuf {
     let s = out.to_string_lossy();
     PathBuf::from(format!("{}.prores.mov", s.strip_suffix(".mp4").unwrap_or(&s)))
 }
 
-// ffmpeg's RGB to YUV default is BT.601 and untagged: the matrix is named and the tags set, as `toBt709` in render-page.mjs does.
+// ffmpeg's RGB to YUV default is BT.601 and untagged: the matrix is named and the tags set.
 const PRORES_ARGS: [&str; 20] = [
     "-map",
     "0:v",
@@ -129,7 +129,10 @@ const PRORES_ARGS: [&str; 20] = [
     "tv",
 ];
 
-const DITHER: &str = "noise=alls=3:allf=t:all_seed=7";
+const H264_BT709: &str = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv";
+const H264_BT709_DITHERED: &str = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,noise=alls=3:allf=t:all_seed=7,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv";
+
+const COLOUR_TAGS: [&str; 8] = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"];
 
 const PRORES_4444_ARGS: [&str; 20] = [
     "-vf",
@@ -154,35 +157,23 @@ const PRORES_4444_ARGS: [&str; 20] = [
     "tv",
 ];
 
+fn h264_args(quality: Quality, videotoolbox: bool) -> Vec<&'static str> {
+    let dithered = quality == Quality::Final && !videotoolbox;
+    let codec: &[&str] = match (quality, videotoolbox) {
+        (Quality::Draft, true) => &["-c:v", "h264_videotoolbox", "-b:v", "20M"],
+        (Quality::Small, true) => &["-c:v", "h264_videotoolbox", "-b:v", "6M"],
+        (_, true) => &["-c:v", "h264_videotoolbox", "-b:v", "60M"],
+        (Quality::Draft, false) => &["-c:v", "libx264", "-preset", "ultrafast", "-crf", "20"],
+        (Quality::Small, false) => &["-c:v", "libx264", "-profile:v", "high", "-preset", "fast", "-crf", "24"],
+        // Preset faster leaves a 48 px flat band on the dark ramp of tests/media/render-banding.test.mjs.
+        (_, false) => &["-c:v", "libx264", "-profile:v", "high", "-preset", "fast", "-crf", "16", "-x264-params", "aq-mode=3:threads=16"],
+    };
+    let filter = if dithered { H264_BT709_DITHERED } else { H264_BT709 };
+    [&["-vf", filter], codec, &["-pix_fmt", "yuv420p"], &COLOUR_TAGS, &["-movflags", "+faststart"]].concat()
+}
+
 fn codec_args(quality: Quality, videotoolbox: bool) -> Vec<&'static str> {
-    match (quality, videotoolbox) {
-        (Quality::Alpha, _) => PRORES_4444_ARGS.to_vec(),
-        (Quality::Draft, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "20M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
-        (Quality::Small, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "6M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
-        (Quality::Final, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "60M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
-        (Quality::Draft, false) => vec!["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast", "-crf", "20", "-movflags", "+faststart"],
-        (Quality::Small, false) => {
-            vec!["-c:v", "libx264", "-pix_fmt", "yuv420p", "-profile:v", "high", "-preset", "fast", "-crf", "24", "-movflags", "+faststart"]
-        }
-        (Quality::Final, false) => vec![
-            "-vf",
-            DITHER,
-            "-c:v",
-            "libx264",
-            "-pix_fmt",
-            "yuv420p",
-            "-profile:v",
-            "high",
-            "-preset",
-            "faster",
-            "-crf",
-            "16",
-            "-x264-params",
-            "aq-mode=3:threads=16",
-            "-movflags",
-            "+faststart",
-        ],
-    }
+    if quality == Quality::Alpha { PRORES_4444_ARGS.to_vec() } else { h264_args(quality, videotoolbox) }
 }
 
 /// A path ffmpeg cannot read as an option: one that starts with `-` gets a `./`.
@@ -191,7 +182,7 @@ fn path_arg(path: &std::path::Path) -> String {
     if text.starts_with('-') { format!("./{text}") } else { text }
 }
 
-/// The ffmpeg arguments for one encode: CRF, profile, aq mode and dither of `x264Args` in render-page.mjs of the vawe repo.
+/// The ffmpeg arguments for one encode.
 /// Preset `faster` measured a third less x264 CPU than `fast` at equal SSIM and PSNR on vawe films; x264 bytes depend on `threads`.
 pub fn ffmpeg_args(cfg: &EncodeConfig) -> Vec<String> {
     let mut args: Vec<String> = ["-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", cfg.format.ffmpeg_name()].map(String::from).into();
@@ -501,9 +492,20 @@ mod tests {
     #[test]
     fn final_args_keep_the_quality_of_vawe_master() {
         let a = ffmpeg_args(&cfg(Quality::Final, false, None)).join(" ");
-        assert!(a.contains("-profile:v high -preset faster -crf 16 -x264-params aq-mode=3:threads=16"), "{a}");
+        assert!(a.contains("-profile:v high -preset fast -crf 16 -x264-params aq-mode=3:threads=16"), "{a}");
         assert!(a.contains("noise=alls=3:allf=t:all_seed=7"), "{a}");
         assert!(a.ends_with("o.mp4"));
+    }
+
+    #[test]
+    fn every_mp4_is_converted_to_bt709_and_tagged() {
+        for quality in [Quality::Draft, Quality::Small, Quality::Final] {
+            for videotoolbox in [false, true] {
+                let a = ffmpeg_args(&cfg(quality, videotoolbox, None)).join(" ");
+                assert!(a.contains("-vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"), "{a}");
+                assert!(a.contains("-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv"), "{a}");
+            }
+        }
     }
 
     #[test]

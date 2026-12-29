@@ -1,7 +1,7 @@
 // One load of the page for the template export: every frame's layers and texts, the style of each text at its key frame, the
 // worlds and the sound cues. No frame is rendered here; template-export.mjs renders the clips after.
 import path from 'node:path';
-import { openPage, gotoLoaded, settle, resolveFrame } from './render-page.mjs';
+import { openPage, resolveFrame } from './page-open.mjs';
 import { resolveDuration } from './page-duration.mjs';
 import { sampleWorlds, SHOWS_SOURCE } from './world-sample.mjs';
 import { readPageAudio } from './page-audio.mjs';
@@ -24,7 +24,7 @@ function matchInputs(inputs, hosts) {
 async function sampleFrames(page, frames, fps, selectors) {
   const samples = [];
   for (let j = 0; j < frames; j++) {
-    await page.evaluate((t) => window.__pageSeek(t, window, true), j / fps);
+    await page.seek(j / fps, { layout: true });
     samples.push(await pageFrame(page, selectors, SHOWS_SOURCE));
   }
   return samples;
@@ -34,7 +34,7 @@ async function stylesAt(page, inputs, samples, fps) {
   const styles = [];
   for (const [i, input] of inputs.entries()) {
     const key = keyFrameOf(input, samples.map((s) => s.texts[i]), fps);
-    await page.evaluate((t) => window.__pageSeek(t, window, true), key / fps);
+    await page.seek(key / fps, { layout: true });
     [styles[i]] = await pageStyles(page, [input.selector]);
   }
   return styles;
@@ -51,17 +51,15 @@ export async function readFilm(pagePath, { fps, inputs: asked }) {
   const frame = resolveFrame(abs, { final: true });
   const duration = await resolveDuration(abs);
   if (!(duration > 0)) throw new TemplateError(`${pagePath} has no length: add <meta name="duration" content="<seconds>">`);
-  const opened = await openPage(abs, { ...frame, duration }, { final: true });
+  const opened = await openPage(abs, { ...frame, duration });
   try {
-    await gotoLoaded(opened.page, opened.url, abs);
-    await settle(opened.page);
     const { inputs, hosts, dropped } = matchInputs(asked, await pageHosts(opened.page, asked.map((i) => i.selector)));
     const selectors = inputs.map((i) => i.selector);
     const children = await pageChildren(opened.page);
     const frames = Math.round(duration * fps);
     const samples = await sampleFrames(opened.page, frames, fps, selectors);
     const styles = await stylesAt(opened.page, inputs, samples, fps);
-    const spans = await sampleWorlds(opened.page, duration, (ms) => opened.page.evaluate((t) => window.__pageSeek(t / 1000, window, true), ms));
+    const spans = await sampleWorlds(opened.page, duration, (ms) => opened.page.seek(ms / 1000, { layout: true }));
     const audio = await readPageAudio(opened.page, { pagePath: abs, spans, duration });
     return { duration, frames, width: frame.outWidth, height: frame.outHeight, inputs, dropped, children, hosts, samples, styles, spans, audio };
   } finally {

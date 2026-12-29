@@ -32,13 +32,10 @@ runs:
     - name: Install vawe
       shell: bash
       working-directory: ${{ github.action_path }}
-      env:
-        PUPPETEER_SKIP_DOWNLOAD: '1'
-      run: npm ci --ignore-scripts
-    - name: Install Chrome
+      run: npm ci --omit=dev --ignore-scripts
+    - name: Get the engine
       shell: bash
-      working-directory: ${{ github.action_path }}
-      run: npx puppeteer browsers install chrome
+      run: node "$GITHUB_ACTION_PATH/harness/lib/engine-install.mjs"
     - name: Run vawe
       id: run
       shell: bash

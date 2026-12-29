@@ -32,26 +32,55 @@ pub(super) fn paint_attr(s: &ComputedStyle, p: &Paint) -> String {
     }
 }
 
+/// What an svg picture is written from.
+#[derive(Clone, Copy)]
+pub(crate) struct SvgSource<'a> {
+    pub doc: &'a Document,
+    pub styles: &'a StyleMap,
+    pub text: &'a SvgTexts,
+    /// Every shape drawn plainly and named by `shape_id`, so that a reader finds the box of one that paints nothing.
+    pub boxes_only: bool,
+}
+
+/// What `boxes_only` gives every element: usvg leaves out a shape with no paint.
+const DRAWN: [(&str, Option<&str>); 7] = [
+    ("fill", Some("#000")),
+    ("stroke", Some("#000")),
+    ("visibility", Some("visible")),
+    ("opacity", None),
+    ("filter", None),
+    ("mask", None),
+    ("clip-path", None),
+];
+
+/// The name of an element in a `boxes_only` picture: its own id where `url(#id)` finds it, else one made from the node.
+pub(crate) fn shape_id(doc: &Document, node: NodeId) -> String {
+    let own = doc.get_attribute(node, "id").filter(|id| !id.is_empty() && doc.get_element_by_id(id) == Some(node));
+    own.map_or_else(|| format!("vawe-shape-{}", node.0), str::to_string)
+}
+
+/// The inline svg `node` at `rect` with every shape in it named, for reading their boxes.
+pub(crate) fn boxes_markup(src: &SvgSource, node: NodeId, rect: Rect) -> String {
+    let mut out = String::new();
+    write_svg_open(src, node, rect, &mut out);
+    out.push_str(&defs_for(src, node, rect));
+    for c in src.doc.children(node) {
+        write_svg(src, *c, false, rect, &[], &mut out);
+    }
+    out.push_str("</svg>");
+    out
+}
+
 /// The opening tag of the root `<svg>`, sized to `rect`, with computed paint values.
-pub(super) fn write_svg_open(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, rect: Rect, out: &mut String) {
-    if let NodeKind::Element(el) = &doc.node(node).kind {
-        write_open(doc, styles, text, node, el, true, rect, &[], out);
+pub(super) fn write_svg_open(src: &SvgSource, node: NodeId, rect: Rect, out: &mut String) {
+    if let NodeKind::Element(el) = &src.doc.node(node).kind {
+        write_open(src, node, el, true, rect, &[], out);
         out.push('>');
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn write_open(
-    doc: &Document,
-    styles: &StyleMap,
-    text: &SvgTexts,
-    node: NodeId,
-    el: &ve_dom::Element,
-    root: bool,
-    rect: Rect,
-    skip: &[&str],
-    out: &mut String,
-) {
+pub(super) fn write_open(src: &SvgSource, node: NodeId, el: &ve_dom::Element, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
+    let SvgSource { doc, styles, text, .. } = *src;
     let overrides: Vec<(&str, Option<String>)> = styles.get(node).map_or_else(Vec::new, |s| {
         let [dasharray, dashoffset] = crate::dash::attrs(doc, node, s);
         let mut list = vec![
@@ -78,6 +107,11 @@ pub(super) fn write_open(
         list.extend(box_attrs(doc, node, s, root, rect));
         if matches!(el.tag.as_str(), "text" | "tspan" | "textPath" | "a") {
             list.extend(text_attrs(doc, node, s, text.get(&node)));
+        }
+        if src.boxes_only {
+            list.retain(|(name, _)| !DRAWN.iter().any(|(drawn, _)| drawn == name));
+            list.extend(DRAWN.map(|(name, value)| (name, value.map(str::to_string))));
+            list.push(("id", Some(shape_id(doc, node))));
         }
         list
     });
@@ -132,7 +166,7 @@ pub(super) fn leftover_style(style: &str, computed: Option<&ComputedStyle>, writ
         .join(";")
 }
 
-pub(super) type SvgTexts = HashMap<NodeId, ve_layout::SvgText>;
+pub(crate) type SvgTexts = HashMap<NodeId, ve_layout::SvgText>;
 
 /// The computed text properties of an svg element as the attributes usvg reads. The font is named by its file.
 pub(super) fn text_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, text: Option<&ve_layout::SvgText>) -> Vec<(&'static str, Option<String>)> {
@@ -215,18 +249,18 @@ pub(super) fn box_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, root: b
 
 /// Serialises an `<svg>` subtree. Computed fill, stroke and stroke-* values replace the presentation attributes. `skip` names
 /// attributes and style properties to leave out of `node` itself (not of its children).
-#[allow(clippy::too_many_arguments, reason = "one node of the walk; every argument is the state of the walk")]
-pub(super) fn write_svg(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
+pub(super) fn write_svg(src: &SvgSource, node: NodeId, root: bool, rect: Rect, skip: &[&str], out: &mut String) {
+    let SvgSource { doc, styles, .. } = *src;
     match &doc.node(node).kind {
         NodeKind::Text(t) => escape(t, out),
         NodeKind::Element(el) => {
             if !root && styles.get(node).is_some_and(|s| s.display() == typed::Display::None) {
                 return;
             }
-            write_open(doc, styles, text, node, el, root, rect, skip, out);
+            write_open(src, node, el, root, rect, skip, out);
             out.push('>');
             for c in doc.children(node) {
-                write_svg(doc, styles, text, *c, false, rect, &[], out);
+                write_svg(src, *c, false, rect, &[], out);
             }
             out.push_str("</");
             out.push_str(&el.tag);
@@ -313,14 +347,14 @@ pub(super) fn has_ancestor_in(doc: &Document, list: &[NodeId], node: NodeId) -> 
 }
 
 /// The `<defs>` an svg picture of `node`'s subtree needs: every element it names that lies outside it. Empty when it names none.
-pub(super) fn defs_for(doc: &Document, styles: &StyleMap, text: &SvgTexts, node: NodeId, rect: Rect) -> String {
-    let refs = referenced(doc, styles, node);
+pub(super) fn defs_for(src: &SvgSource, node: NodeId, rect: Rect) -> String {
+    let refs = referenced(src.doc, src.styles, node);
     if refs.is_empty() {
         return String::new();
     }
     let mut out = String::from("<defs>");
     for r in refs {
-        write_svg(doc, styles, text, r, false, rect, &[], &mut out);
+        write_svg(src, r, false, rect, &[], &mut out);
     }
     out.push_str("</defs>");
     out

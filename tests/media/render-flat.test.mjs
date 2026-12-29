@@ -1,42 +1,46 @@
-// A page that draws one flat colour in every frame (missing fonts, a 404) fails a draft and a sheet with one line, never "ok".
-// Needs Chrome and ffmpeg.   node --test tests/media/render-flat.test.mjs
+// A page that draws one flat colour in every frame (white text on white) fails a draft and a sheet with one line, never "ok"; a missing font is refused by name.
+// Needs ffmpeg.   node --test tests/media/render-flat.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { frameProblems, oneFlatColour, parseBlankRanges } from '../../harness/media/render-page.mjs';
+import { frameProblems, oneFlatColour, parseBlankRanges } from '../../harness/media/frame-problems.mjs';
 
-const PAGE = 'tests/fixtures/flat/missing-font.html';
+const PAGE = 'tests/fixtures/flat/white-on-white.html';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-flat-'));
 const tmp = (name) => path.join(dir, name);
 process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
 const run = (script, args) => spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
 
-test('a draft whose frames are all one colour fails and names the font generator', () => {
+test('a draft whose frames are all one colour fails and says what to check', () => {
   const r = run('harness/media/render-page.mjs', [PAGE, tmp('draft.mp4')]);
   assert.equal(r.status, 3, r.stdout + r.stderr);
-  assert.match(r.stderr, /^error: every frame is one flat colour: the page drew nothing; fonts missing from assets\/fonts \(gone-not-generated\.woff2\): run `node generators\/media\/fonts\.mjs`/m);
+  assert.match(r.stderr, /^error: every frame is one flat colour: the page drew nothing; check that every font, image and script the page loads exists/m);
 });
 
 test('the flat-colour line ends with the blank meta; a --from/--to sub-range draft does not refuse', () => {
   const r = run('harness/media/render-page.mjs', [PAGE, tmp('whole.mp4')]);
   assert.match(r.stderr, /declare it with <meta name="blank" content="0-[\d.]+">\s*$/m);
   const sub = run('harness/media/render-page.mjs', [PAGE, tmp('sub.mp4'), '--from', '0', '--dur', '0.3']);
-  assert.doesNotMatch(sub.stderr, /one flat colour/);
+  assert.equal(sub.status, 0, sub.stdout + sub.stderr);
 });
 
-test('a face the page uses that is missing from the checkout names the font generator too', () => {
-  const r = run('harness/media/render-page.mjs', ['tests/fixtures/flat/used-font.html', tmp('used.mp4')]);
-  assert.equal(r.status, 3, r.stdout + r.stderr);
-  assert.match(r.stderr, /^error: font Gone failed to load: .*; fonts missing from assets\/fonts \(gone-not-generated\.woff2\): run `node generators\/media\/fonts\.mjs`/m);
-});
+for (const face of ['used', 'unused']) {
+  test(`an ${face} face whose file is missing is refused and names the font generator`, () => {
+    const r = run('harness/media/render-page.mjs', [`tests/fixtures/flat/${face}-font.html`, tmp(`${face}.mp4`)]);
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.match(r.stderr, /^error: .*font not loaded: Gone: .*; fonts missing from assets\/fonts \(gone-not-generated\.woff2\): run `node generators\/media\/fonts\.mjs`/m);
+  });
+}
 
-test('a sheet whose tiles are all one colour fails the same way', () => {
-  const r = run('harness/media/sheet.mjs', [PAGE, '--out', tmp('sheet.png')]);
-  assert.equal(r.status, 2, r.stdout + r.stderr);
-  assert.match(r.stderr, /^error: every tile is one flat colour: the page drew nothing; fonts missing from assets\/fonts/m);
+test('a sheet whose tiles are all one colour, or whose face is missing, fails the same way', () => {
+  const flat = run('harness/media/sheet.mjs', [PAGE, '--out', tmp('sheet.png')]);
+  assert.equal(flat.status, 2, flat.stdout + flat.stderr);
+  assert.match(flat.stderr, /^error: every tile is one flat colour: the page drew nothing; check that every font/m);
+  const face = run('harness/media/sheet.mjs', ['tests/fixtures/flat/used-font.html', '--out', tmp('sheet.png')]);
+  assert.match(face.stderr, /^error: .*fonts missing from assets\/fonts \(gone-not-generated\.woff2\)/m);
 });
 
 test('flat frames of different colours are a film of colour blocks, not a page that drew nothing', () => {

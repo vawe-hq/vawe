@@ -19,6 +19,10 @@ pub trait SampleContext {
     fn custom_property(&self, node: NodeId, name: &str) -> Option<String>;
     /// The value of `prop` on `node` without animations: the implicit 0% and 100% keyframe of a track that lacks them.
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String>;
+    /// The computed text of `value` on `node`; `None` when the caller has no styles.
+    fn computed(&self, _node: NodeId, _value: &P<'static>) -> Option<String> {
+        None
+    }
     /// The element `inherit` reads from.
     fn parent(&self, _node: NodeId) -> Option<NodeId> {
         None
@@ -145,7 +149,7 @@ pub fn normalize_keyframes(inputs: &[KeyframeInput], default_easing: &Easing) ->
         .map(|(i, k)| {
             let (easing, easing_text) = match &k.easing {
                 Some(t) => (Easing::parse(t).ok_or_else(|| format!("invalid easing: {t}"))?, t.clone()),
-                None => (default_easing.clone(), "linear".to_string()),
+                None => (default_easing.clone(), default_easing.text()),
             };
             let composite = match k.composite.as_deref() {
                 None | Some("auto") => "auto".to_string(),
@@ -214,6 +218,29 @@ impl Effect {
 
     pub fn keyframes(&self) -> &[Keyframe] {
         &self.keyframes
+    }
+
+    /// The keyframes of a CSS animation as `getKeyframes()` gives them: computed longhands, with the 0% and 100% the rule leaves out.
+    pub fn computed_keyframes(&self, ctx: &dyn SampleContext) -> Vec<Keyframe> {
+        let Some(node) = self.target else { return self.keyframes.clone() };
+        let computed = |k: &Keyframe| Keyframe { easing_text: k.easing.text(), props: computed_props(&k.props, node, ctx), ..k.clone() };
+        let mut out: Vec<Keyframe> = self.keyframes.iter().map(computed).collect();
+        for edge in [0.0, 1.0] {
+            let stated = |name: &str| out.iter().any(|k| k.computed_offset == edge && k.props.iter().any(|(p, _)| p == name));
+            let missing = self.tracks.iter().filter(|t| !stated(&t.prop));
+            let props: Vec<(String, String)> = missing.filter_map(|t| Some((t.prop.clone(), ctx.underlying(node, &t.prop)?))).collect();
+            if props.is_empty() {
+                continue;
+            }
+            if let Some(k) = out.iter_mut().find(|k| k.computed_offset == edge) {
+                k.props.extend(props);
+                continue;
+            }
+            let (easing, composite) = (self.default_easing.clone(), "auto".to_string());
+            let implied = Keyframe { offset: Some(edge), computed_offset: edge, easing_text: easing.text(), easing, composite, props };
+            out.insert(if edge == 0.0 { 0 } else { out.len() }, implied);
+        }
+        out
     }
 
     pub fn properties(&self) -> Vec<&str> {
@@ -353,6 +380,25 @@ fn keyframe_values(props: &[(String, String)]) -> Vec<(String, FrameValue)> {
         }
     }
     out
+}
+
+/// What one keyframe declares, as computed text on `node`: longhands, and custom properties with their `var()`s read.
+fn computed_props(props: &[(String, String)], node: NodeId, ctx: &dyn SampleContext) -> Vec<(String, String)> {
+    let custom = props.iter().filter(|(name, _)| name.starts_with("--"));
+    let mut out: Vec<(String, String)> = custom.map(|(name, text)| (name.clone(), substitute_vars(text, &|var| ctx.custom_property(node, var)))).collect();
+    for (name, value) in keyframe_values(props) {
+        let mut frame = TrackFrame { offset: 0.0, value, easing: Easing::Linear };
+        resolve_vars(&mut frame, &name, Some(node), ctx);
+        let text = frame_value(&frame).and_then(|p| ctx.computed(node, p).or_else(|| p.value_to_css_string(Default::default()).ok()));
+        out.extend(text.map(|t| (name, t)));
+    }
+    out
+}
+
+/// `frames` with the `var()`s of their easings read on `node`.
+pub(crate) fn with_easings_of(frames: &[KeyframeInput], node: NodeId, ctx: &dyn SampleContext) -> Vec<KeyframeInput> {
+    let read = |easing: &String| substitute_vars(easing, &|var| ctx.custom_property(node, var));
+    frames.iter().map(|k| KeyframeInput { easing: k.easing.as_ref().map(read), ..k.clone() }).collect()
 }
 
 /// One declaration of a longhand as a typed property; the failure is recorded.

@@ -90,7 +90,7 @@ impl Builder<'_> {
         }
         let mut content = String::new();
         for c in doc.children(mask) {
-            write_svg(doc, self.styles, &self.layout.svg_text, *c, false, layout_rect, &[], &mut content);
+            write_svg(&self.svg_source(doc), *c, false, layout_rect, &[], &mut content);
         }
         let content_obb = doc.get_attribute(mask, "maskContentUnits").is_some_and(|u| u.trim() == "objectBoundingBox");
         if content_obb {
@@ -107,7 +107,7 @@ impl Builder<'_> {
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{}\" height=\"{}\"{view}>{}<clipPath id=\"vawe-mask-region\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath><g transform=\"matrix({a} {b} {c} {d} {e} {f})\"><g clip-path=\"url(#vawe-mask-region)\">{content}</g></g></svg>",
             at.w,
             at.h,
-            defs_for(doc, self.styles, &self.layout.svg_text, mask, layout_rect),
+            defs_for(&self.svg_source(doc), mask, layout_rect),
             reg.x(),
             reg.y(),
             reg.width(),
@@ -156,10 +156,10 @@ impl Builder<'_> {
         let rect = self.rect_of(id);
         let (w, h) = (rect.w.max(1.0), rect.h.max(1.0));
         let mut def = String::new();
-        write_svg(doc, self.styles, &self.layout.svg_text, mask, false, rect, &[], &mut def);
+        write_svg(&self.svg_source(doc), mask, false, rect, &[], &mut def);
         let probe = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">{}<defs>{def}</defs><rect width=\"{w}\" height=\"{h}\" mask=\"url(#{mask_id})\"/></svg>",
-            defs_for(doc, self.styles, &self.layout.svg_text, mask, rect)
+            defs_for(&self.svg_source(doc), mask, rect)
         );
         let r = match resolve(&probe) {
             Ok(r) => r,

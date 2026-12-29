@@ -14,8 +14,8 @@ the page's GLSL to ANGLE unchanged; ANGLE validates it against the WebGL spec an
 ## Pick: (a)
 
 Chrome links ANGLE into its framework (the headless shell's `libEGL.dylib` and `libGLESv2.dylib` are
-736-byte stubs), so `engine/scripts/build-angle.sh` builds the two dylibs from `angle_revision` of the pinned
-Chrome's DEPS (Metal backend only, 6 MB, about 10 minutes) into `~/.cache/vawe-engine/angle`. The engine
+736-byte stubs), so `engine/scripts/build-angle.sh` builds the two dylibs from `ANGLE_REVISION` (in `crates/ve-js/src/webgl.rs`, from
+Chrome's DEPS; Metal backend only, 6 MB, about 10 minutes) into `~/.cache/vawe-engine/angle`. The engine
 `dlopen`s them, so the cargo build does not change. ANGLE is BSD-3: a release can ship the dylibs next to
 the binary. Search order: `VE_ANGLE_DIR` alone when set, else the binary's folder, then the cache.
 With none found, or a `REVISION` file that names another revision, `getContext('webgl*')` is

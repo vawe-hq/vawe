@@ -35,15 +35,10 @@ try {
 
   assert(fs.existsSync(path.join(outDir, 'see', 'index.md')), 'see pass did not write index.md');
 
-  const { serveRepo, launchPage } = await import('../../harness/lib/render-harness.mjs');
-  const { port, close } = await serveRepo({ root: ROOT });
-  const { browser, page } = await launchPage({ width: 1920, height: 1080 });
-  const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`http://127.0.0.1:${port}/films/recreations/${NAME}/page.html`, { waitUntil: 'load' });
-  await new Promise((r) => setTimeout(r, 200));
-  await browser.close();
-  close();
+  const { openPage, resolveFrame } = await import('../../harness/media/page-open.mjs');
+  const { page, close } = await openPage(pagePath, resolveFrame(pagePath));
+  const { problems: errors } = await page.errors();
+  await close();
   assert(errors.length === 0, `page.html threw: ${errors.join('; ')}`);
 
   console.log('ok - recreation-new.mjs writes a working starter and one next step');

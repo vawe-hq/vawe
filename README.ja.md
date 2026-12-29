@@ -27,7 +27,7 @@ vawe は、エージェントネイティブなモーショングラフィック
 HTML ページを 1 枚入力すると、映像が 1 本出力されます。動画とモーショングラフィックスをコードとして書くもので、
 Remotion、HyperFrames、Motion Canvas の無料の代替になります。コーディングエージェント（Claude Code、Codex、Cursor）が
 映像を書くことを前提に作られています。
-ページは普通の HTML、CSS、Web Animations、SVG、canvas、three.js です。レンダラーは Chrome 上でページを 1 フレームずつ
+ページは普通の HTML、CSS、Web Animations、SVG、canvas、three.js です。vawe は自前の Rust エンジンでページを 1 フレームずつ
 シーク（seek）し、`<audio>` タグをオフラインでミックスして、決定的な mp4 を 1 本エンコードします。
 
 サイトとドキュメント: [vawe.dev](https://vawe.dev)。AI エージェント向け: [vawe.dev/ai-agents](https://vawe.dev/ai-agents)
@@ -44,7 +44,7 @@ npx vawe dev films/my-film/page.html
 ```
 
 Node 22 以上と、PATH 上の ffmpeg が必要です。映像は `films/` に、mp4 は `out/` に、コマンドを実行したフォルダの中に作られます。
-最初のレンダリングで Chrome を一度だけ取得します（約 150 MB）。パッケージ名は `@vawe/cli`、コマンド名は `vawe` です。`npx vawe --help` でサブコマンドの一覧が出ます。
+最初のレンダリングでエンジンを一度だけダウンロードします（約 35 MB）。ブラウザもコンパイルも不要です。パッケージ名は `@vawe/cli`、コマンド名は `vawe` です。`npx vawe --help` でサブコマンドの一覧が出ます。
 ドキュメント中の `bin/vawe` は `npx vawe` と読み替えてください。
 
 ソースから実行する場合（vawe 自体の開発用）:
@@ -52,7 +52,6 @@ Node 22 以上と、PATH 上の ffmpeg が必要です。映像は `films/` に�
 ```bash
 git clone --filter=blob:none https://github.com/vawe-hq/vawe.git && cd vawe
 npm install                                  # Node 22+; ffmpeg must be on PATH
-npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
 bin/vawe new hello --template swiss-concert
 # then run the next: line that each command prints (AGENTS.md is the map)
 ```
@@ -180,20 +179,14 @@ bin/vawe dev films/<name>/page.html
 ```
 
 `bin/vawe-dev doctor` は各ツールを確認し、足りないものについて、お使いのシステム（macOS、Linux、Windows）向けのインストールコマンドを出力します。
-終了コードが 1 になるのは、必須ツールが欠けているときだけです。Chrome がないために失敗したサブコマンドも、同じインストールコマンドを出力します。
-ラスタライズに使う GPU や Chrome のバージョンが違うホスト間では、出力が異なることがあります。
+終了コードが 1 になるのは、必須ツールが欠けているときだけです。
+ラスタライズに使う GPU が違うホスト間では、出力が異なることがあります。
 
-## ネイティブエンジン
+## エンジン
 
-vawe にはレンダラーが 2 つあります。Chrome はすべてのページを描画します。ネイティブエンジン（`engine/`、Rust 製）はブラウザなしで描画します。エンジンが対応していない機能をページが使っていると、その名前を表示して止まります。間違った絵は出力しません。
+vawe のレンダラーは 1 つです。Rust で書いた自前のエンジン（`engine/`）が、ブラウザなしでページを描画します。エンジンが対応していない機能をページが使っていると、その名前を表示して終了コード 3 で止まります。間違った絵は出力しません。
 
-| フラグ | レンダラー |
-|---|---|
-| `--engine auto` | ネイティブで描画できればネイティブ、できなければ Chrome。理由を 1 行で表示します。`dev` の既定値 |
-| `--engine native` | ネイティブのみ。描画できないときは終了コード 3 |
-| `--engine chrome` | Chrome のみ。`ship` の既定値 |
-
-バージョン 2.1.0 から、macOS と Linux では npm が `@vawe/cli` と一緒にエンジンを入れます。Windows は Chrome を使います。ソースからは `make engine` を一度実行します（`engine/SETUP.md`）。
+最初のレンダリングで、お使いのシステム（macOS または Linux、Intel または ARM）用のエンジンをダウンロードします。Windows では WSL 2 か Docker で vawe を実行してください。エンジンを変更するときは、ソースから `make engine` でビルドします（`engine/SETUP.md`）。
 
 ## アーキテクチャ
 
@@ -202,7 +195,7 @@ vawe にはレンダラーが 2 つあります。Chrome はすべてのペー�
           │
           ▼
   harness/media/render-page.mjs     virtual clock (core/engine/page-clock.js) · aspect vars ·
-          │                         seek every frame on N browser pages · subframe blur
+          │                         seek every frame on N engine workers · subframe blur
           ▼
   ffmpeg                            frames -> H.264, one pass
           │

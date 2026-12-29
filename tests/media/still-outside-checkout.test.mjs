@@ -1,12 +1,12 @@
 // `vawe frame /abs/other/page.html` loads core/ and assets/ from the running checkout and the page's own files from its folder.
-// Needs Chrome.   node --test tests/media/still-outside-checkout.test.mjs
+//   node --test tests/media/still-outside-checkout.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { servedFile } from '../../harness/lib/render-harness.mjs';
+import { servedFile } from '../../harness/lib/repo-server.mjs';
 
 const VAWE = path.resolve('bin/vawe');
 const px = (f, x, y) => [...spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-vf', `crop=1:1:${x}:${y},format=rgb24`, '-f', 'rawvideo', '-'], { encoding: 'buffer' }).stdout];

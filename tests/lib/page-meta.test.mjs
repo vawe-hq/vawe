@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { metaOf } from '../../harness/lib/page-meta.mjs';
 import { metaReader } from '../../harness/lib/variety.mjs';
-import { parseBlankRanges } from '../../harness/media/render-page.mjs';
+import { parseBlankRanges } from '../../harness/media/frame-problems.mjs';
 
 test('metaOf: blank or empty content is absent, and a later tag with the same name is read', () => {
   assert.equal(metaOf('<meta name="message" content="">', 'message'), null);

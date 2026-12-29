@@ -6,7 +6,7 @@ use deno_core::serde_json::{Value, json};
 use deno_core::{OpState, op2};
 use deno_error::JsErrorBox;
 use std::path::PathBuf;
-use ve_anim::{AnimationId, AnimationSource, Direction, Easing, Effect, FillMode, KeyframeInput, PlayState, Timing};
+use ve_anim::{AnimationId, AnimationSource, Direction, Easing, Effect, FillMode, Keyframe, KeyframeInput, PlayState, Timing};
 use ve_dom::{Document, Namespace, NodeId, NodeKind};
 use ve_style::inline;
 
@@ -377,6 +377,30 @@ fn op_ve_client_rect(state: &mut OpState, id: u32) -> Vec<f64> {
     vec![r.x, r.y, r.width, r.height]
 }
 
+#[op2]
+#[serde]
+fn op_ve_client_quad(state: &mut OpState, id: u32) -> Vec<f64> {
+    ps(state).sync_animations();
+    let PageState { document, host, .. } = ps(state);
+    host.client_quad(document, node(id))
+}
+
+#[op2]
+#[serde]
+fn op_ve_scroll_size(state: &mut OpState, id: u32) -> (f64, f64) {
+    ps(state).sync_animations();
+    let PageState { document, host, .. } = ps(state);
+    host.scroll_size(document, node(id))
+}
+
+#[op2]
+#[serde]
+fn op_ve_text_rects(state: &mut OpState, id: u32, from: u32, to: u32) -> Vec<f64> {
+    ps(state).sync_animations();
+    let PageState { document, host, .. } = ps(state);
+    host.text_rects(document, node(id), (from as usize, to as usize)).iter().flat_map(|r| [r.x, r.y, r.width, r.height]).collect()
+}
+
 /// `null` when the host lays nothing out, else the loaded `@font-face` families after the pending loads (or `family`) finish.
 #[op2]
 #[serde]
@@ -610,18 +634,10 @@ fn op_ve_anim_set_keyframes(state: &mut OpState, id: u32, #[string] keyframes: S
 #[op2]
 #[string]
 fn op_ve_anim_keyframes(state: &mut OpState, id: u32) -> String {
-    (|| -> Value {
-        let tl = &ps(state).timeline;
-        let Some(a) = tl.get(AnimationId(id)) else { return json!([]) };
-        Value::Array(
-            a.effect
-                .keyframes()
-                .iter()
-                .map(|k| json!({"offset": k.offset, "computedOffset": k.computed_offset, "easing": k.easing_text, "composite": k.composite, "props": k.props}))
-                .collect(),
-        )
-    })()
-    .to_string()
+    let frames = ps(state).keyframes_of(AnimationId(id));
+    let shown =
+        |k: &Keyframe| json!({"offset": k.offset, "computedOffset": k.computed_offset, "easing": k.easing_text, "composite": k.composite, "props": k.props});
+    Value::Array(frames.iter().map(shown).collect()).to_string()
 }
 
 #[op2]
@@ -1005,6 +1021,8 @@ deno_core::extension!(
         op_ve_document_version,
         op_ve_unsupported,
         op_ve_fonts_settle,
+        op_ve_client_quad,
+        op_ve_scroll_size,
         op_ve_client_rect,
         op_ve_create_element,
         op_ve_create_text,
@@ -1029,6 +1047,7 @@ deno_core::extension!(
         op_ve_style_set,
         op_ve_style_names,
         op_ve_computed_get,
+        op_ve_text_rects,
         op_ve_computed_names,
         op_ve_set_sheet,
         op_ve_pseudo,

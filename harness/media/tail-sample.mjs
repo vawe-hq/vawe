@@ -4,7 +4,7 @@ import { SHOWS_SOURCE, SEEN_MIN_OPACITY } from './world-sample.mjs';
 import { tailTimes } from '../lib/tail-motion.mjs';
 import { DECORATIVE } from '../lib/draft-check.mjs';
 
-// Runs inside the page, bundled with elementShows. The page seek pauses every animation, and this Chromium reports no timing phase, so active is read from the times.
+// Runs inside the page, bundled with elementShows. The page seek pauses every animation, so active is read from the times.
 function runningOnVisible(minOpacity) {
   const active = (a) => {
     const t = a.effect.getComputedTiming();

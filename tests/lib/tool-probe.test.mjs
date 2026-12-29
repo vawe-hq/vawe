@@ -7,7 +7,7 @@ import { missingLine, toolProbeLine, PROBE_MAX_AGE_MS } from '../../harness/lib/
 
 const CHECKS = [
   { tool: 'ffmpeg', required: true, ok: false, fix: 'brew install ffmpeg' },
-  { tool: 'chrome', required: true, ok: true, fix: null },
+  { tool: 'engine', required: true, ok: true, fix: null },
   { tool: 'tesseract', required: false, ok: false, fix: 'brew install tesseract' },
 ];
 

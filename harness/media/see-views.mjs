@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readPageMeta } from './render-page.mjs';
+import { readPageMeta } from './page-open.mjs';
 import { sampleFrames, tileGrid, blendDiff, meanColorOf, ssimOf } from '../lib/tile.mjs';
 import { hasAudioStream } from '../lib/ffprobe.mjs';
 
@@ -27,7 +27,8 @@ export function probe(video) {
 
 export async function videoFor(input, { audio = true } = {}) {
   if (!input.endsWith('.html')) return input;
-  const { renderPage, defaultOut } = await import('./render-page.mjs');
+  const { renderPage } = await import('./render-page.mjs');
+  const { defaultOut } = await import('./out-paths.mjs');
   const out = defaultOut(input, { aspect: '16:9', suffixAspect: false, final: false });
   const hasAudio = audio && /<audio\b/i.test(fs.readFileSync(input, 'utf8'));
   const fresh = fs.existsSync(out) && fs.statSync(out).mtimeMs > fs.statSync(input).mtimeMs;

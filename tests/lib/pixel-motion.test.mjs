@@ -5,7 +5,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pixelLint, cameraSpeed, motionPath, readPixelMotion } from '../../harness/lib/pixel-motion.mjs';
 import { parseDecls } from '../../harness/lib/design-decls.mjs';
-import { nativeRuns } from '../../harness/cli/engine.mjs';
 import LIMITS from '../../taste/build/limits.json' with { type: 'json' };
 
 const FPS = 30, W = 1920, H = 1080;
@@ -113,12 +112,8 @@ test('a camera over 400 px/s fires camera-too-fast; a frame next to a cut does n
   assert.deepEqual(codes(cut, { shots: [{ start: 0, end: 2 }, { start: 2, end: 4 }] }), []);
 });
 
-test('a dev draft names its motion file beside the mp4; a window and a ship name none', () => {
-  const page = 'templates/swiss-concert/page.html';
+test('a draft names its motion file beside the mp4', () => {
   assert.equal(motionPath('out/x-draft.mp4'), 'out/x.motion.json');
-  assert.equal(nativeRuns('dev', {}, page, 'x')[0].motion, 'out/x.motion.json');
-  assert.equal(nativeRuns('dev', { from: 1 }, page, 'x')[0].motion, undefined);
-  assert.equal(nativeRuns('ship', {}, page, 'x')[0].motion, undefined);
 });
 
 test('a motion file older than the page or of another version is not read', () => {

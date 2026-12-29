@@ -98,29 +98,29 @@ const DIRECTIONS_TEMPLATE = `<!doctype html>
   body { box-sizing: border-box; display: grid; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2vw;
          padding: 7vh 3vw; align-content: center; font: 400 1.9vh/1.35 ui-monospace, Menlo, monospace; color: var(--label); }
   figure { margin: 0; display: grid; grid-template-rows: auto 1fr; align-content: start; gap: 1.6vh; min-width: 0; }
-  .frame { aspect-ratio: {{ratio}}; position: relative; overflow: hidden; container-type: inline-size; }
+  .frame { aspect-ratio: {{ratio}}; position: relative; overflow: hidden; }  /* 30vw wide */
   figcaption b { display: block; font-size: 1.15em; }
 
   /* A, type-led: the words are the picture */
   .a .frame { background: #efe9dc; color: #16151a; }
   .a h1 { position: absolute; left: 7%; bottom: 9%; margin: 0; max-width: 88%;
-          font: 900 13cqw/0.88 "Iowan Old Style", "Palatino", Georgia, serif; letter-spacing: -0.03em; }
+          font: 900 3.9vw/0.88 "Iowan Old Style", "Palatino", Georgia, serif; letter-spacing: -0.03em; }
   .a h1 em { color: #d8432b; font-style: italic; }
 
   /* B, object-led: one real thing, lit from one side */
   .b .frame { background: #25211d; }
-  .b .card { position: absolute; left: 30%; top: 16%; width: 46%; height: 64%; background: #f3efe6; border-radius: 1cqw;
-             transform: rotate(-7deg); box-shadow: -3cqw 4cqw 6cqw rgb(0 0 0 / 0.55); }
+  .b .card { position: absolute; left: 30%; top: 16%; width: 46%; height: 64%; background: #f3efe6; border-radius: 0.3vw;
+             transform: rotate(-7deg); box-shadow: -0.9vw 1.2vw 1.8vw rgb(0 0 0 / 0.55); }
   .b .card::before { content: ""; position: absolute; left: 9%; top: 8%; width: 36%; height: 8%; background: #2f7d5b; }
-  .b .card p { position: absolute; left: 9%; right: 9%; bottom: 8%; margin: 0; color: #25211d; font: 600 6.5cqw/1.05 ui-monospace, Menlo, monospace; }
+  .b .card p { position: absolute; left: 9%; right: 9%; bottom: 8%; margin: 0; color: #25211d; font: 600 1.95vw/1.05 ui-monospace, Menlo, monospace; }
 
   /* C, graphic-led: colour fields in a rhythm */
   .c .frame { background: #f2c14e; }
   .c .bars { position: absolute; inset: 0; display: grid; grid-template-columns: 5fr 1fr 8fr 1fr 3fr; gap: 7%; padding: 0 0 0 6%; }
   .c .bars i { background: #2336c8; }
   .c .bars i:nth-child(2n) { background: #16151a; }
-  .c h1 { position: absolute; right: 6%; top: 8%; margin: 0; color: #16151a; background: #f2c14e; padding: 0 2cqw;
-          font: 800 8cqw/1 "Avenir Next Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; }
+  .c h1 { position: absolute; right: 6%; top: 8%; margin: 0; color: #16151a; background: #f2c14e; padding: 0 0.6vw;
+          font: 800 2.4vw/1 "Avenir Next Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; }
 </style>
 </head>
 <body>
@@ -542,26 +542,22 @@ function askedFormat(details, request) {
   return { length: format.length ?? ask.length, aspect: format.aspect ?? ask.aspect };
 }
 
-const answerCommand = (name, request, from, fromUrl) => `bin/vawe new ${name} --request ${JSON.stringify(request ?? '<the ask>')}${from ? ` --from ${from}` : ''}${fromUrl ? ` --from-url ${fromUrl}` : ''}`;
-
-const withSite = (fromUrl, where, details) => (fromUrl ? { assets: `the website ${fromUrl}, captured in ${where} (the real UI to show; invent nothing else)`, ...details } : details);
-
-export const SITE_TEMPLATE = 'prompts/brand-launch-from-url.md';
+const answerCommand = (name, request, from) => `bin/vawe new ${name} --request ${JSON.stringify(request ?? '<the ask>')}${from ? ` --from ${from}` : ''}`;
 
 /** The open details as AskUserQuestion calls; writes nothing. */
-export function questionsJson(name, { request, from, fromUrl, siteWhere, details = {}, length, aspect }) {
+export function questionsJson(name, { request, from, details = {}, length, aspect }) {
   const format = askedFormat(details, request);
-  const answered = answeredDetails({ request, given: withSite(fromUrl, siteWhere, details), length: length ?? format.length, aspect: aspect ?? format.aspect });
-  return { calls: questionCalls(unansweredDetails(answered), request), answer_with: `${answerCommand(name, request, from, fromUrl)} --answers <file>` };
+  const answered = answeredDetails({ request, given: details, length: length ?? format.length, aspect: aspect ?? format.aspect });
+  return { calls: questionCalls(unansweredDetails(answered), request), answer_with: `${answerCommand(name, request, from)} --answers <file>` };
 }
 
-export function askLines(name, request, from, open, fromUrl) {
+export function askLines(name, request, from, open) {
   const lines = ['agents: with AskUserQuestion, run --questions-json; without it, write the answers file shown below', '', `vawe new: ${open.length} facts needed before a good brief`, '',
     'Nothing is written yet. Answer these, most film-changing first. Skip an optional one to take a guess.', ''];
   open.forEach((d, i) => {
     lines.push(`${i + 1}. ${d.key}${d.required ? '' : ' (optional)'}: ${d.question}`, `   why: ${d.why}`, `   example: ${d.example}`);
   });
-  const base = answerCommand(name, request, from, fromUrl);
+  const base = answerCommand(name, request, from);
   lines.push('', 'Write the answers to a file (Write tool), one `key: value` line each, for example:', ...open.slice(0, 3).map((d) => `  ${d.key}: ${d.example}`), 'then run:', `  ${base} --answers <file>`,
     'or give each one on the command line:', `  ${base} --detail ${open[0].key}="..." --detail ${open[1]?.key ?? open[0].key}="..."`,
     'For an unattended run that guesses instead, add --defaults.', `To start from a finished film instead: vawe new ${name} --template list`);
@@ -575,18 +571,14 @@ const studyNamedBy = (request) => {
   return ref ? readStudy(ref.id, dir) : null;
 };
 
-const routedRequest = (request, fromUrl, card) => {
-  if (fromUrl) return `${request ?? ''} website`;
-  return card.message && !/https?:\/\//.test(request ?? '') ? `${request ?? ''} invented` : request;
-};
+const routedRequest = (request, card) => (card.message && !/https?:\/\//.test(request ?? '') ? `${request ?? ''} invented` : request);
 
-function chooseTemplate(root, { from, fromUrl, footage, request, name, title, length }) {
+function chooseTemplate(root, { from, footage, request, name, title, length }) {
   if (footage) return { template: path.join(root, EDIT_TEMPLATE), route: { template: EDIT_TEMPLATE, type: 'edit', why: "--footage names the person's clips", known: true }, length };
   if (from) return { template: path.resolve(from), route: null, length: path.basename(from) === 'beat-sheet.md' ? beatSheetLength({ request, name, title, length }) : undefined };
   const route = pickTemplate({ request, name, title, length }, readRouting(root));
   const recipe = pickRecipe({ request, name, title, length }, readRecipes(root));
-  const picked = fromUrl ? { ...route, template: SITE_TEMPLATE } : route;
-  return { template: path.join(root, picked.template), route: recipe ? { ...picked, recipe } : picked, length: route.length };
+  return { template: path.join(root, route.template), route: recipe ? { ...route, recipe } : route, length: route.length };
 }
 
 // The starter's face goes into the film's own assets folder: a film carries its files.
@@ -607,8 +599,8 @@ const LATER_DOCS = [
 /** The next: line of a new film: its first steps, then where the rest of the loop is. */
 const nextAfter = (steps) => nextLine(steps, '. The stages after it are in AGENTS.md, The loop; bin/vawe names the next one after each step.');
 
-export function newFilmLines(name, { page, route, title, guesses = [], asked, request, from, fromUrl, defaulted = [], variety = { lines: [] } }) {
-  if (asked) return askLines(name, request, from, asked, fromUrl);
+export function newFilmLines(name, { page, route, title, guesses = [], asked, request, from, defaulted = [], variety = { lines: [] } }) {
+  if (asked) return askLines(name, request, from, asked);
   const lines = [`wrote ${page}, films/${name}/brief.md and films/${name}/directions.html`];
   if (defaulted.length) lines.push(`--defaults: details guessed, not asked: ${defaulted.join(', ')}`);
   if (guesses.length) lines.push(`guessed, each marked "${GUESS}" in brief.md: ${guesses.join(', ')}`);
@@ -646,7 +638,7 @@ const answersOf = ({ request, length, aspect, title }) => Object.fromEntries([['
  * Writes the film folder; returns { page, route, template, length, answered } (route is null when --from chose the template).
  * When a required detail is unanswered and `defaults` is off it writes nothing and returns { asked }.
  */
-export function newFilm(name, { from, fromUrl, siteWhere, footage, root, work = root, length, aspect, title, request, details = {}, defaults = false }) {
+export function newFilm(name, { from, footage, root, work = root, length, aspect, title, request, details = {}, defaults = false }) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new UsageError(`film name "${name}" must be lowercase letters, digits and dashes`);
   const dir = path.join(work, 'films', name);
   if (fs.existsSync(path.join(dir, 'page.html'))) throw new UsageError(`${path.relative(work, dir)}/page.html already exists`);
@@ -656,12 +648,11 @@ export function newFilm(name, { from, fromUrl, siteWhere, footage, root, work = 
   readAnswers({ length, aspect, title });
   const card = cardFrom(details);
   title ??= card.hook || undefined;
-  details = withSite(fromUrl, siteWhere, details);
   details = withFootage(footage, name, details);
   const answered = answeredDetails({ request, given: details, length, aspect });
   const open = unansweredDetails(answered);
-  if (!defaults && open.some((d) => d.required)) return { asked: open, request, from, fromUrl };
-  const { template, route, length: routedLength } = chooseTemplate(root, { from, fromUrl, footage, request: routedRequest(request, fromUrl, card), name, title, length });
+  if (!defaults && open.some((d) => d.required)) return { asked: open, request, from };
+  const { template, route, length: routedLength } = chooseTemplate(root, { from, footage, request: routedRequest(request, card), name, title, length });
   const markdown = fs.readFileSync(template, 'utf8');
   const questions = parseQuestions(markdown);
   length ??= routedLength;

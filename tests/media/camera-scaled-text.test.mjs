@@ -1,8 +1,8 @@
-// tests/media/camera-scaled-text.test.mjs: the draft's text probe reads the size a viewer sees. Needs Chrome.
+// tests/media/camera-scaled-text.test.mjs: the draft's text probe reads the size a viewer sees.
 //   node --test tests/media/camera-scaled-text.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { openPage, settle, resolveFrame } from '../../harness/media/render-page.mjs';
+import { openPage, resolveFrame } from '../../harness/media/page-open.mjs';
 import { readLines, sampleLayout } from '../../harness/media/draft-check.mjs';
 
 const PAGE = 'tests/fixtures/pages/camera-scaled-text.html';
@@ -10,8 +10,6 @@ const PAGE = 'tests/fixtures/pages/camera-scaled-text.html';
 test('a text under an individual scale property counts at its size on screen, a tilted line reports its angle, and a flex row of letters is one layout block', async () => {
   const opened = await openPage(PAGE, resolveFrame(PAGE, {}));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
     const { lines } = await readLines(opened.page);
     assert.equal(lines.find((l) => l.text === 'Zoomed label').fontPx, 40);
     const tilted = lines.find((l) => l.text === 'Tilted');

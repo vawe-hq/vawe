@@ -61,11 +61,9 @@ function filmName(input) {
 }
 
 async function screenshotPage(page, out) {
-  const { openPage, settle, resolveFrame } = await import('./render-page.mjs');
+  const { openPage, resolveFrame } = await import('./page-open.mjs');
   const opened = await openPage(page, resolveFrame(page, { final: true }));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
     await opened.page.screenshot({ path: out });
   } finally { await opened.close(); }
 }
@@ -117,7 +115,7 @@ function pageOf(input, brief) {
 
 async function declaredOf(page) {
   if (!page) return { signature: {}, waivers: [], message: null };
-  const { readPageMeta } = await import('./render-page.mjs');
+  const { readPageMeta } = await import('./page-open.mjs');
   const authoring = pageAuthoring(page);
   return { signature: parseSignature(readPageMeta(page, 'signature')), message: readPageMeta(page, 'message'), waivers: waiverVerdicts(authoring).map(({ entry, why, problem }) => ({ code: entry, why, problem })) };
 }

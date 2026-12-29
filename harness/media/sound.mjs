@@ -8,7 +8,7 @@ import { cutTimesOf, cutsVsSound, placeSound, readSound } from '../lib/sound-rea
 import { cueLines, cutLines, soundLines } from '../lib/sound-report.mjs';
 import { soundSvg } from '../lib/sound-picture.mjs';
 import { decodeMono } from '../lib/audio-onsets.mjs';
-import { launchPage } from '../lib/render-harness.mjs';
+import { shootSvg } from '../lib/sheet-shot.mjs';
 import { readTimeline } from './timeline.mjs';
 import { probeVideo } from './see/core.mjs';
 import { refVideo, refsDir } from '../lib/refs.mjs';
@@ -54,11 +54,7 @@ function withMoves(placed, video) {
 
 async function pngOf(file, { samples, placed, rows, title }) {
   const svg = soundSvg({ samples, rate: 22050, placed, cuts: rows, title });
-  const { page, close } = await launchPage({ width: 1600, height: 400 });
-  try {
-    await page.setContent(`<body style="margin:0">${svg}</body>`);
-    await (await page.$('svg')).screenshot({ path: file });
-  } finally { await close(); }
+  await shootSvg(svg, file);
 }
 
 async function main(argv) {

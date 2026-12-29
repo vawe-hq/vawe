@@ -26,7 +26,7 @@
 vawe 是一个开源的 HTML 转视频框架，用于智能体原生的动态图形：输入一个 HTML 页面，输出一部影片。
 它把视频和动态图形当作代码来写，是 Remotion、HyperFrames 和 Motion Canvas 的免费替代品，
 设计目标是让编程智能体（Claude Code、Codex、Cursor）来写影片。
-页面就是普通的 HTML、CSS、Web Animations、SVG、canvas 或 three.js。渲染器在 Chrome 中逐帧定位（seek）
+页面就是普通的 HTML、CSS、Web Animations、SVG、canvas 或 three.js。vawe 用自己的 Rust 引擎逐帧定位（seek）
 页面，离线混合其中的 `<audio>` 标签，并编码出一个确定性的 mp4。
 
 网站和文档：[vawe.dev](https://vawe.dev)。给 AI 智能体看的入口：[vawe.dev/ai-agents](https://vawe.dev/ai-agents)
@@ -43,7 +43,7 @@ npx vawe dev films/my-film/page.html
 ```
 
 需要 Node 22+，并且 ffmpeg 在 PATH 中。影片放在 `films/`，mp4 放在 `out/`，都在你运行命令的目录下。
-第一次渲染会下载一次 Chrome（约 150 MB）。包名是 `@vawe/cli`，命令是 `vawe`。`npx vawe --help` 会列出所有子命令。文档里的 `bin/vawe`
+第一次渲染会下载一次引擎（约 35 MB），不需要浏览器，也不需要编译。包名是 `@vawe/cli`，命令是 `vawe`。`npx vawe --help` 会列出所有子命令。文档里的 `bin/vawe`
 请读作 `npx vawe`。
 
 从源码运行（用于开发 vawe 本身）：
@@ -51,7 +51,6 @@ npx vawe dev films/my-film/page.html
 ```bash
 git clone --filter=blob:none https://github.com/vawe-hq/vawe.git && cd vawe
 npm install                                  # Node 22+; ffmpeg must be on PATH
-npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
 bin/vawe new hello --template swiss-concert
 # then run the next: line that each command prints (AGENTS.md is the map)
 ```
@@ -178,20 +177,14 @@ bin/vawe dev films/<name>/page.html
 ```
 
 `bin/vawe-dev doctor` 会检查每个工具，并为缺失的工具打印适合你系统（macOS、Linux 或 Windows）的安装命令。
-只有缺少必需工具时它才会以退出码 1 结束。如果某个子命令因为缺少 Chrome 而失败，它会打印同样的安装命令。
-在使用不同 GPU 或不同 Chrome 版本做光栅化的机器之间，输出可能不同。
+只有缺少必需工具时它才会以退出码 1 结束。
+在使用不同 GPU 做光栅化的机器之间，输出可能不同。
 
-## 原生引擎
+## 引擎
 
-vawe 有两个渲染器。Chrome 能渲染所有页面。原生引擎（`engine/`，用 Rust 编写）不需要浏览器。如果页面用到引擎还不支持的功能，它会停下来并说出功能的名字，不会画出错误的画面。
+vawe 只有一个渲染器：自己的 Rust 引擎（`engine/`），不需要浏览器。如果页面用到引擎还不支持的功能，它会以退出码 3 停下来并说出功能的名字，不会画出错误的画面。
 
-| 参数 | 渲染器 |
-|---|---|
-| `--engine auto` | 能用原生引擎就用，否则用 Chrome，并用一行说明原因。`dev` 默认使用它 |
-| `--engine native` | 只用原生引擎；不支持时以退出码 3 结束 |
-| `--engine chrome` | 只用 Chrome。`ship` 默认使用它 |
-
-从 2.1.0 版开始，在 macOS 和 Linux 上，npm 会随 `@vawe/cli` 一起安装引擎。Windows 使用 Chrome。在源码目录里运行一次 `make engine`（见 `engine/SETUP.md`）。
+第一次渲染会下载适合你系统（macOS 或 Linux，Intel 或 ARM）的引擎。在 Windows 上，请在 WSL 2 或 Docker 里运行 vawe。要修改引擎，请在源码目录里用 `make engine` 构建（见 `engine/SETUP.md`）。
 
 ## 架构
 
@@ -200,7 +193,7 @@ vawe 有两个渲染器。Chrome 能渲染所有页面。原生引擎（`engine/
           │
           ▼
   harness/media/render-page.mjs     virtual clock (core/engine/page-clock.js) · aspect vars ·
-          │                         seek every frame on N browser pages · subframe blur
+          │                         seek every frame on N engine workers · subframe blur
           ▼
   ffmpeg                            frames -> H.264, one pass
           │

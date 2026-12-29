@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { openPage, seekAll, resolveFrame, readPageMeta } from './render-page.mjs';
+import { openPage, resolveFrame, readPageMeta } from './page-open.mjs';
 import { sampleWorlds, readWorldAnimations, readWorldKeys, readWorldQuiet, stillPlan } from './world-sample.mjs';
 import { readPageAudio } from './page-audio.mjs';
 import { videoStill } from './still.mjs';
@@ -18,7 +18,7 @@ import { metaOf } from '../lib/page-meta.mjs';
 import { filmKeyOf } from '../lib/runlog.mjs';
 import { storyboardOf } from '../lib/storyboard.mjs';
 import { mickeyMouseWarning, collidingCues } from '../lib/cue-balance.mjs';
-import { readPlanFindings, loadOpened } from './plan-read.mjs';
+import { readPlanFindings } from './plan-read.mjs';
 import { planLines } from '../lib/plan-findings.mjs';
 import { storyboardHtml } from '../lib/storyboard-html.mjs';
 import { resolveDuration } from './page-duration.mjs';
@@ -47,9 +47,8 @@ export function pageOfFilm(key, root = WORK) {
 }
 
 async function readPage(opened, abs, duration) {
-  await loadOpened(opened);
   const anims = await readWorldAnimations(opened.page);
-  const seek = (ms) => opened.page.evaluate((t) => window.__pageSeek(t / 1000), ms);
+  const seek = (ms) => opened.page.seek(ms / 1000, { layout: true });
   const spans = await sampleWorlds(opened.page, duration, seek);
   const { specs } = await readPageAudio(opened.page, { pagePath: abs, spans });
   const keys = await readWorldKeys(opened.page);
@@ -61,13 +60,13 @@ async function readPage(opened, abs, duration) {
   return { duration, spans, specs, anims, stills };
 }
 
-const imageName = (s) => `${String(s.n).padStart(2, '0')}-${s.id}.jpg`;
+const imageName = (s) => `${String(s.n).padStart(2, '0')}-${s.id}.png`;
 
 async function shootShots(page, shots, dir) {
   const images = {};
   for (const s of shots) {
-    await seekAll(page, s.at * 1000);
-    await page.screenshot({ path: path.join(dir, imageName(s)), type: 'jpeg', quality: 90 });
+    await page.seek(s.at);
+    await page.screenshot({ path: path.join(dir, imageName(s)) });
     images[s.id] = imageName(s);
   }
   return images;
@@ -104,10 +103,10 @@ function frameSpread(file) {
 async function shootPosters(page, source, posters, dir) {
   const issues = [];
   for (const p of posters) {
-    const out = path.join(dir, `${p.id}.jpg`);
+    const out = path.join(dir, `${p.id}.png`);
     if (source.endsWith('.html')) {
-      await seekAll(page, p.at * 1000);
-      await page.screenshot({ path: out, type: 'jpeg', quality: 90 });
+      await page.seek(p.at);
+      await page.screenshot({ path: out });
     } else {
       videoStill(source, p.at, out);
     }
@@ -141,7 +140,7 @@ async function main(argv) {
   fs.mkdirSync(dir, { recursive: true });
   const text = fs.readFileSync(abs, 'utf8');
   const brief = readBrief(abs);
-  const opened = await openPage(abs, resolveFrame(abs, { final: true }), { warm: true });
+  const opened = await openPage(abs, resolveFrame(abs, { final: true }));
   try {
     const read = await readPage(opened, abs, duration);
     const board = storyboardOf({

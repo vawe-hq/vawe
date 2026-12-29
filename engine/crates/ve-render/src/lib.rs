@@ -191,6 +191,8 @@ pub struct PageSetup {
     pub search: String,
     /// The folder `/core/...` urls resolve against.
     pub root: Option<PathBuf>,
+    /// The aspect the page reads, when it is not the one of its `<meta name="aspect">`.
+    pub aspect: Option<String>,
     pub render_fps: f64,
     /// The length of an `auto` page in seconds, read as `vawe.duration`.
     pub duration: Option<f64>,
@@ -206,6 +208,7 @@ impl Default for PageSetup {
         PageSetup {
             search: String::new(),
             root: None,
+            aspect: None,
             render_fps: STILL_FPS,
             duration: None,
             init: String::new(),
@@ -255,7 +258,7 @@ impl PageRenderer {
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let base = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
         let doc = Document::parse(html);
-        let design = Design::for_output(doc.meta_content("aspect"), size);
+        let design = Design::for_output(setup.aspect.as_deref().or(doc.meta_content("aspect")), size);
         let sources = collect_style_sources(&doc, &base);
         let mut style = ve_style::typed::StyleEngine::new(sources);
         style.set_viewport(design.size.0 as f32, design.size.1 as f32);

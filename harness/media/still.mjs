@@ -5,18 +5,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openPage, seekAll, resolveFrame, settle, readPageMeta } from './render-page.mjs';
+import { openPage, resolveFrame, readPageMeta } from './page-open.mjs';
 import { clampToLastFrame, probe } from './see-views.mjs';
 import { isUrl } from '../lib/url.mjs';
 import { outFile } from '../lib/out-target.mjs';
 import { frameSeek, stillArgs, stillPath, stillProblem, sizeProblem } from './see/still-math.mjs';
 import { resolveDuration } from './page-duration.mjs';
-import { watchPageErrors, pageErrorLines } from '../lib/page-errors.mjs';
+import { stopOnPageProblems } from '../lib/page-errors.mjs';
 import { isMain } from '../lib/is-main.mjs';
 
 const die = (m) => { console.error(`error: ${m}`); process.exit(2); };
 
-export async function pageStill(pagePath, at, out, { final = true, size } = {}) {
+export async function pageStill(pagePath, at, out, { size } = {}) {
   const dur = await resolveDuration(pagePath);
   const fps = Number(readPageMeta(pagePath, 'fps')) || 30;
   if (!(dur > 0) && at > 0) die(`${pagePath} has no <meta name="duration">`);
@@ -25,21 +25,13 @@ export async function pageStill(pagePath, at, out, { final = true, size } = {}) 
   const frame = resolveFrame(pagePath, { final: true, w });
   const wrongSize = size && sizeProblem(size, frame.aspect);
   if (wrongSize) die(wrongSize);
-  const opened = await openPage(pagePath, frame, { warm: true, final });
-  const scriptErrors = watchPageErrors(opened.page);
-  const stopOnScriptError = () => { if (scriptErrors.length) throw new Error(pageErrorLines(scriptErrors, pagePath).join('\n')); };
+  const { page, close } = await openPage(pagePath, frame);
   try {
-    if (!opened.reused) {
-      await opened.page.goto(opened.url, { waitUntil: 'load' });
-      await settle(opened.page);
-      stopOnScriptError();
-      await opened.markWarm?.();
-    }
-    await seekAll(opened.page, last.t * 1000);
-    stopOnScriptError();
-    await opened.page.screenshot({ path: out });
+    await page.seek(last.t);
+    await stopOnPageProblems(page, pagePath);
+    await page.screenshot({ path: out });
   } finally {
-    await opened.close();
+    await close();
   }
   const png = fs.readFileSync(out);
   const got = `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`;

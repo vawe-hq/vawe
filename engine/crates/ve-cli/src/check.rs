@@ -44,7 +44,7 @@ fn static_imports(source: &str) -> Vec<String> {
 fn read_module_tree(root: &Path, page_dir: &Path, path: &Path, seen: &mut Vec<std::path::PathBuf>, out: &mut Vec<String>, problems: &mut Vec<String>) {
     let key = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     // Vendored libraries are not the page's own code: three's WebGPU build also names the WebGL context.
-    if seen.contains(&key) || key.components().any(|c| c.as_os_str() == "vendor") {
+    if seen.contains(&key) || key.components().any(|c| c.as_os_str() == "vendor" || c.as_os_str() == "node_modules") {
         return;
     }
     seen.push(key);
@@ -222,7 +222,7 @@ pub fn unclean_error(path: &Path, report: &CheckReport) -> CliError {
             report.page_problems.len(),
             report.page_problems.iter().map(|p| format!("\n{p}")).collect::<String>()
         ),
-        "use the supported subset (ARCHITECTURE.md, MVP subset) or render this page with the Chrome pipeline (bin/vawe)",
+        "use the supported subset (ARCHITECTURE.md, MVP subset)",
     )
 }
 

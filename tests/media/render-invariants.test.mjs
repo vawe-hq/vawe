@@ -1,12 +1,12 @@
 // tests/media/render-invariants.test.mjs: every render invariant fails on its fixture with one line and
-// exit 3, and passes on its twin. Needs Chrome and ffmpeg.
+// exit 3, and passes on its twin. Needs ffmpeg.
 //   node --test tests/media/render-invariants.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { frameProblems } from '../../harness/media/render-page.mjs';
+import { frameProblems } from '../../harness/media/frame-problems.mjs';
 
 const dir = 'tests/fixtures/pages';
 const out = path.join(os.tmpdir(), `invariants-${process.pid}.mp4`);
@@ -15,10 +15,10 @@ const render = (page) => spawnSync(process.execPath, ['harness/media/render-page
 const FAILS = [
   ['invariants/invariant-audio-bad.html', /^error: <audio> at 0.5 s: data-synth="key" is not a voice/],
   ['invariants/invariant-audio-missing.html', /^error: <audio> at 0.2 s: src="missing.wav" .* does not exist/],
-  ['invariants/invariant-font-bad.html', /^error: font Nope failed to load/],
+  ['invariants/invariant-font-bad.html', /^error: \S+invariant-font-bad\.html: font not loaded: Nope: nope\.woff2: file is missing/],
   ['invariants/invariant-assert-bad.html', /^error: assert at 0.5 s failed: headline says Bye/],
-  ['invariants/invariant-script-bad.html', /^error: \S+invariant-script-bad\.html: \S+no-such-module\.js: HTTP 404$/],
-  ['invariants/invariant-throw-bad.html', /^error: \S+invariant-throw-bad\.html: \S+: camera rig missing$/],
+  ['invariants/invariant-script-bad.html', /^error: \S+invariant-script-bad\.html: cannot read module \.\/no-such-module\.js: file is missing or outside the page folder$/],
+  ['invariants/invariant-throw-bad.html', /^error: \S+invariant-throw-bad\.html: page script error: inline-script: Error: camera rig missing$/],
 ];
 for (const [page, line] of FAILS) {
   test(`${page} exits 3 with one line`, () => {

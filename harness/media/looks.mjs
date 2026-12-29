@@ -2,13 +2,12 @@
 // `vawe frame <page> --looks`: the page frame at each --at second once per camera look (and as-is), one labelled grid per second.
 //   node harness/media/looks.mjs <page.html> --at 4.5,9 [--only clean,crt] [--out dir]
 // Each look is a full override of the page's lens effects (core/surfaces/lens.js lookOverride), set as window.__vaweLensOverride
-// before the page runs, so the page file is never edited. A page in another checkout runs with this checkout's lens.
+// before the page runs, so the page file is never edited.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openPage, resolveFrame, seekAll, settle, gotoLoaded, pageSourceMatches } from './render-page.mjs';
+import { openPage, resolveFrame } from './page-open.mjs';
 import { tile, parseAt } from './compare-frames.mjs';
-import { insideRoot, REPO_ROOT } from '../lib/render-harness.mjs';
 import { lookOverride } from '../../core/surfaces/lens.js';
 import { AS_IS, looksOf } from '../lib/looks.mjs';
 import { numbered, outTarget } from '../lib/out-target.mjs';
@@ -18,7 +17,6 @@ import { drawtextFont } from '../lib/scratch.mjs';
 const TILE_H = 360;
 const LABEL_H = 36;
 const USES_LENS = /surfaces\/lens\.js/;
-const OUR_LENS = /^\/core\/surfaces\/lens(-source)?\.js$/;
 const die = (m) => { console.error(`error: ${m}`); process.exit(2); };
 
 function labelled(png, text, out) {
@@ -27,27 +25,23 @@ function labelled(png, text, out) {
   if (r.status !== 0) die(`label failed: ${String(r.stderr || '').trim()}`);
 }
 
-// A page in another checkout imports that checkout's lens, which has no looks: this checkout's lens answers instead.
-async function useOurLens(page) {
-  await page.setRequestInterception(true);
-  page.on('request', (req) => {
-    const file = OUR_LENS.test(new URL(req.url()).pathname) && path.join(REPO_ROOT, new URL(req.url()).pathname);
-    if (file) req.respond({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(file) });
-    else req.continue();
-  });
+const LOCAL_SCRIPT = /<script[^>]*\ssrc=["'](\.[^"']+)["']/g;
+
+/** True when the page or a script file it loads matches `pattern`. */
+function pageSourceMatches(pagePath, pattern) {
+  const html = fs.readFileSync(pagePath, 'utf8');
+  const scripts = [...html.matchAll(LOCAL_SCRIPT)].map((m) => path.resolve(path.dirname(pagePath), m[1])).filter((f) => fs.existsSync(f));
+  return [html, ...scripts.map((f) => fs.readFileSync(f, 'utf8'))].some((source) => pattern.test(source));
 }
 
 /** The PNG of the page at each second under one look ('as-is': the page unchanged). */
 async function shootLook(pagePath, frame, name, times, dir) {
-  const opened = await openPage(pagePath, frame);
+  const init = name === AS_IS ? '' : `window.__vaweLensOverride = ${JSON.stringify(lookOverride(name))};`;
+  const opened = await openPage(pagePath, frame, { init });
   try {
-    if (!insideRoot(REPO_ROOT, path.resolve(pagePath))) await useOurLens(opened.page);
-    if (name !== AS_IS) await opened.page.evaluateOnNewDocument(`window.__vaweLensOverride = ${JSON.stringify(lookOverride(name))};`);
-    await gotoLoaded(opened.page, opened.url, pagePath);
-    await settle(opened.page);
     const pngs = [];
     for (const t of times) {
-      await seekAll(opened.page, t * 1000);
+      await opened.page.seek(t);
       pngs.push(path.join(dir, `${name}-${t}.png`));
       await opened.page.screenshot({ path: pngs.at(-1) });
     }

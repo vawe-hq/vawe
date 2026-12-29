@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { spreadIndexes, stripProblem, stripFpsProblem, stripWindow, worldCuts, shotCuts, singleShotCut, motionRead, motionLines, energyLines, filmNameOf, holdBefore, holdLine, holdsSummary, withTransitions, cutHolds, transitionLine } from '../../harness/media/see/strip-math.mjs';
 import { videoTransitions } from '../../harness/media/see/transitions.mjs';
 import { computeEnergy } from '../../harness/media/see/core.mjs';
-import { captureEtaMs, firstCapture } from '../../harness/lib/ship-status.mjs';
+import { framesEtaMs, firstProgress } from '../../harness/lib/ship-status.mjs';
 import { compareProblem } from '../../harness/media/compare-frames.mjs';
 
 const series = (from, values) => values.map((v, i) => ({ t: +(from + i * 0.1).toFixed(3), v }));
@@ -126,22 +126,22 @@ test('compareProblem accepts --at cuts', () => {
   assert.match(compareProblem({ ours: 'out/a.mp4', at: 'soon' }), /--at/);
 });
 
-test('captureEtaMs counts only time since the first capture line', () => {
+test('framesEtaMs counts only time since the first capture line', () => {
   const first = { done: 10, total: 1000 };
-  assert.equal(captureEtaMs({ first, firstAt: 0, done: 110, total: 1000, now: 10_000 }), 89_000);
-  assert.equal(captureEtaMs({ first, firstAt: 0, done: 10, total: 1000, now: 1000 }), null);
+  assert.equal(framesEtaMs({ first, firstAt: 0, done: 110, total: 1000, now: 10_000 }), 89_000);
+  assert.equal(framesEtaMs({ first, firstAt: 0, done: 10, total: 1000, now: 1000 }), null);
 });
 
-test('captureEtaMs: a long set-up before the capture does not inflate the estimate', () => {
+test('framesEtaMs: a long set-up before the first frame does not inflate the estimate', () => {
   const setupMs = 600_000;
   const first = { done: 0, total: 1000 };
-  const eta = captureEtaMs({ first, firstAt: setupMs, done: 500, total: 1000, now: setupMs + 60_000 });
+  const eta = framesEtaMs({ first, firstAt: setupMs, done: 500, total: 1000, now: setupMs + 60_000 });
   assert.equal(eta, 60_000);
 });
 
-test('firstCapture reads the first progress line of a render log', () => {
-  assert.deepEqual(firstCapture('checks ok\n\r  capturing 12/3400 subframe(s)...\r  capturing 30/3400 subframe(s)...'), { done: 12, total: 3400 });
-  assert.equal(firstCapture('page load'), null);
+test('firstProgress reads the first progress line of a render log', () => {
+  assert.deepEqual(firstProgress('checks ok\n\r  rendering 12/3400 frame(s)...\r  rendering 30/3400 frame(s)...'), { done: 12, total: 3400 });
+  assert.equal(firstProgress('page load'), null);
 });
 
 test('holdBefore measures the still run before a cut, on whole samples, leaving out the samples of both cuts', () => {

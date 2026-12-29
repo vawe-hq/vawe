@@ -4,6 +4,7 @@ mod mask;
 mod svgmask;
 mod svgwrite;
 
+pub(crate) use svgwrite::{SvgSource, boxes_markup, shape_id};
 use svgwrite::{defs_for, write_svg, write_svg_open};
 
 use crate::border::{self, Edge};
@@ -65,7 +66,16 @@ fn wrapped_frames(lines: &[Rect], s: &ComputedStyle) -> Vec<Frame> {
 
 /// Display list without inline svg markup (an `<svg>` box draws nothing).
 /// The 3D map of the plane of box `id` (style `s`) to its parent's: the parent's `perspective`, then `transform` about its origin.
-fn plane(layout: &LayoutTree, styles: &StyleMap, id: BoxId, s: &ComputedStyle) -> Mat4 {
+/// Puts the fonts of svg text where usvg looks them up.
+pub(crate) fn load_svg_fonts(layout: &LayoutTree, files: &ImageCache) {
+    for font in layout.svg_text.values().flat_map(|t| &t.fonts) {
+        if let Some(data) = layout.font_bytes(*font) {
+            files.add_svg_font(font.blob_id, font.index, data);
+        }
+    }
+}
+
+pub(crate) fn plane(layout: &LayoutTree, styles: &StyleMap, id: BoxId, s: &ComputedStyle) -> Mat4 {
     if layout.get(id).kind == BoxKind::Inline {
         return Mat4::IDENTITY;
     }
@@ -79,31 +89,6 @@ fn plane(layout: &LayoutTree, styles: &StyleMap, id: BoxId, s: &ComputedStyle) -
     let pr = layout.get(parent).rect;
     let (ox, oy) = ((pr.x + po.x.resolve(pr.w)) as f64, (pr.y + po.y.resolve(pr.h)) as f64);
     Mat4::translate(ox, oy, 0.0).mul(&Mat4::perspective(d as f64)).mul(&Mat4::translate(-ox, -oy, 0.0)).mul(&own)
-}
-
-/// `element.getBoundingClientRect()`: the bounds of the border box mapped through its own and every ancestor's transform.
-pub fn client_rect(layout: &LayoutTree, styles: &StyleMap, node: NodeId) -> Option<Rect> {
-    let first = layout.box_of(node)?;
-    let r = layout.get(first).rect;
-    let mut corners = [(r.x, r.y), (r.x + r.w, r.y), (r.x, r.y + r.h), (r.x + r.w, r.y + r.h)].map(|(x, y)| (x as f64, y as f64));
-    let mut cur = Some(first);
-    while let Some(id) = cur {
-        let b = layout.get(id);
-        if let Some(s) = (b.kind != BoxKind::Text).then(|| styles.get(b.node)).flatten() {
-            let m = plane(layout, styles, id, s);
-            if m != Mat4::IDENTITY {
-                corners = corners.map(|(x, y)| {
-                    let [px, py, _] = m.project(x, y);
-                    (px, py)
-                });
-            }
-        }
-        cur = b.parent;
-    }
-    let (xs, ys) = (corners.map(|c| c.0), corners.map(|c| c.1));
-    let (x0, y0) = (xs.iter().copied().fold(f64::INFINITY, f64::min), ys.iter().copied().fold(f64::INFINITY, f64::min));
-    let (x1, y1) = (xs.iter().copied().fold(f64::NEG_INFINITY, f64::max), ys.iter().copied().fold(f64::NEG_INFINITY, f64::max));
-    Some(Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 })
 }
 
 pub fn build_display_list(layout: &LayoutTree, styles: &StyleMap, width: u32, height: u32) -> DisplayList {
@@ -1193,6 +1178,10 @@ impl<'a> Builder<'a> {
         self.items.extend(border::items(rect, radii, [edge; 4]));
     }
 
+    fn svg_source<'d>(&'d self, doc: &'d Document) -> SvgSource<'d> {
+        SvgSource { doc, styles: self.styles, text: &self.layout.svg_text, boxes_only: false }
+    }
+
     /// The items of an inline `<svg>`. A direct child with a `filter` attribute is drawn in a layer of its own, so its filter runs
     /// on that child alone and the svg keeps its paint order.
     fn svg_items(&self, id: BoxId, rect: Rect) -> Vec<DisplayItem> {
@@ -1207,11 +1196,7 @@ impl<'a> Builder<'a> {
         if doc.descendants(node).into_iter().any(|d| doc.tag(d) == Some("text") && featured(d)) {
             record("font-feature-settings", "", "font features on svg text are not supported");
         }
-        for font in self.layout.svg_text.values().flat_map(|t| &t.fonts) {
-            if let Some(data) = self.layout.font_bytes(*font) {
-                self.files.add_svg_font(font.blob_id, font.index, data);
-            }
-        }
+        load_svg_fonts(self.layout, &self.files);
         let kids: Vec<NodeId> = doc.children(node).to_vec();
         let filtered: Vec<bool> = kids.iter().map(|c| self.svg_filtered(*c)).collect();
         let masks: Vec<Option<String>> = kids.iter().map(|c| self.mask_of(*c)).collect();
@@ -1220,13 +1205,13 @@ impl<'a> Builder<'a> {
                 record("mask", "", "an svg mask below a direct child of the svg is not supported");
             }
         }
-        let outside = defs_for(doc, self.styles, &self.layout.svg_text, node, rect);
+        let outside = defs_for(&self.svg_source(doc), node, rect);
         if !filtered.contains(&true) && masks.iter().all(Option::is_none) {
             let mut out = String::new();
-            write_svg_open(doc, self.styles, &self.layout.svg_text, node, rect, &mut out);
+            write_svg_open(&self.svg_source(doc), node, rect, &mut out);
             out.push_str(&outside);
             for c in &kids {
-                write_svg(doc, self.styles, &self.layout.svg_text, *c, false, rect, &[], &mut out);
+                write_svg(&self.svg_source(doc), *c, false, rect, &[], &mut out);
             }
             out.push_str("</svg>");
             return vec![DisplayItem::Svg { node, rect, markup: out.into() }];
@@ -1238,15 +1223,15 @@ impl<'a> Builder<'a> {
         }
         let chunk = |picked: &[NodeId], strip: &[&str]| {
             let mut out = String::new();
-            write_svg_open(doc, self.styles, &self.layout.svg_text, node, rect, &mut out);
+            write_svg_open(&self.svg_source(doc), node, rect, &mut out);
             out.push_str(&outside);
             for k in &kids {
                 if is_definition(doc, *k) {
-                    write_svg(doc, self.styles, &self.layout.svg_text, *k, false, rect, &[], &mut out);
+                    write_svg(&self.svg_source(doc), *k, false, rect, &[], &mut out);
                 }
             }
             for k in picked {
-                write_svg(doc, self.styles, &self.layout.svg_text, *k, false, rect, strip, &mut out);
+                write_svg(&self.svg_source(doc), *k, false, rect, strip, &mut out);
             }
             out.push_str("</svg>");
             out
@@ -1353,7 +1338,7 @@ impl<'a> Builder<'a> {
         let doc = self.doc.ok_or("the page has no document to find the filter in")?;
         let node = doc.get_element_by_id(id).filter(|n| doc.tag(*n) == Some("filter")).ok_or_else(|| format!("no <filter id=\"{id}\"> in the page"))?;
         let mut def = String::new();
-        write_svg(doc, self.styles, &self.layout.svg_text, node, false, rect, &[], &mut def);
+        write_svg(&self.svg_source(doc), node, false, rect, &[], &mut def);
         let (w, h) = (rect.w.max(1.0), rect.h.max(1.0));
         let markup = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"><defs>{def}</defs><rect width=\"{w}\" height=\"{h}\" filter=\"url(#{id})\"/></svg>"

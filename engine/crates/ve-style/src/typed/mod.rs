@@ -19,7 +19,7 @@ pub use convert::{font_stretch_percent, font_variations, polygon_points, resolve
 pub use hints::svg_transform;
 pub use length::{resolve_length, resolve_lp};
 pub use registry::{ComputedStyle, Consumer, INERT, Longhand};
-pub use serialize::rgba_text;
+pub use serialize::{origin_text, rgba_text, transform_text};
 pub use types::*;
 pub use unsupported::Unsupported;
 

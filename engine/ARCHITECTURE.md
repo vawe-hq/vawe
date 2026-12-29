@@ -1,6 +1,6 @@
 # vawe-engine architecture
 
-vawe-engine renders a vawe `page.html` (HTML, CSS, SVG, JS with Web Animations) to mp4 with no browser. A frame is a pure function of the seek time `t`. The engine runs the same page-contract scripts that the Chrome pipeline runs (`core/engine/page-clock.js`, `page-seek.js`, `page-api.js`, `page-layer.js` of the vawe repo) without change. Reference for the Chrome side: `harness/media/render-page.mjs` (`openPage`, `seekAll`, `SHUTTER`, `subframesForTravel`, `ffmpegEncode`) and `harness/lib/exit-codes.mjs`.
+vawe-engine renders a vawe `page.html` (HTML, CSS, SVG, JS with Web Animations) to mp4 with no browser. A frame is a pure function of the seek time `t`. The page contract is a set of scripts in the vawe repo (`core/engine/page-clock.js`, `page-seek.js`, `page-api.js`, `page-layer.js`), which the engine runs without change. The exit codes are those of `harness/lib/exit-codes.mjs`. "As Chrome does" in this file names the browser behaviour that a rule follows: the engine starts no browser.
 
 ## Data flow per frame
 
@@ -54,7 +54,7 @@ Rules that keep four agents apart:
 - Each worker thread owns one V8 isolate (`JsPage`), one `Document`, one `StyleEngine`, one `AnimationTimeline`, one layout engine and one compositor. Nothing is shared between workers except the read-only `PageSource` (parsed html, css text, font bytes).
 - `JsRuntime` is not `Send`: create it on the worker thread, never move it.
 - A render of N frames at fps F splits into W contiguous slices. Worker k renders frames `[kN/W, (k+1)N/W)` in order, with its own page load and its own seeks. Frame order at the sink is restored by index (an ordered channel into the single `FrameSink`).
-- Because a frame is a pure function of `t`, a slice may start at any frame: the worker loads the page, seeks to its first `t`, and renders. Page scripts that accumulate state between seeks break this rule and are a contract failure (the Chrome pipeline has the same rule).
+- Because a frame is a pure function of `t`, a slice may start at any frame: the worker loads the page, seeks to its first `t`, and renders. Page scripts that accumulate state between seeks break this rule and are a contract failure.
 - The GPU adapter is one per process; each `GpuCompositor` opens its own device and queue on it, so workers do not wait on each other's wgpu locks. Workers take 15-frame slices in order. They run at most one slice for each worker, and one more, ahead of the writer, and never more than 512 MB of frames.
 - A render on the GPU starts two workers. After its first slice, the first worker compares its own CPU time with the time it waited for the GPU and for WebGL, and starts more workers only when the CPU is the slow part (`ve-cli/src/pipeline.rs`, `useful_workers`). `--workers` sets a fixed number.
 - One worker keeps at most 128 MB of picture textures, 64 MB of filter results and 64 MB of warp results between frames (`ve-comp/src/textures.rs`). The filter stages of all layers share three scratch textures.
@@ -138,7 +138,7 @@ Docs used:
 
 - `ve-js::video::probe` runs ffprobe once per file: size (times the sample aspect ratio), duration and every frame time.
 - `ve-render/src/video.rs` keeps one ffmpeg process per element, decoding in order to rgba. The frame shown is the last one at or before the time. A window of 4 frames serves the travel probe and motion-blur subframes. A jump back or more than 120 frames ahead restarts ffmpeg at that frame (`-ss` is exact), so any worker count gives the same pixels.
-- Colour follows Chrome, measured against `vawe frame`: the matrix comes from the frame height (601 below 720, 709 from 720) and the stream tag is ignored; `yuvj` streams are read as limited range.
+- Colour follows Chrome, measured: the matrix comes from the frame height (601 below 720, 709 from 720) and the stream tag is ignored; `yuvj` streams are read as limited range.
 - Layout: width and height attributes, then css, then the stream size; one side set keeps the stream ratio. `ve-paint` applies `object-fit` and `object-position`, clipping to the content box.
 - Fails upfront (`ve_dom::diag`): unreadable file, alpha channel, `controls`. Not drawn: `poster` (the frame is always drawn), a video as a canvas `drawImage` source.
 
@@ -146,7 +146,7 @@ Docs used:
 
 - `CpuCompositor` (`ve-comp`, feature `cpu`) draws the same display lists as `GpuCompositor`: fills, strokes, gradients, outer and inset box-shadow, layers, transforms, clips, blend modes, text, inline svg (vello_svg `RenderSink` over vello_cpu), css `blur` and `drop-shadow`, and motion-blur accumulation (`render_blurred`).
 - `backdrop-filter`: the compositor draws what is under the element (from the nearest backdrop root: an ancestor with `filter`, opacity below 1 or an opacity animation, a mask, `clip-path`, a blend mode or its own backdrop filter; else the page) into a second surface, filters the part under the element's box with mirrored edges, and draws it clipped to the border box as the layer's first content. It is refused on rotated, skewed or 3D elements and together with a `filter` other than `blur()`, a mask or a blend mode on the same element. Chrome draws nothing for `-webkit-backdrop-filter`, so the engine ignores it.
-- `verify` of a `backdrop-filter` page below device scale 1 fails on Chrome's side: at scale 0.5 Chrome mirrors each backdrop from the wrong edges (diamond patterns). On `tests/pages/filters/backdrop-filter.html` at 0 s, 960x540 (ffmpeg SSIM, rgb24): the engine against Chrome's 1920x1080 frame shrunk to 960x540 is 0.994, Chrome's own 960x540 frame against that shrunk frame is 0.869, and the engine against it is 0.870. The engine draws the same picture at both scales; compare such pages at full size.
+- The stored Chrome pictures of a `backdrop-filter` page below device scale 1 are wrong: at scale 0.5 Chrome mirrors each backdrop from the wrong edges (diamond patterns). On `tests/pages/filters/backdrop-filter.html` at 0 s, 960x540 (ffmpeg SSIM, rgb24): the engine against Chrome's 1920x1080 frame shrunk to 960x540 is 0.994, Chrome's own 960x540 frame against that shrunk frame is 0.869, and the engine against it is 0.870. The engine draws the same picture at both scales; compare such pages at full size.
 - A filter layer draws into its own canvas-sized surface, is blurred in f32 on its alpha bounding box (`blur::gaussian`) and is drawn back as an image.
 - Blur: sigma below 5 is a direct kernel, from 5 up three box blurs per axis with a running sum (`blur::box_windows`, Kovesi widths). The cost does not depend on sigma. The GPU filter shader (`box_blur` in `filter.wgsl`) uses the same windows.
 - Determinism: vello_cpu runs at the scalar SIMD level with no worker threads by default. `tests/cpu.rs` checks that the bytes are equal across runs and across 0, 1, 3 and 8 threads. `with_native_simd()` is faster but not guaranteed equal across machines.
@@ -216,7 +216,7 @@ Same numbers as `harness/lib/exit-codes.mjs`; every failure prints `error:` line
 | 1 | error | other error |
 | 2 | usage | bad flag or argument (clap also exits 2) |
 | 3 | contract | the page breaks the contract or uses an unsupported feature (`check` finds one) |
-| 4 | engine | GPU, ffmpeg or V8 lost (the "browser" slot of the Chrome pipeline) |
+| 4 | engine | GPU, ffmpeg or V8 lost |
 | 5 | io | file or IO |
 | 6 | refused | refused by a gate (approval or critique missing; unused here) |
 
@@ -225,8 +225,8 @@ Same numbers as `harness/lib/exit-codes.mjs`; every failure prints `error:` line
 - `vawe-engine render <page> --fps 60 --duration 1 --out out.mp4 --size 1920x1080`: duration defaults to `<meta name="duration">` (`auto` is not supported yet).
 - `vawe-engine still <page> --t 0.5 --out out.png`
 - `vawe-engine check <page>`: static scan of the css (style tags, linked sheets that exist, `style=` attributes) and the scripts (inline and local `src`); exit 3 if anything is unsupported.
-- `vawe-engine conformance <dir> [--strict] [--chrome-ref <dir>]`: lists pages and their check result; with `--chrome-ref` renders each page at the seconds of its reference pngs and prints SSIM and PSNR. Zero pages, a reference folder that cannot be read, a page with no reference and an unreadable png are errors.
-- `vawe-engine verify <pages-or-dirs...> | --golden [--at 0,1.5] [--size WxH] [--min-ssim 0.98] [--no-chrome] [--timings] [--out out/verify]`: per page runs check, renders the frames at 0, 25%, 50%, 75% and the last frame (twice, and split over 3 workers, hashes must match), compares them with Chrome frames and prints one table; exit 3 if any page fails. Without `--size`, a page renders at its `<meta name="verify-size" content="WxH">`, else 480x270. Chrome frames come from `bin/vawe frame <page> --at <s>` of the vawe repo (`--vawe-repo` or `VAWE_REPO`) and are cached by page hash in `~/.cache/vawe-engine/chrome-refs` (`VE_REFS_CACHE`). Failing frames are written as engine | chrome | heat map pngs with `index.html` in `--out`. `--golden` verifies `verify/golden.txt` (paths relative to the vawe repo). `--timings` prints mean ms per stage; a stage the renderer does not measure prints `n/a` (`ve-cli/src/tools/timings.rs` maps `Timings` fields to stages). `render --timings` prints the wall ms per frame and the mean ms per stage of every rendered frame (summed over its motion-blur subframes and over workers, so a stage reads as one worker's time per frame), plus encode on the writer thread.
+- `vawe-engine conformance <dir> [--strict] [--reference <dir>]`: lists pages and their check result; with `--reference` renders each page at the seconds of its reference pngs and prints SSIM and PSNR. Zero pages, a reference folder that cannot be read, a page with no reference and an unreadable png are errors.
+- `vawe-engine verify <pages-or-dirs...> | --golden [--at 0,1.5] [--size WxH] [--timings]`: per page runs check, renders the frames at 0, 25%, 50%, 75% and the last frame (twice, and split over 3 workers, hashes must match) and prints one table; exit 3 if any page fails. Without `--size`, a page renders at its `<meta name="verify-size" content="WxH">`, else 480x270. `--golden` verifies `verify/golden.txt` (paths relative to the vawe repo). `--timings` prints mean ms per stage; a stage the renderer does not measure prints `n/a` (`ve-cli/src/tools/timings.rs` maps `Timings` fields to stages). `render --timings` prints the wall ms per frame and the mean ms per stage of every rendered frame (summed over its motion-blur subframes and over workers, so a stage reads as one worker's time per frame), plus encode on the writer thread.
 - `vawe-engine bench <page> --frames 60`: ms per frame.
 
 ## Milestones and owners
@@ -234,4 +234,4 @@ Same numbers as `harness/lib/exit-codes.mjs`; every failure prints `error:` line
 - M1 style and layout (ve-style, ve-layout): selectors, cascade, var(), box model, flex and grid through Taffy, text through Parley, `getBoundingClientRect`.
 - M2 paint and compositor (ve-paint, ve-comp): display list to Vello scene, gradients, shadows, layers, blend, filters, inline svg, GPU readback, motion-blur accumulation, `Compositor` on the GPU.
 - M3 JS and animation (ve-js, ve-anim): DOM ops over the arena, page-contract scripts unchanged, `.animate`, `getAnimations`, CSS keyframes, fonts, `getContext` null.
-- M4 cli, encode, conformance (ve-cli, ve-encode): slice workers, ordered sink, determinism test, Chrome frame comparison, bench.
+- M4 cli, encode, conformance (ve-cli, ve-encode): slice workers, ordered sink, determinism test, bench.

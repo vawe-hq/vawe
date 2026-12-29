@@ -10,7 +10,6 @@ import { approvalPath, fullDraftPath, approveProblem } from '../../harness/lib/a
 import { createChecks } from '../../harness/lib/check-runner.mjs';
 import { VERBS } from '../../harness/cli/verbs.mjs';
 import { UsageError } from '../../harness/cli/parse.mjs';
-import { resumeLine } from '../../harness/media/render-page.mjs';
 import { compareOut } from '../../harness/media/compare-frames.mjs';
 
 const PAGE = 'films/my-film/page.html';
@@ -70,9 +69,8 @@ test('frame refuses --param for an mp4 or a folder, one frame and a sheet alike'
   assert.doesNotThrow(() => verb('frame').build({ at: '1', param: ['look=riso'] }, [PAGE]));
 });
 
-test('the resume hint and the compare sheet keep the params', () => {
+test('the compare sheet keeps the params', () => {
   withParams('look=riso', () => {
-    assert.match(resumeLine('/tmp/frames', PAGE), /bin\/vawe ship films\/my-film\/page\.html --param look=riso resumes it/);
     assert.equal(compareOut(PAGE), path.join('out', 'compare-page-look-riso.png'));
   });
   assert.equal(compareOut(PAGE), path.join('out', 'compare-page.png'));

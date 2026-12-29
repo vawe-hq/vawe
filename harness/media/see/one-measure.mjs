@@ -13,7 +13,7 @@ import { renderMixCached } from '../page-audio.mjs';
 import { readTimeline } from '../timeline.mjs';
 import { hitKind, readSound } from '../../lib/sound-read.mjs';
 import { APPEAR_MIN_FRAMES, matchOf, pairEvents, shotEvents, soundsWithoutAction } from './events-math.mjs';
-import { openPage, resolveFrame } from '../render-page.mjs';
+import { openPage, resolveFrame } from '../page-open.mjs';
 import { labToHex } from '../../lib/ref-measure/colour.mjs';
 import { decodeGray, frameRgb } from './frame.mjs';
 import { edgesAt, lumaSeries, measureFilm } from './look.mjs';
@@ -108,10 +108,9 @@ async function pageRead(page, log) {
 async function pageVelocity(page, shots, log) {
   log('reading element speeds from the page');
   const frame = resolveFrame(page, {});
-  const { page: tab, url, close } = await openPage(page, frame, { final: false });
+  const { page: tab, close } = await openPage(page, frame);
   const out = [];
   try {
-    await tab.goto(url, { waitUntil: 'load' });
     for (const s of shots) {
       if (s.length < 0.15) continue;
       const { from, to } = stripWindow((s.start + s.end) / 2, s.length, await resolveDuration(page) || s.end);

@@ -13,7 +13,6 @@ import { adviceOfDevNotes, topAdviceLines } from './plan-status.mjs';
 import { pageStill } from '../media/still.mjs';
 import { paramsFilm } from '../lib/page-params.mjs';
 
-// The draft's own browser takes the still: the final browser would start a second Chrome.
 async function fullSizeStill(page, film) {
   const worlds = readRuns(film).filter((r) => r.cmd === 'dev' && !r.failed).at(-1)?.worlds;
   const at = reviewStillSecond(worlds, spectacleOf(fs.readFileSync(page, 'utf8')));

@@ -376,8 +376,6 @@
     get innerHTML() { return ops.op_ve_serialize(this._id, false); }
     set innerHTML(v) { ops.op_ve_set_inner_html(this._id, String(v)); }
     get outerHTML() { return ops.op_ve_serialize(this._id, true); }
-    get innerText() { return this.textContent; }
-    set innerText(v) { this.textContent = v; }
     getAttribute(n) { const r = ops.op_ve_attr_get(this._id, String(n)); return r.length ? r[0] : null; }
     setAttribute(n, v) { ops.op_ve_attr_set(this._id, String(n), String(v)); }
     removeAttribute(n) { ops.op_ve_attr_remove(this._id, String(n)); }
@@ -413,10 +411,11 @@
     getClientRects() { const r = this.getBoundingClientRect(); return r.width || r.height ? [r] : []; }
     // The border box before transforms, which the offset and client sizes read.
     _layoutRect() { const [x, y, w, h] = ops.op_ve_rect(this._id); return new DOMRect(x, y, w, h); }
-    get clientWidth() { return Math.round(this._layoutRect().width); }
-    get clientHeight() { return Math.round(this._layoutRect().height); }
-    get offsetWidth() { return this.clientWidth; }
-    get offsetHeight() { return this.clientHeight; }
+    get clientWidth() { return Math.round(this._layoutRect().width - this._edge('borderLeftWidth') - this._edge('borderRightWidth')); }
+    get clientHeight() { return Math.round(this._layoutRect().height - this._edge('borderTopWidth') - this._edge('borderBottomWidth')); }
+    get offsetWidth() { return Math.round(this._layoutRect().width); }
+    get offsetHeight() { return Math.round(this._layoutRect().height); }
+    _edge(name) { return parseFloat(computedStyle(this._id)[name]) || 0; }
     get offsetLeft() { return this._offsetFrom(0); }
     get offsetTop() { return this._offsetFrom(1); }
     // CSSOM View: the border edge from the offsetParent's padding edge, or from the page when the parent is null or body.
@@ -424,7 +423,7 @@
       const own = this._layoutRect()[axis ? 'y' : 'x'];
       const p = this.offsetParent;
       if (!p || p.tagName === 'BODY') return Math.round(own);
-      const edge = p._layoutRect()[axis ? 'y' : 'x'] + (parseFloat(computedStyle(p._id)[axis ? 'borderTopWidth' : 'borderLeftWidth']) || 0);
+      const edge = p._layoutRect()[axis ? 'y' : 'x'] + p._edge(axis ? 'borderTopWidth' : 'borderLeftWidth');
       return Math.round(own - edge);
     }
     get offsetParent() {
@@ -438,10 +437,10 @@
       }
       return null;
     }
-    get scrollWidth() { return this.clientWidth; }
-    get scrollHeight() { return this.clientHeight; }
-    get clientLeft() { return 0; }
-    get clientTop() { return 0; }
+    get scrollWidth() { return Math.max(this.clientWidth, Math.round(ops.op_ve_scroll_size(this._id)[0])); }
+    get scrollHeight() { return Math.max(this.clientHeight, Math.round(ops.op_ve_scroll_size(this._id)[1])); }
+    get clientLeft() { return Math.round(this._edge('borderLeftWidth')); }
+    get clientTop() { return Math.round(this._edge('borderTopWidth')); }
     get scrollTop() { return 0; }
     set scrollTop(_) {}
     get scrollLeft() { return 0; }
@@ -669,7 +668,6 @@
     createTextNode(t) { return wrap(ops.op_ve_create_text(String(t), false)); }
     createComment(t) { return wrap(ops.op_ve_create_text(String(t), true)); }
     createDocumentFragment() { return wrap(ops.op_ve_create_element('', '#fragment')); }
-    createRange() { return new Range(); }
     createEvent(type) { return /^custom/i.test(type) ? new CustomEvent('') : new Event(''); }
     getElementById(id) { return this === document ? wrap(ops.op_ve_by_id(String(id))) : [...queryAll(this._id, '*')].find((e) => e.id === String(id)) || null; }
     querySelector(s) { return queryOne(this._id, s); }
@@ -677,8 +675,6 @@
     getElementsByTagName(t) { return HTMLCollection.from(queryAll(this._id, t)); }
     getElementsByClassName(c) { return HTMLCollection.from(queryAll(this._id, String(c).trim().split(/\s+/).map((x) => '.' + x).join(''))); }
     getElementsByName(n) { return NodeList.from(queryAll(this._id, `[name="${n}"]`)); }
-    elementFromPoint() { return null; }
-    elementsFromPoint() { return []; }
     hasFocus() { return true; }
     getSelection() { return { removeAllRanges() {}, addRange() {}, rangeCount: 0, toString: () => '' }; }
     importNode(n, deep) { return n.cloneNode(deep); }
@@ -689,37 +685,6 @@
     execCommand() { return false; }
   }
   class HTMLDocument extends Document {}
-
-  class Range {
-    constructor() { this._n = null; }
-    selectNodeContents(n) { this._n = n; this._contents = true; }
-    selectNode(n) { this._n = n; this._contents = false; }
-    setStart(n) { this._n = this._n || n; }
-    setEnd(n) { this._n = this._n || n; }
-    setStartBefore(n) { this._n = n; }
-    setEndAfter(n) { this._n = this._n || n; }
-    collapse() {}
-    detach() {}
-    get collapsed() { return !this._n; }
-    get commonAncestorContainer() { return this._n; }
-    getBoundingClientRect() {
-      const n = this._n;
-      if (n && (n._kind === 3 || this._contents)) {
-        const boxes = [];
-        const walk = (t) => { if (t._kind === 3) boxes.push(ops.op_ve_client_rect(t._id)); else for (const c of t.childNodes) walk(c); };
-        walk(n);
-        const drawn = boxes.filter(([, , w, h]) => w > 0 || h > 0);
-        if (drawn.length) {
-          const left = Math.min(...drawn.map((b) => b[0])), top = Math.min(...drawn.map((b) => b[1]));
-          return new DOMRect(left, top, Math.max(...drawn.map((b) => b[0] + b[2])) - left, Math.max(...drawn.map((b) => b[1] + b[3])) - top);
-        }
-      }
-      const e = n && n._kind === 1 ? n : n && n.parentElement;
-      return e ? e.getBoundingClientRect() : new DOMRect();
-    }
-    getClientRects() { const r = this.getBoundingClientRect(); return r.width || r.height ? [r] : []; }
-    toString() { return this._n ? this._n.textContent : ''; }
-  }
 
   class Observer {
     constructor(cb) { this._cb = cb; }
@@ -737,7 +702,7 @@
     EventTarget, Event, CustomEvent, UIEvent, MouseEvent, KeyboardEvent, ErrorEvent, Node, NodeList, HTMLCollection, CharacterData, Text, Comment, DocumentFragment, Element,
     HTMLElement, SVGElement, SVGSVGElement, SVGGraphicsElement: SVGElement, HTMLImageElement, HTMLIFrameElement, HTMLTemplateElement, HTMLCanvasElement, HTMLMediaElement, HTMLVideoElement, HTMLAudioElement,
     HTMLStyleElement, HTMLScriptElement, HTMLLinkElement, HTMLMetaElement, HTMLAnchorElement, HTMLInputElement, HTMLDivElement: HTMLElement, HTMLSpanElement: HTMLElement,
-    Document, HTMLDocument, Range, DOMRect, DOMRectReadOnly, CSSStyleDeclaration, DOMTokenList,
+    Document, HTMLDocument, DOMRect, DOMRectReadOnly, CSSStyleDeclaration, DOMTokenList,
     CSSRule, CSSRuleList, CSSStyleRule, CSSFontFaceRule, CSSKeyframeRule, CSSKeyframesRule, CSSGroupingRule, CSSMediaRule, CSSSupportsRule, CSSStyleSheet, StyleSheet: CSSStyleSheet, StyleSheetList,
     MutationObserver: Observer, ResizeObserver: Observer, IntersectionObserver: Observer, PerformanceObserver: Observer,
   };

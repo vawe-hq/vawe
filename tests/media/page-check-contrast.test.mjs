@@ -1,5 +1,5 @@
 // tests/media/page-check-contrast.test.mjs: page-check flags pale text on white and stays quiet for black
-// text on white plus a text run that is clipped away and never painted. Needs Chrome and ffmpeg.
+// text on white plus a text run that is clipped away and never painted. Needs ffmpeg.
 //   node --test tests/media/page-check-contrast.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

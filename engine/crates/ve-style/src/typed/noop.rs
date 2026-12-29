@@ -14,7 +14,7 @@ use super::registry::{INERT, Longhand};
 
 type Res<T> = Result<T, String>;
 
-/// Per property, its computed text undeclared and the values that leave it so. engine/scripts/css-values.mjs writes it from Chrome's answers.
+/// Per property, its computed text undeclared and the values that leave it so. The values are Chrome's answers.
 const INITIAL: &str = include_str!("initial.tsv");
 
 /// Not in the registry, but the undeclared value still does something: it resets a drawn longhand, it beats an svg attribute

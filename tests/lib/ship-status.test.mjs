@@ -72,23 +72,23 @@ test('doneLines: no problems and a skipped check are said plainly', () => {
 });
 
 test('a failed final reads its percent and reason back from its own last line', () => {
-  const reason = 'slice 1260-1320 (21.00-22.00s) lost its page 4 times (Navigation timeout of 30000 ms exceeded)';
-  const log = `\r  capturing 100/200 subframe(s)...\nerror: ${reason}\n${finalFailedLine(96, reason)}\n`;
+  const reason = 'the engine stopped (killed by SIGKILL)';
+  const log = `\r  rendering 100/200 frame(s)...\nerror: ${reason}\n${finalFailedLine(96, reason)}\n`;
   assert.deepEqual(finalFailure(log), { pct: 96, reason });
 });
 
 test('a final killed without its own line falls back to the last progress and error lines', () => {
-  assert.deepEqual(finalFailure('\r  capturing 20768/21504 subframe(s)...', 'exit null'), { pct: 96, reason: 'exit null' });
+  assert.deepEqual(finalFailure('\r  rendering 20768/21504 frame(s)...', 'exit null'), { pct: 96, reason: 'exit null' });
   assert.deepEqual(finalFailure('error: ffmpeg encode failed (exit 1):', 'exit 1'), { pct: 0, reason: 'ffmpeg encode failed (exit 1):' });
 });
 
-test('the newest ship event decides whether the last final failed, and the line says how to resume', () => {
-  const failed = { at: '2026-10-02T06:35:00Z', ...shipEvent({ verdict: 'failed', renderS: 960, failure: { pct: 96, reason: 'lost its page', page: 'films/brindle/page.html' } }) };
+test('the newest ship event decides whether the last final failed, and the line says how to render it again', () => {
+  const failed = { at: '2026-10-02T06:35:00Z', ...shipEvent({ verdict: 'failed', renderS: 960, failure: { pct: 96, reason: 'the engine stopped', page: 'films/brindle/page.html' } }) };
   assert.equal(failed.failedAt, 96);
   assert.equal(lastFailedShip([{ cmd: 'dev' }, failed]), failed);
   assert.equal(lastFailedShip([failed, { cmd: 'ship', verdict: 'PASS' }]), null);
   assert.equal(lastFailedShip([failed, { cmd: 'dev' }]), failed);
-  assert.equal(failedShipLine('brindle', failed), 'error: the last final of brindle failed at 96% (lost its page); bin/vawe ship films/brindle/page.html resumes it');
+  assert.equal(failedShipLine('brindle', failed), 'error: the last final of brindle failed at 96% (the engine stopped); bin/vawe ship films/brindle/page.html renders it again');
   const now = Date.parse('2026-10-03T06:00:00Z');
   const films = [{ film: 'brindle', runs: [failed] }, { film: 'old', runs: [{ ...failed, at: '2026-09-01T00:00:00Z' }] }];
   assert.deepEqual(recentFailedShipLines(films, now), [failedShipLine('brindle', failed)]);
@@ -104,14 +104,14 @@ test('isFlat: grain over one colour is still flat, a faint gradient is flat, a l
   assert.ok(!isFlat({ hist: hist(0.6), grid: Float64Array.from([0.5, 0.5]), luma: text }));
 });
 
-test('waitCallsLeft counts the wait calls from the capture eta, else from the usual final time', async () => {
+test('waitCallsLeft counts the wait calls from the pace of the frames, else from the usual final time', async () => {
   const { waitCallsLeft } = await import('../../harness/lib/ship-status.mjs');
   const cap = 540_000;
   assert.deepEqual(waitCallsLeft({ etaMs: 600_000, elapsedMs: 0, capMs: cap }).calls, 2);
   assert.equal(waitCallsLeft({ etaMs: 60_000, elapsedMs: 0, capMs: cap }).calls, 1);
-  const early = waitCallsLeft({ etaMs: null, elapsedMs: 120_000, capMs: cap });
-  assert.equal(early.calls, 2);
-  assert.match(early.basis, /no pace yet/);
+  const early = waitCallsLeft({ etaMs: null, elapsedMs: 20_000, capMs: cap });
+  assert.equal(early.calls, 1);
+  assert.match(early.basis, /no frame is drawn yet/);
 });
 
 test('problemsOf: a canvas film whose pixels move is no held world, one that sits still is', () => {

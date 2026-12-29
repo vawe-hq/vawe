@@ -46,7 +46,7 @@ pub trait Compositor {
     fn render(&mut self, list: &DisplayList) -> Result<Frame, CompError>;
 }
 
-/// Shutter model of the Chrome pipeline (`SHUTTER` in render-page.mjs): the blur spans `angle_deg / 360` of a frame.
+/// The blur spans `angle_deg / 360` of a frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shutter {
     pub angle_deg: f64,

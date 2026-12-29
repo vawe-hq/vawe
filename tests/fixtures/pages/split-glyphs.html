@@ -16,7 +16,7 @@ import { splitGlyphs } from '/core/text/split.js';
 const q = new URLSearchParams(location.search);
 const h = document.getElementById('t');
 if (q.get('html')) h.innerHTML = q.get('html'); else h.textContent = q.get('text') || 'AVATAR Tomato';
-if (q.get('early')) { try { splitGlyphs(h); } catch (e) { window.__early = e.message; } }
+if (q.get('early')) splitGlyphs(h);
 await document.fonts.load('180px Fraunces');
 await document.fonts.ready;
 if (q.get('by')) window.__glyphs = splitGlyphs(h, { by: q.get('by') });

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readTimeline } from './timeline.mjs';
 import { renderMixCached } from './page-audio.mjs';
-import { launchPage } from '../lib/render-harness.mjs';
+import { shootSvg } from '../lib/sheet-shot.mjs';
 import { worldAt, worldRows, cueRows } from '../lib/timeline.mjs';
 import { parseSeconds, activeAt, levelDb, waveformSvg } from '../lib/audio-view.mjs';
 import { isMain } from '../lib/is-main.mjs';
@@ -40,14 +40,8 @@ async function waveformPng({ mixWav, measured, read, out }) {
     worlds: worldRows(read.spans), cues: cueRows(read.specs, read.spans).filter((c) => c.role !== 'music'),
     title: `${measured.I.toFixed(1)} LUFS, ${measured.TP.toFixed(1)} dBTP (mix as written)  |  orange: cue starts, dashed: world starts`,
   });
-  const { page, close } = await launchPage({ width: 1600, height: 700 });
-  try {
-    await page.setContent(`<body style="margin:0">${svg}</body>`);
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    await (await page.$('svg')).screenshot({ path: out });
-  } finally {
-    await close();
-  }
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  await shootSvg(svg, out);
 }
 
 async function main(argv) {

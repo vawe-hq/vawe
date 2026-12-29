@@ -1,5 +1,5 @@
 // The loop's facts are digests: a draft is current when its sidecar's page digest equals the page's now, whatever the mtimes say.
-// The sidecar test renders a tiny page, so it needs Chrome and ffmpeg.   node --test tests/lib/loop-state.test.mjs
+// The sidecar test renders a tiny page, so it needs the engine and ffmpeg.   node --test tests/lib/loop-state.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,6 +12,7 @@ import { writeRenderMeta, metaPath } from '../../harness/lib/render-meta.mjs';
 import { pageDigest, draftState, writeApproval } from '../../harness/lib/approval.mjs';
 import { nextStep } from '../../harness/live/stage-say.mjs';
 import { STAGES } from '../../harness/lib/trace/stages.mjs';
+import { NEEDS_ENGINE } from '../fixtures/needs-engine.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const HTML = '<section data-world="s1"></section>';
@@ -102,7 +103,7 @@ test('the trace review and the stage hook share one stage list', () => {
   assert.ok(names.includes(nextStep(page, root).stage));
 });
 
-test('a draft render writes its sidecar last, as valid JSON with the render facts', () => {
+test('a draft render writes its sidecar last, as valid JSON with the render facts', NEEDS_ENGINE, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-sidecar-'));
   try {
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=64x36:r=10:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, 'clip.mp4')]);

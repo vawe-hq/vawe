@@ -46,6 +46,7 @@ pub(crate) struct Cx {
 pub(crate) enum Decl {
     Css(P<'static>),
     Isolation(Isolation),
+    PointerEvents(PointerEvents),
     TransformStyle(TransformStyle),
     ObjectFit(ObjectFit),
     ImageRendering(ImageRendering),
@@ -576,6 +577,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
     let keyword = |from: fn(&str) -> Option<Decl>| from(&v).ok_or_else(|| format!("{name} `{v}` is not supported"));
     Some(match name {
         "isolation" => keyword(|t| Isolation::from_css(t).map(Decl::Isolation)),
+        "pointer-events" => keyword(|t| PointerEvents::from_css(t).map(Decl::PointerEvents)),
         // lightningcss spells the keyword `preserve3d`.
         "transform-style" => keyword(|t| TransformStyle::from_css(t).map(Decl::TransformStyle)),
         // lightningcss rejects the z offset of `transform-origin`, so three components are read here.
@@ -716,6 +718,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::Isolation(v) => {
             style.isolation = *v;
+            Ok(())
+        }
+        Decl::PointerEvents(v) => {
+            style.pointer_events = *v;
             Ok(())
         }
         Decl::TransformStyle(v) => {

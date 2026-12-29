@@ -20,6 +20,7 @@ test('the default seconds are the middle of each world, else evenly spread', () 
 test('localSeconds maps film seconds into a span mp4 and names the span when one is outside', () => {
   assert.deepEqual(localSeconds([5, 6.5], 5, 3), [0, 1.5]);
   assert.deepEqual(localSeconds([2], 0, 4), [2]);
+  assert.deepEqual(localSeconds([1.92], 0, 2, 0.1), [1.9], 'the last frame of a 10 fps clip starts at 1.9 s');
   assert.throws(() => localSeconds([2, 9], 5, 3), /9 s is outside the film seconds 5-8/);
   assert.throws(() => localSeconds([2], 5, 3), /--from/);
 });

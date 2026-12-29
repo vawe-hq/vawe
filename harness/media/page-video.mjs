@@ -3,7 +3,7 @@
 // clamped by the seek, so it only warns.
 import fs from 'node:fs';
 import path from 'node:path';
-import { REPO_ROOT } from '../lib/render-harness.mjs';
+import { REPO_ROOT } from '../lib/repo-server.mjs';
 import { mediaDuration } from '../lib/ffprobe.mjs';
 
 const fileOf = (src, pagePath) => (src.startsWith('/') ? path.join(REPO_ROOT, src) : path.resolve(path.dirname(pagePath), src));

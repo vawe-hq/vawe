@@ -1,4 +1,4 @@
-// <meta name="duration" content="auto">: the length is the last move's end plus a hold, resolved once by page-duration.mjs. Needs Chrome.
+// <meta name="duration" content="auto">: the length is the last move's end plus a hold, resolved once by page-duration.mjs.
 //   node --test tests/media/page-duration.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,11 +19,9 @@ const withPage = async (meta, body, fn) => {
 };
 
 async function animationEndsInRender(file) {
-  const { openPage, gotoLoaded, settle, resolveFrame } = await import('../../harness/media/render-page.mjs');
-  const { page, url, close } = await openPage(file, resolveFrame(file, {}), { final: false });
+  const { openPage, resolveFrame } = await import('../../harness/media/page-open.mjs');
+  const { page, close } = await openPage(file, resolveFrame(file, {}));
   try {
-    await gotoLoaded(page, url, file);
-    await settle(page);
     return await page.evaluate(() => document.getAnimations().map((a) => a.effect.getComputedTiming().endTime).sort((a, b) => a - b));
   } finally { await close(); }
 }

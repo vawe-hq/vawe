@@ -22,10 +22,10 @@ test('sessionContext includes install ok, lifecycle rules, pacing guidance, and 
 
 test('sessionContext surfaces install fixes prominently when setup is incomplete', () => {
   const text = sessionContext({
-    install: { ok: false, summary: 'vawe setup incomplete (1 item to fix)', fixes: ['chrome: npx puppeteer browsers install chrome'] },
+    install: { ok: false, summary: 'vawe setup incomplete (1 item to fix)', fixes: ['ffmpeg: brew install ffmpeg'] },
     step: null,
   });
   assert.match(text, /vawe install check: vawe setup incomplete/);
-  assert.match(text, /npx puppeteer browsers install chrome/);
+  assert.match(text, /brew install ffmpeg/);
   assert.match(text, /help them fix installation before rendering/);
 });

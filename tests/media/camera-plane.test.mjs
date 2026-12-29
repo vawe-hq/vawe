@@ -1,21 +1,14 @@
-// A 3D plane that crosses the camera plane is named, with the fix. Needs Chrome.
+// A 3D plane that crosses the camera plane is named, with the fix.
 //   node --test tests/media/camera-plane.test.mjs
 // floor-through-camera.html: a 2000 px deep floor (half depth 1000 px) under perspective 600 px, with a blurred stage.
 // floor-clear-of-camera.html: the same page at perspective 1200 px.
-import test, { before, after } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { launchPage } from '../../harness/lib/render-harness.mjs';
+import { withHtml } from '../fixtures/open-html.mjs';
 import { cameraPlaneLine, planesCrossingCamera } from '../../harness/lib/camera-plane.mjs';
 
-let session;
-before(async () => { session = await launchPage({ width: 1600, height: 900 }); });
-after(async () => { await session?.close(); });
-
-async function rows(name) {
-  await session.page.setContent(fs.readFileSync(`tests/fixtures/pages/${name}.html`, 'utf8'));
-  return session.page.evaluate(planesCrossingCamera);
-}
+const rows = (name) => withHtml(fs.readFileSync(`tests/fixtures/pages/${name}.html`, 'utf8'), (page) => page.evaluate(planesCrossingCamera), { width: 1600, height: 900 });
 
 test('a floor whose far edge is past the camera plane is found, with its reach', async () => {
   const found = await rows('floor-through-camera');

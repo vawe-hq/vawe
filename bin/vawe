@@ -10,14 +10,14 @@ import { isUrl } from '../harness/lib/url.mjs';
 import { EXIT, ExitError } from '../harness/lib/exit-codes.mjs';
 import { closest, parseArgs, topHelp, UsageError, verbHelp } from '../harness/cli/parse.mjs';
 import { ALIASES, DEV_ALIASES, aliasNotice, aliasKey } from '../harness/cli/aliases.mjs';
-import { VERBS, IN_PROCESS, SERVED_VERBS, ALIAS_TARGETS, siteStep, stripChromeNoise, commitsBehind, staleNote } from '../harness/cli/verbs.mjs';
+import { VERBS, IN_PROCESS, SERVED_VERBS, ALIAS_TARGETS, commitsBehind, staleNote } from '../harness/cli/verbs.mjs';
 import { newFilm, newFilmLines, readDetails, questionsJson, gatherFootage } from '../harness/cli/new.mjs';
 import { BATCH_VERB, runBatch } from '../harness/cli/batch.mjs';
 import { templateFilm } from '../harness/cli/template.mjs';
 import { markRunning } from '../harness/lib/render-wait.mjs';
 import { appendRun, readAllRuns, readRuns, filmKeyOf } from '../harness/lib/runlog.mjs';
 import { pageDigest } from '../harness/lib/approval.mjs';
-import { verbEvent, footerLine, jsonResultOf, untaggedLine, filmOfCall, imagesIn, reasonOf, readNotes, causeOf, refusalOf, resultOf, UNFILED } from '../harness/lib/verb-log.mjs';
+import { verbEvent, footerLine, jsonResultOf, untaggedLine, filmOfCall, imagesIn, reasonOf, readNotes, refusalOf, resultOf, UNFILED } from '../harness/lib/verb-log.mjs';
 import { defaultRefFor } from '../harness/lib/refs.mjs';
 import { nextStep, recentPage } from '../harness/live/stage-say.mjs';
 import { verbStage } from '../harness/lib/trace/stages.mjs';
@@ -67,10 +67,9 @@ async function runInProcess(step, call) {
   } finally {
     process.chdir(here);
   }
-  const clean = stripChromeNoise(stderr);
-  process.stderr.write(clean);
-  call.stderr = clean;
-  call.all += clean;
+  process.stderr.write(stderr);
+  call.stderr = stderr;
+  call.all += stderr;
   const hint = code === 0 ? null : doctorHintFromFile(ROOT, stderr);
   if (hint) console.error(hint);
   return { code, signal: null };
@@ -85,10 +84,9 @@ function runStep(step, call) {
     child.stdout.on('data', (d) => { process.stdout.write(d); if (call.stdout.length < MAX_SCAN) call.stdout += d; if (call.all.length < MAX_SCAN) call.all += d; });
     child.stderr.on('data', (d) => { stderr += d; });
     child.on('close', (code, signal) => {
-      const clean = stripChromeNoise(stderr);
-      process.stderr.write(clean);
-      call.stderr = clean;
-      call.all += clean;
+      process.stderr.write(stderr);
+      call.stderr = stderr;
+      call.all += stderr;
       const hint = code === 0 ? null : doctorHintFromFile(ROOT, stderr);
       if (hint) console.error(hint);
       resolve({ code: code ?? 1, signal });
@@ -111,7 +109,7 @@ async function execute(verb, rest, call) {
   applyRenderEnv(verb, values, steps);
   if (!steps && values['questions-json']) {
     const { length, aspect, request, from } = values;
-    console.log(JSON.stringify(questionsJson(positional[0], { request, from, fromUrl: values['from-url'], siteWhere: values['from-url'] ? siteStep(values, positional[0]).where : undefined, length, aspect, details: readDetails(values) }), null, 2));
+    console.log(JSON.stringify(questionsJson(positional[0], { request, from, length, aspect, details: readDetails(values) }), null, 2));
     return 0;
   }
   if (!steps) return startFilm(values, positional[0], call);
@@ -125,35 +123,25 @@ async function startFilm(values, name, call) {
     say(call, (await templateFilm({ id: values.template, name, key: values.key, slots: values.slot ?? [], work: WORK, engine: ROOT })).join('\n'));
     return 0;
   }
-  const site = values['from-url'] ? siteStep(values, name) : null;
-  const exists = fs.existsSync(path.join(WORK, 'films', name, 'page.html'));
-  if (site && exists) {
-    const ignored = ['request', 'from', 'length', 'aspect', 'title', 'answers', 'detail', 'defaults'].filter((f) => values[f] !== undefined);
-    if (ignored.length) say(call, `films/${name} exists: only the capture runs; ${ignored.map((f) => `--${f}`).join(', ')} ignored`);
-  } else {
-    const footage = values.footage ? await gatherFootage(WORK, name, values.footage) : null;
-    if (footage) say(call, `footage: ${footage.clips.length} clips in films/${name}/footage/, log in ${footage.log}; Read the log and its contact sheets before the Cut list`);
-    const made = newFilm(name, { from: values.from, fromUrl: values['from-url'], siteWhere: site?.where, footage: footage?.clips, root: ROOT, work: WORK, length: values.length, aspect: values.aspect, title: values.title, request: values.request, details: readDetails(values), defaults: values.defaults });
-    if (!made.asked) {
-      appendRun(name, newEvent({ template: made.template, length: made.length, answered: made.answered, guessed: made.guesses, ranges: made.ranges }), { root: WORK });
-    }
-    say(call, newFilmLines(name, { ...made, fromUrl: values['from-url'] }).join('\n'));
-    if (!made.asked) {
-      const rec = orNone(() => nextStep(path.join(WORK, 'films', name, 'page.html'), WORK).prompt, null);
-      if (rec?.forUser) {
-        call.recommendedPrompt = rec.forUser;
-        const line = formatPromptLine(rec);
-        if (line) say(call, line);
-      }
-    }
-    const missing = made.asked ? null : toolProbeLine(ROOT);
-    if (missing) console.error(missing);
-    for (const line of recentFailedShipLines(readAllRuns(path.join(WORK, 'out')), Date.now())) console.error(line);
-    if (made.asked || !site) return 0;
+  const footage = values.footage ? await gatherFootage(WORK, name, values.footage) : null;
+  if (footage) say(call, `footage: ${footage.clips.length} clips in films/${name}/footage/, log in ${footage.log}; Read the log and its contact sheets before the Cut list`);
+  const made = newFilm(name, { from: values.from, footage: footage?.clips, root: ROOT, work: WORK, length: values.length, aspect: values.aspect, title: values.title, request: values.request, details: readDetails(values), defaults: values.defaults });
+  if (!made.asked) {
+    appendRun(name, newEvent({ template: made.template, length: made.length, answered: made.answered, guessed: made.guesses, ranges: made.ranges }), { root: WORK });
   }
-  const code = stepCode(await runStep(site, call), call);
-  if (code === 0) say(call, `captured: ${site.where}: ${values.tour ? 'play the mp4 in a film page (prompts/moves/demo/mask-rise.html)' : 'Read each PNG at full size, then name the frames you take in "Taken from"'}`);
-  return code;
+  say(call, newFilmLines(name, made).join('\n'));
+  if (!made.asked) {
+    const rec = orNone(() => nextStep(path.join(WORK, 'films', name, 'page.html'), WORK).prompt, null);
+    if (rec?.forUser) {
+      call.recommendedPrompt = rec.forUser;
+      const line = formatPromptLine(rec);
+      if (line) say(call, line);
+    }
+  }
+  const missing = made.asked ? null : toolProbeLine(ROOT);
+  if (missing) console.error(missing);
+  for (const line of recentFailedShipLines(readAllRuns(path.join(WORK, 'out')), Date.now())) console.error(line);
+  return 0;
 }
 
 async function runSteps(verb, values, positional, steps, call, startedMs, rest) {
@@ -333,10 +321,6 @@ async function main(args) {
     if (code !== 0) reason = reasonOf({ code, signal: call.signal, stderr: call.stderr });
     const fix = code !== 0 && verb.fix ? verb.fix(reason, call.positional) : null;
     if (fix) console.error(`fix: ${fix}`);
-    if (code !== 0 && causeOf(reason, code) === 'browser lost') {
-      const { browserLog } = await import('../harness/media/preview-server.mjs');
-      for (const log of [browserLog(true), browserLog(false)].filter((f) => fs.existsSync(f))) console.error(`Chrome log (why the browser was lost): ${log}`);
-    }
   } catch (e) {
     const known = e instanceof ExitError;
     call.usage = e instanceof UsageError;

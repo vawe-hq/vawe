@@ -1,22 +1,17 @@
 // A draft of a page with an SVG filter (the gooey move) renders to the same frames twice, with two workers.
-// Needs Chrome and ffmpeg.   node --test tests/media/render-draft-filter-determinism.test.mjs
+// Needs ffmpeg.   node --test tests/media/render-draft-filter-determinism.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { renderPage, usesSvgFilter } from '../../harness/media/render-page.mjs';
+import { renderPage } from '../../harness/media/render-page.mjs';
 
 const GOOEY = 'prompts/moves/demo/gooey-filter.html';
 
 const frameHashes = (mp4) => execFileSync('ffmpeg', ['-v', 'error', '-i', mp4, '-f', 'framemd5', '-'], { encoding: 'utf8' })
   .split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split(',').pop().trim());
-
-test('usesSvgFilter finds a filter element and ignores a plain canvas page', () => {
-  assert.equal(usesSvgFilter(GOOEY), true);
-  assert.equal(usesSvgFilter('tests/fixtures/pages/seek-canvas.html'), false);
-});
 
 test('gooey filter draft: two renders give identical frames', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-draft-filter-'));

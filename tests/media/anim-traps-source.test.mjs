@@ -1,4 +1,4 @@
-// The page-source traps of quality/gates/anim-traps.mjs and the auto-length finding. The last test needs Chrome.
+// The page-source traps of quality/gates/anim-traps.mjs and the auto-length finding. The last test needs the engine.
 //   node --test tests/media/anim-traps-source.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

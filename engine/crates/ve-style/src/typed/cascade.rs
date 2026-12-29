@@ -660,13 +660,13 @@ impl StyleEngine {
             if doc.element(n).is_none() {
                 continue;
             }
-            let parent_style = doc.parent(n).filter(|p| doc.element(*p).is_some()).and_then(|p| map.get(p)).cloned();
-            let style = self.compute_element(doc, n, parent_style.as_ref(), root_fs, animated, &mut map.pinned, measure);
+            let parent_style = doc.parent(n).filter(|p| doc.element(*p).is_some()).and_then(|p| map.styles.get(p.index())).cloned();
+            let style = self.compute_element(doc, n, parent_style.as_deref(), root_fs, animated, &mut map.pinned, measure);
             if n == start && doc.parent(n).is_some_and(|p| matches!(doc.node(p).kind, ve_dom::NodeKind::Document)) {
                 root_fs = style.font_size;
             }
-            if let Some(slot) = map.get_mut(n) {
-                *slot = style;
+            if let Some(slot) = map.styles.get_mut(n.index()) {
+                *slot = Arc::new(style);
             }
             stack.extend(doc.flat_children(n).rev());
         }
@@ -977,7 +977,8 @@ fn element_label(doc: &Document, node: NodeId) -> String {
 /// One `ComputedStyle` per `NodeId` (text and comment nodes get a default one).
 #[derive(Clone, Debug, Default)]
 pub struct StyleMap {
-    styles: Vec<ComputedStyle>,
+    /// Shared, since a page has a slot for every node a script ever made and each seek copies the map.
+    styles: Vec<Arc<ComputedStyle>>,
     /// The longhands some element declares `!important` or `inherit`.
     pinned: Vec<Longhand>,
 }
@@ -985,20 +986,27 @@ pub struct StyleMap {
 impl StyleMap {
     pub fn grow_to(&mut self, n: usize) {
         if self.styles.len() < n {
-            self.styles.resize(n, ComputedStyle::default());
+            self.styles.resize(n, Arc::default());
         }
     }
 
     pub fn with_len(n: usize) -> Self {
-        StyleMap { styles: vec![ComputedStyle::default(); n], pinned: Vec::new() }
+        StyleMap { styles: vec![Arc::default(); n], pinned: Vec::new() }
     }
 
     pub fn get(&self, id: NodeId) -> Option<&ComputedStyle> {
-        self.styles.get(id.index())
+        self.styles.get(id.index()).map(Arc::as_ref)
     }
 
     pub fn get_mut(&mut self, id: NodeId) -> Option<&mut ComputedStyle> {
-        self.styles.get_mut(id.index())
+        self.styles.get_mut(id.index()).map(Arc::make_mut)
+    }
+
+    /// Gives `id` the style it has in `from`.
+    pub fn copy_from(&mut self, from: &StyleMap, id: NodeId) {
+        if let (Some(slot), Some(style)) = (self.styles.get_mut(id.index()), from.styles.get(id.index())) {
+            slot.clone_from(style);
+        }
     }
 
     /// Every element-level finding of the document, each (property, value, reason) once.

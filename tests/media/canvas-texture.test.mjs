@@ -1,5 +1,5 @@
 // tests/media/canvas-texture.test.mjs: text painted on a canvas follows the texture rules of the DOM (aria-hidden or data-chrome plus a
-// data-texture reason), and the word-event frames come from one decode pass. Needs Chrome and ffmpeg.
+// data-texture reason), and the word-event frames come from one decode pass. Needs ffmpeg.
 //   node --test tests/media/canvas-texture.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { openPage, settle, resolveFrame } from '../../harness/media/render-page.mjs';
+import { openPage, resolveFrame } from '../../harness/media/page-open.mjs';
 import { textureCanvases } from '../../harness/lib/canvas-film.mjs';
 import { TEXTURE } from '../../harness/lib/draft-check.mjs';
 import { insideRects, extractStillFrames, extractStillFrame } from '../../harness/media/see/words.mjs';
@@ -18,8 +18,6 @@ const PAGE = 'tests/fixtures/pages/texture-canvas.html';
 test('only a canvas under aria-hidden with a data-texture reason is texture, and its rect is a share of the frame', async () => {
   const opened = await openPage(PAGE, resolveFrame(PAGE, {}));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
     assert.deepEqual(await opened.page.evaluate(textureCanvases, TEXTURE.reasonMin), [{ x: 0.5, y: 0, w: 0.5, h: 0.5 }]);
   } finally { await opened.close(); }
 });
@@ -51,8 +49,6 @@ test('the layout sample lists the :root colours the page paints with, not an unu
   const page = 'tests/fixtures/pages/declared-palette.html';
   const opened = await openPage(page, resolveFrame(page, {}));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
     const [sample] = await sampleLayout(opened.page, [0], async () => {});
     assert.deepEqual(sample.palette, [[0, 0, 0, 1], [241, 234, 219, 1]]);
   } finally { await opened.close(); }

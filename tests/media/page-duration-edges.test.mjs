@@ -1,4 +1,4 @@
-// Edges of an auto length: late motion, the aspect, a linked file, a lane, a refusal, the starter in a plain browser. Needs Chrome.
+// Edges of an auto length: late motion, the aspect, a linked file, a lane, a refusal, the starter in a plain browser.
 //   node --test tests/media/page-duration-edges.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { resolveLength } from '../../harness/media/page-duration.mjs';
-import { renderPage, RenderError, openPage, gotoLoaded, settle, resolveFrame } from '../../harness/media/render-page.mjs';
+import { renderPage } from '../../harness/media/render-page.mjs';
+import { EXIT, ExitError } from '../../harness/lib/exit-codes.mjs';
+import { withHtml } from '../fixtures/open-html.mjs';
+import { openPage, resolveFrame } from '../../harness/media/page-open.mjs';
 import { lengthNote } from '../../harness/live/dev-warn.mjs';
 import { createEditor } from '../../studio/save-edits.mjs';
 import { starterPage, starterFace } from '../../harness/cli/new.mjs';
@@ -45,10 +48,8 @@ test('an edit to a linked script changes the length', async () => {
 });
 
 async function endsIn(file, frame) {
-  const { page, url, close } = await openPage(file, frame, { final: false });
+  const { page, close } = await openPage(file, frame);
   try {
-    await gotoLoaded(page, url, file);
-    await settle(page);
     return await page.evaluate(() => document.getAnimations().map((a) => a.effect.getComputedTiming().endTime).sort((a, b) => a - b));
   } finally { await close(); }
 }
@@ -62,19 +63,15 @@ test('a lane takes the length the render resolved and does not measure again', a
 
 test('a refused auto page fails the render with a render error, not a stack trace', async () => {
   await inDir({ 'page.html': html('window.seek = () => {};') }, async (file, dir) => {
-    await assert.rejects(renderPage(file, path.join(dir, 'out.mp4'), { fps: 30, workers: 1 }), (e) => e instanceof RenderError && /state a number/.test(e.message));
+    await assert.rejects(renderPage(file, path.join(dir, 'out.mp4'), { fps: 30, workers: 1 }), (e) => e instanceof ExitError && e.exitCode === EXIT.CONTRACT && /state a number/.test(e.message));
   });
 });
 
 test('the starter reads its length in a plain browser, where window.vawe is missing', async () => {
   const line = starterPage({ length: 7, face: starterFace('zz-demo') }).split('\n').find((l) => l.startsWith('const end ='));
-  const { default: puppeteer } = await import('puppeteer');
-  const browser = await puppeteer.launch({ headless: true });
-  try {
-    const tab = await browser.newPage();
-    await tab.setContent('<meta name="duration" content="7">');
-    assert.equal(await tab.evaluate((code) => new Function(`${code}\nreturn end;`)(), line), 7);
-  } finally { await browser.close(); }
+  await withHtml('<!doctype html><meta name="duration" content="7"><p>film</p>', async (page) => {
+    assert.equal(await page.evaluate((code) => { delete window.vawe; return new Function(`${code}\nreturn end;`)(); }, line), 7);
+  });
 });
 
 test('the dev warning names an auto length and says nothing for a stated one', () => {

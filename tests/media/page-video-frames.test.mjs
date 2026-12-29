@@ -1,7 +1,7 @@
 // A <video> clip on a page shows exactly the source frame the contract names (core/engine/page-seek.js): source second
 // trim + (t - at) * rate, held at trim before data-at and at the last frame after the end. The fixture clip paints its own frame
 // number as 7 black or white cells, so a rendered row of pixels names the source frame.
-// Needs Chrome and ffmpeg.   node --test tests/media/page-video-frames.test.mjs
+// Needs ffmpeg.   node --test tests/media/page-video-frames.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

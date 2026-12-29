@@ -41,8 +41,8 @@ make engine                            # needs Rust; engine/SETUP.md has the too
 make engine-test
 ```
 
-The engine draws a page the way Chrome does, or it refuses the page by name. A wrong frame with exit code 0 is the worst
-bug it can have. A good first change is one line of `engine/tests/css/values-open.txt`: a CSS value that Chrome accepts and
+The engine draws a page the way a browser does, or it refuses the page by name. A wrong frame with exit code 0 is the worst
+bug it can have. A good first change is one line of `engine/tests/css/values-open.txt`: a CSS value that browsers accept and
 the engine does not. Read `engine/ARCHITECTURE.md` first: it says which crate owns what.
 
 ## Before you open a PR

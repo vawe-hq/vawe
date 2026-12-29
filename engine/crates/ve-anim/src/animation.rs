@@ -2,7 +2,7 @@
 //! Time never advances by itself: `AnimationTimeline::seek(ms)` is the only clock, so every state is a pure function of the calls made.
 
 use crate::css::CssAnimationSpec;
-use crate::effect::{Effect, KeyframeInput, SampleContext};
+use crate::effect::{Effect, KeyframeInput, SampleContext, with_easings_of};
 use crate::timing::{ComputedTiming, Phase};
 use crate::value::AnimValue;
 use std::collections::BTreeMap;
@@ -259,7 +259,7 @@ impl AnimationTimeline {
 
     /// Every `@keyframes` of the sheets, the last of a name winning. Animations of a rewritten rule take its frames and
     /// keep their times; those of a removed rule end.
-    pub fn set_css_keyframes(&mut self, rules: Vec<(String, Vec<KeyframeInput>)>) {
+    pub fn set_css_keyframes(&mut self, rules: Vec<(String, Vec<KeyframeInput>)>, ctx: &dyn SampleContext) {
         let next: BTreeMap<String, Vec<KeyframeInput>> = rules.into_iter().collect();
         if next == self.css_keyframes {
             return;
@@ -269,7 +269,10 @@ impl AnimationTimeline {
             let AnimationSource::Css { name, .. } = &a.source else { continue };
             match self.css_keyframes.get(name) {
                 Some(frames) if last.get(name) != Some(frames) => {
-                    let _ = a.effect.set_keyframes(frames);
+                    let frames = a.effect.target.map_or_else(|| frames.clone(), |node| with_easings_of(frames, node, ctx));
+                    if let Err(why) = a.effect.set_keyframes(&frames) {
+                        ve_dom::diag::unsupported("@keyframes", name, &why);
+                    }
                 }
                 Some(_) => {}
                 None => {
@@ -286,7 +289,7 @@ impl AnimationTimeline {
     }
 
     /// Makes the CSS animations of `node` match `specs`: starts new ones now, retimes kept ones, cancels removed ones.
-    pub fn sync_css_animations(&mut self, node: NodeId, specs: &[CssAnimationSpec]) {
+    pub fn sync_css_animations(&mut self, node: NodeId, specs: &[CssAnimationSpec], ctx: &dyn SampleContext) {
         let mut kept: Vec<AnimationId> = Vec::new();
         for (order, spec) in specs.iter().enumerate() {
             let existing = self.animations.iter().find(|a| {
@@ -312,8 +315,14 @@ impl AnimationTimeline {
                 }
                 continue;
             }
-            let Some(frames) = self.css_keyframes.get(&spec.name).cloned() else { continue };
-            let Ok(effect) = Effect::new(Some(node), &frames, spec.timing.clone(), spec.easing.clone()) else { continue };
+            let Some(frames) = self.css_keyframes.get(&spec.name).map(|f| with_easings_of(f, node, ctx)) else { continue };
+            let effect = match Effect::new(Some(node), &frames, spec.timing.clone(), spec.easing.clone()) {
+                Ok(effect) => effect,
+                Err(why) => {
+                    ve_dom::diag::unsupported("@keyframes", &spec.name, &why);
+                    continue;
+                }
+            };
             let id = self.add(effect, AnimationSource::Css { name: spec.name.clone(), order: order as u32 });
             let now = self.now_ms;
             let a = self.anim_mut(id);

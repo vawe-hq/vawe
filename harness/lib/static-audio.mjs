@@ -1,5 +1,5 @@
 // Pure static parser for <audio> tags and duration/loudness meta in a page.html,
-// avoiding a headless Chrome launch on native renders when audio cues are static.
+// so a page with static audio cues opens no engine page.
 
 const ATTR_RE = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
@@ -19,8 +19,8 @@ const numAttr = (a, k, d) => {
 };
 
 /**
- * Returns { tracks, loudness, duration } if the page's audio can be resolved statically without Chrome,
- * or null if Chrome is needed (data-on, unmuted <video>, duration=auto, or dynamic audio creation). Pure.
+ * Returns { tracks, loudness, duration } if the page's audio can be resolved from the file alone,
+ * or null when the page must be open for it (data-on, unmuted <video>, duration=auto, or dynamic audio creation). Pure.
  */
 export function parseStaticAudioHtml(html) {
   if (/data-on\s*=/.test(html)) return null;

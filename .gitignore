@@ -221,8 +221,8 @@ quality/refs/*/grid/
 
 # Brand-recreation themes: a palette is not a protected work, but a theme that recreates a real
 # company's look is a statement this repo does not need to publish. A theme declares itself as one
-# by writing `"note": "... reflecting <their site> ..."` (see harness/dev/preset-sheets.mjs and
-# scripts/brand/*.mjs, which write themes this way); a human or agent adding a new brand-reflection
+# by writing `"note": "... reflecting <their site> ..."` (see harness/dev/preset-sheets.mjs,
+# which writes themes this way); a human or agent adding a new brand-reflection
 # theme must follow that convention so reviewers can find it by grepping `note` for "reflecting".
 # `themes/presets/` is the one place this IS enforceable by path: every file there is a named
 # reference-profile taste anchor (taste/craft/selection.md), so the whole directory is ignored.

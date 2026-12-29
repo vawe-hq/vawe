@@ -1,6 +1,6 @@
 // tests/media/page-check-spectacle.test.mjs: a film with a declared spectacle at 3 s. Moving until the
 // hit is flagged with motion in luma per frame (never a bare number next to seconds);
-// holding still for 0.6 s first is not flagged. Needs Chrome and ffmpeg.
+// holding still for 0.6 s first is not flagged. Needs ffmpeg.
 //   node --test tests/media/page-check-spectacle.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

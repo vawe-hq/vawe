@@ -3,11 +3,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sampleBoxTracks } from '../../lib/box-track.mjs';
-import { openPage, resolveFrame } from '../render-page.mjs';
+import { openPage, resolveFrame } from '../page-open.mjs';
 import { die } from './core.mjs';
 import { stripWindow } from './strip-math.mjs';
 import { outFile } from '../../lib/out-target.mjs';
-import { GRAPH_H, GRAPH_W, LINE_COLOURS, velocitySvg } from './velocity-graph.mjs';
+import { shootSvg } from '../../lib/sheet-shot.mjs';
+import { LINE_COLOURS, velocitySvg } from './velocity-graph.mjs';
 import { analyseTrack, moveScore, sampleTimes, summaryLines, topMovers, VELOCITY_SPAN, velocityProblem, visiblePoints } from './velocity-math.mjs';
 import { resolveDuration } from '../page-duration.mjs';
 
@@ -42,9 +43,8 @@ export async function runVelocity(pagePath, opts) {
   const dur = await resolveDuration(pagePath) || Infinity;
   const { from, to } = stripWindow(opts.at, opts.span, dur);
   const frame = resolveFrame(pagePath, {});
-  const { page, url, close } = await openPage(pagePath, frame, { final: false });
+  const { page, close } = await openPage(pagePath, frame);
   try {
-    await page.goto(url, { waitUntil: 'load' });
     const { times, height, rows } = await readVelocity(page, opts, from, to);
     if (!rows.length) die(`nothing moves in ${pagePath} from ${from} to ${to} s (a page that paints a canvas in window.seek has no element to read: pass --sel for the elements that carry the move)`);
     const series = rows.map(({ label, colour, analysis: a }) => ({
@@ -54,9 +54,7 @@ export async function runVelocity(pagePath, opts) {
     }));
     const out = outFile(opts.out, path.join('out', 'velocity', `${path.basename(pagePath, '.html') === 'page' ? path.basename(path.dirname(pagePath)) : path.basename(pagePath, '.html')}-velocity-${opts.at.toFixed(2)}.png`));
     fs.mkdirSync(path.dirname(out), { recursive: true });
-    await page.setViewport({ width: GRAPH_W, height: GRAPH_H });
-    await page.setContent(`<body style="margin:0">${velocitySvg({ from, to, series })}</body>`);
-    await page.screenshot({ path: out, type: 'png' });
+    await shootSvg(velocitySvg({ from, to, series }), out);
     console.log(`velocity of ${pagePath}, ${from.toFixed(2)} to ${to.toFixed(2)} s, ${times.length} samples (${height} px frame height)`);
     for (const r of rows) for (const l of summaryLines(r.label, r.analysis.pos, r.analysis.scale, height)) console.log(l);
     console.log(out);

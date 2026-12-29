@@ -3,8 +3,7 @@
 //   node harness/media/links.mjs --base https://vawe.dev
 // Pages are read from the start routes by following internal links; redirects are reported, not followed, so a link that lands through a hop shows up. Exit 1 when any link is broken.
 import { withSite } from '../lib/site-server.mjs';
-import { DEFAULT_BASE } from './shot-math.mjs';
-import { DEFAULT_MAX, extractRefs, linksProblem, reportLines, resolveRef, verdict } from './links-math.mjs';
+import { DEFAULT_BASE, DEFAULT_MAX, extractRefs, linksProblem, reportLines, resolveRef, verdict } from './links-math.mjs';
 
 const die = (m) => { console.error(`error: ${m}`); process.exit(2); };
 const CONCURRENCY = 8;

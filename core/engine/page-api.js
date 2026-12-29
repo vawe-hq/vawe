@@ -1,5 +1,5 @@
 // core/engine/page-api.js: wires `window.vawe` for a hand-authored BARE HTML page, the render target
-// harness/media/render-page.mjs and preview-server.mjs serve. Importing this ONE module gives a page:
+// the engine draws. Importing this ONE module gives a page:
 //
 //   vawe.onFrame((t) => { ... })   registers a per-frame hook; core/engine/page-seek.js defines it before any script and runs it,
 //                                  so it works without this import.

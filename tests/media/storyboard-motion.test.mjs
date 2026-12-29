@@ -1,5 +1,4 @@
 // `vawe frame --board` prints the motion lint findings of the page before any render.
-// Needs Chrome.
 //   node --test tests/media/storyboard-motion.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

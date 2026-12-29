@@ -1,5 +1,4 @@
-// Live render state feed for Studio's AE-style RAM preview monitor.
-// Writes throttled atomic JSON to out/<film>.live.json pointing at frames render-page.mjs already captured.
+// How far a render is, for the studio's monitor: throttled atomic JSON in out/<film>.live.json.
 import fs from 'node:fs';
 import path from 'node:path';
 import { writeFileAtomic } from './atomic-write.mjs';
@@ -26,46 +25,18 @@ export function readLiveState(film, root = process.cwd()) {
   return readJson(liveStatePath(film, root));
 }
 
-/** Creates a throttled live preview tracker for one render pass. */
-export function createLiveTracker({ film, page, root, fps, from, dur, totalFrames, totalSub, tmpDir, ext, subframeStart, minIntervalMs = DEFAULT_INTERVAL_MS }) {
-  const startedAt = Date.now();
-  let doneSub = 0;
+/** The progress of one render: start(), onFrames(done) as the engine reports it, then done(outPath) or fail(reason). */
+export function createLiveTracker({ film, page, root, fps, from, dur, totalFrames, minIntervalMs = DEFAULT_INTERVAL_MS }) {
+  const base = { pid: process.pid, film, page, fps, from, dur, totalFrames, startedAt: Date.now() };
   let lastWrite = 0;
-  let lastFrame = null;
-  let maxFrame = 0;
-
-  const base = { pid: process.pid, film, page, fps, from, dur, totalFrames, totalSub, startedAt };
-  const push = (extra) => {
-    lastWrite = Date.now();
-    writeLiveState(film, root, { ...base, doneSub, latestFrame: lastFrame, ...extra });
-  };
-
+  const push = (state) => { lastWrite = Date.now(); writeLiveState(film, root, { ...base, ...state }); };
   return {
-    start() {
-      push({ state: 'capturing', frameIndex: 0, pct: 0 });
+    start: () => push({ state: 'rendering', frameIndex: 0, pct: 0 }),
+    onFrames(done) {
+      if (Date.now() - lastWrite < minIntervalMs && done < totalFrames) return;
+      push({ state: 'rendering', frameIndex: Math.max(0, done - 1), pct: totalFrames > 0 ? Math.min(100, Math.round((100 * done) / totalFrames)) : 0 });
     },
-    onResumed(subCount) {
-      doneSub += Math.max(0, subCount);
-    },
-    onSubframe(frameIndex) {
-      doneSub += 1;
-      maxFrame = Math.max(maxFrame, frameIndex);
-      const now = Date.now();
-      if (now - lastWrite < minIntervalMs && doneSub < totalSub) return;
-      const idx = subframeStart?.[frameIndex] ?? frameIndex;
-      lastFrame = path.join(tmpDir, `f${String(idx).padStart(6, '0')}.${ext}`);
-      const pct = totalSub > 0 ? Math.min(100, Math.round((100 * doneSub) / totalSub)) : 0;
-      push({ state: 'capturing', frameIndex: maxFrame, pct });
-    },
-    encoding() {
-      push({ state: 'encoding', frameIndex: Math.max(0, totalFrames - 1), pct: 100 });
-    },
-    done(outPath) {
-      lastFrame = null;
-      push({ state: 'done', frameIndex: Math.max(0, totalFrames - 1), pct: 100, outPath, finishedAt: Date.now() });
-    },
-    fail(reason) {
-      push({ state: 'error', reason: String(reason || 'render failed'), finishedAt: Date.now() });
-    },
+    done: (outPath) => push({ state: 'done', frameIndex: Math.max(0, totalFrames - 1), pct: 100, outPath, finishedAt: Date.now() }),
+    fail: (reason) => push({ state: 'error', reason: String(reason || 'render failed'), finishedAt: Date.now() }),
   };
 }

@@ -45,5 +45,5 @@ until the table is filled or waived.
 
 ## Native engine
 
-Render with `bin/vawe dev <page> --engine native`. When it names a feature it lacks (a canvas or GPU
+Render with `bin/vawe dev <page>`. When it names a feature it lacks (a canvas or GPU
 call, a filter), the feature gets built in the engine; do not pick a weaker technique to avoid it.

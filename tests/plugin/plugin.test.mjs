@@ -94,8 +94,7 @@ test('the hook allows reads, vawe verbs and writes outside films', () => {
   allows('Bash', { command: 'bin/vawe dev films/x/page.html' });
   allows('Bash', { command: 'cat films/x/page.html' });
   allows('Bash', { command: 'grep puppeteer package.json' });
-  allows('Bash', { command: 'npx puppeteer browsers install chrome' });
-  allows('Bash', { command: 'node --test tests/media/preview-browser-log.test.mjs' });
+  allows('Bash', { command: 'node --test tests/media/render-small.test.mjs' });
   allows('Bash', { command: 'git commit -m "fix puppeteer crash"' });
   allows('Write', { file_path: 'notes/page.html', content: '<p>' });
   allows('Bash', { command: 'echo hi > out/notes.txt' });

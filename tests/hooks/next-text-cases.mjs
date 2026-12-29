@@ -37,7 +37,6 @@ export function cases() {
   put('critiqueFreshCommand', critiqueFreshCommand(REL));
   const dev = verb('dev');
   put('devFix.slot', dev.fix('render slot busy', [REL]));
-  put('devFix.lost', dev.fix('browser lost', [REL]));
   put('devFix.other', dev.fix('boom', [REL]));
   put('dev.next.animatic', dev.next({ animatic: true }, [REL]));
   put('dev.next.range', dev.next({ from: 1, to: 2 }, [REL]));
@@ -77,7 +76,7 @@ export function cases() {
   put('newFilmLines.edit', nextLines(newFilmLines('x', { page: REL, route: { type: 'edit', template: 't', why: 'w' }, request: 'r' })));
   put('newFilmLines.plan', nextLines(newFilmLines('x', { page: REL, route: null, request: 'r' })));
   // The sweep keeps a hash of each text: a verb text for every flag and argument combination, too many to read in a fixture.
-  const vs = [{}, { 'from-url': true }, { 'from-url': true, tour: true }, { lab: true }, { sfx: true }, { at: 1 }, { waveform: true }, { cuts: 1 }, { spec: true }, { probe: true }, { vs: true }, { plan: true }, { 'sync-brief': true }, { wait: true }, { fresh: true }, { world: 'all' }, { world: 'all', full: true }, { moment: 1 }, { moment: 1, onion: true }, { moment: 1, velocity: true }, { board: true }, { directions: true }, { full: true }, { at: 1, vs: 'r' }, { box: '1,2,3,4' }, { from: 1 }, { animatic: true }, { studio: true }];
+  const vs = [{}, { lab: true }, { sfx: true }, { at: 1 }, { waveform: true }, { cuts: 1 }, { spec: true }, { probe: true }, { vs: true }, { plan: true }, { 'sync-brief': true }, { wait: true }, { fresh: true }, { world: 'all' }, { world: 'all', full: true }, { moment: 1 }, { moment: 1, onion: true }, { moment: 1, velocity: true }, { board: true }, { directions: true }, { full: true }, { at: 1, vs: 'r' }, { box: '1,2,3,4' }, { from: 1 }, { animatic: true }, { studio: true }];
   const positions = [['films/x/page.html'], ['add', 'x'], ['log', 'x'], ['list'], ['frames'], ['x.mp4'], []];
   for (const v of VERBS) {
     if (typeof v.next !== 'function') continue;

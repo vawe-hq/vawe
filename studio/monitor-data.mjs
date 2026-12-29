@@ -89,7 +89,7 @@ function readWorldSpans(outDir, film) {
 
 function liveWithLiveness(live, now = Date.now()) {
   if (!live) return null;
-  if (live.state !== 'capturing' && live.state !== 'encoding') return live;
+  if (live.state !== 'rendering') return live;
   const dead = live.pid != null && !pidAlive(live.pid);
   const stale = live.updatedAt != null && now - live.updatedAt > LIVE_STALE_MS;
   return dead || stale ? { ...live, state: 'stale' } : live;

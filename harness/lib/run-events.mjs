@@ -13,23 +13,22 @@ export const newEvent = ({ template, length, answered, guessed, ranges = [], cho
   signature: { offered: Object.fromEntries(ranges.map((d) => [d.dial, d.range])), chosen },
 });
 
-/** The seconds of `phases` (start, slot, chrome, load, prepass, capture, verify, encode, audio) and of the checks, with `otherS` the wall time none of them cover. The `sheet` check is the key-frame sheet written after the render. */
+/** The seconds of `phases` (start, slot, load, render, verify, audio) and of the checks, with `otherS` the wall time none of them cover. The `sheet` check is the key-frame sheet written after the render. */
 const phaseFields = (wallS, phases, checks) => {
   const sheet = checks.filter(([name]) => name === 'sheet').reduce((a, [, s]) => a + s, 0);
   const checksTotal = checks.reduce((a, [, s]) => a + s, 0) - sheet;
   const covered = Object.values(phases).reduce((a, s) => a + s, 0) + checksTotal + sheet;
   return {
-    startS: tenths(phases.start), slotS: tenths(phases.slot), chromeS: tenths(phases.chrome), loadS: tenths(phases.load), prepassS: tenths(phases.prepass),
-    captureS: tenths(phases.capture), verifyS: tenths(phases.verify), encodeS: tenths(phases.encode), audioS: tenths(phases.audio),
+    startS: tenths(phases.start), slotS: tenths(phases.slot), loadS: tenths(phases.load), renderS: tenths(phases.render),
+    verifyS: tenths(phases.verify), audioS: tenths(phases.audio),
     checksTotalS: tenths(checksTotal), sheetS: tenths(sheet), otherS: tenths(wallS - covered),
   };
 };
 
-/** `vawe dev`: the seconds of every phase (phaseFields) beside the wall time, what was rendered (`shape`: chrome 'launched' or 'reused', frames, reused, fps, width, height, workers, slices, durS), the check seconds by name, the tier and cache use, the acceptance rows (null for a window), the chosen signature dials, what the moves measured for them, and the rules the draft fired ({ id, value, t }). */
+/** `vawe dev`: the seconds of every phase (phaseFields) beside the wall time, what was rendered (`shape`: frames, fps, width, height, durS), the check seconds by name, the tier and cache use, the acceptance rows (null for a window), the chosen signature dials, what the moves measured for them, and the rules the draft fired ({ id, value, t }). */
 export const devEvent = ({ file, tier, wallS, phases, shape, checks, cache, rows, signature = {}, measured = {}, fired = [], worlds = null }) => ({
   cmd: 'dev', file, ...paramsField(), tier, wallS: tenths(wallS), ...phaseFields(wallS, phases, checks),
-  chrome: shape.chrome, frames: shape.frames, reusedFrames: shape.reused, fps: shape.fps, width: shape.width, height: shape.height,
-  workers: shape.workers, slices: shape.slices, durS: tenths(shape.durS),
+  frames: shape.frames, fps: shape.fps, width: shape.width, height: shape.height, durS: tenths(shape.durS),
   checksS: Object.fromEntries(checks.map(([name, s]) => [name, tenths(s)])),
   cache, acceptance: rows ? acceptanceCounts(rows) : null,
   signature, measured, rules_fired: fired, worlds: worlds?.length ? worlds : null,
@@ -50,7 +49,7 @@ export const judgeEvent = ({ stage, verdict, scores = null, anchor = null, bar =
   notes: findings?.notes ?? null, waivers: findings?.waivers ?? null, sameness: findings?.sameness ?? null, template: findings?.template ?? null,
 });
 
-/** A final render: `verdict` PASS, FIX, failed, or null when no judge ran; `acceptance` as acceptanceCounts. A failed one also records `failedAt` (percent of subframes captured), `reason` and `page`. */
+/** A final render: `verdict` PASS, FIX, failed, or null when no judge ran; `acceptance` as acceptanceCounts. A failed one also records `failedAt` (percent of frames rendered), `reason` and `page`. */
 export const shipEvent = ({ verdict, renderS, acceptance, failure = null }) => ({
   cmd: 'ship', ...paramsField(), verdict: verdict ?? null, renderS: tenths(renderS), acceptance: acceptance ?? null,
   ...(failure ? { failedAt: failure.pct, reason: failure.reason, page: failure.page } : {}),

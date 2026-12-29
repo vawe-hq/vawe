@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openPage, resolveFrame } from '../../harness/media/render-page.mjs';
-import { loadOpened } from '../../harness/media/plan-read.mjs';
+import { openPage, resolveFrame } from '../../harness/media/page-open.mjs';
 import { starterPage, starterFace } from '../../harness/cli/new.mjs';
 import { starterMin } from '../../harness/cli/route.mjs';
 
@@ -39,9 +38,8 @@ for (const [type, lengths] of CASES) {
       fs.copyFileSync(path.join(ROOT, 'assets', 'fonts', face.font), path.join(dir, 'assets', face.font));
       for (const length of lengths) {
         fs.writeFileSync(page, starterPage({ type, length, title: 'Northwind', face }));
-        const opened = await openPage(page, resolveFrame(page), { warm: true, final: false });
+        const opened = await openPage(page, resolveFrame(page));
         try {
-          await loadOpened(opened);
           assert.deepEqual(await opened.page.evaluate(movesPastTheirWorld), [], `${length} s`);
         } finally {
           await opened.close();

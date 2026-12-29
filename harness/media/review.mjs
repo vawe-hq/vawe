@@ -46,8 +46,7 @@ async function ensureRender(page, paths, final) {
 }
 
 async function cropOf(opened, c, out) {
-  const { seekAll } = await import('./render-page.mjs');
-  await seekAll(opened.page, c.t * 1000);
+  await opened.page.seek(c.t);
   const b = c.box, i = c.ink;
   await opened.page.evaluate((r) => {
     const d = document.createElement('div');
@@ -63,11 +62,9 @@ async function cropOf(opened, c, out) {
 }
 
 async function textPass(ctx) {
-  const { openPage, settle, resolveFrame } = await import('./render-page.mjs');
+  const { openPage, resolveFrame } = await import('./page-open.mjs');
   const opened = await openPage(ctx.page, resolveFrame(ctx.page, { final: ctx.final }));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
     const moves = await opened.page.evaluate(collectMoves);
     const samples = await sampleText(opened.page, ctx.dur, ctx.step);
     const clipped = clippedGlyphs(samples);

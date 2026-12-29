@@ -1,8 +1,8 @@
 // htmlSource leaves out what has no box, so a film that stacks its shots pays only for the one on screen.
-// Needs Chrome.   node --test tests/media/lens-html-source.test.mjs
+//   node --test tests/media/lens-html-source.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gotoLoaded, openPage, resolveFrame } from '../../harness/media/render-page.mjs';
+import { openPage, resolveFrame } from '../../harness/media/page-open.mjs';
 
 const PAGE = 'tests/fixtures/pages/lens-html-changing.html';
 const SCREEN = `
@@ -25,9 +25,8 @@ const drawnSvg = (html) => {
 };
 
 test('htmlSource leaves out hidden HTML and keeps hidden SVG definitions', async () => {
-  const opened = await openPage(PAGE, resolveFrame(PAGE), { final: false });
+  const opened = await openPage(PAGE, resolveFrame(PAGE));
   try {
-    await gotoLoaded(opened.page, opened.url, PAGE);
     const svg = await opened.page.evaluate(drawnSvg, SCREEN);
     assert.match(svg, />shown</);
     assert.match(svg, />keeps its space</);

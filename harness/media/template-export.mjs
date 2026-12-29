@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // `vawe-dev template <page>`: a zip a motion designer opens in Premiere Pro or After Effects as an editable template.
-//   node harness/media/template-export.mjs <page.html> [--light] [--fps 30] [--blur 32] [--out dir] [--poster file.webp] [--poster-only]
+//   node harness/media/template-export.mjs <page.html> [--light] [--fps 30] [--blur 16] [--out dir] [--poster file.webp] [--poster-only]
 // One page load reads the layers, the texts and the sound (template-read.mjs); each layer then renders through renderPage as a
 // ProRes 4444 clip with alpha, the sound as wavs, and the timeline as FCP 7 XML and an After Effects script. With --light a layer that
 // moves becomes a PNG sequence when that is much smaller, and the motion blur is off unless --blur says otherwise.
@@ -19,7 +19,7 @@ import { aeJsx } from '../lib/ae-jsx.mjs';
 import { templateReadme } from '../lib/template-readme.mjs';
 import { zipFolder } from '../lib/zip-write.mjs';
 import { referencedFiles, MEDIA_ROOT } from '../lib/template-refs.mjs';
-import { REPO_ROOT } from '../lib/render-harness.mjs';
+import { REPO_ROOT } from '../lib/repo-server.mjs';
 import { paramsFilm } from '../lib/page-params.mjs';
 import { appendRun } from '../lib/runlog.mjs';
 import { isMain } from '../lib/is-main.mjs';
@@ -48,7 +48,7 @@ function lightFormat(moved, name, { frames, fps }) {
 }
 
 /**
- * Renders one clip in the work folder (where its sidecar and a failed render's frames stay, so the next run resumes them) and moves it
+ * Renders one clip in the work folder (where its sidecar stays) and moves it
  * to media/: as is, as one PNG when no frame differs, or not at all when it paints nothing. Returns { file, painted }; file is null when dropped.
  */
 async function renderClip(pagePath, name, layer, [start, end], { fps, blur, work, media, light }) {
@@ -64,7 +64,7 @@ async function renderClip(pagePath, name, layer, [start, end], { fps, blur, work
     : kind === 'still' ? { file: toStill(moved), sequence: false }
       : light ? lightFormat(moved, name, { frames: r.frames, fps }) : { file: `${name}.mov`, sequence: false };
   const shown = kept.sequence ? `${kept.file}, a PNG sequence` : kept.file;
-  console.log(`template: ${name}: ${r.frames} frames, ${(r.captureMs / 1000).toFixed(1)} s capture, ${kind}${shown ? ` (${shown})` : ', left out'}`);
+  console.log(`template: ${name}: ${r.frames} frames, ${(r.renderMs / 1000).toFixed(1)} s to render, ${kind}${shown ? ` (${shown})` : ', left out'}`);
   return { ...kept, painted };
 }
 
@@ -145,9 +145,9 @@ function prepare(root, name) {
   return folder;
 }
 
-export const FULL_BLUR = 32;
+export const FULL_BLUR = 16;
 
-/** The motion-blur subframes a frame: what was asked for, else 1 in a light export (blur costs a PNG its size) and 32 in a full one. Pure. */
+/** The motion-blur subframes a frame: what was asked for, else 1 in a light export (blur costs a PNG its size) and 16 in a full one. Pure. */
 export const blurFor = (blur, light) => blur ?? (light ? 1 : FULL_BLUR);
 
 /**
@@ -191,7 +191,7 @@ const VALUED = ['--fps', '--blur', '--out', '--poster', '--poster-at'];
 /** The options of the command line, checked; throws a TemplateError for a bad one. Pure. */
 export function readArgs(argv) {
   const [pagePath] = argv.filter((a, i) => !a.startsWith('--') && !VALUED.includes(argv[i - 1]));
-  if (!pagePath) throw new TemplateError('usage: node harness/media/template-export.mjs <page.html> [--light] [--fps 30] [--blur 32] [--out dir] [--poster file.webp [--poster-at s]] [--poster-only]');
+  if (!pagePath) throw new TemplateError('usage: node harness/media/template-export.mjs <page.html> [--light] [--fps 30] [--blur 16] [--out dir] [--poster file.webp [--poster-at s]] [--poster-only]');
   const fps = Number(flagOf(argv, '--fps', 30));
   const blurText = flagOf(argv, '--blur', null);
   const blur = blurText === null ? null : Number(blurText);

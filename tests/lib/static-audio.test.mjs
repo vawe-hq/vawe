@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseStaticAudioHtml, analyzeMonoPcm } from '../../harness/lib/static-audio.mjs';
 
-test('parseStaticAudioHtml extracts static audio cues, duration and loudness without Chrome', () => {
+test('parseStaticAudioHtml extracts static audio cues, duration and loudness without opening the page', () => {
   const html = `
     <meta name="duration" content="28">
     <meta name="loudness" content="-20">
@@ -19,7 +19,7 @@ test('parseStaticAudioHtml extracts static audio cues, duration and loudness wit
   assert.equal(res.tracks[1].to, 17.2);
 });
 
-test('parseStaticAudioHtml returns null when Chrome is required (data-on, unmuted video, dynamic audio)', () => {
+test('parseStaticAudioHtml returns null when the page must be opened (data-on, unmuted video, dynamic audio)', () => {
   assert.equal(parseStaticAudioHtml('<meta name="duration" content="5"><audio src="a.mp3" data-on="world:s1"></audio>'), null);
   assert.equal(parseStaticAudioHtml('<meta name="duration" content="5"><video src="a.mp4"></video>'), null);
   assert.equal(parseStaticAudioHtml('<meta name="duration" content="auto"><audio src="a.mp3"></audio>'), null);

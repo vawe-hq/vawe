@@ -2,7 +2,7 @@
 // harness/media/tune-params.mjs: derivative-free coordinate-descent parameter optimizer for vawe pages.
 // Tunes literal numeric parameters (`--param k=v` or `const PARAMS = { ... }`) against a reference video's
 // motion curve + SSIM using fast native vawe-engine probes.
-//   node harness/media/tune-params.mjs <page.html> --vs <ref.mp4> --spec <tune.json> [--engine <bin>] [--rounds 2]
+//   node harness/media/tune-params.mjs <page.html> --vs <ref.mp4> --spec <tune.json> [--rounds 2]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { compareMotionProfiles } from '../lib/motion-curve.mjs';
 import { extractMotionCurve } from './motion-profile.mjs';
 import { probeDuration } from '../lib/media-probe.mjs';
+import { engineBin } from '../lib/engine-locate.mjs';
 
 /**
  * Deterministic pattern-search coordinate descent over numeric parameters.
@@ -72,15 +73,15 @@ export function writePageParams(html, params) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const argv = process.argv.slice(2);
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-  const valued = new Set(['--vs', '--spec', '--engine', '--rounds', '--root']);
+  const valued = new Set(['--vs', '--spec', '--rounds', '--root']);
   const page = argv.find((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));
   const ref = flag('--vs');
   const specPath = flag('--spec');
-  const engine = flag('--engine') || process.env.VAWE_ENGINE_BIN;
-  if (!page || !ref || !specPath || !engine) {
-    console.error('usage: node harness/media/tune-params.mjs <page.html> --vs <ref.mp4> --spec <tune.json> --engine <vawe-engine-bin> [--rounds 2]');
+  if (!page || !ref || !specPath) {
+    console.error('usage: node harness/media/tune-params.mjs <page.html> --vs <ref.mp4> --spec <tune.json> [--rounds 2]');
     process.exit(2);
   }
+  const engine = engineBin();
   const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
   const html = fs.readFileSync(page, 'utf8');
   const initial = readPageParams(html);

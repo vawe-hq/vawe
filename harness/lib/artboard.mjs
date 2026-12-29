@@ -11,7 +11,7 @@ export const ARTBOARD = {
   canvas: '#ecebe8',
   label: '#7a7973',
   outline: 'rgba(20, 20, 18, 0.16)',
-  shadow: '0 0.9cqw 2.4cqw rgba(20, 20, 18, 0.12)',
+  shadow: '0 0.9vw 2.4vw rgba(20, 20, 18, 0.12)',
   font: "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif",
 };
 
@@ -102,9 +102,9 @@ export function artboardHtml({ title, aspect = '16:9', layout, items, fontHref }
 <style>
   @font-face { font-family: Inter; src: url("${escape(fontHref)}"); font-weight: 100 900; }
   html, body { margin: 0; background: ${A.canvas}; }
-  .board { position: relative; width: 100%; aspect-ratio: ${layout.width} / ${layout.height}; container-type: inline-size; font-family: ${A.font}; }
+  .board { position: relative; width: 100%; aspect-ratio: ${layout.width} / ${layout.height}; font-family: ${A.font}; }
   .label { position: absolute; display: flex; justify-content: space-between; align-items: flex-end; box-sizing: border-box;
-           font-size: ${+(layout.fontSize / layout.width * 100).toFixed(4)}cqw; line-height: 1.4; color: ${A.label}; white-space: nowrap; }
+           font-size: ${+(layout.fontSize / layout.width * 100).toFixed(4)}vw; line-height: 1.4; color: ${A.label}; white-space: nowrap; }
   .num { font-variant-numeric: tabular-nums; }
   .frame { position: absolute; display: block; object-fit: cover; background: #fff; cursor: zoom-in; box-shadow: 0 0 0 1px ${A.outline}, ${A.shadow}; }
   .view { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(236, 235, 232, 0.96); cursor: zoom-out; font-family: ${A.font}; }

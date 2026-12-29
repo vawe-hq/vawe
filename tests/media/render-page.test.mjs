@@ -47,7 +47,7 @@ try {
   // ── blur=3 render: one ffmpeg pass blends 3 subframes per output frame ─────────────────────────────
   const out2 = path.join(tmp, 'blur.mp4');
   const stdout2 = execFileSync('node', [SCRIPT, htmlPath, out2, '--fps', '10', '--blur', '3'], { encoding: 'utf8' });
-  assert(/blur=3 \(30 subframe/.test(stdout2), `expected the blur/subframe count in the summary: ${stdout2}`);
+  assert(/blur up to 3/.test(stdout2), `expected the blur in the summary: ${stdout2}`);
   assert(fs.existsSync(out2) && fs.statSync(out2).size > 0, 'blur render must write a non-empty mp4');
   assert(Math.abs(ffprobeDuration(out2) - 1) < 0.2, `expected ~1s of video, got ${ffprobeDuration(out2)}`);
   console.log('✓ render-page.test.mjs: blur=3 render wrote a playable 1s mp4 from one ffmpeg blend pass');

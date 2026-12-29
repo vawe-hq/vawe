@@ -320,11 +320,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             return repoBuild
         }
 
-        let localBin = (NSHomeDirectory() as NSString).appendingPathComponent(".local/bin/vawe-engine")
-        if fm.isExecutableFile(atPath: localBin) {
-            return localBin
-        }
-
         return nil
     }
 

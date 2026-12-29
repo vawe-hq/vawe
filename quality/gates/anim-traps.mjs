@@ -1,6 +1,6 @@
 // quality/gates/anim-traps.mjs: the traps a seeked CSS/Web Animation can fall into, none of which
-// throw and none of which a browser warns about. It loads the page (harness/media/preview-server.mjs),
-// reads the animations `seekAll(t)` will drive, and also greps the page source for live-clock, unseeded
+// throw and none of which a browser warns about. It loads the page (harness/media/page-open.mjs),
+// reads the animations a seek will drive, and also greps the page source for live-clock, unseeded
 // Math.random and WebGL capture mistakes.
 //
 //   1. FILL COLLISION: two animations on one element write the same property with overlapping fill
@@ -8,21 +8,19 @@
 //      time, not just where they overlap.
 //   2. NO END KEYFRAME: a `@keyframes` rule with no 100%/to (or a Web Animations keyframe list with no
 //      offset:1). The last value is undefined once the animation ends, and it can visibly slide back.
-//   3. `var()` INSIDE THE `animation` SHORTHAND: this Chromium silently invalidates the WHOLE
-//      declaration the moment any part of the shorthand is a variable. No error, no animation.
-//   4. A SELECTOR THAT MATCHES 0, or an `:nth-child` that resets its count at every parent and so hits
+//   3. A SELECTOR THAT MATCHES 0, or an `:nth-child` that resets its count at every parent and so hits
 //      one position in every repeated group instead of the one letter it was written for.
-//   5. A DELAY PAST THE FILM'S OWN END: authored, wired, and never plays a single frame.
-//   6. ONE EASING ACROSS 3+ KEYFRAMES: `element.animate()`'s top-level `easing` stretches over the
+//   4. A DELAY PAST THE FILM'S OWN END: authored, wired, and never plays a single frame.
+//   5. ONE EASING ACROSS 3+ KEYFRAMES: `element.animate()`'s top-level `easing` stretches over the
 //      WHOLE effect unless each keyframe carries its own, so a multi-stop move (settle, hold, exit)
 //      times every segment off one curve and a held middle segment can read as frozen or land shifted.
-//   7. A LATER ANIMATION OVERRIDES AN EARLIER ONE: two animations on one element share a property and
+//   6. A LATER ANIMATION OVERRIDES AN EARLIER ONE: two animations on one element share a property and
 //      their ACTIVE windows genuinely overlap (both playing at once), so the later-registered one wins
 //      the WHOLE overlap regardless of either side's fill. A per-letter or per-word animation added
 //      after a timing-sheet row on the same property silently freezes or erases that row.
-//   8. SOURCE: a `* 0.11px` unit calc on --vw/--vh, a module-level `await` of something the renderer
+//   7. SOURCE: a `* 0.11px` unit calc on --vw/--vh, a module-level `await` of something the renderer
 //      does not wait for, and (films only) an absolute or local-server path in src/href/url().
-//   9. AN AUTO LENGTH THAT CANNOT BE MEASURED (a page driven by window.seek alone): add the number.
+//   8. AN AUTO LENGTH THAT CANNOT BE MEASURED (a page driven by window.seek alone): add the number.
 //
 // It also prints the motion lint (harness/lib/motion-lint.mjs), advice lines with no exit code.
 //
@@ -34,7 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fillCollisionPairs, activeOverlapPairs, animatedProps, reachesBack } from '../../core/timeline/anim-pairs.js';
-import { openPreview } from '../../harness/media/preview-server.mjs';
+import { openAt, resolveFrame } from '../../harness/media/page-frame.mjs';
 import { gateFindings } from '../../harness/lib/findings.mjs';
 import { pageAuthoring } from '../../harness/lib/motion-stamp.mjs';
 import { isWaived } from '../../harness/lib/waivers.mjs';
@@ -88,23 +86,7 @@ function missingEndKeyframe(add) {
   }
 }
 
-// trap 3: var() inside the `animation` shorthand silently invalidates the whole declaration
-function varInShorthand(add) {
-  for (const sheet of document.styleSheets) {
-    let rules; try { rules = sheet.cssRules; } catch { continue; }
-    for (const rule of rules || []) {
-      if (rule.type !== CSSRule.STYLE_RULE) continue;
-      if ((rule.style.getPropertyValue('animation') || '').includes('var('))
-        add(`rule "${rule.selectorText}" uses var() inside the animation shorthand`, rule.selectorText, 'split into animation-name/animation-duration/... longhands; var() inside the animation shorthand silently invalidates the whole declaration in this Chromium');
-    }
-  }
-  document.querySelectorAll('[style]').forEach((el) => {
-    if ((el.style.getPropertyValue('animation') || '').includes('var('))
-      add(`inline style on <${el.tagName.toLowerCase()}> uses var() inside the animation shorthand`, el.tagName.toLowerCase(), 'split into longhands');
-  });
-}
-
-// trap 4: a selector matching 0 elements, or an :nth-child that resets its count at every parent
+// trap 3: a selector matching 0 elements, or an :nth-child that resets its count at every parent
 function badSelector(add) {
   for (const sheet of document.styleSheets) {
     let rules; try { rules = sheet.cssRules; } catch { continue; }
@@ -122,7 +104,7 @@ function badSelector(add) {
   }
 }
 
-// trap 5: a delay past the film's own end, authored and wired but never played
+// trap 4: a delay past the film's own end, authored and wired but never played
 function delayPastEnd(add, durMs) {
   for (const a of document.getAnimations()) {
     if (!a.effect) continue;
@@ -132,7 +114,7 @@ function delayPastEnd(add, durMs) {
   }
 }
 
-// trap 6: ONE easing curve stretched across 3+ keyframes. `element.animate()` applies its top-level
+// trap 5: ONE easing curve stretched across 3+ keyframes. `element.animate()` applies its top-level
 // `easing` across the WHOLE effect unless a keyframe carries its own, so a 3-stop move (settle, hold,
 // exit) times all three segments off one curve instead of each other: a held middle segment can read
 // as frozen, or land shifted from where the author placed it.
@@ -150,7 +132,7 @@ function unevenSegmentEasing(add) {
   }
 }
 
-// trap 7: a later-created animation on the same element+property genuinely OVERLAPS an earlier one's
+// trap 6: a later-created animation on the same element+property genuinely OVERLAPS an earlier one's
 // ACTIVE window (both playing at once), not merely its fill. WAAPI composites later-registered
 // animations on top for the whole overlap regardless of fill:forwards on either side, so a per-letter
 // or per-word animation registered after a timing-sheet row on the same property silently freezes or
@@ -171,7 +153,6 @@ function checkTraps(durMs) {
   const add = (what, where, fix) => findings.push({ what, where, fix });
   fillCollisions(add);
   missingEndKeyframe(add);
-  varInShorthand(add);
   badSelector(add);
   delayPastEnd(add, durMs);
   unevenSegmentEasing(add);
@@ -184,7 +165,7 @@ function checkTraps(durMs) {
 // function's own source into one string and running it through `new Function` inside the page keeps
 // each Node-side function small and independently readable while still executing as one whole in the
 // browser, which is where document.getAnimations() and the stylesheets actually live.
-export const TRAP_BUNDLE = [animatedProps, reachesBack, fillCollisionPairs, activeOverlapPairs, labelOf, fillCollisions, missingEndKeyframe, varInShorthand, badSelector, delayPastEnd, unevenSegmentEasing, activeOverlap, checkTraps]
+export const TRAP_BUNDLE = [animatedProps, reachesBack, fillCollisionPairs, activeOverlapPairs, labelOf, fillCollisions, missingEndKeyframe, badSelector, delayPastEnd, unevenSegmentEasing, activeOverlap, checkTraps]
   .map((fn) => fn.toString()).join('\n');
 export async function runTrapChecker(page, durMs) {
   return page.evaluate((src, ms) => new Function('durMs', `${src}\nreturn checkTraps(durMs);`)(ms), TRAP_BUNDLE, durMs);
@@ -192,15 +173,14 @@ export async function runTrapChecker(page, durMs) {
 
 async function checkPage(absFile) {
   const relFile = path.relative(repoRoot, absFile);
-  const { page, url, close } = await openPreview(absFile, { width: 1920, height: 1080 });
+  const unmeasured = [];
+  const seconds = await resolveDuration(absFile).catch((e) => {
+    if (!(e instanceof DurationError)) throw e;
+    unmeasured.push(e);
+    return 0;
+  });
+  const { page, close } = await openAt(absFile, resolveFrame(absFile, { final: true }), { duration: seconds || undefined });
   try {
-    await page.goto(url, { waitUntil: 'load' });
-    const unmeasured = [];
-    const seconds = await resolveDuration(absFile).catch((e) => {
-      if (!(e instanceof DurationError)) throw e;
-      unmeasured.push(e);
-      return 0;
-    });
     const durMs = seconds > 0 ? seconds * 1000 : await page.evaluate(() => {
       return document.getAnimations().reduce((m, a) => {
         const t = a.effect.getComputedTiming();

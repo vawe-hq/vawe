@@ -324,8 +324,6 @@ refused  background-blend-mode: soft-light
 refused  background-clip: border-area
 differs  background-clip: content-box, text | content-box, text | Chrome content-box
 differs  background-color: oklch(0.6 0.1 200) | rgb(13, 146, 152) | Chrome oklch(0.6 0.1 200)
-differs  background-image: conic-gradient(from 10deg, red 0, blue 50%) | conic-gradient(from 10deg, red 0deg, #00f 50%) | Chrome conic-gradient(from 10deg, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 50%)
-differs  background-image: linear-gradient(red, blue) | linear-gradient(red, #00f) | Chrome linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
 refused  background-origin: border-box
 refused  background-origin: content-box
 refused  background-origin: content-box, border-box
@@ -1082,9 +1080,6 @@ unread   mask
 refused  mask: space
 differs  mask-clip: content-box, no-clip | content-box, no-clip | Chrome content-box
 differs  mask-composite: add, exclude | add, exclude | Chrome add
-differs  mask-image: conic-gradient(from 10deg, red 0, blue 50%) | conic-gradient(from 10deg, red 0deg, #00f 50%) | Chrome conic-gradient(from 10deg, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 50%)
-differs  mask-image: linear-gradient(red, blue) | linear-gradient(red, #00f) | Chrome linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))
-differs  mask-image: none, conic-gradient(from 10deg, red 0, blue 50%) | none, conic-gradient(from 10deg, red 0deg, #00f 50%) | Chrome none, conic-gradient(from 10deg, rgb(255, 0, 0) 0deg, rgb(0, 0, 255) 50%)
 differs  mask-mode: alpha, match-source | alpha, match-source | Chrome alpha
 differs  mask-origin: content-box, view-box | content-box, view-box | Chrome content-box
 differs  mask-position: center top | 50% 0px | Chrome 50% 0%
@@ -1434,7 +1429,6 @@ refused  place-self: auto unsafe center
 refused  place-self: last baseline
 refused  place-self: safe center
 refused  place-self: unsafe center
-unread   pointer-events
 refused  position-anchor
 refused  position-area: block-end
 refused  position-area: block-end inline-start

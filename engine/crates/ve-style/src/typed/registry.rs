@@ -23,6 +23,8 @@ pub enum Consumer {
     Images,
     /// `ComputedStyle::contexts` and `used_z_index`.
     Contexts,
+    /// The page APIs in `ve-js/js`, through `getComputedStyle`.
+    Script,
 }
 
 macro_rules! getter {
@@ -260,6 +262,7 @@ registry! {
     ClipPath, "clip-path", clip_path, Option<CssClipPath<'static>>, None, ref, false, Paint;
     MixBlendMode, "mix-blend-mode", mix_blend_mode, BlendMode, BlendMode::Normal, copy, false, Paint;
     Isolation, "isolation", isolation, Isolation, Isolation::Auto, copy, false, Paint;
+    PointerEvents, "pointer-events", pointer_events, PointerEvents, PointerEvents::Auto, copy, true, Script;
     ZIndex, "z-index", z_index, Option<i32>, None, copy, false, Contexts;
     Visibility, "visibility", visibility, Visibility, Visibility::Visible, copy, true, Paint;
     BackgroundColor, "background-color", background_color, ColorValue, ColorValue::Rgba(Rgba::TRANSPARENT), copy, false, Paint;
@@ -308,7 +311,6 @@ registry! {
 /// the registry is `Unsupported`.
 pub const INERT: &[&str] = &[
     "cursor",
-    "pointer-events",
     "user-select",
     "-webkit-user-select",
     "-webkit-user-drag",

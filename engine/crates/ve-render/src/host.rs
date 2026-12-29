@@ -110,6 +110,7 @@ pub struct Shared {
     /// The sheets `style` was built from, and the document version they were last compared at.
     sheets: Option<(u64, Vec<String>)>,
     trees: Vec<(String, Rc<LayoutTree>)>,
+    svg_shapes: ve_paint::SvgShapes,
     /// The page folder and the root: where an iframe document's files and fonts load from.
     dirs: (PathBuf, PathBuf),
     /// The last drawn iframe documents, by the hash of their HTML and size.
@@ -154,6 +155,7 @@ impl Shared {
             spare: None,
             sheets: None,
             trees: Vec::new(),
+            svg_shapes: Default::default(),
             dirs: Default::default(),
             frames: Vec::new(),
             timings: Timings::default(),
@@ -261,9 +263,7 @@ impl Shared {
         let last = self.spare.take().filter(|s| Rc::ptr_eq(&s.base, base)).and_then(|s| Rc::try_unwrap(s).ok());
         let Some((mut map, touched)) = last.and_then(|l| Rc::try_unwrap(l.now).ok().map(|m| (m, l.touched))) else { return (**base).clone() };
         for n in touched {
-            if let (Some(d), Some(s)) = (map.get_mut(n), base.get(n)) {
-                d.clone_from(s);
-            }
+            map.copy_from(base, n);
         }
         map
     }
@@ -364,6 +364,13 @@ impl Shared {
                 (base, tree)
             }
         }
+    }
+
+    /// The corners of a box, or of a shape inside an inline `<svg>`, on the page.
+    fn client_quad(&mut self, doc: &Document, node: NodeId) -> Option<ve_paint::Quad> {
+        let (styles, tree) = self.now(doc);
+        let tree = tree?;
+        ve_paint::client_quad(&tree, &styles, node).or_else(|| self.svg_shapes.client_quad(&tree, &styles, doc, &self.files, node))
     }
 
     fn list_with(
@@ -513,7 +520,14 @@ impl PageHost for EngineHost {
         doc.element(node)?;
         let mut shared = self.shared.borrow_mut();
         let styles = shared.animated_styles(doc).map_or_else(|| shared.base_styles(doc), |a| a.now.clone());
-        style_property(styles.get(node)?, name)
+        let text = style_property(styles.get(node)?, name)?;
+        let needs_box = match name {
+            "transform" => !text.starts_with("matrix(") && text != "none",
+            "transform-origin" | "perspective-origin" => text.contains('%'),
+            _ => false,
+        };
+        let tree = needs_box.then(|| shared.now(doc).1).flatten();
+        Some(tree.and_then(|t| ve_paint::resolved_text(&t, &styles, node, name)).unwrap_or(text))
     }
 
     #[allow(clippy::disallowed_methods, reason = "a node with no box has no style to list")]
@@ -531,6 +545,15 @@ impl PageHost for EngineHost {
         let mut shared = self.shared.borrow_mut();
         let styles = shared.custom_styles(doc).map_or_else(|| shared.base_styles(doc), |a| a.now.clone());
         style_base(styles.get(node)?, name)
+    }
+
+    fn computed_value(&mut self, doc: &Document, node: NodeId, value: &typed::css::Property<'static>) -> Option<String> {
+        doc.element(node)?;
+        let mut shared = self.shared.borrow_mut();
+        let styles = shared.custom_styles(doc).map_or_else(|| shared.base_styles(doc), |a| a.now.clone());
+        let mut style = styles.get(node)?.clone();
+        shared.style.apply_property(&mut style, value).ok()?;
+        style_base(&style, value.property_id().name())
     }
 
     fn animate(&mut self, animated: typed::Animated) {
@@ -567,12 +590,27 @@ impl PageHost for EngineHost {
     }
 
     fn client_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
-        let (styles, tree) = self.shared.borrow_mut().now(doc);
-        let rect = tree.and_then(|t| ve_paint::client_rect(&t, &styles, node));
-        match rect {
+        let quad = self.shared.borrow_mut().client_quad(doc, node);
+        match quad.map(ve_paint::bounds) {
             Some(r) => Rect { x: r.x as f64, y: r.y as f64, width: r.w as f64, height: r.h as f64 },
             None => self.bounding_rect(doc, node),
         }
+    }
+
+    fn client_quad(&mut self, doc: &Document, node: NodeId) -> Vec<f64> {
+        self.shared.borrow_mut().client_quad(doc, node).map_or_else(Vec::new, |q| q.iter().flat_map(|&(x, y)| [x, y]).collect())
+    }
+
+    fn scroll_size(&mut self, doc: &Document, node: NodeId) -> (f64, f64) {
+        let (styles, tree) = self.shared.borrow_mut().now(doc);
+        tree.and_then(|t| ve_paint::scroll_size(&t, &styles, node)).map_or((0.0, 0.0), |(w, h)| (w.into(), h.into()))
+    }
+
+    fn text_rects(&mut self, doc: &Document, node: NodeId, part: (usize, usize)) -> Vec<Rect> {
+        let (styles, tree) = self.shared.borrow_mut().now(doc);
+        let (Some(tree), ve_dom::NodeKind::Text(source)) = (tree, &doc.node(node).kind) else { return Vec::new() };
+        let rects = ve_paint::client_text_rects(&tree, &styles, node, source, part);
+        rects.iter().map(|r| Rect { x: r.x as f64, y: r.y as f64, width: r.w as f64, height: r.h as f64 }).collect()
     }
 
     fn settle_fonts(&mut self, doc: &Document, family: Option<&str>) -> Option<Vec<String>> {

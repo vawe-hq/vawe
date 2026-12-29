@@ -25,7 +25,7 @@ export function filmFile(input) {
 async function locate(input) {
   if (input.endsWith('.html')) {
     if (!fs.existsSync(input)) die(`no such page: ${input}`);
-    const { defaultOut } = await import('../render-page.mjs');
+    const { defaultOut } = await import('../out-paths.mjs');
     const standard = defaultOut(input, { aspect: '16:9', suffixAspect: false, final: false });
     const video = lastDraft(input) ?? standard;
     const name = filmNameOf(standard);

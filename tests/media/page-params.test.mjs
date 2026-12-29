@@ -1,12 +1,13 @@
 // `--param key=value` reaches the page as its query string, is part of the render key and of the default output names.
-// Needs Chrome.   node --test tests/media/page-params.test.mjs
+//   node --test tests/media/page-params.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { paramsQuery, pageQuery, paramsSlug, PARAMS_ENV } from '../../harness/lib/page-params.mjs';
-import { renderKey, defaultOut } from '../../harness/media/render-page.mjs';
+import { renderKey } from '../../harness/media/render-page.mjs';
+import { defaultOut } from '../../harness/media/out-paths.mjs';
 import { stillPath } from '../../harness/media/see/still-math.mjs';
 
 const PAGE = 'tests/fixtures/pages/param-look.html';

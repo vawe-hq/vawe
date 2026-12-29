@@ -1,16 +1,15 @@
 // What the draft probe sees of motion that only window.vawe.onFrame paints: arrivals that overshoot, and text that types.
-// Needs Chrome.   node --test tests/media/probe-live-motion.test.mjs
+//   node --test tests/media/probe-live-motion.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openPage, resolveFrame, settle, readPageMeta, probePage } from '../../harness/media/render-page.mjs';
+import { openPage, resolveFrame, readPageMeta } from '../../harness/media/page-open.mjs';
+import { probePage } from '../../harness/media/page-probe.mjs';
 import { overshootShare } from '../../harness/lib/bar-lint.mjs';
 import { typingSpans } from '../../harness/lib/typing-spans.mjs';
 
 async function probe(pagePath) {
   const opened = await openPage(pagePath, resolveFrame(pagePath));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
     return await probePage(opened.page, Number(readPageMeta(pagePath, 'duration')), pagePath);
   } finally { await opened.close(); }
 }

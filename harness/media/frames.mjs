@@ -8,7 +8,7 @@
 // --full: full-size stills out/<film>-frames/<id>-full.png, no sheet or frames.html. --world: only those worlds, no sheet or frames.html.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openPage, seekAll, settle, resolveFrame, readPageMeta } from './render-page.mjs';
+import { openPage, resolveFrame, readPageMeta } from './page-open.mjs';
 import { sampleWorlds, stillPlan, worldShowsNow, readWorldKeys, readWorldQuiet } from './world-sample.mjs';
 import { sampleLayout } from './draft-check.mjs';
 import { artboardCaption, cutSpans } from '../lib/artboard.mjs';
@@ -29,27 +29,35 @@ const noSeek = async () => {};
 /** Seeks to the first planned second at which the world shows (the others are hidden); returns { t, why } of it, or of the first when none does. */
 async function seekToShown(page, span, plan) {
   for (const pick of plan) {
-    await seekAll(page, pick.t * 1000);
+    await page.seek(pick.t);
     if (await worldShowsNow(page, span.id)) return pick;
   }
   console.error(`frames: world ${span.id} shows at none of ${plan.map((p) => p.t).join(', ')} s; its still may be blank`);
-  await seekAll(page, plan[0].t * 1000);
+  await page.seek(plan[0].t);
   return plan[0];
 }
 
-/** Screenshots the page at its own size (scale 1) and puts the viewport back; the layout does not change, only the pixels. */
-async function shootFullSize(page, out) {
-  const view = page.viewport();
-  await page.setViewport({ ...view, deviceScaleFactor: 1 });
-  try { await page.screenshot({ path: out }); } finally { await page.setViewport(view); }
-  return out;
+/** The still of each shot at final size, as its `fullPng`, from one page opened at that size. */
+async function shootFullSize(pagePath, shots, stills) {
+  const { page, close } = await openPage(pagePath, resolveFrame(pagePath, { final: true }));
+  try {
+    for (const shot of shots) {
+      const showAll = await page.addStyle(hideOthers(shot.id));
+      await page.seek(shot.at);
+      shot.fullPng = path.join(stills, `${shot.id}-full.png`);
+      await page.screenshot({ path: shot.fullPng });
+      await showAll();
+    }
+  } finally {
+    await close();
+  }
 }
 
 /** Shoots the wanted worlds of the page (all when `ids` is empty); returns [{ id, at, png, fullPng, fired }] (fullPng only with `zoom`) in page order. */
 export async function shootWorlds(opened, pagePath, stills, { ids, suffix, zoom, layout = true }) {
   const dur = await resolveDuration(pagePath);
   const keys = await readWorldKeys(opened.page);
-  const found = await sampleWorlds(opened.page, dur, (ms) => opened.page.evaluate((t) => window.__pageSeek(t / 1000), ms));
+  const found = await sampleWorlds(opened.page, dur, (ms) => opened.page.seek(ms / 1000, { layout: true }));
   if (!found.length) die(`${pagePath} has no data-world element: give each beat one, for example <section data-world="s1">`);
   let spans;
   try { spans = selectWorlds(found, ids); } catch (e) { die(e.message); }
@@ -57,20 +65,20 @@ export async function shootWorlds(opened, pagePath, stills, { ids, suffix, zoom,
   const authoring = pageAuthoring(pagePath);
   const shots = [];
   for (const span of spans) {
-    const style = await opened.page.addStyleTag({ content: hideOthers(span.id) });
-    const quiet = keys[span.id] == null ? await readWorldQuiet(opened.page, span, (t) => seekAll(opened.page, t * 1000)) : null;
+    const showAll = await opened.page.addStyle(hideOthers(span.id));
+    const quiet = keys[span.id] == null ? await readWorldQuiet(opened.page, span, (t) => opened.page.seek(t)) : null;
     const { t: at, why } = await seekToShown(opened.page, span, stillPlan(span, { key: keys[span.id], quiet }));
     const png = path.join(stills, `${span.id}${suffix}.png`);
     await opened.page.screenshot({ path: png });
-    const fullPng = zoom ? await shootFullSize(opened.page, path.join(stills, `${span.id}-full.png`)) : undefined;
     let fired = [];
     if (layout) {
       const sampled = await sampleLayout(opened.page, [at], noSeek);
       fired = firedRules(unwaived(layoutLint(sampled, { named }), authoring), [], []);
     }
-    await style.evaluate((el) => el.remove());
-    shots.push({ id: span.id, start: span.start, end: span.end, at, why, png, fullPng, fired });
+    await showAll();
+    shots.push({ id: span.id, start: span.start, end: span.end, at, why, png, fired });
   }
+  if (zoom) await shootFullSize(pagePath, shots, stills);
   return shots;
 }
 
@@ -91,14 +99,9 @@ async function main(argv) {
   const film = path.basename(path.dirname(abs));
   const stills = path.resolve('out', `${film}-frames`);
   fs.mkdirSync(stills, { recursive: true });
-  const opened = await openPage(abs, resolveFrame(abs, { final: full }), { warm: true });
+  const opened = await openPage(abs, resolveFrame(abs, { final: full }));
   let shots;
   try {
-    if (!opened.reused) {
-      await opened.page.goto(opened.url, { waitUntil: 'load' });
-      await settle(opened.page);
-      await opened.markWarm?.();
-    }
     shots = await shootWorlds(opened, abs, stills, { ids, suffix: full ? '-full' : '', zoom: zoom && !full && !ids.length });
   } finally {
     await opened.close();

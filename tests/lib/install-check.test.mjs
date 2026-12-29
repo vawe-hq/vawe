@@ -29,7 +29,7 @@ function mkEnv({ doctor = null, pluginInSettings = false, engineFiles = true } =
 const OK_DOCTOR = [
   { tool: 'node', required: true, ok: true, version: 'v22.0.0', fix: null },
   { tool: 'ffmpeg', required: true, ok: true, version: '7.0', fix: null },
-  { tool: 'chrome', required: true, ok: true, version: '130', fix: null },
+  { tool: 'engine', required: true, ok: true, version: '2.0.1', fix: null },
 ];
 
 test('checkInstall passes when doctor is fresh, engine files exist, and vawe-agent plugin is active', () => {
@@ -42,14 +42,14 @@ test('checkInstall passes when doctor is fresh, engine files exist, and vawe-age
 });
 
 test('checkInstall detects missing required tools, stale doctor, and missing plugin/hooks', () => {
-  const { root, home } = mkEnv({ doctor: [...OK_DOCTOR.slice(0, 2), { tool: 'chrome', required: true, ok: false, fix: 'npx puppeteer browsers install chrome' }] });
+  const { root, home } = mkEnv({ doctor: [OK_DOCTOR[0], { tool: 'ffmpeg', required: true, ok: false, fix: 'brew install ffmpeg' }] });
   const st = checkInstall({ root, engine: root, home, env: {} });
   assert.equal(st.ok, false);
   assert.equal(st.toolsOk, false);
   assert.equal(st.hooksOk, false);
-  assert.equal(st.missingTools[0].tool, 'chrome');
+  assert.equal(st.missingTools[0].tool, 'ffmpeg');
   const banner = installBanner(st);
-  assert.match(banner, /npx puppeteer browsers install chrome/);
+  assert.match(banner, /brew install ffmpeg/);
   assert.match(banner, /claude plugin install vawe-agent@vawe-skills/);
 });
 

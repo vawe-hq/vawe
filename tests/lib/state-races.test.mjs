@@ -8,7 +8,6 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { reapSlot } from '../../harness/lib/render-slots.mjs';
 import { recordClips } from '../../harness/media/render-moves.mjs';
-import { reapOrphanBrowsers } from '../../harness/lib/render-harness.mjs';
 import { runningVerbs } from '../../harness/lib/render-wait.mjs';
 import { writeCritique } from '../../harness/lib/critic-prompt.mjs';
 
@@ -42,14 +41,6 @@ test('recordClips takes over a lock whose holder died instead of waiting out the
   assert.ok(Date.now() - t0 < 5000);
   assert.deepEqual(JSON.parse(fs.readFileSync(lock, 'utf8')), { a: { hash: 'h' } });
   assert.equal(fs.existsSync(`${lock}.d`), false);
-});
-
-test('the Chrome reaper leaves a half-written entry and a temp file alone', async () => {
-  const dir = tmp('chrome');
-  fs.writeFileSync(path.join(dir, '999999'), '');
-  fs.writeFileSync(path.join(dir, '999998.tmp'), String(await deadPid()));
-  assert.equal(reapOrphanBrowsers(dir, ''), 0);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['999998.tmp', '999999']);
 });
 
 test('runningVerbs deletes the marker of a dead process', async () => {

@@ -1,4 +1,4 @@
-// `vawe dev --data file.json` hands the page window.VAWE_DATA, and every file it writes carries a hash of the data. Needs Chrome and ffmpeg.
+// `vawe dev --data file.json` hands the page window.VAWE_DATA, and every file it writes carries a hash of the data. Needs ffmpeg.
 //   node --test tests/media/page-data-dev.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

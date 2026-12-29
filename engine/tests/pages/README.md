@@ -2,7 +2,7 @@
 
 `canvas-all.html` draws every canvas 2d feature the engine supports (gradients, dashes, shadows, clip, composite, blur, text, drawImage). It uses no assets.
 
-Chrome reference: `engine/scripts/chrome-refs.sh engine/tests/pages engine/tests/pages/canvas-all.html 0,0.5 out/refs 960x540`, then `vawe-engine conformance engine/tests/pages --chrome-ref out/refs`. Last SSIM: 0.9943.
+The SSIM numbers in this file are from the comparison with Chrome frames in 2026. To compare a page with a picture of your own, name it `<page path with / as __>@<seconds>.png` and run `vawe-engine conformance engine/tests/pages --reference <folder>`. SSIM of `canvas-all.html`: 0.9943.
 
 `video/page.html` shows five `<video>` layers (trim, rate, object-fit, object-position, opacity) from `video/clip.mp4`, a 2 s testsrc clip made with ffmpeg. Needs ffmpeg and ffprobe. A page reads files in its own folder as well as under the root, so `verify tests/pages` needs no flags; the page's `<meta name="verify-size" content="640x360">` sets its frame size.
 
@@ -20,4 +20,4 @@ Last SSIM: 0.979 at 640x360, with the rotated rounded video. Pictures are filter
 
 `layout/svg-size.html` sizes `<svg>` boxes from a `viewBox`, a CSS size or a size attribute. `text/line-break-ascii.html` shows where Chrome breaks a line between two ASCII signs (`+$3,200` stays whole). `filters/blur-limit.html` asks for a blur of 900 px: Chrome stops at 532 device pixels.
 
-`motion/webgpu.html` needs a Chrome frame with GPU compositing. `bin/vawe frame` turns it on for a page that uses WebGPU (`usesWebGpu` in `harness/media/render-page.mjs`).
+`motion/webgpu.html` draws with WebGPU.

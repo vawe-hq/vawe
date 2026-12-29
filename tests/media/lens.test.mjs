@@ -2,44 +2,28 @@
 //   node --test --test-concurrency=1 tests/media/lens.test.mjs
 // tests/fixtures/pages/lens.html films an HTML screen; `?cfg=` turns ONE effect on over an all-off lens and
 // `?only=` shows one feature of the screen. The page is read back with gl.readPixels at a 1920x1080 viewport,
-// so one canvas pixel is one CSS pixel. Launches Chrome: not part of the fast unit run.
-import test, { before, after } from 'node:test';
+// so one canvas pixel is one CSS pixel. It needs the engine and a GPU: not part of the fast unit run.
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { REPO_ROOT, serveRepo, RENDER_ARGS } from '../../harness/lib/render-harness.mjs';
+import { REPO_ROOT } from '../../harness/lib/repo-server.mjs';
+import { EnginePage } from '../../harness/lib/engine-page.mjs';
 import { projectWith, resolveOptions, lookOverride, LOOKS } from '../../core/surfaces/lens.js';
-import { installPageFrame } from '../../core/engine/page-seek.js';
 
 const W = 1920, H = 1080;
-let server, browser;
-
-before(async () => {
-  const { default: puppeteer } = await import('puppeteer');
-  server = await serveRepo({ root: REPO_ROOT });
-  browser = await puppeteer.launch({ headless: true, args: RENDER_ARGS });
+const openLens = (params, opts) => EnginePage.open(path.join(REPO_ROOT, 'tests/fixtures/pages/lens.html'), {
+  width: W, height: H, root: REPO_ROOT, params: Object.entries(params).filter(([, v]) => v !== undefined).map(([k, v]) => `${k}=${v}`), ...opts,
 });
-after(async () => { await browser?.close(); server?.close(); });
-
-async function newPage(renderFps) {
-  const page = await browser.newPage();
-  await page.evaluateOnNewDocument(installPageFrame, { aspect: '16:9', width: W, height: H, renderFps });
-  return page;
-}
 
 async function shoot(cfg, { only, src, t = 0.3, scale = 1, draws = 1, probe = [], plain = false, override = null, renderFps } = {}) {
-  const page = await newPage(renderFps);
+  const page = await openLens({ cfg: JSON.stringify(cfg), scale, only, src, raw: plain ? 1 : undefined }, {
+    fps: renderFps, init: override ? `window.__vaweLensOverride = ${JSON.stringify(override)};` : '',
+  });
   try {
-    if (override) await page.evaluateOnNewDocument((o) => { window.__vaweLensOverride = o; }, override);
-    await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
-    const q = new URLSearchParams({ cfg: JSON.stringify(cfg), scale: String(scale) });
-    if (only) q.set('only', only);
-    if (src) q.set('src', src);
-    if (plain) q.set('raw', '1');
-    await page.goto(`http://127.0.0.1:${server.port}/tests/fixtures/pages/lens.html?${q}`, { waitUntil: 'load' });
     const b64 = await page.evaluate(async (tt, n) => {
       for (let i = 0; i < n; i++) for (const fn of window.__vaweFrameHooks) await fn(tt);
       const gl = window.__lens.gl;
@@ -290,11 +274,8 @@ test('fit: a strong tilt keeps the target in the frame and, with cover, shows no
 });
 
 test('a canvas source films the same plane as an HTML source', async () => {
-  const page = await newPage();
+  const page = await openLens({ cfg: JSON.stringify({ palette: { stops: [[0, 0, 0], [1, 1, 1]] } }), src: 'canvas' });
   try {
-    await page.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
-    const q = new URLSearchParams({ cfg: JSON.stringify({ palette: { stops: [[0, 0, 0], [1, 1, 1]] } }), src: 'canvas' });
-    await page.goto(`http://127.0.0.1:${server.port}/tests/fixtures/pages/lens.html?${q}`, { waitUntil: 'load' });
     await page.evaluate(async () => { for (const fn of window.__vaweFrameHooks) await fn(0.3); });
     const g = await page.evaluate(() => { const gl = window.__lens.gl; const b = new Uint8Array(4); gl.readPixels(1400, 1080 - 500, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return [...b]; });
     assert.ok(Math.abs(g[1] - 128) < 4, `canvas source grey ${g}`);
@@ -342,9 +323,8 @@ test('depth of field from a depth canvas: a focus point reads its depth', async 
 });
 
 test('depth of field without a depth input is the plane path: the source has no depth upload', async () => {
-  const page = await newPage();
+  const page = await openLens({ src: 'canvas' });
   try {
-    await page.goto(`http://127.0.0.1:${server.port}/tests/fixtures/pages/lens.html?src=canvas`, { waitUntil: 'load' });
     assert.equal(await page.evaluate(() => typeof window.__lens.source.uploadDepth), 'undefined');
   } finally { await page.close(); }
 });
@@ -415,7 +395,7 @@ test('distortion: barrel pulls an edge feature inward, pincushion pushes it outw
 
 test('gate weave: the image moves with the frame and the seed, project() follows, and off is still', async (t) => {
   const at = async (cfg, time) => shoot(cfg, { only: 'bar', t: time, probe: [[120, 540]] });
-  const cfg = { weave: { amount: 14 } };
+  const cfg = { weave: { amount: 14 }, fps: 30 };
   const [a, b, still, other] = [await at(cfg, 0.3), await at(cfg, 0.6), await at({}, 0.3), await at({ ...cfg, seed: 9 }, 0.3)];
   const [ca, cb, cs, co] = [a, b, still, other].map((i) => barCentroid(i));
   t.diagnostic(`bar centre: off ${cs.toFixed(2)}, frame 9 ${ca.toFixed(2)}, frame 18 ${cb.toFixed(2)}, seed 9 ${co.toFixed(2)}`);
@@ -463,6 +443,6 @@ test('lens noise follows the render fps: at 60 fps the grain changes every frame
   const grainAt = async (cfg, t, renderFps) => hash(await shoot(cfg, { only: 'patch', t, renderFps }));
   const [t0, t1] = [18 / 60, 19 / 60];
   assert.notEqual(await grainAt(fill, t0, 60), await grainAt(fill, t1, 60), 'consecutive 60 fps frames differ');
-  assert.equal(await grainAt(fill, t0, undefined), await grainAt(fill, t1, undefined), 'with no render fps the 30 fps default holds two frames');
+  assert.equal(await grainAt(fill, t0, 30), await grainAt(fill, t1, 30), 'a 30 fps render holds its grain for two 60 fps frames');
   assert.equal(await grainAt({ ...fill, fps: 30 }, t0, 60), await grainAt({ ...fill, fps: 30 }, t1, 60), 'a page that sets fps keeps it');
 });

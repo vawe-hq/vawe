@@ -10,7 +10,7 @@ use ve_style::typed::{self as css, ComputedStyle, Display, Position, TextAlign};
 use crate::build::{Anchor, Ctx, Holder, Item, break_lines, ensure_layout, keep};
 use crate::engine::{Walk, content_area, ellipsis_layout, push_run, snap, union};
 use crate::text_style::{TextStyle, parley_vertical_align};
-use crate::{BoxId, BoxKind, Edges, LayoutBox, Rect, Symbol, SymbolShape, TextLayout, list};
+use crate::{BoxId, BoxKind, Edges, LayoutBox, Rect, Symbol, SymbolShape, TextCluster, TextLayout, list};
 
 /// The place of one text box, in page pixels.
 #[derive(Clone, Copy)]
@@ -410,6 +410,12 @@ impl Walk<'_, '_> {
                         end = end.max(right);
                         // A collapsible space at the end of a line hangs outside the inline box.
                         let hangs = matches!(items[idx], ItemInfo::Text { collapse: true, .. });
+                        if let Some(Item::Text { raw, range, .. }) = ifc.items.get(idx) {
+                            if tl.text.is_empty() {
+                                tl.text.clone_from(raw);
+                            }
+                            push_clusters(tl, &gr, range.start, (origin.0 + dx, if hangs { visible } else { f32::INFINITY }));
+                        }
                         let right = if hangs { right.min(visible) } else { right };
                         if right > gr.offset() || !hangs {
                             let sm = gr.span_metrics();
@@ -447,6 +453,24 @@ impl Walk<'_, '_> {
             }
         }
         Some(out)
+    }
+}
+
+/// Adds the clusters of `gr`, whose text starts at byte `start` of the block's text. No cluster reaches past `limit` on its line.
+fn push_clusters(tl: &mut TextLayout, gr: &parley::layout::GlyphRun<'_, u32>, start: usize, (left, limit): (f32, f32)) {
+    let line = tl.line_rects.len().saturating_sub(1) as u32;
+    let mut x = gr.offset();
+    for c in gr.run().visual_clusters().filter(|c| c.style_index() == gr.style_index()) {
+        let range = c.text_range();
+        let (from, to) = (x.min(limit), (x + c.advance()).min(limit));
+        tl.clusters.push(TextCluster {
+            start: range.start.saturating_sub(start) as u32,
+            end: range.end.saturating_sub(start) as u32,
+            line,
+            x: left + from,
+            w: to - from,
+        });
+        x += c.advance();
     }
 }
 

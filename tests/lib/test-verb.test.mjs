@@ -1,15 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { VERBS, stripChromeNoise, commitsBehind, staleNote } from '../../harness/cli/verbs.mjs';
+import { VERBS, commitsBehind, staleNote } from '../../harness/cli/verbs.mjs';
 import { testSteps, SERIAL_TESTS } from '../../harness/dev/verbs.mjs';
 import { parseAt, compareProblem } from '../../harness/media/compare-frames.mjs';
 import { UsageError } from '../../harness/cli/parse.mjs';
-
-test('stripChromeNoise drops the known Chrome lines and keeps the rest', () => {
-  const text = 'a\n[1:2] task_policy_set TASK_CATEGORY_POLICY failed: (os/kern) invalid argument\nCVDisplayLinkCreateWithCGDisplay failed\nreal error\n';
-  assert.equal(stripChromeNoise(text), 'a\nreal error\n');
-});
 
 test('staleNote names the commit count only when the checkout is behind; commitsBehind takes the larger local ref', () => {
   assert.equal(staleNote(0), '');

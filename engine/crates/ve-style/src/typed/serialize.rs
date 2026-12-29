@@ -2,8 +2,10 @@
 //! a unitless `line-height` as px, a 2D `transform` as a matrix, minimal shorthands.
 
 use lightningcss::stylesheet::PrinterOptions;
-use lightningcss::traits::ToCss;
+use lightningcss::traits::{Parse, ToCss};
+use lightningcss::values::color::CssColor;
 
+use super::convert::resolve_css_color;
 use super::registry::{ComputedStyle, Longhand};
 use super::types::*;
 use crate::Rgba;
@@ -63,6 +65,36 @@ fn alpha(a: u8) -> String {
 
 pub fn rgba_text(c: Rgba) -> String {
     if c.a == 255 { format!("rgb({}, {}, {})", c.r, c.g, c.b) } else { format!("rgba({}, {}, {}, {})", c.r, c.g, c.b, alpha(c.a)) }
+}
+
+/// `text` with each colour outside a `url()` or a string written as `rgb()` or `rgba()`.
+fn with_rgb_colors(text: &str, current: Rgba) -> String {
+    let word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '#' | '.' | '%');
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let literal = match first {
+            '"' | '\'' => Some(rest[1..].find(first).map_or(rest.len(), |i| i + 2)),
+            _ if rest.starts_with("url(") => Some(rest.find(')').map_or(rest.len(), |i| i + 1)),
+            c if !word(c) => Some(c.len_utf8()),
+            _ => None,
+        };
+        let end = literal.unwrap_or_else(|| rest.find(|c| !word(c)).unwrap_or(rest.len()));
+        let (token, after) = rest.split_at(end);
+        let colour = if literal.is_none() && !after.starts_with('(') { color_of(token, current) } else { None };
+        out.push_str(&colour.map_or_else(|| token.to_string(), rgba_text));
+        rest = after;
+    }
+    out
+}
+
+/// The colour a hex or a colour name stands for.
+fn color_of(token: &str, current: Rgba) -> Option<Rgba> {
+    let letters = token.starts_with(|c: char| c.is_ascii_alphabetic());
+    if !letters && !token.starts_with('#') {
+        return None;
+    }
+    resolve_css_color(&CssColor::parse_string(token).ok()?, current).ok()
 }
 
 fn degrees(rad: f32) -> String {
@@ -167,8 +199,8 @@ fn transform_list(ops: &[TransformOp]) -> String {
     if ops.is_empty() { "none".into() } else { ops.iter().map(op_text).collect::<Vec<_>>().join(" ") }
 }
 
-/// Chrome prints a transform as the matrix of the whole list; a percentage in a translate needs the box, so it stays a function.
-fn transform_matrix(ops: &[TransformOp]) -> String {
+/// The matrix of the whole list; a percentage in a translate needs the box, so it stays a function (`ve_paint::resolved_text` has the box).
+pub fn transform_text(ops: &[TransformOp]) -> String {
     if ops.is_empty() {
         return "none".into();
     }
@@ -180,6 +212,11 @@ fn transform_matrix(ops: &[TransformOp]) -> String {
         }
     }
     format!("matrix({})", acc.iter().map(|v| num(*v)).collect::<Vec<_>>().join(", "))
+}
+
+pub fn origin_text(o: Origin) -> String {
+    let depth = if o.z == 0.0 { String::new() } else { format!(" {}", px(o.z)) };
+    format!("{} {}{depth}", lp(o.x), lp(o.y))
 }
 
 fn decoration_line(l: TextDecorationLine) -> String {
@@ -415,7 +452,7 @@ impl ComputedStyle {
             }
             Longhand::Color => rgba_text(self.color),
             Longhand::Opacity => num(self.opacity),
-            Longhand::Transform => transform_matrix(&self.transform),
+            Longhand::Transform => transform_text(&self.transform),
             Longhand::Translate => match self.translate {
                 None => "none".into(),
                 Some((x, y, z)) if z != 0.0 => format!("{} {} {}", lp(x), lp(y), px(z)),
@@ -434,13 +471,10 @@ impl ComputedStyle {
                 Some((x, y, _)) => format!("{} {}", num(x), num(y)),
             },
             Longhand::Perspective => self.perspective.map_or_else(|| "none".into(), px),
-            Longhand::PerspectiveOrigin => format!("{} {}", lp(self.perspective_origin.x), lp(self.perspective_origin.y)),
+            Longhand::PerspectiveOrigin => origin_text(self.perspective_origin),
             Longhand::TransformStyle => self.transform_style.as_css().into(),
             Longhand::BackfaceVisibility => self.backface_visibility.as_css().into(),
-            Longhand::TransformOrigin => match self.transform_origin {
-                o if o.z != 0.0 => format!("{} {} {}", lp(o.x), lp(o.y), px(o.z)),
-                o => format!("{} {}", lp(o.x), lp(o.y)),
-            },
+            Longhand::TransformOrigin => origin_text(self.transform_origin),
             Longhand::Filter => filters(&self.filter, cx),
             Longhand::BackdropFilter => filters(&self.backdrop_filter, cx),
             Longhand::TextShadow => {
@@ -460,6 +494,7 @@ impl ComputedStyle {
             Longhand::ClipPath => self.clip_path.as_ref().map_or_else(|| "none".into(), css),
             Longhand::MixBlendMode => self.mix_blend_mode.as_css().into(),
             Longhand::Isolation => self.isolation.as_css().into(),
+            Longhand::PointerEvents => self.pointer_events.as_css().into(),
             Longhand::ZIndex => self.z_index.map_or_else(|| "auto".into(), |z| z.to_string()),
             Longhand::Visibility => self.visibility.as_css().into(),
             Longhand::Content => match &self.content {
@@ -492,7 +527,7 @@ impl ComputedStyle {
                 if self.background_image.is_empty() {
                     "none".into()
                 } else {
-                    list(&self.background_image, css)
+                    list(&self.background_image, |i| with_rgb_colors(&css(i), self.color))
                 }
             }
             Longhand::BackgroundPositionX => list(&self.background_position_x, |l| lp(*l)),
@@ -509,7 +544,7 @@ impl ComputedStyle {
                 if self.mask_image.is_empty() {
                     "none".into()
                 } else {
-                    list(&self.mask_image, css)
+                    list(&self.mask_image, |i| with_rgb_colors(&css(i), self.color))
                 }
             }
             Longhand::MaskPosition => list(&self.mask_position, |o| format!("{} {}", lp(o.x), lp(o.y))),

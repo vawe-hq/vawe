@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "Vawe: HTML to video framework",
-  "description": "Vawe is an open-source HTML to video framework for programmatic video and motion graphics as code. A film is one HTML page written in CSS, Web Animations, SVG, canvas or three.js. The renderer seeks the page frame by frame in its own Rust engine or in headless Chrome, mixes the audio tags offline and encodes a deterministic mp4 with ffmpeg. It ships agent skills for Claude Code and other coding agents. An alternative to Remotion, HyperFrames and Motion Canvas.",
+  "description": "Vawe is an open-source HTML to video framework for programmatic video and motion graphics as code. A film is one HTML page written in CSS, Web Animations, SVG, canvas or three.js. The renderer seeks the page frame by frame in its own Rust engine, mixes the audio tags offline and encodes a deterministic mp4 with ffmpeg. It ships agent skills for Claude Code and other coding agents. An alternative to Remotion, HyperFrames and Motion Canvas.",
   "branch": "main",
   "folders": [
     "guides",

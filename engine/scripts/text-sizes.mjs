@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Places the letter H at every font size from 8 to 200 px, in sans-serif, serif and monospace, with
-// line-height normal and 1.3, two lines per sample, renders the pages with the engine and with Chrome
-// and reports how many sizes put both baselines on the same pixel as Chrome.
+// line-height normal and 1.3, two lines per sample, renders the pages with the engine
+// and reports how many sizes put both baselines on the same pixel as the reference pictures.
 //
-//   node engine/scripts/text-sizes.mjs [--engine <bin>] [--vawe <checkout>] [--list]
+//   node engine/scripts/text-sizes.mjs [--engine <bin>] [--list]
 //
-// Pages go to tests/text-sizes/pages, Chrome refs are cached by page hash in tests/text-sizes/refs.
+// Pages go to tests/text-sizes/pages. The reference of a page is tests/text-sizes/refs/<page hash>.png.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -27,7 +27,6 @@ const LINE_HEIGHTS = ['normal', '1.3'];
 const { values: opt } = parseArgs({
   options: {
     engine: { type: 'string', default: process.env.VAWE_ENGINE || path.join(repo, 'target', 'release', 'vawe-engine') },
-    vawe: { type: 'string', default: path.join(repo, '..') },
     list: { type: 'boolean', default: false },
   },
 });
@@ -121,7 +120,6 @@ function bottoms(img, p) {
 }
 
 fs.mkdirSync(pagesDir, { recursive: true });
-fs.mkdirSync(refsDir, { recursive: true });
 fs.mkdirSync(outDir, { recursive: true });
 const sizes = Array.from({ length: 193 }, (_, i) => i + 8);
 const sets = [];
@@ -138,11 +136,8 @@ for (const family of FAMILIES) {
 }
 if (opt.list) { for (const s of sets) console.log(s.name, s.samples.length); process.exit(0); }
 
-for (const set of sets.filter((s) => !fs.existsSync(s.ref))) {
-  if (!opt.vawe) throw new Error(`no Chrome ref for ${set.name}: pass --vawe or set VAWE_REPO`);
-  console.log(`chrome ref ${set.name}`);
-  execFileSync('bin/vawe', ['frame', set.file, '--at', '0', '--out', set.ref], { cwd: opt.vawe, stdio: 'ignore' });
-}
+const missing = sets.filter((s) => !fs.existsSync(s.ref)).map((s) => s.name);
+if (missing.length) throw new Error(`no reference picture for ${missing.join(', ')}: put back the page or its png in tests/text-sizes/refs`);
 
 const tally = new Map();
 const off = [];
@@ -158,7 +153,7 @@ for (const set of sets) {
     t.n++;
     if (ok && ok[0]) t.first++;
     if (ok && ok[0] && ok[1]) t.both++;
-    else off.push(`${key} ${p.s}px chrome ${a.map((v) => (v - p.y).toFixed(2)).join('/')} engine ${b.map((v) => (v - p.y).toFixed(2)).join('/')}`);
+    else off.push(`${key} ${p.s}px reference ${a.map((v) => (v - p.y).toFixed(2)).join('/')} engine ${b.map((v) => (v - p.y).toFixed(2)).join('/')}`);
   }
   tally.set(key, t);
 }

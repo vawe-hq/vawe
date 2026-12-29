@@ -5,7 +5,8 @@
 // Waivers are ignored: the point is the raw firing rate of a check over a set of pages (the false-flag baseline).
 import fs from 'node:fs';
 import path from 'node:path';
-import { resolveFrame, openPage, settle, probePage, readPageMeta } from '../media/render-page.mjs';
+import { resolveFrame, openPage, readPageMeta } from '../media/page-open.mjs';
+import { probePage } from '../media/page-probe.mjs';
 import { createChecks } from '../lib/check-runner.mjs';
 import { motionLint, recordsFromBoxes, mergeRecords } from '../lib/motion-lint.mjs';
 import { probeLayoutLint, namedText } from '../lib/layout-lint.mjs';
@@ -22,10 +23,8 @@ function lightChecks(pagePath) {
 
 async function sweepOne(pagePath) {
   const frame = resolveFrame(pagePath, {});
-  const { page, url, close } = await openPage(pagePath, frame, { final: false });
+  const { page, close } = await openPage(pagePath, frame);
   try {
-    await page.goto(url, { waitUntil: 'load' });
-    await settle(page);
     const dur = await resolveDuration(pagePath);
     const { motion, probe } = await probePage(page, dur, pagePath, { checks: lightChecks(pagePath) });
     const records = motion.boxes ? mergeRecords(motion.records, recordsFromBoxes(motion.boxes)) : motion.records;

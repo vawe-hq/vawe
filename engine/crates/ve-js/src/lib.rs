@@ -133,15 +133,18 @@ struct PageFacts {
     render_fps: f64,
 }
 
-const BOOTSTRAP: [(&str, &str); 6] = [
+const BOOTSTRAP: [(&str, &str); 9] = [
     ("ve:web", include_str!("../js/web.js")),
     ("ve:dom", include_str!("../js/dom.js")),
+    ("ve:traverse", include_str!("../js/traverse.js")),
+    ("ve:range", include_str!("../js/range.js")),
+    ("ve:geometry", include_str!("../js/geometry.js")),
     ("ve:anim", include_str!("../js/anim.js")),
     ("ve:canvas", include_str!("../js/canvas.js")),
     ("ve:webgpu", include_str!("../js/webgpu.js")),
     ("ve:webgl", include_str!("../js/webgl.js")),
 ];
-/// The page contract: the copy under the page's root, so Chrome and this engine run one text, else the copy built in.
+/// The page contract: the copy under the page's root, else the copy built in.
 const CONTRACT_SCRIPTS: [(&str, &str); 2] =
     [("page-clock.js", include_str!("../../../../core/engine/page-clock.js")), ("page-seek.js", include_str!("../../../../core/engine/page-seek.js"))];
 

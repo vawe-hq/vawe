@@ -185,7 +185,7 @@
  },
  "typeface-default": {
   "file": "taste/rules/typeface-default.md",
-  "instead": "run `node scripts/brand/kit.mjs <url> <name> --init` and use the kit's face; with no brand, look at the bundled faces in assets/fonts, name the signal you want and reject your first instinct."
+  "instead": "read the face from the brand's own site and use it; with no brand, look at the bundled faces in assets/fonts, name the signal you want and reject your first instinct."
  },
  "typeface-system": {
   "file": "taste/rules/typeface-system.md",

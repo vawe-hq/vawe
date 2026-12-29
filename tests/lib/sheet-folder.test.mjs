@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { NEEDS_ENGINE } from '../fixtures/needs-engine.mjs';
 
 const SHEET = path.resolve('harness/media/sheet.mjs');
 const run = (dir, out) => spawnSync(process.execPath, [SHEET, dir, '--out', out], { encoding: 'utf8' });
 
-test('sheet of a folder of images is one tile per image, named by file', () => {
+test('sheet of a folder of images is one tile per image, named by file', NEEDS_ENGINE, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sheet-folder-'));
   try {
     for (const [name, colour] of [['b-second.png', 'red'], ['a-first.png', 'blue']]) {

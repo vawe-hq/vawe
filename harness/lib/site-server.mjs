@@ -1,10 +1,10 @@
-// The site server that `vawe new --from-url` and `vawe-dev check links` need: reuse a running one, or start `next dev` of the vawe.dev site for a localhost base and stop it afterwards.
+// The site server that `vawe-dev check links` needs: reuse a running one, or start `next dev` of the vawe.dev site for a localhost base and stop it afterwards.
 // The site lives in vawe-hq/vawe-site: a sibling checkout at ../vawe-site, or the folder in VAWE_SITE_DIR.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { REPO_ROOT } from './render-harness.mjs';
+import { REPO_ROOT } from './repo-server.mjs';
 import { scratch } from './scratch.mjs';
 import { withFileLock } from './file-lock.mjs';
 

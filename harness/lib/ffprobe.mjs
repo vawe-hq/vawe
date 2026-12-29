@@ -7,6 +7,13 @@ export function mediaDuration(file, fallback = null) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
+/** Seconds one frame of the primary video stream lasts, or null when unreadable. */
+export function frameSeconds(file) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=avg_frame_rate', '-of', 'csv=p=0', file], { encoding: 'utf8' });
+  const [frames, seconds] = (r.stdout || '').trim().split('/').map(Number);
+  return frames > 0 && seconds > 0 ? seconds / frames : null;
+}
+
 /** Returns true when `file` contains at least one audio stream. */
 export function hasAudioStream(file) {
   const r = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', file], { encoding: 'utf8' });

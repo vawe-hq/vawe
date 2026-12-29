@@ -1,13 +1,12 @@
 #!/bin/sh
-# Builds ANGLE (libEGL, libGLESv2; Metal backend only) at the revision of the pinned Chrome and installs it where
-# vawe-engine looks for it (~/.cache/vawe-engine/angle). The revision is `angle_revision` in Chromium's DEPS at the
-# Chrome version in .puppeteerrc.cjs. About 9 GB of disk and 15 minutes on an M-series Mac.
+# Builds ANGLE (libEGL, libGLESv2; Metal backend only) at the revision that ANGLE_REVISION in
+# engine/crates/ve-js/src/webgl.rs names, and installs it where vawe-engine looks for it (~/.cache/vawe-engine/angle).
+# About 9 GB of disk and 15 minutes on an M-series Mac.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-CHROME=${CHROME:-$(sed -n "s/.* chrome: { version: '\([0-9.]*\)'.*/\1/p" "$ROOT/.puppeteerrc.cjs")}
 WORK=${WORK:-$HOME/.cache/vawe-engine/angle-build}
 OUT=${OUT:-$HOME/.cache/vawe-engine/angle}
-REV=$(curl -sf "https://chromium.googlesource.com/chromium/src/+/refs/tags/$CHROME/DEPS?format=TEXT" | base64 -d | sed -n "s/.*'angle_revision': '\([0-9a-f]*\)'.*/\1/p")
+REV=$(sed -n 's/^.*ANGLE_REVISION: &str = "\([0-9a-f]*\)";.*$/\1/p' "$ROOT/engine/crates/ve-js/src/webgl.rs")
 mkdir -p "$WORK"
 cd "$WORK"
 [ -d depot_tools ] || git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
@@ -29,5 +28,5 @@ ninja -C out/Release libEGL libGLESv2
 mkdir -p "$OUT"
 cp out/Release/libEGL.dylib out/Release/libGLESv2.dylib "$OUT/"
 cp LICENSE "$OUT/LICENSE-ANGLE"
-echo "angle $REV (Chrome $CHROME), Metal only" > "$OUT/REVISION"
+echo "angle $REV, Metal only" > "$OUT/REVISION"
 echo "installed ANGLE $REV in $OUT"

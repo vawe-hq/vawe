@@ -1,6 +1,6 @@
 // A WAAPI `translate` animation on an element with backdrop-filter is drawn at its in-between position in a draft and a final,
 // not only when it ends. The fixture sits outside tests/fixtures/pages so e2e does not render it.
-// Needs Chrome and ffmpeg.   node --test tests/media/render-backdrop-move.test.mjs
+// Needs ffmpeg.   node --test tests/media/render-backdrop-move.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

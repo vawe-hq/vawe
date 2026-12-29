@@ -1,5 +1,5 @@
 // A CSS 3D plane that crosses the camera plane (part of it in front of the camera, part of it behind): its projection divides by
-// zero at the camera, and Chrome can drop the whole 3D layer, so the page draws only its ground and the checks blame a 404.
+// zero at the camera, and the renderer can drop the whole 3D layer, so the page draws only its ground and the checks blame a 404.
 
 /**
  * Runs in the page, at the current seek: [{ label, reach, perspective }] for each element in a preserve-3d chain under a `perspective`
@@ -48,7 +48,7 @@ export function cameraPlaneLine(found) {
   if (!rows.length) return '';
   const top = rows[0];
   const names = rows.slice(0, 3).map((r) => `${r.label} (reaches ${r.reach} px, ${r.reach - r.perspective} px past the camera at perspective ${r.perspective} px)`).join(', ');
-  return `a 3D plane crosses the camera plane: ${names}. Chrome can drop the whole 3D layer then, so the scene may not be drawn. Raise \`perspective\` above ${top.reach} px or shorten the plane's depth so its far edge stays under ${top.perspective} px`;
+  return `a 3D plane crosses the camera plane: ${names}. The renderer can drop the whole 3D layer then, so the scene may not be drawn. Raise \`perspective\` above ${top.reach} px or shorten the plane's depth so its far edge stays under ${top.perspective} px`;
 }
 
 /** Samples the page's camera-plane crossings at each of `seconds` (`seek` is a layout-only seek, async) and returns the rows; no seek when the page has no perspective. */

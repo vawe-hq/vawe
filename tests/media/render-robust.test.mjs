@@ -1,4 +1,4 @@
-// A navigation timeout retries once with a longer limit; a draft that fails or is killed writes a failed `dev` line to runs.jsonl.
+// A draft that fails or is killed writes a failed `dev` line to runs.jsonl.
 //   node --test --test-concurrency=1 tests/media/render-robust.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,47 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { gotoLoaded } from '../../harness/media/render-page.mjs';
 
 const RENDER = path.resolve('harness/media/render-page.mjs');
-const fakePage = (failures) => {
-  const calls = [];
-  const handlers = {};
-  return {
-    calls, handlers,
-    on: (name, fn) => { handlers[name] = fn; },
-    evaluate: async () => true,
-    goto: async (url, o) => { calls.push(o.timeout); if (calls.length <= failures) throw Object.assign(new Error('Navigation timeout of 30000 ms exceeded'), { name: 'TimeoutError' }); },
-  };
-};
-
-test('one navigation timeout retries with a longer limit', async () => {
-  const page = fakePage(1);
-  await gotoLoaded(page, 'http://x');
-  assert.equal(page.calls.length, 2);
-  assert.ok(page.calls[1] > page.calls[0]);
-});
-
-test('a second timeout fails, and another error is not retried', async () => {
-  const twice = fakePage(2);
-  await assert.rejects(gotoLoaded(twice, 'http://x'), /Navigation timeout/);
-  assert.equal(twice.calls.length, 2);
-  const other = { calls: 0, on() {}, goto: async () => { other.calls++; throw new Error('net::ERR_CONNECTION_REFUSED'); } };
-  await assert.rejects(gotoLoaded(other, 'http://x'), /ERR_CONNECTION_REFUSED/);
-  assert.equal(other.calls, 1);
-});
-
-test('a stalled load with an unfinished request fails at once and names the request and the console error', async () => {
-  const page = fakePage(1);
-  const goto = page.goto;
-  page.goto = async (url, o) => {
-    page.handlers.request({ resourceType: () => 'media', url: () => 'http://x/assets/sfx/pop1.mp3' });
-    page.handlers.console({ type: () => 'error', text: () => 'Failed to decode' });
-    return goto(url, o);
-  };
-  await assert.rejects(gotoLoaded(page, 'http://x', 'films/a/page.html'), (e) => /no load event after 30 s/.test(e.message) && /media http:\/\/x\/assets\/sfx\/pop1\.mp3/.test(e.message) && /console error: Failed to decode/.test(e.message));
-  assert.equal(page.calls.length, 1);
-});
 
 function runDraft(cwd, page, env, onLine) {
   return new Promise((resolve) => {

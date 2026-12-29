@@ -340,7 +340,7 @@
   hide('devicePixelRatio', info.deviceScale);
   hide('scrollX', 0); hide('scrollY', 0); hide('pageXOffset', 0); hide('pageYOffset', 0);
   hide('screen', { width: info.width, height: info.height, availWidth: info.width, availHeight: info.height, colorDepth: 24, pixelDepth: 24 });
-  hide('navigator', { userAgent: 'Mozilla/5.0 (vawe) HeadlessChrome/120.0', language: 'en-US', languages: ['en-US'], platform: 'Linux', hardwareConcurrency: 4, webdriver: false, onLine: true, maxTouchPoints: 0, vendor: 'Google Inc.' });
+  hide('navigator', { userAgent: 'Mozilla/5.0 (vawe-engine)', language: 'en-US', languages: ['en-US'], platform: 'Linux', hardwareConcurrency: 4, webdriver: false, onLine: true, maxTouchPoints: 0, vendor: '' });
   hide('history', { length: 1, state: null, pushState() {}, replaceState() {}, back() {}, forward() {} });
   const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
   hide('localStorage', mem());

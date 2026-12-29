@@ -1,6 +1,6 @@
 // A draft at the default half size renders to the same frames twice: the browser's own downscale of a
 // WebGL page gave different pixels run to run, so the draft captures full size and ffmpeg scales it.
-// Needs Chrome and ffmpeg.   node --test tests/media/render-draft-halfsize-determinism.test.mjs
+// Needs ffmpeg.   node --test tests/media/render-draft-halfsize-determinism.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

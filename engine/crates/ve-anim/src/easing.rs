@@ -37,6 +37,26 @@ impl Easing {
         }
     }
 
+    /// The easing as `getComputedStyle` and `getKeyframes()` print it.
+    pub fn text(&self) -> String {
+        match self {
+            Easing::Linear => "linear".into(),
+            e if *e == Easing::EASE => "ease".into(),
+            e if *e == Easing::EASE_IN => "ease-in".into(),
+            e if *e == Easing::EASE_OUT => "ease-out".into(),
+            e if *e == Easing::EASE_IN_OUT => "ease-in-out".into(),
+            Easing::CubicBezier(x1, y1, x2, y2) => format!("cubic-bezier({x1}, {y1}, {x2}, {y2})"),
+            Easing::Steps(n, Jump::End) => format!("steps({n})"),
+            Easing::Steps(n, Jump::Start) => format!("steps({n}, start)"),
+            Easing::Steps(n, Jump::None) => format!("steps({n}, jump-none)"),
+            Easing::Steps(n, Jump::Both) => format!("steps({n}, jump-both)"),
+            Easing::LinearPoints(points) => {
+                let stops: Vec<String> = points.iter().map(|(at, out)| format!("{} {}%", short(*out), short(at * 100.0))).collect();
+                format!("linear({})", stops.join(", "))
+            }
+        }
+    }
+
     /// Parses a CSS `<easing-function>`; `None` when the text is not one.
     pub fn parse(text: &str) -> Option<Easing> {
         let text = text.trim().to_ascii_lowercase();
@@ -84,6 +104,11 @@ impl Easing {
             _ => None,
         }
     }
+}
+
+/// Six decimals at most, without trailing zeros.
+fn short(v: f64) -> f64 {
+    (v * 1e6).round() / 1e6
 }
 
 fn parse_linear(args: &[&str]) -> Option<Easing> {
@@ -250,6 +275,23 @@ mod tests {
         assert_eq!(Easing::parse("steps(1, jump-none)"), None);
         assert_eq!(Easing::parse("cubic-bezier(2, 0, 0.5, 1)"), None);
         assert_eq!(Easing::parse("nope"), None);
+    }
+
+    #[test]
+    fn text_reads_back_as_the_same_easing() {
+        for s in [
+            "linear",
+            "ease",
+            "ease-in-out",
+            "cubic-bezier(0.2, 0, 0, 1)",
+            "steps(4)",
+            "steps(4, start)",
+            "steps(3, jump-none)",
+            "steps(3, jump-both)",
+            "linear(0 0%, 0.3 20%, 1 100%)",
+        ] {
+            assert_eq!(Easing::parse(s).unwrap().text(), s);
+        }
     }
 
     #[test]

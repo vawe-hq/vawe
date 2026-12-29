@@ -5,7 +5,8 @@
 // Without: one still per direction from films/<name>/directions.html.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openPage, seekAll, resolveFrame, settle, renderPage } from './render-page.mjs';
+import { openPage, resolveFrame } from './page-open.mjs';
+import { renderPage } from './render-page.mjs';
 import { pageStill } from './still.mjs';
 import { resolveDuration } from './page-duration.mjs';
 import { fontFaceCss } from './storyboard.mjs';
@@ -52,15 +53,17 @@ async function shootTestPage(id, pagePath, dir) {
 const readAspect = (pagePath) => resolveFrame(pagePath).aspect;
 
 async function shootSheet(sheet, count, dir) {
-  const opened = await openPage(sheet, resolveFrame(sheet, { final: true }), { warm: true });
+  const opened = await openPage(sheet, resolveFrame(sheet, { final: true }));
   const out = [];
   try {
-    if (!opened.reused) { await opened.page.goto(opened.url, { waitUntil: 'load' }); await settle(opened.page); await opened.markWarm?.(); }
-    await seekAll(opened.page, 0);
-    const frames = await opened.page.$$('figure .frame');
-    for (let i = 0; i < Math.min(count, frames.length); i++) {
+    await opened.page.seek(0);
+    const boxes = await opened.page.evaluate(() => [...document.querySelectorAll('figure .frame')].map((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+    for (const [i, clip] of boxes.slice(0, count).entries()) {
       const file = `${'abcdefgh'[i]}-key.png`;
-      await frames[i].screenshot({ path: path.join(dir, file) });
+      await opened.page.screenshot({ path: path.join(dir, file), clip });
       out.push({ src: `${path.basename(dir)}/${file}` });
     }
   } finally {

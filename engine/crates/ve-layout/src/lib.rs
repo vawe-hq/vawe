@@ -16,6 +16,7 @@ mod list;
 mod map;
 #[cfg(feature = "engine")]
 pub mod outline;
+mod text_part;
 mod text_style;
 
 #[cfg(feature = "engine")]
@@ -24,6 +25,7 @@ pub use engine::TaffyLayout;
 pub use fonts::{load_font_registry, to_sfnt};
 #[cfg(feature = "engine")]
 pub use line::{LineShaper, ShapedLine};
+pub use text_part::TextCluster;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -126,6 +128,10 @@ pub struct TextLayout {
     pub runs: Vec<GlyphRun>,
     pub line_rects: Vec<Rect>,
     pub fragments: Vec<TextFragment>,
+    /// The text as it is drawn: white space collapsed, `text-transform` applied. Only the text of a node has it.
+    pub text: String,
+    /// The clusters of `text`, in visual order.
+    pub clusters: Vec<TextCluster>,
     /// A `disc`, `circle` or `square` list marker, painted in the text colour.
     pub symbol: Option<Symbol>,
 }

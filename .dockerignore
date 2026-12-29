@@ -2,7 +2,6 @@
 *
 !package.json
 !package-lock.json
-!.puppeteerrc.cjs
 !bin/vawe
 !bin/vawe-dev
 !AGENTS.md

@@ -11,7 +11,7 @@ const RULES = [
   { re: /^core\/engine\/|^tests\/fixtures\/pages\//, kind: 'page runtime, shared with the native engine', checks: ['unit', 'e2e', 'engine'] },
   { re: /^(AGENTS|CLAUDE)\.md$|^(skills|prompts|taste)\/.*\.md$/, kind: 'agent docs', checks: ['unit'] },
   { re: /^(films|assets|resources)\//, kind: 'render input', checks: ['e2e'] },
-  { re: /^(core|harness|quality|bin|themes|generators|vendor|studio|taste|tests|\.githooks|\.github)\/|^(package\.json|package-lock\.json|Makefile|\.chrome-version|\.oxlintrc\.json)$/, kind: 'framework', checks: ['unit', 'e2e'] },
+  { re: /^(core|harness|quality|bin|themes|generators|vendor|studio|taste|tests|\.githooks|\.github)\/|^(package\.json|package-lock\.json|Makefile|\.oxlintrc\.json)$/, kind: 'framework', checks: ['unit', 'e2e'] },
 ];
 
 const EXAMPLES = 3;

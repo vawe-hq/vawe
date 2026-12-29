@@ -123,7 +123,7 @@ export class MeasureTimeout extends Error {}
 export const measureLimitS = (env = process.env) => (Number(env.VAWE_MEASURE_TIMEOUT) > 0 ? Number(env.VAWE_MEASURE_TIMEOUT) : 300);
 
 export async function measurePage(pagePath, { aspect, log = console.error, limitS = measureLimitS(), now = Date.now } = {}) {
-  const { readPageMeta, resolveFrame, openPage, settle } = await import('./render-page.mjs');
+  const { readPageMeta, resolveFrame, openPage } = await import('./page-open.mjs');
   const dur = await resolveDuration(pagePath);
   if (!(dur > 0)) die(`${pagePath} has no <meta name="duration" content="seconds">`);
   const fps = Number(readPageMeta(pagePath, 'fps')) || 30;
@@ -132,9 +132,7 @@ export async function measurePage(pagePath, { aspect, log = console.error, limit
   const opened = await openPage(pagePath, frame);
   try {
     const { page } = opened;
-    await page.goto(opened.url, { waitUntil: 'load' });
-    await page.evaluate((t) => window.__pageSeek(t, window, true), 0);
-    await settle(page);
+    await page.seek(0, { layout: true });
     const table = await page.evaluate(pageInit);
     await page.evaluate(`window.__rsMeasure = ${pageMeasure}`);
     if (n * table.length > MAX_CELLS) die(`${n} frames x ${table.length} elements is too large to hold; pass a shorter page or a lower <meta name="fps">`);
@@ -144,7 +142,8 @@ export async function measurePage(pagePath, { aspect, log = console.error, limit
     const until = now() + limitS * 1000;
     for (let f = 0; f < n; f++) {
       if (now() > until) throw new MeasureTimeout(`stopped at frame ${f} of ${n} after ${limitS} s`);
-      frames.push(await page.evaluate(async (t) => { await window.__pageSeek(t, window, true); return window.__rsMeasure(); }, f / fps));
+      await page.seek(f / fps, { layout: true });
+      frames.push(await page.evaluate('window.__rsMeasure()'));
       if (f % step === 0 || f === n - 1) {
         (await page.evaluate(pageTexts)).forEach((s, i) => { if (s.length > texts[i].length) texts[i] = s; });
       }

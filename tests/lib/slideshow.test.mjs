@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { slideshowTells, slideshowLines } from '../../harness/lib/slideshow.mjs';
+import { NEEDS_ENGINE } from '../fixtures/needs-engine.mjs';
 
 const rec = (target, delay, over = {}) => ({ target, id: 'enter', props: ['opacity'], delay, duration: 0.5, easing: 'linear', opacity: [0, 1], kf: {}, ...over });
 const out = (target, delay, over = {}) => rec(target, delay, { id: 'leave', opacity: [1, 0], ...over });
@@ -83,7 +84,7 @@ test('film shape alone never fires on fewer than the repeat counts', () => {
   assert.deepEqual(slideshowTells({ worlds: [world('a', 0, 2), world('b', 2, 4)], records: [rec('x', 0), rec('y', 2)] }).tells, []);
 });
 
-test('vawe check slideshow: the classic fixture page fires, the varied page passes', () => {
+test('vawe check slideshow: the classic fixture page fires, the varied page passes', NEEDS_ENGINE, () => {
   const run = (f) => spawnSync(process.execPath, ['quality/gates/slideshow.mjs', `tests/fixtures/pages/slideshow-${f}.html`], { encoding: 'utf8' });
   const bad = run('classic');
   assert.equal(bad.status, 0);

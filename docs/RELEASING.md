@@ -9,15 +9,16 @@ One tag releases the CLI and the engine. They have the same version, and `packag
    `release` workflow by hand on `main` too: `gh workflow run release.yml`. It builds the four engine packages and
    publishes nothing. Continue when both pass.
 3. Raise the version: `npm version minor` (or `patch`, `major`). It writes every file that holds the version, commits, and makes the tag `v<version>`.
-4. Push the commit and the tag: `git push --follow-tags`.
-5. The workflow builds each platform, makes the GitHub release with the binaries and their sha256 files, and publishes to npm.
-6. Check a clean install: `cd "$(mktemp -d)" && npm install github:vawe-hq/vawe#v<version> && npx vawe doctor`.
+4. Push the tag first: `git push origin v<version>`. An install downloads the engine of its version from the release, so `main` must not have the new version before the release does.
+5. The workflow builds each platform, makes the GitHub release with the engine packages and their sha256 files, and publishes to npm.
+6. When the release is there, push `main`: `git push`.
+7. Check a clean install: `cd "$(mktemp -d)" && npm install github:vawe-hq/vawe#v<version> && npx vawe doctor`.
 
 ## The first release with the engine
 
 npm accepts a trusted publisher only for a package that exists. So a person publishes the first version by hand.
 
-1. Do steps 1 to 4 above. The repository variable `PUBLISH_NPM` is not set yet, so the workflow stops after the GitHub release.
+1. Do steps 1 to 6 above. The repository variable `PUBLISH_NPM` is not set yet, so the workflow stops after the GitHub release.
 2. Run `gh release download v<version> --dir dist`.
 3. Run `npm login`, then `node engine/packaging/publish.mjs dist --dry-run`, then the same command without `--dry-run`.
 4. On npmjs.com, open each package (`@vawe/cli` and the four `@vawe/engine-*`). Set its trusted publisher to the repository `vawe-hq/vawe` and the workflow `release.yml`.

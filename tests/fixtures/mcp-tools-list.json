@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "vawe_doctor",
-      "description": "Use when starting a session or debugging setup: checks Node 22+, ffmpeg, Chrome, fonts, and vawe plugin/hooks installation.",
+      "description": "Use when starting a session or debugging setup: checks Node 22+, ffmpeg, the engine, fonts, and vawe plugin/hooks installation.",
       "inputSchema": {
         "type": "object",
         "properties": {},

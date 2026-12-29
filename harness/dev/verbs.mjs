@@ -146,7 +146,7 @@ export const DEV_VERBS = [
     build: () => [{ script: 'harness/dev/sync-agent-tools.mjs', args: [] }],
   },
   {
-    name: 'doctor', summary: 'check node, ffmpeg, Chrome and the other tools; print the install line for each missing one',
+    name: 'doctor', summary: 'check node, ffmpeg, the engine and the other tools; print the install line for each missing one',
     positional: [],
     flags: [
       { name: 'quiet', type: 'bool', help: 'print only problems and write .vawe/doctor.json' },
@@ -190,7 +190,7 @@ export const DEV_VERBS = [
       DATA,
       { name: 'fps', type: 'number', default: 30, help: 'frames a second of the clips and the timeline, a whole number from 1 to 99' },
       { name: 'light', type: 'bool', help: 'the small zip a person downloads: a layer that moves is a PNG sequence (lossless, with alpha) when that is much smaller, and ProRes 4444 only where it is photographic or over 20 s; motion blur is off unless --blur says otherwise' },
-      { name: 'blur', type: 'number', default: '32, or 1 with --light', help: 'the most motion-blur subframes a frame, as vawe ship uses; 1 for none' },
+      { name: 'blur', type: 'number', default: '16, or 1 with --light', help: 'the most motion-blur subframes a frame, as vawe ship uses; 1 for none' },
       { name: 'out', type: 'path', default: 'out/<name>-template', help: 'the folder for the template folder, its zip and the work files' },
       { name: 'poster', type: 'path', help: 'also write the film\'s poster: one key frame as a 1280 wide webp, at this path (a template folder\'s poster.webp)' },
       { name: 'poster-at', type: 'number', help: 'with --poster: the second of the poster; default the page\'s spectacle meta, else 60% of the film' },

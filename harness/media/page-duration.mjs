@@ -5,6 +5,7 @@ import path from 'node:path';
 import { metaOf } from '../lib/page-meta.mjs';
 import { HOLD_RULE, lineNeed } from '../lib/read-hold.mjs';
 import { pageDigest } from '../lib/approval.mjs';
+import { openAt, resolveFrame } from './page-frame.mjs';
 
 // A draft renders at 30 fps and a final at 60: a length on the 1/30 s grid is a whole number of frames in both.
 const GRID_FPS = 30;
@@ -39,7 +40,7 @@ function readPageEnd() {
 }
 
 /**
- * { seconds, auto, endS?, holdS?, ignoredInfinite? } of a loaded, settled page (openPage, then settle). A stated number is returned as written.
+ * { seconds, auto, endS?, holdS?, ignoredInfinite? } of an open page (openPage). A stated number is returned as written.
  * Throws DurationError for an auto page with no finite animation: it drives time through window.seek alone, so only a number can say its length.
  */
 export async function lengthOfOpenPage(page, pagePath) {
@@ -59,14 +60,13 @@ export async function lengthOfOpenPage(page, pagePath) {
 const found = new Map();
 
 /**
- * The length of a page as an object, see lengthOfOpenPage. A stated number needs no browser. An auto page is measured at `frame` (the aspect
+ * The length of a page as an object, see lengthOfOpenPage. A stated number opens no page. An auto page is measured at `frame` (the aspect
  * the render uses, default the page's own), once per version of the page and the files it references; a render passes the number on in frame.duration.
  */
 export async function resolveLength(pagePath, frame = null) {
   const file = path.resolve(pagePath);
   const stated = statedLength(fs.readFileSync(file, 'utf8'));
   if (typeof stated === 'number') return { seconds: stated || 0, auto: false };
-  const { resolveFrame } = await import('./render-page.mjs');
   const at = resolveFrame(file, { aspect: frame?.aspect });
   const key = `${file}:${pageDigest(file)}:${at.width}x${at.height}`;
   if (!found.has(key)) found.set(key, measure(file, at));
@@ -80,13 +80,8 @@ export async function autoDuration(pagePath, frame = null) {
 }
 
 async function measure(file, frame) {
-  const { openPage, gotoLoaded, settle } = await import('./render-page.mjs');
-  const { page, url, close } = await openPage(file, frame, { final: false, measure: true });
-  try {
-    await gotoLoaded(page, url, file);
-    await settle(page);
-    return await lengthOfOpenPage(page, file);
-  } finally { await close(); }
+  const { page, close } = await openAt(file, frame);
+  try { return await lengthOfOpenPage(page, file); } finally { await close(); }
 }
 
 /** The length of a page in seconds: the number it states, or the auto length. 0 when the page has none. */

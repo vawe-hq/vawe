@@ -1,4 +1,4 @@
-// `vawe dev --param look=riso` renders the look, and every file it writes carries the params. Needs Chrome and ffmpeg.
+// `vawe dev --param look=riso` renders the look, and every file it writes carries the params. Needs ffmpeg.
 //   node --test tests/media/page-params-dev.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ const out = (name) => path.resolve('out', name);
 test('dev --param writes a draft, notes, checks, a still and a run event for the look', () => {
   const names = ['param-look-look-riso-draft.mp4', 'param-look-look-riso.dev.md', 'param-look-look-riso.checks.json', 'param-look-look-riso-draft-full.png', 'param-look-draft-full.png'];
   for (const n of names) fs.rmSync(out(n), { force: true });
-  const r = spawnSync(process.execPath, [path.resolve('bin/vawe'), 'dev', PAGE, '--silent', '--no-judge', '--engine', 'chrome', '--param', 'look=riso'], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [path.resolve('bin/vawe'), 'dev', PAGE, '--silent', '--no-judge', '--param', 'look=riso'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   for (const n of names.slice(0, 4)) assert.ok(fs.existsSync(out(n)), `${n} is missing`);
   assert.ok(!fs.existsSync(out('param-look-draft-full.png')), 'the look overwrote the plain still');

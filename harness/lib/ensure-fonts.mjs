@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { REPO_ROOT } from './render-harness.mjs';
+import { REPO_ROOT } from './repo-server.mjs';
 
 const FACE = /assets\/fonts\/([\w.-]+\.woff2)/g;
 const STYLESHEET_HREF = /<link\b[^>]*\bhref=["']([^"':]+\.css)["']/gi;
@@ -26,7 +26,7 @@ function pageSources(pagePath) {
   return [html, ...sheets.map((f) => fs.readFileSync(f, 'utf8'))];
 }
 
-/** Fetches the faces a page needs into this checkout, the one that serves assets/ to every page (preview-server.mjs pageMount), when any is missing, after one line saying so; true when the fetch ran. Offline the fetch fails and the render says what is missing. */
+/** Fetches the faces a page needs into this checkout, the one that serves assets/ to every page (harness/lib/repo-server.mjs), when any is missing, after one line saying so; true when the fetch ran. Offline the fetch fails and the render says what is missing. */
 export function ensurePageFonts(pagePath, { run, log = console.log } = {}) {
   const root = REPO_ROOT;
   const files = fontFilesIn(...pageSources(pagePath));

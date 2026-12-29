@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { noiseFrame } from '../../core/surfaces/lens.js';
-import { resolveFrame } from '../../harness/media/render-page.mjs';
+import { resolveFrame } from '../../harness/media/page-open.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 

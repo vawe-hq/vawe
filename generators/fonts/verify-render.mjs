@@ -8,13 +8,12 @@
 // for. Neither is visible in a diff.
 //
 // So the image puts the two side by side: the top row is three.js TextGeometry built from the
-// generated outlines; the bottom row is the SAME string set in the original woff2 by the browser,
+// generated outlines; the bottom row is the SAME string set in the original woff2 as page text,
 // at the same weight. If the pipeline is honest, they are the same typeface.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import puppeteer from 'puppeteer';
-import { serveRepo, SANDBOX_ARGS } from '../../harness/lib/render-harness.mjs';
+import { EnginePage } from '../../harness/lib/engine-page.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const name = process.argv[2] || 'Anybody';
@@ -28,9 +27,7 @@ if (!fs.existsSync(typefacePath)) {
 }
 const meta = JSON.parse(fs.readFileSync(typefacePath, 'utf8')).vawe;
 
-const { server, port } = await serveRepo();
-
-// The jsm addons import a bare "three" specifier, which a browser cannot resolve on its own.
+// The jsm addons import a bare "three" specifier, which needs an import map.
 const html = `<!doctype html><meta charset="utf-8">
 <script type="importmap">{"imports":{
   "three":"/node_modules/three/build/three.module.js",
@@ -46,7 +43,7 @@ const html = `<!doctype html><meta charset="utf-8">
 </style>
 <div class="tag">three.js TextGeometry &lt;- ${typefaceRel} (weight ${meta.weight ?? 'static'})</div>
 <canvas id="gl" width="2400" height="680"></canvas>
-<div class="tag">browser text &lt;- ${meta.source} (the same woff2, same weight) - these must be the same typeface</div>
+<div class="tag">page text &lt;- ${meta.source} (the same woff2, same weight) - these must be the same typeface</div>
 <div class="ref">${text}</div>
 <script type="module">
 import * as THREE from '/node_modules/three/build/three.module.js';
@@ -88,24 +85,22 @@ window.__vertexCount = geo.attributes.position.count;
 const tmp = path.join(repoRoot, `_glyphs-verify-${name}.html`);
 fs.writeFileSync(tmp, html);
 
-const browser = await puppeteer.launch({ headless: true, args: [...SANDBOX_ARGS, '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage();
-await page.setViewport({ width: 1240, height: 620, deviceScaleFactor: 1 });
-const errors = [];
-page.on('pageerror', (e) => errors.push(String(e)));
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(`http://127.0.0.1:${port}/${path.basename(tmp)}`, { waitUntil: 'networkidle0' });
+const out = `/tmp/glyphs-${name}.png`;
+let page, stats, errors;
 try {
-  await page.waitForFunction('window.__glyphsReady === true', { timeout: 30000 });
-} catch {
+  page = await EnginePage.open(tmp, { width: 1240, height: 620, root: repoRoot, duration: 1 });
+  await page.seek(0);
+  stats = await page.evaluate(() => ({ ready: window.__glyphsReady === true, glyphs: window.__glyphCount, verts: window.__vertexCount }));
+  errors = (await page.errors()).problems;
+  await page.screenshot({ path: out });
+} finally {
+  await page?.close();
+  fs.rmSync(tmp, { force: true });
+}
+if (!stats.ready) {
   console.error('\n✗ the page never finished building the geometry:\n  ' + (errors.join('\n  ') || '(no error reported)') + '\n');
-  await browser.close(); server.close(); fs.rmSync(tmp, { force: true });
   process.exit(1);
 }
-const stats = await page.evaluate(() => ({ glyphs: window.__glyphCount, verts: window.__vertexCount }));
-const out = `/tmp/glyphs-${name}.png`;
-await page.screenshot({ path: out });
-await browser.close(); server.close(); fs.rmSync(tmp, { force: true });
 
 // FontLoader reports a missing glyph via console.error and then silently substitutes '?'. That is a
 // substitution, so it is a failure here, not a warning.

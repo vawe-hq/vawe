@@ -392,6 +392,10 @@ keywords! {
     Visibility { Visible = "visible", Hidden = "hidden", Collapse = "collapse" }
     BlendMode { Normal = "normal", Multiply = "multiply", Screen = "screen", Overlay = "overlay", Darken = "darken", Lighten = "lighten", ColorDodge = "color-dodge", ColorBurn = "color-burn", HardLight = "hard-light", SoftLight = "soft-light", Difference = "difference", Exclusion = "exclusion", Hue = "hue", Saturation = "saturation", Color = "color", Luminosity = "luminosity" }
     Isolation { Auto = "auto", Isolate = "isolate" }
+    PointerEvents {
+        Auto = "auto", None = "none", VisiblePainted = "visiblepainted", VisibleFill = "visiblefill", VisibleStroke = "visiblestroke",
+        Visible = "visible", Painted = "painted", Fill = "fill", Stroke = "stroke", BoundingBox = "bounding-box", All = "all"
+    }
     TransformStyle { Flat = "flat", Preserve3d = "preserve-3d" }
     BackfaceVisibility { Visible = "visible", Hidden = "hidden" }
     TextDecorationStyle { Solid = "solid", Double = "double", Dotted = "dotted", Dashed = "dashed", Wavy = "wavy" }

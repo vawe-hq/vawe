@@ -6,7 +6,7 @@ export const EXIT = Object.freeze({
   ERROR: 1,
   USAGE: 2,
   CONTRACT: 3,
-  BROWSER: 4,
+  ENGINE: 4,
   IO: 5,
   REFUSED: 6,
 });
@@ -15,14 +15,12 @@ export const EXIT = Object.freeze({
 export const EXIT_CAUSE = Object.freeze({
   [EXIT.USAGE]: 'bad arguments',
   [EXIT.CONTRACT]: 'page breaks the contract',
-  [EXIT.BROWSER]: 'browser or render slot',
+  [EXIT.ENGINE]: 'engine or render slot',
   [EXIT.IO]: 'file or IO',
   [EXIT.REFUSED]: 'refused by a gate',
 });
 
-export const EXIT_HELP = 'exit codes: 0 ok, 1 other error, 2 bad flag or argument, 3 the page breaks the contract, 4 browser or render slot, 5 file or IO, 6 refused by a gate (approval or critique missing)\nenv: VAWE_UNATTENDED=1 for CI (README.md, Scripts and CI)';
-
-export const BROWSER_LOST = /detached Frame|Target closed|shared browser|lost its page|Protocol error \([^)]*\): (Target|Session|Connection) closed|protocolTimeout/i;
+export const EXIT_HELP = 'exit codes: 0 ok, 1 other error, 2 bad flag or argument, 3 the page breaks the contract, 4 engine or render slot, 5 file or IO, 6 refused by a gate (approval or critique missing)\nenv: VAWE_UNATTENDED=1 for CI (README.md, Scripts and CI)';
 
 export class ExitError extends Error {
   constructor(exitCode, message) {
@@ -39,9 +37,5 @@ export function fail(code, message) {
   process.exit(code);
 }
 
-/** The code an error asks for: its own `exitCode`, else 4 for a browser that was lost or a navigation timeout, else 1. */
-export function exitCodeOf(error) {
-  if (isCode(error?.exitCode)) return error.exitCode;
-  if (error?.name === 'TimeoutError' || BROWSER_LOST.test(String(error?.message))) return EXIT.BROWSER;
-  return EXIT.ERROR;
-}
+/** The code an error asks for: its own `exitCode`, else 1. */
+export const exitCodeOf = (error) => (isCode(error?.exitCode) ? error.exitCode : EXIT.ERROR);

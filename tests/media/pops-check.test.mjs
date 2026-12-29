@@ -1,5 +1,4 @@
 // The pops check on a real page: a one-frame appear and a one-frame jump are reported, a fade and a slide are not, a pop on a declared cut or under a waiver is not.
-// Needs Chrome.
 //   node --test tests/media/pops-check.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

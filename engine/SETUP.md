@@ -1,6 +1,6 @@
 # Build vawe-engine
 
-You need this only to change the engine, or to run it before its npm package exists for your machine. Run each command from the root of the vawe checkout.
+You need this only to change the engine. To use vawe, build nothing: the first render downloads the engine. Run each command from the root of the vawe checkout.
 
 ## 1. Tools
 
@@ -34,12 +34,12 @@ Behind a proxy: download `librusty_v8-<version>.a` for the `v8` version in `Carg
 ## 3. Render
 
 ```sh
-bin/vawe dev films/examples/colour-sting/page.html --engine native --no-judge
+bin/vawe dev films/examples/colour-sting/page.html --no-judge
 ```
 
 The film is `out/colour-sting-draft.mp4`.
 
-- `--engine native` refuses a page the engine cannot draw. `--engine auto` renders that page in Chrome and prints one line that says why.
+- A page the engine cannot draw stops with exit code 3 and the name of what is missing.
 - `engine/target/release/vawe-engine check <page> --root .` lists what a page uses that the engine does not have.
 
 vawe looks for the binary in this order:
@@ -49,20 +49,19 @@ vawe looks for the binary in this order:
 | 1 | `VAWE_ENGINE_BIN`, the full path to a binary |
 | 2 | `engine/target/release/vawe-engine` in this checkout |
 | 3 | the npm package `@vawe/engine-<platform>` |
-| 4 | `~/.local/bin/vawe-engine` |
-| 5 | `vawe-engine` on PATH |
+| 4 | the engine that the first render downloads, in `~/.cache/vawe-engine/<version>` (`VAWE_ENGINE_CACHE` changes the folder) |
 
 A second worktree has no build of its own. On macOS, copy the first one: `cp -c -R <first checkout>/engine/target engine/target`. The copy takes no disk until a file changes.
 
 ## 4. WebGL pages (macOS on Apple silicon)
 
-A page that uses `webgl` or `webgl2` needs ANGLE. The npm package holds it. For your own build:
+A page that uses `webgl` or `webgl2` needs ANGLE. The downloaded engine holds it. For your own build:
 
 ```sh
 engine/scripts/build-angle.sh
 ```
 
-It takes about 15 minutes and 9 GB of disk, and keeps 6 MB in `~/.cache/vawe-engine/angle`. You can delete `~/.cache/vawe-engine/angle-build` after it. It builds the ANGLE of the Chrome version in `.puppeteerrc.cjs`. When that version changes, change `ANGLE_REVISION` in `engine/crates/ve-js/src/webgl.rs` too. The design is in [docs/webgl-approach.md](docs/webgl-approach.md).
+It takes about 15 minutes and 9 GB of disk, and keeps 6 MB in `~/.cache/vawe-engine/angle`. You can delete `~/.cache/vawe-engine/angle-build` after it. It builds the revision that `ANGLE_REVISION` in `engine/crates/ve-js/src/webgl.rs` names. The design is in [docs/webgl-approach.md](docs/webgl-approach.md).
 
 ## 5. Test
 
@@ -72,7 +71,7 @@ engine/target/release/vawe-engine verify engine/tests/pages/mask-svg
 engine/target/release/vawe-engine verify --golden
 ```
 
-`verify` renders a page two times, compares the bytes, then compares the frames with Chrome (SSIM). It passes at 0.98. Chrome frames come from `bin/vawe frame` and stay in `~/.cache/vawe-engine/chrome-refs`. `--golden` runs the pages in `verify/golden.txt`.
+`verify` renders a page two times, and one time split over 3 workers, then compares the bytes of the frames. `--golden` runs the pages in `verify/golden.txt`.
 
 ## Exit codes
 
@@ -95,6 +94,6 @@ The engine and `bin/vawe` use the same codes.
 | `linker ... not found` | Install the Xcode command line tools. |
 | `font not loaded: <name>` | Run `node generators/media/fonts.mjs`. |
 | `WebGL needs ANGLE` | Run `engine/scripts/build-angle.sh`. |
-| `the ANGLE in ... is not revision ...` | Run `engine/scripts/build-angle.sh` again: the Chrome version changed. |
-| `unsupported css property: ...` | Change the page, or use `--engine auto`. [Report it](https://github.com/vawe-hq/vawe/issues/new?template=2-native-engine.yml) if you need it. |
+| `the ANGLE in ... is not revision ...` | Run `engine/scripts/build-angle.sh` again: `ANGLE_REVISION` changed. |
+| `unsupported css property: ...` | Change the page. [Report it](https://github.com/vawe-hq/vawe/issues/new?template=2-native-engine.yml) if you need it. |
 | the build uses too much memory | `cd engine && nice cargo build --release -p ve-cli -j 2` |

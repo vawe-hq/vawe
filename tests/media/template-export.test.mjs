@@ -1,5 +1,5 @@
 // The template export end to end on a 1 s fixture: layers render with alpha, the text leaves its layer for an editable one, and the
-// zip holds every file the timelines name. Needs Chrome and ffmpeg.   node --test tests/media/template-export.test.mjs
+// zip holds every file the timelines name. Needs ffmpeg.   node --test tests/media/template-export.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

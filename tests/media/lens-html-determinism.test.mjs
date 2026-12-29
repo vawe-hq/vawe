@@ -1,5 +1,5 @@
 // A draft of a lens page whose HTML screen changes every frame renders to the same frames twice, with several lanes.
-// Needs Chrome and ffmpeg.   node --test --test-concurrency=1 tests/media/lens-html-determinism.test.mjs
+// Needs ffmpeg.   node --test --test-concurrency=1 tests/media/lens-html-determinism.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

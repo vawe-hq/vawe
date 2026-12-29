@@ -3,7 +3,7 @@
 //   node --test tests/media/resolve-frame.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveFrame } from '../../harness/media/render-page.mjs';
+import { resolveFrame } from '../../harness/media/page-open.mjs';
 import { ASPECTS } from '../../core/layout/aspects.js';
 
 const PAGE = 'tests/fixtures/pages/seek-returns-thenable.html';

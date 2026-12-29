@@ -1,5 +1,5 @@
-//! The canvas a page lays out at. Chrome lays a page out at the aspect's own pixels (1920x1080 for 16:9) and scales the capture, so a
-//! page written in px must not see the smaller size of a draft.
+//! The canvas a page lays out at: the aspect's own pixels (1920x1080 for 16:9), scaled into the frame, so a page written in px does
+//! not see the smaller size of a draft.
 
 use ve_paint::{Affine, DisplayItem, DisplayList, LayerParams};
 use ve_style::Rgba;
@@ -23,15 +23,22 @@ impl Design {
         if let Some((name, size)) = found {
             return Design { aspect: (*name).to_string(), size: *size };
         }
+        let own = meta.map(str::trim).filter(|m| shape_of(m).is_some_and(|r| (r - ratio).abs() < 0.01));
         let (w, h) = out;
         let long = |a: u32, b: u32| (1920.0 * a as f64 / b as f64).round() as u32;
         let size = if w > h { (1920, long(h, w)) } else { (long(w, h), 1920) };
-        Design { aspect: format!("{}:{}", size.0, size.1), size }
+        Design { aspect: own.map_or_else(|| format!("{}:{}", size.0, size.1), str::to_string), size }
     }
 
     pub fn scale(&self, out: (u32, u32)) -> f64 {
         out.0 as f64 / self.size.0 as f64
     }
+}
+
+fn shape_of(aspect: &str) -> Option<f64> {
+    let (w, h) = aspect.split_once(':')?;
+    let ratio = w.trim().parse::<f64>().ok()? / h.trim().parse::<f64>().ok()?;
+    (ratio.is_finite() && ratio > 0.0).then_some(ratio)
 }
 
 /// Chrome paints the page over a white canvas, so a root with no or a translucent background still gives an opaque frame.
@@ -67,6 +74,7 @@ mod tests {
         assert_eq!(Design::for_output(None, (480, 270)), Design { aspect: "16:9".into(), size: (1920, 1080) });
         assert_eq!(Design::for_output(Some("4:5"), (432, 540)).size, (1080, 1350));
         assert_eq!(Design::for_output(Some("4:3"), (1440, 1080)).size, (1440, 1080));
+        assert_eq!(Design::for_output(Some("21:9"), (1120, 480)), Design { aspect: "21:9".into(), size: (1920, 823) });
     }
 
     #[test]

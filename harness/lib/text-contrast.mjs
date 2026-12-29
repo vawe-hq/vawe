@@ -19,11 +19,12 @@ export const hexOf = (c) => `#${[c.r, c.g, c.b].map((v) => Math.round(v).toStrin
 
 /** The page at its current seek, as { shown, raw } rgb24 buffers plus the capture size. */
 export async function shownAndHidden(page) {
-  const [cssW, cssH, scale] = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]);
-  const shown = rawRgb(await page.screenshot({ type: 'png' }));
-  const hide = await page.addStyleTag({ content: HIDE_TEXT });
-  const raw = rawRgb(await page.screenshot({ type: 'png' }));
-  await hide.evaluate((el) => el.remove());
+  const [cssW, cssH] = await page.evaluate(() => [innerWidth, innerHeight]);
+  const { scale } = page;
+  const shown = rawRgb(await page.screenshot());
+  const showAgain = await page.addStyle(HIDE_TEXT);
+  const raw = rawRgb(await page.screenshot());
+  await showAgain();
   return { shown, raw, scale, width: Math.round(cssW * scale), height: Math.round(cssH * scale) };
 }
 

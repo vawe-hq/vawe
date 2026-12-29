@@ -4,16 +4,14 @@ What we work on next, in order. Ask for something in [Discussions](https://githu
 
 ## Now
 
-- npm packages of the native engine for macOS and Linux, so `npm install @vawe/cli` renders with no browser.
-- The CSS the native engine still refuses. `engine/tests/css/values-open.txt` lists each value.
-- Native renders as the default for `vawe ship`, after each example film matches Chrome.
+- The CSS the engine still refuses. `engine/tests/css/values-open.txt` lists each value.
 
 ## Next
 
-- Linux: native renders in the Docker image and the GitHub Action, on the CPU.
-- Windows: a native package. Until then Windows renders in Chrome.
-- WebGPU canvases in the native engine.
-- Smoother scaling of animated layers in the native engine, the way Chrome does it.
+- WebGL pages on Linux and on Intel Macs.
+- Windows: an engine build. Until then run vawe in WSL 2 or in Docker.
+- WebGPU canvases.
+- Smoother scaling of animated layers.
 - Vawe Studio for macOS as a signed app, with the engine inside.
 
 ## Later

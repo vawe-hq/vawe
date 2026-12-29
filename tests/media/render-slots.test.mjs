@@ -1,5 +1,5 @@
 // Three renders started at once with two render slots: one waits, says so in one line, and all three finish.
-// Needs Chrome and ffmpeg.   node --test tests/media/render-slots.test.mjs
+// Needs ffmpeg.   node --test tests/media/render-slots.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

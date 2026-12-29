@@ -126,50 +126,29 @@ function timelineSig(mon) {
 
 function liveSig(live) {
   if (!live) return '';
-  return `${live.state ?? ''}|${live.engine ?? ''}|${live.pct ?? ''}|${live.frameIndex ?? ''}|${live.totalFrames ?? ''}|${live.fps ?? ''}|${live.latestFrame ?? ''}|${live.updatedAt ?? ''}`;
+  return `${live.state ?? ''}|${live.pct ?? ''}|${live.frameIndex ?? ''}|${live.totalFrames ?? ''}|${live.fps ?? ''}|${live.updatedAt ?? ''}`;
 }
 
-function liveBannerLabel(live, pct) {
-  if (live.engine === 'native') {
-    const mode = live.state === 'encoding' ? 'encoding' : 'rendering';
-    return `RUST NATIVE · ${mode}${live.fps ? ` @ ${live.fps}fps` : ''}`;
-  }
-  if (live.state === 'encoding') return `ENCODING · ${live.totalFrames ?? '?'} frames @ ${live.fps ?? '?'}fps`;
-  return `CAPTURING · frame ${(live.frameIndex ?? 0) + 1}/${live.totalFrames ?? '?'} · ${pct}% @ ${live.fps ?? '?'}fps`;
-}
+const liveBannerLabel = (live, pct) => `RENDERING · frame ${(live.frameIndex ?? 0) + 1}/${live.totalFrames ?? '?'} · ${pct}% @ ${live.fps ?? '?'}fps`;
 
 const isDocHidden = () => typeof document !== 'undefined' && document.hidden === true;
 
 function updateBannerFill(live, pct) {
   const fill = $('live-bar-fill');
   if (!fill) return;
-  const indet = live.engine === 'native' && live.state === 'capturing' && !live.pct;
+  const indet = !live.pct;
   if (fill.classList.contains('indeterminate') !== indet) fill.classList.toggle('indeterminate', indet);
   const nextWidth = indet ? '' : `${pct}%`;
   if (fill.style.width !== nextWidth) fill.style.width = nextWidth;
 }
 
-function updateBannerImage(live, img) {
-  if (!img) return;
-  if (live.state !== 'capturing' || !live.latestFrame) {
-    if (!img.hidden) img.hidden = true;
-    return;
-  }
-  const nextSrc = `/api/live-frame?ts=${live.updatedAt || live.frameIndex || 0}`;
-  if (img.dataset.liveSrc === nextSrc) return;
-  img.dataset.liveSrc = nextSrc;
-  img.onload = () => { img.hidden = false; };
-  img.onerror = () => { img.hidden = true; };
-  img.src = nextSrc;
-}
-
 function applyBannerDom(live, lastLiveState, onPageUpdate) {
   const box = $('live-banner');
   if (!box) return live?.state ?? null;
-  const active = Boolean(live && (live.state === 'capturing' || live.state === 'encoding'));
+  const active = live?.state === 'rendering';
   if (box.hidden !== !active) box.hidden = !active;
   if (!active) {
-    if (lastLiveState === 'capturing' || lastLiveState === 'encoding') onPageUpdate?.();
+    if (lastLiveState === 'rendering') onPageUpdate?.();
     return live?.state ?? null;
   }
   const pct = live.pct ?? 0;
@@ -177,7 +156,6 @@ function applyBannerDom(live, lastLiveState, onPageUpdate) {
   const label = $('live-label');
   const nextLabel = liveBannerLabel(live, pct);
   if (label && label.textContent !== nextLabel) label.textContent = nextLabel;
-  updateBannerImage(live, $('live-img'));
   return live.state;
 }
 

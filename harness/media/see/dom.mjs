@@ -2,25 +2,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ffmpegOrDie, drawtext, drawtextFont } from '../../lib/scratch.mjs';
-import { openPreview } from '../preview-server.mjs';
+import { openPage, readPageMeta, resolveFrame } from '../page-open.mjs';
 import { motionStampFresh, writeMotionStamp } from '../../lib/motion-stamp.mjs';
 import { bucketMean, die, probeVideo, refSpanLine, ROOT, tileInGrids, timeRange, writeJsonAtomic } from './core.mjs';
 import { ocrWords } from './ocr.mjs';
 import { runCompare } from './compare.mjs';
-import { seekPage } from './inspect.mjs';
 import { resolveDuration } from '../page-duration.mjs';
 
 
 // ── --dom: read a film's motion straight from the DOM, no video, no screenshot per sample ────────────
-// Loads `html` once (preview-server.mjs's own openPreview, the same loader every other check in this
-// file uses), then SEEKS every `document.getAnimations()` (the Web
-// Animations API this repo's `element.animate()` scenes already use) by setting `currentTime`, reading
-// each tracked element's box/opacity straight from the live page: 30x/s costs one page.evaluate call
+// Loads `html` once (page-open.mjs openPage), then seeks it, reading
+// each tracked element's box/opacity straight from the page: 30x/s costs one page.evaluate call
 // each, not a screenshot decode. Also captures screenshots at the --compare cadence (4/s) into the same
-// side-by-side style grid via tileInGrids, without spinning up a second page or a second browser.
+// side-by-side style grid via tileInGrids, without opening a second page.
 export async function domSample(page, ids, t) {
-  return page.evaluate((ms, trackedIds) => {
-    for (const a of document.getAnimations()) { a.pause(); a.currentTime = ms; }
+  await page.seek(t, { layout: true });
+  return page.evaluate((trackedIds) => {
     // Looked up by `data-see-track`, not `id`: most animated elements in a real authored page (a
     // per-letter/word span, a particle, an icon wrapper) carry a class, never an id, so tracking only
     // `document.getAnimations()` targets that HAPPEN to have one misses almost everything real pages
@@ -33,7 +30,7 @@ export async function domSample(page, ids, t) {
       const opacity = Number(getComputedStyle(el).opacity);
       return { id, x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, opacity };
     });
-  }, t * 1000, ids);
+  }, ids);
 }
 
 // `area`: at each sample, the tracked elements' own box area (summed, uncapped at the frame) as a
@@ -84,7 +81,7 @@ export async function domStillGrid(page, outDir, from, to, w, h) {
   const tileH = Math.round((tileW * h) / w);
   const cellFiles = [];
   for (const [i, t] of times.entries()) {
-    await domSample(page, [], t); // seeks currentTime; ids irrelevant here, only the seek matters
+    await page.seek(t);
     const raw = path.join(outDir, `.domraw_${i}.png`);
     await page.screenshot({ path: raw });
     const out = path.join(outDir, `.domcell_${i}.png`);
@@ -99,13 +96,12 @@ export async function domStillGrid(page, outDir, from, to, w, h) {
   return gridPaths;
 }
 
-// Boots `htmlPath`, resolves its tracked element ids and window, and samples domSample() across it at
+// Resolves the open page's tracked element ids and window, and samples domSample() across it at
 // `fps`, bucketed to 0.5s windows: `{energy, area}`-curved, plus raw events. The one path both `--dom`
 // and the reference-required-motion-match check sample through, so a page's ids/window/box-reading are
 // resolved exactly once per caller, never twice.
-export async function sampleDomMotion(page, url, opts) {
-  const { from: fromArg, to: toArg, fps: domFps, w, h, ids: idsArg } = opts;
-  await page.goto(url, { waitUntil: 'load' });
+export async function sampleDomMotion(page, opts) {
+  const { from: fromArg, to: toArg, fps: domFps, frameArea, ids: idsArg } = opts;
   const info = await page.evaluate(() => {
     const anims = document.getAnimations();
     // Tag EVERY animation target with `data-see-track`, using its real id when it has one, a
@@ -124,7 +120,7 @@ export async function sampleDomMotion(page, url, opts) {
     }, 0);
     return { ids, maxEndMs, animCount: anims.length };
   });
-  if (!info.animCount) die(`${url} has no document.getAnimations() (no element.animate() calls ran).`);
+  if (!info.animCount) die(`the page has no document.getAnimations() (no element.animate() calls ran).`);
 
   const ids = idsArg || info.ids;
   const to = toArg != null ? toArg : (opts.duration > 0 ? opts.duration : info.maxEndMs / 1000);
@@ -133,7 +129,7 @@ export async function sampleDomMotion(page, url, opts) {
   const times = timeRange(fromArg, to, 1 / domFps);
   const samples = [];
   for (const t of times) samples.push({ t, boxes: await domSample(page, ids, t) });
-  const { energy, area, events } = domCurveAndEvents(samples, ids, w * h);
+  const { energy, area, events } = domCurveAndEvents(samples, ids, frameArea);
   const energyCurve = bucketMean(energy, fromArg, to, 0.5);
   const areaCurve = bucketMean(area, fromArg, to, 0.5);
   const curve = energyCurve.map((wnd, i) => ({
@@ -145,9 +141,10 @@ export async function sampleDomMotion(page, url, opts) {
 
 export async function runDom(htmlPath, outDirRoot, opts) {
   const { fps: domFps, w, h } = opts;
-  const { page, url, close } = await openPreview(htmlPath, { width: w, height: h });
+  const frame = resolveFrame(htmlPath, { w, h });
+  const { page, close } = await openPage(htmlPath, frame);
   try {
-    const { ids, from, to, curve, events } = await sampleDomMotion(page, url, { ...opts, duration: await resolveDuration(htmlPath) });
+    const { ids, from, to, curve, events } = await sampleDomMotion(page, { ...opts, frameArea: frame.width * frame.height, duration: await resolveDuration(htmlPath) });
 
     const outDir = path.join(outDirRoot, 'dom');
     fs.rmSync(outDir, { recursive: true, force: true });
@@ -213,7 +210,7 @@ export async function runRequiredMotionMatch(htmlPath, refPath, outDirRoot, opts
   const tmpMp4 = path.join(outDir, `.page-render-${process.pid}.mp4`);
   const refWindow = windowed ? path.join(outDir, `.ref-window-${process.pid}.mp4`) : refPath;
   try {
-    const { renderPage, readPageMeta } = await import('../render-page.mjs');
+    const { renderPage } = await import('../render-page.mjs');
     const authoringFps = Number(readPageMeta(htmlPath, 'fps')) || 30;
     if (opts.final) console.log(`  rendering FINAL ${htmlPath} (foreground, one pass)...`);
     await renderPage(htmlPath, tmpMp4, {
@@ -354,8 +351,7 @@ export function textScaleCheck(refWords, filmBoxesByWindow, windows) {
 }
 
 // Drives textScaleCheck for a live page against a live (already windowed) reference clip: OCR's the
-// reference once, samples the page's own DOM text boxes at each window's midpoint (seekPage, the same
-// seek --probe/--look/--layout already share), then prints and returns `ok`. Skips, never fails, when
+// reference once, samples the page's own DOM text boxes at each window's midpoint, then prints and returns `ok`. Skips, never fails, when
 // tesseract is not on PATH, the same house rule the full `see` flow already applies.
 export async function runTextScaleCheck(htmlPath, refWindowPath, outDirRoot, { from, windowDur, w, h }) {
   if (spawnSync('tesseract', ['-version'], { encoding: 'utf8' }).error) {
@@ -365,12 +361,11 @@ export async function runTextScaleCheck(htmlPath, refWindowPath, outDirRoot, { f
   const outDir = path.join(outDirRoot, 'required-motion');
   const refWords = ocrWords(refWindowPath, outDir, 4, 60, 3);
   const windows = timeRange(0, windowDur, 0.5).map((t0) => ({ t0, t1: Math.min(windowDur, t0 + 0.5) }));
-  const { page, url, close } = await openPreview(htmlPath, { width: w, height: h });
+  const { page, close } = await openPage(htmlPath, resolveFrame(htmlPath, { w, h }));
   const filmBoxesByWindow = new Map();
   try {
-    await page.goto(url, { waitUntil: 'load' });
     for (const win of windows) {
-      await seekPage(page, from + (win.t0 + win.t1) / 2);
+      await page.seek(from + (win.t0 + win.t1) / 2, { layout: true });
       filmBoxesByWindow.set(win.t0, await domTextBoxes(page));
     }
   } finally { await close(); }

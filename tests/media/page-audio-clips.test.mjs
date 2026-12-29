@@ -1,5 +1,5 @@
 // tests/media/page-audio-clips.test.mjs: a <video> element is a clip spec of the <audio> shape. Its sound starts at data-at,
-// lasts the trimmed length over data-rate, follows data-gain, and ducks music when its role is vo. Needs ffmpeg, not Chrome.
+// lasts the trimmed length over data-rate, follows data-gain, and ducks music when its role is vo. Needs ffmpeg.
 //   node --test tests/media/page-audio-clips.test.mjs
 // PAGE_AUDIO_MODULE points the tests at another copy of page-audio.mjs (the fail-on-old proof).
 import { test } from 'node:test';

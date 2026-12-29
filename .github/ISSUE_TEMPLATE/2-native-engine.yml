@@ -1,5 +1,5 @@
 name: Native engine
-description: The native engine refuses a page, or draws it different from Chrome
+description: The native engine refuses a page, or draws it different from a browser
 labels: [bug]
 body:
   - type: dropdown
@@ -8,9 +8,9 @@ body:
       label: What it does
       options:
         - refuses the page
-        - draws it different from Chrome
+        - draws it different from a browser
         - crashes or hangs
-        - is slower than Chrome
+        - is slow
     validations:
       required: true
   - type: textarea
@@ -24,7 +24,7 @@ body:
     id: output
     attributes:
       label: The output, or the two frames
-      description: The refusal line, or the frame at one second from `--engine native` and from `--engine chrome`.
+      description: The refusal line, or the frame at one second (`bin/vawe frame <page> --at <s>`) and a browser screenshot of the same page.
     validations:
       required: true
   - type: input

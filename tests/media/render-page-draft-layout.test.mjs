@@ -2,7 +2,7 @@
 //   node tests/media/render-page-draft-layout.test.mjs
 // A draft must show the final's layout, only smaller: renders a page laid out in px (a box at left
 // 1500px, a keyframe translate of 800px) as a draft and as a final, downscales the final's frame to the
-// draft's size and compares the two at the same time. Launches Chrome, so it is not part of the fast unit run.
+// draft's size and compares the two at the same time. Slow, so it is not part of the fast unit run.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

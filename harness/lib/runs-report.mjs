@@ -21,10 +21,10 @@ const sum = (scores) => {
   return v.length > 1 ? v.reduce((a, b) => a + b, 0) : null;
 };
 
-const PHASES = [['start', 'startS'], ['slot', 'slotS'], ['chrome', 'chromeS'], ['load', 'loadS'], ['prepass', 'prepassS'], ['capture', 'captureS'], ['verify', 'verifyS'], ['encode', 'encodeS'], ['audio', 'audioS'], ['checks', 'checksTotalS'], ['sheet', 'sheetS'], ['other', 'otherS']];
+const PHASES = [['start', 'startS'], ['slot', 'slotS'], ['load', 'loadS'], ['render', 'renderS'], ['verify', 'verifyS'], ['audio', 'audioS'], ['checks', 'checksTotalS'], ['sheet', 'sheetS'], ['other', 'otherS']];
 
-/** The phase seconds of a draft record by name (start, slot, ... other), or null for a record from before the split. */
-const phasesOf = (e) => (e.cmd === 'dev' && e.otherS != null ? Object.fromEntries(PHASES.map(([name, key]) => [name, e[key] ?? 0])) : null);
+/** The phase seconds of a draft record by name (start, slot, ... other), or null for a record without them. */
+const phasesOf = (e) => (e.cmd === 'dev' && e.renderS != null ? Object.fromEntries(PHASES.map(([name, key]) => [name, e[key] ?? 0])) : null);
 
 /** An old record in the new event shape: `render` was a draft or a final, `judge` a verdict. */
 function fromOld(r) {
@@ -48,7 +48,7 @@ export function normalize(r) {
     sameness: e.sameness ?? null, template: e.template ?? null, bar: Array.isArray(e.bar) ? e.bar : null,
     note: e.cmd === 'approve' ? e.note ?? null : null,
     verb: e.verb ?? null, args: e.cmd === 'verb' ? e.args ?? null : null, loopStage: e.cmd === 'verb' ? e.stage ?? null : null, exitCode: e.exitCode ?? null, error: e.error ?? e.reason ?? null,
-    phases: phasesOf(e), shape: phasesOf(e) ? { chrome: e.chrome, frames: e.frames, reused: e.reusedFrames } : null,
+    phases: phasesOf(e), shape: phasesOf(e) ? { frames: e.frames } : null,
     slotWaitS: e.slotWaitS ?? null, red: e.acceptance?.red ?? null, tagged: e.cmd === 'verb' ? e.tagged !== false : agentName(e.agent) !== null,
   };
 }
@@ -156,8 +156,7 @@ export function draftRuleLines(events) {
 export function draftPhaseLines(events) {
   return events.filter((e) => e.phases).map((e) => {
     const parts = PHASES.map(([name]) => [name, e.phases[name]]).filter(([, s]) => s >= 0.05).map(([name, s]) => `${name} ${num(s)}`);
-    const frames = `${e.shape.frames} frames${e.shape.reused ? `, ${e.shape.reused} reused` : ''}`;
-    return `time ${clock(e.at)}: ${num(e.seconds)} s = ${parts.join(' · ')} (chrome ${e.shape.chrome}, ${frames})`;
+    return `time ${clock(e.at)}: ${num(e.seconds)} s = ${parts.join(' · ')} (${e.shape.frames} frames)`;
   });
 }
 

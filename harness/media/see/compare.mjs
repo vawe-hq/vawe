@@ -357,7 +357,8 @@ export function reusableDraft(htmlPath, pageDur, fps, aspect, root = '.') {
 
 // Otherwise the page rendered at the reference's pixel size when the aspects agree, so both mp4s go through the same decode.
 export async function pageSpec(htmlPath, refSpecOut, outDirRoot, fps) {
-  const { renderPage, readPageMeta } = await import('../render-page.mjs');
+  const { renderPage } = await import('../render-page.mjs');
+  const { readPageMeta } = await import('../page-open.mjs');
   const { refSpec } = await import('../ref-spec.mjs');
   const { resolveDuration } = await import('../page-duration.mjs');
   const draft = reusableDraft(htmlPath, await resolveDuration(htmlPath), fps, readPageMeta(htmlPath, 'aspect') || '16:9');
@@ -391,7 +392,7 @@ export async function runMeasure(htmlPath, refPath, outDirRoot) {
   if (refPath && !fs.existsSync(refPath)) die(`no such --ref file: ${refPath}`);
   if (refPath) {
     const { resolveDuration } = await import('../page-duration.mjs');
-    const { readPageMeta } = await import('../render-page.mjs');
+    const { readPageMeta } = await import('../page-open.mjs');
     const line = refSpanLine(probeVideo(refPath).dur, await resolveDuration(htmlPath), Number(readPageMeta(htmlPath, 'fps')) || 30);
     if (line) return console.log(`  measured deltas skipped: ${line}. Make them the same length, or compare a window with: bin/vawe critique ${htmlPath} --ref ${refPath} --from s --to s`);
   }

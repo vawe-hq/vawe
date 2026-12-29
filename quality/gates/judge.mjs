@@ -17,7 +17,7 @@ import path from 'node:path';
 import { scratchBase } from '../../harness/lib/scratch.mjs';
 import { fileURLToPath } from 'node:url';
 import { frameTile, tileGrid, tileBox, baseOf, pageRenderOf, gradeable, evenSamples } from '../../harness/lib/tile.mjs';
-import { readPageMeta } from '../../harness/media/render-page.mjs';
+import { readPageMeta } from '../../harness/media/page-open.mjs';
 import { referenceFor } from '../../harness/lib/motion-stamp.mjs';
 import { craftRubric, structuredRubric } from './rubric.mjs';
 import { gateFindings, readFindings } from '../../harness/lib/findings.mjs';

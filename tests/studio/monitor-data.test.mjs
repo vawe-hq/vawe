@@ -36,35 +36,18 @@ test('parseAudioCues resolves data-on="world:<id>" against worldSpans', () => {
   ]);
 });
 
-test('createLiveTracker writes throttled live render telemetry, tracks resumed frames, and marks done', () => {
+test('createLiveTracker writes how far a render is, and marks done', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-live-'));
-  const tmpDir = path.join(root, 'out', 'demo.frames-abc');
-  fs.mkdirSync(tmpDir, { recursive: true });
-  const tracker = createLiveTracker({
-    film: 'demo',
-    page: 'films/demo/page.html',
-    root,
-    fps: 30,
-    from: 0,
-    dur: 3,
-    totalFrames: 90,
-    totalSub: 90,
-    tmpDir,
-    ext: 'jpg',
-    subframeStart: Array.from({ length: 91 }, (_, i) => i),
-    minIntervalMs: 0,
-  });
+  const tracker = createLiveTracker({ film: 'demo', page: 'films/demo/page.html', root, fps: 30, from: 0, dur: 3, totalFrames: 90, minIntervalMs: 0 });
   tracker.start();
-  assert.equal(readLiveState('demo', root).state, 'capturing');
-  assert.equal(readLiveState('demo', root).pid, process.pid);
-  tracker.onResumed(30);
-  tracker.onSubframe(30);
+  const first = readLiveState('demo', root);
+  assert.equal(first.state, 'rendering');
+  assert.equal(first.pct, 0);
+  assert.equal(first.pid, process.pid);
+  tracker.onFrames(31);
   const mid = readLiveState('demo', root);
   assert.equal(mid.frameIndex, 30);
   assert.equal(mid.pct, Math.round((31 * 100) / 90));
-  assert.match(mid.latestFrame, /f000030\.jpg$/);
-  tracker.encoding();
-  assert.equal(readLiveState('demo', root).state, 'encoding');
   tracker.done(path.join(root, 'out', 'demo-draft.mp4'));
   assert.equal(readLiveState('demo', root).state, 'done');
   fs.rmSync(root, { recursive: true, force: true });
@@ -82,7 +65,7 @@ test('buildMonitorState combines stage, exports, real world spans, stale live ch
   fs.writeFileSync(path.join(root, 'out', 'spot-draft.mp4'), 'mp4');
   fs.writeFileSync(path.join(root, 'out', 'spot-template', 'spot-template.zip'), 'zip');
   fs.writeFileSync(path.join(root, 'out', 'spot-draft.meta.json'), JSON.stringify({ worlds: [{ id: 's1', start: 0.5, end: 4 }] }));
-  writeLiveState('spot', root, { pid: 99999999, state: 'capturing', pct: 50 });
+  writeLiveState('spot', root, { pid: 99999999, state: 'rendering', pct: 50 });
 
   const mon = buildMonitorState({ pageFile: page, root });
   assert.equal(mon.film, 'spot');

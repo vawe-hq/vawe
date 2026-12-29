@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ensurePageFonts } from '../../harness/lib/ensure-fonts.mjs';
-import { REPO_ROOT } from '../../harness/lib/render-harness.mjs';
+import { REPO_ROOT } from '../../harness/lib/repo-server.mjs';
 
 // A page in a folder of its own, outside this checkout; assets/fonts is served from this checkout.
 function pageUsing(face) {

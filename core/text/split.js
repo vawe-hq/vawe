@@ -1,6 +1,6 @@
 // Splits the text of an element into one inline-block span per grapheme or word, so each can be animated, and keeps the resting layout
 // of the unsplit text: a letter alone is shaped alone (no kerning, no ligature), so each letter span takes the advance the browser
-// gave that letter inside the whole run. Chrome puts a kern pair's adjustment in the advance of the first letter.
+// gave that letter inside the whole run. A browser puts a kern pair's adjustment in the advance of the first letter.
 
 const SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 

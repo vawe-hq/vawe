@@ -9,14 +9,15 @@ fn sources(dir: &str) -> String {
             let path = e.path();
             if path.is_dir() {
                 walk(&path, out);
-            } else if path.extension().is_some_and(|x| x == "rs") {
+            } else if path.extension().is_some_and(|x| x == "rs" || x == "js") {
                 out.push_str(&std::fs::read_to_string(&path).unwrap_or_default());
             }
         }
     }
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(dir).join("src");
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join(dir);
     let mut s = String::new();
-    walk(&root, &mut s);
+    walk(&root.join("src"), &mut s);
+    walk(&root.join("js"), &mut s);
     s
 }
 
@@ -29,14 +30,22 @@ fn crates_of(c: Consumer) -> &'static [&'static str] {
         Consumer::Anim => &["ve-anim", "ve-js"],
         Consumer::Images => &["ve-paint", "ve-layout"],
         Consumer::Contexts => &["ve-style"],
+        Consumer::Script => &["ve-js"],
     }
+}
+
+/// `pointer-events` as `getComputedStyle(el)` spells it.
+fn script_name(css: &str) -> String {
+    let mut words = css.split('-');
+    let first = words.next().unwrap_or_default().to_string();
+    words.fold(first, |name, w| name + &w[..1].to_uppercase() + &w[1..])
 }
 
 #[test]
 fn every_longhand_has_a_reader_in_its_consumer_crate() {
     let mut missing = Vec::new();
     for l in Longhand::ALL {
-        let call = format!(".{}()", l.field());
+        let call = if l.consumer() == Consumer::Script { format!(".{}", script_name(l.name())) } else { format!(".{}()", l.field()) };
         if !crates_of(l.consumer()).iter().any(|c| sources(c).contains(&call)) {
             missing.push(format!("{} ({:?})", l.name(), l.consumer()));
         }

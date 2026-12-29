@@ -26,18 +26,14 @@ pub fn reference_key(dir: &Path, page: &Path) -> String {
 }
 
 /// Reference frames of one page: files `<key>@<seconds>.png`, sorted by seconds. A folder that cannot be read is an error.
-pub fn references_of(chrome_ref: &Path, key: &str) -> Result<Vec<(f64, PathBuf)>, CliError> {
+pub fn references_of(ref_dir: &Path, key: &str) -> Result<Vec<(f64, PathBuf)>, CliError> {
     let prefix = format!("{key}@");
-    let entries = std::fs::read_dir(chrome_ref).map_err(|e| {
-        CliError::new(
-            ExitCode::Io,
-            format!("cannot read the reference folder {}: {e}", chrome_ref.display()),
-            "pass the folder engine/scripts/chrome-refs.sh wrote",
-        )
+    let entries = std::fs::read_dir(ref_dir).map_err(|e| {
+        CliError::new(ExitCode::Io, format!("cannot read the reference folder {}: {e}", ref_dir.display()), "pass the folder that holds the reference pngs")
     })?;
     let mut found: Vec<(f64, PathBuf)> = Vec::new();
     for e in entries {
-        let e = e.map_err(|e| CliError::io(chrome_ref, &e))?;
+        let e = e.map_err(|e| CliError::io(ref_dir, &e))?;
         let name = e.file_name().to_string_lossy().into_owned();
         if let Some(t) = name.strip_prefix(&prefix).and_then(|n| n.strip_suffix(".png")).and_then(|n| n.parse::<f64>().ok()) {
             found.push((t, e.path()));
@@ -58,18 +54,14 @@ fn compare_page(page: &Path, refs: &[(f64, PathBuf)]) -> Result<Vec<(f64, f64, f
     let mut rows = Vec::new();
     for (t, png) in refs {
         let reference = ve_encode::read_png(png).map_err(|e| {
-            CliError::new(
-                ExitCode::Io,
-                format!("cannot read the reference {}: {e}", png.display()),
-                "make the reference again with engine/scripts/chrome-refs.sh",
-            )
+            CliError::new(ExitCode::Io, format!("cannot read the reference {}: {e}", png.display()), "replace the reference with an 8-bit png of the page")
         })?;
         let ours = FrameRenderer::new(&source, (reference.width, reference.height))?.frame_at(t * 1000.0)?;
         let (Some(s), Some(p)) = (ssim(&ours, &reference), psnr(&ours, &reference)) else {
             return Err(CliError::new(
                 ExitCode::Error,
                 format!("cannot compare {}: the frame has no pixels", png.display()),
-                "make the reference again with engine/scripts/chrome-refs.sh",
+                "replace the reference with an 8-bit png of the page",
             ));
         };
         rows.push((*t, s, p));
@@ -88,9 +80,9 @@ fn print_table(rows: &[Row], min_ssim: f64) -> usize {
     below
 }
 
-/// Lists every page under `dir` with its static check result. With `chrome_ref`, also renders each page at the
-/// seconds of its reference pngs (`<key>@<seconds>.png`, made by engine/scripts/chrome-refs.sh) and prints SSIM and PSNR.
-pub fn run_conformance(dir: &Path, strict: bool, chrome_ref: Option<&Path>, min_ssim: f64) -> Result<(), CliError> {
+/// Lists every page under `dir` with its static check result. With `ref_dir`, also renders each page at the
+/// seconds of its reference pngs (`<key>@<seconds>.png`, an 8-bit png) and prints SSIM and PSNR.
+pub fn run_conformance(dir: &Path, strict: bool, ref_dir: Option<&Path>, min_ssim: f64) -> Result<(), CliError> {
     let mut files = Vec::new();
     html_files(dir, &mut files).map_err(|e| CliError::io(dir, &e))?;
     if files.is_empty() {
@@ -112,8 +104,8 @@ pub fn run_conformance(dir: &Path, strict: bool, chrome_ref: Option<&Path>, min_
                 println!("error        {rel}: {}", e.error);
             }
         }
-        if let Some(chrome_ref) = chrome_ref {
-            let refs = references_of(chrome_ref, &reference_key(dir, f))?;
+        if let Some(ref_dir) = ref_dir {
+            let refs = references_of(ref_dir, &reference_key(dir, f))?;
             if refs.is_empty() {
                 unreferenced.push(rel.to_string());
             }
@@ -124,15 +116,15 @@ pub fn run_conformance(dir: &Path, strict: bool, chrome_ref: Option<&Path>, min_
     }
     println!("{} pages, {} with unsupported features", files.len(), failing);
     let mut below = 0;
-    if chrome_ref.is_some() {
+    if ref_dir.is_some() {
         below = print_table(&rows, min_ssim);
         println!("{} frames compared, {below} below ssim {min_ssim}", rows.len());
     }
     if !unreferenced.is_empty() {
         return Err(CliError::new(
             ExitCode::Contract,
-            format!("no Chrome reference for {} page(s): {}", unreferenced.len(), unreferenced.join(", ")),
-            "make them with engine/scripts/chrome-refs.sh, or check the names are <page path with / as __>@<seconds>.png",
+            format!("no reference for {} page(s): {}", unreferenced.len(), unreferenced.join(", ")),
+            "name them <page path with / as __>@<seconds>.png",
         ));
     }
     if strict && failing + below > 0 {

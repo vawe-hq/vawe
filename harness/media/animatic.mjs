@@ -5,7 +5,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openPage, settle, resolveFrame, ffmpegEncode, frameFormat } from './render-page.mjs';
+import { spawnSync } from 'node:child_process';
+import { openPage, resolveFrame } from './page-open.mjs';
+import { COLOUR_TAGS } from './engine-encode.mjs';
 import { shootWorlds } from './frames.mjs';
 import { cutSpans } from '../lib/artboard.mjs';
 import { animaticHolds } from '../lib/animatic.mjs';
@@ -26,13 +28,12 @@ function parseArgs(argv) {
   return out;
 }
 
-function encode(tmp, shots, holds, frame, fps, outFile) {
-  const ext = frameFormat(true).ext;
+function encode(tmp, shots, holds, fps, outFile) {
   let n = 0;
-  shots.forEach((s, i) => { for (let k = 0; k < holds[i].frames; k++) fs.linkSync(s.png, path.join(tmp, `f${String(n++).padStart(6, '0')}.${ext}`)); });
-  const starts = Array.from({ length: n + 1 }, (_, i) => i);
+  shots.forEach((s, i) => { for (let k = 0; k < holds[i].frames; k++) fs.linkSync(s.png, path.join(tmp, `f${String(n++).padStart(6, '0')}.png`)); });
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
-  const r = ffmpegEncode(tmp, fps, Array(n).fill(1), starts, outFile, { final: true, size: [frame.outWidth, frame.outHeight] });
+  const r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-framerate', String(fps), '-i', path.join(tmp, 'f%06d.png'),
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '16', ...COLOUR_TAGS, '-movflags', '+faststart', outFile], { encoding: 'utf8' });
   if (r.status !== 0 || !fs.existsSync(outFile)) die(`ffmpeg encode failed (exit ${r.status}): ${(r.stderr || '').trim().slice(0, 600)}`);
   return n;
 }
@@ -47,15 +48,9 @@ async function main(argv) {
   const abs = path.resolve(args.page);
   const film = path.basename(path.dirname(abs));
   const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'vawe-animatic-'));
-  const frame = resolveFrame(abs, {});
-  const opened = await openPage(abs, frame, { warm: true });
+  const opened = await openPage(abs, resolveFrame(abs));
   let shots, frames, holds, duration, outFile;
   try {
-    if (!opened.reused) {
-      await opened.page.goto(opened.url, { waitUntil: 'load' });
-      await settle(opened.page);
-      await opened.markWarm?.();
-    }
     shots = await shootWorlds(opened, abs, tmp, { ids: [], suffix: '', zoom: false, layout: false });
   } finally {
     await opened.close();
@@ -64,7 +59,7 @@ async function main(argv) {
     duration = await resolveDuration(abs);
     holds = animaticHolds(shots, cutSpans(shots, duration), args.fps);
     outFile = path.resolve(args.out || path.join('out', `${film}-animatic.mp4`));
-    frames = encode(tmp, shots.filter((_, i) => holds[i].frames > 0), holds.filter((h) => h.frames > 0), frame, args.fps, outFile);
+    frames = encode(tmp, shots.filter((_, i) => holds[i].frames > 0), holds.filter((h) => h.frames > 0), args.fps, outFile);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

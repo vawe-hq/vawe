@@ -16,7 +16,7 @@ export const SPECS = {
   ship: { pos: 1, valueFlags: ['aspect'] },
   wait: { pos: 1, valueFlags: [] },
   refs: { pos: 2, valueFlags: ['type', 'title'] },
-  new: { pos: 1, valueFlags: ['request', 'aspect', 'from-url', 'footage'] },
+  new: { pos: 1, valueFlags: ['request', 'aspect', 'footage'] },
 };
 
 const call = (tool, args) => `${tool} ${JSON.stringify(args)}`;

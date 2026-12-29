@@ -144,8 +144,8 @@ test('a final is waited for with wait: AGENTS.md and the ship and wait lines do 
   assert.doesNotMatch(verb('wait').next({}, ['films/f/page.html']), /ship --status/);
 });
 
-test('animatic, studio and shot left the verb table; their old names are aliases of dev and new', () => {
-  for (const [name, now] of [['animatic', 'dev'], ['studio', 'dev'], ['shot', 'new']]) {
+test('animatic and studio left the verb table; their old names are aliases of dev', () => {
+  for (const [name, now] of [['animatic', 'dev'], ['studio', 'dev']]) {
     assert.equal(verb(name), undefined, name);
     assert.equal(typeof ALIASES[name], 'function', name);
     assert.equal(ALIASES[name](['p.html'])[0], now);

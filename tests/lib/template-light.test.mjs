@@ -32,9 +32,9 @@ test('a layer is opaque only when no frame has a clear pixel, so one see-through
   assert.equal(isOpaque([]), false);
 });
 
-test('the blur is what was asked for, else 1 when light and 32 when not', () => {
-  assert.equal(FULL_BLUR, 32);
-  assert.equal(blurFor(null, false), 32);
+test('the blur is what was asked for, else 1 when light and 16 when not', () => {
+  assert.equal(FULL_BLUR, 16);
+  assert.equal(blurFor(null, false), 16);
   assert.equal(blurFor(null, true), 1);
   assert.equal(blurFor(8, true), 8);
   assert.equal(blurFor(1, false), 1);

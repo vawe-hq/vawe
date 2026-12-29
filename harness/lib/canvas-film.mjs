@@ -5,12 +5,10 @@
  * Runs in the page: true when a visible canvas covers at least `share` of the frame and is the picture. A canvas with copy painted above
  * it is a ground behind the DOM text (a canvas under aria-hidden or data-chrome is always a ground), so it does not hide the DOM from the checks. Copy counts when it is visible, not aria-hidden or
  * data-chrome, and covers at least `textShare` of the frame (a small HUD label is not copy). Paint order is read with pointer-events
- * forced on for the pair, since elementsFromPoint skips pointer-events: none; text in a shadow root is compared through its host.
+ * forced on for the pair, since elementsFromPoint skips pointer-events: none.
  */
 export const canvasCoversFrame = (share, textShare = 0.002) => {
   const frameArea = innerWidth * innerHeight;
-  const hostOf = (el) => { let e = el; while (e.getRootNode() instanceof ShadowRoot) e = e.getRootNode().host; return e; };
-  const everyElement = (root) => [...root.querySelectorAll('*')].flatMap((el) => (el.shadowRoot ? [el, ...everyElement(el.shadowRoot)] : [el]));
   const isCopy = (el) => {
     if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || el.closest('[aria-hidden="true"], [data-chrome]')) return false;
     const r = el.getBoundingClientRect();
@@ -23,13 +21,13 @@ export const canvasCoversFrame = (share, textShare = 0.002) => {
     try {
       const r = el.getBoundingClientRect();
       const stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      const [i, j] = [stack.indexOf(hostOf(el)), stack.indexOf(canvas)];
+      const [i, j] = [stack.indexOf(el), stack.indexOf(canvas)];
       return i >= 0 && j >= 0 && i < j;
     } finally {
       [el, canvas].forEach((e, k) => { const [v, p] = kept[k].split('|'); if (v) e.style.setProperty('pointer-events', v, p); else e.style.removeProperty('pointer-events'); });
     }
   };
-  const textAbove = (canvas) => everyElement(document.body).some((el) => el !== canvas && !canvas.contains(el) && isCopy(el) && above(el, canvas));
+  const textAbove = (canvas) => [...document.body.querySelectorAll('*')].some((el) => el !== canvas && !canvas.contains(el) && isCopy(el) && above(el, canvas));
   return [...document.querySelectorAll('canvas')].some((c) => {
     if (c.closest('[aria-hidden="true"], [data-chrome]')) return false;
     const r = c.getBoundingClientRect();

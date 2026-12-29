@@ -57,19 +57,9 @@ export const RETIRED = {
   palette: 'vawe new writes the palette seed into brief.md',
 };
 
-const SHOT_VALUED = new Set(['--w', '--base', '--out', '--tour', '--fps', '--scale']);
-
-const shot = (args) => {
-  if (args.includes('--help') || args.includes('-h')) return ['new', ...args];
-  const at = args.findIndex((a, i) => !a.startsWith('--') && !(SHOT_VALUED.has(args[i - 1]) && i > 0));
-  if (at < 0) throw new UsageError('shot needs a <route|url|page.html>: vawe new --from-url <route|url|page.html> [--w 1440,390] [--full]');
-  return ['new', '--from-url', args[at], ...args.filter((_, i) => i !== at)];
-};
-
 const dev = (flag) => (args) => ['dev', ...args, flag];
 
 export const ALIASES = {
-  shot,
   animatic: dev('--animatic'),
   studio: dev('--studio'),
   fonts: kept('fonts'),
@@ -96,7 +86,7 @@ export const aliasKey = (name, argv, { bin = 'vawe' } = {}) => `${name}->${bin =
 /** Every old name that still runs: the picture verbs and the verbs that moved to vawe-dev. */
 export const OLD_NAMES = [...Object.keys(ALIASES), ...DEV_ALIASES];
 
-const NOW = { fonts: 'fonts', palette: 'palette', animatic: 'dev', studio: 'dev', shot: 'new' };
+const NOW = { fonts: 'fonts', palette: 'palette', animatic: 'dev', studio: 'dev' };
 
 /** The verb a call of `name` runs today: an old picture verb gives frame (or see), any other name gives itself (`storyboard --text` runs `see`, but the run log counts it with the rest). A run log written before the merge names the old verb. */
 export const verbNow = (name) => (ALIASES[name] ? NOW[name] ?? 'frame' : name);

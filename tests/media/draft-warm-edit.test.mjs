@@ -1,5 +1,5 @@
 // Drafts share the warm draft browser; an edit to the page between two drafts must show in the second.
-// Needs Chrome and ffmpeg.   node --test tests/media/draft-warm-edit.test.mjs
+// Needs ffmpeg.   node --test tests/media/draft-warm-edit.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

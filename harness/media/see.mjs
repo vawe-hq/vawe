@@ -15,7 +15,7 @@
 //
 // One image costs at most ~1,568 tokens whatever it holds (a 3x3 grid at 1568 px long edge is ~174
 // tokens a frame), so a few grids plus one index.md give an agent a whole video. ffmpeg and tesseract
-// only; every page check loads the page through preview-server.mjs's one openPreview().
+// only; every page check loads the page through page-open.mjs openPage().
 //
 // The modules live in harness/media/see/ and this file re-exports them, so an importer keeps one path:
 //   core      shared measures: energy, holds, probe, grid tiling

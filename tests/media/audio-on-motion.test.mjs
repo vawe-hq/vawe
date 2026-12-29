@@ -1,10 +1,8 @@
-// data-on="start|land|leave:<selector>": a cue follows its element's motion. The pure parts, then one Chrome page. Launches Chrome.
+// data-on="start|land|leave:<selector>": a cue follows its element's motion. The pure parts, then one page in the engine.
 //   node --test tests/media/audio-on-motion.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import puppeteer from 'puppeteer';
-import { pageArgs } from '../../harness/lib/render-harness.mjs';
-import { seekTo, installPageFrame } from '../../core/engine/page-seek.js';
+import { withHtml } from '../fixtures/open-html.mjs';
 import { arrivalSecond, firstMove, startOnMotion } from '../../harness/media/audio-on-motion.mjs';
 
 test('arrivalSecond is the first frame the box is at its rest box, so an overshoot lands on first contact, not on the settle', () => {
@@ -30,11 +28,7 @@ a.animate([{ fontFamily: 'serif' }, { fontFamily: 'monospace' }], { delay: 0, du
 </script>`;
 
 test('start, land and leave read the element motion in a real page; data-at adds; a font swap is not a move; a bad selector or a still element is named', async () => {
-  const browser = await puppeteer.launch({ headless: true, args: pageArgs(true) });
-  try {
-    const page = await browser.newPage();
-    await page.evaluateOnNewDocument(`window.__pageSeek = ${seekTo}; (${installPageFrame})(${JSON.stringify({ aspect: '16:9', width: 1920, height: 1080 })});`);
-    await page.goto(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+  await withHtml(html, async (page) => {
     const specs = [{ on: 'start:#a', at: 0 }, { on: 'land:#a', at: 0 }, { on: 'leave:#a', at: -0.1 }, { on: 'land:#zz', at: 0 }, { on: 'start:#b', at: 0 }, { on: 'world:x', at: 0 }];
     const problems = await startOnMotion(page, specs);
     assert.equal(specs[0].at, 1);
@@ -44,5 +38,5 @@ test('start, land and leave read the element motion in a real page; data-at adds
     assert.equal(problems.length, 2);
     assert.match(problems[0], /land:#zz.*no element matches #zz/);
     assert.match(problems[1], /start:#b.*no animation that moves it \(only visibility, font/);
-  } finally { await browser.close(); }
+  });
 });

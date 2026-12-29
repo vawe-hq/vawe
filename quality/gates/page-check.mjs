@@ -30,7 +30,7 @@ import { scratch } from '../../harness/lib/scratch.mjs';
 import { motionDeltaSeries, detectCuts } from '../../harness/media/shot-detect.mjs';
 import { HOLD_FLOOR, wordEventTracks } from '../../harness/media/see.mjs';
 import { probe, videoFor, loopSeam, describeLoop } from '../../harness/media/see-views.mjs';
-import { readPageMeta } from '../../harness/media/render-page.mjs';
+import { readPageMeta } from '../../harness/media/page-open.mjs';
 import { referenceFor } from '../../harness/lib/motion-stamp.mjs';
 import { decodeMono, envelopeOf, onsetsOf, meanDb } from '../../harness/lib/audio-onsets.mjs';
 import { pageAudio } from '../../harness/lib/sound-read.mjs';
@@ -105,13 +105,12 @@ function pageFor(input) {
 }
 
 async function liveSamples(page, times, frame) {
-  const { openPage, seekAll } = await import('../../harness/media/render-page.mjs');
+  const { openPage } = await import('../../harness/media/page-open.mjs');
   const opened = await openPage(page, frame);
   const rows = [];
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
     for (const t of times) {
-      await seekAll(opened.page, t * 1000);
+      await opened.page.seek(t);
       const dom = await opened.page.evaluate(collectText);
       const { shown, raw } = await shownAndHidden(opened.page);
       rows.push({ t, ...dom, raw, shown });
@@ -187,7 +186,7 @@ function fontFindings(rows, fps, f) {
 }
 
 async function checkLive(ctx) {
-  const { resolveFrame } = await import('../../harness/media/render-page.mjs');
+  const { resolveFrame } = await import('../../harness/media/page-open.mjs');
   // Device scale 1: the screenshot buffers are indexed by the page's CSS coordinates.
   const frame = resolveFrame(ctx.page, { final: true });
   const times = Array.from({ length: 8 }, (_, i) => +(ctx.dur * (i + 0.5) / 8).toFixed(3));
@@ -202,11 +201,9 @@ export function clipMessage(c) {
 }
 
 async function checkClipped(ctx) {
-  const { openPage, settle, resolveFrame } = await import('../../harness/media/render-page.mjs');
+  const { openPage, resolveFrame } = await import('../../harness/media/page-open.mjs');
   const opened = await openPage(ctx.page, resolveFrame(ctx.page, {}));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
     for (const c of clippedGlyphs(await sampleText(opened.page, ctx.dur, 0.1))) {
       ctx.f.warn('text-clipped', clipMessage(c), { at: fmtT(c.t, ctx.fps), fix: `grow the ${c.kind} box by ${Math.ceil(c.px)} px on the ${c.side}, or raise the line-height so the glyphs fit.` });
     }
@@ -322,11 +319,9 @@ function checkReference(ctx) {
 async function textureRects(ctx) {
   if (!ctx.page) return [];
   try {
-    const { openPage, settle, resolveFrame } = await import('../../harness/media/render-page.mjs');
+    const { openPage, resolveFrame } = await import('../../harness/media/page-open.mjs');
     const opened = await openPage(ctx.page, resolveFrame(ctx.page, {}));
     try {
-      await opened.page.goto(opened.url, { waitUntil: 'load' });
-      await settle(opened.page);
       return await opened.page.evaluate(textureCanvases, TEXTURE.reasonMin);
     } finally { await opened.close(); }
   } catch (e) {

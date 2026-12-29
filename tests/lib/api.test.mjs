@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { render, renderArgv } from '../../harness/api.mjs';
+import { NEEDS_ENGINE } from '../fixtures/needs-engine.mjs';
 import { runBatch, runRows, effectiveJobs, batchCode, dataFiles } from '../../harness/cli/batch.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -163,9 +164,8 @@ test('bin/vawe batch --help and a bad directory work through the real CLI', () =
   assert.equal(bad.status, 5);
 });
 
-const hasChrome = fs.existsSync(path.join(os.homedir(), '.cache', 'puppeteer', 'chrome'));
 
-test('one real tiny draft through render() reads the data and returns the result line', { skip: !hasChrome && 'no Chrome in the puppeteer cache', timeout: 60_000 }, async () => {
+test('one real tiny draft through render() reads the data and returns the result line', { ...NEEDS_ENGINE, timeout: 60_000 }, async () => {
   const name = `zz-api-test-${process.pid}`;
   const film = path.join(ROOT, 'films', name);
   fs.mkdirSync(film, { recursive: true });

@@ -34,20 +34,34 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/puppeteer
-          key: puppeteer-${{ runner.os }}-${{ hashFiles('package-lock.json', '.puppeteerrc.cjs') }}
       - run: command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; }
       - run: npm ci --ignore-scripts
-      - run: npx puppeteer browsers install chrome
       - name: static gates
         run: node bin/vawe-dev verify --static
       - name: fetch the locked faces
         run: node generators/media/fonts.mjs
       - run: node --test --test-concurrency=4 'tests/lib/*.test.mjs' 'tests/motion/*.test.mjs' 'tests/hooks/*.test.mjs'
 
+  engine:
+    name: engine for the e2e renders
+    if: github.event_name == 'workflow_dispatch' && inputs.e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --locked -p ve-cli --no-default-features --features cpu
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vawe-engine
+          path: engine/target/release/vawe-engine
+          if-no-files-found: error
+
   e2e:
+    needs: engine
     name: "e2e ${{ matrix.shard }}/6 (page tests and draft renders of every page film)"
     if: github.event_name == 'workflow_dispatch' && inputs.e2e
     runs-on: ubuntu-latest
@@ -62,15 +76,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/puppeteer
-          key: puppeteer-${{ runner.os }}-${{ hashFiles('package-lock.json', '.puppeteerrc.cjs') }}
       - run: command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; }
       - run: npm ci --ignore-scripts
-      - run: npx puppeteer browsers install chrome
       - name: fetch the locked faces
         run: node generators/media/fonts.mjs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vawe-engine
+          path: engine/target/release
+      - run: chmod +x engine/target/release/vawe-engine
       - run: node bin/vawe-dev e2e --shard ${{ matrix.shard }}/6 --no-gpu
       - name: upload e2e report
         if: always()

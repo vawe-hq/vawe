@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
-import { REPO_ROOT } from '../../harness/lib/render-harness.mjs';
+import { REPO_ROOT } from '../../harness/lib/repo-server.mjs';
 
 const SCRIPT = path.join(REPO_ROOT, 'harness/media/looks.mjs');
 const run = (args) => spawnSync('node', [SCRIPT, ...args], { cwd: REPO_ROOT, encoding: 'utf8' });

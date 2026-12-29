@@ -14,14 +14,14 @@ import { artboardLayout, artboardCaption } from '../lib/artboard.mjs';
 import { writeArtboardSheet } from './artboard-sheet.mjs';
 import { durationOf } from '../lib/contact-sheet.mjs';
 import { worldAt, worldRows } from '../lib/timeline.mjs';
-import { REPO_ROOT } from '../lib/render-harness.mjs';
+import { REPO_ROOT } from '../lib/repo-server.mjs';
 import { cameraPlaneLine, sampleCameraPlanes } from '../lib/camera-plane.mjs';
 import { drewNothingHint, missingFontsLine } from '../lib/ensure-fonts.mjs';
 import { parseAt } from './compare-frames.mjs';
 import { filmNameOf } from './see/strip-math.mjs';
 import { resolveDuration } from './page-duration.mjs';
 import { isMain } from '../lib/is-main.mjs';
-import { mediaDims } from '../lib/ffprobe.mjs';
+import { frameSeconds, mediaDims } from '../lib/ffprobe.mjs';
 
 const die = (m) => { console.error(`error: ${m}`); process.exit(2); };
 const EVEN_TILES = 12;
@@ -46,29 +46,25 @@ export function storyboardSeconds(spans, dur) {
 }
 
 async function pageTiles(pagePath, at, withWorlds, dir) {
-  const { openPage, seekAll, resolveFrame, settle, probeStats, oneFlatColour } = await import('./render-page.mjs');
+  const { openPage, resolveFrame } = await import('./page-open.mjs');
+  const { probeStats, oneFlatColour } = await import('./frame-problems.mjs');
   const dur = await resolveDuration(pagePath);
   if (!(dur > 0)) die(`${pagePath} has no <meta name="duration">`);
   const frame = resolveFrame(pagePath);
-  const opened = await openPage(pagePath, frame, { warm: true });
+  const opened = await openPage(pagePath, frame);
   try {
-    if (!opened.reused) {
-      await opened.page.goto(opened.url, { waitUntil: 'load' });
-      await settle(opened.page);
-      await opened.markWarm?.();
-    }
-    const spans = withWorlds || !at ? await (await import('./world-sample.mjs')).sampleWorlds(opened.page, dur, (ms) => opened.page.evaluate((t) => window.__pageSeek(t / 1000), ms)) : [];
+    const spans = withWorlds || !at ? await (await import('./world-sample.mjs')).sampleWorlds(opened.page, dur, (ms) => opened.page.seek(ms / 1000, { layout: true })) : [];
     const times = at ? parseAt(at) : storyboardSeconds(spans, dur);
     const shots = [];
     for (const [i, t] of times.entries()) {
-      await seekAll(opened.page, t * 1000);
+      await opened.page.seek(t);
       const png = path.join(dir, `s${i}.png`);
       await opened.page.screenshot({ path: png });
       shots.push({ t, png, world: withWorlds ? worldAt(spans, t) : null });
     }
     const tiles = shots.map((s) => probeStats(s.png)[0]);
     if (tiles.some((t) => !t)) throw new Error('a tile has no frame stats: ffmpeg did not read its screenshot');
-    const camera = cameraPlaneLine(await sampleCameraPlanes(opened.page, shots.map((s) => s.t), (ms) => opened.page.evaluate((t) => window.__pageSeek(t / 1000, window, true), ms)));
+    const camera = cameraPlaneLine(await sampleCameraPlanes(opened.page, shots.map((s) => s.t), (ms) => opened.page.seek(ms / 1000, { layout: true })));
     if (shots.length > 1 && oneFlatColour(tiles)) throw new Error(`every tile is one flat colour: the page drew nothing; ${[camera, missingFontsLine(REPO_ROOT, pagePath)].filter(Boolean).join('; ') || drewNothingHint(REPO_ROOT, pagePath)}`);
     if (camera) console.error(`note: ${camera}`);
     return { shots, size: { w: frame.width, h: frame.height } };
@@ -77,18 +73,18 @@ async function pageTiles(pagePath, at, withWorlds, dir) {
   }
 }
 
-/** The file-local second of each film second `times` in an mp4 that starts at film second `from` and lasts `dur`; throws naming the span when one falls outside it. Pure. */
-export function localSeconds(times, from, dur) {
+/** The file-local second of each film second `times` in an mp4 that starts at film second `from`, lasts `dur` and shows each frame for `frameS`; throws naming the span when one falls outside it. Pure. */
+export function localSeconds(times, from, dur, frameS = 0) {
   const span = `${from}-${+(from + dur).toFixed(2)}`;
   const outside = times.filter((t) => t < from - 1e-9 || t > from + dur + 1e-9);
   if (outside.length) throw new Error(`${outside.join(', ')} s is outside the film seconds ${span} this mp4 holds (a --from/--to draft starts its time at the span start; pass --from <s> with the start second of the draft, or --at seconds inside ${span})`);
-  return times.map((t) => Math.min(+(t - from).toFixed(3), Math.max(0, dur - 0.05)));
+  return times.map((t) => Math.min(+(t - from).toFixed(3), Math.max(0, dur - Math.max(0.05, frameS))));
 }
 
 function videoTiles(mp4, at, from) {
   const dur = durationOf(mp4);
   const times = at ? parseAt(at) : evenSeconds(dur).map((t) => +(t + from).toFixed(2));
-  const local = localSeconds(times, from, dur);
+  const local = localSeconds(times, from, dur, frameSeconds(mp4) ?? 0);
   return { shots: times.map((t, i) => ({ t, at: local[i], png: mp4, world: null })), size: videoSize(mp4) };
 }
 

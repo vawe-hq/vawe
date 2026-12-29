@@ -1,4 +1,4 @@
-//! Every value that depends on an animated one, against what Chrome answers (tests/anim, `engine/scripts/anim-refs.mjs`).
+//! Every value that depends on an animated one, against what Chrome answers (tests/anim).
 
 use serde_json::Value;
 use std::collections::BTreeMap;

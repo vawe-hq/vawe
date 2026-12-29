@@ -8,11 +8,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { engineStatus } from '../lib/engine-locate.mjs';
-import { CHROME_FIX } from '../lib/doctor-hint.mjs';
 import { drawtextFont } from '../lib/scratch.mjs';
 import { missingHooks, hookAdvice, pluginInstalled, PLUGIN_INSTALL } from '../lib/hook-check.mjs';
 
-process.env.VAWE_NO_CHROME_INSTALL = '1';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const quiet = process.argv.includes('--quiet');
 const asJson = process.argv.includes('--json');
@@ -42,18 +40,6 @@ function probeFfmpeg() {
   return missing.length ? lacks(`this ffmpeg build cannot run ${missing.join(' or ')}`) : base;
 }
 
-async function probeChrome() {
-  let browser;
-  try {
-    const { loadPuppeteer } = await import('../lib/render-harness.mjs');
-    const puppeteer = await loadPuppeteer();
-    if (!fs.existsSync(await puppeteer.executablePath())) return lacks('puppeteer has no Chrome download');
-    browser = await puppeteer.launch({ headless: true });
-    await (await browser.newPage()).goto('about:blank');
-    return found(await browser.version());
-  } catch (e) { return lacks(`Chrome did not launch: ${String(e.message).split('\n')[0]}`); } finally { await browser?.close(); }
-}
-
 function probeNode() {
   const major = Number(process.versions.node.split('.')[0]);
   return major >= 22 ? found(process.version) : lacks(`found ${process.version}, need 22 or newer`);
@@ -72,8 +58,7 @@ const TOOLS = [
   { id: 'ffmpeg', name: 'ffmpeg (libx264, drawtext)', required: true, probe: probeFfmpeg, pkg: { brew: 'ffmpeg', apt: 'ffmpeg', dnf: 'ffmpeg (needs the RPM Fusion repo)', pacman: 'ffmpeg', apk: 'ffmpeg', zypper: 'ffmpeg', winget: 'Gyan.FFmpeg', choco: 'ffmpeg' } },
   { id: 'ffprobe', name: 'ffprobe', required: true, probe: () => probeBinary('ffprobe'), pkg: { brew: 'ffmpeg', apt: 'ffmpeg', dnf: 'ffmpeg', pacman: 'ffmpeg', apk: 'ffmpeg', zypper: 'ffmpeg', winget: 'Gyan.FFmpeg', choco: 'ffmpeg' } },
   { id: 'tesseract', name: 'tesseract (optional, OCR for see --spec and check coverage --text)', required: false, probe: () => probeBinary('tesseract', '--version'), pkg: { brew: 'tesseract', apt: 'tesseract-ocr', dnf: 'tesseract', pacman: 'tesseract tesseract-data-eng', apk: 'tesseract-ocr', zypper: 'tesseract-ocr', winget: 'UB-Mannheim.TesseractOCR (then add C:\\Program Files\\Tesseract-OCR to PATH)', choco: 'tesseract' } },
-  { id: 'chrome', name: 'puppeteer Chrome', required: true, probe: probeChrome, fix: CHROME_FIX },
-  { id: 'engine', name: 'vawe-engine (optional, native renderer)', required: false, probe: probeEngine, fix: 'make engine (needs Rust; engine/SETUP.md)' },
+  { id: 'engine', name: 'vawe-engine (the renderer)', required: false, probe: probeEngine, fix: 'the first render downloads it (about 35 MB); to get it now: node harness/lib/engine-install.mjs' },
   { id: 'fonts', name: 'assets/fonts', required: true, probe: probeFile('assets/fonts', true), fix: 'git checkout -- assets/fonts, or node generators/media/fonts.mjs' },
 ];
 
@@ -108,7 +93,7 @@ function installLine(tool, os) {
 
 function probeEngine() {
   const e = engineStatus();
-  return e.found ? found(`${e.version} (${e.source}: ${e.bin}), WebGL ${e.webgl ? 'ready' : 'not ready: engine/scripts/build-angle.sh'}`) : lacks('vawe-engine not found (optional: films render in Chrome without it)');
+  return e.found ? found(`${e.version} (${e.source}: ${e.bin}), WebGL ${e.webgl ? 'ready' : 'not ready: engine/scripts/build-angle.sh'}`) : lacks(e.bin ? `${e.bin} does not run` : 'not on this computer yet');
 }
 
 const os = detectOs();

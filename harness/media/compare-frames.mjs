@@ -118,16 +118,11 @@ const labelOff = () => document.getElementById('__cmp-label')?.remove();
 // Page mode: seek the page with the renderer's own functions and screenshot at draft (half) size,
 // so a look at a few frames costs one page load, not a range render.
 export async function comparePage({ page: pagePath, ref, times, out }) {
-  const { openPage, seekAll, resolveFrame, settle } = await import('./render-page.mjs');
-  const opened = await openPage(pagePath, resolveFrame(pagePath), { warm: true });
+  const { openPage, resolveFrame } = await import('./page-open.mjs');
+  const opened = await openPage(pagePath, resolveFrame(pagePath));
   try {
-    if (!opened.reused) {
-      await opened.page.goto(opened.url, { waitUntil: 'load' });
-      await settle(opened.page);
-      await opened.markWarm?.();
-    }
     const shoot = async (t, file) => {
-      await seekAll(opened.page, t * 1000);
+      await opened.page.seek(t);
       await opened.page.screenshot({ path: file });
       return file;
     };

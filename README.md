@@ -27,7 +27,7 @@ vawe is an open-source HTML to video framework for agent-native motion graphics:
 film out. It is programmatic video and motion graphics as code, a free alternative to Remotion,
 HyperFrames and Motion Canvas, built so that coding agents (Claude Code, Codex, Cursor) write the films.
 The page is plain HTML, CSS, Web Animations, SVG, canvas or three.js. vawe seeks it frame by
-frame in its own Rust engine or in Chrome, mixes its `<audio>` tags offline and encodes one deterministic mp4.
+frame in its own Rust engine, mixes its `<audio>` tags offline and encodes one deterministic mp4.
 
 Site and docs: [vawe.dev](https://vawe.dev). For an AI agent: [vawe.dev/ai-agents](https://vawe.dev/ai-agents)
 or [llms.txt](https://vawe.dev/llms.txt).
@@ -46,7 +46,7 @@ npx vawe dev films/my-film/page.html
 a film of your own, ask your coding agent: it starts with `--request "<the ask>"` and answers a few questions first.
 
 Needs Node 22+, git and ffmpeg on PATH. The film goes in `films/` and the mp4 in `out/`, in the folder you run it
-from. The first render that needs Chrome fetches it once (about 150 MB). The package is `@vawe/cli`; its command is `vawe`. `npx vawe --help` lists the verbs. In the docs, read
+from. The first render downloads the engine once (about 35 MB). Nothing to compile, no browser. The package is `@vawe/cli`; its command is `vawe`. `npx vawe --help` lists the verbs. In the docs, read
 `bin/vawe` as `npx vawe`.
 
 From source, for work on vawe itself:
@@ -54,7 +54,6 @@ From source, for work on vawe itself:
 ```bash
 git clone --filter=blob:none https://github.com/vawe-hq/vawe.git && cd vawe   # about 120 MB, not 1.1 GB of history
 npm install                                  # Node 22+; ffmpeg must be on PATH
-npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
 bin/vawe new hello --template swiss-concert
 # then run the next: line that each command prints (AGENTS.md is the map)
 ```
@@ -225,7 +224,7 @@ From Node, `import { render } from '@vawe/cli/api'` and `await render({ page, da
 
 `vawe batch films/my-film/page.html --data-dir rows --jobs 2 --json` renders the page once per `*.json` file, in name order. Files with the same content render once. A failed row does not stop the rest. The exit code is non-zero if any row failed. `--jobs` is capped by `VAWE_RENDER_SLOTS`.
 
-The `Dockerfile` has Node 22, ffmpeg, fonts and Chrome, and runs as a non-root user: `docker build -t vawe . && docker run --init --user "$(id -u):$(id -g)" -v "$PWD:/work" vawe dev films/my-film/page.html --json`. The `--user` flag makes the mounted folder writable on Linux. For a final render add `-e VAWE_UNATTENDED=1` and use `ship ... --wait`.
+The `Dockerfile` has Node 22, ffmpeg, fonts and the engine, and runs as a non-root user: `docker build -t vawe . && docker run --init --user "$(id -u):$(id -g)" -v "$PWD:/work" vawe dev films/my-film/page.html --json`. The `--user` flag makes the mounted folder writable on Linux. For a final render add `-e VAWE_UNATTENDED=1` and use `ship ... --wait`.
 
 In GitHub Actions: `uses: vawe-hq/vawe@main` with `args: ship films/my-film/page.html --wait --out dist/film.mp4`. It sets `VAWE_UNATTENDED=1` and gives the outputs `ok`, `out` and `result`.
 
@@ -240,25 +239,17 @@ bin/vawe dev films/<name>/page.html
 ```
 
 `bin/vawe-dev doctor` checks each tool and prints the install line for your system (macOS, Linux or Windows)
-for each missing one. It exits 1 only when a required tool is missing. A verb that fails because
-Chrome is missing prints the same install command. Output can differ between hosts that rasterise on a
-different GPU or Chrome version.
+for each missing one. It exits 1 only when a required tool is missing. Output can differ between
+hosts that rasterise on a different GPU.
 
-## Native engine
+## The engine
 
-vawe has two renderers. Chrome draws every page. The native engine (`engine/`, written in Rust) draws a page with no
-browser. When a page uses something the engine does not have, it stops and names it. It does not draw the page wrong.
+vawe has one renderer: its own engine, written in Rust (`engine/`). It draws a page with no browser. When a page uses
+something the engine does not have, it stops with exit code 3 and names it. It does not draw the page wrong.
 
-| Flag | Renderer |
-|---|---|
-| `--engine auto` | the native engine when it can draw the page, else Chrome, with one line that says why. `dev` uses this |
-| `--engine native` | the native engine, or exit code 3 with the name of what is missing |
-| `--engine chrome` | Chrome. `ship` uses this |
-
-On macOS and Linux, build it once from a checkout with `make engine` (`engine/SETUP.md`). The next GitHub release has the
-ready engine for each system.
-
-Windows renders in Chrome. `npx vawe doctor` prints the engine it found.
+The first render downloads the ready engine for your system: macOS or Linux, on Intel or ARM. On Windows, run vawe in
+WSL 2 or in Docker. To change the engine, build it from a checkout with `make engine` (`engine/SETUP.md`).
+`npx vawe doctor` prints the engine it found.
 
 ## Architecture
 
@@ -267,8 +258,7 @@ Windows renders in Chrome. `npx vawe doctor` prints the engine it found.
           │
           ▼
   harness/media/render-page.mjs     virtual clock (core/engine/page-clock.js) · aspect vars ·
-          │                         seek every frame on N browser pages · subframe blur
-          │                         (or engine/: the native engine, same clock scripts, no browser)
+          │                         seek every frame on N engine workers · subframe blur
           ▼
   ffmpeg                            frames -> H.264, one pass
           │
@@ -315,7 +305,7 @@ The page uses CSS animations, Web Animations or a `window.seek(t)` function, and
 them by seek time. Comparisons: [vawe.dev/remotion-alternatives](https://vawe.dev/remotion-alternatives).
 
 **How is it different from HyperFrames?** Both turn HTML into video, and both are Apache-2.0. HyperFrames renders in
-Chrome. vawe renders in Chrome or in its own engine with no browser. More:
+Chrome. vawe renders in its own engine, with no browser. More:
 [vawe.dev/hyperframes-alternatives](https://vawe.dev/hyperframes-alternatives).
 
 **Which agents does it work with?** Any agent that reads files and runs shell commands. Claude Code

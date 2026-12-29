@@ -2,7 +2,7 @@
 // `vawe check idea <page.html>`: mark each part of the chosen idea in the page with data-idea="<name>" (two or three marks).
 // It prints when each mark is on screen and the seconds where they share a frame. Advice only; exit 0.
 import fs from 'node:fs';
-import { openPage, seekAll, resolveFrame, settle } from './render-page.mjs';
+import { openPage, resolveFrame } from './page-open.mjs';
 import { ideaOverlap, ideaLines } from '../lib/idea-markers.mjs';
 import { metaOf } from '../lib/page-meta.mjs';
 
@@ -17,12 +17,10 @@ if (!duration) { console.error('vawe check idea: the page has no duration meta')
 const STEP = 0.25;
 const opened = await openPage(page, resolveFrame(page));
 const tab = opened.page;
-await tab.goto(opened.url, { waitUntil: 'load' });
-await settle(tab);
 const samples = [];
 try {
   for (let t = 0; t <= duration; t += STEP) {
-    await seekAll(tab, t * 1000);
+    await tab.seek(t);
     const visible = await tab.evaluate(() => [...document.querySelectorAll('[data-idea]')].filter((el) => {
       let o = 1;
       for (let n = el; n; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.visibility === 'hidden' || cs.display === 'none') return false; o *= Number(cs.opacity); }

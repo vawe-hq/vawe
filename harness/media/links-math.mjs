@@ -1,6 +1,6 @@
 // Pure parts of `vawe-dev check links`. No I/O and no heavy imports: harness/cli/verbs.mjs loads this file to check the arguments.
-import { DEFAULT_BASE } from './shot-math.mjs';
 
+export const DEFAULT_BASE = 'http://localhost:3080';
 export const DEFAULT_MAX = 400;
 
 /** The first problem in the arguments of links, or null. Pure. */

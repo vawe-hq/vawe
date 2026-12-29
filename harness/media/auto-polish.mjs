@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // harness/media/auto-polish.mjs: autonomous parity -> windowed tune -> focused worst-shot report loop.
 // Never stops at Pass 1 when worst-shot SSIM or motion parity is below the target floor; caps rounds cleanly.
-//   node harness/media/auto-polish.mjs <page.html> --vs <ref.mp4> --engine <bin> [--min-worst-ssim 0.55] [--min-motion 0.45] [--max-rounds 2]
+//   node harness/media/auto-polish.mjs <page.html> --vs <ref.mp4> [--min-worst-ssim 0.55] [--min-motion 0.45] [--max-rounds 2]
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readPageParams } from './tune-params.mjs';
+import { engineBin } from '../lib/engine-locate.mjs';
 
 /** Parses worst SSIM timestamps (`2.00s (0.49)`) and scores from `vawe-engine parity` stdout. Pure. */
 export function parseParityOutput(stdout) {
@@ -34,14 +35,14 @@ export function paramsNearTimestamp(params, t, padS = 1.1) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const argv = process.argv.slice(2);
   const flag = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-  const valued = new Set(['--vs', '--engine', '--min-worst-ssim', '--min-motion', '--max-rounds', '--root']);
+  const valued = new Set(['--vs', '--min-worst-ssim', '--min-motion', '--max-rounds', '--root']);
   const page = argv.find((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]));
   const ref = flag('--vs');
-  const engine = flag('--engine') || process.env.VAWE_ENGINE_BIN;
-  if (!page || !ref || !engine) {
-    console.error('usage: node harness/media/auto-polish.mjs <page.html> --vs <ref.mp4> --engine <bin> [--min-worst-ssim 0.55] [--min-motion 0.45] [--max-rounds 2]');
+  if (!page || !ref) {
+    console.error('usage: node harness/media/auto-polish.mjs <page.html> --vs <ref.mp4> [--min-worst-ssim 0.55] [--min-motion 0.45] [--max-rounds 2]');
     process.exit(2);
   }
+  const engine = engineBin();
   const minWorst = flag('--min-worst-ssim') ?? '0.55';
   const minMotion = flag('--min-motion') ?? '0.45';
   const maxRounds = Number(flag('--max-rounds') ?? 2);

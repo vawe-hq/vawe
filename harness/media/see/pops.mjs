@@ -6,7 +6,7 @@ import { confirmPops, findPops, groupPops, popLine, POP_FIX } from '../../lib/po
 import { isWaived } from '../../lib/waivers.mjs';
 import { pageAuthoring } from '../../lib/motion-stamp.mjs';
 import { motionDeltaSeries } from '../shot-detect.mjs';
-import { openPage, resolveFrame } from '../render-page.mjs';
+import { openPage, resolveFrame } from '../page-open.mjs';
 import { makeOnion } from './onion.mjs';
 
 const MAX_ONIONS = 8;
@@ -14,9 +14,8 @@ const MAX_LISTED = 20;
 
 /** The DOM pops of a page over `dur` seconds at `fps`, outside `cuts` and the page's own "pops" waivers: { pops, capped } (capped: the page has more elements than the sampler reads). */
 export async function readPops(pagePath, { dur, fps, cuts }) {
-  const { page, url, close } = await openPage(pagePath, resolveFrame(pagePath, {}), { final: false });
+  const { page, close } = await openPage(pagePath, resolveFrame(pagePath, {}));
   try {
-    await page.goto(url, { waitUntil: 'load' });
     const times = Array.from({ length: Math.round(dur * fps) }, (_, i) => +(i / fps).toFixed(4));
     const boxes = await sampleBoxTracks(page, times, 'visible');
     const authoring = pageAuthoring(pagePath);

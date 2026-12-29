@@ -27,15 +27,15 @@ function inTempDir(env, fn) {
   }
 }
 
-const PHASES = { start: 0.5, slot: 0, chrome: 0.3, load: 1.2, prepass: 0, capture: 18.04, verify: 0.4, encode: 0.3, audio: 0.6 };
-const SHAPE = { chrome: 'reused', frames: 150, reused: 10, fps: 30, width: 960, height: 540, workers: 2, slices: 3, durS: 5 };
+const PHASES = { start: 0.5, slot: 0, load: 1.2, render: 18.04, verify: 0.4, audio: 0.6 };
+const SHAPE = { frames: 150, fps: 30, width: 960, height: 540, durS: 5 };
 
 test('event shapes: new, dev, judge, ship carry only their own fields', () => {
   assert.deepEqual(newEvent({ template: 'prompts/a.md', length: 5, answered: new Set(['show']), guessed: ['words'] }),
     { cmd: 'new', template: 'prompts/a.md', length: 5, answered: ['show'], guessed: ['words'], signature: { offered: {}, chosen: {} } });
   assert.deepEqual(devEvent({ file: '/o/f-draft.mp4', tier: 'draft', wallS: 31.44, phases: PHASES, shape: SHAPE, checks: [['contrast', 3.14], ['spec', 2], ['sheet', 1]], cache: { hit: 1, miss: 2 }, rows: ROWS }),
-    { cmd: 'dev', file: '/o/f-draft.mp4', tier: 'draft', wallS: 31.4, startS: 0.5, slotS: 0, chromeS: 0.3, loadS: 1.2, prepassS: 0, captureS: 18, verifyS: 0.4, encodeS: 0.3, audioS: 0.6, checksTotalS: 5.1, sheetS: 1, otherS: 4,
-      chrome: 'reused', frames: 150, reusedFrames: 10, fps: 30, width: 960, height: 540, workers: 2, slices: 3, durS: 5,
+    { cmd: 'dev', file: '/o/f-draft.mp4', tier: 'draft', wallS: 31.4, startS: 0.5, slotS: 0, loadS: 1.2, renderS: 18, verifyS: 0.4, audioS: 0.6, checksTotalS: 5.1, sheetS: 1, otherS: 4.6,
+      frames: 150, fps: 30, width: 960, height: 540, durS: 5,
       checksS: { contrast: 3.1, spec: 2, sheet: 1 }, cache: { hit: 1, miss: 2 }, acceptance: { green: 1, measured: 2, red: ['b'] }, signature: {}, measured: {}, rules_fired: [], worlds: null });
   const worlds = [{ id: 'a', start: 0, end: 2, ground: '#112233' }];
   assert.deepEqual(devEvent({ tier: 'draft', wallS: 1, phases: PHASES, shape: SHAPE, checks: [], cache: { hit: 0, miss: 0 }, rows: null, worlds }).worlds, worlds);
@@ -167,9 +167,9 @@ test('runs <film>: time by stage and verb, slot wait, failures grouped by cause,
   const records = [
     call({ durationS: 30, slotWaitS: 12 }),
     call({ at: '2026-10-09T20:05:00.000Z', verb: 'strip', stage: 'motion', durationS: 6, exitCode: 137, error: 'killed by SIGKILL' }),
-    call({ at: '2026-10-09T20:06:00.000Z', durationS: 70, exitCode: 1, error: 'exit 1: TimeoutError: Navigation timeout of 30000 ms exceeded' }),
+    call({ at: '2026-10-09T20:06:00.000Z', durationS: 70, exitCode: 4, error: 'exit 4: no render slot after 600 s' }),
     call({ at: '2026-10-09T20:07:00.000Z', durationS: 5, tagged: false, agent: 'ab#12' }),
-    { at: '2026-10-09T20:08:00.000Z', cmd: 'ship', agent: 'hud', verdict: 'failed', renderS: 900, reason: 'muxPageAudio: detached Frame', failedAt: 0 },
+    { at: '2026-10-09T20:08:00.000Z', cmd: 'ship', agent: 'hud', verdict: 'failed', renderS: 900, reason: 'audio mux: disk full', failedAt: 0 },
   ];
   const text = filmLines('hud', records).join('\n');
   assert.match(text, /where time went: 3 verb calls, 2 min of verb time; 1 untagged calls left out/);
@@ -177,8 +177,8 @@ test('runs <film>: time by stage and verb, slot wait, failures grouped by cause,
   assert.match(text, /slot wait: 12 s over 1 calls/);
   assert.match(text, /what failed: 3 of 4 verb calls/);
   assert.match(text, /1 x killed \(strip\)/);
-  assert.match(text, /1 x render slot or navigation timeout \(dev\)/);
-  assert.match(text, /1 x browser lost \(ship\)/);
+  assert.match(text, /1 x render slot \(dev\)/);
+  assert.match(text, /1 x audio mux: disk full \(ship\)/);
 });
 
 test('runs <film>: a log from before the merge and one after count the picture verbs as one frame row', () => {
@@ -250,17 +250,17 @@ test('appendRun with a root writes under <root>/out and leaves the working direc
 test('dev event: the phases, the checks and otherS add up to the wall time within rounding', () => {
   const checks = [['contrast', 3.14], ['sheet', 1.06]];
   const e = devEvent({ tier: 'draft', wallS: 31.44, phases: PHASES, shape: SHAPE, checks, cache: { hit: 0, miss: 2 }, rows: null });
-  const total = ['startS', 'slotS', 'chromeS', 'loadS', 'prepassS', 'captureS', 'verifyS', 'encodeS', 'audioS', 'checksTotalS', 'sheetS', 'otherS'].reduce((a, k) => a + e[k], 0);
+  const total = ['startS', 'slotS', 'loadS', 'renderS', 'verifyS', 'audioS', 'checksTotalS', 'sheetS', 'otherS'].reduce((a, k) => a + e[k], 0);
   assert.ok(Math.abs(total - e.wallS) <= 0.7, `${total} vs ${e.wallS}`);
 });
 
 test('runs <film>: one phase line per draft, and the median of each phase', () => {
   const dev = (at, over) => ({ at, cmd: 'dev', agent: 'hud', ...devEvent({ tier: 'draft', wallS: 20, phases: PHASES, shape: SHAPE, checks: [['sheet', 1]], cache: { hit: 0, miss: 1 }, rows: null, ...over }) });
-  const text = filmLines('x', [dev('2026-10-09T20:00:00.000Z'), { at: '2026-10-09T19:00:00.000Z', cmd: 'dev', wallS: 9 }]).join('\n');
-  assert.match(text, /^time 10-09 20:00: 20 s = start 0\.5 · chrome 0\.3 · load 1\.2 · capture 18 · verify 0\.4 · encode 0\.3 · audio 0\.6 · sheet 1 \(chrome reused, 150 frames, 10 reused\)$/m);
+  const text = filmLines('x', [dev('2026-10-09T20:00:00.000Z'), { at: '2026-10-09T19:00:00.000Z', cmd: 'dev', wallS: 9, captureS: 5, otherS: 1 }]).join('\n');
+  assert.match(text, /^time 10-09 20:00: 20 s = start 0\.5 · load 1\.2 · render 18 · verify 0\.4 · audio 0\.6 · sheet 1 \(150 frames\)$/m);
   assert.equal(text.match(/^time /gm).length, 1);
-  const m = phaseMedians([dev('2026-10-09T20:00:00.000Z'), dev('2026-10-09T21:00:00.000Z', { phases: { ...PHASES, capture: 10.04 } }), dev('2026-10-09T22:00:00.000Z', { phases: { ...PHASES, capture: 30.04 } })].map(normalize));
-  assert.deepEqual([m.drafts, m.wall, m.phases.capture], [3, 20, 18]);
+  const m = phaseMedians([dev('2026-10-09T20:00:00.000Z'), dev('2026-10-09T21:00:00.000Z', { phases: { ...PHASES, render: 10.04 } }), dev('2026-10-09T22:00:00.000Z', { phases: { ...PHASES, render: 30.04 } })].map(normalize));
+  assert.deepEqual([m.drafts, m.wall, m.phases.render], [3, 20, 18]);
   assert.match(allLines([{ film: 'a', last: 'x', drafts: 1, medianDraftS: 20, firstTotal: null, bestTotal: null, passed: false }], [], m).at(-1), /^median of 3 drafts, 20 s wall: start 0\.5 /);
   assert.equal(phaseMedians([]), null);
 });

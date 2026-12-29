@@ -600,15 +600,15 @@ fn css_animation_sync_starts_retimes_and_cancels() {
         "animation-timing-function" => Some("linear".to_string()),
         _ => None,
     });
-    tl.sync_css_animations(node, &specs);
+    tl.sync_css_animations(node, &specs, &NoContext);
     assert_eq!(tl.animations_of(node).len(), 1);
     let id = tl.animations_of(node)[0];
     tl.pause(id).unwrap();
     tl.set_current_time(id, Some(250.0)).unwrap();
     assert_eq!(tl.sample(&NoContext)[0].value.css(), "0.25");
-    tl.sync_css_animations(node, &specs);
+    tl.sync_css_animations(node, &specs, &NoContext);
     assert_eq!(tl.animations_of(node), vec![id]);
-    tl.sync_css_animations(node, &[]);
+    tl.sync_css_animations(node, &[], &NoContext);
     assert!(tl.animations_of(node).is_empty());
     assert!(tl.sample(&NoContext).is_empty());
 }

@@ -84,8 +84,8 @@ function toFilePath(rawSrc, pageUrl, pagePath) {
 /**
  * readPageAudio(page, { pagePath, spans, duration }?) -> { specs, loudness, duration }  (loudness: the <meta name="loudness"> value, or null;
  * duration: the film's seconds, by default the page's own, harness/media/page-duration.mjs)
- * `page` is a puppeteer Page on a loaded film. `pagePath` (the page's file) makes src resolution exact;
- * without it a src resolves against the repo root that the preview server serves.
+ * `page` is an EnginePage on a loaded film. `pagePath` (the page's file) makes src resolution exact;
+ * without it a src resolves against the repo root.
  * spec: { src | synth, at, gain (dB), fadeIn, fadeOut, trim, trimEnd, duck (dB or null), role, rate (<video> clips only) }
  * A <video> with sound is a spec with role "clip" after the <audio> specs; a muted or silent one, or one with data-rate outside 0.25 to 4, adds none.
  */
@@ -118,7 +118,7 @@ function finalizeSpecs(specs, problems) {
   if (problems.length) throw new Error(problems.join('\n'), { cause: { problems } });
 }
 
-/** Fast zero-Chrome static audio read from `pagePath`. Returns { specs, loudness, duration } or null if Chrome is needed. */
+/** The audio read from the file alone: { specs, loudness, duration }, or null when the page must be open for it. */
 export function readStaticPageAudio(pagePath) {
   const html = fs.readFileSync(pagePath, 'utf8');
   const parsed = parseStaticAudioHtml(html);
@@ -190,11 +190,9 @@ async function startOnWorlds(page, specs, duration, spans) {
   if (!spans) {
     const bad = on.filter((s) => !/^world:\S+$/.test(s.on));
     if (bad.length) return startOnSpans(bad, []);
-    if (!(duration > 0) || !(await page.evaluate(() => typeof window.__pageSeek === 'function'))) {
-      return ['data-on needs <meta name="duration"> and the renderer\'s page seek: it cannot run here'];
-    }
+    if (!(duration > 0)) return ['data-on needs <meta name="duration">'];
     const { sampleWorlds } = await import('./world-sample.mjs');
-    spans = await sampleWorlds(page, duration, (ms) => page.evaluate((t) => window.__pageSeek(t / 1000), ms));
+    spans = await sampleWorlds(page, duration, (ms) => page.seek(ms / 1000));
   }
   return startOnSpans(specs, spans);
 }
@@ -481,11 +479,10 @@ async function cli([pagePath, video, out]) {
     console.error('usage: node harness/media/page-audio.mjs <page.html> <video.mp4> <out.mp4>');
     process.exit(2);
   }
-  const { openPreview } = await import('./preview-server.mjs');
-  const { page, url, close } = await openPreview(pagePath);
+  const { openPage, resolveFrame } = await import('./page-open.mjs');
+  const { page, close } = await openPage(pagePath, resolveFrame(pagePath));
   let read;
   try {
-    await page.goto(url, { waitUntil: 'load' });
     read = await readPageAudio(page, { pagePath: path.resolve(pagePath) });
   } finally {
     await close();

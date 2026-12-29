@@ -5,10 +5,10 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
-use ve_anim::{AnimatedValue, AnimationTimeline, SampleContext};
+use ve_anim::{AnimatedValue, AnimationId, AnimationSource, AnimationTimeline, Keyframe, SampleContext};
 use ve_dom::{Document, NodeId};
 use ve_style::registered::RegisteredProperty;
-use ve_style::typed::Animated;
+use ve_style::typed::{Animated, css::Property};
 
 use crate::video::VideoInfo;
 
@@ -16,7 +16,7 @@ use crate::video::VideoInfo;
 pub struct PageEnv {
     /// Folder of the page file: relative urls resolve here.
     pub base_dir: PathBuf,
-    /// Folder that `/absolute` urls resolve against (the repo root the Chrome pipeline serves).
+    /// Folder that `/absolute` urls resolve against (the repo root).
     pub root_dir: PathBuf,
     /// `file://` url of the page.
     pub page_url: String,
@@ -75,6 +75,10 @@ impl SampleContext for Ctx<'_> {
 
     fn underlying(&self, node: NodeId, prop: &str) -> Option<String> {
         self.host.borrow_mut().animation_base(self.doc, node, prop)
+    }
+
+    fn computed(&self, node: NodeId, value: &Property<'static>) -> Option<String> {
+        self.host.borrow_mut().computed_value(self.doc, node, value)
     }
 
     fn registered(&self, name: &str) -> Option<Arc<RegisteredProperty>> {
@@ -174,7 +178,8 @@ impl PageState {
             return;
         }
         let PageState { document, timeline, host, css_nodes, .. } = self;
-        timeline.set_css_keyframes(host.keyframes(document));
+        let rules = host.keyframes(document);
+        timeline.set_css_keyframes(rules, &Ctx { doc: document, host: RefCell::new(&mut **host) });
         let mut nodes: BTreeSet<NodeId> = host.css_animation_nodes(document).into_iter().collect();
         nodes.extend(css_nodes.iter().copied());
         css_nodes.clear();
@@ -183,9 +188,19 @@ impl PageState {
             if !specs.is_empty() {
                 css_nodes.insert(node);
             }
-            timeline.sync_css_animations(node, &specs);
+            timeline.sync_css_animations(node, &specs, &Ctx { doc: document, host: RefCell::new(&mut **host) });
         }
         self.css_synced = Some(self.document.version());
+    }
+
+    /// The keyframes `getKeyframes()` gives: as written for a script's animation, computed for a CSS one.
+    pub fn keyframes_of(&mut self, id: AnimationId) -> Vec<Keyframe> {
+        let PageState { document, timeline, host, .. } = self;
+        let Some(a) = timeline.get(id) else { return Vec::new() };
+        match a.source {
+            AnimationSource::Waapi => a.effect.keyframes().to_vec(),
+            AnimationSource::Css { .. } => a.effect.computed_keyframes(&Ctx { doc: document, host: RefCell::new(&mut **host) }),
+        }
     }
 
     /// Hands the host the animated values of the current time, which its styles and boxes then answer with.

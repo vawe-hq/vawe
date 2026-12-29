@@ -1,5 +1,5 @@
 // A 0.2 s window of a WebGL shader page and of a window.seek canvas page renders to the same frames twice
-// while two cores run a busy loop. Needs Chrome and ffmpeg.   node --test tests/media/render-determinism-load.test.mjs
+// while two cores run a busy loop. Needs ffmpeg.   node --test tests/media/render-determinism-load.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

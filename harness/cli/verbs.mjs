@@ -5,12 +5,8 @@ import path from 'node:path';
 import { UsageError } from './parse.mjs';
 import { opt, pageName, PAGE, ASPECT, ASPECT_FLAG, PARAM, DATA, JSON_FLAG } from './helpers.mjs';
 import { FRAME } from './frame.mjs';
-import { ENGINE_FLAG, engineFlag, parseEngine, renderStep } from './engine.mjs';
 import { BATCH_VERB } from './batch.mjs';
-import { causeOf } from '../lib/verb-log.mjs';
-
 import { atListProblem } from '../media/see/at-problem.mjs';
-import { parseTargets, shotProblem } from '../media/shot-math.mjs';
 import { seeProblem } from '../media/see/one-math.mjs';
 import { filmKey, freshImages, summaryLines } from '../lib/critique-summary.mjs';
 import { readFindings } from '../lib/findings.mjs';
@@ -25,18 +21,13 @@ export { commitsBehind } from '../lib/stale-checkout.mjs';
 
 import { WORK } from '../lib/workspace.mjs';
 const ROOT = WORK;
-// Chrome on macOS prints these to stderr on every launch; they mean nothing for a render.
-const CHROME_NOISE = [/task_policy_set/, /CVDisplayLinkCreateWithCGDisplay/];
-
-/** `text` without the known Chrome noise lines. Pure. */
-export const stripChromeNoise = (text) => String(text).split('\n').filter((l) => !CHROME_NOISE.some((re) => re.test(l))).join('\n');
+const ENGINE_FLAG = { name: 'engine', type: 'string', retired: 'the vawe engine draws every render: leave the flag out' };
 
 /** The sentence for an unknown verb on a checkout that lags main, or '' when it does not. Pure. */
 export const staleNote = (behind) => (behind > 0 ? `this checkout is ${behind} commit${behind === 1 ? '' : 's'} behind main: the verb may exist there (git pull or rebase on main)` : '');
 
 export const devFixStep = (reason, [page]) => {
-  if (/render slot|Navigation timeout/i.test(reason)) return say`${vawe('wait', page)}`;
-  if (causeOf(reason) === 'browser lost') return say`the browser died mid-render: find the heavy second with ${vawe('dev', page, '--from', '0', '--to', '4')}, then the next 4 s; a page with large images, canvas or WebGL work per frame crashes it`;
+  if (/render slot/i.test(reason)) return say`${vawe('wait', page)}`;
   return say`${vawe('frame', page, '--world', 'all')}`;
 };
 export const devFix = asText(devFixStep);
@@ -91,35 +82,21 @@ function seePage(v, film) {
   return v.plan ? [{ script: 'harness/media/timeline.mjs', args: [film, ...(v.json ? ['--json'] : [])] }] : [{ script: 'harness/media/spec-sync.mjs', args: [film] }];
 }
 
-const SITE_FLAGS = ['w', 'full', 'base', 'tour', 'fps', 'scale', 'out'];
-
-/** The shot step of `new --from-url`: PNGs of the site (or the tour mp4) into the film's assets, or into out/shot when no film is named. Throws a UsageError for a bad argument. */
-export function siteStep(v, name) {
-  const problem = shotProblem({ targets: parseTargets(v['from-url']), w: v.w, base: v.base, tour: v.tour, fps: v.fps, scale: v.scale });
-  if (problem) throw new UsageError(problem);
-  const out = v.out ?? (name ? `films/${name}/assets/${v.tour ? 'tour.mp4' : 'site'}` : undefined);
-  return { where: out ?? 'out/shot', script: 'harness/media/shot.mjs', args: [v['from-url'], ...opt('--w', v.w), ...(v.full ? ['--full'] : []), ...opt('--base', v.base), ...opt('--out', out), ...opt('--tour', v.tour), ...(v.tour ? [...opt('--fps', v.fps), ...opt('--scale', v.scale)] : [])] };
-}
-
 function templateProblems(v, name) {
   if (v.template === undefined) throw new UsageError(`${v.slot !== undefined ? '--slot' : '--key'} needs --template`);
-  const clash = ['from', 'from-url', 'ref', 'footage'].find((f) => v[f] !== undefined);
+  const clash = ['from', 'ref', 'footage'].find((f) => v[f] !== undefined);
   if (clash) throw new UsageError(`--template copies a finished film and --${clash} starts another film type: run one`);
   if (v.template !== 'list' && !name) throw new UsageError('missing <name>; usage: vawe new <name> --template <id>');
 }
 
 function newSteps(v, [name]) {
-  const siteFlag = SITE_FLAGS.find((f) => v[f] !== undefined);
-  if (siteFlag && !v['from-url']) throw new UsageError(`--${siteFlag} needs --from-url`);
-  if (v.ref && v['from-url']) throw new UsageError('--ref recreates an mp4 and --from-url captures a website: run one');
-  const other = v.footage && ['from', 'from-url', 'ref'].find((f) => v[f] !== undefined);
+  const other = v.footage && ['from', 'ref'].find((f) => v[f] !== undefined);
   if (other) throw new UsageError(`--footage starts an edit film from the person's clips and --${other} picks another film type: run one`);
   if (v.footage && !name) throw new UsageError('--footage needs a <name>: vawe new <name> --footage <folder|clip>...');
   if (v.key !== undefined || v.slot !== undefined || v.template !== undefined) { templateProblems(v, name); return null; }
-  const site = v['from-url'] ? siteStep(v, name) : null;
-  if (!name && !site) throw new UsageError('missing <name>; usage: vawe new <name> [flags], or vawe new --from-url <route|url|page.html>');
+  if (!name) throw new UsageError('missing <name>; usage: vawe new <name> [flags]');
   if (v.ref) return [{ script: 'harness/dev/recreation-new.mjs', args: [], env: { TYPE: 'recreation', NAME: name, REF: v.ref, ...(v.score ? { SCORE: '1' } : {}) } }];
-  return name ? null : [site];
+  return null;
 }
 
 /** Step scripts bin/vawe calls in-process: each exports `run` (harness/lib/step.mjs). A script is listed here, never probed, because importing a script that has no `run` would start it. */
@@ -128,8 +105,8 @@ export const IN_PROCESS = new Set(['harness/live/ship-approval.mjs', 'harness/li
 export const VERBS = [
   {
     tier: 'core',
-    name: 'new', summary: 'use when you start a film, recreate a reference mp4 or capture a website: writes page.html and brief.md, asks for missing facts first',
-    positional: [{ name: 'name', help: 'film name, lowercase with dashes; left out with --from-url, the captures go to out/shot and no film is written' }],
+    name: 'new', summary: 'use when you start a film or recreate a reference mp4: writes page.html and brief.md, asks for missing facts first',
+    positional: [{ name: 'name', help: 'film name, lowercase with dashes' }],
     flags: [
       { name: 'from', type: 'path', default: 'the guides/ROUTING.md row that --request, the name and --length point at; a sting when none does', help: 'prompts/<template>.md whose inputs section becomes brief.md', kind: 'file' },
       { name: 'request', type: 'string', help: 'the ask in its own words: picks the template when --from is absent, and goes into brief.md' },
@@ -146,18 +123,10 @@ export const VERBS = [
       { name: 'aspect', type: 'string', help: 'a W:H ratio of whole numbers (16:9 9:16 1:1 4:5 4:3 are the common ones): written to brief.md and the page aspect meta' },
       { name: 'title', type: 'string', help: 'the starter headline: written to brief.md and the page' },
       { name: 'score', type: 'bool', help: 'with --ref: also render the starter and score it against the reference (slow)' },
-      { name: 'from-url', type: 'string', help: 'the website the film shows, or a route (/blog) or a static .html file, a comma list shoots each: with a name, the film is started from prompts/brand-launch-from-url.md and the PNGs of the site go to films/<name>/assets/site/ (an existing film gets only the captures); without a name, only the PNGs, to out/shot' },
-      { name: 'w', type: 'string', default: '1440,390', help: 'with --from-url: comma list of viewport widths' },
-      { name: 'full', type: 'bool', help: 'with --from-url: the whole page height, not the first screen' },
-      { name: 'base', type: 'string', default: 'http://localhost:3080', help: 'with --from-url: the vawe.dev server for routes; a localhost one that is down is started from a vawe-hq/vawe-site checkout (../vawe-site or VAWE_SITE_DIR) and stopped by this verb' },
-      { name: 'tour', type: 'path', help: 'with --from-url: a steps file (JSON list of { t, move | click | scrollTo | scroll, dur }, see harness/media/tour-math.mjs): drives a drawn macOS cursor with real mouse events through one route or url, at a 16:9 viewport of the first --w, and writes an mp4 to films/<name>/assets/tour.mp4' },
-      { name: 'fps', type: 'number', default: 60, help: 'with --tour: the frame rate of the mp4' },
-      { name: 'scale', type: 'number', default: 1, help: 'with --tour: the device scale factor (3 gives a 3840 by 2160 mp4 of a 1280 wide page, sharp enough for a macro close-up)' },
-      { name: 'out', type: 'path', help: 'with --from-url: the folder for the PNGs, named <route>-<width>.png, or with --tour the mp4 file; overrides the places named above' },
+      { name: 'from-url', type: 'string', retired: 'save the screenshots yourself (a browser, or your agent) into films/<name>/assets/site/ and start from --from prompts/brand-launch-from-url.md' },
     ],
-    example: 'vawe new my-launch --from prompts/story-explainer.md   |   vawe new acme-launch --request "a launch film for acme" --from-url https://acme.com --full   |   vawe new --from-url /,/blog --full   |   vawe new acme-tour --from-url https://acme.com/app --tour tour.json --w 1600   |   vawe new trip-edit --footage ~/Movies/trip --request "a 20 s edit of my trip"',
+    example: 'vawe new my-launch --from prompts/story-explainer.md   |   vawe new acme-launch --request "a launch film for acme"   |   vawe new trip-edit --footage ~/Movies/trip --request "a 20 s edit of my trip"',
     build: newSteps,
-    next: asText((v) => (v['from-url'] ? (v.tour ? say`play the mp4 in a film page (prompts/moves/demo/mask-rise.html); ${bare('frame', '<film mp4>')} reads it` : say`Read each PNG at full size; the 390 one shows the phone layout; ${bare('check', 'links')} crawls every link of the site`) : null)),
   },
   {
     tier: 'core',
@@ -234,7 +203,7 @@ export const VERBS = [
       { name: 'silent', type: 'bool', help: 'picture-only draft: leave the audio tags out of the mix (faster)' },
       { name: 'whole', type: 'bool', help: 'accepted and ignored: dev always renders the whole film, whatever the plan holds' },
       { name: 'small', type: 'bool', help: 'encode the draft about 5x smaller for a file to post, such as an og:video share loop (x264 preset fast, CRF 24; about 0.2 s more encode for 5 s)' },
-      engineFlag('auto'),
+      ENGINE_FLAG,
       PARAM,
       DATA,
       { name: 'out', type: 'path', default: 'out/<name>-draft.mp4, or out/<name>-draft-<from>-<to>.mp4 for a range (out/<name>-animatic.mp4 with --animatic)', help: 'output file' },
@@ -257,10 +226,7 @@ export const VERBS = [
       return [
       { script: 'harness/live/study-gate.mjs', args: [page] },
       { script: 'harness/live/dev-warn.mjs', args: [page] },
-      renderStep({
-        engine: parseEngine(v.engine, 'auto'), kind: 'dev', v, page, name: pageName(page),
-        chrome: { label: advice, script: 'harness/media/render-page.mjs', args: [page, ...(v.out ? [v.out] : []), ...opt('--aspect', v.aspect), ...opt('--from', v.from), ...opt('--to', v.to), ...(v.silent ? ['--silent'] : []), ...(v.small ? ['--small'] : []), ...(v['lock-length'] ? ['--lock-length'] : []), ...(v.fast ? ['--fast'] : []), ...(v.full ? ['--full'] : []), ...(v.taste ? ['--taste'] : [])] },
-      }),
+      { label: advice, script: 'harness/media/render-page.mjs', args: [page, ...(v.out ? [v.out] : []), ...opt('--aspect', v.aspect), ...opt('--from', v.from), ...opt('--to', v.to), ...(v.silent ? ['--silent'] : []), ...(v.small ? ['--small'] : []), ...(v['lock-length'] ? ['--lock-length'] : []), ...(v.fast ? ['--fast'] : []), ...(v.full ? ['--full'] : []), ...(v.taste ? ['--taste'] : [])] },
       ...(v['no-judge'] ? [] : [{ script: 'harness/media/directions-judge.mjs', args: [page] }]),
       { script: 'harness/live/dev-end.mjs', args: [page] },
       ];
@@ -281,22 +247,19 @@ export const VERBS = [
       { name: 'master', type: 'string', help: 'prores: also write <name>.prores.mov, ProRes 422 HQ tagged bt709, next to the mp4 (a layer render is already ProRes 4444)' },
       { name: 'wait', type: 'bool', help: 'block until the render ends instead of running it in the background' },
       { name: 'status', type: 'bool', retired: 'wait for the render with bin/vawe wait <page> (it returns within 100 seconds; on STILL RUNNING run it again)' },
-      { name: 'profile', type: 'bool', help: 'print a cost table: frames, subframes, screenshots, capture and encode seconds, the 5 costliest seconds' },
+      { name: 'profile', type: 'bool', help: 'print the wall ms per frame and the mean ms of each stage (seek, style, layout, paint, draw, encode)' },
       JSON_FLAG,
     ],
     example: 'vawe ship films/my-launch/page.html --aspect all   (then: vawe wait films/my-launch/page.html)',
     build: (v, [page]) => {
       if (v.master !== undefined && v.master !== 'prores') throw new UsageError(`unknown --master ${v.master}; valid: prores`);
-      const args = [page, ...(v.out ? [v.out] : []), ...(v.profile ? ['--profile'] : []), ...opt('--master', v.master)];
+      const args = [page, ...(v.out ? [v.out] : []), ...(v.profile ? ['--profile'] : []), ...opt('--master', v.master), ...opt('--aspect', v.aspect)];
       const before = [{ script: 'harness/live/ship-approval.mjs', args: [page] }, { script: 'harness/live/ship-warn.mjs', args: [page] }];
-      const engine = parseEngine(v.engine);
-      if (engine !== 'chrome') return [...before, renderStep({ engine, kind: 'ship', v, page, name: pageName(page), chrome: { script: 'harness/media/render-page.mjs', args: [...args, '--final', ...opt('--aspect', v.aspect)] } })];
-      if (v.wait) return [...before, { script: 'harness/media/render-page.mjs', args: [...args, '--final', ...opt('--aspect', v.aspect)] }];
-      return [...before, { script: 'harness/media/ship-job.mjs', args: ['start', ...args, ...opt('--aspect', v.aspect)] }];
+      return [...before, v.wait ? { script: 'harness/media/render-page.mjs', args: [...args, '--final'] } : { script: 'harness/media/ship-job.mjs', args: ['start', ...args] }];
     },
     fix: asText((reason, [page]) => (page?.endsWith('.html') && !/ship refused/.test(reason) ? vawe('dev', page) : null)),
     next: asText((v, [page]) => {
-      if (v.wait || parseEngine(v.engine) !== 'chrome') return critiqueFreshStep(page);
+      if (v.wait) return critiqueFreshStep(page);
       return say`rendering in the background: ${vawe('wait', page)} (one call waits up to 100 seconds, then says STILL RUNNING: call it again; run it alone, not in parallel); ${WAIT_STEP}`;
     }),
   },

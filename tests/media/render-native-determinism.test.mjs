@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { engineBin } from '../../harness/cli/engine.mjs';
+import { engineBin } from '../../harness/lib/engine-locate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PAGE = path.join(ROOT, 'tests/fixtures/pages/native-seek.html');

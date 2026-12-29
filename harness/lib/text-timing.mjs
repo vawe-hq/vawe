@@ -245,12 +245,12 @@ export function clippedGlyphs(samples) {
   return [...cut.values()].filter((c) => !clean.has(c.id));
 }
 
-/** Drive an open page (render-page.mjs openPage, already loaded and settled) through the film. -> samples. */
+/** Drive an open page (page-open.mjs openPage) through the film. -> samples. */
 export async function sampleText(page, dur, step = 0.1) {
   const samples = [];
   for (let t = 0; t < dur - 1e-9; t += step) {
     const at = +t.toFixed(4);
-    await page.evaluate((s) => window.__pageSeek(s), at);
+    await page.seek(at);
     samples.push({ t: at, nodes: await page.evaluate(collectTextNodes) });
   }
   return samples;

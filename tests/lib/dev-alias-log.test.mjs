@@ -14,7 +14,7 @@ const RUNS = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-runs-'));
 const run = (bin, args, env = {}) => spawnSync(process.execPath, [path.join(ROOT, 'bin', bin), ...args], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, VAWE_RUNS_DIR: RUNS, ...env } });
 
 const logRows = (session) => fs.readdirSync(RUNS).filter((f) => f.endsWith('.runs.jsonl'))
-  .flatMap((f) => fs.readFileSync(path.join(RUNS, f), 'utf8').split('\n').filter((l) => l.includes(session))).map((l) => JSON.parse(l));
+  .flatMap((f) => fs.readFileSync(path.join(RUNS, f), 'utf8').split('\n').filter((l) => l.includes(session))).map((l) => JSON.parse(l)).sort((a, b) => a.at.localeCompare(b.at));
 
 test('a moved verb that takes --param or --aspect carries them into the step env, and a bad value is a usage error', () => {
   const owner = DEV_VERBS.find((v) => v.name.startsWith('appr'));

@@ -18,14 +18,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { defaultOut } from './render-page.mjs';
+import { defaultOut } from './out-paths.mjs';
 import { pageQuery } from '../lib/page-params.mjs';
 import { videoProblems, readVideo } from './draft-check.mjs';
 import { pageAuthoring } from '../lib/motion-stamp.mjs';
 import { WAIT_WORK, WAIT_STEP } from '../live/stage-say.mjs';
 import { say, vawe, shellNext } from '../lib/next-step.mjs';
 import { nextLine } from '../lib/verb-log.mjs';
-import { doneLines, shipVerdict, SHIP_JOBS_DIR, jobLogPath, finalFailure, failedShipLine, firstCapture, captureEtaMs, waitCallsLeft, sameRender } from '../lib/ship-status.mjs';
+import { doneLines, shipVerdict, SHIP_JOBS_DIR, jobLogPath, finalFailure, failedShipLine, firstProgress, framesEtaMs, waitCallsLeft, sameRender } from '../lib/ship-status.mjs';
 import { appendRun, filmKeyOf } from '../lib/runlog.mjs';
 import { waitForFilm, WAIT_CAP_DEFAULT_MS, stillRunningLine, waitExitCode } from '../lib/render-wait.mjs';
 import { shipEvent } from '../lib/run-events.mjs';
@@ -107,10 +107,10 @@ function runJob(id) {
   const relay = (chunk) => {
     fs.writeSync(fd, chunk);
     if (!verdictLater && /(^|[\r\n])✓ /.test(String(chunk))) masterReady();
-    const first = started ? null : firstCapture(String(chunk));
+    const first = started ? null : firstProgress(String(chunk));
     if (!first) return;
     started = true;
-    writeJob({ ...readJob(id), capture: { first, at: Date.now() } });
+    writeJob({ ...readJob(id), progress: { first, at: Date.now() } });
   };
   child.stdout.on('data', relay);
   child.stderr.on('data', relay);
@@ -175,13 +175,13 @@ function logText(job) {
 }
 
 function progress(job, text) {
-  const seen = [...text.matchAll(/capturing (\d+)\/(\d+) subframe/g)].pop();
+  const seen = [...text.matchAll(/rendering (\d+)\/(\d+) frame/g)].pop();
   const elapsed = Date.now() - job.startedAt;
-  if (!seen) return { line: `job ${job.id}: running, ${clock(elapsed)} in, before capture (page load, checks, speed pass)`, etaMs: null, elapsed };
+  if (!seen) return { line: `job ${job.id}: running, ${clock(elapsed)} in, before the first frame (page load)`, etaMs: null, elapsed };
   const [done, total] = [Number(seen[1]), Number(seen[2])];
-  const etaMs = job.capture ? captureEtaMs({ first: job.capture.first, firstAt: job.capture.at, done, total, now: Date.now() }) : null;
+  const etaMs = job.progress ? framesEtaMs({ first: job.progress.first, firstAt: job.progress.at, done, total, now: Date.now() }) : null;
   const eta = etaMs === null ? 'not known yet' : `about ${clock(etaMs)}`;
-  return { line: `job ${job.id}: running, ${done}/${total} subframes (${Math.round((100 * done) / total)}%), ${clock(elapsed)} in, ${eta} left, then encode`, etaMs, elapsed };
+  return { line: `job ${job.id}: running, ${done}/${total} frames (${Math.round((100 * done) / total)}%), ${clock(elapsed)} in, ${eta} left, then the web copy`, etaMs, elapsed };
 }
 
 const progressLine = (job, text) => progress(job, text).line;
@@ -196,7 +196,7 @@ function waitNextLine(job, text) {
 const LINE_CAP = 240;
 
 function errorLines(text) {
-  const lines = text.split(/[\r\n]+/).map((l) => l.trim()).filter((l) => l && !l.includes('capturing '));
+  const lines = text.split(/[\r\n]+/).map((l) => l.trim()).filter((l) => l && !l.includes('rendering '));
   const errors = lines.filter((l) => /^✗|error|failed/i.test(l));
   return (errors.length ? errors : lines).slice(-4).map((l) => (l.length > LINE_CAP ? `${l.slice(0, LINE_CAP)}...` : l));
 }

@@ -41,7 +41,7 @@ a KEEP/CHANGE line is a rejection (`prompts/reference-rebuild.md`).
 
 ## The look verbs
 
-`bin/vawe see|frame|refs <verb> --help` lists each look. A site route, url or html page: `vawe new --from-url`, never a puppeteer script; the site's links: `vawe-dev check links`.
+`bin/vawe see|frame|refs <verb> --help` lists each look. The site's links: `vawe-dev check links`.
 
 ## The judge
 

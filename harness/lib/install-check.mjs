@@ -33,7 +33,7 @@ export function checkInstall({ root = process.cwd(), engine = root, home = os.ho
   const hooksOk = pluginActive || unhooked.length === 0;
   const fixes = [];
   for (const t of missingTools) fixes.push(`${t.tool}: ${t.fix}`);
-  if (doctorStale) fixes.push('run `bin/vawe-dev doctor` (or `npm install`) to verify ffmpeg, Chrome, and fonts');
+  if (doctorStale) fixes.push('run `bin/vawe-dev doctor` (or `npm install`) to check ffmpeg, the engine and fonts');
   if (missingFiles.length) fixes.push(`missing engine files (${missingFiles.join(', ')}): run inside a vawe checkout or reinstall @vawe/cli`);
   if (!hooksOk) fixes.push(`install the vawe Claude plugin so lifecycle and craft hooks load automatically: ${PLUGIN_INSTALL}`);
   const ok = toolsOk && hooksOk && !doctorStale;

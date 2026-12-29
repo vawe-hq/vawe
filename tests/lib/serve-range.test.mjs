@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { serveRepo, parseRange } from '../../harness/lib/render-harness.mjs';
+import { serveRepo, parseRange } from '../../harness/lib/repo-server.mjs';
 
 const get = (port, file, range) => new Promise((resolve, reject) => {
   const headers = range ? { range } : {};

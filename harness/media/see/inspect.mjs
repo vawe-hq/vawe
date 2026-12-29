@@ -1,49 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ffmpegOrDie, drawtext, drawtextFont } from '../../lib/scratch.mjs';
-import { openPreview } from '../preview-server.mjs';
+import { openPage, resolveFrame } from '../page-open.mjs';
 import { die, ROOT, stackImages, tileInGrids, writeJsonAtomic } from './core.mjs';
-
-
-// Every animation paused at one shared `currentTime`: the same seek --dom already relies on
-// (`document.getAnimations()`), the one owner for "make this page hold still at time t" that --probe,
-// --look and --layout all call instead of each inventing its own.
-export async function seekPage(page, t) {
-  return page.evaluate((ms) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = ms; } }, t * 1000);
-}
 
 // ── --probe: box, opacity, computed transform/filter, and every active animation's progress, for
 // every element matching `sel` at one instant. Built because agents kept writing throwaway
 // page.evaluate() scripts by hand to answer exactly this (one stalled twice doing it).
 export async function runProbe(htmlPath, atS, sel, outDir) {
-  const { page, url, close } = await openPreview(htmlPath, { width: 1920, height: 1080 });
+  const { page, close } = await openPage(htmlPath, resolveFrame(htmlPath, { final: true }));
   try {
-    await page.goto(url, { waitUntil: 'load' });
-    await seekPage(page, atS);
+    await page.seek(atS);
     const rows = await page.evaluate((selector) => {
       const shortSelInPage = (el) => (el.id ? `#${el.id}` : (el.className && String(el.className).trim() ? `.${String(el.className).split(' ')[0]}` : el.tagName.toLowerCase()));
-      // getBoundingClientRect() on an SVG shape (not the root <svg>) is inconsistent across engines
-      // once it carries its own rotate/scale, some report the rect of the UNTRANSFORMED bbox translated
-      // only by position. getBBox() (the shape's own coordinate space) transformed through
-      // getScreenCTM() (that space -> screen pixels, folding in every ancestor SVG and CSS transform)
-      // is the one path that is always screen-space and always right; box comes from those two calls
-      // on any nested SVG shape, getBoundingClientRect only for the root <svg> and every non-SVG element.
-      function screenBox(el) {
-        if (el instanceof SVGGraphicsElement && el.ownerSVGElement && el.getBBox && el.getScreenCTM) {
-          const bbox = el.getBBox();
-          const ctm = el.getScreenCTM();
-          if (ctm) {
-            const corners = [[bbox.x, bbox.y], [bbox.x + bbox.width, bbox.y], [bbox.x, bbox.y + bbox.height], [bbox.x + bbox.width, bbox.y + bbox.height]]
-              .map(([px, py]) => ({ x: ctm.a * px + ctm.c * py + ctm.e, y: ctm.b * px + ctm.d * py + ctm.f }));
-            const xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
-            const x = Math.min(...xs), y = Math.min(...ys);
-            return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
-          }
-        }
-        return el.getBoundingClientRect();
-      }
       return [...document.querySelectorAll(selector)].map((el) => {
-        const r = screenBox(el);
+        const r = el.getBoundingClientRect();
         const cs = getComputedStyle(el);
         const anims = document.getAnimations().filter((a) => a.effect && a.effect.target === el).map((a) => {
           const t = a.effect.getComputedTiming();
@@ -77,17 +48,17 @@ export async function runProbe(htmlPath, atS, sel, outDir) {
 // timestamps. Built because 0 of 7 agents made a still frame before touching motion; layout faults
 // then surfaced only after a full render.
 export async function runLook(htmlPath, times, refPath, outDir) {
-  const { page, url, close } = await openPreview(htmlPath, { width: 1920, height: 1080 });
+  const frame = resolveFrame(htmlPath, { final: true });
+  const { page, close } = await openPage(htmlPath, frame);
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
   const longEdge = 1568;
   const tileW = Math.floor(longEdge / 3);
-  const tileH = Math.round((tileW * 1080) / 1920);
+  const tileH = Math.round((tileW * frame.height) / frame.width);
   try {
-    await page.goto(url, { waitUntil: 'load' });
     const cellFiles = [];
     for (const [i, t] of times.entries()) {
-      await seekPage(page, t);
+      await page.seek(t);
       const raw = path.join(outDir, `.raw_${i}.png`);
       await page.screenshot({ path: raw });
       const pageCell = path.join(outDir, `.page_${i}.png`);
@@ -214,12 +185,11 @@ export async function domLayoutFindings(page) {
 }
 
 export async function runLayout(htmlPath, times, outDir) {
-  const { page, url, close } = await openPreview(htmlPath, { width: 1920, height: 1080 });
+  const { page, close } = await openPage(htmlPath, resolveFrame(htmlPath, { final: true }));
   fs.mkdirSync(outDir, { recursive: true });
   try {
-    await page.goto(url, { waitUntil: 'load' });
     const perTime = [];
-    for (const t of times) { await seekPage(page, t); perTime.push({ t, findings: await domLayoutFindings(page) }); }
+    for (const t of times) { await page.seek(t, { layout: true }); perTime.push({ t, findings: await domLayoutFindings(page) }); }
     const total = perTime.reduce((n, p) => n + p.findings.length, 0);
     writeJsonAtomic(path.join(outDir, 'layout.json'), { html: htmlPath, times, perTime, faultCount: total });
 

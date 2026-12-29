@@ -2,7 +2,7 @@
 //   node tests/media/render-page-determinism.test.mjs
 // Renders each fixture page twice and compares decoded frame hashes: a window.seek(t) canvas page, and a
 // page that reads Date.now, performance.now and Math.random (the virtual clock makes those functions
-// of the seek time). Launches Chrome, so it is not part of the fast unit run.
+// of the seek time). Slow, so it is not part of the fast unit run.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

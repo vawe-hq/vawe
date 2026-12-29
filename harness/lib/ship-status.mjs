@@ -25,14 +25,14 @@ export const sameRender = (job, page, film) => samePage(job.page, page) && job.f
 export const finalFailedLine = (pct, reason) => `final failed at ${pct}% (${reason})`;
 
 const FAILED_AT = /final failed at (\d+)% \((.*)\)\s*$/gm;
-const CAPTURING = /capturing (\d+)\/(\d+) subframe/g;
+const RENDERING = /rendering (\d+)\/(\d+) frame/g;
 
 /** { pct, reason } of a failed final from its log: its own failed line, else the last progress and the last error line. */
 export function finalFailure(text, fallbackReason = 'the render stopped') {
   const own = [...text.matchAll(FAILED_AT)].pop();
   if (own) return { pct: Number(own[1]), reason: own[2] };
-  const seen = [...text.matchAll(CAPTURING)].pop();
-  const errors = text.split(/[\r\n]+/).map((l) => l.trim()).filter((l) => /^error:|error|failed/i.test(l) && !l.includes('capturing '));
+  const seen = [...text.matchAll(RENDERING)].pop();
+  const errors = text.split(/[\r\n]+/).map((l) => l.trim()).filter((l) => /^error:|error|failed/i.test(l) && !l.includes('rendering '));
   return { pct: seen ? Math.floor((100 * Number(seen[1])) / Number(seen[2])) : 0, reason: (errors.pop() || fallbackReason).replace(/^error:\s*/, '') };
 }
 
@@ -44,44 +44,43 @@ export function lastFailedShip(runs) {
 
 const RECENT_MS = 3 * 24 * 60 * 60 * 1000;
 
-/** One failed-final line per film whose newest ship failed in the last 3 days (render-page keeps frames that long). `films` is readAllRuns. */
+/** One failed-final line per film whose newest ship failed in the last 3 days. `films` is readAllRuns. */
 export function recentFailedShipLines(films, now) {
   return films.map(({ film, runs }) => [film, lastFailedShip(runs)])
     .filter(([, ship]) => ship && now - Date.parse(ship.at) < RECENT_MS)
     .map(([film, ship]) => failedShipLine(film, ship));
 }
 
-/** The one line that says a film's last final failed and how to resume it. */
-export const failedShipLine = (film, ship) => `error: the last final of ${film} failed at ${ship.failedAt ?? '?'}% (${ship.reason ?? 'no reason recorded'}); bin/vawe ship ${ship.page ?? `films/${film}/page.html`} resumes it`;
+/** The one line that says a film's last final failed and how to render it again. */
+export const failedShipLine = (film, ship) => `error: the last final of ${film} failed at ${ship.failedAt ?? '?'}% (${ship.reason ?? 'no reason recorded'}); bin/vawe ship ${ship.page ?? `films/${film}/page.html`} renders it again`;
 
 const clock = (ms) => `${Math.round(ms / 1000)}s`;
 
-/** First capture progress line of a render's output as { done, total }, or null. */
-export const firstCapture = (text) => {
-  const m = /capturing (\d+)\/(\d+) subframe/.exec(text);
+/** The first progress line of a render's output as { done, total }, or null. */
+export const firstProgress = (text) => {
+  const m = /rendering (\d+)\/(\d+) frame/.exec(text);
   return m ? { done: Number(m[1]), total: Number(m[2]) } : null;
 };
 
 /**
- * Milliseconds the capture still needs, or null when it cannot say yet. The rate is the subframes captured since the first progress line
- * (`first`, seen at `firstAt`), so the page load, the checks and the speed pass before the capture, and the subframes a resumed render
- * skipped, do not count as capture time. Pure.
+ * Milliseconds the frames still need, or null when it cannot say yet. The rate counts from the first progress line (`first`, seen at
+ * `firstAt`), so the page load before the first frame is not part of it. Pure.
  */
-export function captureEtaMs({ first, firstAt, done, total, now }) {
+export function framesEtaMs({ first, firstAt, done, total, now }) {
   const rate = (done - first.done) / (now - firstAt);
   return rate > 0 ? (total - done) / rate : null;
 }
 
-// Judge and acceptance take about 70 s after the master is written (ship-job renderedLines); encode comes first.
+// Judge and acceptance take about 70 s after the master is written (ship-job renderedLines); the web copy comes first.
 const TAIL_MS = 120_000;
-// Finals of 20 s at 60 fps ran 985 to 1402 s (tracking-hud ships, 2026-10-10).
-const TYPICAL_FINAL_MS = 1_200_000;
+// Finals of 8 to 15 s at 60 fps rendered in 3 to 107 s on a 10-core Mac (2026-12-30).
+const TYPICAL_FINAL_MS = 120_000;
 
-/** How many more `wait` calls of `capMs` a running job needs: { calls, basis }. The eta is the capture's, or null before it has a rate. */
+/** How many more `wait` calls of `capMs` a running job needs: { calls, basis }. The eta is that of the frames, or null before it has a rate. */
 export function waitCallsLeft({ etaMs, elapsedMs, capMs }) {
   const known = etaMs !== null && etaMs !== undefined;
   const left = known ? etaMs + TAIL_MS : Math.max(0, TYPICAL_FINAL_MS - elapsedMs);
-  return { calls: Math.max(1, Math.ceil(left / capMs)), basis: known ? 'at the current capture pace' : 'from the usual 15 to 25 minutes of a final, because the capture has no pace yet' };
+  return { calls: Math.max(1, Math.ceil(left / capMs)), basis: known ? 'at the current pace' : 'from the usual 1 to 2 minutes of a final, because no frame is drawn yet' };
 }
 
 /** The luma spread (0 to 1) of the pixels between the 2nd and the 98th percentile: film grain stays inside it, text and shapes do not. */

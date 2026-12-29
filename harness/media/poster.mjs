@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pageStill } from './still.mjs';
-import { readPageMeta } from './render-page.mjs';
+import { readPageMeta } from './page-open.mjs';
 import { resolveDuration } from './page-duration.mjs';
 import { ffmpegOrDie } from '../lib/scratch.mjs';
 

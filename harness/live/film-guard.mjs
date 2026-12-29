@@ -18,7 +18,7 @@ const fixes = (tool) => {
   };
 };
 
-const SAFE_BROWSER_CMD = /^\s*(?:npx\s+puppeteer\s+browsers\s+install|node\s+--test\b|git\s+(?:commit|log|diff|show|status|grep)\b)/;
+const SAFE_BROWSER_CMD = /^\s*(?:node\s+--test\b|git\s+(?:commit|log|diff|show|status|grep)\b)/;
 
 /** The reason a call may not run, or null. Pure: `name` is the tool name, `input` its tool_input, `prefix` the host's tool name prefix (pi has none). */
 export function denial(name, input = {}, prefix = MCP_PREFIX) {

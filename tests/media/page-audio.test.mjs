@@ -1,6 +1,6 @@
 // tests/media/page-audio.test.mjs: the offline mix is as written (no normalising), a cue lands at its
 // data-at time, the -1 dBTP limiter only lowers peaks, and <meta name="loudness"> opts in to a target.
-// Needs ffmpeg, not Chrome.
+// Needs ffmpeg.
 //   node --test tests/media/page-audio.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

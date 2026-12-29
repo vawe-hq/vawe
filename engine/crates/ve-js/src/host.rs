@@ -8,7 +8,7 @@ use std::sync::Arc;
 use ve_anim::{AnimatedCustomValue, AnimatedValue, CssAnimationSpec, KeyframeInput, specs_from_style};
 use ve_dom::{Document, NodeId};
 use ve_style::registered::RegisteredProperty;
-use ve_style::typed::{Animated, ComputedStyle, INERT, Longhand, StyleEngine, StyleMap};
+use ve_style::typed::{Animated, ComputedStyle, INERT, Longhand, StyleEngine, StyleMap, css::Property};
 use ve_style::{FontFaceRule, FontUnits, KeyframesRule, SelectorList, StyleSources, collect_style_sources};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -48,6 +48,10 @@ pub trait PageHost {
     fn animation_base(&mut self, doc: &Document, node: NodeId, name: &str) -> Option<String> {
         self.computed_property(doc, node, name)
     }
+    /// The computed text of `value` on `node`; `None` when the host has no styles to compute it with.
+    fn computed_value(&mut self, _doc: &Document, _node: NodeId, _value: &Property<'static>) -> Option<String> {
+        None
+    }
     /// The values animations set now: `computed_property` and the rects answer with all of them in force, `animation_base`
     /// with the custom properties only.
     fn animate(&mut self, animated: Animated);
@@ -62,6 +66,20 @@ pub trait PageHost {
     /// `getBoundingClientRect()`: `bounding_rect` through the transforms of the node and its ancestors.
     fn client_rect(&mut self, doc: &Document, node: NodeId) -> Rect {
         self.bounding_rect(doc, node)
+    }
+    /// The corners of `client_rect` in order around the box, before their bounds are taken; empty for a node with no box.
+    fn client_quad(&mut self, doc: &Document, node: NodeId) -> Vec<f64> {
+        let r = self.bounding_rect(doc, node);
+        vec![r.x, r.y, r.x + r.width, r.y, r.x + r.width, r.y + r.height, r.x, r.y + r.height]
+    }
+    /// `scrollWidth` and `scrollHeight`, before rounding.
+    fn scroll_size(&mut self, doc: &Document, node: NodeId) -> (f64, f64) {
+        let r = self.bounding_rect(doc, node);
+        (r.width, r.height)
+    }
+    /// The box on each line of the UTF-16 units `part` of a text node, as `client_rect` places boxes.
+    fn text_rects(&mut self, doc: &Document, node: NodeId, _part: (usize, usize)) -> Vec<Rect> {
+        vec![self.client_rect(doc, node)]
     }
     /// Called when a face loads. Err names why it failed.
     fn load_font(&mut self, face: &FontFaceDecl) -> Result<(), String>;

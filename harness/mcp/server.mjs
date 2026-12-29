@@ -348,7 +348,7 @@ async function uiSkills({ action, category, slug, film }, work, _sent, run) {
 function register(server, work, runUi) {
   const sent = new Map();
   const tool = (name, description, properties, required, run) => server.registerTool(name, { description, inputSchema: object(properties, required) }, async (input) => asTools(await run(input, work, sent), input.film ?? input.name));
-  tool('vawe_doctor', 'Use when starting a session or debugging setup: checks Node 22+, ffmpeg, Chrome, fonts, and vawe plugin/hooks installation.', {}, [], doctor);
+  tool('vawe_doctor', 'Use when starting a session or debugging setup: checks Node 22+, ffmpeg, the engine, fonts, and vawe plugin/hooks installation.', {}, [], doctor);
   tool('vawe_studio', 'Use to open or attach the live AE-style Visual Monitor (camera overscan, overlays, timeline, live render frames, stage & prompt).', {
     film: FILM,
     open: { type: 'boolean', description: 'open the URL in the system browser' },

@@ -1,13 +1,17 @@
 {
  "fixture": "tests/fixtures/pages/word-at-2-5.html",
- "captureS": 1.29,
+ "renderS": 0.25,
  "seconds": {
-  "motion": 0,
+  "motion": 0.06,
+  "speed": 0.03,
   "text": 0.01,
-  "contrast": 0.39,
+  "text-motion": 0.06,
+  "worlds": 0.01,
+  "tail": 0,
+  "contrast": 0.36,
   "layout": 0.01,
+  "lens": 0,
   "spec": 0,
-  "sound": 0,
-  "video": 0.79
+  "video": 0.39
  }
 }

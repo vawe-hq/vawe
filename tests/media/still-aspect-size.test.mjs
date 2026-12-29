@@ -1,5 +1,5 @@
 // `vawe frame` takes --aspect (any W:H, over the page meta) and --size WxH; the aspect is part of the file names like a param.
-// Needs Chrome.   node --test tests/media/still-aspect-size.test.mjs
+//   node --test tests/media/still-aspect-size.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +9,8 @@ import { VERBS } from '../../harness/cli/verbs.mjs';
 import { DEV_VERBS } from '../../harness/dev/verbs.mjs';
 import { UsageError } from '../../harness/cli/parse.mjs';
 import { isAspect, aspectProblem, aspectSlug, aspectValue, renderEnv, paramsFilm, paramsFlags, ASPECT_ENV } from '../../harness/lib/page-params.mjs';
-import { resolveFrame, defaultOut } from '../../harness/media/render-page.mjs';
+import { resolveFrame } from '../../harness/media/page-open.mjs';
+import { defaultOut } from '../../harness/media/out-paths.mjs';
 import { stillPath, stillProblem, sizeProblem } from '../../harness/media/see/still-math.mjs';
 
 const PAGE = 'tests/fixtures/pages/aspect-probe.html';

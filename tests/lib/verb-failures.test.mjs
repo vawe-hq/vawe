@@ -7,9 +7,8 @@ import { stripProblem } from '../../harness/media/see/strip-math.mjs';
 
 const ROOT = path.join(import.meta.dirname, '../..');
 
-test('a dev failure names the next step: wait for a slot, bisect a lost browser, else frames', () => {
-  assert.equal(devFix('exit 1: TimeoutError: Navigation timeout of 120000 ms exceeded', ['p.html']), 'bin/vawe wait p.html');
-  assert.match(devFix('exit 1: error: TargetCloseError: Protocol error (Runtime.callFunctionOn): Target closed', ['p.html']), /bin\/vawe dev p\.html --from 0 --to 4/);
+test('a dev failure names the next step: wait for a slot, else look at the frames', () => {
+  assert.equal(devFix('exit 4: no render slot after 600 s', ['p.html']), 'bin/vawe wait p.html');
   assert.equal(devFix('exit 2: render stalled', ['p.html']), 'bin/vawe frame p.html --world all');
 });
 

@@ -17,8 +17,9 @@ its own colours, its own type, its own screens. Never invented UI.
 <inputs>
 Ask me for: the site URL, the one-line promise, 3 to 5 moments in the product worth showing, the
 platform (16:9 or 9:16) and length, and a song or "no music". If I skip one, take the default from
-the Questions section and go on. Then run `node scripts/brand/kit.mjs <url> <name> --init`: it writes
-assets/brands/<brand>/kit.json with the site's own palette, fonts and favicon. Use nothing else.
+the Questions section and go on. Then open the site in your own browser and write
+films/<name>/assets/kit.json: the palette and fonts its CSS sets, and its logo file. Save a screenshot
+of each moment at twice the size it has in the film. No browser? Ask me for the screenshots. Use nothing else.
 </inputs>
 
 <task>
@@ -49,9 +50,8 @@ the world moving: no still tail. For 20 to 30 s, start from a chain in `prompts/
    window.seek(t) with every style computed from t. No timers, no state carried between frames.
 3. Captures live in films/<name>/assets/. Each capture is a real screenshot with its source URL in a
    comment next to the <img>.
-   A real page worked by a cursor is one mp4, not screenshots: `bin/vawe new <name> --from-url <url> --tour steps.json --w 1280` (the film exists already, so only the mp4 is made, in `films/<name>/assets/tour.mp4`)
-   (steps: `harness/media/tour-math.mjs`; every frame is made at its exact second, hover and click are real). Play it in the page like
-   `prompts/moves/demo/mask-rise.html` plays its footage.
+   A real page worked by a cursor: draw the cursor in the page over the captures, or play a screen recording
+   I give you, like `prompts/moves/demo/mask-rise.html` plays its footage.
 4. Audio is <audio data-at="…"> elements, never played live. Soft ticks on a few key moments:
    <audio data-synth="pluck" data-at="1.85" data-gain="-8"> (the same number the CSS --beat-2
    holds; every delay in that beat reads it), and one swell (-6 dB) into the big cut. Music: <audio src="music.mp3" data-at="0"
@@ -81,7 +81,7 @@ A claim that needs a source (a number, a customer name) gets its source before t
 
 ## Gotchas
 
-- `scripts/brand/kit.mjs` builds the kit from the site's own colours only. Do not "improve" the palette.
+- The kit holds the site's own colours only. Do not "improve" the palette.
 - Density is information per frame: show the product working, not slogans on black.
 - A launch film's logo is prominent early and late, not only at the end.
 - Adjacent transitions change axis or direction (house rule). Three slide-lefts in a row read as a

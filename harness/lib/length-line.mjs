@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { readBrief } from './brief-tables.mjs';
 import { typicalRangeFor } from '../cli/route.mjs';
-import { REPO_ROOT } from './render-harness.mjs';
+import { REPO_ROOT } from './repo-server.mjs';
 
 const num = (n) => +n.toFixed(2);
 

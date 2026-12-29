@@ -2,7 +2,7 @@
 // The functions marked "runs in the page" are sent as source, so each references nothing outside its own body.
 import fs from 'node:fs';
 import path from 'node:path';
-import { REPO_ROOT } from '../lib/render-harness.mjs';
+import { REPO_ROOT } from '../lib/repo-server.mjs';
 
 // Runs in the page: the body's elements in paint order, with the ones that never paint marked.
 function readChildren() {

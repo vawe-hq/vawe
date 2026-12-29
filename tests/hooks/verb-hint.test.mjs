@@ -4,18 +4,6 @@ import { hintFor, recentlyNamed } from '../../harness/live/verb-hint.mjs';
 
 const id = (cmd) => hintFor(cmd)?.id ?? null;
 
-test('a screenshot script or a headless chrome shot points at vawe shot', () => {
-  assert.equal(id("node -e \"const pp=require('puppeteer');pp.launch()\""), 'shot');
-  assert.equal(id('"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --screenshot=/tmp/a.png http://localhost:3055/'), 'shot');
-});
-
-test('the screenshot advice names new --from-url, and the old advice text still counts as the same rule', () => {
-  const rule = hintFor('node -e "require(\'puppeteer\')"');
-  assert.match(rule.say, /bin\/vawe new --from-url <route\|url\|page\.html> --w 1440,390/);
-  assert.doesNotMatch(rule.say, /bin\/vawe shot/);
-  assert.match('bin/vawe shot <route|url|page.html> --w 1440,390 [--full] takes site', rule.legacy);
-});
-
 test('a curl status loop points at vawe-dev check links', () => {
   assert.equal(id('for u in /blog /moves; do curl -s -o /dev/null -w "%{http_code}\\n" localhost:3100$u; done'), 'links');
 });
@@ -52,9 +40,9 @@ test('a vawe command and an unrelated command get no advice', () => {
 });
 
 test('a verb is named once in the window and again after it', () => {
-  assert.equal(recentlyNamed({ shot: 1000 }, 'shot', 1000 + 60000), true);
-  assert.equal(recentlyNamed({ shot: 1000 }, 'shot', 1000 + 31 * 60 * 1000), false);
-  assert.equal(recentlyNamed({}, 'shot', 5), false);
+  assert.equal(recentlyNamed({ wait: 1000 }, 'wait', 1000 + 60000), true);
+  assert.equal(recentlyNamed({ wait: 1000 }, 'wait', 1000 + 31 * 60 * 1000), false);
+  assert.equal(recentlyNamed({}, 'wait', 5), false);
 });
 
 test('a bin/vawe call piped into tail, head or grep points at running it alone', () => {

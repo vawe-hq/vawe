@@ -1,5 +1,6 @@
 // A player reads an untagged HD stream as BT.709, so a flat patch must decode as BT.709 to the colour the page painted.
-// The score is the largest 8-bit channel error at a stripe centre of tests/fixtures/pages/colour-patches.html.
+// The score is the largest 8-bit channel error of the mean of a patch in each stripe of tests/fixtures/pages/colour-patches.html:
+// the final's dither moves one pixel by up to 3, and leaves the mean in place.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,13 +8,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ffmpegEncode } from '../../harness/media/render-page.mjs';
+import { renderPage } from '../../harness/media/render-page.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPT = path.join(ROOT, 'harness/media/render-page.mjs');
 const PAGE = path.join(ROOT, 'tests/fixtures/pages/colour-patches.html');
 const W = 320, H = 180, STRIPE = W / 5;
 const PATCHES = [['red', [255, 0, 0]], ['green', [0, 255, 0]], ['blue', [0, 0, 255]], ['brand blue', [0x3b, 0x82, 0xf6]], ['mid grey', [128, 128, 128]]];
+const PATCH = 32;
 const TOLERANCE = 2;
 
 function probe(file) {
@@ -22,12 +24,16 @@ function probe(file) {
   return { ...streams.find((s) => s.codec_type === 'video'), audio: streams.some((s) => s.codec_type === 'audio'), format: format.format_name };
 }
 
-// One pixel per stripe at row y, as RGBA after a BT.709 limited-range decode.
+// The mean of the PATCH square around row y in each stripe, as RGBA after a BT.709 limited-range decode.
 function decodeRow(file, y) {
   const tag = probe(file).color_space;
   const matrix = tag === 'bt470bg' || tag === 'smpte170m' ? 'bt601' : 'bt709';
   const px = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-frames:v', '1', '-vf', `scale=${W}:${H}:flags=area+accurate_rnd+full_chroma_int:in_color_matrix=${matrix}:in_range=tv:out_range=pc,format=rgba`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 });
-  return PATCHES.map((_, i) => { const o = (y * W + i * STRIPE + STRIPE / 2) * 4; return [...px.subarray(o, o + 4)]; });
+  return PATCHES.map((_, i) => {
+    const sum = [0, 0, 0, 0], left = i * STRIPE + (STRIPE - PATCH) / 2, top = Math.round(y - PATCH / 2);
+    for (let row = top; row < top + PATCH; row++) for (let x = left; x < left + PATCH; x++) for (let c = 0; c < 4; c++) sum[c] += px[(row * W + x) * 4 + c];
+    return sum.map((total) => Math.round(total / PATCH ** 2 * 10) / 10);
+  });
 }
 
 function assertColour(file, y = H / 2) {
@@ -67,15 +73,13 @@ test('the final, its web copy and the ProRes master decode to the page colours, 
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('a layer clip keeps its alpha and decodes to the page colours', () => {
+test('a layer clip keeps its alpha and decodes to the page colours', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-colour-'));
   try {
-    const stripe = (c) => PATCHES.map(([, v], i) => `if(lt(X,${(i + 1) * STRIPE}),${v[c]},`).join('') + `0${')'.repeat(PATCHES.length)}`;
-    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `color=c=black@0:s=${W}x${H}:d=0.1`, '-vf',
-      `format=rgba,geq=r='${stripe(0)}':g='${stripe(1)}':b='${stripe(2)}':a='if(lt(Y,${H / 2}),255,128)'`, '-frames:v', '1', path.join(dir, 'f000000.png')]);
-    const out = path.join(dir, 'layer.mov');
-    const r = ffmpegEncode(dir, 10, [1], [0, 1], out, { final: true, alpha: true });
-    assert.equal(r.status, 0, r.stderr);
+    const stripes = PATCHES.map(([, [r, g, b]]) => `<i style="flex:1;background:linear-gradient(rgb(${r},${g},${b}) 50%, rgba(${r},${g},${b},0.5) 50%)"></i>`).join('');
+    const page = path.join(dir, 'page.html'), out = path.join(dir, 'layer.mov');
+    fs.writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><meta name="duration" content="0.1"></head><body style="margin:0;display:flex;height:100vh">${stripes}</body></html>`);
+    await renderPage(page, out, { final: true, fps: 10, blur: 1, w: W, h: H, layer: { css: '' }, sidecars: false });
     const p = probe(out);
     assert.deepEqual([p.codec_name, p.profile], ['prores', '4444']);
     assertColour(out, H / 4);

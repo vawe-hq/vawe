@@ -5,9 +5,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { openFile } from '../harness/lib/open-file.mjs';
 import { WORK as WORK_ROOT } from '../harness/lib/workspace.mjs';
-import { serveRepo, REPO_ROOT, insideRoot } from '../harness/lib/render-harness.mjs';
+import { serveRepo, REPO_ROOT, insideRoot } from '../harness/lib/repo-server.mjs';
 import { resolveLength } from '../harness/media/page-duration.mjs';
-import { readLiveState } from '../harness/lib/live-preview.mjs';
 import { writeStudioState, clearStudioState } from '../harness/lib/studio-daemon.mjs';
 import { filmKeyOf } from '../harness/lib/runlog.mjs';
 import { installPageClock } from '../core/engine/page-clock.js';
@@ -20,7 +19,7 @@ import { createEditor } from './save-edits.mjs';
 import { chatRoutes } from './chat.mjs';
 import { buildMonitorState } from './monitor-data.mjs';
 import { PROVIDER_IDS, detectProviders, runProviderPrompt, saveSnapshot, restoreLatestSnapshot } from './ai-providers.mjs';
-import { ENGINES, engineAvailable } from '../harness/cli/engine.mjs';
+import { engineStatus } from '../harness/lib/engine-locate.mjs';
 import { checkInstall } from '../harness/lib/install-check.mjs';
 import { freshChecks } from '../harness/lib/tool-probe.mjs';
 
@@ -182,18 +181,13 @@ function listFilms() {
 
 const ENGINE_TTL_MS = 30000;
 let engineCache = null;
-function cachedEngineAvailable() {
+function cachedEngineStatus() {
   const now = Date.now();
   if (engineCache && now - engineCache.at < ENGINE_TTL_MS) return engineCache.value;
-  const value = engineAvailable();
+  const value = engineStatus();
   engineCache = { at: now, value };
   return value;
 }
-
-const engineInfo = () => {
-  const info = cachedEngineAvailable();
-  return { ...info, defaultEngine: info.available ? 'auto' : 'chrome' };
-};
 
 let doctorCache = null;
 const doctorInfo = () => {
@@ -202,18 +196,16 @@ const doctorInfo = () => {
   const value = {
     ...checkInstall({ root: WORK_ROOT, engine: REPO_ROOT }),
     checks: freshChecks(REPO_ROOT, now),
-    engine: cachedEngineAvailable(),
+    engine: cachedEngineStatus(),
   };
   doctorCache = { at: now, value };
   return value;
 };
 
-const resolveEngine = (requested) => (requested && ENGINES.includes(requested) ? requested : cachedEngineAvailable().available ? 'auto' : 'chrome');
-
 // ---- actions: the same vawe verbs an agent runs ------------------------------------------------------
 const ACTIONS = {
-  draft: (aspect, engine) => ({ bin: 'bin/vawe', args: ['dev', relOf(pageFile), ...(aspect ? ['--aspect', aspect] : []), '--engine', resolveEngine(engine)] }),
-  final: (_aspect, engine) => ({ bin: 'bin/vawe', args: ['ship', relOf(pageFile), '--engine', resolveEngine(engine), '--wait'] }),
+  draft: (aspect) => ({ bin: 'bin/vawe', args: ['dev', relOf(pageFile), ...(aspect ? ['--aspect', aspect] : [])] }),
+  final: () => ({ bin: 'bin/vawe', args: ['ship', relOf(pageFile), '--wait'] }),
   prores: () => ({ bin: 'bin/vawe', args: ['ship', relOf(pageFile), '--master', 'prores', '--wait'] }),
   critique: () => ({ bin: 'bin/vawe', args: ['critique', relOf(pageFile)] }),
   storyboard: () => ({ bin: 'bin/vawe', args: ['frame', relOf(pageFile), '--board'] }),
@@ -221,9 +213,9 @@ const ACTIONS = {
   aeFull: () => ({ bin: 'bin/vawe-dev', args: ['template', relOf(pageFile)] }),
 };
 let job = null;
-function startJob(kind, aspect, engine) {
+function startJob(kind, aspect) {
   syncWatchedPage();
-  const spec = ACTIONS[kind](aspect, engine);
+  const spec = ACTIONS[kind](aspect);
   const child = spawn(process.execPath, [path.join(REPO_ROOT, spec.bin), ...spec.args], { cwd: WORK_ROOT });
   job = { kind, cmd: `${path.basename(spec.bin)} ${spec.args.join(' ')}`, lines: [], code: null, child };
   const take = (chunk) => { job.lines.push(...String(chunk).split('\n').filter(Boolean)); job.lines = job.lines.slice(-200); };
@@ -288,22 +280,6 @@ function safeOutFile(candidate) {
   } catch { return null; }
 }
 
-function serveLiveFrame(res) {
-  syncWatchedPage();
-  const live = readLiveState(filmKeyOf(pageFile), WORK_ROOT);
-  const realFile = live?.latestFrame ? safeOutFile(live.latestFrame) : null;
-  if (!realFile || !/\.(png|jpe?g)$/i.test(realFile)) {
-    res.writeHead(204, { 'Cache-Control': 'no-store' });
-    res.end();
-    return;
-  }
-  const type = realFile.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
-  fs.promises.readFile(realFile).then(
-    (buf) => send(res, 200, type, buf),
-    () => { res.writeHead(204, { 'Cache-Control': 'no-store' }); res.end(); },
-  );
-}
-
 function streamFile(res, filePath, opts) {
   const stream = fs.createReadStream(filePath, opts);
   const cleanup = () => {
@@ -363,7 +339,7 @@ function startPreviewRender(aspect) {
   if (previewIsFresh(previewPathFor(film))) return previewStatus();
   if (previewJob && previewJob.film === film && previewJob.code === null) return previewStatus();
   try { previewJob?.child?.kill?.('SIGTERM'); } catch { /* already gone */ }
-  const args = [path.join(REPO_ROOT, 'bin/vawe'), 'dev', relOf(pageFile), '--engine', 'native', '--no-judge', '--small', '--out', previewFile(film)];
+  const args = [path.join(REPO_ROOT, 'bin/vawe'), 'dev', relOf(pageFile), '--no-judge', '--small', '--out', previewFile(film)];
   if (aspect && /^\d+:\d+$/.test(aspect)) args.push('--aspect', aspect);
   const child = spawn(process.execPath, args, {
     cwd: WORK_ROOT,
@@ -700,10 +676,7 @@ function handleJobApi(req, res, url) {
     if (job?.code === null) return sendJson(res, 409, { ok: false, error: 'a job is already running', job: jobView() });
     const kind = body?.kind || body?.action;
     if (!ACTIONS[kind]) return sendJson(res, 400, { ok: false, error: 'unknown action' });
-    if (body?.engine !== undefined && body.engine !== '' && !ENGINES.includes(body.engine)) {
-      return sendJson(res, 400, { ok: false, error: 'unknown engine' });
-    }
-    startJob(kind, body.aspect, body.engine);
+    startJob(kind, body.aspect);
     return sendJson(res, 200, { ok: true, job: jobView() });
   });
   return true;
@@ -711,10 +684,8 @@ function handleJobApi(req, res, url) {
 
 function handleApi(req, res, url, q) {
   if (url === '/api/health') { sendJson(res, 200, { ok: true, pid: process.pid, port: PORT, page: relOf(pageFile), watch: WATCH }); return true; }
-  if (url === '/api/engine') { sendJson(res, 200, engineInfo()); return true; }
   if (url === '/api/doctor') { sendJson(res, 200, doctorInfo()); return true; }
   if (url === '/api/monitor') { syncWatchedPage(); sendJson(res, 200, buildMonitorState({ pageFile, root: WORK_ROOT })); return true; }
-  if (url === '/api/live-frame') { serveLiveFrame(res); return true; }
   if (url === '/api/preview-mp4') { servePreviewMp4(req, res); return true; }
   if (url === '/api/preview-status') { sendJson(res, 200, previewStatus()); return true; }
   if (url === '/api/preview-render' && req.method === 'POST') {

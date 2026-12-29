@@ -26,15 +26,14 @@ const flag = rest.indexOf('--mp4');
 const name = path.basename(path.dirname(path.resolve(page)));
 const video = flag >= 0 ? rest[flag + 1] : [`${name}-draft.mp4`, `${name}.mp4`].map((f) => path.join(ROOT, 'out', f)).find((f) => fs.existsSync(f));
 
-const { resolveFrame, openPage, settle, probePage } = await import('../../harness/media/render-page.mjs');
+const { resolveFrame, openPage } = await import('../../harness/media/page-open.mjs');
+const { probePage } = await import('../../harness/media/page-probe.mjs');
 const { createChecks } = await import('../../harness/lib/check-runner.mjs');
 const { sightedRecords } = await import('../../harness/lib/motion-lint.mjs');
 
 async function measurePage() {
-  const { page: tab, url, close } = await openPage(page, resolveFrame(page, {}), { final: false });
+  const { page: tab, close } = await openPage(page, resolveFrame(page, {}));
   try {
-    await tab.goto(url, { waitUntil: 'load' });
-    await settle(tab);
     const dur = await resolveDuration(page);
     const { motion, probe } = await probePage(tab, dur, page, { checks: createChecks({ pagePath: page, mode: 'draft', cache: false }) });
     return { duration: dur, records: sightedRecords(motion), worlds: worldRows(probe.worlds ?? []) };

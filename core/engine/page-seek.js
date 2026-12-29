@@ -38,7 +38,7 @@ export async function seekTo(t, win = window, layout = false) {
     if (win.__pageFonts) await win.__pageFonts();
     if (win.__pageClock) win.__pageClock.set(t);
     await seekVideos();
-    // Chrome requests a face only when text first uses it, so a call that did that measured the fallback: run it again once the face is in.
+    // A browser requests a face only when text first uses it, so a call that did that measured the fallback: run it again once the face is in.
     const startsFonts = async (run) => {
       const unloaded = [...(win.document.fonts || [])].filter((f) => f.status === 'unloaded');
       await run();

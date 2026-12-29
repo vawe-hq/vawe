@@ -1,4 +1,4 @@
-//! `--param key=value`: the page reads the pairs as `location.search`, as on vawe's Chrome path (`paramsQuery` in harness/lib/page-params.mjs).
+//! `--param key=value`: the page reads the pairs as `location.search` (`paramsQuery` in harness/lib/page-params.mjs).
 
 use crate::exit::{CliError, ExitCode};
 

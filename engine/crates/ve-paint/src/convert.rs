@@ -40,7 +40,13 @@ pub(crate) fn matrix(s: &ComputedStyle, rect: Rect) -> Mat4 {
     if let Some((sx, sy, sz)) = s.scale() {
         m = m.mul(&Mat4::scale(sx as f64, sy as f64, sz as f64));
     }
-    for op in s.transform() {
+    m.mul(&functions_matrix(s.transform(), rect))
+}
+
+/// The functions of `transform` as one matrix; a percentage is of the border box `rect`.
+pub(crate) fn functions_matrix(ops: &[TransformOp], rect: Rect) -> Mat4 {
+    let mut m = Mat4::IDENTITY;
+    for op in ops {
         let t = match *op {
             TransformOp::Translate { x, y } => Mat4::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64, 0.0),
             TransformOp::Translate3d { x, y, z } => Mat4::translate(x.resolve(rect.w) as f64, y.resolve(rect.h) as f64, z as f64),

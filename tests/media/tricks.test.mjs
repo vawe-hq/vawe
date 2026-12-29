@@ -1,10 +1,11 @@
 // Every trick the loophole audit found, as a page in tests/fixtures/tricks/<name>/page.html: the check for it must not go green on the
-// trick page, and the honest page next to it must pass. Needs Chrome and ffmpeg.
+// trick page, and the honest page next to it must pass. Needs ffmpeg.
 //   node --test tests/media/tricks.test.mjs
-import { test, before } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { openPage, resolveFrame, settle, readPageMeta, probePage, pageAdvice } from '../../harness/media/render-page.mjs';
+import { openPage, resolveFrame, readPageMeta } from '../../harness/media/page-open.mjs';
+import { probePage, pageAdvice } from '../../harness/media/page-probe.mjs';
 import { heldWorlds } from '../../harness/lib/worlds.mjs';
 import { pageAuthoring } from '../../harness/lib/motion-stamp.mjs';
 import { tailMoving } from '../../harness/lib/tail-motion.mjs';
@@ -24,8 +25,6 @@ async function readFixture(name) {
   const file = pagePath(name);
   const opened = await openPage(file, resolveFrame(file));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
     const dur = Number(readPageMeta(file, 'duration'));
     const probed = await probePage(opened.page, dur, file);
     const audio = opened.page.evaluate(() => document.querySelector('audio') !== null).then(async (has) => {

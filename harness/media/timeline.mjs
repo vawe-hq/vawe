@@ -4,7 +4,7 @@
 // Worlds come from the page's own seek (sampleWorlds), so it loads the page once and takes a second or two; no frame is rendered.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openPage, settle, resolveFrame } from './render-page.mjs';
+import { openPage, resolveFrame } from './page-open.mjs';
 import { sampleWorlds } from './world-sample.mjs';
 import { readPageAudio } from './page-audio.mjs';
 import { spectacleOf } from '../lib/board.mjs';
@@ -20,15 +20,13 @@ export async function readTimeline(pagePath) {
   if (!fs.existsSync(abs)) die(`no such page: ${pagePath}`);
   const duration = await resolveDuration(abs);
   if (!(duration > 0)) die(`${pagePath} has no <meta name="duration">`);
-  const opened = await openPage(abs, resolveFrame(abs, { final: false }), { final: false });
+  const { page, close } = await openPage(abs, resolveFrame(abs));
   try {
-    await opened.page.goto(opened.url, { waitUntil: 'load' });
-    await settle(opened.page);
-    const spans = await sampleWorlds(opened.page, duration, (ms) => opened.page.evaluate((t) => window.__pageSeek(t / 1000), ms));
-    const { specs, loudness } = await readPageAudio(opened.page, { pagePath: abs, spans });
+    const spans = await sampleWorlds(page, duration, (ms) => page.seek(ms / 1000, { layout: true }));
+    const { specs, loudness } = await readPageAudio(page, { pagePath: abs, spans });
     return { duration, spans, specs, loudness, spectacle: spectacleOf(fs.readFileSync(abs, 'utf8')) };
   } finally {
-    await opened.close();
+    await close();
   }
 }
 

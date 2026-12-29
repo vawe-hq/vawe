@@ -47,12 +47,6 @@ enum Command {
         to: Option<f64>,
         #[arg(long, default_value = "out.mp4")]
         out: PathBuf,
-        /// WIDTHxHEIGHT; default 1920x1080
-        #[arg(long, conflicts_with = "aspect")]
-        size: Option<String>,
-        /// W:H; keeps the long edge of 1920
-        #[arg(long)]
-        aspect: Option<String>,
         /// Lossless-grade x264 (CRF 16) as vawe's final
         #[arg(long = "final", conflicts_with = "draft")]
         final_quality: bool,
@@ -111,8 +105,6 @@ enum Command {
         t: f64,
         #[arg(long, default_value = "out.png")]
         out: PathBuf,
-        #[arg(long, default_value = "1920x1080")]
-        size: String,
         /// Keep the page's transparency instead of painting it over white
         #[arg(long)]
         alpha: bool,
@@ -122,8 +114,6 @@ enum Command {
         page: PathBuf,
         #[command(flatten)]
         setup: PageArgs,
-        #[arg(long, default_value = "1920x1080")]
-        size: String,
         /// The rate the page is told it renders at (vawe.renderFps)
         #[arg(long, default_value_t = ve_render::STILL_FPS)]
         fps: f64,
@@ -141,13 +131,13 @@ enum Command {
         /// Exit 3 when any page uses an unsupported feature or a frame is below --min-ssim
         #[arg(long)]
         strict: bool,
-        /// Folder of Chrome reference pngs named <page path with / as __>@<seconds>.png (engine/scripts/chrome-refs.sh makes them)
+        /// Folder of reference pngs named <page path with / as __>@<seconds>.png
         #[arg(long)]
-        chrome_ref: Option<PathBuf>,
+        reference: Option<PathBuf>,
         #[arg(long, default_value_t = 0.98)]
         min_ssim: f64,
     },
-    /// Check, render, determinism and Chrome comparison of pages in one table; exit 3 if any page fails
+    /// Check, render and determinism of pages in one table; exit 3 if any page fails
     Verify {
         /// Pages, or folders (a folder with page.html gives that page, else every .html under it)
         paths: Vec<PathBuf>,
@@ -163,29 +153,12 @@ enum Command {
         /// Frame size; default the page's <meta name="verify-size">, else 480x270
         #[arg(long)]
         size: Option<String>,
-        #[arg(long, default_value_t = 0.98)]
-        min_ssim: f64,
-        /// Folder for the side-by-side pngs and index.html of failing frames
-        #[arg(long, default_value = "out/verify")]
-        out: PathBuf,
-        /// Skip the Chrome comparison (check and determinism only)
-        #[arg(long)]
-        no_chrome: bool,
-        /// Compare every element's box, font, transform, text runs and baseline with Chrome instead of the pixels
-        #[arg(long, conflicts_with = "no_chrome")]
-        boxes: bool,
         /// Print mean ms per stage for each page
         #[arg(long)]
         timings: bool,
-        /// The vawe checkout whose bin/vawe makes Chrome frames; default $VAWE_REPO, else the checkout around the working directory
-        #[arg(long)]
+        /// The vawe checkout that holds the --golden pages; default $VAWE_REPO, else the checkout around the working directory
+        #[arg(long, requires = "golden")]
         vawe_repo: Option<PathBuf>,
-        /// Where Chrome frames are cached by page hash; default $VE_REFS_CACHE or ~/.cache/vawe-engine/chrome-refs
-        #[arg(long)]
-        refs_cache: Option<PathBuf>,
-        /// Chrome frames made at the same time
-        #[arg(long, default_value_t = 2)]
-        chrome_jobs: usize,
         /// The vawe checkout that /core/... urls resolve against; default $VAWE_ROOT, else each page folder
         #[arg(long)]
         root: Option<PathBuf>,
@@ -274,8 +247,6 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             from,
             to,
             out,
-            size,
-            aspect,
             final_quality,
             draft: _,
             small,
@@ -299,12 +270,7 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             if blur == 0 || workers == Some(0) {
                 return Err(CliError::new(ExitCode::Usage, "--blur and --workers must be at least 1", "use --blur 1 for no motion blur"));
             }
-            let default_size = render::parse_size("1920x1080")?;
-            let size = match (size, aspect) {
-                (Some(s), _) => render::parse_size(&s)?,
-                (None, Some(a)) => render::size_for_aspect(&a, default_size)?,
-                (None, None) => default_size,
-            };
+            let size = setup.output_size()?;
             let quality = if final_quality {
                 Quality::Final
             } else if small {
@@ -343,33 +309,17 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             };
             render::run_render(&page, setup.setup()?, &opts, &out)
         }
-        Command::Still { page, setup, t, out, size, alpha } => {
+        Command::Still { page, setup, t, out, alpha } => {
             let mut page = setup.load(&page)?;
             page.setup.clear = alpha;
-            render::run_still(&page, t, render::parse_size(&size)?, &out)
+            render::run_still(&page, t, setup.output_size()?, &out)
         }
-        Command::Session { page, setup, size, fps } => session::run_session(setup.load(&page)?.with_fps(fps), render::parse_size(&size)?),
+        Command::Session { page, setup, fps } => session::run_session(setup.load(&page)?.with_fps(fps), setup.output_size()?),
         Command::Check { page, root } => check::run_check(&page, root.as_deref()),
-        Command::Conformance { dir, strict, chrome_ref, min_ssim } => conformance::run_conformance(&dir, strict, chrome_ref.as_deref(), min_ssim),
-        Command::Verify {
-            paths,
-            golden,
-            golden_file,
-            at,
-            size,
-            min_ssim,
-            out,
-            no_chrome,
-            boxes,
-            timings,
-            vawe_repo,
-            refs_cache,
-            chrome_jobs,
-            root: core_root,
-        } => {
-            let repo = vawe_repo.or_else(tools::refs::default_repo);
+        Command::Conformance { dir, strict, reference, min_ssim } => conformance::run_conformance(&dir, strict, reference.as_deref(), min_ssim),
+        Command::Verify { paths, golden, golden_file, at, size, timings, vawe_repo, root: core_root } => {
             let (pages, root, skipped) = if golden {
-                let repo = repo.clone().ok_or_else(|| {
+                let repo = vawe_repo.or_else(tools::verify::default_repo).ok_or_else(|| {
                     CliError::new(ExitCode::Usage, "--golden needs the vawe repo", "run it inside a vawe checkout, or pass --vawe-repo <checkout>")
                 })?;
                 let (pages, skipped) = tools::verify::golden_pages(golden_file.as_deref(), &repo)?;
@@ -383,14 +333,10 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             let opts = tools::verify::VerifyOpts {
                 size: size.as_deref().map(render::parse_size).transpose()?,
                 at: at.map(|a| tools::verify::parse_times(&a)).transpose()?,
-                min_ssim,
-                out,
-                chrome: !no_chrome,
                 timings,
                 root: core_root,
             };
-            let refs = tools::refs::ChromeRefs { cache: refs_cache.unwrap_or_else(tools::refs::default_cache), vawe_repo: repo, jobs: chrome_jobs };
-            let result = if boxes { tools::boxes::run_boxes(&pages, &opts, &refs) } else { tools::verify::run_verify(&pages, root.as_deref(), &opts, &refs) };
+            let result = tools::verify::run_verify(&pages, root.as_deref(), &opts);
             if !skipped.is_empty() {
                 println!("{} golden page(s) skipped: not in this checkout", skipped.len());
             }

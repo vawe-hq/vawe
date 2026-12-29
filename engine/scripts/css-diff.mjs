@@ -1,12 +1,10 @@
 #!/usr/bin/env node
-// Renders every page in tests/css/pages with the engine and with Chrome (through `bin/vawe frame`),
-// compares them with SSIM and writes tests/css/report.md, results.json and a side-by-side PNG per failure.
+// Renders every page in tests/css/pages with the engine, compares it with its reference picture by SSIM and
+// writes tests/css/report.md, results.json and a side-by-side PNG per failure.
 //
-//   node engine/scripts/css-diff.mjs [--engine <bin>] [--vawe <checkout>] [--filter <substr>] [--threshold 0.98]
-//                             [--jobs 2] [--no-refs] [--max-load 40]
+//   node engine/scripts/css-diff.mjs [--engine <bin>] [--filter <substr>] [--threshold 0.98] [--jobs 2] [--max-load 40]
 //
-// Chrome refs are cached by page hash in tests/css/refs/<hash>.png and listed in refs/manifest.json.
-// A page without a ref is skipped with --no-refs, otherwise it is rendered once (one batch, one at a time).
+// The reference of a page is tests/css/refs/<page hash>.png, listed in refs/manifest.json. A page without one is reported as no-ref.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,17 +28,15 @@ const FULL_H = 1080;
 const { values: opt } = parseArgs({
   options: {
     engine: { type: 'string', default: process.env.VAWE_ENGINE || path.join(repo, 'target', 'release', 'vawe-engine') },
-    vawe: { type: 'string', default: path.join(repo, '..') },
     filter: { type: 'string', default: '' },
     threshold: { type: 'string', default: '0.98' },
     jobs: { type: 'string', default: '2' },
     'max-load': { type: 'string', default: '40' },
-    'no-refs': { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
 if (opt.help) {
-  console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 9).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 7).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
   process.exit(0);
 }
 const threshold = Number(opt.threshold);
@@ -203,33 +199,13 @@ const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manife
 const hashOf = (name) => crypto.createHash('sha256').update(fs.readFileSync(path.join(pagesDir, `${name}.html`))).digest('hex').slice(0, 16);
 const refPath = (name) => path.join(refsDir, `${hashOf(name)}.png`);
 
-const missing = index.filter((e) => !fs.existsSync(refPath(e.name)));
-if (missing.length && !opt['no-refs']) {
-  console.log(`rendering ${missing.length} Chrome refs with bin/vawe frame`);
-  await waitForLoad();
-  let n = 0;
-  for (const e of missing) {
-    const out = refPath(e.name);
-    const full = path.join(outDir, `chrome-${e.name}.png`);
-    const r = await run('bin/vawe', ['frame', path.join(pagesDir, `${e.name}.html`), '--at', '0', '--out', full], { cwd: opt.vawe });
-    n++;
-    if (r.code !== 0 || !fs.existsSync(full)) console.log(`ref failed ${e.name}: ${firstLine(r.stdout + r.stderr)}`);
-    else {
-      const c = crop(decodePng(fs.readFileSync(full)), W, H);
-      fs.writeFileSync(out, encodePng(W, H, c.rgb));
-      manifest[e.name] = path.basename(out);
-    }
-    fs.rmSync(full, { force: true });
-    if (n % 25 === 0) { console.log(`refs ${n}/${missing.length}`); fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 1)}\n`); }
-  }
-}
 for (const e of index) if (fs.existsSync(refPath(e.name))) manifest[e.name] = path.basename(refPath(e.name));
 fs.writeFileSync(manifestPath, `${JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 1)}\n`);
 
 const results = [];
 async function one(e) {
   const row = { ...e, ssim: 0, status: 'fail', note: '' };
-  if (!fs.existsSync(refPath(e.name))) { row.status = 'no-ref'; row.note = 'no Chrome ref'; return row; }
+  if (!fs.existsSync(refPath(e.name))) { row.status = 'no-ref'; row.note = 'no reference picture'; return row; }
   const png = path.join(outDir, `${e.name}.png`);
   fs.rmSync(png, { force: true });
   const r = await run(opt.engine, ['still', path.join(pagesDir, `${e.name}.html`), '--t', '0', '--out', png, '--size', `${FULL_W}x${FULL_H}`], { timeout: 60000 });
@@ -265,11 +241,11 @@ for (const r of results) {
 }
 const engineRev = (await run('git', ['-C', repo, 'rev-parse', '--short', 'HEAD'])).stdout.trim();
 const lines = [
-  '# CSS diff report: vawe-engine against Chrome',
+  '# CSS diff report: vawe-engine against the reference pictures',
   '',
   `Pages ${results.length}, pass ${count('pass')}, fail ${count('fail')}, error ${count('error')}, no ref ${count('no-ref')}. SSIM threshold ${threshold} (mean of R, G, B, 7x7 windows), the 320x180 corner of a 1920x1080 render at t=0.`,
   `Engine binary \`${path.basename(opt.engine)}\`, repo at ${engineRev}. Regenerate: \`node engine/scripts/gen-css-pages.mjs && node engine/scripts/css-diff.mjs\`.`,
-  'Side-by-side (Chrome, engine, difference x4) for each failure: `tests/css/diffs/<page>.png` (not committed).',
+  'Side-by-side (reference, engine, difference x4) for each failure: `tests/css/diffs/<page>.png` (not committed).',
   '',
   '## By property (worst first)',
   '',
