@@ -5,6 +5,7 @@
 mod alias;
 mod cascade;
 mod convert;
+mod hints;
 mod length;
 mod noop;
 mod registry;
@@ -13,8 +14,9 @@ mod types;
 mod unsupported;
 
 pub use alias::unalias;
-pub use cascade::{Animated, Measure, StyleEngine, StyleMap, parse_declaration, svg_transform, wide_longhands};
+pub use cascade::{Animated, Measure, StyleEngine, StyleMap, parse_declaration, wide_longhands};
 pub use convert::{font_stretch_percent, font_variations, polygon_points, resolve_css_color, resolve_position};
+pub use hints::svg_transform;
 pub use length::{resolve_length, resolve_lp};
 pub use registry::{ComputedStyle, Consumer, INERT, Longhand};
 pub use serialize::rgba_text;
