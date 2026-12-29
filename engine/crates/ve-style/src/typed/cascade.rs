@@ -14,7 +14,7 @@ use super::types::{BorderStyle, Content, ContentItem, Display, Overflow, Positio
 use super::unsupported::Unsupported;
 use crate::cascade::{Candidate, Origin, RankedRule, UA_CSS, rank, resolve_custom};
 use crate::registered::RegisteredProperty;
-use crate::sheet::{FontFaceRule, KeyframesRule, PseudoElement, parse_opts, parse_sheet, printer};
+use crate::sheet::{FontFaceRule, KeyframesRule, Layers, PseudoElement, Rule, parse_opts, parse_sheet, printer};
 use crate::text::{RawDecl, parse_declarations, split_top};
 use crate::{FontUnits, LengthCtx, Rgba, StyleSources, substitute_vars};
 
@@ -384,9 +384,23 @@ pub struct StyleEngine {
     keyframes: Arc<Vec<KeyframesRule>>,
     registered: Arc<BTreeMap<String, Arc<RegisteredProperty>>>,
     unsupported: Arc<Vec<Unsupported>>,
+    sources: Arc<StyleSources>,
     cache: Arc<Mutex<HashMap<(String, String), Parsed>>>,
 
     viewport: (f32, f32),
+}
+
+/// A layer's rules sort after those of the layers inside it, and rules outside a layer sort last.
+fn layer_key(rule: &Rule) -> Vec<u32> {
+    [rule.layer.as_slice(), &[u32::MAX]].concat()
+}
+
+fn layer_order(rules: &[Rule]) -> Vec<Vec<u32>> {
+    rules.iter().map(layer_key).collect::<BTreeSet<_>>().into_iter().collect()
+}
+
+fn layer_place(order: &[Vec<u32>], rule: &Rule) -> u32 {
+    order.binary_search(&layer_key(rule)).unwrap_or(order.len()) as u32
 }
 
 impl Default for StyleEngine {
@@ -403,13 +417,19 @@ impl std::fmt::Debug for StyleEngine {
 
 impl StyleEngine {
     pub fn new(sources: StyleSources) -> Self {
-        let mut rules: Vec<RankedRule> = parse_sheet(UA_CSS).rules.into_iter().map(|rule| RankedRule { origin: Origin::UserAgent, rule }).collect();
+        StyleEngine::build(Arc::new(sources), (1920.0, 1080.0))
+    }
+
+    fn build(sources: Arc<StyleSources>, viewport: (f32, f32)) -> Self {
+        let mut layers = Layers::default();
+        let ua = parse_sheet(UA_CSS, viewport, &mut layers).rules;
+        let mut author = Vec::new();
         let mut font_faces = Vec::new();
         let mut keyframes = Vec::new();
         let mut registered = BTreeMap::new();
         let mut warnings = Vec::new();
         for css in &sources.sheets {
-            let sheet = parse_sheet(css);
+            let sheet = parse_sheet(css, viewport, &mut layers);
             warnings.extend(sheet.warnings.iter().map(|w| Unsupported {
                 element: "<stylesheet>".into(),
                 property: String::new(),
@@ -417,19 +437,23 @@ impl StyleEngine {
                 reason: w.clone(),
                 warning: false,
             }));
-            rules.extend(sheet.rules.into_iter().map(|rule| RankedRule { origin: Origin::Author, rule }));
+            author.extend(sheet.rules);
             font_faces.extend(sheet.font_faces);
             keyframes.extend(sheet.keyframes);
             registered.extend(sheet.registered.into_iter().map(|r| (r.name.clone(), Arc::new(r))));
         }
+        let order = layer_order(&author);
+        let ranked = |origin, rule: Rule| RankedRule { origin, layer: layer_place(&order, &rule), rule };
+        let rules = ua.into_iter().map(|r| ranked(Origin::UserAgent, r)).chain(author.into_iter().map(|r| ranked(Origin::Author, r))).collect();
         let engine = StyleEngine {
             rules: Arc::new(rules),
             font_faces: Arc::new(font_faces),
             keyframes: Arc::new(keyframes),
             registered: Arc::new(registered),
             unsupported: Arc::new(Vec::new()),
+            sources,
             cache: Arc::default(),
-            viewport: (1920.0, 1080.0),
+            viewport,
         };
         let mut found = warnings;
         found.extend(engine.scan_rules());
@@ -466,9 +490,18 @@ impl StyleEngine {
         }
     }
 
-    /// The viewport that `vw`, `vh`, `vmin` and `vmax` resolve against. Default 1920x1080.
+    /// The viewport that `vw`, `vh`, `vmin`, `vmax` and media queries resolve against. Default 1920x1080.
     pub fn set_viewport(&mut self, width: f32, height: f32) {
+        let same = self.viewport == (width, height);
         self.viewport = (width, height);
+        if !same && self.sources.sheets.iter().any(|css| css.contains("@media")) {
+            *self = StyleEngine::build(self.sources.clone(), self.viewport);
+        }
+    }
+
+    /// Whether the engine can draw a declaration.
+    pub(crate) fn draws(&self, name: &str, value: &str) -> bool {
+        self.apply_text(&mut ComputedStyle::default(), name, value, &self.cx_for(&ComputedStyle::default(), None, 16.0)).is_ok()
     }
 
     /// Every `@font-face` rule of the page sheets, in source order.
@@ -659,11 +692,11 @@ impl StyleEngine {
 
         let mut cands: Vec<Candidate> = Vec::new();
         for (i, d) in presentation.iter().enumerate() {
-            cands.push(Candidate { key: (0, 0, 0, i as u32), decl: d });
+            cands.push(Candidate { key: (0, 0, 0, 0, i as u32), decl: d });
         }
         if let Some(d) = &list_hint {
             // Over the user agent's `ol` and `ul` rules, under every author rule.
-            cands.push(Candidate { key: (rank(Origin::UserAgent, false), u32::MAX, 0, 0), decl: d });
+            cands.push(Candidate { key: (rank(Origin::UserAgent, false), u32::MAX, u32::MAX, 0, 0), decl: d });
         }
         let mut undrawn: Vec<(&str, &str)> = Vec::new();
         for (ri, rr) in self.rules.iter().enumerate() {
@@ -682,11 +715,12 @@ impl StyleEngine {
                 continue;
             }
             for (di, d) in rr.rule.decls.iter().enumerate() {
-                cands.push(Candidate { key: (rank(rr.origin, d.important), spec, ri as u32, di as u32), decl: d });
+                let layer = if d.important { u32::MAX - 1 - rr.layer } else { rr.layer };
+                cands.push(Candidate { key: (rank(rr.origin, d.important), layer, spec, ri as u32, di as u32), decl: d });
             }
         }
         for (i, d) in inline.iter().enumerate() {
-            cands.push(Candidate { key: (rank(Origin::Author, d.important), u32::MAX, u32::MAX, i as u32), decl: d });
+            cands.push(Candidate { key: (rank(Origin::Author, d.important), u32::MAX, u32::MAX, u32::MAX, i as u32), decl: d });
         }
         cands.sort_by_key(|c| c.key);
         if wanted.is_some() && cands.is_empty() {

@@ -66,9 +66,35 @@ impl ToCss for AttrValue {
 pub struct Impl;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoPseudoClass {}
+pub enum StateClass {
+    /// What a person does to a page: nobody does it to a film.
+    Never(&'static str),
+    Link(&'static str),
+}
 
-impl parser::NonTSPseudoClass for NoPseudoClass {
+impl StateClass {
+    const ALL: [StateClass; 11] = [
+        StateClass::Never("hover"),
+        StateClass::Never("active"),
+        StateClass::Never("focus"),
+        StateClass::Never("focus-visible"),
+        StateClass::Never("focus-within"),
+        StateClass::Never("visited"),
+        StateClass::Never("target"),
+        StateClass::Never("autofill"),
+        StateClass::Never("fullscreen"),
+        StateClass::Link("link"),
+        StateClass::Link("any-link"),
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            StateClass::Never(name) | StateClass::Link(name) => name,
+        }
+    }
+}
+
+impl parser::NonTSPseudoClass for StateClass {
     fn is_active_or_hover(&self) -> bool {
         false
     }
@@ -77,9 +103,9 @@ impl parser::NonTSPseudoClass for NoPseudoClass {
     }
 }
 
-impl ToCss for NoPseudoClass {
-    fn to_css<W: fmt::Write>(&self, _dest: &mut W) -> fmt::Result {
-        Ok(())
+impl ToCss for StateClass {
+    fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
+        write!(dest, ":{}", self.name())
     }
 }
 
@@ -103,7 +129,7 @@ impl parser::SelectorImpl for Impl {
     type NamespacePrefix = CssStr;
     type BorrowedNamespaceUrl = CssStr;
     type BorrowedLocalName = CssStr;
-    type NonTSPseudoClass = NoPseudoClass;
+    type NonTSPseudoClass = StateClass;
     type PseudoElement = NoPseudoElement;
 }
 
@@ -119,6 +145,17 @@ impl<'i> parser::Parser<'i> for SelParser {
 
     fn parse_has(&self) -> bool {
         true
+    }
+
+    fn parse_nth_child_of(&self) -> bool {
+        true
+    }
+
+    fn parse_non_ts_pseudo_class(&self, name: &str) -> Result<StateClass, cssparser::ParseError<SelectorParseErrorKind>> {
+        StateClass::ALL
+            .into_iter()
+            .find(|c| c.name().eq_ignore_ascii_case(name))
+            .ok_or_else(|| cssparser::ParseError::custom(SelectorParseErrorKind::UnsupportedPseudoClassOrElement))
     }
 }
 
@@ -259,8 +296,11 @@ impl Element for El<'_> {
         self.doc.element(self.id).is_some_and(|e| e.attrs.iter().any(|a| a.name.eq_ignore_ascii_case(&local_name.0) && operation.eval_str(&a.value)))
     }
 
-    fn match_non_ts_pseudo_class(&self, pc: &NoPseudoClass, _context: &mut MatchingContext<'_, Impl>) -> bool {
-        match *pc {}
+    fn match_non_ts_pseudo_class(&self, pc: &StateClass, _context: &mut MatchingContext<'_, Impl>) -> bool {
+        match pc {
+            StateClass::Never(_) => false,
+            StateClass::Link(_) => self.is_link(),
+        }
     }
 
     fn match_pseudo_element(&self, pe: &NoPseudoElement, _context: &mut MatchingContext<Impl>) -> bool {
@@ -330,6 +370,11 @@ mod tests {
         assert_eq!(sel("div:not(.c) span, nothing"), 2);
         assert_eq!(sel(":root"), 1);
         assert_eq!(sel("[id=x]"), 1);
+        assert_eq!(sel("p :nth-child(odd of span)"), 1);
+        assert_eq!(sel("p :nth-last-child(1 of :not(p))"), 1);
+        assert_eq!(sel("p:hover"), 0);
+        assert_eq!(sel("p, p:hover, a:focus-visible"), 1);
+        assert_eq!(sel("p:not(:hover)"), 1);
         assert!(SelectorList::parse("a[").is_err());
     }
 

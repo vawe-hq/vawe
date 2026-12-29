@@ -95,11 +95,14 @@ pub(crate) enum Origin {
 #[derive(Clone)]
 pub(crate) struct RankedRule {
     pub(crate) origin: Origin,
+    /// Its place in the layer order: a normal declaration of a higher one wins, an important one of a lower one.
+    pub(crate) layer: u32,
     pub(crate) rule: Rule,
 }
 
 pub(crate) struct Candidate<'a> {
-    pub(crate) key: (u8, u32, u32, u32),
+    /// Origin and importance, layer, specificity, rule, declaration.
+    pub(crate) key: (u8, u32, u32, u32, u32),
     pub(crate) decl: &'a RawDecl,
 }
 

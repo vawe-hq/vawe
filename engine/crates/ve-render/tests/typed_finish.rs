@@ -16,6 +16,22 @@ fn an_animated_value_the_typed_style_rejects_fails_the_render() {
 }
 
 #[test]
+fn a_rule_the_engine_cannot_read_fails_the_render() {
+    for (css, want) in [
+        ("@scope (body) { div { color: red } }", "`@scope (body)` is not supported"),
+        ("div:lang(en) { color: red }", "the selector `div:lang(en)` is not supported"),
+    ] {
+        let framed = format!("<iframe srcdoc='<style>{css}</style><div>x</div>'></iframe>");
+        for body in [format!("<style>{css}</style><div>x</div>"), framed] {
+            let mut r = open(&format!("<!DOCTYPE html><html><body>{body}</body></html>"));
+            r.frame_at(0.0).unwrap();
+            let err = r.check_faithful().unwrap_err().to_string();
+            assert!(err.contains(want), "{body}: {err}");
+        }
+    }
+}
+
+#[test]
 fn an_elliptical_corner_and_its_shadow_are_not_a_warning() {
     let html = r#"<!DOCTYPE html><html><body style="margin:0"><div style="width:200px;height:100px;background:red;border-radius:50% / 20%;box-shadow:0 4px 8px #000"></div></body></html>"#;
     let mut r = open(html);

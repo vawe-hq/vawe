@@ -3,10 +3,12 @@
 use lightningcss::properties::Property as LProp;
 use lightningcss::rules::CssRule;
 use lightningcss::rules::keyframes::{KeyframeSelector, KeyframesName, KeyframesRule as CssKeyframes};
+use lightningcss::rules::layer::LayerName;
 use lightningcss::rules::style::StyleRule;
 use lightningcss::stylesheet::{ParserOptions, PrinterOptions, StyleSheet};
 use lightningcss::traits::ToCss;
 
+use crate::conditions;
 use crate::registered::RegisteredProperty;
 use crate::selector::SelectorList;
 use crate::text::{RawDecl, parse_declarations, split_top, split_ws};
@@ -36,6 +38,8 @@ pub(crate) fn decl_of(p: &LProp, important: bool) -> Option<RawDecl> {
 pub struct Rule {
     /// The originating elements when `pseudo` is set.
     pub selectors: SelectorList,
+    /// The place of its `@layer` in `Layers`; empty outside a layer.
+    pub layer: Vec<u32>,
     pub pseudo: Option<PseudoElement>,
     pub decls: Vec<RawDecl>,
 }
@@ -107,32 +111,127 @@ pub struct ParsedSheet {
     pub registered: Vec<RegisteredProperty>,
 }
 
-fn media_applies(query: &str) -> bool {
-    let q = query.trim().to_ascii_lowercase();
-    q.is_empty() || q == "all" || q == "screen"
+/// The `@layer` names of a page, in the order they first appear. The sheets of a page share them.
+#[derive(Debug, Default)]
+pub struct Layers(Vec<(Vec<u32>, String)>);
+
+impl Layers {
+    /// The place of the layer `name` inside the layer at `parent`. An empty name is a new anonymous layer each time.
+    fn enter(&mut self, parent: &[u32], name: &str) -> Vec<u32> {
+        let siblings = || self.0.iter().filter(|(p, _)| p == parent);
+        let known = siblings().position(|(_, n)| n == name && !name.is_empty());
+        let at = known.unwrap_or(siblings().count());
+        if known.is_none() {
+            self.0.push((parent.to_vec(), name.to_string()));
+        }
+        [parent, &[at as u32]].concat()
+    }
+
+    fn enter_path(&mut self, parent: &[u32], name: &LayerName) -> Vec<u32> {
+        name.0.iter().fold(parent.to_vec(), |at, part| self.enter(&at, part))
+    }
 }
 
-fn collect(css: &str, rules: &[CssRule], out: &mut ParsedSheet) {
-    for rule in rules {
-        match rule {
-            CssRule::Style(s) => push_style(css, s, out),
-            CssRule::Media(m) => {
-                if media_applies(&m.query.to_css_string(printer()).unwrap_or_default()) {
-                    collect(css, &m.rules.0, out);
+/// Where a rule stands: the selector of the style rule around it, and its layer.
+#[derive(Clone, Default)]
+struct Place {
+    parent: Option<String>,
+    layer: Vec<u32>,
+}
+
+struct Reader<'a> {
+    css: &'a str,
+    viewport: (f32, f32),
+    layers: &'a mut Layers,
+    out: ParsedSheet,
+}
+
+impl Reader<'_> {
+    fn collect(&mut self, rules: &[CssRule], at: &Place) {
+        for rule in rules {
+            match rule {
+                CssRule::Style(s) => self.style(s, at),
+                CssRule::NestedDeclarations(d) => {
+                    if let Some(parent) = &at.parent {
+                        self.push(parent, decls_of(&d.declarations), at);
+                    }
                 }
-            }
-            CssRule::Supports(m) => collect(css, &m.rules.0, out),
-            CssRule::LayerBlock(m) => collect(css, &m.rules.0, out),
-            CssRule::Keyframes(k) => out.keyframes.push(keyframes_of(k)),
-            CssRule::Property(p) => out.registered.extend(RegisteredProperty::from_rule(p)),
-            CssRule::FontFace(_) => {
-                if let Ok(text) = rule.to_css_string(printer())
-                    && let Some(face) = parse_font_face(&text)
-                {
-                    out.font_faces.push(face);
+                CssRule::Media(m) => match conditions::media(&m.query, self.viewport) {
+                    Some(true) => self.collect(&m.rules.0, at),
+                    Some(false) => {}
+                    None => self.refuse(rule),
+                },
+                CssRule::Supports(s) => match conditions::supports(&s.condition) {
+                    Some(true) => self.collect(&s.rules.0, at),
+                    Some(false) => {}
+                    None => self.refuse(rule),
+                },
+                CssRule::LayerBlock(l) => {
+                    let layer = match &l.name {
+                        Some(name) => self.layers.enter_path(&at.layer, name),
+                        None => self.layers.enter(&at.layer, ""),
+                    };
+                    self.collect(&l.rules.0, &Place { layer, ..at.clone() });
                 }
+                CssRule::LayerStatement(l) => {
+                    for name in &l.names {
+                        self.layers.enter_path(&at.layer, name);
+                    }
+                }
+                CssRule::Keyframes(k) => self.out.keyframes.push(keyframes_of(k)),
+                CssRule::Property(p) => self.out.registered.extend(RegisteredProperty::from_rule(p)),
+                CssRule::FontFace(_) => {
+                    if let Ok(text) = rule.to_css_string(printer())
+                        && let Some(face) = parse_font_face(&text)
+                    {
+                        self.out.font_faces.push(face);
+                    }
+                }
+                // Nothing of these shows in a film: it has no paper page, no transition and no other browser.
+                CssRule::Page(_) | CssRule::StartingStyle(_) | CssRule::ViewTransition(_) | CssRule::MozDocument(_) | CssRule::Ignored => {}
+                _ => self.refuse(rule),
             }
-            _ => {}
+        }
+    }
+
+    fn refuse(&mut self, rule: &CssRule) {
+        let text = rule.to_css_string(printer()).unwrap_or_default();
+        let prelude = text.split(['{', ';', '\n']).next().unwrap_or_default().trim();
+        self.out.warnings.push(format!("`{prelude}` is not supported"));
+    }
+
+    fn style(&mut self, s: &StyleRule, at: &Place) {
+        let Ok(text) = s.selectors.to_css_string(printer()) else { return };
+        let selector = match &at.parent {
+            Some(parent) => text.replace('&', &format!(":is({parent})")),
+            None => text,
+        };
+        self.push(&selector, style_decls(self.css, s), at);
+        if !s.rules.0.is_empty() {
+            self.collect(&s.rules.0, &Place { parent: Some(selector), ..at.clone() });
+        }
+    }
+
+    fn push(&mut self, selector: &str, decls: Vec<RawDecl>, at: &Place) {
+        if decls.is_empty() {
+            return;
+        }
+        let mut groups: Vec<(Option<PseudoElement>, Vec<String>)> = Vec::new();
+        for part in split_top(selector, ',') {
+            let (base, pseudo) = split_pseudo(part.trim());
+            match groups.iter_mut().find(|(p, _)| *p == pseudo) {
+                Some((_, bases)) => bases.push(base),
+                None => groups.push((pseudo, vec![base])),
+            }
+        }
+        for (pseudo, bases) in groups {
+            let text = bases.join(", ");
+            match SelectorList::parse(&text) {
+                Ok(selectors) => self.out.rules.push(Rule { selectors, layer: at.layer.clone(), pseudo, decls: decls.clone() }),
+                // Chrome drops a rule with another browser's pseudo-class too.
+                Err(_) if [":-moz-", ":-ms-", ":-o-"].iter().any(|p| text.contains(p)) => {}
+                Err(_) => self.out.warnings.push(format!("the selector `{text}` is not supported")),
+            }
         }
     }
 }
@@ -157,27 +256,6 @@ fn keyframes_of(k: &CssKeyframes<'_>) -> KeyframesRule {
         }
     }
     KeyframesRule { name, frames }
-}
-
-fn push_style(css: &str, s: &StyleRule, out: &mut ParsedSheet) {
-    let Ok(text) = s.selectors.to_css_string(printer()) else { return };
-    let decls = style_decls(css, s);
-    if decls.is_empty() {
-        return;
-    }
-    let mut groups: Vec<(Option<PseudoElement>, Vec<String>)> = Vec::new();
-    for part in split_top(&text, ',') {
-        let (base, pseudo) = split_pseudo(part.trim());
-        match groups.iter_mut().find(|(p, _)| *p == pseudo) {
-            Some((_, bases)) => bases.push(base),
-            None => groups.push((pseudo, vec![base])),
-        }
-    }
-    for (pseudo, bases) in groups {
-        if let Ok(selectors) = SelectorList::parse(&bases.join(", ")) {
-            out.rules.push(Rule { selectors, pseudo, decls: decls.clone() });
-        }
-    }
 }
 
 /// The declarations of a style rule. A custom property keeps the text the author wrote, which a script can read: lightningcss prints `#ffffff` as `#fff`.
@@ -249,18 +327,19 @@ fn block_text(css: &str, line: u32, column: u32) -> Option<String> {
     None
 }
 
-pub fn parse_sheet(css: &str) -> ParsedSheet {
-    let mut out = ParsedSheet::default();
+/// Reads a sheet for a page of `viewport` pixels. `layers` carries the `@layer` order from one sheet of the page to the next.
+pub fn parse_sheet(css: &str, viewport: (f32, f32), layers: &mut Layers) -> ParsedSheet {
+    let mut reader = Reader { css, viewport, layers, out: ParsedSheet::default() };
     match StyleSheet::parse(css, parse_opts()) {
         Ok(sheet) => {
-            collect(css, &sheet.rules.0, &mut out);
+            reader.collect(&sheet.rules.0, &Place::default());
             if let Err(e) = StyleSheet::parse(css, ParserOptions { error_recovery: false, ..Default::default() }) {
-                out.warnings.push(e.to_string());
+                reader.out.warnings.push(e.to_string());
             }
         }
-        Err(e) => out.warnings.push(e.to_string()),
+        Err(e) => reader.out.warnings.push(e.to_string()),
     }
-    out
+    reader.out
 }
 
 /// One rule as the CSSOM shows it: `kind` is the `CSSRule.type` number (0 for a rule the engine does not model).
@@ -381,12 +460,16 @@ pub(crate) fn weight_word(t: &str) -> Option<u16> {
 mod tests {
     use super::*;
 
+    fn read(css: &str) -> ParsedSheet {
+        parse_sheet(css, (1920.0, 1080.0), &mut Layers::default())
+    }
+
     #[test]
     fn rules_and_font_face() {
-        let s = parse_sheet(
+        let s = read(
             "@font-face { font-family: \"Hanken Grotesk\"; src: url(\"assets/H.woff2\") format(\"woff2\"); font-weight: 100 900; }
              .a, .b { color: red; width: calc(var(--vh) * 0.5) !important }
-             @media (min-width: 100px) { .c { color: blue } }",
+             @media (max-width: 100px) { .c { color: blue } }",
         );
         assert_eq!(s.rules.len(), 1);
         assert!(s.rules[0].decls.iter().any(|d| d.name == "width" && d.important && d.value.contains("var(--vh)")));
@@ -414,7 +497,7 @@ mod tests {
 
     #[test]
     fn a_pseudo_element_is_split_from_its_selector() {
-        let s = parse_sheet("a, b::before, c > :after, ::-webkit-scrollbar { color: red }");
+        let s = read("a, b::before, c > :after, ::-webkit-scrollbar { color: red }");
         let got: Vec<_> = s.rules.iter().map(|r| (r.selectors.text.as_str(), r.pseudo.clone())).collect();
         assert_eq!(
             got,
@@ -429,10 +512,49 @@ mod tests {
 
     #[test]
     fn font_face_stretch_descriptor() {
-        let stretch = |v: &str| parse_sheet(&format!("@font-face {{ font-family: A; src: url(a.woff2); font-stretch: {v} }}")).font_faces[0].stretch;
+        let stretch = |v: &str| read(&format!("@font-face {{ font-family: A; src: url(a.woff2); font-stretch: {v} }}")).font_faces[0].stretch;
         assert_eq!(stretch("auto"), None);
         assert_eq!(stretch("75% 125%"), Some((75.0, 125.0)));
         assert_eq!(stretch("condensed"), Some((75.0, 75.0)));
         assert_eq!(stretch("semi-condensed expanded"), Some((87.5, 125.0)));
+    }
+
+    fn selectors(css: &str) -> Vec<String> {
+        let s = read(css);
+        assert_eq!(s.warnings, Vec::<String>::new(), "{css}");
+        s.rules.iter().map(|r| format!("{} {}", r.selectors.text, r.decls[0].value)).collect()
+    }
+
+    #[test]
+    fn a_nested_rule_stands_for_its_whole_selector() {
+        assert_eq!(selectors(".a, .b { color: red; .c { color: green } }"), [".a, .b red", ":is(.a, .b) .c green"]);
+        assert_eq!(
+            selectors(".a { &.on { color: red } > i { color: green } .x & { color: #00f } }"),
+            [":is(.a).on red", ":is(.a) > i green", ".x :is(.a) #00f"]
+        );
+        assert_eq!(selectors(".a { @media screen { color: red } @media print { color: green } }"), [".a red"]);
+        assert_eq!(selectors(".a { .b { .c { color: red } } }"), [":is(:is(.a) .b) .c red"]);
+    }
+
+    #[test]
+    fn a_layer_keeps_the_place_where_its_name_first_appears() {
+        let mut layers = Layers::default();
+        let mut place = |css: &str| parse_sheet(css, (1920.0, 1080.0), &mut layers).rules.into_iter().map(|r| r.layer).collect::<Vec<_>>();
+        assert_eq!(place("@layer base, ui; @layer ui { a { color: red } } @layer base { a { color: red } } a { color: red }"), [vec![1], vec![0], vec![]]);
+        assert_eq!(place("@layer { a { color: red } } @layer base.deep { a { color: red } } @layer ui { a { color: red } }"), [vec![2], vec![0, 0], vec![1]]);
+    }
+
+    #[test]
+    fn what_the_engine_cannot_read_is_named_and_never_dropped_in_silence() {
+        for (css, want) in [
+            ("a:lang(en) { color: red }", "the selector `a:lang(en)` is not supported"),
+            ("@container (min-width: 100px) { a { color: red } }", "`@container (width >= 100px)` is not supported"),
+            ("@media (min-resolution: 2dppx) { a { color: red } }", "`@media (resolution >= 2x)` is not supported"),
+            ("@scope (.a) { b { color: red } }", "`@scope (.a)` is not supported"),
+        ] {
+            assert_eq!(read(css).warnings, [want], "{css}");
+        }
+        let ignored = read("button:-moz-focusring { color: red } @page { margin: 0 }");
+        assert_eq!((ignored.rules.len(), ignored.warnings), (0, vec![]));
     }
 }

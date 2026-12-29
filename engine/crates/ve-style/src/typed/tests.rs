@@ -458,3 +458,26 @@ fn wide_keywords_on_custom_properties_and_revert() {
     assert_eq!([Longhand::Width, Longhand::Height, Longhand::Top].map(|l| c.longhand_text(l)), ["1px", "20px", "30px"]);
     assert_eq!(of(&doc, &map, "r").unsupported.len(), 1);
 }
+
+#[test]
+fn a_layer_loses_to_rules_outside_it_and_important_turns_the_order_round() {
+    let (doc, map) = resolve(
+        "<style>@layer low, high; @layer high { p { color: #00ff00 } #a { opacity: .2 !important } } @layer low { body #a { color: #ff0000 } }</style>
+         <style>@layer low { #a { opacity: .5 !important } } @layer high { body #b { color: #ff0000 } } p#b { opacity: .7 !important } div p { color: #0000ff }</style>
+         <body><p id=a></p><div><p id=b style='opacity: .1'></p></div>",
+    );
+    let (a, b) = (of(&doc, &map, "a"), of(&doc, &map, "b"));
+    assert_eq!(a.color(), Rgba::new(0, 255, 0, 255), "a later layer beats a stronger selector of an earlier one");
+    assert_eq!(a.opacity(), 0.5, "the earliest layer wins for important");
+    assert_eq!(b.color(), Rgba::new(0, 0, 255, 255), "a rule outside every layer beats a stronger selector inside one");
+    assert_eq!(b.opacity(), 0.7);
+}
+
+#[test]
+fn media_queries_follow_the_viewport() {
+    let doc = Document::parse("<style>#a{opacity:1} @media (orientation: portrait) { #a { opacity: .5 } }</style><body><p id=a></p>");
+    let mut engine = StyleEngine::new(collect_style_sources(&doc, Path::new(".")));
+    assert_eq!(of(&doc, &engine.resolve(&doc), "a").opacity(), 1.0);
+    engine.set_viewport(1080.0, 1920.0);
+    assert_eq!(of(&doc, &engine.resolve(&doc), "a").opacity(), 0.5);
+}

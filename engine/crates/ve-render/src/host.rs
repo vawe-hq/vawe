@@ -65,7 +65,11 @@ fn paint_only(name: &str) -> bool {
 
 fn record_unsupported(found: impl Iterator<Item = typed::Unsupported>) {
     for u in found {
-        if u.property == "transform" || Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text)) {
+        let unread_rule = u.property.is_empty();
+        if unread_rule
+            || u.property == "transform"
+            || Longhand::from_name(&u.property).is_some_and(|l| matches!(l.consumer(), Consumer::Layout | Consumer::Text))
+        {
             ve_dom::diag::record(u);
         }
     }
@@ -207,8 +211,9 @@ impl Shared {
         let mut map = self.style.resolve_with(doc, &mut |s| layout.font_units(fonts, s));
         for (iframe, document) in doc.frame_documents() {
             if crate::connected(doc, iframe) {
-                typed::StyleEngine::new(ve_style::collect_style_sources_in(doc, document, &self.dirs.0))
-                    .resolve_document(doc, &mut map, document, &mut |s| ve_style::FontUnits::fallback(s.font_size()));
+                let framed = typed::StyleEngine::new(ve_style::collect_style_sources_in(doc, document, &self.dirs.0));
+                framed.resolve_document(doc, &mut map, document, &mut |s| ve_style::FontUnits::fallback(s.font_size()));
+                record_unsupported(framed.unsupported().iter().cloned());
             }
         }
         record_unsupported(self.style.unsupported().iter().cloned().chain(map.unsupported()));
