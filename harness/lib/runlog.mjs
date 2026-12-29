@@ -73,10 +73,17 @@ const parseRuns = (text) => text.split('\n').filter(Boolean)
   .map((l) => { try { return JSON.parse(l); } catch { return null; } })
   .filter(Boolean);
 
+/** The runs in one log file, or null when it is not there: another vawe process may remove it after the folder was listed. */
+function runsIn(file) {
+  try { return parseRuns(fs.readFileSync(file, 'utf8')); } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+    throw e;
+  }
+}
+
 /** readRuns(film) -> every logged run, oldest first. A corrupt line is dropped, not thrown. */
 export function readRuns(film, root = '.') {
-  const p = runsPathFor(film, root);
-  return fs.existsSync(p) ? parseRuns(fs.readFileSync(p, 'utf8')) : [];
+  return runsIn(runsPathFor(film, root)) ?? [];
 }
 
 /** The mp4 the last successful `vawe dev` of a film wrote, wherever --out put it, or null when none is logged or the file is gone. */
@@ -89,7 +96,8 @@ export function lastDraft(film, root = '.') {
 export function readAllRuns(dir = 'out') {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter((f) => f.endsWith(RUNS_SUFFIX)).sort()
-    .map((f) => ({ film: f.slice(0, -RUNS_SUFFIX.length), runs: parseRuns(fs.readFileSync(path.join(dir, f), 'utf8')) }));
+    .map((f) => ({ film: f.slice(0, -RUNS_SUFFIX.length), runs: runsIn(path.join(dir, f)) }))
+    .filter((f) => f.runs !== null);
 }
 
 /** True when the log-read hook is registered (hook-check.mjs) or has logged a Read since `sinceMs`: false means the hook is missing, not that nothing was looked at. */

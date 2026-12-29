@@ -219,6 +219,17 @@ test('readAllRuns lists every <film>.runs.jsonl and drops a corrupt line', () =>
   });
 });
 
+test('readAllRuns leaves out a log that another process removed after the folder was listed, and still throws on an unreadable one', () => {
+  inTempDir({ VAWE_AGENT: null }, () => {
+    appendRun('a', { cmd: 'dev' });
+    fs.symlinkSync('removed', path.join('out', 'gone.runs.jsonl'));
+    assert.deepEqual(readAllRuns('out').map((f) => f.film), ['a']);
+    assert.deepEqual(readRuns('gone'), []);
+    fs.mkdirSync(path.join('out', 'folder.runs.jsonl'));
+    assert.throws(() => readAllRuns('out'), { code: 'EISDIR' });
+  });
+});
+
 test('filmKeyOf: a draft, a windowed draft, a final and its web copy all key to the film', async () => {
   const { filmKeyOf } = await import('../../harness/lib/runlog.mjs');
   for (const f of ['out/x-draft.mp4', 'out/x-draft-2-6.5.mp4', 'out/x.mp4', 'out/x.web.mp4', 'films/x/page.html', 'x-draft']) assert.equal(filmKeyOf(f), 'x', f);
