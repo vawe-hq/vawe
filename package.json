@@ -1,6 +1,6 @@
 {
   "name": "@vawe/cli",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "type": "module",
   "mcpName": "io.github.vawe-hq/vawe",
   "description": "Open-source HTML to video: deterministic motion graphics as code for developers and AI agents. One HTML page in, one mp4 out, drawn by its own Rust engine, with no browser.",
@@ -96,14 +96,20 @@
     "pi-package"
   ],
   "pi": {
-    "extensions": ["./pi/extension.mjs"],
-    "skills": ["./skills"]
+    "extensions": [
+      "./pi/extension.mjs"
+    ],
+    "skills": [
+      "./skills"
+    ]
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "1.5.2"
   },
   "peerDependenciesMeta": {
-    "@earendil-works/pi-coding-agent": { "optional": true }
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
   },
   "//oxlint-note": "Code-quality enforcement: complexity, function length, nesting depth. Rust, so a whole-repo sweep runs in under a second and a single-file check is instant. That speed is what lets it run on every file WRITE (harness/live/post-edit.mjs) rather than only at push, which is the difference between a rule that shapes code and a rule that scolds after the fact. A comment key must stay at the ROOT of this file: npm parses every key inside devDependencies as a package name, and a `//name` entry there breaks `npm install` outright.",
   "dependencies": {
