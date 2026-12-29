@@ -1,6 +1,6 @@
 # Templates
 
-34 films you can copy, free to use. Each one is a `page.html` with its fonts, pictures and recorded sounds. Click a
+35 films you can copy, free to use. Each one is a `page.html` with its fonts, pictures and recorded sounds. Click a
 picture to play the film.
 
 ```bash
@@ -50,8 +50,8 @@ licence of every file.
 | **[domino-run](domino-run/)**, 8.6 s, 16:9<br>Painted wooden dominoes chase along an S, flood a block field and fall into the letters of your name. | **[flap-board](flap-board/)**, 10 s, 16:9<br>A 10 s launch on a split-flap board: departures clatter in, the clock hits the hour, every flap spells the name. | **[one-bit-desktop](one-bit-desktop/)**, 12 s, 16:9<br>An app launch told on an old one-bit computer desktop, then the screen inverts and one colour floods it. |
 | <a href="overprint-gig/preview.mp4"><img src="overprint-gig/poster.webp" width="280" alt="Overprint gig poster: A two-ink screen print gig poster that pulls its plates, stamps the type, floods dark and opens on the date."></a> | <a href="prompt-launch/preview.mp4"><img src="prompt-launch/poster.webp" width="280" alt="Prompt launch: A prompt is typed, the camera pushes into send, then an agent panel thinks and writes its result."></a> | <a href="release-notes/preview.mp4"><img src="release-notes/poster.webp" width="280" alt="Release notes: What's new in 13 s: a version number rolls in, four changes each show a live demo, then they stack into a recap."></a> |
 | **[overprint-gig](overprint-gig/)**, 10 s, 9:16<br>A two-ink screen print gig poster that pulls its plates, stamps the type, floods dark and opens on the date. | **[prompt-launch](prompt-launch/)**, 8 s, 16:9<br>A prompt is typed, the camera pushes into send, then an agent panel thinks and writes its result. | **[release-notes](release-notes/)**, 13 s, 16:9<br>What's new in 13 s: a version number rolls in, four changes each show a live demo, then they stack into a recap. |
-| <a href="sky-hero/preview.mp4"><img src="sky-hero/poster.webp" width="280" alt="Sky hero: The camera drops through clouds, a headline lands word by word, a glass plan card ticks, and the logo rises."></a> |  |  |
-| **[sky-hero](sky-hero/)**, 7.5 s, 16:9<br>The camera drops through clouds, a headline lands word by word, a glass plan card ticks, and the logo rises. |  |  |
+| <a href="sky-hero/preview.mp4"><img src="sky-hero/poster.webp" width="280" alt="Sky hero: The camera drops through clouds, a headline lands word by word, a glass plan card ticks, and the logo rises."></a> | <a href="studio-reel/preview.mp4"><img src="studio-reel/poster.webp" width="280" alt="Studio reel: An 18 s showreel: letters burn on, a pixel computer turns, and your films fly in a ring and a grid."></a> |  |
+| **[sky-hero](sky-hero/)**, 7.5 s, 16:9<br>The camera drops through clouds, a headline lands word by word, a glass plan card ticks, and the logo rises. | **[studio-reel](studio-reel/)**, 18 s, 16:9<br>An 18 s showreel: letters burn on, a pixel computer turns, and your films fly in a ring and a grid. |  |
 
 ## Explainer
 

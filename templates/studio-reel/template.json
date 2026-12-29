@@ -1,0 +1,257 @@
+{
+  "id": "studio-reel",
+  "title": "Studio reel",
+  "summary": "An 18 s showreel: letters burn on, a pixel computer turns, and your films fly in a ring and a grid.",
+  "category": "launch",
+  "tier": "free",
+  "length": 18,
+  "aspect": "16:9",
+  "structure": "hello and name, a pixel computer with your mark on its screen, what you do, a square bursts into a ring of eight pictures with three words, six clips in a grid, a wheel of five tools, a question, then the computer again with your links in the corners",
+  "inputs": [
+    {
+      "key": "hello",
+      "label": "Greeting",
+      "default": "Hey!",
+      "where": "#hello"
+    },
+    {
+      "key": "intro",
+      "label": "Your name",
+      "default": "I'm vawe",
+      "where": "#intro"
+    },
+    {
+      "key": "claim",
+      "label": "What you do, one short line",
+      "default": "I turn HTML into",
+      "where": "#claim"
+    },
+    {
+      "key": "word-1",
+      "label": "First thing you make",
+      "default": "Products",
+      "where": "#word-1"
+    },
+    {
+      "key": "word-2",
+      "label": "Second thing you make",
+      "default": "Launches",
+      "where": "#word-2"
+    },
+    {
+      "key": "word-3",
+      "label": "Third thing you make",
+      "default": "Stories",
+      "where": "#word-3"
+    },
+    {
+      "key": "grid-line",
+      "label": "Words over the six clips",
+      "default": "Made in HTML",
+      "where": "#grid-line"
+    },
+    {
+      "key": "work-line",
+      "label": "Line before the tools",
+      "default": "I work with",
+      "where": "#work-line"
+    },
+    {
+      "key": "step-1",
+      "label": "Tool 1",
+      "default": "HTML",
+      "where": "#step-1"
+    },
+    {
+      "key": "step-2",
+      "label": "Tool 2",
+      "default": "CSS",
+      "where": "#step-2"
+    },
+    {
+      "key": "step-3",
+      "label": "Tool 3",
+      "default": "SVG",
+      "where": "#step-3"
+    },
+    {
+      "key": "step-4",
+      "label": "Tool 4",
+      "default": "three.js",
+      "where": "#step-4"
+    },
+    {
+      "key": "step-5",
+      "label": "Tool 5, the one that stays",
+      "default": "Claude Code",
+      "where": "#step-5"
+    },
+    {
+      "key": "ask",
+      "label": "Closing question",
+      "default": "What will you make?",
+      "where": "#ask"
+    },
+    {
+      "key": "link-1",
+      "label": "Top left corner",
+      "default": "vawe.dev",
+      "where": "#link-1"
+    },
+    {
+      "key": "link-2",
+      "label": "Top right corner",
+      "default": "vawe-hq/vawe",
+      "where": "#link-2"
+    },
+    {
+      "key": "link-3",
+      "label": "Bottom left corner",
+      "default": "npm i @vawe/cli",
+      "where": "#link-3"
+    },
+    {
+      "key": "link-4",
+      "label": "Bottom right corner",
+      "default": "open source",
+      "where": "#link-4"
+    }
+  ],
+  "slots": [
+    {
+      "key": "mark",
+      "label": "Your mark on the computer screen, light on clear, simple shapes",
+      "where": "#face",
+      "file": "assets/mark.png",
+      "kind": "image",
+      "size": "256x256"
+    },
+    {
+      "key": "card-1",
+      "label": "Ring picture 1",
+      "where": "#card-1",
+      "file": "assets/cards/1.webp",
+      "kind": "image",
+      "size": "750x600"
+    },
+    {
+      "key": "card-2",
+      "label": "Ring picture 2",
+      "where": "#card-2",
+      "file": "assets/cards/2.webp",
+      "kind": "image",
+      "size": "750x600"
+    },
+    {
+      "key": "card-3",
+      "label": "Ring picture 3",
+      "where": "#card-3",
+      "file": "assets/cards/3.webp",
+      "kind": "image",
+      "size": "750x600"
+    },
+    {
+      "key": "card-4",
+      "label": "Ring picture 4",
+      "where": "#card-4",
+      "file": "assets/cards/4.webp",
+      "kind": "image",
+      "size": "750x600"
+    },
+    {
+      "key": "card-5",
+      "label": "Ring picture 5",
+      "where": "#card-5",
+      "file": "assets/cards/5.webp",
+      "kind": "image",
+      "size": "750x600"
+    },
+    {
+      "key": "card-6",
+      "label": "Ring picture 6",
+      "where": "#card-6",
+      "file": "assets/cards/6.webp",
+      "kind": "image",
+      "size": "750x600"
+    },
+    {
+      "key": "card-7",
+      "label": "Ring picture 7",
+      "where": "#card-7",
+      "file": "assets/cards/7.webp",
+      "kind": "image",
+      "size": "750x600"
+    },
+    {
+      "key": "card-8",
+      "label": "Ring picture 8",
+      "where": "#card-8",
+      "file": "assets/cards/8.webp",
+      "kind": "image",
+      "size": "750x600"
+    },
+    {
+      "key": "clip-1",
+      "label": "Grid clip 1",
+      "where": "#clip-1",
+      "file": "assets/clips/1.mp4",
+      "kind": "video",
+      "size": "640x360",
+      "span": 1.9
+    },
+    {
+      "key": "clip-2",
+      "label": "Grid clip 2",
+      "where": "#clip-2",
+      "file": "assets/clips/2.mp4",
+      "kind": "video",
+      "size": "640x360",
+      "span": 1.9
+    },
+    {
+      "key": "clip-3",
+      "label": "Grid clip 3",
+      "where": "#clip-3",
+      "file": "assets/clips/3.mp4",
+      "kind": "video",
+      "size": "640x360",
+      "span": 1.9
+    },
+    {
+      "key": "clip-4",
+      "label": "Grid clip 4",
+      "where": "#clip-4",
+      "file": "assets/clips/4.mp4",
+      "kind": "video",
+      "size": "640x360",
+      "span": 1.9
+    },
+    {
+      "key": "clip-5",
+      "label": "Grid clip 5",
+      "where": "#clip-5",
+      "file": "assets/clips/5.mp4",
+      "kind": "video",
+      "size": "640x360",
+      "span": 1.9
+    },
+    {
+      "key": "clip-6",
+      "label": "Grid clip 6",
+      "where": "#clip-6",
+      "file": "assets/clips/6.mp4",
+      "kind": "video",
+      "size": "640x360",
+      "span": 1.9
+    }
+  ],
+  "tags": [
+    "showreel",
+    "portfolio",
+    "studio",
+    "kinetic-type",
+    "pixel",
+    "3d",
+    "dark-and-light"
+  ]
+}
