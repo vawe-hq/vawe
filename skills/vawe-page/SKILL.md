@@ -115,7 +115,7 @@ asks for overshoot. Full reference: `core/motion/README.md`.
 
 ## Before the first draft
 
-1. Pick the film type in `guides/ROUTING.md`; `bin/vawe new <name> --from prompts/<t>.md`. Write the beat table (`prompts/beat-sheet.md`): time, message, the one thing that moves, the cue.
+1. Pick the film type in `guides/ROUTING.md`; `bin/vawe new <name> --from prompts/<t>.md`. Pick what to make in `prompts/types/README.md` (use when, not when, length, beats, build) and write its `Type:` line in the brief. Write the beat table (`prompts/beat-sheet.md`): time, message, the one thing that moves, the cue.
 2. Check frames with `bin/vawe frame <page> --vs <ref.mp4> --at s,s,s` (about 4 s for 4 frames). Never render a whole range to look at a few frames. `bin/vawe dev <page> --from s --to s` is for motion. A recreation is done when `bin/vawe check coverage <film.mp4> --ref <ref.mp4>` exits 0.
 
 ## Contract details
@@ -171,6 +171,7 @@ do not count, and nor does one reason copied to 3 or more waivers. The draft lis
 | need | doc |
 |---|---|
 | transitions: the twelve handoff families | `taste/craft/transitions.md`, `skills/vawe-transitions/SKILL.md` |
+| types of motion graphics: when and how to use each, looks, sizes and safe areas | `prompts/types/README.md` |
 | moves to copy, with clips | `prompts/moves/README.md` (`prompts/moves/RECIPES.md` chains them) |
 | a new video component (clip) | `prompts/moves/README.md` Clip bar, the stage helpers in `prompts/moves/demo/assets/stage.js`, the UI presets in `core/motion/ui.js` (README Product UI presets) |
 | lens: depth of field, bloom, LED grid | `prompts/moves/lens.md` |

@@ -157,6 +157,7 @@ test('read_rules kit lists the kit files of the film and the moves index', async
   assert.equal(r.ok, true);
   assert.ok(r.kit.includes(`kit part: films/${FILM}/kit/parts/card.html`), JSON.stringify(r.kit));
   assert.ok(r.kit.some((l) => l.includes('prompts/moves/README.md')));
+  assert.ok(r.kit.some((l) => l.includes('prompts/types/README.md')));
 });
 
 test('a write returns taste lines for the beats it changed, and never the same line twice for the film', async () => {

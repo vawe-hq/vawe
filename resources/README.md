@@ -48,6 +48,25 @@ Sites for the material a film is made of. Each line: name, link, what it has. Ch
 
 - LottieFiles: https://lottiefiles.com : Lottie animations and icons
 
+## Motion references: see how a type looks
+
+Study these for structure, timing and the look of a type. Never copy a design. The types themselves, with when and how to use each, are in `prompts/types/README.md`.
+
+- Jitter templates: https://jitter.video/templates/ : short designer templates by job, from logos and titles to devices and charts
+- posts.design launches: https://posts.design/launches : launch films, each broken into scenes
+- Launch Gallery: https://launchgallery.video/ : product launch films
+- Motionimo: https://motionimo.xyz/motion-design-examples : motion design examples by type
+- 60fps: https://60fps.design : interface animation from real apps
+- Recent: https://recent.design/ : new brand, web and motion work
+- Art of the Title: https://www.artofthetitle.com : title sequences, with interviews
+- School of Motion: https://www.schoolofmotion.com/blog : how working motion designers make each type
+- Hera templates: https://www.hera.video/templates : film types with a stated length for each
+- Remotion prompts: https://www.remotion.dev/prompts : coded motion pieces with the prompt that made them
+- VideoHive: https://videohive.net/category/after-effects-project-files : the largest shelf of paid After Effects templates
+- Mixkit templates: https://mixkit.co/free-after-effects-templates/ : small free templates for After Effects and Premiere
+- Storyblocks guide: https://www.storyblocks.com/resources/tutorials/types-of-motion-graphics : types of motion graphics with examples
+- Renderforest: https://www.renderforest.com/templates : online templates by business job
+
 ## Design craft
 
 Rules for interface and site work (type, motion, interaction, taste). `site/DESIGN.md` in vawe-hq/vawe-site records what the vawe site took from each.

@@ -223,6 +223,7 @@ function kitLines(p) {
   const parts = fs.existsSync(kitDir) ? fs.readdirSync(kitDir, { recursive: true }).filter((f) => fs.statSync(path.join(kitDir, f)).isFile()).sort() : [];
   return [
     ...(parts.length ? parts.map((f) => `kit part: films/${path.basename(p.dir)}/kit/${f}`) : [`no kit yet: write films/${path.basename(p.dir)}/kit/ with vawe_write_doc (DESIGN.md first)`]),
+    'types of motion graphics, when and how to use each: prompts/types/README.md',
     'moves, picked by job: prompts/moves/README.md (copy the snippet; every curve is an EASE name)',
     'moves joined into whole films: prompts/moves/RECIPES.md',
   ];

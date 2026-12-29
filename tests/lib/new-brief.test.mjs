@@ -208,7 +208,7 @@ test('--defaults keeps the guesses and names the details it guessed', () => {
 test('a written film names the docs of the later stages, each with its path, in at most 3 lines', () => {
   const root = sandbox();
   const lines = newFilmLines('zz', runNew(root, { request: FULL, defaults: true }));
-  const docs = ['taste/craft/transitions.md', 'prompts/moves/README.md', 'taste/craft/sound.md', 'prompts/moves/lens.md', 'prompts/skill-combos.md'];
+  const docs = ['taste/craft/transitions.md', 'prompts/moves/README.md', 'taste/craft/sound.md', 'prompts/moves/lens.md', 'prompts/skill-combos.md', 'prompts/types/README.md'];
   const naming = lines.filter((l) => docs.some((d) => l.includes(d)));
   assert.ok(naming.length <= 3, naming.join('\n'));
   for (const d of docs) assert.ok(naming.some((l) => l.includes(d)), d);

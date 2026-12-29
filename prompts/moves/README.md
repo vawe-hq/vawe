@@ -11,6 +11,8 @@ stings, one per direction family, a 15 s launch, a kinetic type line, and six co
 The clips are not tracked as masters. Open a clip at `clips/<move>.mp4` (the web encode of the same render). `bin/vawe-dev moves --only <move>` renders the master to `prompts/moves/<move>.mp4`. vawe-hq/vawe-site encodes the web copy (`VAWE_DIR=<this checkout> node moves.mjs --clips` in its scripts/site folder) and publishes it at https://vawe.dev/moves/<move>.mp4; copy the mp4 here to `clips/`.
 Each move file has a `Sound:` line under its snippet: the voice and the second to cue it, or none.
 
+Which kind of motion graphic to make, before you pick its moves: [../types/README.md](../types/README.md).
+
 Scope: a move animates designed things (type, shapes, UI, illustration, colour fields). A photo may be content in a
 move (a card, a tile, a window, a carousel item), moved whole. A move that only works by processing a captured
 image (cutting it into depth layers, faking camera depth inside it, tracking or rotoscoping footage) is a footage

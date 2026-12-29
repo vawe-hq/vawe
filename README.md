@@ -83,11 +83,12 @@ Each film is one `page.html`. Click a still to play the mp4.
 | **tracking HUD**: a screen filmed through the lens shader (`films/examples/tracking-hud/`) | **retro remix**: a desktop-window style remix |
 
 More: over 120 moves to copy, each with a clip, at [vawe.dev/moves](https://vawe.dev/moves) and in
-`prompts/moves/README.md`.
+`prompts/moves/README.md`. Not sure what to make? `prompts/types/README.md` lists the types of motion
+graphics, with when and how to use each.
 
 ## Templates: start from a finished film
 
-Over thirty films to copy, free to use, each with its own fonts, pictures and recorded sounds. All of them:
+Twenty-four films to copy, free to use, each with its own fonts, pictures and recorded sounds. All of them:
 [templates/](templates/README.md).
 
 | | | |
@@ -287,7 +288,7 @@ bin/               vawe: the one command; --help lists the verbs
 harness/cli/       the verb table and argument parser behind it
 harness/media/     render-page.mjs · page-audio.mjs · see.mjs (the views) · ref-spec.mjs · review.mjs
 quality/gates/     page-check.mjs · anim-traps.mjs · judge.mjs · doc-refs.mjs
-prompts/           one template per film type, and prompts/moves/ (moves to copy, with clips)
+prompts/           one template per film type, prompts/types/ (kinds of motion graphics), prompts/moves/ (moves to copy, with clips)
 skills/            vawe-page (start here) · vawe-transitions · vawe-critique · vawe-approve
 taste/             rules/ (one rule per file) · craft/ · build/ (generated) · README.md (the index)
 guides/            engine and process guides (ROUTING.md picks a film type) · judge.md
@@ -300,7 +301,7 @@ out/               rendered mp4s (gitignored)
 - [vawe.dev](https://vawe.dev): the site (source in [vawe-hq/vawe-site](https://github.com/vawe-hq/vawe-site); the docs app is [vawe-hq/vawe-docs](https://github.com/vawe-hq/vawe-docs)), [features](https://vawe.dev/features), [moves](https://vawe.dev/moves),
   [blog](https://vawe.dev/blog), [Remotion alternatives](https://vawe.dev/remotion-alternatives) and
   [HyperFrames alternatives](https://vawe.dev/hyperframes-alternatives).
-- In the repo: `AGENTS.md` (the map), `guides/ROUTING.md` (film types), `prompts/moves/README.md`,
+- In the repo: `AGENTS.md` (the map), `guides/ROUTING.md` (film types), `prompts/types/README.md`, `prompts/moves/README.md`,
   `taste/README.md` (every taste rule; `taste/build/DIGEST.md` is the first
   read) and `guides/judge.md` (how a film is scored).
 

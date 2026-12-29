@@ -601,7 +601,7 @@ function copyFace(root, dir, face) {
 const LATER_DOCS = [
   'for the later stages: cuts, the twelve handoff families: taste/craft/transitions.md; moves to copy, with clips: prompts/moves/README.md',
   'sound effects, recorded first: taste/craft/sound.md; lens (depth of field, bloom, LED grid): prompts/moves/lens.md',
-  'skill combos for DESIGN.md: prompts/skill-combos.md',
+  'what to make, by type (use when, length, beats): prompts/types/README.md; skill combos for DESIGN.md: prompts/skill-combos.md',
 ];
 
 /** The next: line of a new film: its first steps, then where the rest of the loop is. */

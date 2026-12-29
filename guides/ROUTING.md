@@ -32,6 +32,9 @@ A client brief with rights and claims to check takes
 `production-brief-acceptance.md` before any row. A sprite loop takes `pixel-art-sprite.md`. A still
 that "looks AI" or a product UI surface needs the impeccable design skill: install it when the surface needs it (`npx skills add pbakaus/impeccable`). It is not part of vawe.
 
+This table picks how you work. What you make (a logo sting, a UI demo, a chart race, an end card) is a separate choice:
+`prompts/types/README.md` lists each type of motion graphic with when to use it, its length, its beats and the moves and templates that build it. Pick the row here, then the type there.
+
 ## Resolve the common ambiguities
 
 - A request that names a site but sells nothing (no product, no CTA) is a reference rebuild, not a
