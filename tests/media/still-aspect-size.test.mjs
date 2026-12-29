@@ -55,6 +55,7 @@ test('the frame takes the aspect of the flag over the page meta', () => {
 test('--size must have the ratio of the aspect, and says the size that does', () => {
   assert.equal(sizeProblem('1200x630', '1200:630'), null);
   assert.equal(sizeProblem('1920x1080', '16:9'), null);
+  assert.equal(sizeProblem('2400x2700', '8:9'), null, 'a ratio whose 1920 px canvas has a rounded side');
   assert.match(sizeProblem('1200x630', '16:9'), /not the aspect 16:9.*1200x675.*--aspect 1200:630/);
   assert.match(stillProblem({ source: 'p.html', at: '0', size: '1200' }), /--size is not WxH/);
   assert.equal(stillProblem({ source: 'p.html', at: '0', size: '1200x630' }), null);
@@ -88,6 +89,14 @@ test('vawe frame --aspect 1200:630 --size 1200x630 writes exactly 1200x630', () 
   assert.match(r.stdout, /1200x630, the frame at 0s/);
   assert.deepEqual(png(out), [1200, 630]);
   assert.deepEqual(px(out), [0, 255, 0]);
+});
+
+test('vawe frame --size works for a ratio whose canvas side is rounded', () => {
+  const out = still('aspect-probe-8x9-2400x2700-0s.png');
+  fs.rmSync(out, { force: true });
+  const r = vawe('--aspect', '8:9', '--size', '2400x2700');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(png(out), [2400, 2700]);
 });
 
 test('vawe frame --size with another ratio than the page is refused with the size that fits', () => {

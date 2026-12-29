@@ -3,7 +3,6 @@ import path from 'node:path';
 import { isUrl } from '../../lib/url.mjs';
 import { atProblem } from './at-problem.mjs';
 import { paramsFilm } from '../../lib/page-params.mjs';
-import { aspectDims } from '../../../core/layout/aspects.js';
 
 const USAGE = 'usage: bin/vawe frame <page|mp4> --at <s> [--out file.png]';
 
@@ -18,7 +17,7 @@ export function stillProblem({ source, at, size }) {
 /** The reason a WxH size does not fit the aspect (its height for that width must be the aspect's), or null. Pure. */
 export function sizeProblem(size, aspect) {
   const [w, h] = size.split('x').map(Number);
-  const [aw, ah] = aspectDims(aspect);
+  const [aw, ah] = aspect.split(':').map(Number);
   const want = Math.round((w * ah) / aw);
   if (h === want) return null;
   return `--size ${size} is not the aspect ${aspect}: at width ${w} that aspect is ${w}x${want}. Pass --aspect ${w}:${h} for this size, or a size with the ratio of ${aspect}`;
