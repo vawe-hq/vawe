@@ -32,30 +32,9 @@
 ## Sound
 | second | file | on |
 |---|---|---|
-| 0.05 | tick-switch30 | first band clicks in |
-| 0.23 | tick-switch30 | bands click into register |
-| 0.40 | tick-switch30 | bands click into register |
-| 0.55 | tick-switch30 | MAKE is whole |
-| 0.75 | card-slide-3 | the top half slides across the bottom |
-| 1.00 | card-place-1 | cut to the repeated rows |
-| 1.30 | tick-001 | letters drop |
-| 1.56 | card-place-2 | rows shunt sideways |
-| 2.00 | card-place-1 | cut to red |
-| 2.25 | card-shove-1 | the blade goes across |
-| 2.66 | click-switch2 | second cut |
-| 3.00 | card-place-1 | cut to the flag |
-| 3.45 | card-slide-3 | the wave runs through the rows |
-| 4.02 | card-place-2 | cut to the drums |
-| 4.29 | tick-switch30 | drums step |
-| 4.54 | tick-switch30 | drums step |
-| 4.79 | tick-switch30 | drums step |
-| 5.00 | card-place-1 | width change |
-| 5.24 | tick-001 | width change |
-| 5.45 | card-slide-3 | the slices start to run |
-| 6.02 | tick-001 | slices slow |
-| 6.30 | impact-wood-slam-02 | every slice agrees: dead stop |
-| 6.86 | card-place-2 | the details card pushes up |
-| 7.32 | click-switch2 | one slice slips and snaps back |
+| 0.54 | impact-plate-light | MAKE is whole |
+| 2.24 | whoosh-swish-4 | the blade goes across |
+| 6.27 | impact-metal-heavy | every slice agrees: dead stop |
 
 ## Edit
 - Text: `#title`, `#kicker`, `#date`, `#place`. Short words fill the frame best.

@@ -29,17 +29,13 @@
 | 8.25 to 12 | giant name, lighthouse sweeps, tagline, release button, hold |
 
 ## Sound
-| s | file | on |
+| second | file | on |
 |---|---|---|
-| 1 to 1.58 | clicks, swish, tick | open the disk |
-| 2.33, 3.08 | click, drop | drag and drop |
-| 3.42 to 3.75 | chip ticks, switch tick | disk rattle while copying |
-| 4 to 4.62 | clicks, swish, tick | open the app, picture starts |
-| 5.35 to 6.07 | typewriter keys | readings |
-| 6.42 | switch-switch15 | verdict |
-| 6.92 to 7.68 | click, latch, switch | menu, alarm, invert |
-| 8.5 | low impact | name fills the frame |
-| 9.12, 10.07 | keyboard burst, enter key | tagline, release |
+| 0.99 | click-one | first click on the disk |
+| 1.16 | click-one | second click |
+| 3.41 | floppy-drive-read | copy dialog, disk |
+| 7.68 | alert-error-008 | screen inverts |
+| 8.44 | bass-drum-big | name fills the frame |
 
 ## Edit
 - Text: the paragraphs in `#copy`. Keep a log line under 32 characters and a reading under 9. The end title sizes itself to the name.

@@ -26,20 +26,11 @@ Motion: 12 fps. A hand holds each piece above the table for three frames, then p
 ## Sound
 | second | file | on |
 |---|---|---|
-| 0.25 | impact-wood-slam-02 | the black circle slaps down |
-| 0.75 | paper-bookflip2 | the moon photo |
-| 1.25, 12.45 | paper-bookflip3 | first figure, circled crater |
-| 1.6, 4.17 | drop-chip-lay-3 | second figure, Earth |
-| 1.9, 2.35, 11.7 | stamp-bookplace2 | headline line one, headline line two, the far side |
-| 2.95, 7.83 | card-slide-3 | marker circles the moon, marker writes |
-| 3.62 | whoosh-noise-01 | the next page is laid over |
-| 3.84, 11.45 | card-place-2 | the page settles, the watcher is placed |
-| 4.75, 6.85, 8.6 | stamp-chop | beat one strip, beat two strip, beat three strip |
-| 5, 5.5, 6, 6.5 | card-place-1 | moon, place one, moon, place two, moon, place three, moon, place four |
-| 9.08 | tick-chip-lay-2 | hidden halves stick on |
-| 9.85 | stamp-wood-hit-07 | 27.3 days |
-| 10.68 | paper-02 | the page tears |
-| 11.08 | impact-lowfrequency-explosion-001 | both halves ripped away |
+| 0.22 | impact-generic-light | the black circle slaps down |
+| 2.9 | marker-line | marker circles the moon |
+| 3.56 | paper-bookflip2 | the next page is laid over |
+| 10.34 | paper-tear-long | the page tears |
+| 11.02 | paper-tear-quick | both halves ripped away |
 
 ## Edit
 Change the words in #words and the colours in :root. A long line shrinks to fit its strip. The pictures are drawn in assets/pieces.js (no image files).

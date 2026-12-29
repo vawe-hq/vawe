@@ -28,18 +28,12 @@ Two-ink screen and riso print. Warm off-white stock, big flat weather shapes (cl
 | 8.5 to 10.0 | End poster holds |
 
 ## Sound
-| Time | File | On |
+| second | file | on |
 |---|---|---|
-| 0.1 | paper-bookflip3 | sheet set down |
-| 0.35, 1.48 | card-shove-1 | the two pulls |
-| 1.17, 2.22 | stamp-bookplace2 | screen lifts |
-| 2.4, 2.65 | stamp-wood-hit-07 | columns |
-| 2.9, 3.85 | stamp-chop | presenter, support |
-| 3.2, 3.5 | stamp-wood-hammer-01 | the name |
-| 6.05 | swosh | flood |
-| 6.95 | low frequency explosion | sheet goes dark |
-| 7.35 | paper-bookflip1 | opening |
-| 7.75 to 8.5 | stamp family | end type |
+| 0.34 | squeegee-pull | first pull |
+| 1.47 | squeegee-pull | second pull |
+| 3.19 | impact-soft-heavy | kettle |
+| 6.89 | bass-drum-soft | the sheet goes dark |
 
 ## Edit
 - Text: change the words inside the elements under `#t1`. The end poster copies them.

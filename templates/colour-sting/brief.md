@@ -25,14 +25,10 @@ A name that starts with o (the ring is that o; type the letters after it), one t
 | 4.35 to 5.0 | red; cream ink | a further push |
 
 ## Sound
-| Second | File | On |
+| second | file | on |
 |---|---|---|
-| 0.02 | tap-select-001 | the ring is there |
-| 0.70 | tick-002 | the turn cut |
-| 2.20 | swipe-whoosh-b7ae78 | the rush at the lens |
-| 2.75 | impact-lowfrequency-explosion-001 | the landing |
-| 3.75 | chime-glass-004 | the accent arrives |
-| 4.35 | tap-glass-006 | the red cut |
+| world:hot | whoosh-swish-9 | the ring rushes the lens |
+| world:amber | bass-drum-soft | the ring lands as the o |
 
 ## Edit
 Change `.word .rest`, `.line` and the colours in `:root`. A long name shrinks to fit. The tagline is sized to the width of the name.

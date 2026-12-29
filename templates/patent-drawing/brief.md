@@ -29,14 +29,12 @@
 ## Sound
 | second | file | on |
 |---|---|---|
-| 0.15 to 2.15 | paper-bookflip, card-slide-3 | paper and pen |
-| 3.55, 4.05 | switch-metallatch, 13th-whoosh-swing | apart |
-| 4.5 to 4.74 | tick-chip-lay-2, switch-switch1, drop-chip-lay-3 | parts stop |
-| 5.05, 5.55, 6.05 | tick-chip-lay-2, paper-bookflip3 | numerals, witness |
-| 7.6 to 7.9 | switch-switch1, drop-chip-lay-3, switch-metallatch | parts home |
-| 8.3 to 8.94 | click-switch2 | crank ratchet |
-| 9.5, 9.8 | switch-switch15, card-slide-3 | switch, signature |
-| 10.33 | stamp-wood-hammer-01 | stamp |
+| 0.3 | pencil-line | the pen draws the lamp |
+| 3.51 | impact-metal-medium | the lamp comes apart |
+| 7.87 | impact-tin-medium | bezel shut |
+| 8.29 | ratchet-slow-turn | the crank turns |
+| 9.49 | switch-switch15 | thumb switch, the lamp lights |
+| 10.32 | impact-wood-heavy | granted stamp |
 
 ## Edit
 - Text: change the words in the element with that id. A long line shrinks to fit.

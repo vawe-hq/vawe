@@ -30,21 +30,9 @@
 ## Sound
 | second | file | on |
 |---|---|---|
-| 0.08 | switch-metallatch | the deck engages |
-| 0.42 | glitch-machine-02 | tape tracking tears, then locks |
-| 0.72 | whoosh-swish-4 | a purple band streaks by, the word appears far off |
-| 1.30 | whoosh-swish-9 | bands cross as the word flies in |
-| 2.12 | swosh-swoosh-whoosh-air-sound-fr-f1dc60 | the word turns flat to camera |
-| 3.42 | tap-glass-006 | red echo closes |
-| 3.53 | tap-glass-006 | orange echo closes |
-| 3.63 | tap-glass-006 | yellow echo closes |
-| 3.74 | tap-glass-006 | cyan echo closes |
-| 3.84 | tap-glass-006 | blue echo closes |
-| 3.95 | impact-impactmetal-001 | the last echo closes and the word turns to chrome |
-| 4.08 | chime-bell-01 | ident chime on the chrome |
-| 4.66 | swipe-whoosh-b7ae78 | channel number slides in |
-| 5.27 | tick-switch30 | tagline starts to print |
-| 6.32 | chime-glass-004 | glint on the chrome |
+| 0.04 | switch-metallatch | the deck engages |
+| 2.05 | cymbal-swell | the word turns and the rise runs up to the chrome |
+| 3.95 | tubular-bell-low | the word turns to chrome |
 
 ## Edit
 - Text: `#name`, `#channel`, `#tagline` in page.html. A long name shrinks to fit.

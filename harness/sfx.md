@@ -12,10 +12,12 @@ Prefer real recorded effects over synth voices (`taste/craft/sound.md`). Always 
 | **Kenney** (`~/.vawe/sfx/kenney/` or `kenney.nl/assets?q=audio`) | CC0 (public domain) | UI clicks, taps, glass/wood/metal impacts, interface audio | Already cached locally in `~/.vawe/sfx/kenney/` (`impact-sounds`, `interface-sounds`, `ui-audio`). |
 | **Pixabay SFX** (`pixabay.com/sound-effects/`) | Pixabay Content License (irrevocable, commercial ok) | risers, foley, atmospheric hits, tech sweeps | Search by keyword, download MP3/WAV, keep licence note. |
 | **Freesound** (`freesound.org`) | Filter strictly to **CC0** or **CC BY** (never CC ND or CC NC) | real mechanical foley, switches, paper, camera shutters, organic textures | Filter by `license:"Creative Commons 0"`, download WAV/MP3. |
+| **VSCO 2 Community Edition** (`github.com/sgossner/VSCO-2-CE`) | CC0 | real orchestra hits: drums, timpani, bells, triangle, piano, marimba, cymbal | Curl one file from `raw.githubusercontent.com/sgossner/VSCO-2-CE/master/<path>`, then trim and fade. |
+| **Wikimedia Commons** (`commons.wikimedia.org`) | CC0 or public domain, per file | machines, tools, bells | Search the File namespace, read the licence on the file page. |
 | **soundeffect-lab** (`soundeffect-lab.info`) | Free commercial use (Japanese site, no attribution required) | ultra-crisp UI clicks, transitions, Japanese broadcast accents | Browse UI and transition categories; clean dry transients. |
 | **Sonniss GDC** (`sonniss.com/gameaudiogdc`) | Royalty-free commercial | cinematic hits, mechanical foley, studio-grade whooshes | Local archive if downloaded. |
 
-Never commit third-party commercial-restricted SFX packs as standalone redistributable files in a public repo; keep them in the film's `assets/sfx/` folder or gitignored when the licence forbids redistribution.
+The files in `sounds/` and `templates/*/assets/sfx/` are given to other people as files: use CC0 or public domain only. The Mixkit, Pixabay and Sonniss GDC terms do not allow that. Never commit third-party commercial-restricted SFX packs as standalone redistributable files in a public repo; keep them in the film's `assets/sfx/` folder or gitignored when the licence forbids redistribution.
 
 ## 2. Fit every SFX to its beat (default rule)
 

@@ -24,7 +24,10 @@ Six tones from the ground to the lightest light, the second of the focus pull, t
 | 8.7 to 12 | the focus drifts back | still |
 
 ## Sound
-Quiet swishes and page turns for the wings, one soft rush as the focus moves and one glass chime when it lands. The two focus cues follow `--focus-pull`.
+| second | file | on |
+|---|---|---|
+| 0.6 | paper-bookflip3 | a near wing passes |
+| start:#pull | whoosh-noise-01 | the focus starts to move |
 
 ## Edit
 Change the values in `:root`. Each row of `MOTHS` in the script is one moth: depth, place, orbit, wingbeat, scale, glow.

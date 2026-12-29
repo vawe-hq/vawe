@@ -3,7 +3,7 @@ import path from 'node:path';
 import { measureEffect } from './sound-measure.mjs';
 import { SHORTEST_FILE_S } from './sfx-chain.mjs';
 
-export const ACTIONS = ['tap', 'click', 'pour', 'whoosh', 'pop', 'type', 'swell', 'chime', 'drop', 'impact', 'tick', 'paper', 'card', 'switch', 'stamp', 'glitch'];
+export const ACTIONS = ['tap', 'click', 'pour', 'whoosh', 'pop', 'type', 'swell', 'chime', 'drop', 'impact', 'tick', 'paper', 'card', 'switch', 'stamp', 'glitch', 'machine', 'scrape'];
 export const LICENCES = ['cc0', 'pdm', 'by'];
 export const MIN_PER_ACTION = 3;
 export const LIMITS = { peakDb: -1, silenceShare: 0.4, leadingSilenceS: 0.15 };

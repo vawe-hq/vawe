@@ -35,7 +35,7 @@ music-led structure are aural.
 
 ## Pick from the index first
 
-`sounds/index.json` lists recorded CC0 effects by action (tap, click, pour, whoosh, pop, type, swell, chime, drop, impact, tick, paper, card, switch, stamp, glitch).
+`sounds/index.json` lists recorded CC0 and public domain effects by action (tap, click, pour, whoosh, pop, type, swell, chime, drop, impact, tick, paper, card, switch, stamp, glitch, machine, scrape).
 - `bin/vawe sound --index` counts them per action; `bin/vawe sound --index tap` picks one and prints the `<audio>` line.
 - `--index` also prints advice: actions with fewer than 3 effects, and per file clipping, over 40 percent silence, over 0.15 s leading silence. `--index --measure` stores each file's measure in the index; trim a flagged file with `--sfx --trim`.
 - Copy the file into `films/<name>/assets/sfx/`, then set `data-at` to the frame of the action.
@@ -112,6 +112,14 @@ screen is a lie: cut it. Voices are for rendering; to audition, `node harness/de
 A whoosh on every transition makes every transition equally important, so none is. That is
 mickey-mousing applied to editing. Score the two or three seams that earn it.
 
+## Few cues, fresh files
+
+- A film has 3 to 6 cues. Silence is the default. Put a cue on an event only if a viewer would miss the sound.
+- Use more than 6 only when the sound is the idea of the film, such as typing or a run of dominoes. Write the reason in the page: `<meta name="sound-cues" content="each flap on the board clacks as it turns over">`.
+- One long recording of the real thing (a printer, a flap board) is one cue. It is better than a row of short clicks.
+- Record or find the thing that the picture shows. A plate that breaks needs a plate, not a synth hit.
+- Do not use one file in more than two shipped templates. `tests/lib/template-sounds.test.mjs` refuses a third film, a template over 6 cues with no reason, a file that no page plays and a file with no credit.
+
 ## Sync points are scarce
 
 Chion's synchresis: a sound and an image that meet fuse into one event, and almost any of many sounds
@@ -166,7 +174,10 @@ notices. A wrong track gets a Content ID claim on upload.
 - Only CC0 and CC BY are safe from Creative Commons. CC BY needs the credit kept in the description.
 - Never use CC ND: syncing music to moving image is always Adapted Material in the licence text
   itself, so no ND track can go in any film. CC NC is unsafe for client or paid work.
-- Pixabay is the strongest free source (a site-wide, irrevocable, commercial licence; keep the
+- A file in this repository or in a template is given to other people as a file. Use only CC0 and public domain there: Freesound
+  and Wikimedia Commons (read the licence of each file), Kenney, and VSCO 2 Community Edition. The Pixabay, Mixkit and Sonniss GDC terms do
+  not allow it. Use those three only in a film that you publish as a video.
+- For a finished video, Pixabay is the strongest free source (a site-wide, irrevocable, commercial licence; keep the
   certificate). Mixkit's free tier permits commercial use, no attribution, no redistribution of the
   file. The YouTube Audio Library is YouTube only. Free Music Archive and ccMixter are directories, not
   licensors: read the licence on every track.

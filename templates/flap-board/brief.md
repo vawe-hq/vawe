@@ -26,16 +26,11 @@ Motion: each cell runs through its drum. A flap falls in two halves, speeds up a
 ## Sound
 | second | file | on |
 |---|---|---|
-| 0.3, 1.2, 4.92, 6.2, 6.85 | card-fan-1 | first rows run, lower rows run, the board clears, every cell turns, letters build |
-| 0.85, 2.1, 7.15 | tick-switch30 | cells settle, message row settles |
-| 1.65, 5.55 | switch-switch1 | cells settle, last blanks |
-| 2.55, 7.95 | switch-switch15 | last cell lands, tagline lands |
-| 2.95, 6.55 | card-shove-1 | remarks change, every cell turns |
-| 3.78, 8.65, 9.15 | click-switch2 | final call lands, one cell turns again |
-| 4, 5 | tick-001 | clock second |
-| 6 | impact-wood-slam-02 | twenty one hundred |
-| 7.38 | impact-slam-01 | the final clack |
-| 7.6 | chime-bell-01 | station chime |
+| 0 | flap-board-first-rows | first rows run |
+| 4.35 | flap-board-clear | the board clears |
+| 5.63 | flap-board-full-turn | every cell turns |
+| 7.37 | impact-plank-medium | the final clack |
+| 7.56 | tubular-bell-high | station chime |
 
 ## Edit
 Change the words in #words (rows are "time | name | platform | remark") and the colours in :root. The giant word takes up to 6 letters; a longer word shows as one line. Accents are dropped: the flaps hold A to Z, 0 to 9 and : . -

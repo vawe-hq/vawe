@@ -31,15 +31,10 @@
 ## Sound
 | second | file | on |
 |---|---|---|
-| 1.31, 1.40, 1.48 | tick-001, click-004, tick-002 | the crack |
-| 1.57 | impact-slam-01 | the break |
-| 1.68 to 2.02 | tap-glass-006, tick-chip-lay-2, drop-chip-lay-3 | shards part, time slows |
-| 2.75 | 13th-whoosh-swing-sound | the camera goes round |
-| 3.95 | swosh-swoosh-whoosh | the pieces turn back |
-| 4.31 to 4.81 | tap-glass, drop, stamp-wood | each seat, heaviest last |
-| 5.84 | pouring-liquid | gold runs |
-| 6.07 | chime-bell-01 | the last seam fills |
-| 6.45, 7.35 | whoosh-noise-01, chime-glass-004 | light on the gold |
+| 1.56 | plate-break | the plate breaks |
+| 4.8 | impact-glass-heavy | the last and heaviest |
+| 4.99 | pouring-liquid-into-a-cup-wav-57ef83 | gold runs in the seams |
+| 6.04 | triangle-hit | the last seam fills |
 
 ## Edit
 - Text: change `#name` or `#line`. A long name shrinks to fit the plate.

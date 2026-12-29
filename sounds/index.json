@@ -128,6 +128,174 @@
       "durationS": 0.682
     },
     {
+      "action": "chime",
+      "file": "sounds/confirmation-001.mp3",
+      "licence": "cc0",
+      "credit": "\"confirmation_001\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.295,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.295
+    },
+    {
+      "action": "chime",
+      "file": "sounds/confirmation-004.mp3",
+      "licence": "cc0",
+      "credit": "\"confirmation_004\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.501,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.018,
+        "silenceShare": 0.036
+      },
+      "durationS": 0.501
+    },
+    {
+      "action": "chime",
+      "file": "sounds/glockenspiel-high.mp3",
+      "licence": "cc0",
+      "credit": "\"glock_medium_C6\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 1.8,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.319,
+        "silenceShare": 0.183
+      },
+      "durationS": 1.8
+    },
+    {
+      "action": "chime",
+      "file": "sounds/glockenspiel-low.mp3",
+      "licence": "cc0",
+      "credit": "\"glock_medium_G5\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 1,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.083,
+        "silenceShare": 0.083
+      },
+      "durationS": 1
+    },
+    {
+      "action": "chime",
+      "file": "sounds/marimba-high.mp3",
+      "licence": "cc0",
+      "credit": "\"Marimba_hit_Outrigger_G4_loud_01\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 0.9,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.193,
+        "silenceShare": 0.215
+      },
+      "durationS": 0.9
+    },
+    {
+      "action": "chime",
+      "file": "sounds/marimba-low.mp3",
+      "licence": "cc0",
+      "credit": "\"Marimba_hit_Outrigger_C4_loud_01\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 1.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.154,
+        "silenceShare": 0.128
+      },
+      "durationS": 1.2
+    },
+    {
+      "action": "chime",
+      "file": "sounds/piano-note-high.mp3",
+      "licence": "cc0",
+      "credit": "\"Player_dyn2_rr1_018\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 1.6,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.026,
+        "silenceShare": 0.016
+      },
+      "durationS": 1.6
+    },
+    {
+      "action": "chime",
+      "file": "sounds/piano-note-low.mp3",
+      "licence": "cc0",
+      "credit": "\"Player_dyn3_rr1_012\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 2.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.036,
+        "silenceShare": 0.016
+      },
+      "durationS": 2.2
+    },
+    {
+      "action": "chime",
+      "file": "sounds/question-003.mp3",
+      "licence": "cc0",
+      "credit": "\"question_003\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.341,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.014,
+        "silenceShare": 0.042
+      },
+      "durationS": 0.341
+    },
+    {
+      "action": "chime",
+      "file": "sounds/triangle-hit.mp3",
+      "licence": "cc0",
+      "credit": "\"Triangle3-Hit_v2_rr2_Sum\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 1.9,
+        "peakDb": -3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.581,
+        "silenceShare": 0.306
+      },
+      "durationS": 1.9
+    },
+    {
+      "action": "chime",
+      "file": "sounds/tubular-bell-high.mp3",
+      "licence": "cc0",
+      "credit": "\"TB_hit_C5_v4_rr1\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 2.4,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.124,
+        "silenceShare": 0.052
+      },
+      "durationS": 2.4
+    },
+    {
+      "action": "chime",
+      "file": "sounds/tubular-bell-low.mp3",
+      "licence": "cc0",
+      "credit": "\"TB_hit_G4_v4_rr1\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 2.6,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.132,
+        "silenceShare": 0.055
+      },
+      "durationS": 2.6
+    },
+    {
       "action": "click",
       "file": "sounds/button-click-641e51.mp3",
       "durationS": 0.582,
@@ -152,6 +320,20 @@
         "leadingSilenceS": 0,
         "trailingSilenceS": 0.192,
         "silenceShare": 0.96
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "click",
+      "file": "sounds/click-one.mp3",
+      "licence": "cc0",
+      "credit": "\"click1\" from UI Audio by Kenney, https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.131,
+        "silenceShare": 0.71
       },
       "durationS": 0.2
     },
@@ -199,6 +381,34 @@
     },
     {
       "action": "drop",
+      "file": "sounds/domino-fall-long.mp3",
+      "licence": "cc0",
+      "credit": "\"YVONNE Dominoes.wav\" by gutiyvon, https://freesound.org/people/gutiyvon/sounds/465579, CC0 1.0",
+      "measure": {
+        "durationS": 1.28,
+        "peakDb": -2.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.023,
+        "silenceShare": 0.018
+      },
+      "durationS": 1.28
+    },
+    {
+      "action": "drop",
+      "file": "sounds/domino-fall-short.mp3",
+      "licence": "cc0",
+      "credit": "\"Dominos OWI.wav\" by miekyj, https://freesound.org/people/miekyj/sounds/326470, CC0 1.0",
+      "measure": {
+        "durationS": 0.92,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0.018,
+        "trailingSilenceS": 0,
+        "silenceShare": 0.064
+      },
+      "durationS": 0.92
+    },
+    {
+      "action": "drop",
       "file": "sounds/drop-002.mp3",
       "licence": "cc0",
       "credit": "\"drop_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
@@ -208,6 +418,20 @@
         "leadingSilenceS": 0,
         "trailingSilenceS": 0.1,
         "silenceShare": 0.501
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "drop",
+      "file": "sounds/drop-003.mp3",
+      "licence": "cc0",
+      "credit": "\"drop_003\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.079,
+        "silenceShare": 0.393
       },
       "durationS": 0.2
     },
@@ -250,6 +474,48 @@
         "leadingSilenceS": 0,
         "trailingSilenceS": 0.064,
         "silenceShare": 0.319
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "drop",
+      "file": "sounds/impact-metal-light.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_metal_light_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.373,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.147,
+        "silenceShare": 0.394
+      },
+      "durationS": 0.373
+    },
+    {
+      "action": "drop",
+      "file": "sounds/impact-soft-medium.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_soft_medium_001\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.02,
+        "silenceShare": 0.098
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "glitch",
+      "file": "sounds/alert-error-008.mp3",
+      "licence": "cc0",
+      "credit": "\"error_008\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.061,
+        "silenceShare": 0.303
       },
       "durationS": 0.2
     },
@@ -311,6 +577,48 @@
     },
     {
       "action": "impact",
+      "file": "sounds/bass-drum-big.mp3",
+      "licence": "cc0",
+      "credit": "\"BDrumNewhit_v7_rr1_Sum\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.626,
+        "silenceShare": 0.392
+      },
+      "durationS": 2
+    },
+    {
+      "action": "impact",
+      "file": "sounds/bass-drum-soft.mp3",
+      "licence": "cc0",
+      "credit": "\"BDrumNewhit_v5_rr1_Sum\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 1.5,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.32,
+        "silenceShare": 0.337
+      },
+      "durationS": 1.5
+    },
+    {
+      "action": "impact",
+      "file": "sounds/impact-glass-heavy.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_glass_heavy_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.238,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.238
+    },
+    {
+      "action": "impact",
       "file": "sounds/impact-impactmetal-001.mp3",
       "licence": "cc0",
       "credit": "\"impactMetal_001\" from Sci-Fi Sounds by Kenney, https://opengameart.org/content/sci-fi-sounds, CC0 1.0",
@@ -339,6 +647,62 @@
     },
     {
       "action": "impact",
+      "file": "sounds/impact-metal-heavy.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_metal_heavy_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.035,
+        "silenceShare": 0.176
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "impact",
+      "file": "sounds/impact-metal-medium.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_metal_medium_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.269,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.054,
+        "silenceShare": 0.203
+      },
+      "durationS": 0.269
+    },
+    {
+      "action": "impact",
+      "file": "sounds/impact-plank-medium.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_plank_medium_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.24,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.053,
+        "silenceShare": 0.221
+      },
+      "durationS": 0.24
+    },
+    {
+      "action": "impact",
+      "file": "sounds/impact-punch-heavy.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_punch_heavy_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.649,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.193,
+        "silenceShare": 0.298
+      },
+      "durationS": 0.649
+    },
+    {
+      "action": "impact",
       "file": "sounds/impact-slam-01.mp3",
       "licence": "cc0",
       "credit": "\"slam_01\" from 100 CC0 SFX by rubberduck, https://opengameart.org/content/100-cc0-sfx, CC0 1.0",
@@ -353,6 +717,20 @@
     },
     {
       "action": "impact",
+      "file": "sounds/impact-soft-heavy.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_soft_heavy_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.527,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.021,
+        "silenceShare": 0.039
+      },
+      "durationS": 0.527
+    },
+    {
+      "action": "impact",
       "file": "sounds/impact-wood-slam-02.mp3",
       "licence": "cc0",
       "credit": "\"wood_slam_02\" from 100 CC0 metal and wood SFX by rubberduck, https://opengameart.org/content/100-cc0-metal-and-wood-sfx, CC0 1.0",
@@ -364,6 +742,132 @@
         "silenceShare": 0.044
       },
       "durationS": 0.369
+    },
+    {
+      "action": "impact",
+      "file": "sounds/plate-break.mp3",
+      "licence": "cc0",
+      "credit": "\"Plate Break 1.wav\" by jc.sg, https://freesound.org/people/jc.sg/sounds/565642, CC0 1.0",
+      "measure": {
+        "durationS": 1.2,
+        "peakDb": -2.7,
+        "leadingSilenceS": 0.023,
+        "trailingSilenceS": 0.163,
+        "silenceShare": 0.155
+      },
+      "durationS": 1.2
+    },
+    {
+      "action": "impact",
+      "file": "sounds/timpani-hit.mp3",
+      "licence": "cc0",
+      "credit": "\"Timpani2_Hit_v4_rr1_Sum\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 2.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.488,
+        "silenceShare": 0.222
+      },
+      "durationS": 2.2
+    },
+    {
+      "action": "machine",
+      "file": "sounds/flap-board-clear.mp3",
+      "licence": "cc0",
+      "credit": "\"Split Flap Display\" by ngruber, https://freesound.org/people/ngruber/sounds/261244, CC0 1.0",
+      "measure": {
+        "durationS": 1.27,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 1.27
+    },
+    {
+      "action": "machine",
+      "file": "sounds/flap-board-first-rows.mp3",
+      "licence": "cc0",
+      "credit": "\"Split Flap Display\" by ngruber, https://freesound.org/people/ngruber/sounds/261244, CC0 1.0",
+      "measure": {
+        "durationS": 2.28,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 2.28
+    },
+    {
+      "action": "machine",
+      "file": "sounds/flap-board-full-turn.mp3",
+      "licence": "cc0",
+      "credit": "\"Split Flap Display\" by ngruber, https://freesound.org/people/ngruber/sounds/261244, CC0 1.0",
+      "measure": {
+        "durationS": 1.9,
+        "peakDb": -2.9,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 1.9
+    },
+    {
+      "action": "machine",
+      "file": "sounds/floppy-drive-read.mp3",
+      "licence": "cc0",
+      "credit": "\"Floppy drive sounds\" by AlepouTheFox, https://commons.wikimedia.org/wiki/File:Floppy_drive_sounds.ogg, CC0 1.0",
+      "measure": {
+        "durationS": 0.58,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.58
+    },
+    {
+      "action": "machine",
+      "file": "sounds/ratchet-slow-turn.mp3",
+      "licence": "cc0",
+      "credit": "\"Ratchet1-Slow_v1_rr1_Sum\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 0.94,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.94
+    },
+    {
+      "action": "machine",
+      "file": "sounds/receipt-printer-burst.mp3",
+      "licence": "cc0",
+      "credit": "\"Receipt Printer 01.wav\" by thepodcastdoctor, https://freesound.org/people/thepodcastdoctor/sounds/476011, CC0 1.0",
+      "measure": {
+        "durationS": 1.15,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.049,
+        "silenceShare": 0.062
+      },
+      "durationS": 1.15
+    },
+    {
+      "action": "machine",
+      "file": "sounds/receipt-printer-lines.mp3",
+      "licence": "cc0",
+      "credit": "\"epson receipt printer3\" by azumarill, https://freesound.org/people/azumarill/sounds/345056, CC0 1.0",
+      "measure": {
+        "durationS": 3.95,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 3.95
     },
     {
       "action": "paper",
@@ -434,6 +938,62 @@
         "silenceShare": 0.376
       },
       "durationS": 0.2
+    },
+    {
+      "action": "paper",
+      "file": "sounds/paper-tear-long.mp3",
+      "licence": "cc0",
+      "credit": "\"Paper Tear\" by DaleT92, https://freesound.org/people/DaleT92/sounds/244100, CC0 1.0",
+      "measure": {
+        "durationS": 0.3,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.054,
+        "silenceShare": 0.18
+      },
+      "durationS": 0.3
+    },
+    {
+      "action": "paper",
+      "file": "sounds/paper-tear-quick.mp3",
+      "licence": "cc0",
+      "credit": "\"Paper Tear\" by DaleT92, https://freesound.org/people/DaleT92/sounds/244100, CC0 1.0",
+      "measure": {
+        "durationS": 0.59,
+        "peakDb": -3.8,
+        "leadingSilenceS": 0.04,
+        "trailingSilenceS": 0.12,
+        "silenceShare": 0.314
+      },
+      "durationS": 0.59
+    },
+    {
+      "action": "paper",
+      "file": "sounds/paper-tear-rough.mp3",
+      "licence": "cc0",
+      "credit": "\"Paper Tear\" by DaleT92, https://freesound.org/people/DaleT92/sounds/244100, CC0 1.0",
+      "measure": {
+        "durationS": 0.31,
+        "peakDb": -3.5,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.03,
+        "silenceShare": 0.144
+      },
+      "durationS": 0.31
+    },
+    {
+      "action": "paper",
+      "file": "sounds/receipt-tear.mp3",
+      "licence": "cc0",
+      "credit": "\"Packaging Paper Tear Short.wav\" by afleetingspeck, https://freesound.org/people/afleetingspeck/sounds/140461, CC0 1.0",
+      "measure": {
+        "durationS": 0.36,
+        "peakDb": -4.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.36
     },
     {
       "action": "pop",
@@ -548,6 +1108,132 @@
       }
     },
     {
+      "action": "scrape",
+      "file": "sounds/marker-line.mp3",
+      "licence": "cc0",
+      "credit": "\"marker-lines.wav\" by TubbsMedia, https://freesound.org/people/TubbsMedia/sounds/377124/, CC0 1.0",
+      "measure": {
+        "durationS": 0.75,
+        "peakDb": -1.6,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.75
+    },
+    {
+      "action": "scrape",
+      "file": "sounds/match-strike.mp3",
+      "licence": "cc0",
+      "credit": "\"Match strike 01\" by scalywhale, https://freesound.org/people/scalywhale/sounds/423809, CC0 1.0",
+      "measure": {
+        "durationS": 1.12,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0.032,
+        "trailingSilenceS": 0.332,
+        "silenceShare": 0.343
+      },
+      "durationS": 1.12
+    },
+    {
+      "action": "scrape",
+      "file": "sounds/matchbox-drawer-open.mp3",
+      "licence": "cc0",
+      "credit": "\"MatchBox - Handling 02.wav\" by JarredGibb, https://freesound.org/people/JarredGibb/sounds/248238, CC0 1.0",
+      "measure": {
+        "durationS": 0.22,
+        "peakDb": -2.7,
+        "leadingSilenceS": 0.011,
+        "trailingSilenceS": 0.021,
+        "silenceShare": 0.149
+      },
+      "durationS": 0.22
+    },
+    {
+      "action": "scrape",
+      "file": "sounds/matchbox-drawer-shut.mp3",
+      "licence": "cc0",
+      "credit": "\"MatchBox - Handling 02.wav\" by JarredGibb, https://freesound.org/people/JarredGibb/sounds/248238, CC0 1.0",
+      "measure": {
+        "durationS": 0.24,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.24
+    },
+    {
+      "action": "scrape",
+      "file": "sounds/pencil-line.mp3",
+      "licence": "pdm",
+      "credit": "\"Pencil scratchings\" by gypsygirl, https://commons.wikimedia.org/wiki/File:Pencil_scratchings.ogg, public domain",
+      "measure": {
+        "durationS": 1.43,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 1.43
+    },
+    {
+      "action": "scrape",
+      "file": "sounds/squeegee-pull.mp3",
+      "licence": "pdm",
+      "credit": "\"Pencil scratchings\" by gypsygirl, https://commons.wikimedia.org/wiki/File:Pencil_scratchings.ogg, public domain",
+      "measure": {
+        "durationS": 0.76,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.026,
+        "silenceShare": 0.035
+      },
+      "durationS": 0.76
+    },
+    {
+      "action": "stamp",
+      "file": "sounds/impact-wood-heavy.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_wood_heavy_001\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.31,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0
+      },
+      "durationS": 0.31
+    },
+    {
+      "action": "stamp",
+      "file": "sounds/impact-wood-light.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_wood_light_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.091,
+        "silenceShare": 0.511
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "stamp",
+      "file": "sounds/impact-wood-medium.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_wood_medium_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.33,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.105,
+        "silenceShare": 0.35
+      },
+      "durationS": 0.33
+    },
+    {
       "action": "stamp",
       "file": "sounds/stamp-bookplace2.mp3",
       "licence": "cc0",
@@ -619,6 +1305,20 @@
     },
     {
       "action": "swell",
+      "file": "sounds/cymbal-swell.mp3",
+      "licence": "cc0",
+      "credit": "\"susCymb1-cresc-Short_v1\" from VSCO 2 Community Edition by Versilian Studios, https://github.com/sgossner/VSCO-2-CE, CC0 1.0",
+      "measure": {
+        "durationS": 1.9,
+        "peakDb": -3.5,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0,
+        "silenceShare": 0.005
+      },
+      "durationS": 1.9
+    },
+    {
+      "action": "swell",
       "file": "sounds/reverse-bass-wav-2601f1.mp3",
       "licence": "cc0",
       "credit": "\"reverse bass.wav\" by neezen., https://freesound.org/people/neezen./sounds/503812, CC0 1.0",
@@ -647,6 +1347,20 @@
     },
     {
       "action": "switch",
+      "file": "sounds/impact-tin-medium.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_tin_medium_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.044,
+        "silenceShare": 0.221
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "switch",
       "file": "sounds/switch-002.mp3",
       "licence": "cc0",
       "credit": "\"switch_002\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
@@ -656,6 +1370,20 @@
         "leadingSilenceS": 0,
         "trailingSilenceS": 0.063,
         "silenceShare": 0.714
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "switch",
+      "file": "sounds/switch-006.mp3",
+      "licence": "cc0",
+      "credit": "\"switch_006\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.068,
+        "silenceShare": 0.732
       },
       "durationS": 0.2
     },
@@ -716,6 +1444,20 @@
       "durationS": 0.245
     },
     {
+      "action": "switch",
+      "file": "sounds/toggle-003.mp3",
+      "licence": "cc0",
+      "credit": "\"toggle_003\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.6,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.099,
+        "silenceShare": 0.497
+      },
+      "durationS": 0.2
+    },
+    {
       "action": "tap",
       "file": "sounds/cartoon-tap-tv-screen-aiff-979db3.mp3",
       "durationS": 1.353,
@@ -728,6 +1470,90 @@
         "trailingSilenceS": 0.159,
         "silenceShare": 0.393
       }
+    },
+    {
+      "action": "tap",
+      "file": "sounds/domino-tap-1.mp3",
+      "licence": "cc0",
+      "credit": "\"domino stone on the table.WAV\" by Millavsb, https://freesound.org/people/Millavsb/sounds/197867, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.4,
+        "leadingSilenceS": 0.011,
+        "trailingSilenceS": 0.067,
+        "silenceShare": 0.393
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "tap",
+      "file": "sounds/domino-tap-2.mp3",
+      "licence": "cc0",
+      "credit": "\"domino stone on the table.WAV\" by Millavsb, https://freesound.org/people/Millavsb/sounds/197867, CC0 1.0",
+      "measure": {
+        "durationS": 0.3,
+        "peakDb": -3.1,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.055,
+        "silenceShare": 0.184
+      },
+      "durationS": 0.3
+    },
+    {
+      "action": "tap",
+      "file": "sounds/domino-tap-3.mp3",
+      "licence": "cc0",
+      "credit": "\"domino stone on the table.WAV\" by Millavsb, https://freesound.org/people/Millavsb/sounds/197867, CC0 1.0",
+      "measure": {
+        "durationS": 0.3,
+        "peakDb": -3.2,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.026,
+        "silenceShare": 0.086
+      },
+      "durationS": 0.3
+    },
+    {
+      "action": "tap",
+      "file": "sounds/impact-generic-light.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_generic_light_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.2,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.06,
+        "silenceShare": 0.302
+      },
+      "durationS": 0.2
+    },
+    {
+      "action": "tap",
+      "file": "sounds/impact-plate-light.mp3",
+      "licence": "cc0",
+      "credit": "\"impact_plate_light_000\" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.542,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0,
+        "trailingSilenceS": 0.108,
+        "silenceShare": 0.308
+      },
+      "durationS": 0.542
+    },
+    {
+      "action": "tap",
+      "file": "sounds/select-003.mp3",
+      "licence": "cc0",
+      "credit": "\"select_003\" from Interface Sounds by Kenney, https://opengameart.org/content/interface-sounds, CC0 1.0",
+      "measure": {
+        "durationS": 0.22,
+        "peakDb": -3.3,
+        "leadingSilenceS": 0.012,
+        "trailingSilenceS": 0.016,
+        "silenceShare": 0.129
+      },
+      "durationS": 0.22
     },
     {
       "action": "tap",
