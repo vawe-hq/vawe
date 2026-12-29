@@ -91,6 +91,13 @@ export const DEV_VERBS = [
     build: (v) => [{ script: 'harness/dev/pre-push.mjs', args: [...(v['dry-run'] ? ['--dry-run'] : []), ...(v.static ? ['--static'] : [])] }],
   },
   {
+    name: 'release-check', summary: 'run this before you push a release tag: the tree, the version number, the tag, the notes, the package, and a clean install that draws a frame (about 1 min); with --published, the same install from the release on GitHub',
+    positional: [],
+    flags: [{ name: 'published', type: 'bool', help: 'after the release: every engine file is there, and a new user can install it and draw a frame' }],
+    example: 'vawe-dev release-check   |   vawe-dev release-check --published',
+    build: (v) => [{ script: 'harness/dev/release-check.mjs', args: v.published ? ['--published'] : [] }],
+  },
+  {
     name: 'e2e', summary: 'page tests plus a parallel half-size draft of every film (about 6 min)',
     positional: [],
     flags: [

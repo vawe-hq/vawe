@@ -22,6 +22,11 @@ export function engineArchive(version, { platform = process.platform, arch = pro
   return `vawe-engine-${target}-${version}.tgz`;
 }
 
+const releaseUrl = (releases, version, name) => `${releases}/v${version}/${name}`;
+
+/** The address of the engine of `version` for every computer that has one. */
+export const engineUrls = (version, releases = RELEASES) => [...TARGETS].map((t) => releaseUrl(releases, version, `vawe-engine-${t}-${version}.tgz`));
+
 async function download(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
   if (!r.ok) throw new Error(`${url} answered ${r.status}`);
@@ -52,7 +57,7 @@ export function unpackEngine(archive, bin) {
 export async function installEngine({ version = vaweVersion(), bin = cachedEngine(), releases = process.env.VAWE_ENGINE_RELEASES ?? RELEASES } = {}) {
   if (fs.existsSync(bin)) return bin;
   const name = engineArchive(version);
-  const url = `${releases}/v${version}/${name}`;
+  const url = releaseUrl(releases, version, name);
   console.error(`vawe: getting its engine, once (about 35 MB): ${url}`);
   try {
     const [archive, sum] = await Promise.all([download(url), download(`${url}.sha256`)]);
