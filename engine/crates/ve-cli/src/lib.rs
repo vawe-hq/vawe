@@ -12,6 +12,7 @@ pub mod params;
 pub mod pipeline;
 pub mod render;
 pub mod session;
+pub mod sinks;
 pub mod tools;
 
 use std::path::PathBuf;

@@ -11,6 +11,7 @@ use crate::exit::{CliError, ExitCode};
 use crate::fake::FakeRenderer;
 use crate::meta::{fnv1a, json_string, write_meta};
 use crate::pipeline::{RenderPlan, auto_workers, render_frames};
+use crate::sinks::{HashSink, ProgressSink};
 use crate::tools::motion::{MotionAnalyzer, MotionSink};
 
 /// A page read from disk: parsed once, shared read-only; each worker clones the `Document`.
@@ -396,7 +397,7 @@ pub fn run_render(path: &Path, setup: PageSetup, opts: &RenderOpts, out: &Path) 
         Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_setup(setup.clone()), size)?))
     };
     if opts.progress {
-        sink = Box::new(ProgressSink { inner: sink, done: 0, frames: plan.frames, told: start });
+        sink = Box::new(ProgressSink::new(sink, plan.frames));
     }
     let mut motion = opts.motion.as_ref().map(|_| MotionAnalyzer::new(plan.fps, plan.first_frame));
     let rendered = match motion.take() {
@@ -434,62 +435,6 @@ pub fn run_render(path: &Path, setup: PageSetup, opts: &RenderOpts, out: &Path) 
         );
     }
     Ok(())
-}
-
-/// Tells whoever runs the render how far it is, at most five times a second.
-struct ProgressSink {
-    inner: Box<dyn FrameSink>,
-    done: u64,
-    frames: u64,
-    told: Instant,
-}
-
-impl FrameSink for ProgressSink {
-    fn write_frame(&mut self, frame: &Frame) -> Result<(), ve_encode::EncodeError> {
-        self.inner.write_frame(frame)?;
-        self.done += 1;
-        if self.done == self.frames || self.told.elapsed().as_millis() >= 200 {
-            self.told = Instant::now();
-            eprintln!("progress {} {}", self.done, self.frames);
-        }
-        Ok(())
-    }
-
-    fn finish(&mut self) -> Result<ve_encode::EncodeSummary, ve_encode::EncodeError> {
-        self.inner.finish()
-    }
-
-    fn abort(&mut self) {
-        self.inner.abort();
-    }
-}
-
-/// One line per frame: index and the fnv1a hash of its bytes.
-struct HashSink {
-    file: std::io::BufWriter<std::fs::File>,
-    index: u64,
-}
-
-impl HashSink {
-    fn create(path: &Path) -> Result<HashSink, CliError> {
-        let file = std::fs::File::create(path).map_err(|e| CliError::io(path, &e))?;
-        Ok(HashSink { file: std::io::BufWriter::new(file), index: 0 })
-    }
-}
-
-impl FrameSink for HashSink {
-    fn write_frame(&mut self, frame: &Frame) -> Result<(), ve_encode::EncodeError> {
-        use std::io::Write;
-        writeln!(self.file, "{} {:016x}", self.index, fnv1a(&frame.data))?;
-        self.index += 1;
-        Ok(())
-    }
-
-    fn finish(&mut self) -> Result<ve_encode::EncodeSummary, ve_encode::EncodeError> {
-        use std::io::Write;
-        self.file.flush()?;
-        Ok(Default::default())
-    }
 }
 
 fn render_meta(page: &Path, plan: &RenderPlan, opts: &RenderOpts, out: &Path, frames: u64, secs: f64) -> Result<Vec<(&'static str, String)>, CliError> {
