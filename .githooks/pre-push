@@ -18,7 +18,9 @@ ranges=""
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
   if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
-    range="$local_sha"
+    # A new branch or tag: the commits that main of this remote does not have. With no copy of main, the whole history.
+    base="$(git merge-base "$local_sha" "refs/remotes/$1/main" 2>/dev/null || true)"
+    range="${base:+$base..}$local_sha"
   else
     range="$remote_sha..$local_sha"
   fi
