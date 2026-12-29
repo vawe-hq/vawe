@@ -1,0 +1,122 @@
+{
+  "id": "tracking-hud",
+  "title": "Tracking HUD",
+  "summary": "Big words cut fast while hatched boxes and x, y readouts lock on their letters, seen through a lens.",
+  "category": "titles",
+  "tier": "free",
+  "length": 8,
+  "aspect": "16:9",
+  "structure": "fifteen short shots of one word or number each, a long hold on the big word as connectors fan out, then the message and your mark",
+  "inputs": [
+    {
+      "key": "w-counter",
+      "label": "First shot, a counter",
+      "default": "001",
+      "where": "#w-counter"
+    },
+    {
+      "key": "w-1",
+      "label": "Word 1",
+      "default": "seek",
+      "where": "#w-1"
+    },
+    {
+      "key": "w-2",
+      "label": "Number 1",
+      "default": "16.6",
+      "where": "#w-2"
+    },
+    {
+      "key": "w-3",
+      "label": "Word 2",
+      "default": "every",
+      "where": "#w-3"
+    },
+    {
+      "key": "w-4",
+      "label": "Word 3, one letter turns yellow",
+      "default": "frame",
+      "where": "#w-4"
+    },
+    {
+      "key": "w-5",
+      "label": "Word 4",
+      "default": "pixel",
+      "where": "#w-5"
+    },
+    {
+      "key": "w-6",
+      "label": "Number 2",
+      "default": "60",
+      "where": "#w-6"
+    },
+    {
+      "key": "w-code",
+      "label": "Typed lines, | starts a new line",
+      "default": "t = 3.20|x = f(t)|paint(x)",
+      "where": "#w-code"
+    },
+    {
+      "key": "w-7",
+      "label": "Word 5, two lines",
+      "default": "no|state",
+      "where": "#w-7"
+    },
+    {
+      "key": "w-8",
+      "label": "Word 6",
+      "default": "seed 7",
+      "where": "#w-8"
+    },
+    {
+      "key": "w-9",
+      "label": "Word 7",
+      "default": "pure",
+      "where": "#w-9"
+    },
+    {
+      "key": "w-10",
+      "label": "Word 8",
+      "default": "tracked",
+      "where": "#w-10"
+    },
+    {
+      "key": "w-11",
+      "label": "Number 3",
+      "default": "0.016",
+      "where": "#w-11"
+    },
+    {
+      "key": "w-hero",
+      "label": "The big word, held longest",
+      "default": "computed",
+      "where": "#w-hero"
+    },
+    {
+      "key": "w-12",
+      "label": "First half of the message",
+      "default": "every|frame,",
+      "where": "#w-12"
+    },
+    {
+      "key": "w-end",
+      "label": "The last message",
+      "default": "every frame,|computed.",
+      "where": "#w-end"
+    },
+    {
+      "key": "w-mark",
+      "label": "Small mark in the corner",
+      "default": "vawe",
+      "where": "#w-mark"
+    }
+  ],
+  "tags": [
+    "tracking",
+    "hud",
+    "computer vision",
+    "kinetic type",
+    "glitch",
+    "titles"
+  ]
+}

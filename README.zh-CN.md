@@ -38,7 +38,7 @@ vawe 是一个开源的 HTML 转视频框架，用于智能体原生的动态图
 
 ```bash
 npm install @vawe/cli
-npx vawe new my-film --template kinetic-quote
+npx vawe new my-film --template swiss-concert
 npx vawe dev films/my-film/page.html
 ```
 
@@ -52,7 +52,7 @@ npx vawe dev films/my-film/page.html
 git clone --filter=blob:none https://github.com/vawe-hq/vawe.git && cd vawe
 npm install                                  # Node 22+; ffmpeg must be on PATH
 npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
-bin/vawe new hello --template kinetic-quote
+bin/vawe new hello --template swiss-concert
 # then run the next: line that each command prints (AGENTS.md is the map)
 ```
 

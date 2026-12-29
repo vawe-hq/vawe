@@ -354,7 +354,7 @@ function fit(id, max) {
   if (el.offsetWidth > max) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * max / el.offsetWidth}px`;
 }
 fit('title', 1100); fit('inventor', 800); fit('caption', 1000); fit('number', 520); fit('date', 620);
-fit('witness-1', 420); fit('witness-2', 420); fit('signature', 460); fit('stamp', 380);
+fit('witness-1', 330); fit('witness-2', 330); fit('signature', 460); fit('stamp', 380);
 put('model', 96, 78, 'start');
 put('sheet-no', 1824, 78, 'end');
 put('inventor', 960, 66);
@@ -363,9 +363,9 @@ put('caption', 960, 222);
 put('number', 96, 166, 'start');
 put('date', 1824, 166, 'end');
 put('fig', 960, 930);
-put('witness-label', 110, 876, 'start');
-put('witness-1', 130, 915, 'start');
-put('witness-2', 190, 964, 'start');
+put('witness-label', 110, 858, 'start');
+put('witness-1', 130, 902, 'start');
+put('witness-2', 160, 962, 'start');
 put('inventor-label', 1390, 880, 'start');
 put('signature', 1430, 932, 'start');
 const WRITE = { model: [0.15, 0.6], inventor: [0.2, 0.9], title: [0.35, 1.5], number: [0.7, 1.2], date: [0.9, 1.6], 'sheet-no': [1.0, 1.4], caption: [1.5, 2.4], fig: [2.5, 2.9], 'witness-label': [2.6, 2.9], 'witness-1': [5.4, 6.0], 'witness-2': [5.9, 6.5], 'inventor-label': [2.7, 3.0], signature: [9.55, 10.15] };

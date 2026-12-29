@@ -120,7 +120,7 @@ const px = (name) => parseFloat(getComputedStyle(root).getPropertyValue(name));
 const uPx = () => px('--vh') / 100;   // --u is a calc(), which reads back as text
 
 // literals the studio edits: seconds and numbers
-const COUNT = { at: 0.45, k: 55, d: 8 };   // count-up spring: starts, stiffness, damping (a small overshoot, then settle)
+const COUNT = { at: 0.45, k: 55, d: 15 };  // count-up spring: starts, stiffness, damping (it never shows more than the real number)
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const GROWTH = [0.16, 0.2, 0.24, 0.3, 0.34, 0.4, 0.46, 0.55, 0.63, 0.74, 0.86, 1];
 const STAT_AT = [3.6, 3.72, 3.84];  // each stat drops in
@@ -238,7 +238,7 @@ vawe.onFrame((t) => {
 
   // the number counts up on a spring and settles
   const c = spring(t - COUNT.at, COUNT.k, COUNT.d);
-  const shown = target * clamp(c, 0, 1.08);
+  const shown = target * clamp(c, 0, 1);
   spanN.textContent = t < COUNT.at ? fmt(0) : fmt(shown);
   const nk = land(prog(t, 0.3, 0.7));
   big.style.opacity = String(clamp(nk * 2));

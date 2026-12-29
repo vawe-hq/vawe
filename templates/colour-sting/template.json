@@ -1,0 +1,86 @@
+{
+  "id": "colour-sting",
+  "title": "Colour ring sting",
+  "summary": "A 5 s brand sting: a glossy ring flies through hot colour grounds and lands as the o of your name.",
+  "category": "logos",
+  "tier": "free",
+  "length": 5,
+  "aspect": "16:9",
+  "structure": "the ring turns close on blue, rushes the lens with the name in its hole, lands as the first letter on amber where the tagline opens, then the world turns red",
+  "inputs": [
+    {
+      "key": "name",
+      "label": "Name after the ring (the ring is its o, 3 to 12 letters)",
+      "default": "nsen",
+      "where": ".word .rest"
+    },
+    {
+      "key": "tagline",
+      "label": "Tagline, the last word takes the accent",
+      "default": "Turn up the colour",
+      "where": ".line"
+    },
+    {
+      "key": "ink",
+      "label": "Light text",
+      "default": "#fff3e3",
+      "where": ":root --ink"
+    },
+    {
+      "key": "deep",
+      "label": "Dark text on amber",
+      "default": "#2a0710",
+      "where": ":root --deep"
+    },
+    {
+      "key": "accent",
+      "label": "Accent word on amber",
+      "default": "#2536ff",
+      "where": ":root --accent"
+    },
+    {
+      "key": "cold",
+      "label": "Ground 1, centre to edge",
+      "default": "#4254ff, #1826cc, #0b1170",
+      "where": ":root --cold-1 to --cold-3"
+    },
+    {
+      "key": "warm",
+      "label": "Ground 2",
+      "default": "#ff5aa8, #e0197a, #a30d57",
+      "where": ":root --warm-1 to --warm-3"
+    },
+    {
+      "key": "hot",
+      "label": "Ground 3",
+      "default": "#ffb347, #ff4a1f, #d4320f, #b8260c",
+      "where": ":root --hot-1 to --hot-4"
+    },
+    {
+      "key": "amber",
+      "label": "Ground 4",
+      "default": "#ffd35c, #ffb52e, #f39212, #d8640a",
+      "where": ":root --amber-1 to --amber-4"
+    },
+    {
+      "key": "red",
+      "label": "Ground 5",
+      "default": "#ff8a3a, #f0400f, #a8160a",
+      "where": ":root --red-1 to --red-3"
+    },
+    {
+      "key": "dial",
+      "label": "Ring colours, cold to hot",
+      "default": "#2536ff, #6a2dff, #ff2b8c, #ff4a1f, #ffc24a",
+      "where": ":root --dial-1 to --dial-5"
+    }
+  ],
+  "tags": [
+    "logo sting",
+    "brand",
+    "3d",
+    "glass",
+    "gradient",
+    "colour"
+  ]
+}

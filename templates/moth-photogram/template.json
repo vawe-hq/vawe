@@ -1,0 +1,75 @@
+{
+  "id": "moth-photogram",
+  "title": "Moth photogram",
+  "summary": "A 12 s loop of glowing moths in a cyanotype photogram, with one slow pull of focus and no text.",
+  "category": "art",
+  "tier": "free",
+  "length": 12,
+  "aspect": "16:9",
+  "structure": "four moths orbit a light, the orbit slows and goes quiet, the focus pulls from the near moth to the far row and drifts back, so the loop closes",
+  "inputs": [
+    {
+      "key": "ground",
+      "label": "Ground colour, the darkest tone",
+      "default": "#010306",
+      "where": ":root --tone-1"
+    },
+    {
+      "key": "tone-2",
+      "label": "Tone 2",
+      "default": "#070d13",
+      "where": ":root --tone-2"
+    },
+    {
+      "key": "tone-3",
+      "label": "Tone 3",
+      "default": "#162432",
+      "where": ":root --tone-3"
+    },
+    {
+      "key": "tone-4",
+      "label": "Tone 4",
+      "default": "#3b4f64",
+      "where": ":root --tone-4"
+    },
+    {
+      "key": "tone-5",
+      "label": "Tone 5",
+      "default": "#6f8599",
+      "where": ":root --tone-5"
+    },
+    {
+      "key": "tone-6",
+      "label": "Lightest tone",
+      "default": "#ccd8e4",
+      "where": ":root --tone-6"
+    },
+    {
+      "key": "focus-pull",
+      "label": "Second the focus starts to move (1 to 9)",
+      "default": "6.55s",
+      "where": ":root --focus-pull"
+    },
+    {
+      "key": "moth-count",
+      "label": "Number of moths (1 to 4)",
+      "default": "4",
+      "where": ":root --moth-count"
+    },
+    {
+      "key": "moth-size",
+      "label": "Moth size, 1 is as made",
+      "default": "1",
+      "where": ":root --moth-size"
+    }
+  ],
+  "tags": [
+    "moths",
+    "photogram",
+    "cyanotype",
+    "3d",
+    "loop",
+    "mood",
+    "no text"
+  ]
+}

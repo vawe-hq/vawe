@@ -37,15 +37,15 @@ or [llms.txt](https://vawe.dev/llms.txt).
 ## Quickstart
 
 ```bash
-npm install @vawe/cli
-npx vawe new my-film --template kinetic-quote
+npm install github:vawe-hq/vawe
+npx vawe new my-film --template swiss-concert
 npx vawe dev films/my-film/page.html
 ```
 
 `new` prints which words to change in `page.html`. `npx vawe new my-film --template list` shows the other templates. For
 a film of your own, ask your coding agent: it starts with `--request "<the ask>"` and answers a few questions first.
 
-Needs Node 22+ and ffmpeg on PATH. The film goes in `films/` and the mp4 in `out/`, in the folder you run it
+Needs Node 22+, git and ffmpeg on PATH. The film goes in `films/` and the mp4 in `out/`, in the folder you run it
 from. The first render that needs Chrome fetches it once (about 150 MB). The package is `@vawe/cli`; its command is `vawe`. `npx vawe --help` lists the verbs. In the docs, read
 `bin/vawe` as `npx vawe`.
 
@@ -55,7 +55,7 @@ From source, for work on vawe itself:
 git clone --filter=blob:none https://github.com/vawe-hq/vawe.git && cd vawe   # about 120 MB, not 1.1 GB of history
 npm install                                  # Node 22+; ffmpeg must be on PATH
 npx puppeteer browsers install chrome        # bin/vawe-dev doctor prints this and every other missing tool
-bin/vawe new hello --template kinetic-quote
+bin/vawe new hello --template swiss-concert
 # then run the next: line that each command prints (AGENTS.md is the map)
 ```
 
@@ -254,8 +254,15 @@ browser. When a page uses something the engine does not have, it stops and names
 | `--engine native` | the native engine, or exit code 3 with the name of what is missing |
 | `--engine chrome` | Chrome. `ship` uses this |
 
-From version 2.1.0, npm adds the engine with `@vawe/cli` on macOS and Linux. Windows renders in Chrome. In a checkout,
-run `make engine` once (`engine/SETUP.md`). `npx vawe doctor` prints the engine it found.
+On macOS and Linux, install the engine from the [latest release](https://github.com/vawe-hq/vawe/releases/latest), next to
+vawe. This is the package for a Mac with an Apple chip. The others end in `darwin-x64`, `linux-x64` and `linux-arm64`:
+
+```bash
+npm install https://github.com/vawe-hq/vawe/releases/download/v2.0.1/vawe-engine-darwin-arm64-2.0.1.tgz
+```
+
+Windows renders in Chrome. In a checkout, run `make engine` once (`engine/SETUP.md`). `npx vawe doctor` prints the engine
+it found.
 
 ## Architecture
 

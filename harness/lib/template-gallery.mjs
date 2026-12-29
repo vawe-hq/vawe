@@ -28,7 +28,8 @@ ${cards.length} films you can copy, free to use. Each one is a \`page.html\` wit
 picture to play the film.
 
 \`\`\`bash
-npx vawe new my-film --template kinetic-quote
+npm install github:vawe-hq/vawe
+npx vawe new my-film --template swiss-concert
 npx vawe dev films/my-film/page.html
 \`\`\`
 

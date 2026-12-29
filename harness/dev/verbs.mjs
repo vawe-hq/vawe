@@ -196,7 +196,7 @@ export const DEV_VERBS = [
       { name: 'poster-at', type: 'number', help: 'with --poster: the second of the poster; default the page\'s spectacle meta, else 60% of the film' },
       { name: 'poster-only', type: 'bool', help: 'with --poster: write only the poster, no export' },
     ],
-    example: 'vawe-dev template films/examples/colour-sting/page.html --light   |   vawe-dev template templates/title-sting/page.html --poster templates/title-sting/poster.webp --poster-only',
+    example: 'vawe-dev template films/examples/colour-sting/page.html --light   |   vawe-dev template templates/swiss-concert/page.html --poster templates/swiss-concert/poster.webp --poster-only',
     build: (v, [page]) => (needsPage(v, page, 'template'), [{ script: 'harness/media/template-export.mjs', args: [page, ...(v.light ? ['--light'] : []), ...opt('--fps', v.fps), ...opt('--blur', v.blur), ...opt('--out', v.out), ...opt('--poster', v.poster), ...opt('--poster-at', v['poster-at']), ...(v['poster-only'] ? ['--poster-only'] : [])] }]),
     next: () => 'unzip the zip and read its README.txt; the editable texts are the inputs of films/<name>/template.json',
   },
