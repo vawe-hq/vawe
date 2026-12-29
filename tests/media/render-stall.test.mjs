@@ -96,6 +96,30 @@ test('a stall on a page with fast frames is caught at 10 times the median frame,
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('the first frame of a page may take longer than 10 times the median frame', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-stall-'));
+  const FIRST_SEEK_MS = 3000;
+  const slow = http.createServer((req, res) => setTimeout(() => { res.writeHead(200, { 'Access-Control-Allow-Origin': '*' }); res.end(); }, FIRST_SEEK_MS));
+  await new Promise((r) => slow.listen(0, '127.0.0.1', r));
+  try {
+    const pagePath = path.join(dir, 'page.html');
+    fs.writeFileSync(pagePath, `<!doctype html><html><head><meta charset="utf-8"><meta name="duration" content="2.1"></head><body><script>
+let ready = false;
+window.seek = (t) => {
+  document.body.style.background = 'rgb(' + Math.round(t * 100) + ',40,90)';
+  if (ready) return;
+  ready = true;
+  const ask = new XMLHttpRequest();
+  ask.open('GET', 'http://127.0.0.1:${slow.address().port}/', false);
+  ask.send();
+};
+</script></body></html>`);
+    const r = await renderPage(pagePath, path.join(dir, 'out.mp4'), { fps: 30, workers: 1, stallMs: 60000, stallFloorMs: 1500 });
+    assert.equal(r.frames, 63);
+    assert.deepEqual(r.restarted, []);
+  } finally { slow.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a font first shown mid-film whose file never arrives fails at the font wait within its 10 s limit', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-stall-'));
   const hang = http.createServer((req, res) => { res.writeHead(200, { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'font/woff2' }); });

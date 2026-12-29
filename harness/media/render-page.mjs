@@ -403,7 +403,8 @@ const LOST_PAGE = /Connection closed|Target closed|No target with given id|Sessi
 export const STALL_MS = 60000;
 
 // A step inside a frame is stuck when it runs this many times the median frame of the same render, between a floor (awaitFonts
-// alone may wait 10 s) and STALL_MS. Until STALL_SAMPLES frames are done, or for a page open, STALL_MS stands.
+// alone may wait 10 s) and STALL_MS. Until STALL_SAMPLES frames are done, for a page open, or on the first frame of a
+// page (which sets up its WebGL and compiles its shaders), STALL_MS stands.
 const STALL_MEDIAN_X = 10;
 const STALL_FLOOR_MS = 15000;
 const STALL_SAMPLES = 5;
@@ -453,7 +454,7 @@ async function runShards(pagePath, frame, frames, workers, work, run) {
   const range = ([lo, hi]) => `${(run.from + lo / run.fps).toFixed(2)}-${(run.from + hi / run.fps).toFixed(2)}s`;
   const runSliceOnce = async ([lo, hi], worker, attempt, lane) => {
     const ex = lane ? (fn) => fn() : exclusive;
-    const at = { frame: lo, step: 'open page', since: Date.now(), stuck: false, opened: null };
+    const at = { frame: lo, step: 'open page', since: Date.now(), stuck: false, opened: null, pastFrames: [] };
     const mark = (step, i = at.frame) => {
       if (at.stuck) throw new StallError('abandoned after a stall');
       Object.assign(at, { step, frame: i, since: Date.now() });
@@ -472,6 +473,7 @@ async function runShards(pagePath, frame, frames, workers, work, run) {
             await gotoLoaded(at.opened.page, at.opened.url, pagePath);
             sinceOpen = 0;
           }
+          at.pastFrames = sinceOpen === 0 ? [] : frameMs;
           mark('frame', i);
           const frameStart = Date.now();
           sinceOpen += await work(at.opened.page, i, local, (step) => mark(step, i), ex);
@@ -484,7 +486,7 @@ async function runShards(pagePath, frame, frames, workers, work, run) {
     const stalled = new Promise((_, reject) => {
       timer = setInterval(() => {
         const idle = Date.now() - at.since;
-        const limit = stallLimitMs(frameMs, at.step, stallMs, run.stallFloorMs);
+        const limit = stallLimitMs(at.pastFrames, at.step, stallMs, run.stallFloorMs);
         if (idle < limit) return;
         at.stuck = true;
         if (at.opened) at.opened.close().catch(() => {});
