@@ -227,6 +227,10 @@ fn vawe_fixture_pages_run() {
     let mut unexpected = Vec::new();
     for (f, errors) in &report {
         let allowed = expected_to_fail.iter().any(|n| f.contains(n));
+        if errors.iter().any(|e| e.contains("no ANGLE build")) {
+            eprintln!("SKIP {f}: no ANGLE build on this machine");
+            continue;
+        }
         eprintln!("{} {}", if errors.is_empty() { "OK  " } else { "FAIL" }, f);
         if errors.is_empty() == allowed {
             unexpected.push(format!("{f}: {:?}", errors.first()));
