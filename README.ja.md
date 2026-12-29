@@ -38,7 +38,7 @@ Remotion、HyperFrames、Motion Canvas の無料の代替になります。コ�
 ## クイックスタート
 
 ```bash
-npm install @vawe/cli
+npm install github:vawe-hq/vawe
 npx vawe new my-film --template swiss-concert
 npx vawe dev films/my-film/page.html
 ```

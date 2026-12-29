@@ -254,15 +254,10 @@ browser. When a page uses something the engine does not have, it stops and names
 | `--engine native` | the native engine, or exit code 3 with the name of what is missing |
 | `--engine chrome` | Chrome. `ship` uses this |
 
-On macOS and Linux, install the engine from the [latest release](https://github.com/vawe-hq/vawe/releases/latest), next to
-vawe. This is the package for a Mac with an Apple chip. The others end in `darwin-x64`, `linux-x64` and `linux-arm64`:
+On macOS and Linux, build it once from a checkout with `make engine` (`engine/SETUP.md`). The next GitHub release has the
+ready engine for each system.
 
-```bash
-npm install https://github.com/vawe-hq/vawe/releases/download/v2.0.1/vawe-engine-darwin-arm64-2.0.1.tgz
-```
-
-Windows renders in Chrome. In a checkout, run `make engine` once (`engine/SETUP.md`). `npx vawe doctor` prints the engine
-it found.
+Windows renders in Chrome. `npx vawe doctor` prints the engine it found.
 
 ## Architecture
 

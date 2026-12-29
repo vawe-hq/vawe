@@ -85,12 +85,14 @@ test('cardSelector: the selector a card starts with, null for a colour or plain 
   for (const where of [':root --accent', '--accent on :root', 'BALANCE in the script', 'h3 in card 1, .card', 'change 2, .title span 2', undefined]) assert.equal(cardSelector(where), null);
 });
 
-test('cardInputs: every shipped card reads, and its colours are named as skipped', () => {
+test('cardInputs: every shipped card has live text, but for a film tagged "no text", and its colours are named as skipped', () => {
   assert.deepEqual(cardInputs([{ key: 'groundA', label: 'Ground', where: '--ground-a on :root' }, { key: 'title', label: 'Title', where: '#t, world a' }]),
     { inputs: [{ id: 'title', selector: '#t', label: 'Title', at: null, card: true }], skipped: ['grounda'] });
   const root = path.resolve(import.meta.dirname, '../../templates');
   for (const id of fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, 'template.json')))) {
-    assert.ok(readTemplate(path.join(root, id, 'page.html')).inputs.length > 0, `${id} has no live text for After Effects`);
+    const { tags } = JSON.parse(fs.readFileSync(path.join(root, id, 'template.json'), 'utf8'));
+    const texts = readTemplate(path.join(root, id, 'page.html')).inputs.length;
+    assert.equal(texts === 0, tags.includes('no text'), `${id}: ${texts} live texts for After Effects, tags: ${tags.join(', ')}`);
   }
 });
 

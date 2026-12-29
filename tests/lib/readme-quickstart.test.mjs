@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 function quickstart(file) {
   const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-  const block = /```bash\n(npm install @vawe\/cli\n[\s\S]*?)```/.exec(text)[1];
+  const block = /```bash\n(npm install github:vawe-hq\/vawe\n[\s\S]*?)```/.exec(text)[1];
   return block.split('\n').filter((line) => line.startsWith('npx vawe ')).map((line) => line.split(' ').slice(2));
 }
 

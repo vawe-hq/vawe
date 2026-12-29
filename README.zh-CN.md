@@ -37,7 +37,7 @@ vawe 是一个开源的 HTML 转视频框架，用于智能体原生的动态图
 ## 快速开始
 
 ```bash
-npm install @vawe/cli
+npm install github:vawe-hq/vawe
 npx vawe new my-film --template swiss-concert
 npx vawe dev films/my-film/page.html
 ```
