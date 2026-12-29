@@ -184,6 +184,37 @@ struct InFlight {
 /// The fps `bin/vawe frame` tells a page it renders at (`resolveFrame` with `final`).
 pub const STILL_FPS: f64 = 60.0;
 
+/// What a page is opened with besides its html and its size.
+#[derive(Clone, Debug)]
+pub struct PageSetup {
+    /// The query string with its `?`, read as `location.search`.
+    pub search: String,
+    /// The folder `/core/...` urls resolve against.
+    pub root: Option<PathBuf>,
+    pub render_fps: f64,
+    /// The length of an `auto` page in seconds, read as `vawe.duration`.
+    pub duration: Option<f64>,
+    /// A script run before the page's own scripts, or empty.
+    pub init: String,
+    pub limits: ve_js::Limits,
+    /// Keep the alpha of the page's ground instead of painting it over white.
+    pub clear: bool,
+}
+
+impl Default for PageSetup {
+    fn default() -> Self {
+        PageSetup {
+            search: String::new(),
+            root: None,
+            render_fps: STILL_FPS,
+            duration: None,
+            init: String::new(),
+            limits: ve_js::Limits::default(),
+            clear: false,
+        }
+    }
+}
+
 pub struct PageRenderer {
     js: JsPage,
     shared: SharedRef,
@@ -194,6 +225,7 @@ pub struct PageRenderer {
     size: (u32, u32),
     design: Design,
     out: Frame,
+    clear: bool,
     pub missing_fonts: Vec<String>,
     files: std::sync::Arc<ve_paint::ImageCache>,
     recorded: Vec<ve_dom::diag::Unsupported>,
@@ -215,12 +247,10 @@ impl PageRenderer {
 
     /// `path` names the page for relative urls; it need not exist when the page has none.
     pub fn from_html(html: &str, path: &Path, size: (u32, u32)) -> Result<Self, RenderError> {
-        Self::from_html_with(html, path, size, "", None, STILL_FPS)
+        Self::from_html_with(html, path, size, PageSetup::default())
     }
 
-    /// As `from_html`; the page reads `search` (a query string with its `?`) as `location.search` before its scripts run,
-    /// and `root` is the folder `/core/...` urls resolve against.
-    pub fn from_html_with(html: &str, path: &Path, size: (u32, u32), search: &str, root: Option<PathBuf>, render_fps: f64) -> Result<Self, RenderError> {
+    pub fn from_html_with(html: &str, path: &Path, size: (u32, u32), setup: PageSetup) -> Result<Self, RenderError> {
         let _ = ve_dom::diag::take_problems();
         let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
         let base = path.parent().map_or_else(PathBuf::new, Path::to_path_buf);
@@ -229,7 +259,7 @@ impl PageRenderer {
         let sources = collect_style_sources(&doc, &base);
         let mut style = ve_style::typed::StyleEngine::new(sources);
         style.set_viewport(design.size.0 as f32, design.size.1 as f32);
-        let contract_root = ve_js::contract_root(&path, root.clone());
+        let contract_root = ve_js::contract_root(&path, setup.root.clone());
         let (fonts, missing_fonts) = load_font_registry(style.font_faces(), &base, &contract_root);
         let files = ve_paint::ImageCache::new(&base, &contract_root);
         let shared = Shared::new(style, fonts, design.size, files.clone());
@@ -240,12 +270,14 @@ impl PageRenderer {
             width: design.size.0,
             height: design.size.1,
             device_scale: design.scale(size),
-            render_fps,
+            render_fps: setup.render_fps,
             aspect: design.aspect.clone(),
+            duration: setup.duration,
             host: Some(Box::new(host)),
-            search: search.to_string(),
-            root_dir: root,
-            ..Default::default()
+            search: setup.search,
+            init: setup.init,
+            root_dir: setup.root,
+            limits: setup.limits,
         };
         let js = JsPage::from_html(html, &path, options)?;
         shared.borrow_mut().end_page_load();
@@ -259,6 +291,7 @@ impl PageRenderer {
             size,
             design,
             out: empty_frame(),
+            clear: setup.clear,
             missing_fonts,
             files,
             recorded: Vec::new(),
@@ -270,11 +303,21 @@ impl PageRenderer {
 
     /// Evaluates an expression in the page (a promise is awaited) and returns it as JSON text.
     pub fn eval_json(&mut self, expression: &str) -> Result<String, RenderError> {
+        self.recent.clear();
         Ok(self.js.eval_json(expression)?)
     }
 
     pub fn page_errors(&mut self) -> Vec<String> {
         self.js.errors()
+    }
+
+    /// `(level, text)` of every console call of the page.
+    pub fn console(&mut self) -> Vec<(String, String)> {
+        self.js.console()
+    }
+
+    pub fn own_page_seeks(&mut self) -> Result<(), RenderError> {
+        Ok(self.js.own_page_seeks()?)
     }
 
     /// Everything that makes the frames differ from what the page asks for: `@font-face` sources and images that did not load,
@@ -308,6 +351,19 @@ impl PageRenderer {
         }
         let t = Instant::now();
         self.js.seek(t_ms)?;
+        let seek = t.elapsed();
+        let (list, tree) = self.list_now()?;
+        self.shared.borrow_mut().timings.js += seek;
+        if self.recent.len() == RECENT_LISTS {
+            self.recent.remove(0);
+        }
+        self.recent.push((t_ms.to_bits(), list.clone(), tree.clone()));
+        Ok((list, tree))
+    }
+
+    /// The display list of the page as it stands, with no seek.
+    fn list_now(&mut self) -> Result<(Rc<DisplayList>, Rc<ve_layout::LayoutTree>), RenderError> {
+        let t = Instant::now();
         let shared = self.shared.clone();
         let rasters = &mut self.rasters;
         let videos = &mut self.videos;
@@ -323,12 +379,7 @@ impl PageRenderer {
             Err(e) => e,
             Ok(()) => RenderError::Layout,
         })?;
-        let list = Rc::new(fit_list(list, &self.design, self.size));
-        if self.recent.len() == RECENT_LISTS {
-            self.recent.remove(0);
-        }
-        self.recent.push((t_ms.to_bits(), list.clone(), tree.clone()));
-        Ok((list, tree))
+        Ok((Rc::new(fit_list(list, &self.design, self.size, self.clear)), tree))
     }
 }
 
@@ -382,6 +433,25 @@ impl PageRenderer {
         }
         self.in_flight.push_back(InFlight { timings, drawn });
         Ok(())
+    }
+
+    /// Moves the page to `t_ms` and draws nothing; `layout` tells the page that only its boxes and text are read.
+    pub fn seek(&mut self, t_ms: f64, layout: bool) -> Result<(), RenderError> {
+        self.recent.clear();
+        Ok(self.js.seek_as(t_ms, layout)?)
+    }
+
+    /// The page as it stands, with no seek: what a script changed after the last one shows.
+    pub fn frame_now(&mut self, clear: bool) -> Result<Frame, RenderError> {
+        self.js.flush_canvases()?;
+        let kept = std::mem::replace(&mut self.clear, clear);
+        let made = self.list_now();
+        self.clear = kept;
+        let (list, tree) = made?;
+        self.register_fonts(&tree);
+        let drawn = self.backend.submit_one(&list)?;
+        self.in_flight.push_back(InFlight { timings: Timings::default(), drawn });
+        self.collect()
     }
 
     /// The oldest submitted frame; `timings` becomes its stage times, with the wait for the GPU as readback.
@@ -459,19 +529,16 @@ fn connected(doc: &Document, mut node: ve_dom::NodeId) -> bool {
 const GPU_SERIAL: u64 = 1 << 39;
 
 /// The pixels of every canvas in the page a script drew on, copied again only when the canvas changed since the last frame.
-fn canvas_images(s: &ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<RasterImage>)>) -> HashMap<ve_dom::NodeId, Arc<RasterImage>> {
+fn canvas_images(s: &mut ve_js::PageState, cache: &mut HashMap<u32, (u64, Arc<RasterImage>)>) -> HashMap<ve_dom::NodeId, Arc<RasterImage>> {
     let mut out = HashMap::new();
-    for (id, canvas) in &s.canvases {
-        if !connected(&s.document, ve_dom::NodeId(*id)) {
-            continue;
+    let shown: Vec<(u32, u64)> = s.canvases.iter().filter(|(id, _)| connected(&s.document, ve_dom::NodeId(**id))).map(|(id, c)| (*id, c.version)).collect();
+    for (id, version) in shown {
+        if cache.get(&id).is_none_or(|(v, _)| *v != version) {
+            let Some(pm) = s.canvas_pixels(id) else { continue };
+            let image = RasterImage { width: pm.width(), height: pm.height(), serial: ((id as u64) << 40) | version, rgba: pm.data().to_vec() };
+            cache.insert(id, (version, Arc::new(image)));
         }
-        let fresh = cache.get(id).is_some_and(|(v, _)| *v == canvas.version);
-        if !fresh {
-            let pm = canvas.pixmap();
-            let image = RasterImage { width: pm.width(), height: pm.height(), serial: ((*id as u64) << 40) | canvas.version, rgba: pm.data().to_vec() };
-            cache.insert(*id, (canvas.version, Arc::new(image)));
-        }
-        out.insert(ve_dom::NodeId(*id), cache[id].1.clone());
+        out.insert(ve_dom::NodeId(id), cache[&id].1.clone());
     }
     for (node, frame) in &s.canvas_frames {
         if !connected(&s.document, *node) {

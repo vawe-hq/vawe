@@ -186,10 +186,16 @@
   const needsPoll = (a) => Boolean(a._fin || typeof a.onfinish === 'function' || typeof a.oncancel === 'function' || a._l.finish?.length || a._l.cancel?.length);
   __ve.poll = () => { for (const a of [...live]) if (needsPoll(a)) a._poll(); };
   __ve.animations = (ids) => ids.map(animForId);
-  hide('__veSeek', async (t) => {
-    if (typeof window.__pageSeek === 'function') await window.__pageSeek(t);
+  hide('__veSeek', async (t, layout) => {
+    if (typeof window.__pageSeek === 'function') await window.__pageSeek(t, window, layout);
     __ve.poll();
-    if (__ve.flushCanvases) __ve.flushCanvases();
+    __ve.flushCanvases(!layout);
+  });
+
+  // A seek made by code in the page moves the engine's own timeline too, as a seek of the renderer does first.
+  hide('__veOwnSeeks', () => {
+    const seek = window.__pageSeek;
+    window.__pageSeek = (t, ...rest) => { ops.op_ve_timeline_seek(t * 1000); return seek(t, ...rest); };
   });
 
   const E = classes.Element.prototype;

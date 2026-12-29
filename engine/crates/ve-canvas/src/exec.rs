@@ -78,7 +78,8 @@ pub(crate) fn image_ref(v: &Value) -> Option<ImageRef> {
     if let Some(u) = v.get("u").and_then(Value::as_str) {
         return Some(ImageRef::Url(u.to_string()));
     }
-    v.get("c").and_then(Value::as_u64).map(|c| ImageRef::Canvas(c as u32))
+    let id = |key: &str| v.get(key).and_then(Value::as_u64).map(|n| n as u32);
+    id("c").map(ImageRef::Canvas).or_else(|| id("k").map(ImageRef::Kept))
 }
 
 /// A style value: a colour string, or a gradient or pattern object a script made.
@@ -173,7 +174,27 @@ fn apply_path(pen: &mut Pen, a: &[Value]) -> bool {
     true
 }
 
+const DRAWS: [&str; 10] = ["fillRect", "strokeRect", "clearRect", "fill", "stroke", "fillPath", "strokePath", "fillText", "strokeText", "drawImage"];
+
 impl Canvas {
+    /// The command replaces every pixel of a canvas of `size`, and the state has no clip that a later `restore` could bring back.
+    pub(crate) fn wiped_by(&self, cmd: &Value, (w, h): (u32, u32)) -> bool {
+        let name = cmd.get(0).and_then(Value::as_str);
+        if !(name == Some("clearRect") || name == Some("fillRect") && self.state.fills_opaque()) {
+            return false;
+        }
+        if self.state.clip.is_some() || self.stack.iter().any(|s| s.clip.is_some()) {
+            return false;
+        }
+        let Some([x, y, rw, rh]) = cmd.as_array().and_then(|a| nums(&a[1..])) else { return false };
+        let [a, b, c, d, ..] = self.state.ctm.as_coeffs();
+        if !(b == 0.0 && c == 0.0 || a == 0.0 && d == 0.0) {
+            return false;
+        }
+        let r = self.state.ctm.transform_rect_bbox(kurbo::Rect::new(x, y, x + rw, y + rh));
+        r.x0 <= 0.0 && r.y0 <= 0.0 && r.x1 >= w as f64 && r.y1 >= h as f64
+    }
+
     /// Runs one command. Queries (`measureText`, `getTransform`, `isPointInPath`) return their answer, the rest `null`.
     pub fn exec(&mut self, cmd: &Value, env: &mut dyn Env) -> Value {
         let Some(a) = cmd.as_array() else { return Value::Null };
@@ -185,6 +206,16 @@ impl Canvas {
             let handled = apply_path(&mut Pen { path: &mut path, ctm }, a);
             self.path = path;
             if handled {
+                return Value::Null;
+            }
+        }
+        if self.state_only {
+            if DRAWS.contains(&name) {
+                self.touch();
+                return Value::Null;
+            }
+            if matches!(name, "clip" | "clipPath") {
+                self.state.clip = tiny_skia::Mask::new(1, 1).map(Arc::new);
                 return Value::Null;
             }
         }

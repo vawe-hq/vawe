@@ -30,7 +30,6 @@ fn page(name: &str) -> PathBuf {
 fn hashes(path: &Path, workers: usize) -> Vec<u64> {
     let opts = RenderOpts {
         fps: 30.0,
-        duration: None,
         from: None,
         to: None,
         size: SIZE,
@@ -39,10 +38,10 @@ fn hashes(path: &Path, workers: usize) -> Vec<u64> {
         workers: Some(workers),
         videotoolbox: false,
         fake: false,
-        search: String::new(),
         prores: false,
-        root: None,
+        alpha: false,
         timings: false,
+        progress: false,
         hash_frames: None,
         motion: None,
         still: None,

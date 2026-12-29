@@ -789,6 +789,11 @@ fn op_ve_report_error(state: &mut OpState, #[string] text: String) {
 }
 
 #[op2(fast)]
+fn op_ve_timeline_seek(state: &mut OpState, t_ms: f64) {
+    ps(state).seek_timeline(t_ms);
+}
+
+#[op2(fast)]
 fn op_ve_eval_result(state: &mut OpState, #[string] text: String) {
     ps(state).eval_result = Some(text);
 }
@@ -807,9 +812,19 @@ use async_ops::op_ve_yield;
 
 // ---- canvas 2d ------------------------------------------------------------------------------------------------------
 
+/// The page's text shaping, for the canvas calls that waited until somebody read the pixels.
+pub(crate) struct HostText<'a>(pub &'a mut dyn crate::host::PageHost);
+
+impl ve_canvas::TextShaper for HostText<'_> {
+    fn shape(&mut self, text: &str, font: &ve_canvas::FontSpec) -> Option<ve_canvas::ShapedText> {
+        self.0.shape_text(text, font)
+    }
+}
+
 struct CanvasEnv<'a> {
     host: &'a mut dyn crate::host::PageHost,
-    canvases: &'a std::collections::BTreeMap<u32, ve_canvas::Canvas>,
+    canvases: &'a mut std::collections::BTreeMap<u32, ve_canvas::DeferredCanvas>,
+    kept: &'a std::collections::BTreeMap<u32, ve_canvas::Picture>,
     images: &'a mut std::collections::HashMap<String, Option<std::sync::Arc<ve_canvas::Bitmap>>>,
     base_dir: &'a std::path::Path,
     root_dir: &'a std::path::Path,
@@ -821,25 +836,35 @@ impl ve_canvas::TextShaper for CanvasEnv<'_> {
     }
 }
 
-impl ve_canvas::Env for CanvasEnv<'_> {
-    fn image(&mut self, src: &ve_canvas::ImageRef) -> Option<std::sync::Arc<ve_canvas::Bitmap>> {
+impl CanvasEnv<'_> {
+    fn bitmap(&mut self, url: &str) -> Option<std::sync::Arc<ve_canvas::Bitmap>> {
+        if let Some(hit) = self.images.get(url) {
+            return hit.clone();
+        }
+        let bytes = ve_canvas::data_url_bytes(url).or_else(|| resolve_path(self.base_dir, self.root_dir, url).ok().and_then(|p| std::fs::read(p).ok()));
+        let decoded = bytes.and_then(|b| ve_canvas::decode_image(&b)).map(std::sync::Arc::new);
+        if decoded.is_none() && !url.is_empty() {
+            let name: String = url.chars().take(80).collect();
+            ve_dom::diag::problem(format!("drawImage: cannot read the image {name}"));
+        }
+        self.images.insert(url.to_string(), decoded.clone());
+        decoded
+    }
+}
+
+impl ve_canvas::Page for CanvasEnv<'_> {
+    fn picture(&mut self, src: &ve_canvas::ImageRef) -> Option<ve_canvas::Picture> {
         match src {
-            ve_canvas::ImageRef::Canvas(id) => self.canvases.get(id).map(|c| std::sync::Arc::new(c.pixmap().clone())),
-            ve_canvas::ImageRef::Url(url) => {
-                if let Some(hit) = self.images.get(url) {
-                    return hit.clone();
-                }
-                let bytes = ve_canvas::data_url_bytes(url).or_else(|| resolve_path(self.base_dir, self.root_dir, url).ok().and_then(|p| std::fs::read(p).ok()));
-                let decoded = bytes.and_then(|b| ve_canvas::decode_image(&b)).map(std::sync::Arc::new);
-                if decoded.is_none() && !url.is_empty() {
-                    let name: String = url.chars().take(80).collect();
-                    ve_dom::diag::problem(format!("drawImage: cannot read the image {name}"));
-                }
-                self.images.insert(url.clone(), decoded.clone());
-                decoded
-            }
+            ve_canvas::ImageRef::Canvas(id) => self.canvases.get_mut(id).map(ve_canvas::DeferredCanvas::picture),
+            ve_canvas::ImageRef::Kept(id) => self.kept.get(id).cloned(),
+            ve_canvas::ImageRef::Url(url) => self.bitmap(url).map(ve_canvas::Picture::from_pixels),
         }
     }
+}
+
+fn canvas_env(s: &mut PageState) -> CanvasEnv<'_> {
+    let PageState { host, canvases, kept_pictures: kept, images, env, .. } = s;
+    CanvasEnv { host: &mut **host, canvases, kept, images, base_dir: &env.base_dir, root_dir: &env.root_dir }
 }
 
 const HTML_IMAGES_KEPT: usize = 4;
@@ -881,31 +906,25 @@ fn op_ve_image_prepare(state: &mut OpState, #[string] url: String) -> String {
 /// The decoded image at `url` (a `data:` url or a file of the page), cached per page.
 #[cfg_attr(not(feature = "webgl"), allow(dead_code))]
 pub(crate) fn load_bitmap(s: &mut PageState, url: &str) -> Option<std::sync::Arc<ve_canvas::Bitmap>> {
-    let PageState { host, canvases, images, env, .. } = s;
-    let mut cenv = CanvasEnv { host: &mut **host, canvases, images, base_dir: &env.base_dir, root_dir: &env.root_dir };
-    ve_canvas::Env::image(&mut cenv, &ve_canvas::ImageRef::Url(url.to_string()))
+    canvas_env(s).bitmap(url)
 }
 
-fn canvas_for(s: &mut PageState, id: u32, w: u32, h: u32) -> ve_canvas::Canvas {
+/// Canvas `id`, out of the page while it changes; made at `w` x `h` when no script drew on it yet.
+fn canvas_for(s: &mut PageState, id: u32, w: u32, h: u32) -> ve_canvas::DeferredCanvas {
     match s.canvases.remove(&id) {
         Some(c) => c,
-        None => ve_canvas::Canvas::new(id, w, h),
+        None => ve_canvas::DeferredCanvas::new(id, w.clamp(1, 16384), h.clamp(1, 16384)),
     }
 }
 
-/// Runs a batch of recorded commands on canvas `id` (created at `w` x `h` on first use); returns the answer of the last one as json.
+/// Gives a batch of recorded commands to canvas `id` (created at `w` x `h` on first use); returns the answer of the last one as json.
 #[op2]
 #[string]
 fn op_ve_canvas_exec(state: &mut OpState, id: u32, w: u32, h: u32, #[string] batch: String) -> String {
     let s = ps(state);
     let Ok(Value::Array(cmds)) = deno_core::serde_json::from_str::<Value>(&batch) else { return "null".into() };
-    let mut canvas = canvas_for(s, id, w.clamp(1, 16384), h.clamp(1, 16384));
-    let PageState { host, canvases, images, env, .. } = &mut *s;
-    let mut cenv = CanvasEnv { host: &mut **host, canvases, images, base_dir: &env.base_dir, root_dir: &env.root_dir };
-    let mut last = Value::Null;
-    for c in &cmds {
-        last = canvas.exec(c, &mut cenv);
-    }
+    let mut canvas = canvas_for(s, id, w, h);
+    let last = canvas.queue(cmds, &mut canvas_env(s));
     s.canvases.insert(id, canvas);
     last.to_string()
 }
@@ -913,16 +932,41 @@ fn op_ve_canvas_exec(state: &mut OpState, id: u32, w: u32, h: u32, #[string] bat
 #[op2(fast)]
 fn op_ve_canvas_reset(state: &mut OpState, id: u32, w: u32, h: u32) {
     let s = ps(state);
-    let mut c = canvas_for(s, id, w.clamp(1, 16384), h.clamp(1, 16384));
+    let mut c = canvas_for(s, id, w, h);
     c.reset(w.clamp(1, 16384), h.clamp(1, 16384));
     s.canvases.insert(id, c);
+}
+
+/// Keeps the pixels canvas `id` (or the WebGL snapshot at `url`) has now, for a pattern or an `ImageBitmap`; `op_ve_canvas_forget` lets go.
+#[op2(fast)]
+fn op_ve_canvas_keep(state: &mut OpState, id: u32, w: u32, h: u32, #[string] url: String) -> u32 {
+    let s = ps(state);
+    let picture = if url.is_empty() {
+        let mut c = canvas_for(s, id, w, h);
+        let picture = c.picture();
+        s.canvases.insert(id, c);
+        Some(picture)
+    } else {
+        canvas_env(s).bitmap(&url).map(ve_canvas::Picture::from_pixels)
+    };
+    let key = s.kept_pictures.last_key_value().map_or(0, |(k, _)| k + 1);
+    if let Some(p) = picture {
+        s.kept_pictures.insert(key, p);
+    }
+    key
+}
+
+#[op2(fast)]
+fn op_ve_canvas_forget(state: &mut OpState, key: u32) {
+    ps(state).kept_pictures.remove(&key);
 }
 
 #[op2]
 #[buffer]
 fn op_ve_canvas_get_image(state: &mut OpState, id: u32, x: i32, y: i32, w: u32, h: u32) -> Vec<u8> {
-    match ps(state).canvases.get(&id) {
-        Some(c) => c.get_image_data(x, y, w, h),
+    let PageState { host, canvases, .. } = ps(state);
+    match canvases.get_mut(&id) {
+        Some(c) => c.get_image_data(&mut HostText(&mut **host), (x, y), (w, h)),
         None => vec![0; (w as usize) * (h as usize) * 4],
     }
 }
@@ -933,8 +977,8 @@ fn op_ve_canvas_put_image(state: &mut OpState, id: u32, cw: u32, ch: u32, #[buff
     if data.len() < (w as usize) * (h as usize) * 4 {
         return;
     }
-    let mut c = canvas_for(s, id, cw.max(1), ch.max(1));
-    c.put_image_data(data, w, h, dx, dy);
+    let mut c = canvas_for(s, id, cw, ch);
+    c.put_image_data(&mut HostText(&mut *s.host), data, (w, h), (dx, dy));
     s.canvases.insert(id, c);
 }
 
@@ -942,8 +986,8 @@ fn op_ve_canvas_put_image(state: &mut OpState, id: u32, cw: u32, ch: u32, #[buff
 #[string]
 fn op_ve_canvas_data_url(state: &mut OpState, id: u32, w: u32, h: u32) -> String {
     let s = ps(state);
-    let c = canvas_for(s, id, w.max(1), h.max(1));
-    let url = ve_canvas::png_data_url(c.pixmap()).unwrap_or_else(|| "data:,".into());
+    let mut c = canvas_for(s, id, w, h);
+    let url = ve_canvas::png_data_url(&c.pixels(&mut HostText(&mut *s.host))).unwrap_or_else(|| "data:,".into());
     s.canvases.insert(id, c);
     url
 }
@@ -1013,9 +1057,12 @@ deno_core::extension!(
         op_ve_console,
         op_ve_report_error,
         op_ve_eval_result,
+        op_ve_timeline_seek,
         op_ve_yield,
         op_ve_canvas_exec,
         op_ve_canvas_reset,
+        op_ve_canvas_keep,
+        op_ve_canvas_forget,
         op_ve_canvas_get_image,
         op_ve_canvas_put_image,
         op_ve_canvas_data_url,

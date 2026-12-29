@@ -1,6 +1,7 @@
 //! The canvas 2d context: `Canvas` keeps the pixels and the drawing state, `exec` runs the commands the page script recorded.
 
 mod blur;
+mod deferred;
 mod exec;
 mod filter;
 mod image;
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use kurbo::{Affine, BezPath};
 use tiny_skia::{BlendMode, Color, FillRule, FilterQuality, Mask, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Rect, Stroke, StrokeDash, Transform};
 
+pub use deferred::{DeferredCanvas, Page, Picture};
 pub use exec::path_from;
 pub use image::{bitmap_from_premultiplied, data_url_bytes, decode as decode_image, png_data_url};
 pub use style::{Source, parse_color};
@@ -23,6 +25,8 @@ pub use tiny_skia::Pixmap as Bitmap;
 pub enum ImageRef {
     Url(String),
     Canvas(u32),
+    /// The pixels a canvas had when a script made a pattern or an `ImageBitmap` of it.
+    Kept(u32),
 }
 
 /// What a canvas asks of the page around it.
@@ -107,6 +111,30 @@ impl Default for State {
     }
 }
 
+/// What a canvas keeps between two calls besides its pixels.
+#[derive(Clone, Default)]
+pub(crate) struct Saved {
+    state: State,
+    stack: Vec<State>,
+    /// The current path in device space, as the spec stores it.
+    path: BezPath,
+}
+
+impl State {
+    fn casts_shadow(&self) -> bool {
+        self.shadow_color.alpha() > 0.0 && (self.shadow_blur > 0.0 || self.shadow_dx != 0.0 || self.shadow_dy != 0.0)
+    }
+
+    /// A rectangle filled now replaces what is under it.
+    fn fills_opaque(&self) -> bool {
+        matches!(self.fill, Source::Color(c) if c.is_opaque())
+            && self.alpha == 1.0
+            && self.blend == BlendMode::SourceOver
+            && self.filter.is_empty()
+            && !self.casts_shadow()
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Kind {
     Fill(FillRule),
@@ -122,6 +150,8 @@ pub struct Canvas {
     path: BezPath,
     /// Counts changes of the pixels, so a reader can tell a redraw from a repeat.
     pub version: u64,
+    /// Follows the state only: a draw call counts as a change and paints nothing, a clip is a marker.
+    state_only: bool,
 }
 
 fn tf(a: Affine) -> Transform {
@@ -150,7 +180,23 @@ fn unbounded(blend: BlendMode) -> bool {
 impl Canvas {
     pub fn new(id: u32, width: u32, height: u32) -> Canvas {
         let (w, h) = (width.max(1), height.max(1));
-        Canvas { id, pixmap: Pixmap::new(w, h).expect("canvas size"), state: State::default(), stack: Vec::new(), path: BezPath::new(), version: 0 }
+        Canvas::resume(id, Pixmap::new(w, h).expect("canvas size"), Saved::default())
+    }
+
+    pub(crate) fn state_only(id: u32) -> Canvas {
+        Canvas { state_only: true, ..Canvas::new(id, 1, 1) }
+    }
+
+    pub(crate) fn resume(id: u32, pixmap: Pixmap, Saved { state, stack, path }: Saved) -> Canvas {
+        Canvas { id, pixmap, state, stack, path, version: 0, state_only: false }
+    }
+
+    pub(crate) fn saved(&self) -> Saved {
+        Saved { state: self.state.clone(), stack: self.stack.clone(), path: self.path.clone() }
+    }
+
+    pub(crate) fn finish(self) -> (Arc<Pixmap>, Saved) {
+        (Arc::new(self.pixmap), Saved { state: self.state, stack: self.stack, path: self.path })
     }
 
     pub fn width(&self) -> u32 {
@@ -163,12 +209,6 @@ impl Canvas {
 
     pub fn pixmap(&self) -> &Pixmap {
         &self.pixmap
-    }
-
-    /// Setting `width` or `height` clears the bitmap and resets the state.
-    pub fn reset(&mut self, width: u32, height: u32) {
-        *self = Canvas::new(self.id, width, height);
-        self.version += 1;
     }
 
     fn touch(&mut self) {
@@ -235,7 +275,7 @@ impl Canvas {
         if !tf(self.state.ctm).is_finite() {
             return;
         }
-        let shadow = self.state.shadow_color.alpha() > 0.0 && (self.state.shadow_blur > 0.0 || self.state.shadow_dx != 0.0 || self.state.shadow_dy != 0.0);
+        let shadow = self.state.casts_shadow();
         let layered = shadow || !self.state.filter.is_empty() || unbounded(self.state.blend);
         self.touch();
         let mask = self.state.clip.clone();
@@ -418,60 +458,68 @@ impl Canvas {
 
     pub fn put_image_data(&mut self, data: &[u8], w: u32, h: u32, dx: i32, dy: i32) {
         self.touch();
-        let (cw, ch) = (self.pixmap.width() as i32, self.pixmap.height() as i32);
-        let px = self.pixmap.data_mut();
-        for y in 0..h as i32 {
-            let ty = dy + y;
-            if ty < 0 || ty >= ch {
-                continue;
-            }
-            for x in 0..w as i32 {
-                let tx = dx + x;
-                if tx < 0 || tx >= cw {
-                    continue;
-                }
-                let s = ((y as u32 * w + x as u32) * 4) as usize;
-                let d = ((ty * cw + tx) * 4) as usize;
-                let a = data[s + 3] as u32;
-                let pm = |c: u8| ((c as u32 * a + 127) / 255) as u8;
-                px[d] = pm(data[s]);
-                px[d + 1] = pm(data[s + 1]);
-                px[d + 2] = pm(data[s + 2]);
-                px[d + 3] = a as u8;
-            }
-        }
+        write_pixels(&mut self.pixmap, data, (w, h), (dx, dy));
     }
 
     /// Straight (not premultiplied) RGBA of a rectangle; pixels outside the canvas are transparent black.
     pub fn get_image_data(&self, x: i32, y: i32, w: u32, h: u32) -> Vec<u8> {
-        let mut out = vec![0u8; (w * h * 4) as usize];
-        let (cw, ch) = (self.pixmap.width() as i32, self.pixmap.height() as i32);
-        let px = self.pixmap.data();
-        for j in 0..h as i32 {
-            let sy = y + j;
-            if sy < 0 || sy >= ch {
+        read_pixels(&self.pixmap, (x, y), (w, h))
+    }
+}
+
+pub(crate) fn write_pixels(pixmap: &mut Pixmap, data: &[u8], (w, h): (u32, u32), (dx, dy): (i32, i32)) {
+    let (cw, ch) = (pixmap.width() as i32, pixmap.height() as i32);
+    let px = pixmap.data_mut();
+    for y in 0..h as i32 {
+        let ty = dy + y;
+        if ty < 0 || ty >= ch {
+            continue;
+        }
+        for x in 0..w as i32 {
+            let tx = dx + x;
+            if tx < 0 || tx >= cw {
                 continue;
             }
-            for i in 0..w as i32 {
-                let sx = x + i;
-                if sx < 0 || sx >= cw {
-                    continue;
-                }
-                let s = ((sy * cw + sx) * 4) as usize;
-                let d = ((j as u32 * w + i as u32) * 4) as usize;
-                let a = px[s + 3] as u32;
-                if a == 0 {
-                    continue;
-                }
-                let un = |c: u8| (((c as u32 * 255) + a / 2) / a).min(255) as u8;
-                out[d] = un(px[s]);
-                out[d + 1] = un(px[s + 1]);
-                out[d + 2] = un(px[s + 2]);
-                out[d + 3] = a as u8;
-            }
+            let s = ((y as u32 * w + x as u32) * 4) as usize;
+            let d = ((ty * cw + tx) * 4) as usize;
+            let a = data[s + 3] as u32;
+            let pm = |c: u8| ((c as u32 * a + 127) / 255) as u8;
+            px[d] = pm(data[s]);
+            px[d + 1] = pm(data[s + 1]);
+            px[d + 2] = pm(data[s + 2]);
+            px[d + 3] = a as u8;
         }
-        out
     }
+}
+
+pub(crate) fn read_pixels(pixmap: &Pixmap, (x, y): (i32, i32), (w, h): (u32, u32)) -> Vec<u8> {
+    let mut out = vec![0u8; (w * h * 4) as usize];
+    let (cw, ch) = (pixmap.width() as i32, pixmap.height() as i32);
+    let px = pixmap.data();
+    for j in 0..h as i32 {
+        let sy = y + j;
+        if sy < 0 || sy >= ch {
+            continue;
+        }
+        for i in 0..w as i32 {
+            let sx = x + i;
+            if sx < 0 || sx >= cw {
+                continue;
+            }
+            let s = ((sy * cw + sx) * 4) as usize;
+            let d = ((j as u32 * w + i as u32) * 4) as usize;
+            let a = px[s + 3] as u32;
+            if a == 0 {
+                continue;
+            }
+            let un = |c: u8| (((c as u32 * 255) + a / 2) / a).min(255) as u8;
+            out[d] = un(px[s]);
+            out[d + 1] = un(px[s + 1]);
+            out[d + 2] = un(px[s + 2]);
+            out[d + 3] = a as u8;
+        }
+    }
+    out
 }
 
 pub(crate) struct ImageView {

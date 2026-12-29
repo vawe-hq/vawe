@@ -1267,13 +1267,17 @@ fn op_ve_gl_buffer_read(state: &mut OpState, ctx: u32, target: u32, offset: f64,
     Ok(true)
 }
 
-/// Reads the canvas back into the page frames (Chrome's composite) and, without `preserveDrawingBuffer`, clears it.
+/// Reads the canvas back into the page frames (Chrome's composite) and, without `preserveDrawingBuffer`, clears it. `seen` false: a frame
+/// nobody looks at, so it is only cleared.
 #[op2(fast)]
-fn op_ve_gl_present(state: &mut OpState, ctx: u32) -> Result<(), JsErrorBox> {
+fn op_ve_gl_present(state: &mut OpState, ctx: u32, seen: bool) -> Result<(), JsErrorBox> {
     let (_lock, a, c) = current(state, ctx)?;
-    let rgba = c.read_back(&a.gl);
+    let rgba = if seen { c.read_back(&a.gl) } else { Vec::new() };
     if !has(c, FLAG_PRESERVE) {
         c.clear(&a.gl);
+    }
+    if !seen {
+        return Ok(());
     }
     let frame =
         CanvasFrame { width: c.width.max(1) as u32, height: c.height.max(1) as u32, version: FRAMES.fetch_add(1, Ordering::Relaxed), rgba: rgba.into() };
@@ -1305,11 +1309,8 @@ fn op_ve_gl_source(state: &mut OpState, kind: u32, id: u32, w: u32, h: u32, #[st
     let staged = match kind {
         0 => {
             let s = state.borrow_mut::<PageState>();
-            Some(match s.canvases.get(&id) {
-                Some(c) => {
-                    let (w, h) = (c.pixmap().width(), c.pixmap().height());
-                    (w, h, c.get_image_data(0, 0, w, h))
-                }
+            Some(match s.canvas_pixels(id) {
+                Some(p) => (p.width(), p.height(), unpremultiplied(p.data())),
                 None => (w, h, vec![0; (w * h * 4) as usize]),
             })
         }

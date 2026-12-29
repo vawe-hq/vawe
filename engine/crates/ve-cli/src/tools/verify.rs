@@ -146,7 +146,7 @@ pub type Plan = (Vec<f64>, (u32, u32), Vec<f64>);
 pub fn plan(source: &PageSource, opts: &VerifyOpts) -> Result<Plan, CliError> {
     let times = match &opts.at {
         Some(t) => t.clone(),
-        None => default_times(source.meta_duration()?),
+        None => default_times(source.duration()?),
     };
     let size = match opts.size {
         Some(s) => s,
@@ -158,7 +158,7 @@ pub fn plan(source: &PageSource, opts: &VerifyOpts) -> Result<Plan, CliError> {
             .map_err(|e| CliError::new(ExitCode::Usage, format!("<meta name=\"verify-size\">: {}", e.error), e.fix))?
             .unwrap_or(DEFAULT_SIZE),
     };
-    let duration = source.meta_duration().ok();
+    let duration = source.duration().ok();
     let seeks = times.iter().map(|t| chrome_seek(*t, duration, page_fps(source))).collect();
     Ok((times, size, seeks))
 }

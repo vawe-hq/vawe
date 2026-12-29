@@ -46,7 +46,9 @@ pub struct PageState {
     pub loaded_fonts: Vec<FontFaceDecl>,
     pub eval_result: Option<String>,
     /// The 2d canvases a script drew on, by the node id of their `<canvas>`.
-    pub canvases: BTreeMap<u32, ve_canvas::Canvas>,
+    pub canvases: BTreeMap<u32, ve_canvas::DeferredCanvas>,
+    /// The pixels a pattern or an `ImageBitmap` took from a canvas, by the key the script holds.
+    pub kept_pictures: BTreeMap<u32, ve_canvas::Picture>,
     pub canvas_frames: BTreeMap<NodeId, CanvasFrame>,
     pub images: HashMap<String, Option<Arc<ve_canvas::Bitmap>>>,
     /// The urls of the SVG images with HTML in `images`, oldest first: a page that redraws its HTML each frame makes a new one each time.
@@ -96,6 +98,7 @@ impl PageState {
             loaded_fonts: Vec::new(),
             eval_result: None,
             canvases: BTreeMap::new(),
+            kept_pictures: BTreeMap::new(),
             canvas_frames: BTreeMap::new(),
             images: HashMap::new(),
             html_images: Default::default(),
@@ -158,6 +161,12 @@ impl PageState {
         }
     }
 
+    /// CSS animations start when their style is first resolved: on load, at time 0, not at the first frame a worker seeks.
+    pub fn seek_timeline(&mut self, t_ms: f64) {
+        self.sync_css_animations();
+        self.timeline.seek(t_ms);
+    }
+
     /// Starts, retimes and cancels the CSS animations the style sheets and inline styles ask for.
     pub fn sync_css_animations(&mut self) {
         self.prepare_styles();
@@ -185,6 +194,12 @@ impl PageState {
         if self.animated_at != Some((self.timeline.version(), self.document.version())) {
             self.sample();
         }
+    }
+
+    /// The pixels of 2d canvas `id`, drawn now if its calls still wait; `None` when no script drew on it.
+    pub fn canvas_pixels(&mut self, id: u32) -> Option<Arc<ve_canvas::Bitmap>> {
+        let PageState { host, canvases, .. } = self;
+        canvases.get_mut(&id).map(|c| c.pixels(&mut crate::ops::HostText(&mut **host)))
     }
 
     /// Every animated value at the current time, handed to the host.

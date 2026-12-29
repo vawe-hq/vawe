@@ -1,5 +1,5 @@
-// Canvas 2d: the script half. Calls are recorded as `[name, ...args]` and replayed by ve-canvas (Rust) in one batch
-// when a result is needed (getImageData, measureText, drawImage of another canvas) and at the end of every seek.
+// Canvas 2d: the script half. Calls are recorded as `[name, ...args]` and go to ve-canvas (Rust) in one batch when an answer
+// is needed (getImageData, measureText), after a drawImage of another canvas, and at the end of every seek.
 (() => {
   'use strict';
   const ops = __ve.ops;
@@ -21,6 +21,7 @@
   const sourceRef = (src) => {
     if (src && src._canvasId !== undefined) return { c: src._canvasId };
     if (src && src._webgl) return { u: src._webgl._snapshot() };
+    if (src && src._kept) return src._kept;
     if (src && src._src) return sourceRef(src._src);
     if (src && src.tagName === 'CANVAS') { src.getContext('2d'); src._ctx2d?._flush(); return { c: src._id }; }
     if (src && src.tagName === 'IMG') return { u: src.src };
@@ -32,10 +33,20 @@
     if (src && src.tagName === 'IMG') return [src.naturalWidth, src.naturalHeight];
     return [src.width, src.height];
   };
+  const isCanvasRef = (ref) => ref.c !== undefined || ref.u?.startsWith('ve-gl:');
+  const forget = new FinalizationRegistry((key) => ops.op_ve_canvas_forget(key));
+  // The pixels of canvas `src` as they are now, for `holder` (a pattern or an ImageBitmap): later drawing on `src` does not change them.
+  const keep = (src, holder) => {
+    const ref = sourceRef(src);
+    if (!ref || !isCanvasRef(ref)) return ref;
+    const key = ops.op_ve_canvas_keep(ref.c ?? 0, src.width, src.height, ref.u ?? '');
+    forget.register(holder, key);
+    return { k: key };
+  };
   class CanvasPattern {
-    constructor(image, repetition) { this._i = image; this._r = repetition ?? 'repeat'; this._v = 0; }
+    constructor(image, repetition) { this._i = keep(image, this); this._r = repetition ?? 'repeat'; this._v = 0; }
     setTransform() {}
-    _json() { return { t: 'pat', i: sourceRef(this._i), r: this._r }; }
+    _json() { return { t: 'pat', i: this._i, r: this._r }; }
   }
   hide('CanvasGradient', CanvasGradient);
   hide('CanvasPattern', CanvasPattern);
@@ -161,7 +172,7 @@
       if (a.length !== 2 && a.length !== 4 && a.length !== 8) throw new TypeError('drawImage: bad argument count');
       this._sync();
       this._push(['drawImage', ref, ...a]);
-      if (ref.u?.startsWith('ve-gl:')) this._flush();
+      if (isCanvasRef(ref)) this._flush();
     }
     fill(a, b) { this._sync(); if (a instanceof Path2D) this._push(['fillPath', a._c, b || 'nonzero']); else this._push(['fill', a || 'nonzero']); }
     stroke(p) { this._sync(); if (p instanceof Path2D) this._push(['strokePath', p._c]); else this._push(['stroke']); }
@@ -255,7 +266,11 @@
     return ops.op_ve_canvas_data_url(this._id, this.width, this.height);
   };
   proto.toBlob = function toBlob(cb) { __ve.setTimeout(() => cb(null), 0); };
-  hide('createImageBitmap', (src) => Promise.resolve({ width: sizeOf(src)[0], height: sizeOf(src)[1], _src: src, close() {} }));
+  hide('createImageBitmap', (src) => {
+    const bitmap = { width: sizeOf(src)[0], height: sizeOf(src)[1], _src: src, close() {} };
+    bitmap._kept = keep(src, bitmap);
+    return Promise.resolve(bitmap);
+  });
 
   __ve.flushCanvases = () => { for (const c of [...live]) c._flush(); };
 })();

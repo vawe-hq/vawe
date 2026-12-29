@@ -4,7 +4,7 @@ use std::time::Instant;
 use regex::Regex;
 use ve_dom::Document;
 use ve_encode::{EncodeConfig, FfmpegSink, Frame, FrameSink, PixelFormat, Quality};
-use ve_render::{FrameSource, PageRenderer};
+use ve_render::{FrameSource, PageRenderer, PageSetup};
 use ve_style::{StyleSources, collect_style_sources};
 
 use crate::exit::{CliError, ExitCode};
@@ -20,12 +20,7 @@ pub struct PageSource {
     pub html: String,
     pub doc: Document,
     pub styles: StyleSources,
-    /// The query string the page reads as `location.search`, with its `?`, or empty.
-    pub search: String,
-    /// The vawe checkout that `/core/...` urls resolve against; `$VAWE_ROOT` or the page folder when `None`.
-    pub root: Option<PathBuf>,
-    /// The fps the page is told it renders at (`vawe.renderFps`).
-    pub render_fps: f64,
+    pub setup: PageSetup,
 }
 
 /// The root when `--root` is not given: `$VAWE_ROOT` wins (the contract root reads it), else the `$VAWE_REPO` checkout.
@@ -46,28 +41,29 @@ impl PageSource {
         let base = path.parent().map(Path::to_path_buf).unwrap_or_default();
         let mut page = PageSource::from_html(&html, &base);
         page.path = path.to_path_buf();
-        page.root = default_root();
+        page.setup.root = default_root();
         Ok(page)
     }
 
-    pub fn with_search(mut self, search: &str) -> PageSource {
-        self.search = search.to_string();
-        self
+    /// A `setup` with no root gets the default one.
+    pub fn with_setup(self, setup: PageSetup) -> PageSource {
+        let root = setup.root.clone();
+        PageSource { setup, ..self }.with_root(root.as_deref())
     }
 
     pub fn with_fps(mut self, fps: f64) -> PageSource {
-        self.render_fps = fps;
+        self.setup.render_fps = fps;
         self
     }
 
     pub fn with_root(mut self, root: Option<&Path>) -> PageSource {
-        self.root = root.map(Path::to_path_buf).or_else(default_root);
+        self.setup.root = root.map(Path::to_path_buf).or_else(default_root);
         self
     }
 
     pub fn contract_root(&self) -> PathBuf {
         let page = if self.path.as_os_str().is_empty() { self.base_dir.join("page.html") } else { self.path.clone() };
-        ve_js::contract_root(&page, self.root.clone())
+        ve_js::contract_root(&page, self.setup.root.clone())
     }
 
     /// What the page takes from the vawe checkout and its root does not hold. The page clock and `window.seek` are built in.
@@ -92,20 +88,14 @@ impl PageSource {
     pub fn from_html(html: &str, base_dir: &Path) -> PageSource {
         let doc = Document::parse(html);
         let styles = collect_style_sources(&doc, base_dir);
-        PageSource {
-            path: PathBuf::new(),
-            base_dir: base_dir.to_path_buf(),
-            html: html.to_string(),
-            doc,
-            styles,
-            search: String::new(),
-            root: None,
-            render_fps: ve_render::STILL_FPS,
-        }
+        PageSource { path: PathBuf::new(), base_dir: base_dir.to_path_buf(), html: html.to_string(), doc, styles, setup: PageSetup::default() }
     }
 
-    /// `<meta name="duration">` in seconds.
-    pub fn meta_duration(&self) -> Result<f64, CliError> {
+    /// The length the page was opened with, else its `<meta name="duration">`, in seconds.
+    pub fn duration(&self) -> Result<f64, CliError> {
+        if let Some(seconds) = self.setup.duration {
+            return Ok(seconds);
+        }
         let raw = self.doc.meta_content("duration").ok_or_else(|| {
             CliError::new(ExitCode::Contract, "the page has no <meta name=\"duration\">", "add <meta name=\"duration\" content=\"3\"> or pass --duration")
         })?;
@@ -113,7 +103,7 @@ impl PageSource {
             CliError::new(
                 ExitCode::Contract,
                 format!("duration {raw:?} is not a positive number of seconds"),
-                "use a number such as 12.4, or pass --duration (auto is not supported yet)",
+                "use a number such as 12.4, or pass --duration <seconds> (a page with the duration auto needs it)",
             )
         })
     }
@@ -214,7 +204,7 @@ impl FrameRenderer {
             return Err(core_error(problem));
         }
         let path = if page.path.as_os_str().is_empty() { page.base_dir.join("page.html") } else { page.path.clone() };
-        let mut inner = PageRenderer::from_html_with(&page.html, &path, size, &page.search, page.root.clone(), page.render_fps)?;
+        let mut inner = PageRenderer::from_html_with(&page.html, &path, size, page.setup.clone())?;
         inner.check_faithful()?;
         Ok(FrameRenderer { inner })
     }
@@ -233,6 +223,29 @@ impl FrameRenderer {
     /// Evaluates an expression in the page as it stands after the last frame (a promise is awaited); JSON text.
     pub fn eval_json(&mut self, expression: &str) -> Result<String, CliError> {
         Ok(self.inner.eval_json(expression)?)
+    }
+
+    pub fn seek(&mut self, t_ms: f64, layout: bool) -> Result<(), CliError> {
+        Ok(self.inner.seek(t_ms, layout)?)
+    }
+
+    pub fn own_page_seeks(&mut self) -> Result<(), CliError> {
+        Ok(self.inner.own_page_seeks()?)
+    }
+
+    /// The page as it stands, with no seek; `clear` keeps the alpha of its ground.
+    pub fn frame_now(&mut self, clear: bool) -> Result<Frame, CliError> {
+        let frame = self.inner.frame_now(clear)?;
+        self.inner.check_faithful()?;
+        Ok(frame)
+    }
+
+    pub fn problems(&mut self) -> Vec<String> {
+        self.inner.problems()
+    }
+
+    pub fn console(&mut self) -> Vec<(String, String)> {
+        self.inner.console()
     }
 }
 
@@ -290,7 +303,6 @@ pub type Still = (f64, PathBuf, Option<(u32, u32)>);
 #[derive(Clone, Debug)]
 pub struct RenderOpts {
     pub fps: f64,
-    pub duration: Option<f64>,
     pub from: Option<f64>,
     pub to: Option<f64>,
     pub size: (u32, u32),
@@ -299,20 +311,19 @@ pub struct RenderOpts {
     pub workers: Option<usize>,
     pub videotoolbox: bool,
     pub fake: bool,
-    pub search: String,
     pub prores: bool,
-    pub root: Option<PathBuf>,
+    /// Write ProRes 4444 with the alpha of the page instead of an mp4.
+    pub alpha: bool,
     pub timings: bool,
+    /// Print `progress <frames written> <frames>` on stderr while it runs.
+    pub progress: bool,
     pub hash_frames: Option<PathBuf>,
     pub motion: Option<PathBuf>,
     pub still: Option<Still>,
 }
 
 pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliError> {
-    let duration = match opts.duration {
-        Some(d) => d,
-        None => page.meta_duration()?,
-    };
+    let duration = page.duration()?;
     if !(duration.is_finite() && duration > 0.0 && duration <= MAX_DURATION_SECS) {
         return Err(CliError::new(
             ExitCode::Usage,
@@ -351,8 +362,9 @@ pub fn plan_for(page: &PageSource, opts: &RenderOpts) -> Result<RenderPlan, CliE
     Ok(RenderPlan { fps: opts.fps, first_frame, frames, size, blur: opts.blur, workers, grow: opts.workers.is_none() })
 }
 
-pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliError> {
-    let page = PageSource::load(path)?.with_search(&opts.search).with_root(opts.root.as_deref());
+pub fn run_render(path: &Path, setup: PageSetup, opts: &RenderOpts, out: &Path) -> Result<(), CliError> {
+    let setup = PageSetup { render_fps: opts.fps, clear: opts.alpha, ..setup };
+    let page = PageSource::load(path)?.with_setup(setup.clone());
     let plan = plan_for(&page, opts)?;
     if !opts.fake {
         let report = crate::check::check_source(&page);
@@ -367,7 +379,7 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
             height: plan.size.1,
             fps: plan.fps,
             format: PixelFormat::Rgba8,
-            quality: opts.quality,
+            quality: if opts.alpha { Quality::Alpha } else { opts.quality },
             videotoolbox: opts.videotoolbox,
             audio: None,
             prores: opts.prores.then(|| ve_encode::prores_path(out)),
@@ -377,15 +389,15 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
     let start = Instant::now();
     let size = plan.size;
     let fake = opts.fake;
-    let search = opts.search.clone();
-    let root = opts.root.clone();
-    let fps = plan.fps;
     let factory = move || -> Result<Box<dyn Renderer>, CliError> {
         if fake {
             return Ok(Box::new(FakeRenderer::new(size)));
         }
-        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_search(&search).with_root(root.as_deref()).with_fps(fps), size)?))
+        Ok(Box::new(FrameRenderer::new(&PageSource::load(path)?.with_setup(setup.clone()), size)?))
     };
+    if opts.progress {
+        sink = Box::new(ProgressSink { inner: sink, done: 0, frames: plan.frames, told: start });
+    }
     let mut motion = opts.motion.as_ref().map(|_| MotionAnalyzer::new(plan.fps, plan.first_frame));
     let rendered = match motion.take() {
         Some(analyzer) => {
@@ -422,6 +434,34 @@ pub fn run_render(path: &Path, opts: &RenderOpts, out: &Path) -> Result<(), CliE
         );
     }
     Ok(())
+}
+
+/// Tells whoever runs the render how far it is, at most five times a second.
+struct ProgressSink {
+    inner: Box<dyn FrameSink>,
+    done: u64,
+    frames: u64,
+    told: Instant,
+}
+
+impl FrameSink for ProgressSink {
+    fn write_frame(&mut self, frame: &Frame) -> Result<(), ve_encode::EncodeError> {
+        self.inner.write_frame(frame)?;
+        self.done += 1;
+        if self.done == self.frames || self.told.elapsed().as_millis() >= 200 {
+            self.told = Instant::now();
+            eprintln!("progress {} {}", self.done, self.frames);
+        }
+        Ok(())
+    }
+
+    fn finish(&mut self) -> Result<ve_encode::EncodeSummary, ve_encode::EncodeError> {
+        self.inner.finish()
+    }
+
+    fn abort(&mut self) {
+        self.inner.abort();
+    }
 }
 
 /// One line per frame: index and the fnv1a hash of its bytes.
@@ -471,9 +511,8 @@ fn render_meta(page: &Path, plan: &RenderPlan, opts: &RenderOpts, out: &Path, fr
     ])
 }
 
-pub fn run_still(path: &Path, t_secs: f64, size: (u32, u32), out: &Path, root: Option<&Path>) -> Result<(), CliError> {
-    let page = PageSource::load(path)?.with_root(root);
-    let frame = FrameRenderer::new(&page, size)?.frame_at(t_secs * 1000.0)?;
+pub fn run_still(page: &PageSource, t_secs: f64, size: (u32, u32), out: &Path) -> Result<(), CliError> {
+    let frame = FrameRenderer::new(page, size)?.frame_at(t_secs * 1000.0)?;
     ve_encode::write_png(&frame, out)?;
     println!("still at {t_secs} s: {}", out.display());
     Ok(())
@@ -531,7 +570,6 @@ mod tests {
     fn opts(workers: usize) -> RenderOpts {
         RenderOpts {
             fps: 10.0,
-            duration: None,
             from: None,
             to: None,
             size: (4, 2),
@@ -540,14 +578,18 @@ mod tests {
             workers: Some(workers),
             videotoolbox: false,
             fake: false,
-            search: String::new(),
             prores: false,
-            root: None,
+            alpha: false,
             timings: false,
+            progress: false,
             hash_frames: None,
             motion: None,
             still: None,
         }
+    }
+
+    fn lasting(seconds: f64) -> PageSource {
+        PageSource::from_html(PAGE, Path::new(".")).with_setup(PageSetup { duration: Some(seconds), ..Default::default() })
     }
 
     #[test]
@@ -578,7 +620,7 @@ mod tests {
         assert_eq!(bad(RenderOpts { from: Some(f64::NAN), ..opts(1) }).code, ExitCode::Usage);
         assert_eq!(bad(RenderOpts { from: Some(-1.0), ..opts(1) }).code, ExitCode::Usage);
         assert_eq!(bad(RenderOpts { to: Some(f64::INFINITY), ..opts(1) }).code, ExitCode::Usage);
-        assert_eq!(bad(RenderOpts { duration: Some(f64::NAN), ..opts(1) }).code, ExitCode::Usage);
+        assert_eq!(plan_for(&lasting(f64::NAN), &opts(1)).unwrap_err().code, ExitCode::Usage);
         assert_eq!(bad(RenderOpts { from: Some(0.2), to: Some(0.2), ..opts(1) }).code, ExitCode::Usage);
         assert_eq!(bad(RenderOpts { from: Some(0.21), to: Some(0.24), ..opts(1) }).code, ExitCode::Usage, "no frame inside the range");
     }
@@ -615,7 +657,7 @@ mod tests {
     fn the_page_reads_params_as_location_search_before_its_scripts_run() {
         let html = "<meta name=duration content=0.5><body><script>document.body.style.background = new URLSearchParams(location.search).get('c') + location.search.length;</script>";
         let search = crate::params::search_for(&["c=red".to_string(), "x=1".to_string()]).unwrap();
-        let page = PageSource::from_html(html, Path::new(".")).with_search(&search);
+        let page = PageSource::from_html(html, Path::new(".")).with_setup(PageSetup { search: search.clone(), ..Default::default() });
         let r = FrameRenderer::new(&page, (4, 2));
         assert!(r.is_ok(), "{:?}", r.err().map(|e| e.error));
         let mut js = ve_js::JsPage::from_html(html, Path::new("/x/page.html"), ve_js::PageOptions { search: search.clone(), ..Default::default() }).unwrap();
@@ -683,8 +725,8 @@ mod tests {
         assert!(plan_for(&page, &RenderOpts { size: (100_000, 100_000), ..opts(1) }).is_err());
         assert!(plan_for(&page, &RenderOpts { fps: 10_000.0, ..opts(1) }).is_err());
         assert!(plan_for(&page, &RenderOpts { fps: f64::NAN, ..opts(1) }).is_err());
-        assert!(plan_for(&page, &RenderOpts { duration: Some(1e9), ..opts(1) }).is_err());
-        assert!(plan_for(&page, &RenderOpts { duration: Some(f64::INFINITY), ..opts(1) }).is_err());
-        assert!(plan_for(&page, &RenderOpts { fps: 240.0, duration: Some(3600.0), ..opts(1) }).is_ok());
+        assert!(plan_for(&lasting(1e9), &opts(1)).is_err());
+        assert!(plan_for(&lasting(f64::INFINITY), &opts(1)).is_err());
+        assert!(plan_for(&lasting(3600.0), &RenderOpts { fps: 240.0, ..opts(1) }).is_ok());
     }
 }

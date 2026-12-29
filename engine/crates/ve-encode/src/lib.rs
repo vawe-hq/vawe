@@ -80,6 +80,8 @@ pub enum Quality {
     Final,
     Draft,
     Small,
+    /// ProRes 4444 with the alpha of the frames.
+    Alpha,
 }
 
 #[derive(Clone, Debug)]
@@ -129,8 +131,32 @@ const PRORES_ARGS: [&str; 20] = [
 
 const DITHER: &str = "noise=alls=3:allf=t:all_seed=7";
 
+const PRORES_4444_ARGS: [&str; 20] = [
+    "-vf",
+    "scale=out_color_matrix=bt709:out_range=tv,format=yuva444p10le,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv",
+    "-c:v",
+    "prores_ks",
+    "-profile:v",
+    "4",
+    "-pix_fmt",
+    "yuva444p10le",
+    "-alpha_bits",
+    "16",
+    "-vendor",
+    "apl0",
+    "-colorspace",
+    "bt709",
+    "-color_primaries",
+    "bt709",
+    "-color_trc",
+    "bt709",
+    "-color_range",
+    "tv",
+];
+
 fn codec_args(quality: Quality, videotoolbox: bool) -> Vec<&'static str> {
     match (quality, videotoolbox) {
+        (Quality::Alpha, _) => PRORES_4444_ARGS.to_vec(),
         (Quality::Draft, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "20M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
         (Quality::Small, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "6M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
         (Quality::Final, true) => vec!["-c:v", "h264_videotoolbox", "-b:v", "60M", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],

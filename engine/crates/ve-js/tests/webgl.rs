@@ -69,6 +69,22 @@ fn webgl_frames_are_equal_across_pages() {
     assert_eq!(a, b);
 }
 
+#[test]
+fn a_frame_drawn_while_only_boxes_were_read_shows_at_the_next_look() {
+    let once = FIELD.replace("preserveDrawingBuffer: true", "preserveDrawingBuffer: false");
+    let Some(mut p) = open("unread", &once) else { return };
+    let green = |p: &mut JsPage| p.with_state(|s| s.canvas_frames.values().next().map(|f| f.rgba[1]));
+    p.eval_json("window.draw(0.5)").unwrap();
+    p.seek_as(0.0, true).unwrap();
+    assert_eq!(green(&mut p), None, "a seek for boxes reads no pixels back");
+    p.seek(40.0).unwrap();
+    assert_eq!(green(&mut p), Some(128), "the page did not draw again, so its last frame stays");
+    p.eval_json("window.draw(0.25)").unwrap();
+    p.seek_as(80.0, true).unwrap();
+    p.flush_canvases().unwrap();
+    assert_eq!(green(&mut p), Some(64));
+}
+
 const MSAA: &str = r#"<body><script>
 const canvas = document.createElement('canvas'); canvas.width = 16; canvas.height = 16; document.body.appendChild(canvas);
 const gl = canvas.getContext('webgl2');

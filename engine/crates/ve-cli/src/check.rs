@@ -163,7 +163,7 @@ fn run_problems(page: &PageSource) -> Result<Option<String>, CliError> {
         ExitCode::Contract => Ok(Some(e.error)),
         _ => Err(e),
     };
-    let duration = match page.meta_duration() {
+    let duration = match page.duration() {
         Ok(d) => d.min(MAX_DURATION_SECS),
         Err(e) => return found(e),
     };
@@ -171,7 +171,7 @@ fn run_problems(page: &PageSource) -> Result<Option<String>, CliError> {
         Ok(r) => r,
         Err(e) => return found(e),
     };
-    let last = (duration - 1.0 / page.render_fps).max(0.0);
+    let last = (duration - 1.0 / page.setup.render_fps).max(0.0);
     for t in [0.0, last / 2.0, last] {
         if let Err(e) = renderer.frame_at(t * 1000.0) {
             return found(e);

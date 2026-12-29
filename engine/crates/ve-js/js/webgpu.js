@@ -61,8 +61,8 @@
   hide('OffscreenCanvas', OffscreenCanvas);
 
   const flush2d = __ve.flushCanvases;
-  __ve.flushCanvases = () => {
-    if (flush2d) flush2d();
+  __ve.flushCanvases = (seen) => {
+    if (flush2d) flush2d(seen);
     for (const c of canvases) {
       sync(c);
       ops.op_ve_gpu_canvas_present(c._gpu.id, c._gpu.ctx);

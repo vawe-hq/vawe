@@ -41,9 +41,11 @@ fn over_white(c: Rgba) -> Rgba {
     Rgba { r: mix(c.r), g: mix(c.g), b: mix(c.b), a: 255 }
 }
 
-/// The list drawn at the design size, scaled into the frame of `out`.
-pub fn fit_list(mut list: DisplayList, design: &Design, out: (u32, u32)) -> DisplayList {
-    list.background = over_white(list.background);
+/// The list drawn at the design size, scaled into the frame of `out`; with `clear` the ground keeps its own alpha.
+pub fn fit_list(mut list: DisplayList, design: &Design, out: (u32, u32), clear: bool) -> DisplayList {
+    if !clear {
+        list.background = over_white(list.background);
+    }
     if design.size == out {
         return list;
     }
@@ -91,14 +93,22 @@ mod tests {
     fn a_full_size_list_is_left_alone() {
         let list = DisplayList { width: 1920, height: 1080, background: Rgba { a: 255, ..Rgba::default() }, items: vec![] };
         let design = Design::for_output(None, (1920, 1080));
-        assert_eq!(fit_list(list.clone(), &design, (1920, 1080)), list);
+        assert_eq!(fit_list(list.clone(), &design, (1920, 1080), false), list);
+    }
+
+    #[test]
+    fn a_clear_list_keeps_the_alpha_of_its_ground() {
+        let list = DisplayList { width: 1920, height: 1080, background: Rgba::default(), items: vec![] };
+        let design = Design::for_output(None, (1920, 1080));
+        assert_eq!(fit_list(list.clone(), &design, (1920, 1080), true).background.a, 0);
+        assert_eq!(fit_list(list, &design, (1920, 1080), false).background.a, 255);
     }
 
     #[test]
     fn a_draft_list_is_wrapped_in_one_scale() {
         let list = DisplayList { width: 1920, height: 1080, background: Rgba { a: 255, ..Rgba::default() }, items: vec![] };
         let design = Design::for_output(None, (480, 270));
-        let fitted = fit_list(list, &design, (480, 270));
+        let fitted = fit_list(list, &design, (480, 270), false);
         assert_eq!((fitted.width, fitted.height), (480, 270));
         let Some(DisplayItem::PushLayer(p)) = fitted.items.first() else { panic!("no scale layer") };
         assert_eq!(p.transform.0, [0.25, 0.0, 0.0, 0.25, 0.0, 0.0]);

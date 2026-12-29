@@ -68,17 +68,24 @@ impl Shutter {
     }
 }
 
-/// Mean of equal-size frames (linear averaging in 8-bit; the gpu agent may move this to linear light).
+/// Mean of equal-size frames in 8-bit. Colours weigh as much as their alpha, so an edge that moves over nothing does not darken.
 pub fn accumulate(frames: &[Frame]) -> Option<Frame> {
     let first = frames.first()?;
     let n = frames.len() as u32;
-    let mut sums = vec![0u32; first.data.len()];
+    let mut sums = vec![[0u32; 4]; first.data.len() / 4];
     for f in frames {
-        for (s, b) in sums.iter_mut().zip(&f.data) {
-            *s += *b as u32;
+        for (sum, &[r, g, b, a]) in sums.iter_mut().zip(f.data.as_chunks::<4>().0) {
+            for (s, c) in sum.iter_mut().zip([r, g, b]) {
+                *s += u32::from(c) * u32::from(a);
+            }
+            sum[3] += u32::from(a);
         }
     }
-    let data = sums.into_iter().map(|sum| ((sum + n / 2) / n) as u8).collect();
+    let mean = |[r, g, b, a]: [u32; 4]| match a {
+        0 => [0; 4],
+        _ => [((r + a / 2) / a) as u8, ((g + a / 2) / a) as u8, ((b + a / 2) / a) as u8, ((a + n / 2) / n) as u8],
+    };
+    let data = sums.into_iter().flat_map(mean).collect();
     Some(Frame { width: first.width, height: first.height, format: first.format, data })
 }
 

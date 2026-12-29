@@ -203,7 +203,11 @@ WEBGL_stencil_texturing:[{DEPTH_STENCIL_TEXTURE_MODE_WEBGL:37098,STENCIL_INDEX_W
     _id(o) { return o ? o._id : 0; }
     _own(o) { if (o) this._objs.set(`${o.constructor.name}:${o._id}`, o); return o; }
     _lookup(cls, id) { return id ? this._objs.get(`${cls}:${id}`) ?? null : null; }
-    _touch() { if (this._drawFb === null) this._dirty = true; }
+    _touch() {
+      if (this._drawFb !== null) return;
+      if (this._unread) { this._unread = false; ops.op_ve_gl_present(this._c, false); }
+      this._dirty = true;
+    }
     _resize() {
       const c = this._canvas;
       if (c.width === this._w && c.height === this._h) return;
@@ -212,13 +216,17 @@ WEBGL_stencil_texturing:[{DEPTH_STENCIL_TEXTURE_MODE_WEBGL:37098,STENCIL_INDEX_W
       ops.op_ve_gl_resize(this._c, this._w, this._h);
       this._dirty = true;
     }
-    _present() {
+    // `seen` false: nobody looks at this frame, so it stays in the drawing buffer until a later read or the next draw.
+    _present(seen) {
       this._resize();
       if (!this._dirty) return;
+      this._unread = !seen;
+      if (!seen) return;
       this._dirty = false;
-      ops.op_ve_gl_present(this._c);
+      ops.op_ve_gl_present(this._c, true);
     }
     _snapshot() {
+      if (this._unread) this._present(true);
       this._resize();
       return ops.op_ve_gl_snapshot(this._c);
     }
@@ -502,6 +510,7 @@ WEBGL_stencil_texturing:[{DEPTH_STENCIL_TEXTURE_MODE_WEBGL:37098,STENCIL_INDEX_W
     copyTexImage2D(target, level, ifmt, x, y, w, h, border) { this._fromDefault(() => this._s('CopyTexImage2D', target, level, ifmt, x, y, w, h, border)); }
     copyTexSubImage2D(target, level, xo, yo, x, y, w, h) { this._fromDefault(() => this._s('CopyTexSubImage2D', target, level, xo, yo, x, y, w, h)); }
     readPixels(x, y, w, h, format, type, dst, dstOffset = 0) {
+      if (this._unread) this._present(true);
       if (typeof dst === 'number') return void this._fromDefault(() => this._d('ReadPixels', [x, y, w, h, format, type], null, dst));
       if (!dst) return this._error(0x0501);
       const bytes = viewBytes(dst, dstOffset);
@@ -866,8 +875,8 @@ WEBGL_stencil_texturing:[{DEPTH_STENCIL_TEXTURE_MODE_WEBGL:37098,STENCIL_INDEX_W
   }
 
   const flushBefore = __ve.flushCanvases;
-  __ve.flushCanvases = () => {
-    if (flushBefore) flushBefore();
-    for (const c of live) c._present();
+  __ve.flushCanvases = (seen) => {
+    if (flushBefore) flushBefore(seen);
+    for (const c of live) c._present(seen);
   };
 })();

@@ -93,6 +93,8 @@ pub struct PageOptions {
     pub host: Option<Box<dyn PageHost>>,
     /// The query string `location.search` reports, with its `?`, or empty.
     pub search: String,
+    /// A script run after the page contract and before every script of the page, or empty.
+    pub init: String,
     pub limits: Limits,
 }
 
@@ -108,6 +110,7 @@ impl Default for PageOptions {
             duration: None,
             host: None,
             search: String::new(),
+            init: String::new(),
             limits: Limits::default(),
         }
     }
@@ -260,7 +263,7 @@ impl JsPage {
         let mut document = Document::parse(html);
         host.prepare(&mut document);
         let mut page = JsPage::with_document(document, host, env, facts, options.limits)?;
-        page.run_page()?;
+        page.run_page(&options.init)?;
         Ok(page)
     }
 
@@ -298,8 +301,11 @@ impl JsPage {
         self.run_script("ve:contract", &install)
     }
 
-    fn run_page(&mut self) -> Result<(), JsError> {
+    fn run_page(&mut self, init: &str) -> Result<(), JsError> {
         self.install_contract()?;
+        if !init.is_empty() {
+            self.run_script("ve:init", init)?;
+        }
         let env = self.env();
         let page_url = ModuleSpecifier::parse(&env.page_url).expect("page url");
         let scripts = self.page_scripts();
@@ -481,14 +487,25 @@ impl JsPage {
 
     /// Moves the timeline to `t_ms`, then runs the page's `window.__pageSeek(t)` to the end, as `seekAll` does.
     pub fn seek(&mut self, t_ms: f64) -> Result<(), JsError> {
-        self.with_state(|s| {
-            // CSS animations start when their style is first resolved: on load, at time 0, not at the first frame a worker seeks.
-            s.sync_css_animations();
-            s.timeline.seek(t_ms)
-        });
-        self.run_async("seek", format!("globalThis.__veSeek({})", t_ms / 1000.0), self.limits.seek_timeout)?;
+        self.seek_as(t_ms, false)
+    }
+
+    /// As `seek`; with `layout` the page is told that only its boxes and text are read (`vawe.layoutSeek`), so it may skip drawing pixels.
+    pub fn seek_as(&mut self, t_ms: f64, layout: bool) -> Result<(), JsError> {
+        self.with_state(|s| s.seek_timeline(t_ms));
+        self.run_async("seek", format!("globalThis.__veSeek({}, {layout})", t_ms / 1000.0), self.limits.seek_timeout)?;
         self.run_queued_tasks();
         Ok(())
+    }
+
+    /// Hands the engine what the page drew on its canvases since the last seek.
+    pub fn flush_canvases(&mut self) -> Result<(), JsError> {
+        self.run_script("ve:flush", "__ve.flushCanvases(true)")
+    }
+
+    /// From here on a `window.__pageSeek(t)` that code in the page calls moves CSS animations as `seek` does.
+    pub fn own_page_seeks(&mut self) -> Result<(), JsError> {
+        self.run_script("ve:own-seeks", "__veOwnSeeks()")
     }
 
     /// One poll of the event loop, without waiting: WebGPU reports the errors of the seek's GPU calls from queued tasks.

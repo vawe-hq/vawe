@@ -288,6 +288,52 @@ fn canvas_2d_draws_and_reads_back() {
     assert_eq!(drawn, 1);
 }
 
+const PIXEL: &str = "const px = (c, x) => [...c.getContext('2d').getImageData(x, 0, 1, 1).data.slice(0, 3)].join();
+    const fill = (c, colour) => { const g = c.getContext('2d'); g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height); };
+    const make = (w) => Object.assign(document.createElement('canvas'), { width: w, height: 1 });";
+
+#[test]
+fn a_canvas_drawn_elsewhere_keeps_the_pixels_it_had_then() {
+    for (name, copy) in [
+        ("draw_image", "(tile, g, x) => g.drawImage(tile, x, 0)"),
+        ("pattern", "(tile, g, x) => { const p = g.createPattern(tile, 'repeat'); later.push(() => { g.fillStyle = p; g.fillRect(x, 0, 2, 1); }); }"),
+        ("bitmap", "async (tile, g, x) => { const b = await createImageBitmap(tile); later.push(() => g.drawImage(b, x, 0)); }"),
+    ] {
+        let mut p = open(
+            &format!("stamp_{name}"),
+            &format!(
+                "<body><script>{PIXEL}
+                window.run = async () => {{
+                  const later = [], sheet = make(4), tile = make(2), copy = {copy};
+                  fill(tile, 'red'); await copy(tile, sheet.getContext('2d'), 0);
+                  fill(tile, 'blue'); await copy(tile, sheet.getContext('2d'), 2);
+                  fill(tile, 'white');
+                  for (const f of later) f();
+                  return px(sheet, 0) + ' ' + px(sheet, 2);
+                }};</script></body>"
+            ),
+        );
+        assert_eq!(value(&mut p, "run()"), "\"255,0,0 0,0,255\"", "{name}");
+    }
+}
+
+#[test]
+fn a_canvas_wiped_by_its_size_is_new_at_each_seek() {
+    let mut p = open(
+        "canvas_resize_wipe",
+        &format!(
+            "<body><canvas id=c width=4 height=1></canvas><script>{PIXEL}
+            const c = document.getElementById('c');
+            window.__pageSeek = (t) => {{ c.width = 4; fill(c, t < 1 ? 'red' : 'blue'); }};</script></body>"
+        ),
+    );
+    let mut at = |t: f64| {
+        p.seek(t).unwrap();
+        p.with_state(|s| s.canvases.iter().map(|(id, c)| (*id, c.version)).collect::<Vec<_>>())
+    };
+    assert_ne!(at(0.0), at(2000.0), "a reader of the pixels sees that they changed");
+}
+
 fn ve_json(text: &str) -> Vec<u8> {
     text.trim_matches(['[', ']']).split(',').map(|n| n.trim().parse().unwrap()).collect()
 }

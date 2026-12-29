@@ -7,9 +7,11 @@ pub mod exit;
 pub mod fake;
 pub mod meta;
 pub mod metrics;
+pub mod page_args;
 pub mod params;
 pub mod pipeline;
 pub mod render;
+pub mod session;
 pub mod tools;
 
 use std::path::PathBuf;
@@ -17,6 +19,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 
 use exit::{CliError, EXIT_HELP, ExitCode};
+use page_args::PageArgs;
 use ve_encode::Quality;
 
 #[derive(Parser)]
@@ -33,9 +36,8 @@ enum Command {
         page: PathBuf,
         #[arg(long, default_value_t = 60.0)]
         fps: f64,
-        /// Seconds; default is the page's <meta name="duration">
-        #[arg(long)]
-        duration: Option<f64>,
+        #[command(flatten)]
+        setup: PageArgs,
         /// Start second
         #[arg(long)]
         from: Option<f64>,
@@ -80,12 +82,15 @@ enum Command {
         /// Also write camera and object motion measured from the frames to this JSON file
         #[arg(long, value_name = "PATH")]
         motion: Option<PathBuf>,
-        /// key=value the page reads as location.search; repeatable
-        #[arg(long = "param", value_name = "KEY=VALUE")]
-        params: Vec<String>,
         /// Also write <out>.prores.mov: ProRes 422 HQ tagged BT.709
         #[arg(long)]
         prores: bool,
+        /// Keep the page's transparency: write ProRes 4444 (name --out .mov)
+        #[arg(long, conflicts_with_all = ["final_quality", "small", "prores", "videotoolbox"])]
+        alpha: bool,
+        /// Print "progress <frames written> <frames>" on stderr while it runs
+        #[arg(long)]
+        progress: bool,
         /// Also write one still PNG at this second during the render
         #[arg(long, value_name = "SECONDS")]
         still_at: Option<f64>,
@@ -95,22 +100,32 @@ enum Command {
         /// WIDTHxHEIGHT for --still-at (defaults to --size)
         #[arg(long, value_name = "SIZE")]
         still_size: Option<String>,
-        /// The vawe checkout that /core/... urls resolve against; default $VAWE_ROOT, else the page folder
-        #[arg(long)]
-        root: Option<PathBuf>,
     },
     /// Render one frame to a png
     Still {
         page: PathBuf,
+        #[command(flatten)]
+        setup: PageArgs,
         #[arg(long = "t", default_value_t = 0.0)]
         t: f64,
         #[arg(long, default_value = "out.png")]
         out: PathBuf,
         #[arg(long, default_value = "1920x1080")]
         size: String,
-        /// The vawe checkout that /core/... urls resolve against; default $VAWE_ROOT, else the page folder
+        /// Keep the page's transparency instead of painting it over white
         #[arg(long)]
-        root: Option<PathBuf>,
+        alpha: bool,
+    },
+    /// Open a page and answer JSON lines on stdin: {"id":1,"op":"seek","t":4.2}, {"op":"eval","code":"..."}, {"op":"still","out":"a.png"}, {"op":"errors"}
+    Session {
+        page: PathBuf,
+        #[command(flatten)]
+        setup: PageArgs,
+        #[arg(long, default_value = "1920x1080")]
+        size: String,
+        /// The rate the page is told it renders at (vawe.renderFps)
+        #[arg(long, default_value_t = ve_render::STILL_FPS)]
+        fps: f64,
     },
     /// Say whether `render` would refuse a page: unsupported CSS and DOM APIs, else what drawing its start, middle and end reports; exits 3
     Check {
@@ -254,7 +269,7 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
         Command::Render {
             page,
             fps,
-            duration,
+            setup,
             from,
             to,
             out,
@@ -270,12 +285,12 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             timings,
             hash_frames,
             motion,
-            params,
             prores,
+            alpha,
+            progress,
             still_at,
             still_out,
             still_size,
-            root,
         } => {
             if fps.is_nan() || fps <= 0.0 {
                 return Err(CliError::new(ExitCode::Usage, "--fps must be above 0", "use for example --fps 60"));
@@ -309,7 +324,6 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
             };
             let opts = render::RenderOpts {
                 fps,
-                duration,
                 from,
                 to,
                 size,
@@ -318,17 +332,22 @@ fn dispatch(cli: Cli) -> Result<(), CliError> {
                 workers,
                 videotoolbox,
                 fake,
-                search: params::search_for(&params)?,
                 prores,
-                root,
+                alpha,
                 timings,
+                progress,
                 hash_frames,
                 motion,
                 still,
             };
-            render::run_render(&page, &opts, &out)
+            render::run_render(&page, setup.setup()?, &opts, &out)
         }
-        Command::Still { page, t, out, size, root } => render::run_still(&page, t, render::parse_size(&size)?, &out, root.as_deref()),
+        Command::Still { page, setup, t, out, size, alpha } => {
+            let mut page = setup.load(&page)?;
+            page.setup.clear = alpha;
+            render::run_still(&page, t, render::parse_size(&size)?, &out)
+        }
+        Command::Session { page, setup, size, fps } => session::run_session(setup.load(&page)?.with_fps(fps), render::parse_size(&size)?),
         Command::Check { page, root } => check::run_check(&page, root.as_deref()),
         Command::Conformance { dir, strict, chrome_ref, min_ssim } => conformance::run_conformance(&dir, strict, chrome_ref.as_deref(), min_ssim),
         Command::Verify {
