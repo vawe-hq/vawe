@@ -20,6 +20,9 @@ export function parseShard(text) {
 /** Every total-th item from the index-th, so the slow neighbours of a list land in different shards. Pure. */
 export const shardOf = (items, { index, total }) => items.filter((_, i) => i % total === index - 1);
 
+/** Films whose shaders cost 3 to 10 s a frame when WebGL is drawn on the CPU (measured on an M-series Mac, more on a CI machine). */
+export const SHADER_FILMS = ['films/examples/moth-photogram/page.html', 'films/examples/tracking-hud/page.html'];
+
 /** Deletes the old run directories directly under `runsDir`. Returns the names deleted. */
 export function pruneRuns(runsDir, keep) {
   const dirs = fs.readdirSync(runsDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);

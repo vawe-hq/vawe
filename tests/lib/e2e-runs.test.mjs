@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { oldRuns, parseShard, pruneRuns, shardOf, trackedPages, trackedFiles } from '../../harness/lib/e2e-runs.mjs';
+import { oldRuns, parseShard, pruneRuns, SHADER_FILMS, shardOf, trackedPages, trackedFiles } from '../../harness/lib/e2e-runs.mjs';
 
 const stamps = ['2026-10-01T10-00-00-000Z', '2026-10-03T10-00-00-000Z', '2026-10-02T10-00-00-000Z', '2026-10-04T10-00-00-000Z'];
 
@@ -69,6 +69,10 @@ test('the shards together hold every item exactly once, also with more shards th
     const parts = Array.from({ length: total }, (_, i) => shardOf(items, { index: i + 1, total }));
     assert.deepEqual(parts.flat().sort(), [...items].sort(), `${total} shards`);
   }
+});
+
+test('every shader film exists, so a renamed film does not go back to an hour of CI', () => {
+  for (const film of SHADER_FILMS) assert.ok(fs.existsSync(new URL(`../../${film}`, import.meta.url)), film);
 });
 
 test('CI runs every shard of e2e', () => {
