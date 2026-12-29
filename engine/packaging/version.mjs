@@ -12,7 +12,6 @@ const FILES = {
   'engine/Cargo.lock': /(\nname = "ve-[a-z]+"\nversion = ")[^"]+/g,
   'server.json': /("version": ")[^"]+/g,
   '.claude-plugin/plugin.json': /("version": ")[^"]+/,
-  'README.md': /(releases\/download\/v|vawe-engine-darwin-arm64-)\d+\.\d+\.\d+/g,
 };
 
 const stale = [];
