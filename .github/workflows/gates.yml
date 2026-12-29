@@ -1,7 +1,7 @@
 name: framework gates
 
-# Basic checks that pass on a clean checkout, and the e2e renders on every push to main.
-# The pre-push hook (.githooks/pre-push) runs the guards and unit tests locally; VAWE_E2E=1 adds the e2e.
+# Basic checks on every push to main and every pull request. The e2e renders run only by hand, before a release:
+# gh workflow run gates.yml -f e2e=true. CONTRIBUTING.md, "What runs where", says why.
 
 on:
   push:
@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gates-${{ github.ref }}
+  group: gates-${{ github.ref }}-${{ github.event_name }} # a push must not cancel the e2e run of a release
   cancel-in-progress: true
 
 jobs:
@@ -49,7 +49,7 @@ jobs:
 
   e2e:
     name: "e2e ${{ matrix.shard }}/6 (page tests and draft renders of every page film)"
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.e2e)
+    if: github.event_name == 'workflow_dispatch' && inputs.e2e
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

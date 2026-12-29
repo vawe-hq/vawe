@@ -57,7 +57,18 @@ bin/vawe-dev test                      # the whole test suite (tests/**/*.test.m
 of every film, or `cargo fmt`, `clippy` and `test` when the change can affect them.
 
 `make install-hooks` turns on the pre-commit hook (no em dash, `node --check`, doc references) and the pre-push hook (the
-`verify` plan without the film drafts and the Rust checks, which CI runs).
+`verify` plan without the film drafts and the Rust checks).
+
+### What runs where
+
+| Check | Your machine | GitHub |
+|---|---|---|
+| Static gates and unit tests | Each push | Each push to `main` and each pull request |
+| Rust checks on macOS and Linux | `bin/vawe-dev verify`, on your system only | Each change to the engine or its test pages |
+| A draft of every film | `bin/vawe-dev verify` | By hand, before a release: `gh workflow run gates.yml -f e2e=true` |
+
+GitHub does not draw the films on each push. Its machines have no graphics card, and the film drafts there took more than an
+hour. Run `bin/vawe-dev verify` before you push: it draws the films when your change can affect them.
 
 The `code-quality` gate is a **ratchet, not a threshold**. The repo has known complexity debt recorded in
 `quality/baselines/code-quality-baseline.json`; the gate fails only if your change makes a file worse than that

@@ -104,7 +104,7 @@ const STEPS = {
   engine: runEngine,
 };
 const SLOW = {
-  e2e: 'CI runs it on every push to main; VAWE_E2E=1 or `vawe-dev verify` runs it here',
+  e2e: 'VAWE_E2E=1 or `vawe-dev verify` runs it here; CI runs it only by hand, before a release',
   engine: 'CI runs it; `vawe-dev verify` runs it here',
 };
 

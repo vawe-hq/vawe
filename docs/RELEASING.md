@@ -5,7 +5,9 @@ One tag releases the CLI and the engine. They have the same version, and `packag
 ## Each release
 
 1. Run the tests on `main`: `bin/vawe-dev test`, `bin/vawe-dev e2e` and `make engine-test`.
-2. Run the `release` workflow by hand on `main`. It builds the four engine packages and publishes nothing.
+2. Run the film drafts on GitHub, on a machine with no graphics card: `gh workflow run gates.yml -f e2e=true`. Run the
+   `release` workflow by hand on `main` too: `gh workflow run release.yml`. It builds the four engine packages and
+   publishes nothing. Continue when both pass.
 3. Raise the version: `npm version minor` (or `patch`, `major`). It writes every file that holds the version, commits, and makes the tag `v<version>`.
 4. Push the commit and the tag: `git push --follow-tags`.
 5. The workflow builds each platform, makes the GitHub release with the binaries and their sha256 files, and publishes to npm.
