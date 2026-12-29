@@ -67,7 +67,7 @@ fn read_module_tree(root: &Path, page_dir: &Path, path: &Path, seen: &mut Vec<st
 /// The text of every classic script and module the page runs, and the reasons a script could not be read.
 fn script_sources(page: &PageSource) -> (Vec<String>, Vec<String>) {
     let doc = &page.doc;
-    let root = std::path::absolute(page.contract_root()).unwrap_or_else(|_| page.contract_root());
+    let root = page.contract_root();
     // The renderer opens the page at its canonical path, so module urls resolve from there.
     let page_file = page.base_dir.join("page.html");
     let page_file = if page.path.as_os_str().is_empty() { page_file } else { page.path.clone() };

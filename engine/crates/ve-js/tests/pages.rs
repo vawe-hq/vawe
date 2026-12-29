@@ -23,6 +23,12 @@ fn value(page: &mut JsPage, expr: &str) -> String {
 }
 
 #[test]
+fn a_relative_root_becomes_absolute() {
+    let root = ve_js::contract_root(Path::new("/films/a/page.html"), Some(PathBuf::from("vawe")));
+    assert_eq!(root, std::env::current_dir().unwrap().join("vawe"));
+}
+
+#[test]
 fn dom_and_style_basics() {
     let mut p = open(
         "dom",

@@ -156,11 +156,12 @@ fn script_error(name: &str, e: impl std::fmt::Display) -> JsError {
     JsError::Script { name: name.to_string(), message: e.to_string() }
 }
 
-/// The folder `/core/...` urls resolve against: `given`, else `$VAWE_ROOT`, else the page folder.
+/// The folder `/core/...` urls resolve against: `given`, else `$VAWE_ROOT`, else the page folder. Absolute, since a file url needs it.
 pub fn contract_root(page: &Path, given: Option<PathBuf>) -> PathBuf {
-    given
+    let root = given
         .or_else(|| std::env::var_os("VAWE_ROOT").filter(|v| !v.is_empty()).map(PathBuf::from))
-        .unwrap_or_else(|| page.parent().unwrap_or(Path::new("/")).to_path_buf())
+        .unwrap_or_else(|| page.parent().unwrap_or(Path::new("/")).to_path_buf());
+    std::path::absolute(&root).unwrap_or(root)
 }
 
 /// The page-contract files are `export function` modules; as classic scripts the exports are dropped.
