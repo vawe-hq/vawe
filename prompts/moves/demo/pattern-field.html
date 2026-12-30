@@ -1,0 +1,56 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="signal">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<title>move: pattern field</title>
+<link rel="stylesheet" href="demo.css">
+<script type="application/json" id="authoring">{"allow": ["text-unreadable-hold", "world-held@0.0-6.0"], "_why": {"text-unreadable-hold": "three one-word names hold 1.6 s each", "world-held@0.0-6.0": "a ground move: the field itself changes for 6.0 s"}}</script>
+<style>
+  .field { position: absolute; inset: 0; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .name { position: absolute; left: calc(var(--u) * 8); bottom: calc(var(--u) * 8); padding: var(--s3) var(--s4); background: #0b0d10; color: #f4efe4; font: 700 var(--t-head)/1 var(--sans); letter-spacing: -0.03em; }
+  .name small { display: block; margin-top: var(--s2); font: 500 var(--t-small)/1 var(--mono); letter-spacing: 0; color: #b9b2a3; }
+</style>
+</head>
+<body>
+<div class="field" id="field">
+  <canvas id="a" width="1920" height="1080"></canvas>
+  <canvas id="b" width="1920" height="1080"></canvas>
+  <canvas id="c" width="1920" height="1080"></canvas>
+</div>
+<div class="name" id="n1">Contours<small>seed 7</small></div>
+<div class="name" id="n2">Low poly<small>seed 12</small></div>
+<div class="name" id="n3">Tiles<small>seed 4</small></div>
+<script type="module">
+import '/core/engine/page-api.js';
+import { EASE } from '/core/motion/presets.js';
+import { contourLines, lowPoly, turningTiles } from '/core/surfaces/pattern.js';
+import { arrive, leave } from '/prompts/moves/demo/assets/stage.js';
+const q = (s) => document.querySelector(s);
+const END = 6000;
+// each field is on screen from its cut to the next one; the next one opens over it from the left
+const fields = [
+  { el: q('#a'), name: q('#n1'), from: 0, paint: (cv, t) => contourLines(cv, t, { ground: '#122029', ink: '#f2b35b', seed: 7, drift: 0.22 }) },
+  { el: q('#b'), name: q('#n2'), from: 2000, paint: (cv, t) => lowPoly(cv, t, { colors: ['#14213d', '#27496d', '#3f7d8c', '#9fc9b4', '#f3e3c3'], seed: 12, size: 200 }) },
+  { el: q('#c'), name: q('#n3'), from: 4000, paint: (cv, t) => turningTiles(cv, t - 3.7, { ground: '#e9e2d0', ink: '#1d2b53', accent: '#d9481c', seed: 4, size: 180, every: 0.9, spread: 0.04, turnSeconds: 0.5 }) },
+];
+fields.forEach(({ el, name, from }, i) => {
+  const to = fields[i + 1]?.from ?? END;
+  if (from) el.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }], { duration: 520, delay: from - 260, easing: EASE.carry, fill: 'both' });
+  arrive(name, from + 160, { ms: 260, from: '1.5vh' });
+  if (to < END) name.animate([{ opacity: 0 }], { duration: 140, delay: to - 240, easing: EASE.launch, fill: 'forwards' });
+});
+vawe.onFrame((s) => {
+  const ms = s * 1000;
+  fields.forEach(({ el, from, paint }, i) => {
+    const gone = ms > (fields[i + 1]?.from ?? END) + 300;
+    if (!gone && ms > from - 300) paint(el, s);
+  });
+});
+arrive(q('#field'), 0, { ms: 300, from: '0vh' });
+leave(q('#field'), END);
+leave(q('#n3'), END);
+</script>
+</body>
+</html>

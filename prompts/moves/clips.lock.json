@@ -236,6 +236,11 @@
     "hash": "6316dd3e4a866c4d",
     "crf": 16
   },
+  "icon-states": {
+    "hash": "c5e6ac316b9cf298",
+    "crf": 16,
+    "clip": "c774f84b59ae"
+  },
   "ink-warp": {
     "hash": "1314ffd34dcb04cc",
     "crf": 22
@@ -373,6 +378,11 @@
     "hash": "cb93f70640c5f5a0",
     "crf": 19,
     "clip": "d76452900fd7"
+  },
+  "pattern-field": {
+    "hash": "7496683dd7058434",
+    "crf": 22,
+    "clip": "01ffec983591"
   },
   "photo-particles": {
     "hash": "822762b89a1983a5",
