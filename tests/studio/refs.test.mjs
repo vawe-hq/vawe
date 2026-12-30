@@ -6,7 +6,7 @@ import path from 'node:path';
 import { materialBlock, readAttachments, safeStem, saveUpload, sniff } from '../../studio/refs.mjs';
 import { LIMITS, classifyPaste, linksIn, providerNotes, sizeProblem, webHosts } from '../../studio/ui/refs-model.js';
 import { claudeArgs } from '../../studio/chat.mjs';
-import { messagePrompt } from '../../studio/ai-routes.mjs';
+import { messagePrompt, readableDirs } from '../../studio/ai-routes.mjs';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
 
@@ -127,16 +127,24 @@ test('the web is opened only for public linked hosts', () => {
 });
 
 test('claude gets no web without a link, one domain rule per linked host with one, and no shell', () => {
-  const base = { prompt: 'p', context: 'c', page: 'films/demo/page.html', sessionId: null };
+  const base = { prompt: 'p', context: 'c', page: 'page.html', readDirs: ['/v/core', '/v/skills'], sessionId: null };
   const value = (args, flag) => args[args.indexOf(flag) + 1];
   const plain = claudeArgs({ ...base, hosts: [] });
   assert.equal(value(plain, '--tools'), 'Read,Glob,Grep,Edit');
-  assert.equal(value(plain, '--allowedTools'), 'Read,Glob,Grep,Edit(films/demo/page.html)');
+  assert.equal(value(plain, '--allowedTools'), 'Read,Glob,Grep,Edit(page.html)');
+  assert.deepEqual(plain.filter((_, i) => plain[i - 1] === '--add-dir'), ['/v/core', '/v/skills']);
   assert.ok(plain.includes('--restricted') && plain.includes('--strict-mcp-config'));
   const linked = claudeArgs({ ...base, hosts: ['a.example'] });
   assert.equal(value(linked, '--tools'), 'Read,Glob,Grep,Edit,WebFetch');
-  assert.equal(value(linked, '--allowedTools'), 'Read,Glob,Grep,Edit(films/demo/page.html),WebFetch(domain:a.example)');
+  assert.equal(value(linked, '--allowedTools'), 'Read,Glob,Grep,Edit(page.html),WebFetch(domain:a.example)');
 });
+
+test('the chat reads vawe guides and an attachment folder, never the workspace around the film', () => withFilm(({ root, film }) => {
+  for (const dir of ['core', 'skills', 'harness', 'films/assets']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+  const real = (dir) => path.join(fs.realpathSync(root), dir);
+  const files = [real('films/assets/logo.png'), real('films/demo/refs/shot.png')];
+  assert.deepEqual(readableDirs(root, film, files), [path.join(root, 'core'), path.join(root, 'skills'), real('films/assets')]);
+}));
 
 test('each AI tool says what it cannot read before the message goes', () => {
   const items = [{ kind: 'image' }, { kind: 'video' }, { kind: 'link', href: 'https://a.example' }];

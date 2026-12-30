@@ -10,14 +10,15 @@ export function eventStream(res) {
 
 const DENIED_READS = 'Read(**/.env*),Read(**/*.key),Read(**/*.pem)';
 
-// Pasted material reaches the agent, so it gets no shell, no MCP server, no user settings, and the web only on linked hosts.
-export function claudeArgs({ prompt, context, page, hosts, sessionId }) {
+// Pasted material reaches the agent, so it gets no shell, no MCP server, no user settings, the web only on linked hosts,
+// and (--restricted) no file outside the film folder it runs in and readDirs.
+export function claudeArgs({ prompt, context, page, hosts, readDirs, sessionId }) {
   const web = hosts.length ? ['WebFetch'] : [];
   const tools = ['Read', 'Glob', 'Grep', 'Edit', ...web];
   const allowed = ['Read', 'Glob', 'Grep', `Edit(${page})`, ...hosts.map((host) => `WebFetch(domain:${host})`)];
   const args = ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--model', 'sonnet',
     '--restricted', '--strict-mcp-config', '--tools', tools.join(','), '--allowedTools', allowed.join(','),
-    '--disallowedTools', DENIED_READS, '--append-system-prompt', context];
+    '--disallowedTools', DENIED_READS, '--append-system-prompt', context, ...readDirs.flatMap((dir) => ['--add-dir', dir])];
   if (sessionId) args.push('--resume', sessionId);
   return args;
 }
@@ -43,17 +44,19 @@ function lineReader(onMessage) {
   };
 }
 
-export function claudeChat({ cwd }) {
+export function claudeChat() {
   let job = null;
   let sessionId = null;
+  let sessionDir = null;
   const stop = () => { if (job) { try { job.kill(); } catch { /* already gone */ } job = null; } };
   const reset = () => { sessionId = null; };
 
   // finish() reports what the run did to the page; it is called once, also when the run is stopped.
-  function run(res, { prompt, context, page, hosts, finish }) {
+  function run(res, { cwd, finish, ...message }) {
     const send = eventStream(res);
     if (job) { send('done', { error: 'a chat run is already going', ...finish() }); return res.end(); }
-    const child = spawn('claude', claudeArgs({ prompt, context, page, hosts, sessionId }), { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (cwd !== sessionDir) { reset(); sessionDir = cwd; }
+    const child = spawn('claude', claudeArgs({ ...message, sessionId }), { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
     job = child;
     let stderr = '';
     let ended = false;

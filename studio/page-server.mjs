@@ -85,9 +85,9 @@ let editor = createEditor(pageFile);
 let lastWatchCheck = 0;
 
 const openPage = () => { syncWatchedPage(); return pageFile; };
-const chat = claudeChat({ cwd: WORK_ROOT });
+const chat = claudeChat();
 const assets = assetRoutes({ root: WORK_ROOT, repo: REPO_ROOT, pageFile: openPage });
-const ai = aiRoutes({ chat, root: WORK_ROOT, pageFile: openPage });
+const ai = aiRoutes({ chat, root: WORK_ROOT, repo: REPO_ROOT, pageFile: openPage });
 
 function switchToPage(target) {
   const abs = path.resolve(WORK_ROOT, target);

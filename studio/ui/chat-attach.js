@@ -65,11 +65,12 @@ function wireDrop(onDrop, announce) {
 export function createAttachments({ S, say, announce, changed }) {
   let nextId = 1;
 
-  function render() {
+  function render(shown) {
     const box = $('attached-assets');
     box.hidden = !S.attachedAssets.length;
     box.replaceChildren(...S.attachedAssets.map((item) => chip(item, remove)));
     changed();
+    box.children[S.attachedAssets.indexOf(shown)]?.scrollIntoView({ block: 'nearest' });
   }
 
   function remove(item) {
@@ -92,7 +93,7 @@ export function createAttachments({ S, say, announce, changed }) {
     }
     const added = { id: `paste-${nextId++}`, status: 'ready', ...item };
     S.attachedAssets.push(added);
-    render();
+    render(added);
     return added;
   }
 
@@ -108,7 +109,7 @@ export function createAttachments({ S, say, announce, changed }) {
       Object.assign(item, { status: 'ready', name: label || asset.name, kind: asset.kind, relPath: asset.relPath });
       if (asset.kind === 'video' && !asset.sheet) item.detail = 'no still frames: the AI cannot see this clip';
     }
-    render();
+    render(item);
     announce(item.error ? `${item.name}: ${item.error}` : `${item.name} is attached`);
   }
 

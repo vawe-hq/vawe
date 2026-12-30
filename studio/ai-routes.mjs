@@ -4,6 +4,7 @@ import path from 'node:path';
 import { PROVIDER_IDS, detectProviders, runProviderPrompt, saveSnapshot } from './ai-providers.mjs';
 import { eventStream } from './chat.mjs';
 import { materialBlock, readAttachments } from './refs.mjs';
+import { insideRoot } from '../harness/lib/repo-server.mjs';
 import { webHosts } from './ui/refs-model.js';
 
 const sendJson = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
@@ -16,6 +17,16 @@ function readJson(req, cb) {
     try { body = JSON.parse(raw || '{}'); } catch { /* answered below */ }
     cb(body);
   });
+}
+
+const GUIDE_DIRS = ['core', 'prompts', 'skills', 'taste', 'guides'];
+
+/** The folders the chat may read beside the film: vawe's own guides, and each folder an attachment sits in. */
+export function readableDirs(repo, filmDir, files) {
+  const guides = GUIDE_DIRS.map((dir) => path.join(repo, dir)).filter((dir) => fs.existsSync(dir));
+  const film = fs.realpathSync(filmDir);
+  const outside = files.map((file) => path.dirname(file)).filter((dir) => !insideRoot(film, dir));
+  return [...new Set([...guides, ...outside])];
 }
 
 export function filmContext(pageRel) {
@@ -44,7 +55,7 @@ function watchEdit(file) {
   };
 }
 
-export function aiRoutes({ chat, root, pageFile }) {
+export function aiRoutes({ chat, root, repo, pageFile }) {
   let active = detectProviders().active;
 
   let other = null;
@@ -79,10 +90,20 @@ export function aiRoutes({ chat, root, pageFile }) {
     if (body.path && body.path !== page) return sendJson(res, 409, { ok: false, error: 'the open film changed, reload first' });
     const attached = readAttachments(path.dirname(file), body);
     if (attached.error) return sendJson(res, 400, { ok: false, error: attached.error });
-    const material = materialBlock(attached, root, { inline: active === 'ollama' });
-    const message = { prompt: messagePrompt(body, material), context: filmContext(page), finish: watchEdit(file) };
-    if (active !== 'claude') return runOther(res, message);
-    return chat.run(res, { ...message, page, hosts: webHosts(attached.links) });
+    const filmDir = path.dirname(file);
+    const messageFrom = (base, inline) => ({
+      prompt: messagePrompt(body, materialBlock(attached, base, { inline })),
+      context: filmContext(path.relative(base, file).split(path.sep).join('/')),
+      finish: watchEdit(file),
+    });
+    if (active !== 'claude') return runOther(res, messageFrom(root, active === 'ollama'));
+    return chat.run(res, {
+      ...messageFrom(filmDir, false),
+      cwd: filmDir,
+      page: path.basename(file),
+      hosts: webHosts(attached.links),
+      readDirs: readableDirs(repo, filmDir, attached.files),
+    });
   }
 
   function select(res, body) {
