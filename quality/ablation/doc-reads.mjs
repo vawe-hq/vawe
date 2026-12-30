@@ -12,7 +12,7 @@ const skills = new Map();
 function rel(p) {
   const m = /\.claude\/worktrees\/[^/]+\/(.*)$/.exec(p);
   if (m) return m[1];
-  return p.startsWith(root) ? path.relative(root, p) : p.replace(/^.*\/shortwave\//, '');
+  return p.startsWith(root) ? path.relative(root, p) : p.replace(/^.*\/vawe\//, '');
 }
 
 function countUse(block, file) {

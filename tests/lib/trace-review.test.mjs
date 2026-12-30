@@ -32,7 +32,7 @@ test('redact removes keys, tokens and opaque strings, keeps paths', () => {
   assert.match(redact('export API_KEY=hunter2hunter2 && run'), /API_KEY=\[redacted\]/);
   assert.match(redact('tool --token abcdef123456 go'), /--token \[redacted\]/);
   assert.ok(!redact(`x ${'0123456789abcdef'.repeat(3)} y`).includes('0123456789abcdef0123456789abcdef'));
-  assert.equal(redact('node /Users/someone/Developer/code/shortwave/.claude/worktrees/agent-a640e50f862cf14e1/harness/lib/trace/read.mjs'), 'node /Users/someone/Developer/code/shortwave/.claude/worktrees/agent-a640e50f862cf14e1/harness/lib/trace/read.mjs');
+  assert.equal(redact('node /Users/someone/Developer/code/vawe/.claude/worktrees/agent-a640e50f862cf14e1/harness/lib/trace/read.mjs'), 'node /Users/someone/Developer/code/vawe/.claude/worktrees/agent-a640e50f862cf14e1/harness/lib/trace/read.mjs');
   assert.equal(brief('  a \n  b  ', 10), 'a b');
 });
 
