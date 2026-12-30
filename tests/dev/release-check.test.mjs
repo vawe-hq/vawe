@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasSecret, notesProblems, packageProblems, removedCommands, tagProblems, versionProblems } from '../../harness/lib/release-rules.mjs';
+import { hasSecret, isBeta, newestTag, notesProblems, packageProblems, removedCommands, tagProblems, versionProblems } from '../../harness/lib/release-rules.mjs';
 import { engineArchive, engineUrls } from '../../harness/lib/engine-install.mjs';
 
 const verb = (name, ...flags) => ({ name, flags });
@@ -22,7 +22,21 @@ test('a release that takes a command away needs a new first number', () => {
   assert.deepEqual(versionProblems({ published: '2.0.1', next: '2.0.2', removed: [] }), []);
 });
 
-test('the version compares as numbers, and must be newer than the one on npm', () => {
+test('in the 0.x beta, a release that takes a command away needs a new second number', () => {
+  const removed = ['vawe shot'];
+  assert.match(versionProblems({ published: '0.1.4', next: '0.1.5', removed })[0], /must be 0\.2\.0:/);
+  for (const next of ['0.2.0', '1.0.0']) assert.deepEqual(versionProblems({ published: '0.1.4', next, removed }), [], next);
+  assert.deepEqual(versionProblems({ published: '0.1.4', next: '0.1.5', removed: [] }), []);
+  assert.deepEqual(['0.1.0', '1.0.0', '10.0.0'].map(isBeta), [true, false, false]);
+});
+
+test('newestTag compares numbers and leaves out the tag of this release and tags of another shape', () => {
+  assert.equal(newestTag(['v0.9.0', 'v0.10.0', 'v0.2.0', 'old-v9.0.0'], 'v0.11.0'), 'v0.10.0');
+  assert.equal(newestTag(['v0.1.0'], 'v0.1.0'), null);
+  assert.equal(newestTag([], 'v0.1.0'), null);
+});
+
+test('the version compares as numbers, and must be newer than the one on GitHub', () => {
   assert.deepEqual(versionProblems({ published: '2.9.0', next: '2.10.0', removed: [] }), []);
   for (const next of ['2.0.1', '2.0.0', '1.9.9']) assert.equal(versionProblems({ published: '2.0.1', next, removed: [] }).length, 1, next);
 });

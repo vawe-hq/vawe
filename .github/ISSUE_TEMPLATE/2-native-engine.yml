@@ -31,4 +31,4 @@ body:
     id: machine
     attributes:
       label: Machine
-      placeholder: macOS 26.1, M4, vawe 2.1.0
+      placeholder: macOS 26.1, M4, vawe 0.1.0

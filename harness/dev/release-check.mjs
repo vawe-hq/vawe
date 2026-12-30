@@ -7,10 +7,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { locateEngine, vaweVersion } from '../lib/engine-locate.mjs';
 import { engineUrls } from '../lib/engine-install.mjs';
-import { hasSecret, notesProblems, packageProblems, removedCommands, tagProblems, versionProblems } from '../lib/release-rules.mjs';
+import { hasSecret, newestTag, notesProblems, packageProblems, removedCommands, tagProblems, versionProblems } from '../lib/release-rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const NAME = '@vawe/cli';
 const REPO = 'vawe-hq/vawe';
 const SMOKE_TEMPLATE = 'stat-poster';
 const TEXT_FILE = /\.(mjs|js|json|md|html|css|sh|toml|ya?ml|txt|swift|py)$/;
@@ -48,17 +47,29 @@ function mainProblems() {
   return succeeds('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD']) ? [] : ['main on GitHub has commits that are not here: run git rebase origin/main'];
 }
 
+const remoteTags = () => git('ls-remote', '--tags', '--refs', 'origin').split('\n').filter(Boolean).map((line) => line.split('refs/tags/')[1]);
+
+/** The code of a tag on GitHub, in a folder of its own. */
+function codeOf(tagName) {
+  const dir = path.join(work, 'published');
+  const archive = `${dir}.tar`;
+  fs.mkdirSync(dir);
+  git('fetch', '--quiet', 'origin', `refs/tags/${tagName}`);
+  git('archive', '--output', archive, 'FETCH_HEAD', 'package.json', 'core', 'harness');
+  run('tar', ['-xf', archive, '-C', dir]);
+  return dir;
+}
+
 function numberProblems() {
   run(process.execPath, ['engine/packaging/version.mjs', '--check']);
-  const published = run('npm', ['view', NAME, 'version']);
-  const removed = removedCommands(verbsOf(pack(`${NAME}@${published}`, 'published').dir), verbsOf(ROOT));
-  return versionProblems({ published, next: version, removed });
+  const previous = newestTag(remoteTags(), tag);
+  if (!previous) return [];
+  return versionProblems({ published: previous.slice(1), next: version, removed: removedCommands(verbsOf(codeOf(previous)), verbsOf(ROOT)) });
 }
 
 function tagIsRight() {
   const tagCommit = succeeds('git', ['rev-parse', '--quiet', '--verify', `refs/tags/${tag}`]) ? git('rev-list', '-n', '1', tag) : null;
-  const remoteTags = git('ls-remote', '--tags', 'origin').split('\n').map((line) => line.split('refs/tags/')[1]);
-  return tagProblems({ tag, tagCommit, head: git('rev-parse', 'HEAD'), remoteTags });
+  return tagProblems({ tag, tagCommit, head: git('rev-parse', 'HEAD'), remoteTags: remoteTags() });
 }
 
 function notesAreRight() {

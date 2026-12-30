@@ -26,12 +26,22 @@ export function removedCommands(before, after) {
   });
 }
 
-/** Semantic versioning: a release that takes a command away raises the first number. */
+export const isBeta = (version) => parts(version)[0] === 0;
+
+/** The newest `v<version>` tag that is not `tag`, or null. */
+export function newestTag(tags, tag) {
+  const others = tags.filter((t) => /^v\d+\.\d+\.\d+$/.test(t) && t !== tag);
+  return others.reduce((best, t) => (best === null || newer(t.slice(1), best.slice(1)) ? t : best), null);
+}
+
+/** Semantic versioning: a release that takes a command away raises the first number, or in the 0.x beta the second. */
 export function versionProblems({ published, next, removed }) {
-  if (!newer(next, published)) return [`npm has ${published} already, and ${next} is not newer`];
-  const major = parts(published)[0];
-  if (!removed.length || parts(next)[0] > major) return [];
-  return [`${next} takes away ${removed.length} thing(s) that ${published} has, so it must be ${major + 1}.0.0:\n    ${removed.join('\n    ')}`];
+  if (!newer(next, published)) return [`GitHub has ${published} already, and ${next} is not newer`];
+  if (!removed.length) return [];
+  const [major, minor] = parts(published);
+  const needed = isBeta(published) ? `0.${minor + 1}.0` : `${major + 1}.0.0`;
+  if (!newer(needed, next)) return [];
+  return [`${next} takes away ${removed.length} thing(s) that ${published} has, so it must be ${needed}:\n    ${removed.join('\n    ')}`];
 }
 
 export function tagProblems({ tag, tagCommit, head, remoteTags }) {

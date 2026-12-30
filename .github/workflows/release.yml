@@ -112,7 +112,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file "docs/releases/$TAG.md" dist/* \
+          case "$TAG" in v0.*) set -- --title "$TAG beta" --prerelease ;; *) set -- --title "$TAG" ;; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "$@" --notes-file "docs/releases/$TAG.md" dist/* \
             || gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
 
   npm:
