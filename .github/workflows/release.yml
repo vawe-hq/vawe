@@ -73,8 +73,30 @@ jobs:
           path: engine/dist/*
           if-no-files-found: error
 
-  release:
+  try: # a build machine has the source files of every crate, so an engine that still reads one draws there and nowhere else
+    name: try ${{ matrix.target }} on a clean machine
     needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - { target: darwin-arm64, runner: macos-15 }
+          - { target: darwin-x64, runner: macos-15-intel }
+          - { target: linux-x64, runner: ubuntu-22.04 }
+          - { target: linux-arm64, runner: ubuntu-22.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vawe-engine-${{ matrix.target }}
+          path: dist
+      - run: tar -xzf dist/*.tgz
+      - run: package/bin/vawe-engine still engine/examples/solid.html --t 0 --size 480x270 --out solid.png
+      - run: test -s solid.png
+
+  release:
+    needs: [build, try]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:

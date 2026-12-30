@@ -12,7 +12,7 @@ One tag releases the CLI and the engine. They have the same version, and `packag
 4. Raise the version: `npm version minor` (or `patch`, `major`). It writes every file that holds the version, commits, and makes the tag `v<version>`.
 5. Run `bin/vawe-dev release-check`. It checks the tree, the version number, the tag, the notes and the package. Then it installs the package in an empty folder and draws a frame. Continue only when all checks pass.
 6. Push the tag first: `git push origin v<version>`. An install downloads the engine of its version from the release, so `main` must not have the new version before the release does.
-7. The workflow builds each platform, makes the GitHub release with the notes, the engine packages and their sha256 files, and publishes to npm.
+7. The workflow builds each platform and draws a frame with each engine on a clean machine. Then it makes the GitHub release with the notes, the engine packages and their sha256 files, and publishes to npm.
 8. Run `bin/vawe-dev release-check --published`. It checks each engine file, then installs vawe from the release and draws a frame.
 9. Push `main`: `git push`.
 

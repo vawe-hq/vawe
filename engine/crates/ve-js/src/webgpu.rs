@@ -1,6 +1,7 @@
 //! WebGPU for page scripts: deno_webgpu (wgpu-core 29) behind `navigator.gpu`, and `canvas.getContext('webgpu')`
 //! backed by an offscreen texture that is read back once per seek into `PageState::canvas_frames`.
 
+use crate::deno_sources::embed;
 use crate::state::{CanvasFrame, PageState};
 use deno_core::{Extension, OpState, cppgc, op2, v8};
 use deno_error::JsErrorBox;
@@ -25,12 +26,13 @@ struct Canvases(Vec<Entry>);
 
 pub fn extensions() -> Vec<Extension> {
     let blobs = Arc::new(deno_web::BlobStore::default());
-    vec![
+    let extensions = [
         deno_webidl::deno_webidl::init(),
         deno_web::deno_web::init(blobs, None, false, deno_web::InMemoryBroadcastChannel::default()),
         deno_webgpu::deno_webgpu::init(),
         ve_webgpu::init(),
-    ]
+    ];
+    extensions.into_iter().map(embed).collect()
 }
 
 fn blank(w: u32, h: u32) -> DynamicImage {

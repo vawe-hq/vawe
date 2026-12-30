@@ -5,6 +5,8 @@
 //! tracker from `core/engine`, then the page's scripts and modules, then `DOMContentLoaded` and `load`.
 //! `JsPage::seek` mirrors `seekAll`: the timeline moves to `t`, then the page's own `window.__pageSeek(t)` runs to the end.
 
+#[cfg(feature = "webgpu")]
+mod deno_sources;
 mod host;
 mod imagesize;
 mod loader;
