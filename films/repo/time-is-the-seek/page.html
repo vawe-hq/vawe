@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="duration" content="8">
+<meta name="message" content="same second, same picture">
+<script type="application/json" id="authoring">{"allow": ["world-held@0-8"], "_why": {"world-held@0-8": "one timeline for 8 s: the playhead travels 0 to 4 s and back, and the picture changes with it, so the loop has no cut"}}</script>
+<link rel="stylesheet" href="assets/kit.css">
+<style>
+  .ground { background: radial-gradient(ellipse 55% 55% at 80% 92%, #3291ff 0%, rgba(50,145,255,0) 72%), var(--deep); }
+  .head { left: 96px; top: 80px; font-size: 112px; white-space: pre; }
+  #clock { left: 96px; top: 356px; font: 500 92px/1 'Plex', monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  #scene, #pin { left: 0; top: 0; width: 960px; height: 640px; transform-origin: 0 0; background: var(--paper); overflow: hidden; }
+  #scene svg, #pin svg { display: block; width: 100%; height: 100%; }
+  #note { left: 96px; top: 690px; font: 500 64px/1.3 'Plex', monospace; white-space: pre; }
+  #ruler { left: 96px; top: 900px; width: 1728px; height: 8px; background: var(--paper); }
+  .tick { position: absolute; top: 900px; width: 6px; height: 36px; background: var(--paper); }
+  .num { position: absolute; top: 956px; width: 80px; text-align: center; font: 500 48px/1 'Plex', monospace; }
+  #head, #mouse { left: 0; top: 0; }
+</style>
+<body>
+<div class="ground"></div>
+<h1 class="abs head">Same second.
+Same picture.</h1>
+<div class="abs" id="clock"></div>
+<div class="abs" id="note"></div>
+<div class="abs" id="scene"></div>
+<div class="abs" id="pin"></div>
+<div class="abs" id="ruler"></div>
+<div id="ticks"></div>
+<div class="abs" id="head" aria-hidden="true"></div>
+<svg class="abs" id="mouse" width="70" height="90" viewBox="0 0 14 18" aria-hidden="true"><path d="M1 1V15L4.6 11.8L7 17L10 15.6L7.7 10.6H12.6Z" fill="#0a52ff" stroke="#f1eadb" stroke-width="1.2"/></svg>
+<canvas class="grain" id="grain" aria-hidden="true"></canvas>
+<script type="module">
+import { grain, playhead, lerp, span, clamp, DEEP, PAPER } from './assets/kit.js';
+import { easeFn } from '../../../core/motion/presets.js';
+const $ = (id) => document.getElementById(id);
+grain($('grain'), 0.08);
+const drag = easeFn('glide');
+const land = easeFn('land');
+
+// The film on screen: a block rolls along a floor and three columns rise. All from the second s.
+function picture(s) {
+  const side = 110;
+  const turns = Math.min(Math.floor(s * 1.25), 4);
+  const part = s * 1.25 >= 5 ? 1 : s * 1.25 - Math.floor(s * 1.25);
+  const x = 40 + turns * side;
+  const angle = 90 * part * part;
+  const columns = [0, 1, 2].map((i) => {
+    const h = 380 * land(span(s, 0.4 + i * 1.1, 1.6 + i * 1.1));
+    return `<rect x="${600 + i * 112}" y="${560 - h}" width="88" height="${h}" fill="#3291ff"/>`;
+  }).join('');
+  return `<svg viewBox="0 0 960 640"><rect width="960" height="640" fill="${PAPER}"/>${columns}` +
+    `<path d="M0 563H960" stroke="${DEEP}" stroke-width="10"/>` +
+    `<rect x="${x}" y="${558 - side}" width="${side}" height="${side}" fill="${DEEP}" transform="rotate(${angle} ${x + side} 558)"/>` +
+    `<circle cx="${60 + 205 * s}" cy="${230 - 130 * Math.sin((s / 4) * Math.PI)}" r="46" fill="${DEEP}"/></svg>`;
+}
+
+// Where the hand drags the playhead: [film second, second on the ruler].
+const PATH = [[0, 0], [0.3, 0], [1.6, 2], [2.4, 2], [3.3, 3.6], [3.7, 3.6], [4.5, 0.6], [4.8, 0.6], [5.6, 2], [7.2, 2], [7.9, 0], [8, 0]];
+function scrub(t) {
+  let i = 0;
+  while (i < PATH.length - 2 && t >= PATH[i + 1][0]) i++;
+  const [a, from] = PATH[i], [b, to] = PATH[i + 1];
+  return lerp(from, to, drag(span(t, a, b)));
+}
+
+const X = (s) => 96 + (s / 4) * 1728;
+$('ticks').innerHTML = [0, 1, 2, 3, 4].map((s) =>
+  `<div class="tick" style="left:${X(s) - 3}px"></div><div class="num" style="left:${clamp(X(s) - 40, 88, 1752)}px">${s}s</div>`).join('');
+$('head').innerHTML = playhead(130);
+$('pin').innerHTML = picture(2);
+
+const BIG = { x: 864, y: 130, s: 1 };
+const SMALL = { x: 532, y: 646, s: 0.3 };
+const place = (el, p) => { el.style.transform = `translate(${p.x}px, ${p.y}px) scale(${p.s})`; };
+const mix = (a, b, u) => ({ x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), s: lerp(a.s, b.s, u) });
+
+window.seek = (t) => {
+  const s = scrub(t);
+  $('scene').innerHTML = picture(s);
+  place($('scene'), BIG);
+  $('clock').textContent = `t = ${s.toFixed(2)}s`;
+
+  // At the first stop on 2 s a copy is kept; at the second stop it goes back on top and matches.
+  const keep = land(span(t, 1.7, 2.3));
+  const back = drag(span(t, 5.7, 6.25));
+  const leave = span(t, 7.3, 7.7);
+  const pin = $('pin');
+  place(pin, mix(mix(BIG, SMALL, keep), BIG, back));
+  pin.style.opacity = (t >= 1.7 ? 1 : 0) * (1 - leave);
+  pin.style.outline = `10px solid ${DEEP}`;
+  let note = '';
+  if (t >= 2.2 && t < 5.7) note = 'second 2,\nkept';
+  if (t >= 6.2 && t < 7.8) note = 'second 2,\nthe same';
+  $('note').textContent = note;
+
+  $('head').style.transform = `translateX(${X(s) - 20}px)`;
+  $('head').style.top = '830px';
+  $('mouse').style.transform = `translate(${X(s) - 4}px, 852px)`;
+};
+</script>
