@@ -86,7 +86,7 @@ window.seek = (t) => {
   const stage = $('stage');
   typedLines.forEach((line, i) => {
     line.style.display = 'inline-block';
-    line.style.clipPath = `inset(0 ${100 - 100 * span(t, 0.05 + i * 0.17, 0.3 + i * 0.17)}% 0 0)`;
+    line.style.clipPath = `inset(0 ${100 - 100 * span(t, i * 0.17 - 0.15, 0.1 + i * 0.17)}% 0 0)`;
   });
   $('code').style.opacity = 1 - span(t, START - 0.35, START);
   $('code').style.clipPath = `inset(0 0 ${span(t, START - 0.35, START) * 100}% 0)`;

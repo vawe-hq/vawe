@@ -41,7 +41,7 @@ function layout(t) {
   const [a, from] = KEYS[i], [b, to] = KEYS[i + 1];
   const u = ease(span(t, a, b));
   const mix = (key) => from[key].map((v, n) => lerp(v, to[key][n], u));
-  return { dip: from === to ? 0 : Math.sin(Math.PI * u), name: u < 0.5 ? from.name : to.name, f: mix('f'), w: mix('w'), b: mix('b'), l: mix('l') };
+  return { dip: from === to ? 0 : Math.min(1, 1.6 * Math.sin(Math.PI * u)), name: u < 0.5 ? from.name : to.name, f: mix('f'), w: mix('w'), b: mix('b'), l: mix('l') };
 }
 
 const box = (el, x, y, w, h) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
@@ -53,7 +53,7 @@ window.seek = (t) => {
   box($('bars'), s.b[0], s.b[1], s.b[2], s.b[3]);
   bars.forEach((bar, i) => {
     const phase = t / 2 + i * 0.11;
-    bar.style.transform = `scaleY(${(0.62 + 0.38 * Math.cos(2 * Math.PI * phase)) * (1 - 0.8 * s.dip)})`;
+    bar.style.transform = `scaleY(${(0.62 + 0.38 * Math.cos(2 * Math.PI * phase)) * (1 - s.dip)})`;
   });
   $('ratio').textContent = s.name;
   Object.assign($('ratio').style, { left: `${s.l[0]}px`, top: `${s.l[1]}px` });

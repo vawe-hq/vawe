@@ -55,7 +55,7 @@ function picture(s) {
 }
 
 // Where the hand drags the playhead: [film second, second on the ruler].
-const PATH = [[0, 0], [0.3, 0], [1.6, 2], [2.4, 2], [3.3, 3.6], [3.7, 3.6], [4.5, 0.6], [4.8, 0.6], [5.6, 2], [7.2, 2], [7.9, 0], [8, 0]];
+const PATH = [[0, 0], [0.3, 0], [1.6, 2], [2.4, 2], [3.3, 3.6], [3.7, 3.6], [4.5, 0.6], [4.8, 0.6], [5.6, 2], [7.45, 2], [7.95, 0], [8, 0]];
 function scrub(t) {
   let i = 0;
   while (i < PATH.length - 2 && t >= PATH[i + 1][0]) i++;
@@ -83,14 +83,14 @@ window.seek = (t) => {
   // At the first stop on 2 s a copy is kept; at the second stop it goes back on top and matches.
   const keep = land(span(t, 1.7, 2.3));
   const back = drag(span(t, 5.7, 6.25));
-  const leave = span(t, 7.3, 7.7);
+  const leave = span(t, 7.2, 7.4);
   const pin = $('pin');
   place(pin, mix(mix(BIG, SMALL, keep), BIG, back));
   pin.style.opacity = (t >= 1.7 ? 1 : 0) * (1 - leave);
   pin.style.outline = `10px solid ${DEEP}`;
   let note = '';
   if (t >= 2.2 && t < 5.7) note = 'second 2,\nkept';
-  if (t >= 6.2 && t < 7.8) note = 'second 2,\nthe same';
+  if (t >= 6.0 && t < 7.45) note = 'second 2,\nthe same';
   $('note').textContent = note;
 
   $('head').style.transform = `translateX(${X(s) - 20}px)`;
