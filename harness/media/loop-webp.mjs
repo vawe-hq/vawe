@@ -17,7 +17,7 @@ const part = `${out}.${process.pid}.part.webp`;
 fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
 try {
   ffmpegOrDie(['-v', 'error', '-y', '-i', input, '-an', '-vf', `fps=${fps},scale=${width}:-2:flags=lanczos`,
-    '-c:v', ENCODER, '-quality', '78', '-compression_level', '6', '-loop', '0', part], part, 'loop');
+    '-c:v', ENCODER, '-quality', '85', '-compression_level', '3', '-loop', '0', part], part, 'loop');
   fs.renameSync(part, out);
 } finally {
   fs.rmSync(part, { force: true });
