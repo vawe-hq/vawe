@@ -173,7 +173,7 @@ finds the seven ways a seeked CSS animation breaks without an error. More: [vawe
 - Codex, Cursor and other agents read `AGENTS.md`: setup, the hard rules, the loop and an index of the
   docs. Claude Code reads `CLAUDE.md`, which points to `AGENTS.md`.
 - `skills/` holds the skills an agent loads per stage: `vawe-page` (start here),
-  `vawe-transitions`, `vawe-critique`, `vawe-approve`. Any agent can read a
+  `vawe-transitions`, `vawe-gradients`, `vawe-critique`, `vawe-approve`. Any agent can read a
   `SKILL.md`. The skills call the `vawe` command: `npx vawe` works anywhere, `bin/vawe` in a checkout. Install them in two ways:
 
   ```bash
@@ -279,7 +279,7 @@ harness/cli/       the verb table and argument parser behind it
 harness/media/     render-page.mjs · page-audio.mjs · see.mjs (the views) · ref-spec.mjs · review.mjs
 quality/gates/     page-check.mjs · anim-traps.mjs · judge.mjs · doc-refs.mjs
 prompts/           one template per film type, prompts/types/ (kinds of motion graphics), prompts/moves/ (moves to copy, with clips)
-skills/            vawe-page (start here) · vawe-transitions · vawe-critique · vawe-approve
+skills/            vawe-page (start here) · vawe-transitions · vawe-gradients · vawe-critique · vawe-approve
 taste/             rules/ (one rule per file) · craft/ · build/ (generated) · README.md (the index)
 guides/            engine and process guides (ROUTING.md picks a film type) · judge.md
 films/             <name>/page.html per film; films/examples/ holds the reference films
