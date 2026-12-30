@@ -175,6 +175,7 @@ do not count, and nor does one reason copied to 3 or more waivers. The draft lis
 | moves to copy, with clips | `prompts/moves/README.md` (`prompts/moves/RECIPES.md` chains them) |
 | a new video component (clip) | `prompts/moves/README.md` Clip bar, the stage helpers in `prompts/moves/demo/assets/stage.js`, the UI presets in `core/motion/ui.js` (README Product UI presets) |
 | lens: depth of field, bloom, LED grid | `prompts/moves/lens.md` |
+| a gradient ground, or a ground that moves with the sound | `skills/vawe-gradients/SKILL.md` |
 | sound effects and where to get them | `taste/craft/sound.md`, `resources/README.md` |
 | skill combos for DESIGN.md | `prompts/skill-combos.md` |
 | springs, eases, motion principles | `core/motion/README.md`, `taste/craft/motion-craft.md` |
