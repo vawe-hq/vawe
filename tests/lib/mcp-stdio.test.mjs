@@ -133,6 +133,17 @@ test('validate covers the schema keywords the tools use', () => {
   assert.equal(validate(null, schema), 'arguments: expected object');
 });
 
+const isRunning = (pid) => {
+  try { process.kill(pid, 0); return true; } catch (e) { if (e.code === 'ESRCH') return false; throw e; }
+};
+
+// A killed process keeps its pid until the system collects it.
+const goneWithin = async (pid, ms) => {
+  const end = Date.now() + ms;
+  while (isRunning(pid) && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+  return !isRunning(pid);
+};
+
 test('closing stdin mid-call exits the server and runs its exit handlers', async () => {
   const child = spawn(process.execPath, [path.join(ROOT, 'tests/mcp/eof-fixture.mjs')], { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] });
   const pid = new Promise((resolve) => child.stderr.once('data', (d) => resolve(Number(String(d).trim()))));
@@ -141,5 +152,5 @@ test('closing stdin mid-call exits the server and runs its exit handlers', async
   const exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)));
   child.stdin.end();
   assert.equal(await Promise.race([exited, new Promise((r) => setTimeout(() => r('hung'), 5000))]), 0);
-  assert.throws(() => process.kill(sleeper, 0), { code: 'ESRCH' });
+  assert.ok(await goneWithin(sleeper, 5000), `process ${sleeper} still runs`);
 });
