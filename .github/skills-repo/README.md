@@ -26,7 +26,7 @@ and a re-render.
 |---|---|
 | `vawe-page` | you write or edit the film's `page.html`; start here |
 | `vawe-transitions` | you plan what carries over at each cut |
-| `vawe-gradients` | the film needs a moving gradient, a glow, foil or a ribbon of light |
+| `vawe-gradients` | the film needs a new moving gradient, a glow, foil, a ribbon of light, or a ground that moves with the music |
 | `vawe-critique` | you review a rendered film in a fresh session |
 | `vawe-approve` | the person approves a draft for the final render |
 

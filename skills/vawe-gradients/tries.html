@@ -1,0 +1,37 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="8">
+<title>the tries of a gradient, side by side</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #77787a; overflow: hidden; }
+  main { display: grid; gap: 1.2vh; padding: 1.2vh; height: 100%; box-sizing: border-box; }
+  figure { position: relative; margin: 0; overflow: hidden; }
+  figcaption { position: absolute; left: 0; bottom: 0; padding: 0.5vh 1vh; background: #000; color: #fff; font: 600 2.1vh/1.2 ui-sans-serif, system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<main id="sheet"></main>
+<script type="module">
+import '/core/engine/page-api.js';
+import { gradientField } from '/core/surfaces/gradient-field.js';
+import { GRADIENT_LOOKS } from '/core/surfaces/gradient-looks.js';
+
+const ready = Object.entries(GRADIENT_LOOKS).map(([name, field]) => ({ name, field }));
+const { tries = ready } = window.VAWE_DATA ?? {};
+const round = new URLSearchParams(location.search).get('round');
+const shown = tries.filter((t) => !round || String(t.round ?? 1) === round);
+const cols = Math.ceil(Math.sqrt(shown.length));
+const sheet = document.getElementById('sheet');
+sheet.style.gridTemplateRows = `repeat(${Math.ceil(shown.length / cols)}, 1fr)`;
+sheet.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+const fields = shown.map(({ name, field }) => {
+  const figure = sheet.appendChild(document.createElement('figure'));
+  figure.appendChild(document.createElement('figcaption')).textContent = name;
+  return gradientField({ ...field, sound: {}, loop: 8 }, { parent: figure, pixelRatio: 1 / cols });
+});
+vawe.onFrame((t) => fields.forEach((field) => field.draw(t)));
+</script>
+</body>
+</html>

@@ -8,7 +8,10 @@
 // Two curves, `across` (left to right) and `down` (top to bottom), each give a number from 0 to 1. `join` makes one
 // number of the two, and that number picks the colour on `ramp`. Every motion repeats after `loop` seconds, so the
 // frame at t and the frame at t + loop are the same. Lengths are parts of the frame height.
+// `sound` moves the picture with a track: { rise: ['bass', 0.2] } lifts the colours by 0.2 at the loudest bass. It needs
+// the lists of core/beats/levels.js: gradientField(options, { levels }).
 // skills/vawe-gradients/SKILL.md says when to use which option.
+import { BANDS, soundAt } from '../beats/levels.js';
 import { asColor } from '../color/parse.js';
 import { toOklab } from '../color/oklab.js';
 import { shaderField } from './shader-field.js';
@@ -21,7 +24,7 @@ const JOINS = {
 const DEFAULTS = {
   ramp: null, across: [[0, 0], [1, 1]], down: [[0, 0.5], [1, 0.5]], join: 'mean', loop: 8,
   drift: {}, warp: null, ribbons: [], relief: 0, split: 0, calm: null,
-  paper: 0, grain: 0.012, sparkle: null, screen: null,
+  paper: 0, grain: 0.012, sparkle: null, screen: null, sound: {},
 };
 
 const PART_DEFAULTS = {
@@ -31,6 +34,7 @@ const PART_DEFAULTS = {
   calm: { side: 'left', size: 0.5, level: 0, strength: 0.9 },
   sparkle: { amount: 0.6, gap: 0.03, size: 0.0016 },
   screen: { kind: 'dots', gap: 0.02, size: 0.3, color: '#ffffff', opacity: 0.2, angle: 0 },
+  sound: { rise: null, warp: null, ribbon: null, light: null, sparkle: null },
 };
 
 const num = (n) => { const s = Number(n).toFixed(5).replace(/0+$/, ''); return s.endsWith('.') ? `${s}0` : s; };
@@ -86,6 +90,17 @@ function lineSource(name, keys) {
   return curveSource(name, keys.map(([x, v]) => [x, [v]]));
 }
 
+// What each part of `sound` adds at this second, as a GLSL number: '0.0' when the part does not listen.
+function heardSource(given) {
+  const parts = fill('sound', given, PART_DEFAULTS.sound);
+  return Object.fromEntries(Object.entries(parts).map(([part, link]) => {
+    if (!link) return [part, '0.0'];
+    const [band, amount] = link;
+    if (!BANDS.includes(band) || !Number.isFinite(amount)) throw new Error(`gradient-field: sound.${part} is [band, amount], with a band of ${BANDS.join(', ')}`);
+    return [part, `${num(amount)} * u_sound.${'xyzw'[BANDS.indexOf(band)]}`];
+  }));
+}
+
 const HELPERS = `
 const float TAU = 6.2831853;
 float hermite(float u, float a, float b, float ma, float mb) {
@@ -138,7 +153,7 @@ vec2 cellPull(vec2 p) {
   return pull / total;
 }`;
 
-function warpSource(given) {
+function warpSource(given, heard) {
   if (!given) return 'vec2 bend(vec2 q) { return q; }';
   const warp = fill('warp', given, PART_DEFAULTS.warp);
   const body = pick('warp.kind', warp.kind, WARPS);
@@ -149,7 +164,7 @@ vec2 bend(vec2 q) {
   vec2 o = ${num(warp.evolve)} * vec2(cos(phase()), sin(phase()));
   float s = ${num(warp.scale)};
   ${body}
-  return q + ${num(warp.amount)} * d;
+  return q + (${num(warp.amount)} + ${heard}) * d;
 }`;
 }
 
@@ -176,7 +191,7 @@ function catmull(points, u) {
 
 const RIBBON_STEPS = 28;
 
-function ribbonSource(given, i) {
+function ribbonSource(given, i, heard) {
   const ribbon = fill(`ribbons[${i}]`, given, PART_DEFAULTS.ribbon);
   if (!Array.isArray(ribbon.points) || ribbon.points.length < 2) throw new Error(`gradient-field: ribbons[${i}] needs 2 or more points`);
   if (!Number.isInteger(ribbon.travel)) throw new Error(`gradient-field: ribbons[${i}].travel counts whole trips per loop, so it must be a whole number`);
@@ -188,7 +203,8 @@ void ribbon${i}(vec2 q, float open, inout vec3 lab) {
   vec2 sum = vec2(0.0);
   q.y += ${num(ribbon.sway)} * sin(phase() + 2.2 * q.x);
 ${segments.join('\n')}
-  float d2 = pow(sum.x, -0.25) / ${num(ribbon.width ** 2)};
+  float width = ${num(ribbon.width)} * (1.0 + ${heard});
+  float d2 = pow(sum.x, -0.25) / (width * width);
   float along = 1.0 - abs(1.0 - 2.0 * fract(0.5 * sum.y / sum.x + 0.0001 - ${num(ribbon.travel)} * u_time / LOOP));
   lab = mix(lab, ribbonRamp${i}(along), open * ${num(ribbon.strength)} * exp(-d2));
 }`;
@@ -203,7 +219,7 @@ void near(vec2 q, vec2 a, vec2 b, float at, inout vec2 sum) {
   sum += w * vec2(1.0, at + u / ${num(RIBBON_STEPS)});
 }`;
 
-function sparkleSource(given) {
+function sparkleSource(given, heard) {
   if (!given) return '';
   const s = fill('sparkle', given, PART_DEFAULTS.sparkle);
   return `
@@ -212,7 +228,7 @@ function sparkleSource(given) {
   float turns = 1.0 + floor(3.0 * hash(cell + 8.0));
   float shine = pow(max(0.0, sin(turns * phase() + TAU * hash(cell + 2.0))), 6.0) * step(0.55, hash(cell + 6.0));
   float dotAt = smoothstep(${num(s.size)}, 0.0, ${num(s.gap)} * length(g - star));
-  rgb += open * ${num(s.amount)} * shine * dotAt * (1.0 - rgb);`;
+  rgb += open * ${num(s.amount)} * (1.0 + ${heard}) * shine * dotAt * (1.0 - rgb);`;
 }
 
 const SCREENS = {
@@ -250,29 +266,32 @@ const splitSource = (split) => (split ? `
 export function gradientShader(options) {
   const o = fill('the description', options, DEFAULTS);
   const drift = fill('drift', o.drift, PART_DEFAULTS.drift);
+  const heard = heardSource(o.sound);
   if (!(o.loop > 0)) throw new Error('gradient-field: loop is a number of seconds above 0');
   return `
+uniform vec4 u_sound;
 const float LOOP = ${num(o.loop)};
 float phase() { return 6.2831853 * u_time / LOOP; }
 ${HELPERS}
 ${rampSource('ramp', o.ramp)}
 ${lineSource('across', o.across)}
 ${lineSource('down', o.down)}
-${warpSource(o.warp)}
+${warpSource(o.warp, heard.warp)}
 ${calmSource(o.calm)}
 ${o.ribbons.length ? NEAR : ''}
-${o.ribbons.map(ribbonSource).join('\n')}
+${o.ribbons.map((ribbon, i) => ribbonSource(ribbon, i, heard.ribbon)).join('\n')}
 float place(vec2 q) {
   vec2 p = bend(q) / vec2(u_res.x / u_res.y, 1.0);
   p += vec2(${num(drift.across)} * sin(phase() + 2.4 * p.y), ${num(drift.down)} * cos(phase() + 2.0 * p.x));
   float a = across(p.x), b = down(p.y);
-  float v = ${pick('join', o.join, JOINS)} + ${num(drift.rise)} * sin(phase());
+  float v = ${pick('join', o.join, JOINS)} + ${num(drift.rise)} * sin(phase()) + ${heard.rise};
   return mix(v, CALM_LEVEL, calm(q / vec2(u_res.x / u_res.y, 1.0)));
 }
 vec3 colourAt(vec2 q, float open) {
   float v = place(q);
   vec3 lab = ramp(v);${reliefSource(o.relief)}
 ${o.ribbons.map((_, i) => `  ribbon${i}(bend(q), open, lab);`).join('\n')}
+  lab.x += open * (${heard.light}) * 2.0 * lab.x * (1.0 - lab.x);
   return lab;
 }
 void main() {
@@ -281,13 +300,15 @@ void main() {
   float open = 1.0 - calm(p);
   vec3 lab = colourAt(q, open);
   vec3 rgb = toRgb(lab);${splitSource(o.split)}
-  rgb += ${num(o.paper)} * (0.6 * vnoise(q * vec2(90.0, 420.0)) + 0.4 * vnoise(q * vec2(610.0, 140.0) + 3.0) - 0.5);${screenSource(o.screen)}${sparkleSource(o.sparkle)}
+  rgb += ${num(o.paper)} * (0.6 * vnoise(q * vec2(90.0, 420.0)) + 0.4 * vnoise(q * vec2(610.0, 140.0) + 3.0) - 0.5);${screenSource(o.screen)}${sparkleSource(o.sparkle, heard.sparkle)}
   rgb += ${num(Math.max(o.grain, 0.008))} * (hash(gl_FragCoord.xy) - 0.5);
   gl_FragColor = vec4(rgb, 1.0);
 }`;
 }
 
-/** gradientField(options, { parent, seed, pixelRatio }): draws the description. Call draw(t) from vawe.onFrame. */
-export function gradientField(options, { parent, seed = 1, pixelRatio } = {}) {
-  return shaderField(gradientShader(options), { parent, seed, pixelRatio });
+/** gradientField(options, { parent, seed, pixelRatio, levels }): draws the description. Call draw(t) from vawe.onFrame. */
+export function gradientField(options, { parent, seed = 1, pixelRatio, levels } = {}) {
+  if (Object.values(options.sound ?? {}).some(Boolean) && !levels) throw new Error('gradient-field: `sound` needs { levels }: write them with `vawe sound <track> --levels <file.json>`');
+  const field = shaderField(gradientShader(options), { parent, seed, pixelRatio });
+  return { canvas: field.canvas, draw: (t) => field.draw(t, { u_sound: levels ? soundAt(levels, t) : [0, 0, 0, 0] }) };
 }

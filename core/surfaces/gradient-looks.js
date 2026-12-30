@@ -60,18 +60,48 @@ export const GRADIENT_LOOKS = {
     warp: { kind: 'folds', amount: 0.24, scale: 0.9, angle: 60, evolve: 0.3 }, relief: 0.9,
     calm: { side: 'left', size: 0.42 }, grain: 0.018,
   },
+  'last-flight': {
+    ramp: [[0, '#07070b'], [0.1, '#120e18'], [0.32, '#0f1f45'], [0.58, '#4a6f9f'], [0.76, '#e9d2a8'], [0.88, '#ffa050'], [1, '#ff4d1a']],
+    across: [[0, 0.74], [0.7, 1], [1, 0.84]], down: [[0, 0.24], [0.34, 0.4], [0.58, 0.7], [0.715, 1], [0.72, 0.06], [1, 0]],
+    join: 'min', warp: { kind: 'soft', amount: 0.012, scale: 0.6 }, drift: { down: 0.02 }, grain: 0.02,
+  },
+  'soap-ring': {
+    ramp: [[0, '#0a090e'], [0.12, '#1d1a1e'], [0.24, '#8f8460'], [0.32, '#efe3ae'], [0.42, '#d4659b'], [0.52, '#2f9c86'], [0.61, '#e9da86'], [0.69, '#e0669c'], [0.77, '#46b192'], [0.84, '#efd98c'], [0.91, '#dc74a4'], [1, '#6dbfa6']],
+    across: [[0, 0], [0.6, 0.02], [1, 0.07]], down: [[0, 0], [0.42, 0.14], [0.7, 0.5], [1, 1]],
+    join: 'screen', warp: { kind: 'waves', amount: 0.06, scale: 0.55, angle: 78 }, drift: { rise: 0.05 }, grain: 0.015,
+  },
+  'polar-cloud': {
+    ramp: [[0, '#1a1f2b'], [0.35, '#414a5a'], [0.55, '#a08a92'], [0.7, '#f2bfae'], [0.82, '#f8f0d2'], [0.91, '#aee3d2'], [1, '#cdb8ea']],
+    across: [[0, 0.3], [0.34, 1], [0.7, 0.7], [1, 0.4]], down: [[0, 0.72], [0.2, 1], [0.44, 0.42], [0.62, 0.1], [1, 0]],
+    warp: { kind: 'brush', amount: 0.4, scale: 2.2, angle: 7, evolve: 0.6 }, calm: { side: 'bottom', size: 0.42, level: 0.12, strength: 0.75 }, grain: 0.02,
+  },
+  'drum-sand': {
+    ramp: [[0, '#1c1108'], [0.2, '#2f1e0e'], [0.34, '#8c6330'], [0.44, '#2f1d0e'], [0.55, '#b5853f'], [0.64, '#3a2411'], [0.74, '#dcb165'], [0.82, '#50341a'], [0.91, '#ffedbf'], [1, '#8d6230']],
+    across: [[0, 0.12], [0.6, 0.6], [1, 1]], down: [[0, 0.3], [0.55, 0.72], [1, 1]],
+    join: 'product', warp: { kind: 'soft', amount: 0.05, scale: 1.2 }, relief: 0.8, grain: 0.03,
+  },
+  'cold-pink': {
+    ramp: [[0, '#f1f2f5'], [0.3, '#d5dbe9'], [0.5, '#f0c3c2'], [0.62, '#f08f8a'], [0.74, '#8b8fc0'], [1, '#1f3a68']],
+    across: [[0, 0], [0.7, 0.24], [1, 0.3]], down: [[0, 0], [0.5, 0.16], [0.75, 0.5], [1, 1]],
+    join: 'screen', warp: { kind: 'soft', amount: 0.08, scale: 0.7 }, drift: { down: 0.05 }, paper: 0.04, grain: 0.03,
+  },
 };
 
-/** ink: the text colour that reads on the calm side ('light' or 'dark'), or null for a look that is not for words. */
+/** ink: the text colour that reads on `side` ('light' or 'dark'), or null for a look that is not for words. */
 export const LOOK_NOTES = {
-  'kiln': { ink: 'light', use: 'a warm opening or a result; heat low on the right' },
+  'kiln': { ink: 'light', side: 'left', use: 'a warm opening or a result; heat low on the right' },
   'harbour': { ink: null, use: 'a full-frame pause between two scenes; glassy water' },
   'brass': { ink: null, use: 'an award, a price, a premium reveal; hard glints' },
-  'night-lamp': { ink: 'light', use: 'a quiet title; one lamp in the dark' },
+  'night-lamp': { ink: 'light', side: 'left', use: 'a quiet title; one lamp in the dark' },
   'signal': { ink: null, use: 'data, sound or speed; light runs along a line' },
   'risograph': { ink: null, use: 'a poster, a gig, a zine; printed dots on paper' },
-  'milk': { ink: 'dark', use: 'a light product film; soft and clean' },
+  'milk': { ink: 'dark', side: 'left', use: 'a light product film; soft and clean' },
   'moss': { ink: null, use: 'nature, food, slow growth; soft cells' },
   'bristle': { ink: null, use: 'art, beauty, music; dry brush strokes' },
-  'graphite': { ink: 'light', use: 'hardware and tools; dark metal folds' },
+  'graphite': { ink: 'light', side: 'left', use: 'hardware and tools; dark metal folds' },
+  'last-flight': { ink: 'light', side: 'top', use: 'an opening or an end; the last sun behind a hard horizon' },
+  'soap-ring': { ink: 'light', side: 'top', use: 'music, play, colour; thin bands of a soap film under a black top' },
+  'polar-cloud': { ink: 'light', side: 'bottom', use: 'calm wonder; long pale streaks in a dull sky' },
+  'drum-sand': { ink: 'light', side: 'left', use: 'sound and rhythm; ring waves on sand that move with the bass' },
+  'cold-pink': { ink: 'dark', side: 'top', use: 'a light, quiet film; the pink band opposite a sunset' },
 };

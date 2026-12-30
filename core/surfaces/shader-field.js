@@ -7,6 +7,7 @@
 // `uniform float u_time` (seconds, the seek time), `uniform vec2 u_res` (canvas pixels) and
 // `uniform float u_seed`. A page declares any extra uniform itself and passes its value in `uniforms`
 // (a number, or an array of 2 to 4). draw(t) paints once and starts no loop: time is the seek, never a clock.
+// draw(t, { u_b: 0.4 }) also sets the uniforms that change with the second.
 // preserveDrawingBuffer keeps the last draw readable by the renderer's capture.
 const HEADER = 'precision highp float;\nuniform float u_time;\nuniform vec2 u_res;\nuniform float u_seed;\n';
 const VERTEX = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }';
@@ -49,8 +50,9 @@ export function shaderField(fragSource, { parent = document.body, seed = 1, unif
   const time = at('u_time');
   return {
     canvas,
-    draw(t) {
+    draw(t, values = {}) {
       gl.uniform1f(time, t);
+      for (const [name, value] of Object.entries(values)) setUniform(gl, at(name), value);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
   };
