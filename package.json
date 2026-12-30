@@ -1,6 +1,6 @@
 {
   "name": "@vawe/cli",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "mcpName": "io.github.vawe-hq/vawe",
   "description": "Open-source HTML to video: deterministic motion graphics as code for developers and AI agents. One HTML page in, one mp4 out, drawn by its own Rust engine, with no browser.",
