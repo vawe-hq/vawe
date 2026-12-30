@@ -5,9 +5,9 @@
 <link rel="stylesheet" href="assets/kit.css">
 <style>
   .head { left: 96px; top: 96px; font-size: 134px; white-space: pre; }
-  #sub { left: 100px; top: 470px; font: 500 62px/1 'Plex', monospace; font-variant-numeric: tabular-nums; }
+  #sub { z-index: 4; left: 100px; top: 470px; font: 500 62px/1 'Plex', monospace; font-variant-numeric: tabular-nums; }
   #stage { left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; background: var(--paper); overflow: hidden; }
-  #stage svg, .cell svg { display: block; width: 100%; height: 100%; }
+  #pic img, #pic video, .cell img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   #code { margin: 0; position: absolute; inset: 0; padding: 44px 56px; font: 500 52px/64px 'Plex', monospace; color: var(--deep); background: var(--paper); font-variant-ligatures: none; }
   .ground { background: radial-gradient(ellipse 55% 65% at 18% 96%, #3291ff 0%, rgba(50,145,255,0) 72%), var(--deep); }
   .cell { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; background: var(--paper); overflow: hidden; }
@@ -17,48 +17,38 @@
 <h1 class="abs head" id="head"></h1>
 <div class="abs mono" id="sub"></div>
 <div id="cells"></div>
-<div class="abs" id="stage"><div id="pic" style="width:100%;height:100%"></div><pre id="code" data-ui>&lt;svg id="ball"&gt;
-&lt;script&gt;
-window.seek = (t) =&gt; {
-  ball.x = 16 + 43 * t;
-  ball.y = 66 - hop(t);
-};
+<div class="abs" id="stage"><div id="pic" style="position:absolute;inset:0"><video id="film" src="assets/domino-run.mp4" data-at="7.7" data-trim="1" data-trim-end="3.3" muted></video></div><pre id="code" data-ui>&lt;meta name="duration"
+      content="8.6"&gt;
+&lt;p id="line"&gt;knock it all
+  down&lt;/p&gt;
+&lt;script type="module"&gt;
+  window.seek = draw;
 &lt;/script&gt;</pre></div>
 <canvas class="grain" id="grain" aria-hidden="true"></canvas>
 <script type="module">
-import { grain, clamp, lerp, span, DEEP, PAPER } from './assets/kit.js';
+import { grain, clamp, lerp, span, DEEP } from './assets/kit.js';
 import { easeFn } from '../../../core/motion/presets.js';
 const $ = (id) => document.getElementById(id);
 grain($('grain'), 0.08);
 const go = easeFn('glide');
 const land = easeFn('land');
 
-// The little film that the page describes: a ball hops across three posts.
-const DUR = 3;
+// The frames are stills of templates/domino-run, taken with: vawe frame --at s --size 960x540
 const codeLines = $('code').innerHTML.split('\n');
 $('code').innerHTML = codeLines.map((line) => `<span>${line}</span>`).join('\n');
 const typedLines = [...$('code').children];
-function picture(s) {
-  const u = clamp(s / DUR);
-  const hop = (u * 3) % 1 || (u >= 1 ? 1 : 0);
-  const x = 16 + 128 * u;
-  const y = 66 - 46 * 4 * hop * (1 - hop);
-  const squash = 1 - clamp(1 - Math.min(hop, 1 - hop) / 0.12) * 0.34;
-  return `<svg viewBox="0 0 160 90"><rect width="160" height="90" fill="${PAPER}"/>` +
-    `<path d="M6 76H154" stroke="${DEEP}" stroke-width="2.5"/>` +
-    [58.7, 101.3].map((p) => `<rect x="${p - 3}" y="64" width="6" height="12" fill="#3291ff"/>`).join('') +
-    `<ellipse cx="${x}" cy="${y + 9 * (1 - squash)}" rx="${9 / Math.sqrt(squash)}" ry="${9 * squash}" fill="${DEEP}"/></svg>`;
-}
-
 const N = 12;
-const seconds = (i) => (i * DUR) / (N - 1);
+const seconds = (i) => 0.5 + i * 0.7;
+const still = (i) => `<img src="assets/frame-${i}.png" alt="">`;
 const BIG = { x: 944, y: 96, s: 0.917 };
 const slot = (i) => ({ x: 96 + (i % 6) * 292, y: 660 + Math.floor(i / 6) * 170, s: 268 / 960 });
 const PILE = { x: 826, y: 745, s: 268 / 960 };
 const FULL = { x: 336, y: 300, s: 1.3 };
-$('cells').innerHTML = Array.from({ length: N }, (_, i) => `<div class="cell">${picture(seconds(i))}</div>`).join('');
+$('cells').innerHTML = Array.from({ length: N }, (_, i) => `<div class="cell">${still(i)}</div>`).join('');
 const cells = [...$('cells').children];
-const START = 1.8, STEP = 0.36, STACK = 6.7, PLAY = 7.7;
+$('pic').insertAdjacentHTML('beforeend', Array.from({ length: N }, (_, i) => still(i)).join(''));
+const stills = [...$('pic').querySelectorAll('img')];
+const START = 1.8, STEP = 0.36, FLY = 0.34, STACK = 6.7, PLAY = 7.7;
 const place = (el, p) => { el.style.transform = `translate(${p.x}px, ${p.y}px) scale(${p.s})`; };
 const mix = (a, b, u) => ({ x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), s: lerp(a.s, b.s, u) });
 
@@ -68,7 +58,6 @@ window.seek = (t) => {
   const asked = seconds(current);
   const gather = go(span(t, STACK, STACK + 0.8));
   const open = land(span(t, PLAY, PLAY + 0.8));
-  const playing = span(t, PLAY + 0.2, PLAY + 2.0) * DUR;
 
   let head = 'One\npage.';
   let sub = 'page.html';
@@ -88,27 +77,32 @@ window.seek = (t) => {
     line.style.display = 'inline-block';
     line.style.clipPath = `inset(0 ${100 - 100 * span(t, i * 0.17 - 0.15, 0.1 + i * 0.17)}% 0 0)`;
   });
-  $('code').style.opacity = 1 - span(t, START - 0.35, START);
   $('code').style.clipPath = `inset(0 0 ${span(t, START - 0.35, START) * 100}% 0)`;
+  stills.forEach((img, i) => { img.style.visibility = t < PLAY && i === current ? 'visible' : 'hidden'; });
+  $('film').style.visibility = t >= PLAY ? 'visible' : 'hidden';
   if (t < PLAY) {
-    $('pic').innerHTML = picture(asked);
     place(stage, BIG);
     stage.style.opacity = 1 - span(t, STACK, STACK + 0.4);
   } else {
-    $('pic').innerHTML = picture(playing);
     place(stage, mix(PILE, FULL, open));
     stage.style.opacity = 1;
   }
   stage.style.zIndex = 2;
 
+  // Across and down to size first, then straight down: a landing frame never crosses a neighbour.
+  const lift = go(span(t, START + 6 * STEP, START + 6 * STEP + 0.3));
   cells.forEach((cell, i) => {
     const born = START + i * STEP;
-    const fly = land(span(t, born, born + 0.45));
-    let p = mix(BIG, slot(i), fly);
-    if (t >= STACK) p = mix(slot(i), { ...PILE, x: PILE.x + (i - N + 1) * 14, y: PILE.y + (i - N + 1) * 8 }, gather);
+    const u = span(t, born, born + FLY);
+    const to = slot(i % 6);
+    to.y += i < 6 ? 170 * lift : 0;
+    const across = go(clamp(u / 0.55));
+    let p = { x: lerp(BIG.x, to.x, across), y: lerp(BIG.y, to.y, go(u)), s: lerp(BIG.s, to.s, across) };
+    const rest = { ...slot(i % 6), y: slot(0).y + (i < 6 ? 170 : 0) };
+    if (t >= STACK) p = mix(rest, { ...PILE, x: PILE.x + (i - N + 1) * 14, y: PILE.y + (i - N + 1) * 8 }, gather);
     place(cell, p);
     cell.style.opacity = t >= born && t < PLAY + 0.1 ? 1 : 0;
-    cell.style.zIndex = t < born + 0.45 ? 3 : 1;
+    cell.style.zIndex = t < born + FLY ? 3 : 1;
     cell.style.boxShadow = t >= STACK ? `0 0 0 6px ${DEEP}` : 'none';
   });
 };
