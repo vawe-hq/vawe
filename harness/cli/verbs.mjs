@@ -340,6 +340,7 @@ export const VERBS = [
       { name: 'at', type: 'string', help: 'a page: comma-separated seconds, for example 0.8,2.75: the cues sounding there, how far into each and its level in dB' },
       { name: 'waveform', type: 'bool', help: 'a page: one PNG of the mixed waveform, loudness curve, world starts and a tick per cue; prints LUFS and true peak' },
       { name: 'out', type: 'path', default: 'out/see/<name>, or out/<film>-waveform.png with --waveform', help: 'folder for sound.md, sound.json and sound.png, or the PNG path with --waveform' },
+      { name: 'levels', type: 'path', help: 'a track: write its level, bass, treble and hits as short lists (JSON, 30 values a second) for a picture that moves with the sound, for example films/<name>/assets/levels.json; read by core/beats/levels.js and the `sound` option of gradientField' },
       { name: 'no-cache', type: 'bool', help: 'read the track again even if this file and the code were read before' },
       { name: 'sfx', type: 'bool', help: 'instead of reading: trim, pitch, fade and level the <input> effect file into the film\'s assets/sfx/ as mp3 and print the <audio> line to paste; needs --film' },
       { name: 'film', type: 'string', help: 'with --sfx: the page or film name that gets the file in its assets/sfx/' },
@@ -378,9 +379,9 @@ export const VERBS = [
         if (!input.endsWith('.html')) throw new UsageError('--at and --waveform read a page: usage: vawe sound <page> --at 0.8,2.75 | --waveform');
         return [{ script: 'harness/media/audio-view.mjs', args: [input, ...opt('--at', v.at), ...(v.waveform ? ['--waveform'] : []), ...opt('--out', v.out)] }];
       }
-      return [{ script: 'harness/media/sound.mjs', args: [input, ...opt('--cuts', v.cuts), ...opt('--from', v.from), ...opt('--to', v.to), ...opt('--out', v.out), ...(v['no-cache'] ? ['--no-cache'] : [])] }];
+      return [{ script: 'harness/media/sound.mjs', args: [input, ...opt('--cuts', v.cuts), ...opt('--from', v.from), ...opt('--to', v.to), ...opt('--out', v.out), ...opt('--levels', v.levels), ...(v['no-cache'] ? ['--no-cache'] : [])] }];
     },
-    next: asText((v, [input]) => (v.lab ? 'verdicts are kept in quality/baselines/sound-verdicts.json' : v.index ? 'paste the <audio> line into the page and set data-at to the second of the action' : v.sfx ? say`set data-at on the <audio> line, then ${vawe('sound', '<page>', '--at', '<s>')} to check the cue sounds on its event` : !input ? say`a voice goes in <audio data-synth="name" data-at="s">; ${bare('sound', '<track>')} gives the beat grid and hits of a music file the user gave`
+    next: asText((v, [input]) => (v.levels ? 'in the page: gradientField({ ...look, sound: { rise: [\'bass\', 0.2] } }, { levels })' : v.lab ? 'verdicts are kept in quality/baselines/sound-verdicts.json' : v.index ? 'paste the <audio> line into the page and set data-at to the second of the action' : v.sfx ? say`set data-at on the <audio> line, then ${vawe('sound', '<page>', '--at', '<s>')} to check the cue sounds on its event` : !input ? say`a voice goes in <audio data-synth="name" data-at="s">; ${bare('sound', '<track>')} gives the beat grid and hits of a music file the user gave`
       : v.at || v.waveform ? (v.waveform ? 'Read the PNG: each orange tick must sit on the dashed world line of its visual event; move a cue with data-at or data-on' : 'a cue 0 s into itself starts at that second; move one that is off its event with data-at')
         : say`Read sound.md and sound.png; put each cut on a hit or a beat line at the frame the cut table names, then ${bare('sound', '<track>', '--cuts', '<page>')} again`)),
   },

@@ -26,6 +26,7 @@
       "skills": [
         "./vawe-page",
         "./vawe-transitions",
+        "./vawe-gradients",
         "./vawe-critique"
       ]
     },

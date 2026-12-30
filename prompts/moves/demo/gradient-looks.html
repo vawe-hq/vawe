@@ -1,0 +1,33 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="20">
+<title>every look of gradientField, 2 seconds each</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0c0e; overflow: hidden; }
+  p { position: absolute; left: 5vw; bottom: 6vh; margin: 0; font: 600 4.4vh/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
+</style>
+</head>
+<body>
+<p id="name"></p>
+<script type="module">
+import '/core/engine/page-api.js';
+import { gradientField } from '/core/surfaces/gradient-field.js';
+import { GRADIENT_LOOKS, LOOK_NOTES } from '/core/surfaces/gradient-looks.js';
+
+const HOLD = 2;
+const asked = new URLSearchParams(location.search).get('look');
+const names = asked ? [asked] : Object.keys(GRADIENT_LOOKS);
+const label = document.getElementById('name');
+const fields = names.map((name) => gradientField({ ...GRADIENT_LOOKS[name], loop: 6 }));
+vawe.onFrame((t) => {
+  const at = Math.min(names.length - 1, Math.floor(t / (asked ? 20 : HOLD)));
+  fields.forEach((field, i) => { field.canvas.style.visibility = i === at ? 'visible' : 'hidden'; });
+  fields[at].draw(t);
+  label.textContent = names[at];
+  label.style.color = LOOK_NOTES[names[at]].ink === 'dark' ? '#15171b' : '#ffffff';
+});
+</script>
+</body>
+</html>

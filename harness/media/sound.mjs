@@ -8,6 +8,7 @@ import { cutTimesOf, cutsVsSound, placeSound, readSound } from '../lib/sound-rea
 import { cueLines, cutLines, soundLines } from '../lib/sound-report.mjs';
 import { soundSvg } from '../lib/sound-picture.mjs';
 import { decodeMono } from '../lib/audio-onsets.mjs';
+import { soundLevels } from '../../core/beats/levels.js';
 import { shootSvg } from '../lib/sheet-shot.mjs';
 import { readTimeline } from './timeline.mjs';
 import { probeVideo } from './see/core.mjs';
@@ -25,8 +26,8 @@ function parse(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--no-cache') o.noCache = true;
-    else if (['--cuts', '--from', '--to', '--out'].includes(a)) o[a.slice(2)] = argv[++i];
-    else if (a.startsWith('--')) die(`unknown flag ${a}; valid: --cuts --from --to --out --no-cache`);
+    else if (['--cuts', '--from', '--to', '--out', '--levels'].includes(a)) o[a.slice(2)] = argv[++i];
+    else if (a.startsWith('--')) die(`unknown flag ${a}; valid: --cuts --from --to --out --levels --no-cache`);
     else o.input = a;
   }
   for (const k of ['from', 'to']) if (o[k] != null && !Number.isFinite(Number(o[k]))) die(`--${k} needs a number of seconds, got "${o[k]}"`);
@@ -57,10 +58,25 @@ async function pngOf(file, { samples, placed, rows, title }) {
   await shootSvg(svg, file);
 }
 
+const LEVELS_HZ = 22050;
+
+/** Writes the four lists of core/beats/levels.js for a page that moves with this track. */
+function writeLevels(input, out) {
+  const { samples, error } = decodeMono(input, LEVELS_HZ, { minSeconds: 0.1 });
+  if (!samples) die(`${input} has no audio to read: ${error}`);
+  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+  fs.writeFileSync(out, `${JSON.stringify(soundLevels(samples, LEVELS_HZ))}\n`);
+  console.log(`✓ ${out}: level, bass, treble and hit, 30 values a second, ${(samples.length / LEVELS_HZ).toFixed(1)} s`);
+}
+
 async function main(argv) {
   const o = parse(argv);
   if (!o.input) die('missing <input>; usage: vawe sound <audio | mp4 | page.html> [--cuts <page | mp4>] [--from s --to s]');
   o.input = existing(o.input);
+  if (o.levels) {
+    if (o.input.endsWith('.html')) die('--levels reads a track, not a page: give the audio file');
+    return writeLevels(o.input, o.levels);
+  }
   const isPage = o.input.endsWith('.html');
   const name = path.basename(isPage ? path.dirname(path.resolve(o.input)) : o.input, path.extname(o.input));
   const dir = path.resolve(o.out ?? path.join('out', 'see', name));

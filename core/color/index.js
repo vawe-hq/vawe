@@ -13,6 +13,7 @@
 export { parse, format, asColor } from './parse.js';
 export { srgbToLinear, linearToSrgb, relativeLuminance, contrastRatio, readableOn } from './linear.js';
 export { mix, lighten, darken, withAlpha } from './mix.js';
+export { toOklab } from './oklab.js';
 export { toHsl, fromHsl } from './hsl.js';
 export { complementary, analogous, triad } from './harmony.js';
 export { parseColor, colorAlpha, parseColorRGB, isLightBg, ensureContrast } from './engine.js';
