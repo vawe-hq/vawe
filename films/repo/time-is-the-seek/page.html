@@ -13,7 +13,7 @@
   #note { left: 96px; top: 690px; font: 500 64px/1.3 'Plex', monospace; white-space: pre; }
   #ruler { left: 96px; top: 900px; width: 1728px; height: 8px; background: var(--paper); }
   .tick { position: absolute; top: 900px; width: 6px; height: 36px; background: var(--paper); }
-  .num { position: absolute; top: 956px; width: 80px; text-align: center; font: 500 48px/1 'Plex', monospace; }
+  .num { position: absolute; top: 946px; width: 150px; text-align: center; font: 500 78px/1 'Plex', monospace; }
   #head, #mouse { left: 0; top: 0; }
 </style>
 <body>
@@ -65,7 +65,7 @@ function scrub(t) {
 
 const X = (s) => 96 + (s / 4) * 1728;
 $('ticks').innerHTML = [0, 1, 2, 3, 4].map((s) =>
-  `<div class="tick" style="left:${X(s) - 3}px"></div><div class="num" style="left:${clamp(X(s) - 40, 88, 1752)}px">${s}s</div>`).join('');
+  `<div class="tick" style="left:${X(s) - 3}px"></div><div class="num" style="left:${clamp(X(s) - 75, 60, 1710)}px">${s}s</div>`).join('');
 $('head').innerHTML = playhead(130);
 $('pin').innerHTML = picture(2);
 

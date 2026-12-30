@@ -19,7 +19,7 @@
   <div id="lines" data-ui></div>
 </div>
 <div class="abs cmd" id="cap" style="top:66px;left:240px">$ npx vawe dev films/my-film/page.html</div>
-<video id="film" src="assets/swiss-concert.mp4" data-at="5.9" data-trim="1" data-trim-end="5.2" muted></video>
+<video id="film" src="assets/swiss-concert.mp4" data-at="4.8" data-trim="1" data-trim-end="6.2" muted></video>
 <canvas class="grain" id="grain" aria-hidden="true"></canvas>
 <script type="module">
 import { grain, clamp, lerp, span } from './assets/kit.js';
@@ -30,9 +30,9 @@ const land = easeFn('land');
 
 // Each command: typed from `at` to `end`, then its reply. The replies are lines vawe really prints.
 const STEPS = [
-  { at: 0.4, end: 1.5, y: 340, cmd: 'npm install github:vawe-hq/vawe', out: '' },
-  { at: 1.9, end: 3.2, y: 500, cmd: 'npx vawe new my-film --template swiss-concert', out: 'wrote films/my-film/page.html' },
-  { at: 3.8, end: 4.8, y: 750, cmd: 'npx vawe dev films/my-film/page.html', out: '✓ out/my-film-draft.mp4' },
+  { at: 0.3, end: 1.1, y: 340, cmd: 'npm install github:vawe-hq/vawe', out: '' },
+  { at: 1.4, end: 2.6, y: 500, cmd: 'npx vawe new my-film --template swiss-concert', out: 'wrote films/my-film/page.html' },
+  { at: 2.9, end: 3.8, y: 750, cmd: 'npx vawe dev films/my-film/page.html', out: '✓ out/my-film-draft.mp4' },
 ];
 
 window.seek = (t) => {
@@ -40,20 +40,20 @@ window.seek = (t) => {
     const next = STEPS[i + 1];
     if (t < s.at - 0.3) return '';
     const typed = s.cmd.slice(0, Math.round(s.cmd.length * span(t, s.at, s.end)));
-    const active = t < (next ? next.at - 0.3 : 5.4);
+    const active = t < (next ? next.at - 0.3 : 4.4);
     const blink = t > s.at && t < s.end || Math.floor(t * 2.5) % 2 === 0;
     const caret = active && blink ? '<span class="caret"></span>' : '';
     const reply = s.out && t > s.end + 0.3 ? `<div class="abs out" style="top:${s.y + 92}px">${s.out}</div>` : '';
     return `<div class="abs cmd" style="top:${s.y}px">$ ${typed}${caret}</div>${reply}`;
   }).join('');
 
-  const open = land(span(t, 5.7, 6.6));
+  const open = land(span(t, 4.6, 5.5));
   const film = $('film');
   const s = lerp(0.1, 1, open);
   film.style.transform = `translate(${lerp(162, 240, open)}px, ${lerp(842, 190, open)}px) scale(${s})`;
-  film.style.opacity = t >= 5.7 ? 1 : 0;
+  film.style.opacity = t >= 4.6 ? 1 : 0;
   $('term').style.transform = `translateY(${-open * 40}px)`;
-  $('term').style.opacity = 1 - span(t, 5.7, 5.95);
-  $('cap').style.opacity = span(t, 6.3, 6.7);
+  $('term').style.opacity = 1 - span(t, 4.6, 4.85);
+  $('cap').style.opacity = span(t, 5.2, 5.6);
 };
 </script>
