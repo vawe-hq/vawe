@@ -16,9 +16,11 @@ import { PAGE_EASE_VARS } from '../core/motion/presets.js';
 import { dataScript } from '../harness/lib/page-params.mjs';
 import { parsePage } from './page-source.mjs';
 import { createEditor } from './save-edits.mjs';
-import { chatRoutes } from './chat.mjs';
+import { claudeChat } from './chat.mjs';
 import { buildMonitorState } from './monitor-data.mjs';
-import { PROVIDER_IDS, detectProviders, runProviderPrompt, saveSnapshot, restoreLatestSnapshot } from './ai-providers.mjs';
+import { saveSnapshot, restoreLatestSnapshot } from './ai-providers.mjs';
+import { aiRoutes } from './ai-routes.mjs';
+import { assetRoutes } from './asset-routes.mjs';
 import { engineStatus } from '../harness/lib/engine-locate.mjs';
 import { checkInstall } from '../harness/lib/install-check.mjs';
 import { freshChecks } from '../harness/lib/tool-probe.mjs';
@@ -69,7 +71,7 @@ const UI = path.join(REPO_ROOT, 'studio/ui');
 const ASSETS = new Set([
   'page-studio.html', 'studio.css', 'page-studio.css', 'page-studio.js',
   'page-model.js', 'page-edit.js', 'page-eases.js', 'dom.js', 'page-ease-menu.js',
-  'page-overlays.js', 'page-monitor.js',
+  'page-overlays.js', 'page-monitor.js', 'page-chat.js', 'chat-attach.js', 'chat-providers.js', 'chat-reply.js', 'refs-model.js',
 ]);
 const DOWNLOAD_TYPES = {
   '.mp4': 'video/mp4',
@@ -81,18 +83,11 @@ const DOWNLOAD_TYPES = {
 
 let editor = createEditor(pageFile);
 let lastWatchCheck = 0;
-let activeProvider = detectProviders().active;
 
-const chat = chatRoutes({
-  cwd: WORK_ROOT,
-  tools: () => `Read,Glob,Grep,Edit(${relOf(pageFile)})`,
-  context: () => [
-    `You are editing one page film: ${relOf(pageFile)}. Change only that file.`,
-    'A film is one HTML page. Tunable numbers are literals in the page: [[frame, value], ...] tables, @keyframes stops,',
-    'element.animate keyframes and :root custom properties. Change those literals in place and keep the page\'s own structure and style.',
-    'The studio reloads the page when the file changes. Do not render. Reply in one or two short sentences.',
-  ].join(' '),
-});
+const openPage = () => { syncWatchedPage(); return pageFile; };
+const chat = claudeChat();
+const assets = assetRoutes({ root: WORK_ROOT, repo: REPO_ROOT, pageFile: openPage });
+const ai = aiRoutes({ chat, root: WORK_ROOT, repo: REPO_ROOT, pageFile: openPage });
 
 function switchToPage(target) {
   const abs = path.resolve(WORK_ROOT, target);
@@ -250,7 +245,7 @@ function flushSseBroadcast() {
   pendingPageChanged = false;
   if (ev === 'page') {
     invalidateFilmsCache();
-    invalidateAssetsCache(path.dirname(pageFile));
+    assets.invalidate(path.dirname(pageFile));
   }
   const payload = `event: ${ev}\ndata: ${JSON.stringify({ rev: revOf(), page: relOf(pageFile) })}\n\n`;
   for (const res of sseClients) {
@@ -410,59 +405,8 @@ function handleSse(req, res) {
   res.on('error', drop);
 }
 
-const ASSET_KINDS = {
-  '.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.webp': 'image', '.gif': 'image',
-  '.svg': 'svg',
-  '.wav': 'audio', '.mp3': 'audio', '.m4a': 'audio', '.ogg': 'audio',
-};
 const EASE_TARGET_RE = /^[a-zA-Z0-9_-]+$/;
 const BEZIER_STR_RE = /^cubic-bezier\([^)<>{};]+\)$/;
-
-function scanAssetDir(dir, filmDir, out, seen, depth = 0) {
-  if (depth > 4 || !fs.existsSync(dir)) return;
-  let entries;
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
-  for (const entry of entries) {
-    if (entry.name.startsWith('.')) continue;
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      scanAssetDir(full, filmDir, out, seen, depth + 1);
-      continue;
-    }
-    const kind = ASSET_KINDS[path.extname(entry.name).toLowerCase()];
-    if (!kind || seen.has(full)) continue;
-    seen.add(full);
-    try {
-      const size = fs.statSync(full).size;
-      const relPath = path.relative(filmDir, full).split(path.sep).join('/');
-      const url = `/${encodeURI(path.relative(WORK_ROOT, full).split(path.sep).join('/'))}`;
-      out.push({ name: entry.name, kind, relPath, url, size });
-    } catch { /* unreadable file */ }
-  }
-}
-
-const ASSETS_TTL_MS = 5000;
-const assetsCache = new Map();
-
-function invalidateAssetsCache(filmDir) {
-  if (filmDir) assetsCache.delete(filmDir);
-  else assetsCache.clear();
-}
-
-function listAssets() {
-  const filmDir = path.dirname(pageFile);
-  const now = Date.now();
-  const hit = assetsCache.get(filmDir);
-  if (hit && now - hit.at < ASSETS_TTL_MS) return hit.value;
-  const out = [];
-  const seen = new Set();
-  scanAssetDir(path.join(filmDir, 'assets'), filmDir, out, seen);
-  const siblingAssets = path.join(path.dirname(filmDir), 'assets');
-  if (siblingAssets !== path.join(filmDir, 'assets')) scanAssetDir(siblingAssets, filmDir, out, seen);
-  const value = { assets: out.sort((a, b) => a.relPath.localeCompare(b.relPath)) };
-  assetsCache.set(filmDir, { at: now, value });
-  return value;
-}
 
 function parseBezier(raw) {
   if (Array.isArray(raw) && raw.length === 4) {
@@ -485,88 +429,13 @@ function applyEasingToHtml(html, target, bezier) {
   return `${html}\n<style>:root { --ease-${target}: ${bezier}; }</style>\n`;
 }
 
-function buildAiPromptContext(pageRel, body) {
-  const context = [
-    `You are editing one Vawe page film: ${pageRel}. Change only that file.`,
-    'Tunable numbers are literals in the page: CSS @keyframes stops, :root custom properties, element.animate keyframes, and [[frame, value]] tables.',
-    'Keep time deterministic as a pure function of seek time. Do not render. Reply in one or two concise sentences.',
-  ].join(' ');
-  const meta = [];
-  if (body.timestamp !== undefined && body.timestamp !== null && body.timestamp !== '') {
-    meta.push(`@${String(body.timestamp).replace(/^@/, '')}`);
-  }
-  if (body.clip) meta.push(`clip:${String(body.clip)}`);
-  if (Array.isArray(body.assets) && body.assets.length) {
-    const names = body.assets.map((a) => (typeof a === 'string' ? a : a?.relPath || a?.name || '')).filter(Boolean);
-    if (names.length) meta.push(`assets:[${names.join(', ')}]`);
-  }
-  const prefix = meta.length ? `[${meta.join(' ')}] ` : '';
-  return { context, prompt: `${prefix}${String(body.prompt || '').trim()}` };
-}
-
-function handleAiApi(req, res, url) {
-  if (req.method === 'GET' && url === '/api/ai/providers') {
-    const info = detectProviders();
-    const active = PROVIDER_IDS.includes(activeProvider) ? activeProvider : info.active;
-    sendJson(res, 200, { ...info, active });
-    return true;
-  }
-  if (req.method === 'POST' && url === '/api/ai/select') {
-    readBody(req, (body, err) => {
-      if (err || !body) return sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
-      const provider = String(body.provider || '').trim();
-      if (!PROVIDER_IDS.includes(provider)) return sendJson(res, 400, { ok: false, error: 'unknown provider' });
-      activeProvider = provider;
-      return sendJson(res, 200, { ok: true, active: activeProvider });
-    });
-    return true;
-  }
-  if (req.method === 'POST' && url === '/api/ai/prompt') {
-    readBody(req, async (body, err) => {
-      if (err || !body) return sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
-      if (!String(body.prompt || '').trim()) return sendJson(res, 400, { ok: false, error: 'empty prompt' });
-      syncWatchedPage();
-      const snap = saveSnapshot(pageFile);
-      const { context, prompt } = buildAiPromptContext(relOf(pageFile), body);
-      const result = await runProviderPrompt({ provider: activeProvider, prompt, context, cwd: WORK_ROOT });
-      return sendJson(res, result.ok ? 200 : 500, {
-        ok: result.ok,
-        provider: result.provider,
-        reply: result.reply,
-        snapshotId: snap?.id || null,
-        error: result.error || null,
-      });
-    });
-    return true;
-  }
-  return false;
-}
-
-function handleAssetApi(req, res, url) {
-  if (req.method === 'GET' && url === '/api/assets') {
-    syncWatchedPage();
-    sendJson(res, 200, listAssets());
-    return true;
-  }
-  if (req.method === 'POST' && url === '/api/assets/upload') {
-    readBody(req, (body, err) => {
-      if (err || !body) return sendJson(res, 400, { ok: false, error: 'invalid JSON body' });
-      const safeName = path.basename(String(body.name || '')).replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '');
-      if (!safeName) return sendJson(res, 400, { ok: false, error: 'invalid asset name' });
-      if (typeof body.dataBase64 !== 'string') return sendJson(res, 400, { ok: false, error: 'missing dataBase64' });
-      syncWatchedPage();
-      const rawB64 = body.dataBase64.replace(/^data:[^;]+;base64,/, '');
-      const buf = Buffer.from(rawB64, 'base64');
-      const assetsDir = path.join(path.dirname(pageFile), 'assets');
-      fs.mkdirSync(assetsDir, { recursive: true });
-      fs.writeFileSync(path.join(assetsDir, safeName), buf);
-      invalidateAssetsCache(path.dirname(pageFile));
-      const kind = ASSET_KINDS[path.extname(safeName).toLowerCase()] || 'other';
-      return sendJson(res, 200, { ok: true, asset: { name: safeName, kind, relPath: `assets/${safeName}`, size: buf.length } });
-    }, 10 * 1024 * 1024);
-    return true;
-  }
-  return false;
+function undoAiEdit(res) {
+  const snap = restoreLatestSnapshot(pageFile);
+  if (!snap.ok) return sendJson(res, 200, { ok: false, restored: null, error: snap.error || 'nothing to undo' });
+  return pageModel().then(
+    (m) => sendJson(res, 200, { ok: true, restored: snap.restored, ...m }),
+    () => sendJson(res, 200, { ok: true, restored: snap.restored }),
+  );
 }
 
 function handleEditApi(req, res, url) {
@@ -602,15 +471,12 @@ function handleEditApi(req, res, url) {
       );
       return true;
     }
-    const snap = restoreLatestSnapshot(pageFile);
-    if (snap.ok) {
-      pageModel().then(
-        (m) => sendJson(res, 200, { ok: true, restored: snap.restored, ...m }),
-        () => sendJson(res, 200, { ok: true, restored: snap.restored }),
-      );
-      return true;
-    }
-    sendJson(res, 200, { ok: false, restored: null, error: snap.error || 'nothing to undo' });
+    undoAiEdit(res);
+    return true;
+  }
+  if (req.method === 'POST' && url === '/api/undo-ai') {
+    syncWatchedPage();
+    undoAiEdit(res);
     return true;
   }
   if (req.method === 'POST' && url === '/api/redo') {
@@ -695,8 +561,8 @@ function handleApi(req, res, url, q) {
   if (url === '/api/download') { serveDownload(res, q.get('file')); return true; }
   if (url === '/api/events') { handleSse(req, res); return true; }
   if (url === '/api/page') { pageModel().then((m) => sendJson(res, 200, m), (e) => sendJson(res, 500, { error: String(e.message) })); return true; }
-  if (handleAiApi(req, res, url)) return true;
-  if (handleAssetApi(req, res, url)) return true;
+  if (ai(req, res, url)) return true;
+  if (assets(req, res, url, q)) return true;
   if (handleFilmApi(req, res, url)) return true;
   if (handleEditApi(req, res, url)) return true;
   return handleJobApi(req, res, url);
@@ -723,8 +589,7 @@ const routes = (req, res) => {
       return true;
     }
   }
-  if (handleApi(req, res, url, q)) return true;
-  return chat(req, res, url);
+  return handleApi(req, res, url, q);
 };
 
 const { server } = await serveRepo({ port: PORT, route: routes }).catch((e) => {

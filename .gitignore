@@ -316,6 +316,8 @@ films/*/*/frames.html
 
 # a film's footage proxies and word times are the person's own media: never committed
 films/*/footage/
+# what a person pastes into the studio chat: their own material, never committed
+films/*/refs/
 
 # native desktop app build output (rebuilt by desktop/macos/build.sh)
 dist/

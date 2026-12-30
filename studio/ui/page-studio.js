@@ -2,6 +2,7 @@
 import { seekTo } from '/core/engine/page-seek.js';
 import { SPRINGS, springLinear, springDuration } from '/core/motion/springs.js';
 import { h } from './dom.js';
+import { createChat, uploadFile } from './page-chat.js';
 import { buildRows, worldInputs, scriptInfo } from './page-model.js';
 import { EASE_VARS } from '/core/motion/presets.js';
 import { easeNameOf, loopProgress } from './page-eases.js';
@@ -31,12 +32,7 @@ const BEZIER_PRESETS = {
   smooth: [0.4, 0.0, 0.2, 1.0],
 };
 
-const DEFAULT_PROVIDERS = [
-  { id: 'claude-code', name: 'Claude Code', hint: 'Anthropic CLI (claude)', available: true },
-  { id: 'codex-cli', name: 'Codex CLI', hint: 'OpenAI CLI (codex)', available: true },
-  { id: 'gemini-cli', name: 'Gemini CLI', hint: 'Google CLI (gemini)', available: true },
-  { id: 'ollama', name: 'Ollama', hint: 'Local model runner', available: true },
-];
+const DEFAULT_PROVIDERS = [{ id: 'claude', name: 'Claude Code', available: true }];
 
 const S = {
   data: null,
@@ -61,7 +57,7 @@ const S = {
   assetFilter: 'all',
   attachedAssets: [],
   providers: DEFAULT_PROVIDERS,
-  aiProvider: localStorage.getItem('vawe.aiProvider') || 'claude-code',
+  aiProvider: 'claude',
   bezier: [...BEZIER_PRESETS.land],
   bezierPreset: 'land',
   previewMode: 'live',
@@ -877,6 +873,7 @@ async function loadAssets() {
       const list = Array.isArray(data) ? data : (data.assets || []);
       S.assets = list.map((a, i) => ({
         id: a.id || a.relPath || a.path || `asset-${i}`,
+        relPath: a.relPath,
         name: a.name || (a.relPath || a.path)?.split('/').pop() || 'asset',
         url: a.url || (a.relPath ? `/${a.relPath}` : a.path ? `/${a.path}` : ''),
         kind: assetKindOf(a),
@@ -921,173 +918,35 @@ function toggleAttachAsset(item) {
   if (idx >= 0) S.attachedAssets.splice(idx, 1);
   else S.attachedAssets.push(item);
   renderAssets();
-  renderAttachedChips();
+  chat.renderChips();
 }
 
-function renderAttachedChips() {
-  const box = $('attached-assets');
-  if (!box) return;
-  box.hidden = !S.attachedAssets.length;
-  box.replaceChildren(...S.attachedAssets.map((a) => h('span', { class: 'asset-chip' },
-    h('span', {}, a.name),
-    h('button', { type: 'button', 'aria-label': `Remove ${a.name}`, onclick: () => toggleAttachAsset(a) }, 'x'))));
-}
-
-async function uploadAssets(files) {
-  if (!files?.length) return;
+async function importAssets(files) {
+  const failed = [];
   for (const file of files) {
-    let uploaded = false;
-    try {
-      const form = new FormData();
-      form.append('file', file);
-      if (S.data?.path) form.append('path', S.data.path);
-      const r = await fetch('/api/assets/upload', { method: 'POST', body: form });
-      if (r.ok) {
-        const res = await r.json();
-        S.assets.unshift({
-          id: res.id || res.path || `${file.name}-${Date.now()}`,
-          name: res.name || file.name,
-          url: res.url || (res.path ? `/${res.path}` : URL.createObjectURL(file)),
-          kind: assetKindOf({ name: file.name, type: file.type }),
-        });
-        uploaded = true;
-      }
-    } catch { /* local fallback below */ }
-    if (!uploaded) {
-      S.assets.unshift({
-        id: `local-${Date.now()}-${file.name}`,
-        name: file.name,
-        url: URL.createObjectURL(file),
-        kind: assetKindOf({ name: file.name, type: file.type }),
-      });
-    }
+    const res = await uploadFile(file, 'assets');
+    if (!res.ok) failed.push(`${file.name}: ${res.error}`);
   }
-  renderAssets();
-  say(`imported ${files.length} asset${files.length > 1 ? 's' : ''}`);
+  await loadAssets();
+  say(failed.length ? failed.join('; ') : `imported ${files.length} asset${files.length > 1 ? 's' : ''}`, failed.length > 0);
 }
 
-// ---- AI Director & BYO AI providers ----------------------------------------------------------------
-function renderProviderPill() {
-  const p = S.providers.find((x) => x.id === S.aiProvider) || S.providers[0];
-  if ($('ai-sub-label')) $('ai-sub-label').textContent = p ? p.name : 'BYO AI';
-  if ($('ai-sub-dot')) $('ai-sub-dot').className = `status-dot ${p?.available === false ? 'warn' : 'ok'}`;
+async function undoAi() {
+  const res = await api('/api/undo-ai', {});
+  if (!res.ok) { say(res.error || 'nothing to undo', true); return false; }
+  adopt(res);
+  await mountFrame();
+  say('undone');
+  return true;
 }
 
-function renderAiModal() {
-  const list = $('ai-provider-list');
-  if (!list) return;
-  list.replaceChildren(...S.providers.map((p) => {
-    const active = p.id === S.aiProvider;
-    return h('button', {
-      type: 'button',
-      class: `provider-row${active ? ' active' : ''}`,
-      onclick: () => selectAiProvider(p.id),
-    },
-    h('span', { class: 'provider-info' },
-      h('span', { class: `status-dot ${p.available === false ? 'warn' : 'ok'}` }),
-      h('span', {}, h('b', {}, p.name), h('small', {}, p.hint || p.id))),
-    h('span', { class: 'provider-tag' }, active ? 'ACTIVE' : 'Select'));
-  }));
-}
+const chat = createChat({ S, say, selected, undoAi });
+S.onAttachChange = () => renderAssets();
 
-async function loadAiProviders() {
-  try {
-    const r = await fetch('/api/ai/providers');
-    if (r.ok) {
-      const data = await r.json();
-      const list = Array.isArray(data) ? data : data.providers;
-      if (Array.isArray(list) && list.length) S.providers = list;
-      if (data.active) S.aiProvider = data.active;
-    }
-  } catch { /* use defaults */ }
-  renderProviderPill();
-  renderAiModal();
-}
-
-async function selectAiProvider(id) {
-  S.aiProvider = id;
-  localStorage.setItem('vawe.aiProvider', id);
-  try {
-    await fetch('/api/ai/select', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: id }) });
-  } catch { /* local preference still saved */ }
-  renderProviderPill();
-  renderAiModal();
-  say(`AI provider: ${id}`);
-}
-
-function appendAiReplyCard(replyText) {
-  const log = $('chatlog');
-  const p = h('p', {}, replyText);
-  const undoBtn = h('button', { type: 'button', class: 'btn-noir btn-xs', onclick: undo }, 'Undo');
-  const card = h('div', { class: 'ai-reply-card' }, p, h('div', { class: 'ai-reply-actions' }, undoBtn));
-  log.append(card);
-  log.scrollTop = log.scrollHeight;
-  return p;
-}
-
-async function readSseReply(res, replyEl) {
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  const log = $('chatlog');
-  let buf = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n\n')) >= 0) {
-      const block = buf.slice(0, i);
-      buf = buf.slice(i + 2);
-      const ev = /^event: (.*)$/m.exec(block)?.[1];
-      const data = JSON.parse(/^data: (.*)$/m.exec(block)?.[1] || '{}');
-      if (ev === 'text') replyEl.textContent = data.text;
-      if (ev === 'done' && data.error) replyEl.textContent += `\n${data.error}`;
-      log.scrollTop = log.scrollHeight;
-    }
-  }
-}
-
-async function sendChat() {
-  const input = $('chatinput');
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-  const log = $('chatlog');
-  log.append(h('p', { class: 'me' }, text));
-  const replyEl = appendAiReplyCard('Thinking...');
-  const s = selected();
-  const assetNote = S.attachedAssets.length ? `, attached assets: ${S.attachedAssets.map((a) => a.name).join(', ')}` : '';
-  const prompt = `${text}\n\n(studio context: playhead at ${S.t.toFixed(3)}s, frame ${Math.round(S.t * S.fps)}${s ? `, selected row ${s.row.label}` : ''}${assetNote})`;
-
-  $('tab-ai')?.classList.add('is-thinking');
-  $('chatstop').hidden = false;
-  try {
-    let res = await fetch('/api/ai/prompt', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt: text, fullPrompt: prompt, path: S.data?.path, provider: S.aiProvider, assets: S.attachedAssets, t: S.t, clip: s?.row.label || null }),
-    });
-    if (res.status === 404) {
-      res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) });
-    }
-    const ctype = res.headers.get('content-type') || '';
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-      replyEl.textContent = errData.error || 'Request failed';
-    } else if (ctype.includes('text/event-stream') && res.body) {
-      replyEl.textContent = '';
-      await readSseReply(res, replyEl);
-    } else {
-      const data = await res.json();
-      replyEl.textContent = data.reply || data.text || data.message || 'Done.';
-    }
-  } catch (e) {
-    replyEl.textContent = e.message;
-  } finally {
-    $('chatstop').hidden = true;
-    $('tab-ai')?.classList.remove('is-thinking');
-    log.scrollTop = log.scrollHeight;
-  }
+function askDirector(text) {
+  showTab('ai');
+  $('chatinput').value = text;
+  chat.send();
 }
 
 // ---- transport, preview mode, scrubbing & export jobs ----------------------------------------------
@@ -1423,6 +1282,8 @@ async function reloadActivePage() {
   paintPlayhead();
   await mountFrame();
   await monitor?.refresh();
+  S.attachedAssets = [];
+  chat.renderChips();
   await loadAssets();
   ensurePreviewMp4(false);
   return true;
@@ -1479,7 +1340,7 @@ function cmdItems(query) {
     filtered.push({
       label: `Ask AI Director: "${query.trim()}"`,
       kbd: 'Enter',
-      run: () => { showTab('ai'); $('chatinput').value = query.trim(); sendChat(); },
+      run: () => askDirector(query.trim()),
     });
   }
   return filtered;
@@ -1513,7 +1374,7 @@ function setupModalsAndPopovers() {
   const am = $('ai-modal');
   if (am) {
     wireDialogClose(am, ['ai-modal-close', 'ai-modal-done']);
-    $('ai-sub-btn')?.addEventListener('click', () => { renderAiModal(); am.showModal(); });
+    $('ai-sub-btn')?.addEventListener('click', () => { chat.renderProviderList(); am.showModal(); });
   }
   const cm = $('cmd-modal');
   if (cm) {
@@ -1580,7 +1441,7 @@ function initMonitorAndOverlays() {
   }
   monitor = createMonitor({
     onSeek: (t) => seek(t),
-    onSendPrompt: (text) => { showTab('ai'); $('chatinput').value = text; sendChat(); },
+    onSendPrompt: askDirector,
     onStartJob: (kind, slug) => startJob(kind, slug),
     onTimelineChange: () => {
       S.monitor = monitor?.getState?.() || null;
@@ -1609,7 +1470,7 @@ function wireEvents() {
     renderAssets();
   }));
   $('import-asset-btn')?.addEventListener('click', () => $('asset-file-input')?.click());
-  $('asset-file-input')?.addEventListener('change', (e) => { uploadAssets(e.target.files); e.target.value = ''; });
+  $('asset-file-input')?.addEventListener('change', (e) => { importAssets([...e.target.files]); e.target.value = ''; });
   $('film-select')?.addEventListener('change', (e) => switchFilm(e.target.value));
   const pm = $('preview-mode');
   if (pm) {
@@ -1642,15 +1503,7 @@ function wireEvents() {
   $('lanes').addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }
   }, { passive: false });
-  $('chatsend').onclick = sendChat;
-  $('chatstop').onclick = () => api('/api/chat/stop', {});
-  $('chatnew').onclick = async () => {
-    $('chatlog').replaceChildren();
-    await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ prompt: '', reset: true }) });
-  };
-  $('chatinput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
-  });
+  chat.wire();
   window.addEventListener('resize', fit);
   window.addEventListener('keydown', handleGlobalKey);
 }
@@ -1663,7 +1516,7 @@ function handleGlobalKey(e) {
   }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
-  else if (e.key === ' ') { e.preventDefault(); play(); }
+  else if (e.key === ' ' && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); play(); }
   else if (e.key === 'ArrowLeft') seek(S.t - (e.shiftKey ? 1 : 1 / S.fps));
   else if (e.key === 'ArrowRight') seek(S.t + (e.shiftKey ? 1 : 1 / S.fps));
   else if (e.key === 'Home') seek(0);
@@ -1684,7 +1537,7 @@ async function boot() {
   initMonitorAndOverlays();
   loadFilms();
   loadAssets();
-  loadAiProviders();
+  chat.loadProviders();
   await mountFrame();
   ensurePreviewMp4(false);
 }
