@@ -1,0 +1,10 @@
+@font-face { font-family: 'Geist'; font-weight: 400 800; font-display: block; src: url('Geist.woff2') format('woff2'); }
+@font-face { font-family: 'Plex'; font-weight: 500; font-display: block; src: url('IBMPlexMono-500.woff2') format('woff2'); }
+:root { --paper: #f1eadb; --deep: #0a52ff; --blue: #3291ff; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--deep); }
+body { font-family: 'Geist', sans-serif; color: var(--paper); }
+.abs { position: absolute; }
+.ground { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 70% at 78% 22%, #3291ff 0%, rgba(50,145,255,0) 70%), var(--deep); }
+.grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+.mono { font-family: 'Plex', monospace; font-weight: 500; font-variant-numeric: tabular-nums; }
+h1, .head { margin: 0; font-weight: 700; letter-spacing: -0.035em; line-height: 1; }
