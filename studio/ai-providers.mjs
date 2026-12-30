@@ -80,7 +80,7 @@ function cliSpec(provider, fullPrompt) {
   return null;
 }
 
-function runCliProvider({ provider, fullPrompt, cwd, timeoutMs }) {
+function runCliProvider({ provider, fullPrompt, cwd, timeoutMs, signal }) {
   const spec = cliSpec(provider, fullPrompt);
   if (!spec) {
     return Promise.resolve({ ok: false, provider, reply: '', error: `unknown AI provider: ${provider}` });
@@ -95,7 +95,7 @@ function runCliProvider({ provider, fullPrompt, cwd, timeoutMs }) {
       clearTimeout(timer);
       resolve(result);
     };
-    const child = spawn(spec.cmd, spec.args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(spec.cmd, spec.args, { cwd, signal, stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => {
       try { child.kill('SIGTERM'); } catch { /* already gone */ }
       finish({ ok: false, provider, reply: stdout.trim(), error: `${provider} timed out after ${timeoutMs}ms` });
@@ -114,7 +114,7 @@ function runCliProvider({ provider, fullPrompt, cwd, timeoutMs }) {
   });
 }
 
-async function runOllamaProvider({ prompt, context, timeoutMs }) {
+async function runOllamaProvider({ prompt, context, timeoutMs, signal }) {
   const base = (process.env.VAWE_OLLAMA_URL || DEFAULT_OLLAMA_URL).replace(/\/+$/, '');
   const model = process.env.VAWE_OLLAMA_MODEL || process.env.OLLAMA_MODEL || 'qwen2.5-coder';
   const messages = [];
@@ -125,7 +125,7 @@ async function runOllamaProvider({ prompt, context, timeoutMs }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, messages }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => '');
@@ -139,16 +139,16 @@ async function runOllamaProvider({ prompt, context, timeoutMs }) {
   }
 }
 
-export function runProviderPrompt({ provider = 'claude', prompt, context = '', cwd = process.cwd(), timeoutMs = DEFAULT_TIMEOUT_MS }) {
+export function runProviderPrompt({ provider = 'claude', prompt, context = '', cwd = process.cwd(), timeoutMs = DEFAULT_TIMEOUT_MS, signal }) {
   const cleanPrompt = String(prompt || '').trim();
   if (!cleanPrompt) {
     return Promise.resolve({ ok: false, provider, reply: '', error: 'empty prompt' });
   }
   if (provider === 'ollama') {
-    return runOllamaProvider({ prompt: cleanPrompt, context, timeoutMs });
+    return runOllamaProvider({ prompt: cleanPrompt, context, timeoutMs, signal });
   }
   const fullPrompt = context ? `${context}\n\n${cleanPrompt}` : cleanPrompt;
-  return runCliProvider({ provider, fullPrompt, cwd, timeoutMs });
+  return runCliProvider({ provider, fullPrompt, cwd, timeoutMs, signal });
 }
 
 function snapshotDirFor(pagePath) {
