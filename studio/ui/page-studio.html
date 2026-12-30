@@ -134,18 +134,31 @@
 
       <section id="tab-ai" class="tabbody ai-surface">
         <div class="ai-horizon" aria-hidden="true"></div>
+        <div id="chat-banner" class="chat-banner" role="alert" hidden>
+          <span id="chat-banner-text"></span>
+          <span class="chat-banner-actions">
+            <button id="chat-check" type="button" class="btn-noir btn-xs">Check again</button>
+            <button id="chat-choose" type="button" class="btn-noir btn-xs">Choose tool</button>
+          </span>
+        </div>
         <div id="chatlog" role="log" aria-live="polite">
-          <div class="ai-starters" aria-label="Suggested prompts">
-            <button type="button" class="ai-starter" data-prompt="Tighten pacing">Tighten pacing</button>
-            <button type="button" class="ai-starter" data-prompt="Run motion pass">Run motion pass</button>
-            <button type="button" class="ai-starter" data-prompt="Add SFX on hits">Add SFX on hits</button>
+          <div class="ai-starters" role="group" aria-label="Example prompts">
+            <div class="ai-hint">Paste, drop or add a link, picture, clip or code. Then say what to do with it.</div>
+            <button type="button" class="ai-starter" data-prompt="Make the pacing tighter">Make the pacing tighter</button>
+            <button type="button" class="ai-starter" data-prompt="Take the colours from the picture I attached">Take colours from a picture</button>
+            <button type="button" class="ai-starter" data-prompt="Make the headline move like the reference I attached">Move like a reference</button>
           </div>
         </div>
+        <div id="chat-drop" class="chat-drop" aria-hidden="true" hidden>Drop to attach</div>
         <div id="ai-composer" class="ai-composer">
           <div id="ai-context" class="ai-context">@0.00s · no clip</div>
-          <div id="attached-assets" class="attached-chips" hidden></div>
-          <textarea id="chatinput" rows="2" placeholder="Direct a change to timing, copy, or motion..."></textarea>
+          <ul id="attached-assets" class="attached-chips" aria-label="Attachments" hidden></ul>
+          <label class="sr-only" for="chatinput">Message to the AI Director</label>
+          <textarea id="chatinput" rows="2" aria-describedby="chat-notes" placeholder="Direct a change. Paste a link, picture or code..."></textarea>
+          <p id="chat-notes" class="chat-notes" hidden></p>
           <div class="chatactions">
+            <button id="chat-file-btn" type="button" class="btn-noir btn-xs" title="Add pictures, clips, SVG or text files">+ File</button>
+            <input id="chat-file" type="file" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm,.svg,.txt,.md,.css,.js,.json,.html">
             <button id="chatnew" type="button" class="btn-noir btn-xs">New</button>
             <button id="ai-undo-btn" type="button" class="btn-noir btn-xs" disabled>Undo</button>
             <span class="sp"></span>
@@ -153,6 +166,7 @@
             <button id="chatsend" type="button" class="btn-white btn-xs">Send</button>
           </div>
         </div>
+        <p id="chat-state" class="sr-only" role="status"></p>
       </section>
 
       <section id="tab-edit" class="tabbody edit-surface" hidden>
