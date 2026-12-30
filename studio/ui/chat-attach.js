@@ -19,6 +19,7 @@ export async function uploadFile(file, dest) {
 }
 
 function preview(item) {
+  if (item.error) return h('span', { class: 'chip-thumb', 'aria-hidden': 'true' }, 'FILE');
   if (item.kind === 'image' && item.url) return h('span', { class: 'chip-thumb' }, h('img', { src: item.url, alt: '' }));
   if (item.kind === 'video' && item.url) return h('span', { class: 'chip-thumb' }, h('video', { src: item.url, muted: true, preload: 'metadata', tabindex: '-1', 'aria-hidden': 'true' }));
   return h('span', { class: 'chip-thumb', 'aria-hidden': 'true' }, PREVIEW[item.kind] || 'FILE');
@@ -68,9 +69,10 @@ export function createAttachments({ S, say, announce, changed }) {
   function render(shown) {
     const box = $('attached-assets');
     box.hidden = !S.attachedAssets.length;
-    box.replaceChildren(...S.attachedAssets.map((item) => chip(item, remove)));
+    const chips = S.attachedAssets.map((item) => chip(item, remove));
+    box.replaceChildren(...chips);
     changed();
-    box.children[S.attachedAssets.indexOf(shown)]?.scrollIntoView({ block: 'nearest' });
+    chips[S.attachedAssets.indexOf(shown)]?.scrollIntoView({ block: 'nearest' });
   }
 
   function remove(item) {
