@@ -10,7 +10,7 @@
   <a href="https://github.com/vawe-hq/skills"><img src="https://img.shields.io/badge/skills-npx%20skills%20add%20vawe--hq%2Fskills-black?style=flat" alt="vawe の skills をインストール: npx skills add vawe-hq/skills"></a>
 </p>
 
-<p align="center"><b>HTML ページを 1 枚書けば、mp4 が 1 本できる。</b></p>
+<p align="center"><b>HTML ページを 1 枚書けば、mp4 が 1 本できる。</b><br>ベータ版、バージョン 0.1: コマンドとページの規則は今後変わることがあります。</p>
 
 <p align="center">
   <a href="https://vawe.dev">vawe.dev</a> |
@@ -33,7 +33,7 @@ Remotion、HyperFrames、Motion Canvas の無料の代替になります。コ�
 サイトとドキュメント: [vawe.dev](https://vawe.dev)。AI エージェント向け: [vawe.dev/ai-agents](https://vawe.dev/ai-agents)
 または [llms.txt](https://vawe.dev/llms.txt)。
 
-![映像にレンダリングされる vawe のページ](assets/vawe-demo.gif)
+![page.html と、それが作る映像。コードの値を 1 つ変えると波形が変わる](assets/readme/readme-hero.webp)
 
 ## クイックスタート
 
@@ -84,6 +84,8 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
 
 ## 仕組み
 
+![vawe はページに 1 時刻ずつ問い合わせ、各フレームを保存し、つないで映像にする](assets/readme/how-it-works.webp)
+
 ### 映像は HTML ページ 1 枚
 
 ```html
@@ -106,6 +108,7 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
   `requestAnimationFrame`、タイマー、シード付きの `Math.random` がすべてシークに従います）。さらに
   `<html data-aspect>`、`--vw`/`--vh`、`window.vawe` を設定するので、1 枚のページを `16:9 9:16 1:1 4:5 4:3`
   に合わせてレイアウトできます（`bin/vawe ship <page> --aspect all` で全比率をレンダリングします）。
+  ![1 枚のページが 16:9 から 9:16、1:1 へ変わり、見出しと棒が合わせて動く](assets/readme/one-page-every-shape.webp)
 - 名前付きのイージングも CSS 変数です。入ってくる動きには `var(--ease-land)`、出ていく動きには `var(--ease-launch)` を使います。
   レンダラーと studio がこれらを設定します。通常のブラウザでは設定されないので、そこではページは動きなしで最終状態を表示します。
 - 音声は `<audio>` タグで、`data-at`、`data-gain`、`data-fade-out` を使います。`loop` はユーザーが渡した音楽ファイルを示します。
@@ -142,7 +145,7 @@ brief -> reference study -> design and kit -> key frames -> board -> draft -> mo
 ### 決定性
 
 すべてのフレームは、シーク時間だけで決まる純粋関数です。実時間のクロックも、フレーム間で持ち越す状態も、
-シードなしの乱数もありません。そのためレンダラーは、複数のブラウザページで同時にフレームを取得し、
+シードなしの乱数もありません。そのためレンダラーは、複数のエンジンプロセスで同時にフレームを描画し、
 小数のサブフレームからブラーを作り、批評で名指しされた秒だけを再レンダリングできます。
 `bin/vawe check anim-traps <page>` は、シークされる CSS アニメーションがエラーなしで壊れる 7 つのパターンを見つけます。
 詳しくは [vawe.dev/determinism](https://vawe.dev/determinism) を見てください。
@@ -255,7 +258,7 @@ three.js のヘルパーは `core/engine/page-api.js` を見てください。
 
 ## ステータスとライセンス
 
-vawe は活発に開発中で、[Apache License 2.0](LICENSE) で公開されています。本番利用や商用利用を含め、どんな目的でも自由に使い、
+vawe は現在ベータ版で、[Apache License 2.0](LICENSE) で公開されています。本番利用や商用利用を含め、どんな目的でも自由に使い、
 変更し、配布できます。[LICENSE](LICENSE) に全文と特許許諾があり、[NOTICE](NOTICE) にサードパーティの帰属表示があります。
 コントリビューションと issue を歓迎します（`CONTRIBUTING.md`）。
 

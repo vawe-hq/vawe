@@ -10,7 +10,7 @@
   <a href="https://github.com/vawe-hq/skills"><img src="https://img.shields.io/badge/skills-npx%20skills%20add%20vawe--hq%2Fskills-black?style=flat" alt="Install the vawe skills: npx skills add vawe-hq/skills"></a>
 </p>
 
-<p align="center"><b>Write one HTML page, get an mp4.</b></p>
+<p align="center"><b>Write one HTML page, get an mp4.</b><br>Beta, version 0.1: commands and page rules can still change.</p>
 
 <p align="center">
   <a href="https://vawe.dev">vawe.dev</a> |
@@ -32,7 +32,7 @@ frame in its own Rust engine, mixes its `<audio>` tags offline and encodes one d
 Site and docs: [vawe.dev](https://vawe.dev). For an AI agent: [vawe.dev/ai-agents](https://vawe.dev/ai-agents)
 or [llms.txt](https://vawe.dev/llms.txt).
 
-![A vawe page rendering to a film](assets/vawe-demo.gif)
+![A page.html file beside the film it makes: change a value in the code and the wave changes](assets/readme/readme-hero.webp)
 
 ## Quickstart
 
@@ -105,6 +105,8 @@ npx vawe new my-film --template domino-run
 
 ## How it works
 
+![vawe asks a page for one second at a time, keeps each frame, and joins the frames into a film](assets/readme/how-it-works.webp)
+
 ### A film is one HTML page
 
 ```html
@@ -127,6 +129,7 @@ npx vawe new my-film --template domino-run
   `requestAnimationFrame`, timers and a seeded `Math.random` all follow the seek). It also sets
   `<html data-aspect>`, `--vw`/`--vh` and `window.vawe`, so one page lays out for `16:9 9:16 1:1 4:5 4:3`
   (`bin/vawe ship <page> --aspect all` renders every one).
+  ![One page changes from 16:9 to 9:16 to 1:1, and its headline and bars move to fit](assets/readme/one-page-every-shape.webp)
 - The named eases are CSS variables too: `var(--ease-land)` to arrive, `var(--ease-launch)` to exit. The renderer and
   the studio set them; a plain browser does not, so there the page shows its end state with no motion.
 - Audio is `<audio>` tags with `data-at`, `data-gain` and `data-fade-out`. `loop` marks a music file the
@@ -164,7 +167,7 @@ and a KEEP or CHANGE list. One prompt template per film type:
 ### Determinism
 
 Every frame is a pure function of its seek time: no wall clock, no state carried between frames, no
-unseeded random. That lets the renderer capture frames on several browser pages at once, blur from
+unseeded random. That lets the renderer draw frames on several engine workers at once, blur from
 fractional subframes, and re-render only the seconds a critique named. `bin/vawe check anim-traps <page>`
 finds the seven ways a seeked CSS animation breaks without an error. More: [vawe.dev/determinism](https://vawe.dev/determinism).
 
@@ -218,7 +221,7 @@ VAWE_UNATTENDED=1 npx vawe ship films/my-film/page.html --out dist/my-film.mp4 -
 
 `--data rows/42.json` hands the page a JSON file as `window.VAWE_DATA`, so one page makes many videos. `--json` prints one result line on stdout (`ok`, `out`, `exitCode`, `reason`, `warnings`) and sends the rest to stderr.
 
-`--out` names the file. `--wait` holds the command until the render ends, so the exit code is the result. Without it, `ship` starts the render and returns. The codes: 0 ok, 1 other error, 2 bad flag or argument, 3 the page breaks the contract, 4 browser or render slot, 5 file or IO, 6 refused by a gate. Code 6 means the variable is not set.
+`--out` names the file. `--wait` holds the command until the render ends, so the exit code is the result. Without it, `ship` starts the render and returns. The codes: 0 ok, 1 other error, 2 bad flag or argument, 3 the page breaks the contract, 4 engine or render slot, 5 file or IO, 6 refused by a gate. Code 6 means the variable is not set.
 
 From Node, `import { render } from '@vawe/cli/api'` and `await render({ page, data, out, aspect, final })`. It returns the `--json` result as an object and never exits the process.
 
@@ -323,7 +326,7 @@ because a virtual clock replaces `Date`, timers, `requestAnimationFrame` and `Ma
 
 ## Status and license
 
-vawe is under active development and released under the [Apache License 2.0](LICENSE): free to use,
+vawe is in beta. It is released under the [Apache License 2.0](LICENSE): free to use,
 change and distribute for any purpose, including production and commercial use. [LICENSE](LICENSE) has
 the full text and the patent grant; [NOTICE](NOTICE) has the third-party attribution. Contributions and issues are welcome (`CONTRIBUTING.md`).
 [ROADMAP.md](ROADMAP.md) says what comes next.

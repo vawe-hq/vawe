@@ -10,7 +10,7 @@
   <a href="https://github.com/vawe-hq/skills"><img src="https://img.shields.io/badge/skills-npx%20skills%20add%20vawe--hq%2Fskills-black?style=flat" alt="安装 vawe skills：npx skills add vawe-hq/skills"></a>
 </p>
 
-<p align="center"><b>写一个 HTML 页面，得到一个 mp4。</b></p>
+<p align="center"><b>写一个 HTML 页面，得到一个 mp4。</b><br>测试版（beta），版本 0.1：命令和页面规则仍可能改变。</p>
 
 <p align="center">
   <a href="https://vawe.dev">vawe.dev</a> |
@@ -32,7 +32,7 @@ vawe 是一个开源的 HTML 转视频框架，用于智能体原生的动态图
 网站和文档：[vawe.dev](https://vawe.dev)。给 AI 智能体看的入口：[vawe.dev/ai-agents](https://vawe.dev/ai-agents)
 或 [llms.txt](https://vawe.dev/llms.txt)。
 
-![一个 vawe 页面渲染成影片](assets/vawe-demo.gif)
+![左边是 page.html，右边是它生成的影片：改动代码里的一个值，波形随之改变](assets/readme/readme-hero.webp)
 
 ## 快速开始
 
@@ -83,6 +83,8 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
 
 ## 工作原理
 
+![vawe 一次向页面请求一个时间点，保留每一帧，再把所有帧连成影片](assets/readme/how-it-works.webp)
+
 ### 一部影片就是一个 HTML 页面
 
 ```html
@@ -105,6 +107,7 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
   `requestAnimationFrame`、定时器和带种子的 `Math.random` 都跟随 seek）。它还会设置
   `<html data-aspect>`、`--vw`/`--vh` 和 `window.vawe`，所以同一个页面可以适配 `16:9 9:16 1:1 4:5 4:3`
   （`bin/vawe ship <page> --aspect all` 会渲染全部画幅）。
+  ![同一个页面从 16:9 变为 9:16 再变为 1:1，标题和条形随之重新排布](assets/readme/one-page-every-shape.webp)
 - 命名的缓动曲线也是 CSS 变量：用 `var(--ease-land)` 表示进入，用 `var(--ease-launch)` 表示退出。
   渲染器和 studio 会设置它们；普通浏览器不会，所以在那里页面会直接显示结束状态，没有动画。
 - 音频使用 `<audio>` 标签，配合 `data-at`、`data-gain` 和 `data-fade-out`。`loop` 标记用户提供的音乐文件。
@@ -141,7 +144,7 @@ brief -> reference study -> design and kit -> key frames -> board -> draft -> mo
 ### 确定性
 
 每一帧都是它 seek 时间的纯函数：没有系统时钟，帧之间不保留状态，没有不带种子的随机数。
-这让渲染器可以在多个浏览器页面上同时抓帧，用分数子帧做模糊，并且只重新渲染评审点名的那几秒。
+这让渲染器可以用多个引擎进程同时绘制帧，用分数子帧做模糊，并且只重新渲染评审点名的那几秒。
 `bin/vawe check anim-traps <page>` 会找出 seek 式 CSS 动画在不报错的情况下失效的七种情形。
 更多内容：[vawe.dev/determinism](https://vawe.dev/determinism)。
 
@@ -253,7 +256,7 @@ Codex、Cursor 等读取 `AGENTS.md`。
 
 ## 状态与许可证
 
-vawe 仍在积极开发中，以 [Apache License 2.0](LICENSE) 发布：可以出于任何目的免费使用、修改和分发，
+vawe 目前是测试版（beta），以 [Apache License 2.0](LICENSE) 发布：可以出于任何目的免费使用、修改和分发，
 包括生产和商业用途。[LICENSE](LICENSE) 有完整文本和专利授权；[NOTICE](NOTICE) 有第三方声明。
 欢迎贡献代码和提交 issue（`CONTRIBUTING.md`）。
 
