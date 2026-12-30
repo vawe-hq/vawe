@@ -47,6 +47,11 @@
     "hash": "4f15fe30dce06d93",
     "crf": 16
   },
+  "button-states": {
+    "hash": "576ebb7a58c50eb8",
+    "crf": 16,
+    "clip": "80f271efa566"
+  },
   "calm-lockup": {
     "hash": "d61c5c500a32853f",
     "crf": 16
@@ -235,6 +240,11 @@
     "hash": "1314ffd34dcb04cc",
     "crf": 22
   },
+  "input-states": {
+    "hash": "f56aba7bd551a47e",
+    "crf": 16,
+    "clip": "3dda80e8ca85"
+  },
   "integration-hub": {
     "hash": "be7f57ae4ad3351b",
     "crf": 16
@@ -276,6 +286,11 @@
   "liquid-wipe": {
     "hash": "ae71c595fdb28300",
     "crf": 16
+  },
+  "list-states": {
+    "hash": "08b1806d70f3eb07",
+    "crf": 16,
+    "clip": "2096d693b5eb"
   },
   "logo-sting": {
     "hash": "e5f58d76d166ec61",
@@ -353,6 +368,11 @@
   "parallax-dive": {
     "hash": "3a39de63aac28d84",
     "crf": 19
+  },
+  "paste-in": {
+    "hash": "cb93f70640c5f5a0",
+    "crf": 19,
+    "clip": "d76452900fd7"
   },
   "photo-particles": {
     "hash": "822762b89a1983a5",
@@ -514,6 +534,11 @@
   "underline-road": {
     "hash": "632fcd22e1784ab3",
     "crf": 16
+  },
+  "upload-states": {
+    "hash": "001f4bd5478c97b1",
+    "crf": 19,
+    "clip": "4b5ef308e29e"
   },
   "variable-weight-wave": {
     "hash": "98fa313aeab5a7a1",

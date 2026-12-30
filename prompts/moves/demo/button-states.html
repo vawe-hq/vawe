@@ -1,0 +1,72 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="paper" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<title>move: button states</title>
+<script type="application/json" id="authoring">{"allow": ["text-unreadable-hold", "text-moves-before-hold", "static-window@5.4-5.6", "world-held@0.0-6.0", "linear-move@0.00", "tile-run@1.2-3.2"], "_why": {"text-unreadable-hold": "the labels hold 0.4 to 1.5 s in a 6 s clip: the eight states are the subject", "text-moves-before-hold": "the label changes with its state every 0.4 to 1.0 s", "static-window@5.4-5.6": "disabled button, 0.2 s from 5.4 s: a disabled control does not move", "world-held@0.0-6.0": "one card holds 6.0 s while its button passes through 8 states", "linear-move@0.00": "the loading spinner turns at a constant 1.25 turns a second, as a real spinner does", "tile-run@1.2-3.2": "the card holds 2.0 s from 1.2 s by design of the move: only the button changes"}}</script>
+<link rel="stylesheet" href="demo.css">
+<style>
+  .issue { width: calc(var(--u) * 112); display: flex; flex-direction: column; align-items: flex-start; }
+  .kicker { font: 500 var(--t-small)/1 var(--mono); color: var(--muted); }
+  .issue h1 { margin: var(--s3) 0 0; font: 400 calc(var(--u) * 12)/1 var(--head); letter-spacing: -0.02em; }
+  .rule { width: 100%; height: var(--w-rule); background: var(--ink); margin: var(--s4) 0; }
+  .slot { position: relative; width: 100%; height: calc(var(--u) * 14); display: flex; justify-content: center; }
+  #send { position: relative; overflow: hidden; flex: none; width: calc(var(--u) * 84); height: calc(var(--u) * 13); border-radius: calc(var(--u) * 2); background: var(--accent); color: var(--on-accent); border: var(--w-heavy) solid var(--accent); box-shadow: 0 calc(var(--u) * 1) calc(var(--u) * 2) rgb(60 20 5 / 0.22); font: 600 var(--t-body)/1 var(--sans); }
+  #send[data-state="hover"], #send[data-state="again"] { translate: 0 calc(var(--u) * -0.9); box-shadow: 0 calc(var(--u) * 2.6) calc(var(--u) * 4) rgb(60 20 5 / 0.28); }
+  #send[data-state="hover"] { background: #9a2a10; border-color: #9a2a10; }
+  #send[data-state="press"] { scale: 0.955; background: #83220c; border-color: #83220c; box-shadow: 0 calc(var(--u) * 0.2) calc(var(--u) * 0.6) rgb(60 20 5 / 0.3); }
+  #send[data-state="load"] { width: calc(var(--u) * 13); border-radius: calc(var(--u) * 6.5); }
+  #send[data-state="error"], #send[data-state="again"] { background: var(--surface); color: var(--accent); }
+  #send[data-state="again-press"] { scale: 0.955; background: #83220c; border-color: #83220c; }
+  #send[data-state="done"] { background: #2f5d3a; border-color: #2f5d3a; color: #f4fbf1; }
+  #send[data-state="off"] { width: calc(var(--u) * 62); background: var(--raised); border-color: var(--raised); color: var(--muted); box-shadow: 0 0 0 rgb(60 20 5 / 0); }
+  .layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--s2); white-space: nowrap; }
+  .layer svg { width: calc(var(--u) * 5.4); height: calc(var(--u) * 5.4); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #send .spin { width: calc(var(--u) * 7); height: calc(var(--u) * 7); animation-name: turn; animation-duration: 800ms; animation-timing-function: linear; animation-iteration-count: 8; }
+  @keyframes turn { to { rotate: 360deg; } }
+  .note { position: relative; width: 100%; height: var(--t-body); margin-top: var(--s3); font: 500 var(--t-small)/1.3 var(--sans); color: var(--muted); }
+  .note span { position: absolute; inset: 0; text-align: center; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="issue" id="issue">
+  <div class="kicker" data-chrome>Field Notes &middot; issue 48</div>
+  <h1>The tide tables, redrawn</h1>
+  <div class="rule"></div>
+  <div class="slot">
+    <div id="send" data-state="rest">
+      <span class="layer" data-in="rest hover press">Send to 12,480 readers<svg viewBox="0 0 24 24"><path d="M4 12h15M13 5.5 19.5 12 13 18.5"/></svg></span>
+      <span class="layer" data-in="load"><svg class="spin" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg></span>
+      <span class="layer" data-in="error again again-press"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.5v4h-4"/></svg>Not sent. Try again</span>
+      <span class="layer" data-in="done"><svg viewBox="0 0 24 24"><path id="tick" pathLength="1" stroke-dasharray="1" d="M4.5 12.8 9.5 17.6 19.5 6.8"/></svg>Sent to 12,480 readers</span>
+      <span class="layer" data-in="off">Sent today at 9:41</span>
+    </div>
+  </div>
+  <div class="note" id="note">
+    <span data-in="rest hover press load">Goes out to everyone on the list.</span>
+    <span data-in="error again again-press">The mail server did not answer in 10 seconds.</span>
+    <span data-in="done off">The first opens arrive in about a minute.</span>
+  </div>
+</div>
+<script type="module">
+import '/core/engine/page-api.js';
+import { EASE } from '/core/motion/presets.js';
+import { stateTrack } from '/core/motion/states.js';
+import { arrive, leave, pointer } from '/prompts/moves/demo/assets/stage.js';
+const q = (s) => document.querySelector(s);
+const END = 6000, send = q('#send');
+const steps = [[0, 'rest'], [650, 'hover', 220], [1050, 'press', 100], [1220, 'load', 380], [2250, 'error', 340], [3100, 'again', 200], [3380, 'again-press', 100], [3550, 'load', 360], [4350, 'done', 380], [5100, 'off', 360]];
+const box = send.getBoundingClientRect(), tip = [box.left + box.width * 0.6, box.top + box.height * 0.55], rest = [innerWidth * 0.8, innerHeight * 0.95];
+const aside = [box.right + box.width * 0.08, box.bottom + box.height];
+pointer([[250, rest], [850, tip], [1050, tip, true], [1250, tip], [2100, aside], [2600, aside], [3200, tip], [3380, tip, true], [3450, tip], [4100, aside], [4700, rest]], END);
+stateTrack(send, steps, { end: END });
+stateTrack(q('#note'), steps.map(([at, state]) => [at, state]), { end: END });
+q('#tick').animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 420, delay: 4520, easing: EASE.landSoft, fill: 'both' });
+// the refusal shakes, decaying
+send.animate([0, -1.6, 1.3, -0.9, 0.5, -0.2, 0].map((x) => ({ transform: `translateX(${x}vh)` })), { duration: 420, delay: 2400, easing: 'linear' });
+arrive(q('#issue'), 0, { ms: 300, from: '1vh' });
+leave(q('#issue'), END);
+</script>
+</body>
+</html>

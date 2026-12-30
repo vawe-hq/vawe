@@ -85,3 +85,27 @@ export function runDot(dot, fromMs, toMs, blinkMs = 360) {
   dot.animate(keys, { duration: blinkMs, delay: fromMs, iterations: Math.max(1, Math.floor((toMs - fromMs) / blinkMs)) });
   dot.animate([{ backgroundColor: 'var(--muted)' }], { duration: toMs - fromMs, delay: fromMs });
 }
+
+// A pointer that travels [[ms, el | [x, y], press?, easing?]]; an element means its centre at load. The easing is of the leg that starts there.
+export function pointer(path, end) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('class', 'cursor');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.innerHTML = '<path d="M4 2v18l4.8-4.2 3 6.8 3.4-1.5-3-6.6 6.4-.4z" stroke-width="1.5" stroke-linejoin="round"/>';
+  el.style.cssText = 'position:absolute;left:0;top:0;width:calc(var(--u) * 5);height:calc(var(--u) * 5);z-index:9';
+  Object.assign(el.firstElementChild.style, { fill: 'var(--cursor)', stroke: 'var(--cursor-edge)' });
+  document.body.append(el);
+  const spot = (to) => {
+    if (Array.isArray(to)) return to;
+    const r = to.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  const frames = path.map(([ms, to, , easing = EASE.glide]) => { const [x, y] = spot(to); return { offset: ms / end, translate: `${x}px ${y}px`, easing }; });
+  el.animate([{ ...frames[0], offset: 0 }, ...frames, { ...frames.at(-1), offset: 1 }], { duration: end, fill: 'both' });
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 100, fill: 'backwards' });
+  el.animate([{ opacity: 0 }], { duration: UI.exit.ms, delay: end - UI.exit.endGapMs - UI.exit.ms, fill: 'forwards' });
+  for (const [ms, , press] of path) {
+    if (press) el.animate([{ scale: 1, easing: EASE.landSoft }, { scale: 0.84, offset: 0.35, easing: EASE.landSoft }, { scale: 1 }], { duration: 260, delay: ms });
+  }
+  return el;
+}

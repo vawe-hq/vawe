@@ -76,6 +76,7 @@ One row per job, best move first. Every built move is in this table.
 | hold a line still to read, with a ground option behind it (the hold itself keeps a part moving, rule live-hold) | [drift-hold](drift-hold.md), [gradient-mesh-field](gradient-mesh-field.md) |
 | give a held frame a living ground | [aurora-drift](aurora-drift.md), [grain-field](grain-field.md), [halftone-field](halftone-field.md), [ink-warp](ink-warp.md), [dot-grid-wave](dot-grid-wave.md), [light-pool](light-pool.md), [gradient-mesh-field](gradient-mesh-field.md) |
 | show a click doing its job | [cursor-click](cursor-click.md), [notification-pop](notification-pop.md), [success-check](success-check.md), [command-palette-summon](command-palette-summon.md) |
+| show a UI changing state | [button-states](button-states.md), [input-states](input-states.md), [upload-states](upload-states.md), [list-states](list-states.md), [paste-in](paste-in.md) |
 | show a real UI arriving | [card-assemble](card-assemble.md), [skeleton-reveal](skeleton-reveal.md), [clip-expand](clip-expand.md), [device-tilt-stage](device-tilt-stage.md) |
 | show an AI product answering | [ai-stream-response](ai-stream-response.md) |
 | show an AI agent doing several steps | [agent-progress](agent-progress.md), [terminal-run](terminal-run.md) |
@@ -263,6 +264,18 @@ Two rules the snippets already obey, so keep them when you adapt one: an exit ke
 
 The demo look was polished with two ui-skills: `jakubkrehel/better-ui` (concentric radius, layered shadow over border for depth, optical alignment, tabular numbers, icon stroke matched to text weight) and `emilkowalski/animate` (only to check the approved motion, nothing rewritten).
 Rejected from them: their default UI sizes and 300 ms duration caps (film type needs a 6 percent cap height and holds), the 0.96 press scale and blur-in icon values as global rules (each move keeps its own tuned numbers), and reduced-motion and hit-area advice (a film has no input).
+
+## UI states
+
+One element through its own states, built on `stateTrack` in `core/motion/states.js`.
+
+| move | use when |
+|---|---|
+| [button states](button-states.md) | one action gives every answer: hover, press, loading, error, retry, success, disabled, on one button that never leaves |
+| [input states](input-states.md) | a field is typed, refused with its reason, fixed, accepted and locked |
+| [upload states](upload-states.md) | a photo is dragged in, uploads, fails at 62 percent, is retried and grows into the finished picture |
+| [list states](list-states.md) | one list loads, is empty, fills, gains a row, loses a row and fails to refresh |
+| [paste in](paste-in.md) | a link, a picture and code are pasted into a chat box, each shrinks to a chip, then they are sent |
 
 ## Grounds
 
