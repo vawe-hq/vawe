@@ -191,6 +191,11 @@
     "hash": "f2ee7927c6519427",
     "crf": 22
   },
+  "extrude-mark": {
+    "hash": "089b580853e683d0",
+    "crf": 16,
+    "clip": "a0d9e83be2a1"
+  },
   "flap-resolve": {
     "hash": "b70393396181695f",
     "crf": 19
@@ -375,9 +380,9 @@
     "crf": 19
   },
   "paste-in": {
-    "hash": "cb93f70640c5f5a0",
+    "hash": "72fb419aa00f954e",
     "crf": 19,
-    "clip": "d76452900fd7"
+    "clip": "d06433b90502"
   },
   "pattern-field": {
     "hash": "7496683dd7058434",
@@ -408,6 +413,11 @@
   "rack-focus": {
     "hash": "ea777777040a2bc4",
     "crf": 19
+  },
+  "relight-photo": {
+    "hash": "546c443982cdfd56",
+    "crf": 19,
+    "clip": "58c87620b7d7"
   },
   "scale-punch": {
     "hash": "599b8a41efbe612a",

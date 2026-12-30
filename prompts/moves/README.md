@@ -214,6 +214,7 @@ One row per job, best move first. Every built move is in this table.
 | [gradient mesh field](gradient-mesh-field.md) | a title sits on a living ground: four soft colour pools drift on seeded paths in one fragment shader, with grain against banding; the copy keeps 4.5:1 |
 | [pan stations](pan-stations.md) | several steps or features as one continuous place: the camera pans between stations on one wide canvas and holds at each, a rail and a parallax dot grid carrying the space between them |
 | [crash zoom](crash-zoom.md) | one detail hits on a beat: a 0.13 s ease-in slam to 2.6x with real zoom blur from 16 stacked exposures, a 5 percent overshoot and a short recoil |
+| [relight photo](relight-photo.md) | a flat picture reads as solid: one warm light travels over it and its brightness, read as height, throws shadows |
 
 ## End a film
 
@@ -229,6 +230,7 @@ One row per job, best move first. Every built move is in this table.
 | [UI strip away](ui-strip-away.md) | the last beat hands the product to the brand: the UI leaves layer by layer, top layer first, while the sidebar mark travels to the middle and becomes the lockup |
 | [logo wall](logo-wall.md) | the proof beat before the call to action: three lanes of hairline cells with invented logos slide in from alternate sides on a stagger, blurred to their speed, and keep drifting after they land |
 | [CTA morph press](cta-morph-press.md) | the close moves from brand to action: one plate changes shape into a button on one spring, a cursor arrives on a bowed path and presses, and the button shows a confirmed state |
+| [extrude mark](extrude-mark.md) | a flat SVG mark gains real sides, turns under studio light and returns to flat colour |
 
 ## Product moments
 

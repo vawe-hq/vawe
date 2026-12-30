@@ -1,0 +1,91 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="brutal">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<title>move: extrude mark</title>
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js"}}</script>
+<script type="application/json" id="authoring">{"allow": ["world-held@0.0-6.0"], "_why": {"world-held@0.0-6.0": "one mark holds its place 6.0 s while it turns into an object and back"}}</script>
+<style>
+  html, body { margin: 0; background: #c93a22; }
+  .stage { position: absolute; inset: 0; background: #c93a22; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  .shade { position: absolute; left: 50%; top: calc(var(--u) * 72); width: calc(var(--u) * 58); height: calc(var(--u) * 7); margin-left: calc(var(--u) * -29); border-radius: 50%; background: radial-gradient(closest-side, rgb(40 6 0 / 0.55), rgb(40 6 0 / 0)); opacity: 0; }
+  .word { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 11); text-align: center; font: 800 var(--t-head)/1 var(--sans); letter-spacing: -0.03em; color: #fff1dc; text-wrap: nowrap; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="shade" id="shade"></div>
+  <canvas id="gl"></canvas>
+  <div class="word" id="word">lowtide</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+window.THREE = THREE;
+import '/core/engine/page-api.js';
+import { easeFn } from '/core/motion/presets.js';
+import { arrive, leave } from '/prompts/moves/demo/assets/stage.js';
+const q = (s) => document.querySelector(s);
+const END = 6000;
+const renderer = new THREE.WebGLRenderer({ canvas: q('#gl'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight, false);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(22, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, -0.08, 7.6);
+vawe.three.studio(renderer, scene, { colors: ['#ffffff', '#ffd2a8'], kind: 'metal' });
+
+// the mark in three parts, paths in SVG coordinates (y down); `at` is the middle of each part in three's
+// coordinates (y up), since extrude centres its geometry
+const PARTS = [
+  { at: [0, 36], d: 'M-60 -6 C-60 -39 -33 -66 0 -66 C33 -66 60 -39 60 -6 Z' },
+  { at: [0, -19], d: 'M-74 8 C-50 -10 -26 26 0 8 C26 -10 50 26 74 8 L74 30 C50 48 26 12 0 30 C-26 48 -50 12 -74 30 Z' },
+  { at: [0, -51], d: 'M-74 40 C-50 22 -26 58 0 40 C26 22 50 58 74 40 L74 62 C50 80 26 44 0 62 C-26 80 -50 44 -74 62 Z' },
+];
+const DEPTH = 0.42;
+const skin = (tone) => ({ tone: new THREE.Color(tone), material: new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.25 }) });
+const face = { ...skin('#fff1dc'), glow: 0.6 }, side = { ...skin('#f08a4b'), glow: 0.86 };
+const mark = new THREE.Group();
+scene.add(mark);
+const parts = PARTS.map(({ at, d }) => {
+  const mesh = new THREE.Mesh(vawe.three.extrude(d, { depth: DEPTH, bevel: 0.022 }), [face.material, side.material]);
+  mesh.position.set(at[0] / 100, at[1] / 100, 0);
+  mark.add(mesh);
+  return mesh;
+});
+
+const carry = easeFn('carry'), glide = easeFn('glide');
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const run = (t, at, dur) => clamp((t - at) / dur);
+vawe.onFrame((t) => {
+  // each part gains its depth a little after the one above it, and gives it back in the same order
+  const solid = parts.map((mesh, i) => {
+    const k = carry(run(t, 1.1 + i * 0.12, 0.9)) * (1 - carry(run(t, 3.9 + i * 0.1, 0.8)));
+    mesh.scale.z = 0.02 + k * 0.98;
+    mesh.position.z = Math.sin(k * Math.PI) * 0.16;
+    return k;
+  });
+  const lit = solid[1];
+  // flat is pure colour that ignores the lights; solid takes them
+  // the bevel is part of the sides: flat, it takes the face colour so the mark has no outline
+  for (const { tone: own, material, glow } of [face, side]) {
+    const tone = face.tone.clone().lerp(own, clamp(lit * 3));
+    material.color.copy(tone).multiplyScalar(lit * 0.7);
+    material.emissive.copy(tone).multiplyScalar(1 - lit * glow);
+    material.envMapIntensity = lit * 0.5;
+  }
+  const turn = glide(run(t, 1.9, 1.9));
+  mark.rotation.y = lit * (-0.78 + turn * 1.45);
+  mark.rotation.x = lit * (0.3 - turn * 0.12);
+  mark.position.y = 0.12;
+  q('#shade').style.opacity = (lit * 0.9).toFixed(3);
+  renderer.render(scene, camera);
+});
+arrive(q('#gl'), 250, { ms: 420, from: '1.5vh' });
+arrive(q('#word'), 420, { ms: 420, from: '1.5vh' });
+leave(q('#gl'), END);
+leave(q('#word'), END);
+</script>
+</body>
+</html>
