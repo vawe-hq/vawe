@@ -1,6 +1,15 @@
 //! Value types of the typed computed style. Every type is an enum or a struct: no strings, no either/or lengths.
 
 use crate::Rgba;
+use lightningcss::properties::masking::ClipPath as CssClipPath;
+
+/// The computed `clip-path`. lightningcss has no `path()`, so that shape is kept apart.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ClipPath {
+    Css(CssClipPath<'static>),
+    /// SVG path data in pixels from the corner of the border box, filled nonzero.
+    Path(String),
+}
 
 /// `px + percent% of the basis`. `calc(50% - 4px)` keeps both parts. `percent` is in percent points (50 means 50%).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

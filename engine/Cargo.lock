@@ -3934,8 +3934,6 @@ dependencies = [
 [[package]]
 name = "vello"
 version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84afccdc4b167bcaceb71833070c7429d6903773bab2d05735506efdff77152d"
 dependencies = [
  "bytemuck",
  "futures-intrusive",

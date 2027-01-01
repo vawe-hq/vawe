@@ -17,6 +17,7 @@ pub(crate) const PATH_REDUCE_WG: u32 = 256;
 const PATH_BBOX_WG: u32 = 256;
 const FLATTEN_WG: u32 = 256;
 const CLIP_REDUCE_WG: u32 = 256;
+const PTCL_INITIAL_ALLOC: u32 = 64;
 
 /// Counters for tracking dynamic allocation on the GPU.
 ///
@@ -48,6 +49,11 @@ pub struct BumpAllocatorMemory {
 }
 
 impl BumpAllocators {
+    /// The counters a render left in its report buffer.
+    pub fn from_bytes(bytes: &[u8]) -> Self {
+        bytemuck::pod_read_unaligned(bytes)
+    }
+
     pub fn memory(&self) -> BumpAllocatorMemory {
         let binning = BufferSize::new(self.binning);
         let ptcl = BufferSize::new(self.ptcl);
@@ -164,8 +170,75 @@ pub struct RenderConfig {
     pub buffer_sizes: BufferSizes,
 }
 
+/// Elements in the buffers that the GPU fills as it goes. What a scene needs is known only after it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WorkSizes {
+    pub binning: u32,
+    pub ptcl: u32,
+    pub tiles: u32,
+    pub segments: u32,
+    pub blend: u32,
+    pub lines: u32,
+}
+
+impl Default for WorkSizes {
+    fn default() -> Self {
+        Self {
+            binning: 1 << 18,
+            ptcl: 1 << 23,
+            tiles: 1 << 21,
+            segments: 1 << 21,
+            blend: 1 << 20,
+            lines: 1 << 21,
+        }
+    }
+}
+
+impl WorkSizes {
+    /// Sizes that hold what a failed render asked for. A stage after the one that failed did not count, so a second render
+    /// can ask for more. `None` when a buffer would pass `max_bytes`.
+    pub fn grown(&self, used: &BumpAllocators, max_bytes: u64) -> Option<Self> {
+        let fit = |size: u32, used: u32| {
+            if used > size {
+                used.checked_next_power_of_two()
+            } else {
+                Some(size)
+            }
+        };
+        let next = Self {
+            binning: fit(self.binning, used.binning)?,
+            ptcl: fit(self.ptcl, used.ptcl)?,
+            tiles: fit(self.tiles, used.tile)?,
+            segments: fit(self.segments, used.seg_counts.max(used.segments))?,
+            blend: fit(self.blend, used.blend)?,
+            lines: fit(self.lines, used.lines)?,
+        };
+        (next != *self && next.largest_bytes() <= max_bytes.min(u64::from(u32::MAX))).then_some(next)
+    }
+
+    fn largest_bytes(&self) -> u64 {
+        let bytes = |len: u32, size: usize| u64::from(len) * size as u64;
+        [
+            bytes(self.binning, size_of::<u32>()),
+            bytes(self.ptcl, size_of::<u32>()),
+            bytes(self.tiles, size_of::<Tile>()),
+            bytes(self.segments, size_of::<SegmentCount>().max(size_of::<PathSegment>())),
+            bytes(self.blend, size_of::<u32>()),
+            bytes(self.lines, size_of::<LineSoup>()),
+        ]
+        .into_iter()
+        .fold(0, u64::max)
+    }
+}
+
 impl RenderConfig {
-    pub fn new(layout: &Layout, width: u32, height: u32, base_color: &peniko::Color) -> Self {
+    pub fn new(
+        layout: &Layout,
+        width: u32,
+        height: u32,
+        base_color: &peniko::Color,
+        work: &WorkSizes,
+    ) -> Self {
         let new_width = width.next_multiple_of(TILE_WIDTH);
         let new_height = height.next_multiple_of(TILE_HEIGHT);
         let width_in_tiles = new_width / TILE_WIDTH;
@@ -173,7 +246,7 @@ impl RenderConfig {
         let n_path_tags = layout.path_tags_size();
         let workgroup_counts =
             WorkgroupCounts::new(layout, width_in_tiles, height_in_tiles, n_path_tags);
-        let buffer_sizes = BufferSizes::new(layout, &workgroup_counts);
+        let buffer_sizes = BufferSizes::new(layout, &workgroup_counts, work);
         Self {
             gpu: ConfigUniform {
                 width_in_tiles,
@@ -360,7 +433,7 @@ pub struct BufferSizes {
 }
 
 impl BufferSizes {
-    pub fn new(layout: &Layout, workgroups: &WorkgroupCounts) -> Self {
+    pub fn new(layout: &Layout, workgroups: &WorkgroupCounts, work: &WorkSizes) -> Self {
         let n_paths = layout.n_paths;
         let n_draw_objects = layout.n_draw_objects;
         let n_clips = layout.n_clips;
@@ -395,17 +468,14 @@ impl BufferSizes {
         let aligned_n_bins = align_up(n_bins, 256);
         let bin_headers = BufferSize::new(binning_wgs * aligned_n_bins);
 
-        // The following buffer sizes have been hand picked to accommodate the vello test scenes as
-        // well as paris-30k. These should instead get derived from the scene layout using
-        // reasonable heuristics.
-        let bin_data = BufferSize::new(1 << 18);
-        let tiles = BufferSize::new(1 << 21);
-        let lines = BufferSize::new(1 << 21);
-        let seg_counts = BufferSize::new(1 << 21);
-        let segments = BufferSize::new(1 << 21);
-        // 16 * 16 (1 << 8) is one blend spill, so this allows for 4096 spills.
-        let blend_spill = BufferSize::new(1 << 20);
-        let ptcl = BufferSize::new(1 << 23);
+        let bin_data = BufferSize::new(layout.bin_data_start + work.binning);
+        let tiles = BufferSize::new(work.tiles);
+        let lines = BufferSize::new(work.lines);
+        let seg_counts = BufferSize::new(work.segments);
+        let segments = BufferSize::new(work.segments);
+        let blend_spill = BufferSize::new(work.blend);
+        let (fine_x, fine_y, _) = workgroups.fine;
+        let ptcl = BufferSize::new(fine_x * fine_y * PTCL_INITIAL_ALLOC + work.ptcl);
         Self {
             path_reduced,
             path_reduced2,
@@ -437,4 +507,27 @@ impl BufferSizes {
 
 const fn align_up(len: u32, alignment: u32) -> u32 {
     len + (len.wrapping_neg() & (alignment - 1))
+}
+
+#[cfg(test)]
+mod work_sizes {
+    use super::{BumpAllocators, WorkSizes};
+
+    #[test]
+    fn only_the_full_buffer_grows() {
+        let sizes = WorkSizes::default();
+        let used = BumpAllocators { blend: sizes.blend + 1, lines: sizes.lines, ..Default::default() };
+        let grown = sizes.grown(&used, u64::MAX).unwrap();
+        assert_eq!(grown, WorkSizes { blend: sizes.blend * 2, ..sizes });
+    }
+
+    #[test]
+    fn nothing_grows_past_the_limit_or_without_need() {
+        let sizes = WorkSizes::default();
+        assert_eq!(sizes.grown(&BumpAllocators::default(), u64::MAX), None);
+        let used = BumpAllocators { ptcl: sizes.ptcl + 1, ..Default::default() };
+        assert_eq!(sizes.grown(&used, u64::from(sizes.ptcl) * 4), None);
+        let used = BumpAllocators { ptcl: u32::MAX, ..Default::default() };
+        assert_eq!(sizes.grown(&used, u64::MAX), None);
+    }
 }

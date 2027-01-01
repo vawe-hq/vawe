@@ -1,0 +1,9 @@
+<!doctype html>
+<meta name="duration" content="1">
+<style>body { margin: 0 } canvas { display: block }</style>
+<canvas id="c" width="480" height="270"></canvas>
+<script>
+const gl = document.getElementById('c').getContext('webgl2');
+gl.clearColor(0, 0.5, 1, 1);
+gl.clear(gl.COLOR_BUFFER_BIT);
+</script>

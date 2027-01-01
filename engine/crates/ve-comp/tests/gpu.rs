@@ -87,6 +87,11 @@ fn gpu_scenes() {
     assert_eq!(px(&f, 128, 128), [255, 0, 0, 255]);
     assert_eq!(px(&f, 5, 5), [255, 255, 255, 255]);
 
+    let empty = Clip::Path("M0 0".into());
+    let f =
+        render(&mut g, vec![layer(LayerParams { clip: Some(empty), ..Default::default() }), fill(rect(0.0, 0.0, 256.0, 256.0), RED), DisplayItem::PopLayer]);
+    assert_eq!(px(&f, 50, 50), [255, 255, 255, 255], "a clip with no area hides the layer");
+
     // multiply blend: red over grey
     let f = render(
         &mut g,
@@ -226,4 +231,26 @@ fn a_pass_drawn_again_with_the_same_scene_keeps_its_pixels_and_a_changed_one_red
 fn a_gradient_is_sampled_at_pixel_centres() {
     let Some(mut g) = gpu() else { return };
     assert_hard_stops_at_pixel_centres(&render(&mut g, hard_stops()));
+}
+
+/// Full-frame opacity layers inside each other, each with its own fill: more blend memory than vello reserves.
+fn deep(depth: usize, c: Rgba) -> DisplayList {
+    let full = rect(0.0, 0.0, 1024.0, 1024.0);
+    let mut items = Vec::new();
+    for _ in 0..depth {
+        items.push(layer(LayerParams { opacity: 0.999, ..Default::default() }));
+        items.push(fill(full, c));
+    }
+    items.extend((0..depth).map(|_| DisplayItem::PopLayer));
+    DisplayList { width: 1024, height: 1024, background: WHITE, items }
+}
+
+#[test]
+fn a_frame_that_needs_more_gpu_memory_is_drawn_again() {
+    let Some(mut g) = gpu() else { return };
+    let mut f = Frame::solid(1, 1, [0; 4]);
+    g.render_into(&deep(40, RED), &mut f).expect("render");
+    assert!(near(px(&f, 500, 500), [255, 0, 0, 255], 3), "first frame: {:?}", px(&f, 500, 500));
+    g.render_into(&deep(40, Rgba::new(0, 0, 255, 255)), &mut f).expect("render");
+    assert!(near(px(&f, 500, 500), [0, 0, 255, 255], 3), "the next frame is not the one before: {:?}", px(&f, 500, 500));
 }

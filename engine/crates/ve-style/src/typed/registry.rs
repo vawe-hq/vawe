@@ -8,7 +8,6 @@ use std::sync::Arc;
 use super::types::*;
 use super::unsupported::Unsupported;
 use crate::{LengthCtx, Rgba};
-use lightningcss::properties::masking::ClipPath as CssClipPath;
 use lightningcss::values::easing::EasingFunction;
 use lightningcss::values::image::Image;
 
@@ -259,7 +258,7 @@ registry! {
     BackdropFilter, "backdrop-filter", backdrop_filter, Vec<FilterOp>, Vec::new(), ref, false, Paint;
     Filter, "filter", filter, Vec<FilterOp>, Vec::new(), ref, false, Paint;
     BoxShadow, "box-shadow", box_shadow, Vec<Shadow>, Vec::new(), ref, false, Paint;
-    ClipPath, "clip-path", clip_path, Option<CssClipPath<'static>>, None, ref, false, Paint;
+    ClipPath, "clip-path", clip_path, Option<ClipPath>, None, ref, false, Paint;
     MixBlendMode, "mix-blend-mode", mix_blend_mode, BlendMode, BlendMode::Normal, copy, false, Paint;
     Isolation, "isolation", isolation, Isolation, Isolation::Auto, copy, false, Paint;
     PointerEvents, "pointer-events", pointer_events, PointerEvents, PointerEvents::Auto, copy, true, Script;

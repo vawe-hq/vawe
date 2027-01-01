@@ -193,6 +193,19 @@ fn render_error(items: Vec<DisplayItem>) -> String {
 }
 
 #[test]
+fn a_clip_with_no_area_hides_the_layer() {
+    let clip = |d: &str| layer(LayerParams { clip: Some(Clip::Path(d.into())), ..Default::default() });
+    let draw = |d: &str| {
+        let items = vec![clip(d), red_box(rect(0.0, 0.0, 60.0, 60.0)), DisplayItem::PopLayer];
+        CpuCompositor::new().render(&list(items)).unwrap()
+    };
+    assert_eq!(px(&draw("M0 0"), 30, 30), [255, 255, 255, 255]);
+    let cells = draw("M0 0h20v20h-20zM40 40h20v20h-20z");
+    assert_eq!([px(&cells, 10, 10), px(&cells, 50, 50)], [[255, 0, 0, 255]; 2]);
+    assert_eq!(px(&cells, 30, 30), [255, 255, 255, 255]);
+}
+
+#[test]
 fn cpu_fails_on_a_bad_clip_path() {
     let bad = layer(LayerParams { clip: Some(Clip::Path("M 0 0 L nope".into())), ..Default::default() });
     let msg = render_error(vec![bad, red_box(rect(10.0, 10.0, 50.0, 50.0)), DisplayItem::PopLayer]);

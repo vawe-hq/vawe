@@ -28,5 +28,5 @@ ninja -C out/Release libEGL libGLESv2
 mkdir -p "$OUT"
 cp out/Release/libEGL.dylib out/Release/libGLESv2.dylib "$OUT/"
 cp LICENSE "$OUT/LICENSE-ANGLE"
-echo "angle $REV, Metal only" > "$OUT/REVISION"
+echo "angle $REV (Metal only)" > "$OUT/REVISION"
 echo "installed ANGLE $REV in $OUT"

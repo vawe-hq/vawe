@@ -10,6 +10,8 @@ import { PLATFORMS } from './platforms.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ANGLE_FILES = ['libEGL.dylib', 'libGLESv2.dylib', 'REVISION'];
 
+const angleRevision = () => /ANGLE_REVISION: &str = "([0-9a-f]{40})"/.exec(fs.readFileSync(path.join(ROOT, 'crates/ve-js/src/webgl.rs'), 'utf8'))[1];
+
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { angle: { type: 'string' }, 'third-party': { type: 'string' } } });
 const [platform, binary, version, outdir] = positionals;
 if (!PLATFORMS[platform] || !binary || !version || !outdir || !values['third-party']) {
@@ -19,6 +21,10 @@ if (!PLATFORMS[platform] || !binary || !version || !outdir || !values['third-par
 if (platform === 'darwin-arm64' && !values.angle) {
   console.error('pack.mjs: darwin-arm64 needs --angle <dir>, or its WebGL pages are refused');
   process.exit(2);
+}
+if (values.angle && !fs.readFileSync(path.join(values.angle, 'REVISION'), 'utf8').split(/[^0-9a-zA-Z]+/).includes(angleRevision())) {
+  console.error(`pack.mjs: ${values.angle}/REVISION does not name ${angleRevision()}, the ANGLE this engine loads`);
+  process.exit(1);
 }
 
 const dir = path.join(outdir, `engine-${platform}`);

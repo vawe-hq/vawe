@@ -26,6 +26,20 @@ fn border_shorthand_reaches_every_side() {
 }
 
 #[test]
+fn clip_path_takes_svg_path_data_as_written() {
+    let (doc, map) = resolve(
+        "<style>#a{clip-path:path(\"M0 0h41v41H-41z\")}#b{clip-path:PATH( nonzero , 'M0 0')}#c{clip-path:path(evenodd,'M0 0h9v9z')}#d{clip-path:path('M0 0 L nope')}#e{clip-path:path('')}</style><body><i id=a></i><i id=b></i><i id=c></i><i id=d></i><i id=e></i>",
+    );
+    let path = |id: &str| of(&doc, &map, id).clip_path().clone();
+    assert_eq!(path("a"), Some(ClipPath::Path("M0 0h41v41H-41z".into())));
+    assert_eq!(path("b"), Some(ClipPath::Path("M0 0".into())));
+    for refused in ["c", "d", "e"] {
+        assert_eq!(path(refused), None, "{refused}");
+        assert_eq!(of(&doc, &map, refused).unsupported().len(), 1, "{refused}");
+    }
+}
+
+#[test]
 fn border_width_without_a_style_is_zero() {
     let (doc, map) = resolve("<style>#a{border-width:4px}</style><body><div id=a>");
     assert_eq!(of(&doc, &map, "a").border_top_width(), 0.0);

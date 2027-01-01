@@ -65,6 +65,7 @@ jobs:
           node packaging/pack.mjs $TARGET $bin "$(node -p "require('../package.json').version")" npm --third-party THIRD-PARTY.md ${{ matrix.target == 'darwin-arm64' && '--angle angle' || '' }}
           npm/engine-$TARGET/bin/vawe-engine --version
           npm/engine-$TARGET/bin/vawe-engine still examples/solid.html --t 0 --size 480x270 --out "$RUNNER_TEMP/solid.png"
+          if [ "$TARGET" = darwin-arm64 ]; then npm/engine-$TARGET/bin/vawe-engine still examples/webgl.html --t 0 --size 480x270 --out "$RUNNER_TEMP/webgl.png"; fi
           npm pack ./npm/engine-$TARGET --pack-destination dist
           cd dist && for f in *.tgz; do shasum -a 256 "$f" > "$f.sha256"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -94,6 +95,8 @@ jobs:
       - run: tar -xzf dist/*.tgz
       - run: package/bin/vawe-engine still engine/examples/solid.html --t 0 --size 480x270 --out solid.png
       - run: test -s solid.png
+      - if: matrix.target == 'darwin-arm64'
+        run: package/bin/vawe-engine still engine/examples/webgl.html --t 0 --size 480x270 --out webgl.png && test -s webgl.png
 
   release:
     needs: [build, try]
