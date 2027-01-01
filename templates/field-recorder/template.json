@@ -1,0 +1,141 @@
+{
+  "id": "field-recorder",
+  "title": "Field recorder",
+  "summary": "A 33 s launch film: a 3D pocket recorder, real places, and pictures cut by the waveform of what it hears.",
+  "category": "launch",
+  "tier": "free",
+  "length": 33,
+  "aspect": "16:9",
+  "structure": "waveform bars on a market, red line, 3D recorder, claim, rain footage through a slit, market rows, forest columns, harbour breath, button press, bar wall, end card",
+  "inputs": [
+    {
+      "key": "hook",
+      "label": "Hook, three words at most",
+      "default": "Hear this?",
+      "where": "WORDS.hook in page.html"
+    },
+    {
+      "key": "maker",
+      "label": "Maker name, one short word",
+      "default": "Tolland",
+      "where": "WORDS.maker in page.html"
+    },
+    {
+      "key": "model",
+      "label": "Model name",
+      "default": "R1",
+      "where": "WORDS.model in page.html"
+    },
+    {
+      "key": "line",
+      "label": "The claim; the screen splits it after each comma",
+      "default": "Records places, not meetings.",
+      "where": "WORDS.line in page.html"
+    },
+    {
+      "key": "detail",
+      "label": "Three short facts, split by commas",
+      "default": "two capsules, one red button, no transcripts",
+      "where": "WORDS.detail in page.html"
+    },
+    {
+      "key": "rain",
+      "label": "First place",
+      "default": "Rain",
+      "where": "WORDS.rain in page.html"
+    },
+    {
+      "key": "market",
+      "label": "Second place",
+      "default": "Market",
+      "where": "WORDS.market in page.html"
+    },
+    {
+      "key": "forest",
+      "label": "Third place",
+      "default": "Forest",
+      "where": "WORDS.forest in page.html"
+    },
+    {
+      "key": "harbour",
+      "label": "Fourth place",
+      "default": "Harbour",
+      "where": "WORDS.harbour in page.html"
+    },
+    {
+      "key": "press",
+      "label": "Line before the spectacle",
+      "default": "Press once.",
+      "where": "WORDS.press in page.html"
+    },
+    {
+      "key": "all",
+      "label": "Spectacle line",
+      "default": "Keep all of it.",
+      "where": "WORDS.all in page.html"
+    },
+    {
+      "key": "price",
+      "label": "Price",
+      "default": "$249",
+      "where": "WORDS.price in page.html"
+    },
+    {
+      "key": "ships",
+      "label": "Date",
+      "default": "ships 9 March",
+      "where": "WORDS.ships in page.html"
+    }
+  ],
+  "slots": [
+    {
+      "key": "market-stall",
+      "label": "The hook photograph, seen through bars",
+      "where": "assets/market-stall.jpg",
+      "file": "assets/market-stall.jpg",
+      "kind": "image",
+      "size": "1920x1280"
+    },
+    {
+      "key": "market-mat",
+      "label": "Second place, seen from above",
+      "where": "assets/market-mat.jpg",
+      "file": "assets/market-mat.jpg",
+      "kind": "image",
+      "size": "1920x1280"
+    },
+    {
+      "key": "forest",
+      "label": "Third place, tall shapes",
+      "where": "assets/forest.jpg",
+      "file": "assets/forest.jpg",
+      "kind": "image",
+      "size": "1700x1133"
+    },
+    {
+      "key": "harbour",
+      "label": "Fourth place, calm",
+      "where": "assets/harbour.jpg",
+      "file": "assets/harbour.jpg",
+      "kind": "image",
+      "size": "1920x1080"
+    },
+    {
+      "key": "platform",
+      "label": "The spectacle photograph, with depth",
+      "where": "assets/platform.jpg",
+      "file": "assets/platform.jpg",
+      "kind": "image",
+      "size": "1920x1280"
+    }
+  ],
+  "tags": [
+    "launch",
+    "product",
+    "three.js",
+    "waveform",
+    "footage",
+    "hardware",
+    "editorial"
+  ]
+}

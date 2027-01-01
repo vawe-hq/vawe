@@ -1,0 +1,314 @@
+{
+  "id": "open-museum",
+  "title": "Open museum",
+  "summary": "A 33 s launch film: a painted figure walks off the museum wall, a wave floods the frame, 190 works fly past.",
+  "category": "launch",
+  "tier": "free",
+  "length": 33.4,
+  "aspect": "16:9",
+  "structure": "hook with a cut-out lifting off its painting, promise, walk into a seascape, wave print flood, deep zoom to a brush stroke, 3D wall of works, painting into pieces into a new poster, end card",
+  "inputs": [
+    {
+      "key": "hook1",
+      "label": "Hook, first line",
+      "default": "JUST",
+      "where": "WORDS.hook1 in page.html"
+    },
+    {
+      "key": "hook2",
+      "label": "Hook, second line",
+      "default": "HANGING",
+      "where": "WORDS.hook2 in page.html"
+    },
+    {
+      "key": "hook3",
+      "label": "Hook, third line",
+      "default": "THERE?",
+      "where": "WORDS.hook3 in page.html"
+    },
+    {
+      "key": "work",
+      "label": "Title of the first painting",
+      "default": "A Matador",
+      "where": "WORDS.work in page.html"
+    },
+    {
+      "key": "workBy",
+      "label": "Artist and year of the first painting",
+      "default": "Édouard Manet, 1866–67. Public domain.",
+      "where": "WORDS.workBy in page.html"
+    },
+    {
+      "key": "cut",
+      "label": "Cut-out button",
+      "default": "Cut out",
+      "where": "WORDS.cut in page.html"
+    },
+    {
+      "key": "scale",
+      "label": "Control bar: size label",
+      "default": "Scale",
+      "where": "WORDS.scale in page.html"
+    },
+    {
+      "key": "shadow",
+      "label": "Control bar: shadow label",
+      "default": "Shadow",
+      "where": "WORDS.shadow in page.html"
+    },
+    {
+      "key": "on",
+      "label": "Control bar: shadow state",
+      "default": "on",
+      "where": "WORDS.on in page.html"
+    },
+    {
+      "key": "exportAs",
+      "label": "Control bar: export button",
+      "default": "Export PNG",
+      "where": "WORDS.exportAs in page.html"
+    },
+    {
+      "key": "zoomLabel",
+      "label": "Zoom control label",
+      "default": "Zoom",
+      "where": "WORDS.zoomLabel in page.html"
+    },
+    {
+      "key": "download",
+      "label": "Small tag over the wall",
+      "default": "Public domain. Download any of it.",
+      "where": "WORDS.download in page.html"
+    },
+    {
+      "key": "promise1",
+      "label": "Promise, first line",
+      "default": "TAKE IT",
+      "where": "WORDS.promise1 in page.html"
+    },
+    {
+      "key": "promise2",
+      "label": "Promise, second line",
+      "default": "OFF THE",
+      "where": "WORDS.promise2 in page.html"
+    },
+    {
+      "key": "promise3",
+      "label": "Promise, third line",
+      "default": "WALL.",
+      "where": "WORDS.promise3 in page.html"
+    },
+    {
+      "key": "place",
+      "label": "Move feature, first line",
+      "default": "PUT IT",
+      "where": "WORDS.place in page.html"
+    },
+    {
+      "key": "place2",
+      "label": "Move feature, second line",
+      "default": "ANYWHERE.",
+      "where": "WORDS.place2 in page.html"
+    },
+    {
+      "key": "sea",
+      "label": "Wave feature line",
+      "default": "BORROW THE SEA.",
+      "where": "WORDS.sea in page.html"
+    },
+    {
+      "key": "zoomWork",
+      "label": "Title of the zoomed painting",
+      "default": "Wheat Field",
+      "where": "WORDS.zoomWork in page.html"
+    },
+    {
+      "key": "zoomBy",
+      "label": "Artist and year of the zoomed painting",
+      "default": "Van Gogh, 1889",
+      "where": "WORDS.zoomBy in page.html"
+    },
+    {
+      "key": "zoom",
+      "label": "Zoom feature line",
+      "default": "EVERY BRUSH STROKE.",
+      "where": "WORDS.zoom in page.html"
+    },
+    {
+      "key": "all",
+      "label": "Wall of works line",
+      "default": "ALL OF IT.",
+      "where": "WORDS.all in page.html"
+    },
+    {
+      "key": "make1",
+      "label": "Poster moment, first line",
+      "default": "MAKE IT",
+      "where": "WORDS.make1 in page.html"
+    },
+    {
+      "key": "make2",
+      "label": "Poster moment, second line",
+      "default": "YOURS.",
+      "where": "WORDS.make2 in page.html"
+    },
+    {
+      "key": "name",
+      "label": "App name",
+      "default": "UNHANG",
+      "where": "WORDS.name in page.html"
+    },
+    {
+      "key": "line1",
+      "label": "End line, first half",
+      "default": "Cut out, zoom in and reuse",
+      "where": "WORDS.line1 in page.html"
+    },
+    {
+      "key": "line2",
+      "label": "End line, second half",
+      "default": "public domain art.",
+      "where": "WORDS.line2 in page.html"
+    },
+    {
+      "key": "free",
+      "label": "Price chip",
+      "default": "FREE.",
+      "where": "WORDS.free in page.html"
+    },
+    {
+      "key": "poster1",
+      "label": "Made poster, first word",
+      "default": "NIGHT",
+      "where": "WORDS.poster1 in page.html"
+    },
+    {
+      "key": "poster2",
+      "label": "Made poster, second word",
+      "default": "MARKET",
+      "where": "WORDS.poster2 in page.html"
+    },
+    {
+      "key": "posterLine",
+      "label": "Made poster, date line",
+      "default": "Saturday 9 June, Pier 4",
+      "where": "WORDS.posterLine in page.html"
+    }
+  ],
+  "slots": [
+    {
+      "key": "painting",
+      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the painting",
+      "where": "every matador.jpg in page.html",
+      "file": "assets/matador.jpg",
+      "kind": "image",
+      "size": "1052x1600"
+    },
+    {
+      "key": "painting-hole",
+      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the painting with a blank where the figure was",
+      "where": "every matador-hole.jpg in page.html",
+      "file": "assets/matador-hole.jpg",
+      "kind": "image",
+      "size": "1052x1600"
+    },
+    {
+      "key": "figure",
+      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the figure, clear background",
+      "where": "every matador-cut.webp in page.html",
+      "file": "assets/matador-cut.webp",
+      "kind": "image",
+      "size": "1029x1500"
+    },
+    {
+      "key": "figure-outline",
+      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the outline of the figure",
+      "where": "every matador-outline.webp in page.html",
+      "file": "assets/matador-outline.webp",
+      "kind": "image",
+      "size": "1053x1524"
+    },
+    {
+      "key": "figure-shadow",
+      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the shadow of the figure",
+      "where": "every matador-shadow.webp in page.html",
+      "file": "assets/matador-shadow.webp",
+      "kind": "image",
+      "size": "318x435"
+    },
+    {
+      "key": "landscape",
+      "label": "Wide painting the figure walks into",
+      "where": "every sea.jpg in page.html",
+      "file": "assets/sea.jpg",
+      "kind": "image",
+      "size": "1920x1080"
+    },
+    {
+      "key": "print",
+      "label": "Tall print that floods the frame",
+      "where": "every naruto.jpg in page.html",
+      "file": "assets/naruto.jpg",
+      "kind": "image",
+      "size": "1300x1931"
+    },
+    {
+      "key": "zoomed",
+      "label": "Painting for the deep zoom",
+      "where": "every wheat.jpg in page.html",
+      "file": "assets/wheat.jpg",
+      "kind": "image",
+      "size": "2200x1727"
+    },
+    {
+      "key": "detail",
+      "label": "Sharp crop of the zoomed painting, from the same place in the picture",
+      "where": "every wheat-detail.jpg in page.html",
+      "file": "assets/wheat-detail.jpg",
+      "kind": "image",
+      "size": "1100x620"
+    },
+    {
+      "key": "flower",
+      "label": "Painting that breaks into pieces",
+      "where": "every sunflowers.jpg in page.html",
+      "file": "assets/sunflowers.jpg",
+      "kind": "image",
+      "size": "1000x1242"
+    },
+    {
+      "key": "plate",
+      "label": "Botanical plate with clear background, on the made poster",
+      "where": "every lily.webp in page.html",
+      "file": "assets/lily.webp",
+      "kind": "image",
+      "size": "1083x1400"
+    },
+    {
+      "key": "wall-of-works",
+      "label": "Grid of 16 x 12 works, each cell 192x240",
+      "where": "every atlas.jpg in page.html",
+      "file": "assets/atlas.jpg",
+      "kind": "image",
+      "size": "3072x2880"
+    },
+    {
+      "key": "wall",
+      "label": "Wall surface",
+      "where": "every wall.jpg in page.html",
+      "file": "assets/wall.jpg",
+      "kind": "image",
+      "size": "1920x1080"
+    }
+  ],
+  "tags": [
+    "art",
+    "museum",
+    "cut-out",
+    "collage",
+    "three.js",
+    "zoom",
+    "poster",
+    "launch"
+  ]
+}

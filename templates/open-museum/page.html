@@ -1,0 +1,444 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="33.4">
+<meta name="loudness" content="-20">
+<meta name="aspect" content="16:9">
+<meta name="message" content="any public domain artwork is yours to cut out and use">
+<meta name="spectacle" content="23.2">
+<title>open museum</title>
+<script type="importmap">{"imports":{"three":"./assets/three.module.min.js"}}</script>
+<style>
+@font-face{font-family:Any;src:url(assets/Anybody.woff2);font-weight:100 900;font-stretch:50% 150%}
+@font-face{font-family:Arc;src:url(assets/Archivo.woff2);font-weight:100 900}
+:root{--wall:#1e34b0;--ink:#0d1450;--chalk:#f4f1ea;--red:#ff4f1f}
+html,body{margin:0;height:100%;overflow:hidden;background:#15267f}
+#st{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:#15267f;color:var(--chalk)}
+#st *{box-sizing:border-box}
+.fill{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}
+.a{position:absolute}
+img{position:absolute;display:block;max-width:none;left:0;top:0}
+canvas{position:absolute;left:0;top:0}
+#shadow{z-index:1}#fig,#outline{z-index:2}#flood{z-index:3}#gl,#end{z-index:4}#front{position:absolute;z-index:5}#cur{z-index:6}
+#gl{width:1920px;height:1080px}
+.big{position:absolute;font-family:Any;font-weight:900;line-height:.86;white-space:nowrap;letter-spacing:-.005em}
+.line{position:absolute;overflow:hidden;white-space:nowrap}
+.line span{display:block;position:relative;top:.06em;font-family:Any;font-weight:900;line-height:.9;transform-origin:0 50%;white-space:nowrap}
+.sm{position:absolute;font-family:Arc;font-weight:500;font-size:30px;line-height:1.35;white-space:nowrap}
+.frame{position:absolute;border:18px solid #17110f;box-shadow:0 0 0 3px #a9803f inset,0 40px 70px rgba(3,7,45,.55),14px 18px 24px rgba(3,7,45,.35)}
+.tag{position:absolute;background:var(--chalk);color:var(--ink);padding:16px 24px 18px;font-family:Arc;font-size:26px;line-height:1.3;box-shadow:0 14px 30px rgba(3,7,45,.35);white-space:nowrap}
+.tag b{display:block;font-weight:800;font-size:32px}
+.chip{position:absolute;background:var(--red);color:var(--chalk);font-family:Arc;font-weight:800;font-size:38px;padding:12px 24px;white-space:nowrap;box-shadow:0 12px 26px rgba(3,7,45,.35)}
+.h{position:absolute;width:20px;height:20px;background:var(--red);border:4px solid var(--chalk)}
+</style>
+</head>
+<body>
+<div id="st">
+  <img id="wall" src="assets/wall.jpg" style="width:1920px;height:1080px">
+
+  <div id="hang" class="fill">
+    <div id="pframe" class="frame" style="left:1112px;top:52px;width:652px;height:973px">
+      <img id="pimg" src="assets/matador.jpg" style="width:616px;height:937px">
+      <img id="phole" src="assets/matador-hole.jpg" style="width:616px;height:937px">
+    </div>
+    <div id="plabel" class="tag" style="left:120px;top:880px"><b data-w="work"></b><span data-w="workBy"></span></div>
+    <div id="hook"></div>
+  </div>
+
+  <div id="promise" class="fill"></div>
+
+  <div id="beach" class="fill" style="overflow:visible">
+    <div id="sea" class="a" style="left:0;top:0;width:1920px;height:1080px">
+      <img src="assets/sea.jpg" style="width:1920px;height:1080px">
+    </div>
+    <div id="place"></div>
+  </div>
+
+  <div id="wheatwall" class="fill" style="overflow:visible">
+    <img src="assets/wall.jpg" id="wall2" style="width:1920px;height:1080px">
+    <div id="world" class="a" style="left:0;top:0;width:1920px;height:1080px;transform-origin:0 0">
+      <div class="frame" style="left:462px;top:102px;width:1136px;height:900px"><img src="assets/wheat.jpg" style="width:2200px;height:1727px;transform:scale(.5);transform-origin:0 0"></div>
+      <img id="det" src="assets/wheat-detail.jpg" style="left:764.5px;top:246.2px;width:1100px;height:620px;transform:scale(.29027);transform-origin:0 0">
+      <div class="frame" style="left:1650px;top:330px;width:226px;height:275px"><img src="assets/sunflowers.jpg" style="width:190px;height:239px"></div>
+      <div class="tag" style="left:1650px;top:650px;font-size:16px;padding:10px 14px"><b style="font-size:18px" data-w="zoomWork"></b><span data-w="zoomBy"></span></div>
+    </div>
+  </div>
+
+  <div id="flood" class="a" style="left:0;top:0;width:1920px;height:2852px">
+    <img id="print" src="assets/naruto.jpg" style="width:1920px;height:2852px">
+  </div>
+
+  <canvas id="gl" width="1920" height="1080"></canvas>
+
+  <div id="end" class="fill">
+    <div id="poster" class="a" style="left:1180px;top:114px;width:640px;height:853px;box-shadow:0 44px 80px rgba(3,7,45,.55)">
+      <canvas id="pc" width="900" height="1200" style="width:640px;height:853px"></canvas>
+      <div class="a tape" style="left:-60px;top:-6px;width:200px;height:56px;background:rgba(244,241,234,.82);transform:rotate(-38deg)"></div>
+      <div class="a tape" style="right:-60px;top:-6px;width:200px;height:56px;background:rgba(244,241,234,.82);transform:rotate(36deg)"></div>
+    </div>
+  </div>
+
+  <img id="shadow" src="assets/matador-shadow.webp">
+  <img id="fig" src="assets/matador-cut.webp">
+  <img id="outline" src="assets/matador-outline.webp">
+  <img id="lily" src="assets/lily.webp" style="display:none">
+  <img id="atlas" src="assets/atlas.jpg" style="display:none">
+
+  <div id="front"></div>
+  <svg id="cur" class="a" width="64" height="76" viewBox="0 0 32 38" style="left:0;top:0;overflow:visible"><path d="M2 2 L2 30 L9.5 23.5 L14.5 35 L21 32 L16 21 L26 21 Z" fill="#fff" stroke="#0d1450" stroke-width="2.4" stroke-linejoin="round"/></svg>
+</div>
+
+<script>
+// Swap any word here. Big lines are short on purpose.
+window.WORDS = {
+  hook1: 'JUST', hook2: 'HANGING', hook3: 'THERE?',
+  work: 'A Matador', workBy: 'Édouard Manet, 1866–67. Public domain.',
+  cut: 'Cut out',
+  scale: 'Scale', shadow: 'Shadow', on: 'on', exportAs: 'Export PNG', zoomLabel: 'Zoom',
+  download: 'Public domain. Download any of it.',
+  promise1: 'TAKE IT', promise2: 'OFF THE', promise3: 'WALL.',
+  place: 'PUT IT', place2: 'ANYWHERE.',
+  sea: 'BORROW THE SEA.',
+  zoomWork: 'Wheat Field', zoomBy: 'Van Gogh, 1889',
+  zoom: 'EVERY BRUSH STROKE.',
+  all: 'ALL OF IT.',
+  make1: 'MAKE IT', make2: 'YOURS.',
+  name: 'UNHANG',
+  line1: 'Cut out, zoom in and reuse', line2: 'public domain art.',
+  free: 'FREE.',
+  poster1: 'NIGHT', poster2: 'MARKET', posterLine: 'Saturday 9 June, Pier 4',
+};
+</script>
+<script type="module">
+import * as THREE from 'three';
+import '../../core/engine/page-api.js';
+
+const W = window.WORDS, $ = (id) => document.getElementById(id);
+const cl = (x) => Math.min(1, Math.max(0, x)), mix = (a, b, k) => a + (b - a) * k, pr = (t, a, b) => cl((t - a) / (b - a));
+const out = (k) => 1 - Math.pow(1 - k, 4), inn = (k) => k * k * k, io = (k) => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+const show = (el, on) => { el.style.visibility = on ? 'visible' : 'hidden'; return on; };
+const T = (el, s, o) => { el.style.transform = s; if (o !== undefined) el.style.opacity = o; };
+const box = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; };
+const el = (parent, cls, css, text) => { const d = document.createElement('div'); d.className = cls; d.style.cssText = css; if (text !== undefined) d.textContent = text; parent.appendChild(d); return d; };
+document.querySelectorAll('[data-w]').forEach((e) => { e.textContent = W[e.dataset.w]; });
+
+// a line of big type that rises out of its own clip
+const line = (parent, text, x, y, size, color = 'var(--chalk)') => {
+  const d = el(parent, 'line', `left:${x}px;top:${y}px;height:${size * .92}px`);
+  const s = document.createElement('span'); s.textContent = text; s.style.cssText = `font-size:${size}px;color:${color}`; d.appendChild(s); return s;
+};
+const SQ = .68;
+const rise = (s, t, inAt, outAt = 99, dur = .6) => { const i = out(pr(t, inAt, inAt + dur)), o = inn(pr(t, outAt, outAt + .3)); T(s, `translateY(${(1 - i) * 105 - o * 105}%) scaleX(${SQ})`); };
+
+const hook = [W.hook1, W.hook2, W.hook3].map((w, i) => line($('hook'), w, 112, 130 + i * 232, 272));
+const promise = [W.promise1, W.promise2, W.promise3].map((w, i) => line($('promise'), w, 96, 16 + i * 338, 410));
+const place = [line($('place'), W.place, 900, 80, 210, '#0d1450'), line($('place'), W.place2, 900, 278, 210, '#0d1450')];
+const front = $('front');
+const cutChip = el(front, 'chip', 'left:0;top:0', W.cut);
+const ui = el(front, 'fill', 'overflow:visible');
+const sel = el(ui, 'a', 'border:4px dashed var(--chalk);filter:none');
+const handles = [0, .5, 1].flatMap((u) => [0, .5, 1].map((v) => [u, v])).filter(([u, v]) => u !== .5 || v !== .5).map(([u, v]) => ({ u, v, e: el(ui, 'h', '') }));
+const bar = el(ui, 'tag', 'left:760px;top:930px;padding:14px 14px 14px 30px;display:flex;gap:40px;align-items:center;font-size:30px');
+bar.innerHTML = '<span><i></i> <b style="display:inline;font-size:30px">76%</b></span><span><i></i> <b style="display:inline;font-size:30px"></b></span><span style="background:#ff4f1f;color:#f4f1ea;font-weight:800;padding:12px 30px"></span>';
+[[bar.querySelectorAll('i')[0], W.scale], [bar.querySelectorAll('i')[1], W.shadow], [bar.querySelectorAll('b')[1], W.on], [bar.lastChild, W.exportAs]].forEach(([e, w]) => { e.textContent = w; e.style.fontStyle = 'normal'; });
+const seaBlock = el(front, 'a', 'left:0;top:788px;height:204px;width:1120px;background:var(--red)');
+const seaLine = line(front, W.sea, 90, 786, 230);
+const zoomBlock = el(front, 'a', 'left:0;top:844px;height:156px;width:1000px;background:var(--wall)');
+const zoomLine = line(front, W.zoom, 70, 848, 164);
+const zoomRead = el(front, 'tag', 'right:70px;top:64px;font-size:28px;display:flex;gap:22px;align-items:center');
+zoomRead.innerHTML = '<span data-zoom></span><span style="width:220px;height:6px;background:#c9c6bd;position:relative;display:block"><i id="zk" style="position:absolute;top:-9px;width:24px;height:24px;background:#ff4f1f;left:0;display:block"></i></span><b id="zv" style="width:110px;font-size:34px"></b>';
+zoomRead.querySelector('[data-zoom]').textContent = W.zoomLabel;
+const allBlock = el(front, 'a', 'left:520px;top:390px;width:860px;height:270px;background:var(--red);box-shadow:0 30px 60px rgba(3,7,45,.45)');
+const allLine = line(front, W.all, 575, 390, 300);
+const count = el(front, 'tag', 'left:660px;top:720px;font-size:34px', W.download);
+const make = [line(front, W.make1, 100, 250, 300), line(front, W.make2, 100, 540, 300)];
+const endName = line(front, W.name, 100, 150, 300);
+const endLine = [line(front, W.line1, 108, 520, 88), line(front, W.line2, 108, 614, 88)];
+const endFree = el(front, 'chip', 'left:108px;top:810px;font-family:Any;font-weight:900;font-size:130px;line-height:1;padding:14px 36px 10px', W.free);
+
+// ---- the cut-out figure: feet position and height on screen ----
+const FW = 1029, FH = 1500, HOME = [1443, 989, 878, 0];
+const FIG = [[0, ...HOME], [1.25, ...HOME], [2.15, 1230, 1050, 990, -4], [3.2, 1210, 1052, 1000, -2], [4.3, 1570, 1076, 1056, 0], [6.9, 1540, 1084, 1080, 0], [9.3, 520, 1004, 830, 0], [12.6, 520, 1004, 830, 0]];
+function figure(t) {
+  let i = 0; while (i < FIG.length - 2 && t >= FIG[i + 1][0]) i++;
+  const a = FIG[i], b = FIG[i + 1], k = io(pr(t, a[0], b[0]));
+  let [x, y, h, r] = [1, 2, 3, 4].map((j) => mix(a[j], b[j], k));
+  const walking = pr(t, 6.9, 7.2) * (1 - pr(t, 9.0, 9.3)), step = (t - 6.9) * 2.5 * Math.PI;
+  y -= Math.abs(Math.sin(step)) * 30 * walking; r += Math.sin(step) * 2.4 * walking;
+  const land = pr(t, 9.3, 9.75), squash = Math.sin(land * Math.PI) * (1 - land) * .06;
+  const on = t < 12.6, k2 = h / FH, w = FW * k2;
+  for (const e of [$('fig'), $('shadow'), $('outline')]) show(e, on);
+  if (!on) return { x, y, w, h };
+  box($('fig'), x - w / 2, y - h, w, h);
+  T($('fig'), `rotate(${r}deg) scale(${1 + squash * .6},${1 - squash})`); $('fig').style.transformOrigin = '50% 100%';
+  box($('outline'), x - w / 2 - 12 * k2, y - h - 12 * k2, w + 24 * k2, h + 24 * k2);
+  const drawn = io(pr(t, .55, 1.15)), gone = pr(t, 1.9, 2.2);
+  $('outline').style.clipPath = `inset(0 0 ${(1 - drawn) * 100}% 0)`; $('outline').style.opacity = drawn > 0 ? 1 - gone : 0;
+  T($('outline'), `rotate(${r}deg)`); $('outline').style.transformOrigin = '50% 100%';
+  // shadow: on the wall while lifted, then flat on the sand
+  const lift = io(pr(t, 1.25, 2.15)), sand = io(pr(t, 7.9, 9.3));
+  box($('shadow'), x - w / 2 - 120 * k2, y - h - 120 * k2, w + 240 * k2, h + 240 * k2);
+  $('shadow').style.transformOrigin = `50% ${100 * (h + 120 * k2) / (h + 240 * k2)}%`;
+  T($('shadow'), `translate(${mix(mix(0, 70, lift), 0, sand)}px,${mix(mix(0, 44, lift), 0, sand) + Math.abs(Math.sin(step)) * 30 * walking}px) matrix(1,0,${sand * 1.5},${mix(1, .2, sand)},0,0)`, lift * mix(.5, .4, sand));
+  return { x, y, w, h };
+}
+
+// ---- poster, drawn once ----
+let posterDone = false;
+const posterCanvas = $('pc');
+const ready = () => [...document.images].every((i) => i.complete && i.naturalWidth) && document.fonts.check('900 100px Any') && document.fonts.check('500 30px Arc');
+function poster() {
+  if (posterDone) return; posterDone = true;
+  const g = posterCanvas.getContext('2d');
+  g.fillStyle = '#ff4f1f'; g.fillRect(0, 0, 900, 1200);
+  g.drawImage($('print'), 90, 330, 1120, 890, 46, 440, 808, 642);
+  g.drawImage($('fig'), 372, 452, 441, 642);
+  g.drawImage($('lily'), -30, 500, 462, 597);
+  const word = (s, y, color) => { g.save(); g.font = '900 250px Any'; const w = g.measureText(s).width; g.translate(46, y); g.scale(808 / w, 1); g.fillStyle = color; g.fillText(s, 0, 0); g.restore(); };
+  word(W.poster1, 228, '#f4f1ea'); word(W.poster2, 422, '#0d1450');
+  g.fillStyle = '#f4f1ea'; g.font = '800 46px Arc'; g.fillText(W.posterLine, 48, 1142);
+}
+
+// ---- 3D: the wall of works, then the pieces ----
+const ATLAS_COLS = 16, CELL_W = 192, CELL_H = 240;
+const FOV = 40, TAN = Math.tan(FOV * Math.PI / 360);
+let G = null;
+const texOf = (img) => { const x = new THREE.Texture(img); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 8; x.needsUpdate = true; return x; };
+function quads(list, uv) {
+  const pos = new Float32Array(list.length * 12), tex = new Float32Array(list.length * 8), idx = [];
+  list.forEach((q, i) => { pos.set(q, i * 12); tex.set(uv(i), i * 8); const o = i * 4; idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(tex, 2)); geo.setIndex(idx); return geo;
+}
+const corners = (x, y, z, w, h, ry) => { const c = Math.cos(ry), s = Math.sin(ry); return [[-1, 1], [-1, -1], [1, 1], [1, -1]].flatMap(([u, v]) => [x + u * w / 2 * c, y + v * h / 2, z - u * w / 2 * s]); };
+const curve = (x) => ({ z: .011 * x * x, ry: -Math.atan(.022 * x) });
+const FLOWER = { x: -19, y: -1.2, w: 5, h: 6.2 };
+function plate(scene, img, x, y, z, w, h, ry) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texOf(img) })); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m);
+  const r = new THREE.Mesh(new THREE.PlaneGeometry(w + .36, h + .36), new THREE.MeshBasicMaterial({ color: '#17110f' })); r.position.set(x - Math.sin(ry) * .02, y, z - Math.cos(ry) * .02); r.rotation.y = ry; scene.add(r);
+  return m;
+}
+function buildWall() {
+  const s = new THREE.Scene();
+  const imgs = [...document.images], find = (n) => imgs.find((i) => i.src.endsWith('/' + n));
+  const bg = texOf(find('wall.jpg')); bg.wrapS = bg.wrapT = THREE.MirroredRepeatWrapping; bg.repeat.set(5, 4);
+  const back = new THREE.PlaneGeometry(130, 70, 60, 1), p = back.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, curve(p.getX(i)).z - 1.4);
+  s.add(new THREE.Mesh(back, new THREE.MeshBasicMaterial({ map: bg })));
+  plate(s, find('wheat.jpg'), 0, 0, .4, 12, 9.42, 0);
+  plate(s, find('wheat-detail.jpg'), -1.156, 2.35, .41, 3.483, 1.963, 0).renderOrder = 1;
+  const fc = curve(FLOWER.x); plate(s, find('sunflowers.jpg'), FLOWER.x, FLOWER.y, fc.z + .9, FLOWER.w, FLOWER.h, fc.ry);
+  const atlas = $('atlas'), rows = atlas.naturalHeight / CELL_H, cells = rows * ATLAS_COLS;
+  const art = [], uvs = [], rims = [], shade = [];
+  let n = 0;
+  for (let c = -18; c <= 18; c++) {
+    const x = c * 2.72, off = hash(c, 3) * 3.4;
+    let y = -24 + off;
+    for (let r = 0; y < 24; r++) {
+      const h = 2.5 * (1 + hash(c, r + 11) * .55), cy = y + h / 2; y += h + .36;
+      const clear = (X, Y, w, hh) => Math.abs(x - X) < (2.4 + w) / 2 + .35 && Math.abs(cy - Y) < (h + hh) / 2 + .35;
+      if (clear(0, 0, 12.4, 9.8) || clear(FLOWER.x, FLOWER.y, FLOWER.w + .5, FLOWER.h + .5)) continue;
+      const { z, ry } = curve(x), cell = (n++ * 37) % cells, col = cell % ATLAS_COLS, row = Math.floor(cell / ATLAS_COLS);
+      const crop = Math.min(1, 2.4 / h / (CELL_W / CELL_H)), cropH = Math.min(1, (CELL_W / CELL_H) / (2.4 / h));
+      const u0 = (col + (1 - crop) / 2) / ATLAS_COLS, u1 = (col + (1 + crop) / 2) / ATLAS_COLS;
+      const v1 = 1 - (row + (1 - cropH) / 2) / rows, v0 = 1 - (row + (1 + cropH) / 2) / rows;
+      art.push(corners(x, cy, z, 2.4, h, ry)); uvs.push([u0, v1, u0, v0, u1, v1, u1, v0]);
+      rims.push(corners(x, cy, z - .03, 2.54, h + .14, ry)); shade.push(corners(x + .22, cy - .26, z - .06, 2.6, h + .2, ry));
+    }
+  }
+  const at = texOf(atlas);
+  s.add(new THREE.Mesh(quads(art, (i) => uvs[i]), new THREE.MeshBasicMaterial({ map: at })));
+  s.add(new THREE.Mesh(quads(rims, () => [0, 1, 0, 0, 1, 1, 1, 0]), new THREE.MeshBasicMaterial({ color: '#17110f' })));
+  s.add(new THREE.Mesh(quads(shade, () => [0, 1, 0, 0, 1, 1, 1, 0]), new THREE.MeshBasicMaterial({ color: '#050b3c', transparent: true, opacity: .45, depthWrite: false })));
+  return s;
+}
+const PC = 18, PR = 24;
+function buildPieces() {
+  const s = new THREE.Scene(), flower = [...document.images].find((i) => i.src.endsWith('/sunflowers.jpg'));
+  const blank = () => Array(12).fill(0), list = Array.from({ length: PC * PR }, blank);
+  const cell = (i) => [i % PC, Math.floor(i / PC)];
+  const front = quads(list, (i) => { const [c, r] = cell(i), u0 = c / PC, u1 = (c + 1) / PC, v1 = 1 - r / PR, v0 = 1 - (r + 1) / PR; return [u0, v1, u0, v0, u1, v1, u1, v0]; });
+  const back = quads(list, (i) => { const [c, r] = cell(i), u0 = c / PC, u1 = (c + 1) / PC, v1 = 1 - r / PR, v0 = 1 - (r + 1) / PR; return [u1, v1, u1, v0, u0, v1, u0, v0]; });
+  back.setAttribute('position', front.attributes.position);
+  const a = new THREE.Mesh(front, new THREE.MeshBasicMaterial({ map: texOf(flower), vertexColors: false }));
+  const b = new THREE.Mesh(back, new THREE.MeshBasicMaterial({ map: texOf(posterCanvas), side: THREE.BackSide }));
+  a.frustumCulled = b.frustumCulled = false; s.add(a, b); return { s, pos: front.attributes.position };
+}
+function init() {
+  const r = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1); r.setSize(1920, 1080, false); r.setClearColor(0, 0);
+  const cam = new THREE.PerspectiveCamera(FOV, 16 / 9, .05, 400), flat = new THREE.PerspectiveCamera(30, 16 / 9, 10, 8000);
+  flat.position.set(0, 0, 540 / Math.tan(15 * Math.PI / 180));
+  return { r, cam, flat, wall: buildWall(), pieces: buildPieces() };
+}
+const dist = (width) => width / 2 / (TAN * 16 / 9);
+function wallShot(t) {
+  const c = G.cam, fc = curve(FLOWER.x), fz = fc.z + .9, n = [Math.sin(fc.ry), Math.cos(fc.ry)], fd = dist(FLOWER.w);
+  const detail = new THREE.Vector3(-1.156, 2.35, .41);
+  // key poses: position, look-at, roll
+  const K = [
+    [21.6, [-1.156, 2.35, .41 + dist(3.483)], [-1.156, 2.35, .41], 0],
+    [23.3, [2, -1.5, 33], [0, 0, 0], -.05],
+    [24.4, [13, -4, 19], [-5, 0, 2], -.13],
+    [25.2, [-3, 1, 17], [-16, -1, 2], .05],
+    [26.0, [FLOWER.x + n[0] * fd, FLOWER.y, fz + n[1] * fd], [FLOWER.x, FLOWER.y, fz], 0],
+  ];
+  const pull = io(pr(t, 21.6, 23.3));
+  if (t < 23.3) {
+    const d0 = dist(3.483), d = Math.exp(mix(Math.log(d0), Math.log(33), pull)), look = detail.clone().multiplyScalar(1 - cl((d - d0) / 14));
+    c.position.set(look.x + 2 * pull * pull, look.y - 1.5 * pull * pull, look.z + d); c.lookAt(look); c.rotateZ(-.05 * pull);
+  } else {
+    let i = 1; while (i < K.length - 2 && t >= K[i + 1][0]) i++;
+    const P = (j, idx) => K[Math.max(1, Math.min(K.length - 1, j))][idx];
+    const u = pr(t, K[i][0], K[i + 1][0]), k = i === K.length - 2 ? out(u) : i === 1 ? u * u * (1.6 - .6 * u) : u;
+    const herm = (idx, q) => { const p0 = P(i - 1, idx)[q], p1 = P(i, idx)[q], p2 = P(i + 1, idx)[q], p3 = P(i + 2, idx)[q], m1 = i === 1 ? 0 : (p2 - p0) / 2, m2 = i === K.length - 2 ? 0 : (p3 - p1) / 2, k2 = k * k, k3 = k2 * k; return (2 * k3 - 3 * k2 + 1) * p1 + (k3 - 2 * k2 + k) * m1 + (-2 * k3 + 3 * k2) * p2 + (k3 - k2) * m2; };
+    c.position.set(herm(1, 0), herm(1, 1), herm(1, 2)); c.lookAt(herm(2, 0), herm(2, 1), herm(2, 2)); c.rotateZ(mix(K[i][3], K[i + 1][3], io(u)));
+  }
+  G.r.render(G.wall, c);
+}
+function piecesShot(t) {
+  const { pos } = G.pieces, a = pos.array;
+  const shrink = io(pr(t, 26.0, 26.85));
+  const from = { x: mix(0, -330, shrink), y: 0, w: mix(1920, 720, shrink), h: mix(1920 * 1.24, 894, shrink) };
+  const to = { x: 540, y: 0, w: 640, h: 853 };
+  for (let r = 0; r < PR; r++) for (let c = 0; c < PC; c++) {
+    const i = r * PC + c, start = 26.9 + (c / PC) * .2 + (1 - r / PR) * .35 + hash(i, 1) * .25, k = io(pr(t, start, start + .95));
+    const fx = from.x + ((c + .5) / PC - .5) * from.w, fy = from.y + (.5 - (r + .5) / PR) * from.h;
+    const tx = to.x + ((c + .5) / PC - .5) * to.w, ty = to.y + (.5 - (r + .5) / PR) * to.h;
+    const air = Math.sin(k * Math.PI);
+    const x = mix(fx, tx, k) + air * (hash(i, 2) - .5) * 220, y = mix(fy, ty, k) + air * ((hash(i, 3) - .35) * 300), z = air * (120 + hash(i, 4) * 520);
+    const w = mix(from.w / PC, to.w / PC, k) + (t < 27 ? 1 : .6), h = mix(from.h / PR, to.h / PR, k) + (t < 27 ? 1 : .6);
+    const ry = k * Math.PI, rz = air * (hash(i, 5) - .5) * 1.4, cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+    [[-1, 1], [-1, -1], [1, 1], [1, -1]].forEach(([u, v], j) => {
+      const X = u * w / 2 * cy, Z = -u * w / 2 * sy, Y = v * h / 2, o = i * 12 + j * 3;
+      a[o] = x + X * cz - Y * sz; a[o + 1] = y + X * sz + Y * cz; a[o + 2] = z + Z;
+    });
+  }
+  pos.needsUpdate = true; G.r.render(G.pieces.s, G.flat);
+}
+
+function cursor(t) {
+  const K = [[0, 1900, 1000], [.15, 1860, 900], [.62, 1420, 210], [1.15, 1545, 560], [1.3, 1545, 560], [2.15, 1190, 520], [2.7, 1500, 1200], [9.5, 1200, 1200], [10.1, 900, 850], [10.35, 900, 850], [10.9, 1440, 975], [11.5, 1440, 975]];
+  const on = t < 3 || (t > 9.5 && t < 11.4);
+  if (!show($('cur'), on)) return;
+  let i = 0; while (i < K.length - 2 && t >= K[i + 1][0]) i++;
+  const a = K[i], b = K[i + 1], k = io(pr(t, a[0], b[0])), click = [1.2, 11.0].reduce((m, c) => Math.max(m, 1 - Math.min(1, Math.abs(t - c) * 9)), 0);
+  T($('cur'), `translate(${mix(a[1], b[1], k)}px,${mix(a[2], b[2], k)}px) scale(${1 - click * .25})`);
+}
+
+function frame(t) {
+  const wide = (s) => s.offsetWidth * SQ;
+  seaBlock.style.width = wide(seaLine) + 170 + 'px'; zoomBlock.style.width = wide(zoomLine) + 140 + 'px';
+  const aw = wide(allLine) + 110; allBlock.style.width = aw + 'px'; allBlock.style.left = 960 - aw / 2 + 'px'; allLine.parentNode.style.left = 960 - aw / 2 + 55 + 'px';
+  $('st').style.transform = `scale(${innerWidth / 1920})`;
+  const fg = figure(t);
+
+  // 1: hanging, then lifted out
+  if (show($('hang'), t < 4.2)) {
+    const away = inn(pr(t, 3.15, 3.9));
+    $('phole').style.opacity = t >= 1.25 ? 1 : 0;
+    T($('pframe'), `translateX(${away * 900}px) rotate(${away * 5}deg) scale(${1 + .012 * pr(t, 0, 3)})`);
+    T($('plabel'), `translateY(${(1 - out(pr(t, .2, .8))) * 300 + inn(pr(t, 3.1, 3.5)) * 300}px)`);
+    hook.forEach((s, i) => rise(s, t, -.25 + i * .14, 3.05 + i * .06, .55));
+  }
+  show(cutChip, t > 1.75 && t < 3.3);
+  T(cutChip, `translate(${fg.x + fg.w * .2}px,${fg.y - fg.h * .5}px) scale(${out(pr(t, 1.75, 2.1)) * (1 - inn(pr(t, 3.0, 3.3)))}) rotate(-3deg)`);
+
+  // 2: the promise, the figure standing between the words
+  if (show($('promise'), t > 3.3 && t < 7.7)) {
+    promise.forEach((s, i) => rise(s, t, 3.45 + i * .38, 99));
+    T($('promise'), `translateX(${-io(pr(t, 6.9, 7.65)) * 1980}px)`);
+  }
+  // 3: next painting on the wall, grows into the world
+  const seaOn = t > 6.9 && t < 12.5;
+  if (show($('beach'), seaOn)) {
+    const slide = io(pr(t, 6.9, 7.65)), grow = io(pr(t, 7.9, 9.1));
+    const s = mix(.7, 1, grow) * (1 + .03 * pr(t, 9.1, 11.6));
+    $('sea').style.boxShadow = grow < 1 ? '0 0 0 22px #17110f,0 40px 90px rgba(3,7,45,.6)' : 'none';
+    T($('sea'), `translate(${(1 - slide) * 1900 + (1 - grow) * -130}px,${(1 - grow) * -20}px) scale(${s})`);
+    place.forEach((p, i) => rise(p, t, 9.25 + i * .14, 11.5));
+  }
+  const uiK = out(pr(t, 9.75, 10.1)) * (1 - pr(t, 11.15, 11.4));
+  if (show(ui, uiK > 0)) {
+    const x0 = fg.x - fg.w / 2 - 26, y0 = fg.y - fg.h - 10, w = fg.w + 52, h = fg.h + 24;
+    box(sel, x0, y0, w, h); sel.style.opacity = uiK;
+    handles.forEach(({ u, v, e }) => { box(e, x0 + u * w - 10, y0 + v * h - 10, 20, 20); T(e, `scale(${uiK})`); });
+    T(bar, `translateY(${(1 - uiK) * 220}px) scale(${1 - Math.max(0, 1 - Math.abs(t - 11) * 9) * .05})`);
+  }
+
+  // 4: the sea floods the room
+  const off = t < 12.5 ? mix(-470, -1700, io(pr(t, 11.35, 12.5))) : t < 13.7 ? mix(-1700, -110, io(pr(t, 12.5, 13.5))) : mix(-110, -1772, io(pr(t, 13.7, 14.4)));
+  if (show($('flood'), t > 11.3 && t < 15.75)) {
+    const pts = [[0, 790], [55, 785], [140, 815], [230, 840], [330, 850], [420, 845], [520, 840], [600, 860], [660, 880], [700, 900], [760, 910], [830, 880], [900, 840], [980, 825], [1028, 820]]
+      .map(([x, y]) => [(x * 2.539 - 140) * .8136, (y * 2.539 - 190) * .8136]);
+    $('flood').style.clipPath = t < 12.5 ? `polygon(${pts.map(([x, y], i) => `${x}px ${y + Math.sin(i * 1.7 + t * 9) * 16}px`).join(',')},1920px 2852px,0px 2852px)` : 'none';
+    // spin down into a small framed print on the wall
+    const k = io(pr(t, 14.5, 15.7)), s = mix(1, 340 / 1920, k), ox = 809, oy = 2496;
+    const px = mix(ox, 70 + ox * 340 / 1920, k), py = mix(oy + off, 290 + oy * 340 / 1920, k);
+    $('flood').style.transformOrigin = `${ox}px ${oy}px`;
+    $('flood').style.boxShadow = k > .05 ? `0 0 0 ${18 / s * k}px #17110f` : 'none';
+    T($('flood'), `translate(${px - ox}px,${py - oy}px) rotate(${(1 - Math.cos(k * Math.PI)) * -180}deg) scale(${s})`);
+  }
+  const sk = out(pr(t, 12.85, 13.35)) * (1 - inn(pr(t, 14.3, 14.6)));
+  show(seaBlock, sk > 0); T(seaBlock, `translateX(${(sk - 1) * 1260}px)`);
+  rise(seaLine, t, 13.05); T(seaLine.parentNode, `translateX(${-1260 * inn(pr(t, 14.3, 14.6))}px)`); show(seaLine.parentNode, t > 13 && t < 14.7);
+
+  // 5: the wall, then the dive to one stroke
+  if (show($('wheatwall'), t >= 14.45 && t < 21.6)) {
+    const S = 6.01, cx = 924.15, cy = 336.2;
+    const dive = io(pr(t, 16.1, 18.6)), settle = io(pr(t, 18.6, 21.6));
+    const s = Math.exp(Math.log(S) * dive * 1.085 - Math.log(S) * .085 * settle);
+    const w = cl((s - 1) / (S - 1));
+    const qx = mix(cx, 960, w) - 22 * Math.sin(settle * Math.PI), qy = mix(cy, 540, w);
+    T($('world'), `translate(${qx - cx * s}px,${qy - cy * s}px) scale(${s})`);
+    $('det').style.opacity = pr(s, 1.8, 3.2);
+    $('wall2').style.transform = `scale(${1 + dive * .5})`;
+    if (t >= 15.7) {
+      show($('flood'), true);
+      const k = 340 / 1920, X = 70 + 809 * k, Y = 290 + 2496 * k, sx = qx + (X - cx) * s, sy = qy + (Y - cy) * s;
+      $('flood').style.transformOrigin = '809px 2496px';
+      T($('flood'), `translate(${sx - 809}px,${sy - 2496}px) scale(${k * s})`);
+      show($('flood'), sx + 1200 * k * s > 0 && s < 3);
+    }
+  }
+  const zk = out(pr(t, 17.1, 17.6)) * (1 - pr(t, 21.3, 21.6));
+  if (show(zoomRead, zk > 0)) { const v = t < 18.6 ? 1 + 11 * io(pr(t, 17.1, 18.6)) : 12; $('zv').textContent = `${v.toFixed(0)}×`; $('zk').style.left = (v / 12) * 196 + 'px'; T(zoomRead, `translateY(${(1 - zk) * -200}px)`); }
+  const zb = out(pr(t, 18.75, 19.25)) * (1 - inn(pr(t, 21.25, 21.55)));
+  show(zoomBlock, zb > 0); T(zoomBlock, `translateX(${(zb - 1) * 1500}px)`);
+  show(zoomLine.parentNode, t > 18.8 && t < 21.6); rise(zoomLine, t, 18.95); T(zoomLine.parentNode, `translateX(${-1500 * inn(pr(t, 21.25, 21.55))}px)`);
+
+  // 6 and 7: three.js
+  const three = t >= 21.6 && t < 29.75;
+  show($('gl'), three);
+  if (ready()) {
+    poster();
+    if (!vawe.layoutSeek) { G ||= init(); if (three) (t < 26 ? wallShot(t) : piecesShot(t)); }
+  }
+  const al = out(pr(t, 23.25, 23.7)) * (1 - inn(pr(t, 24.7, 25)));
+  show(allBlock, al > 0); T(allBlock, `scaleX(${al}) rotate(-2deg)`);
+  show(allLine.parentNode, t > 23.3 && t < 25.1); rise(allLine, t, 23.4, 24.7, .45); T(allLine.parentNode, 'rotate(-2deg)');
+  show(count, t > 23.9 && t < 25.1); T(count, `translateY(${(1 - out(pr(t, 23.9, 24.3))) * 500 + inn(pr(t, 24.75, 25.05)) * 500}px) rotate(-2deg)`);
+  make.forEach((s, i) => { show(s.parentNode, t > 28.1 && t < 30.2); rise(s, t, 28.2 + i * .14, 29.65); });
+
+  // 8: end card
+  if (show($('end'), t >= 29.75)) {
+    const m = io(pr(t, 29.75, 30.6)), slap = out(pr(t, 30.45, 30.75));
+    T($('poster'), `translate(${mix(0, 0, m)}px,${mix(0, -4, m)}px) rotate(${mix(0, 2.6, m)}deg) scale(${mix(1, .96, m) + .015 * pr(t, 30.6, 33.4)})`);
+    document.querySelectorAll('.tape').forEach((e, i) => { e.style.opacity = slap; e.style.scale = 1.6 - .6 * slap; });
+  }
+  show(endName.parentNode, t > 29.9); rise(endName, t, 30.0);
+  endLine.forEach((s, i) => { show(s.parentNode, t > 30.2); rise(s, t, 30.35 + i * .12); });
+  show(endFree, t > 31); T(endFree, `rotate(-3deg) scale(${out(pr(t, 31.05, 31.4))})`);
+  cursor(t);
+}
+vawe.onFrame(frame);
+</script>
+<audio data-sfx="props-scissors" data-at="1.2"></audio>
+<audio data-sfx="whoosh-slow-soft" data-at="11.4"></audio>
+<audio data-sfx="reverse-whoosh-long-soft" data-at="21.6"></audio>
+<audio data-sfx="foley-paper-slide" data-at="27.0"></audio>
+<audio data-sfx="props-tape" data-at="30.45"></audio>
+</body>
+</html>
