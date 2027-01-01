@@ -43,8 +43,8 @@ export const PAGES = {
   },
   '/resources': {
     scene: 'catalog', ink: 'b',
-    h: 'Resources for motion graphics by code.',
-    sub: 'Easing curves, video components, files<br>for AI agents, guides and comparisons.',
+    h: 'Everything you need to make a video.',
+    sub: 'Footage, sounds, fonts, 3D and effects,<br>with what you may use and share.',
     lay: {
       f: 0.9, vx: 0.7, vy: 0.5, floorY: 0.5, rowH: 0.26, colZ: 0.5, rows: 26, rightX: 0.62, leftX: 2.4, leftV: 0.2, open: [1, 3], pull: 0.5,
       cards: 9, figX: 0.1, figZ: 1.9, figH: 0.075, lane: [-0.06, 0.3], starDX: 0, starUp: 0.1,

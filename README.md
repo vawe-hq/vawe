@@ -87,11 +87,13 @@ graphics, with when and how to use each.
 
 ## Templates: start from a finished film
 
-Twenty-four films to copy, free to use, each with its own fonts, pictures and recorded sounds. All of them:
+Thirty-eight films to copy, free to use, each with its own fonts and pictures. All of them:
 [templates/](templates/README.md).
 
 | | | |
 |---|---|---|
+| <a href="templates/pink-desktop/preview.mp4"><img src="templates/pink-desktop/poster.webp" width="280" alt="pink-desktop: a 32 s launch film with a 3D desk, a flip phone and a pixel wipe"></a> | <a href="templates/field-recorder/preview.mp4"><img src="templates/field-recorder/poster.webp" width="280" alt="field-recorder: a 33 s launch film for a pocket recorder, cut by its own waveform"></a> | <a href="templates/open-museum/preview.mp4"><img src="templates/open-museum/poster.webp" width="280" alt="open-museum: a 33 s launch film: a painted figure walks out of its frame"></a> |
+| **[pink-desktop](templates/pink-desktop/)**: a 32 s launch film with a 3D desk, a flip phone and a pixel wipe | **[field-recorder](templates/field-recorder/)**: a 33 s launch film for a pocket recorder, cut by its own waveform | **[open-museum](templates/open-museum/)**: a 33 s launch film: a painted figure walks out of its frame |
 | <a href="templates/domino-run/preview.mp4"><img src="templates/domino-run/poster.webp" width="280" alt="domino-run: painted dominoes flood a field and fall into your name"></a> | <a href="templates/kintsugi-mark/preview.mp4"><img src="templates/kintsugi-mark/poster.webp" width="280" alt="kintsugi-mark: a plate breaks, hangs in slow time, and is mended with gold"></a> | <a href="templates/radiant-lines/preview.mp4"><img src="templates/radiant-lines/poster.webp" width="280" alt="radiant-lines: op art lines grow a word and fall through it"></a> |
 | **[domino-run](templates/domino-run/)**: painted dominoes flood a field and fall into your name | **[kintsugi-mark](templates/kintsugi-mark/)**: a plate breaks, hangs in slow time, and is mended with gold | **[radiant-lines](templates/radiant-lines/)**: op art lines grow a word and fall through it |
 | <a href="templates/cut-paper-titles/preview.mp4"><img src="templates/cut-paper-titles/poster.webp" width="280" alt="cut-paper-titles: a thriller title sequence in cut paper"></a> | <a href="templates/patent-drawing/preview.mp4"><img src="templates/patent-drawing/poster.webp" width="280" alt="patent-drawing: a patent sheet that draws itself, comes apart and lights"></a> | <a href="templates/transit-roadmap/preview.mp4"><img src="templates/transit-roadmap/poster.webp" width="280" alt="transit-roadmap: a plan drawn as a metro map"></a> |
@@ -256,8 +258,8 @@ WSL 2 or in Docker. To change the engine, build it from a checkout with `make en
 `npx vawe doctor` prints the engine it found.
 
 3D scenes (WebGL, three.js) and the lens effects need a Mac with Apple silicon for now. On Linux and on Intel Macs, vawe
-stops on such a page and says why. Of the 24 templates, 5 need it: `colour-sting`, `kintsugi-mark`, `moth-photogram`,
-`radiant-lines` and `tracking-hud`.
+stops on such a page and says why. Of the 38 templates, 8 need it: `colour-sting`, `field-recorder`,
+`kintsugi-mark`, `moth-photogram`, `open-museum`, `pink-desktop`, `radiant-lines` and `tracking-hud`.
 
 ## Architecture
 
