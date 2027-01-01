@@ -30,7 +30,7 @@ pub fn render_document(doc: &Document, base_dir: &Path, root: &Path, viewport: (
     layout.set_images(files.clone());
     let tree = layout.layout(doc, &styles, &fonts, Viewport { width: viewport.0, height: viewport.1, scale }).map_err(|e| e.to_string())?;
     let (w, h) = (viewport.0.ceil().max(1.0) as u32, viewport.1.ceil().max(1.0) as u32);
-    let mut list = build_display_list_with_files(doc, &tree, &styles, w, h, &HashMap::new(), files, scale);
+    let mut list = build_display_list_with_files(doc, &tree, &styles, w, h, &HashMap::new(), files, scale).without_empty_layers();
     let out = ((viewport.0 * scale).round().max(1.0) as u32, (viewport.1 * scale).round().max(1.0) as u32);
     if out != (w, h) {
         let s = scale as f64;

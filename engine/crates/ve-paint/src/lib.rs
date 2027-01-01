@@ -408,3 +408,10 @@ pub struct DisplayList {
     pub background: Rgba,
     pub items: Vec<DisplayItem>,
 }
+
+impl DisplayList {
+    /// The list a rasterizer gets: the same picture with no layer that draws nothing.
+    pub fn without_empty_layers(self) -> Self {
+        Self { items: clips::drop_empty(self.items), ..self }
+    }
+}

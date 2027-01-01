@@ -391,7 +391,8 @@ impl Shared {
             with_frames = images.iter().map(|(k, v)| (*k, v.clone())).chain(frames).collect();
             &with_frames
         };
-        let list = build_display_list_with_files(doc, &tree, styles, self.viewport.0, self.viewport.1, images, self.files.clone(), self.device_scale);
+        let list = build_display_list_with_files(doc, &tree, styles, self.viewport.0, self.viewport.1, images, self.files.clone(), self.device_scale)
+            .without_empty_layers();
         self.timings.paint += t.elapsed();
         Some((list, tree))
     }
