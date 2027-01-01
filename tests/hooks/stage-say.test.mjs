@@ -378,5 +378,6 @@ test('after a verb on one film the stage line names that film, not the film edit
   const say = (command, agent = 'a1') => afterToolSay({ session_id: 's9', agent_id: agent, tool_input: { command } }, other, root);
   assert.match(say('bin/vawe frame films/f/page.html --world all'), /^vawe: f: /);
   assert.match(say(`bin/vawe frame ${page} --world all`, 'a2'), /^vawe: f: /);
+  assert.match(say(`bin/vawe frame "${page.split(path.sep).join('/')}" --world all`, 'a3'), /^vawe: f: /);
   assert.match(say('bin/vawe refs list'), /^vawe: g: /);
 });

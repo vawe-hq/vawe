@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { filmOfCall, imagesIn, reasonOf, causeOf, verbEvent, footerLine, untaggedLine, verbRanSince, noteVerb, readNotes, UNFILED } from '../../harness/lib/verb-log.mjs';
+import { filmOfCall, imagesIn, filesIn, reasonOf, causeOf, verbEvent, footerLine, untaggedLine, verbRanSince, noteVerb, readNotes, UNFILED } from '../../harness/lib/verb-log.mjs';
 import { refCard, flashShots } from '../../harness/lib/ref-card.mjs';
 
 test('filmOfCall names the film from the page or mp4, a new film from its name, else _unfiled', () => {
@@ -12,6 +12,12 @@ test('filmOfCall names the film from the page or mp4, a new film from its name, 
   assert.equal(filmOfCall('new', ['hud']), 'hud');
   assert.equal(filmOfCall('strip', ['ref-a']), UNFILED);
   assert.equal(filmOfCall('doctor', []), UNFILED);
+});
+
+test('imagesIn and filesIn read the paths a verb prints on Windows', () => {
+  const text = '  s1  D:\\w\\out\\f-frames\\s1.png  (still @0.25s)\n  look: out\\f-draft-0-1.png (frames at 0)\n\u2713 out\\f-draft.mp4: 30 frame(s)\nC:/w/out/a.png\n';
+  assert.deepEqual(imagesIn(text), ['D:\\w\\out\\f-frames\\s1.png', 'out\\f-draft-0-1.png', 'C:/w/out/a.png']);
+  assert.deepEqual(filesIn(text), ['out\\f-draft.mp4']);
 });
 
 test('imagesIn lists each image path a verb printed once, absolute or relative', () => {

@@ -10,6 +10,7 @@ import { decodeMono } from './audio-onsets.mjs';
 import { classifyHit } from './sound-class.mjs';
 import { measureFile } from './loudness.mjs';
 import { WORK } from './workspace.mjs';
+import { posixPath } from './posix-path.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RATE = 22050;
@@ -213,5 +214,5 @@ export function beatAdvice(pagePath, spans, { fps = 30 } = {}) {
   const { rows, onBeat } = cutsVsSound(cuts, placeSound(readSound(bed.file), { offset: bed.offset }), fps);
   if (onBeat === rows.length) return [];
   const off = rows.filter((r) => r.verdict !== 'on beat').map((r) => `cut ${r.n} at ${t2(r.t)} s is ${Math.abs(r.frames)} f ${r.frames > 0 ? 'after' : 'before'} the ${r.best?.what ?? 'sound'} at ${r.best ? t2(r.best.t) : '-'} s`);
-  return [`cut-off-beat: ${onBeat} of ${rows.length} cuts are within ${ON_BEAT_FRAMES} frame of a hit or beat line (${Math.round((100 * onBeat) / rows.length)}%); ${off.join('; ')}; fix: vawe sound ${path.relative(process.cwd(), pagePath)} gives the second to move each cut to`];
+  return [`cut-off-beat: ${onBeat} of ${rows.length} cuts are within ${ON_BEAT_FRAMES} frame of a hit or beat line (${Math.round((100 * onBeat) / rows.length)}%); ${off.join('; ')}; fix: vawe sound ${posixPath(path.relative(process.cwd(), pagePath))} gives the second to move each cut to`];
 }

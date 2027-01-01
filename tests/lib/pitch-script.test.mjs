@@ -7,6 +7,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const SCRIPT = path.resolve('harness/media/pitch.mjs');
+// The stub is an sh script named claude, which Windows cannot start, so there these tests would run the person's real CLI.
+const NEEDS_STUB = { skip: process.platform === 'win32' && 'needs an sh script as claude on PATH' };
 
 function sandbox(reply) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pitch-script-'));
@@ -22,7 +24,7 @@ function sandbox(reply) {
 }
 const run = (s, ...args) => spawnSync(process.execPath, [SCRIPT, s.page, ...args], { encoding: 'utf8', env: s.env, cwd: s.root });
 
-test('--probe writes defaults.md from the blind runs', () => {
+test('--probe writes defaults.md from the blind runs', NEEDS_STUB, () => {
   const s = sandbox('concept: a card melts fees\ndevice: metaphor\nfirst frame: a glowing card\nhook: Zero fees');
   const r = run(s, '--probe', '3');
   assert.equal(r.status, 0, r.stderr);
@@ -30,7 +32,7 @@ test('--probe writes defaults.md from the blind runs', () => {
   assert.match(md, /device "metaphor".*3 of 3 blind runs/);
 });
 
-test('--probe stops and writes nothing when a session gives no concept', () => {
+test('--probe stops and writes nothing when a session gives no concept', NEEDS_STUB, () => {
   const s = sandbox('Failed to authenticate');
   const r = run(s, '--probe', '2');
   assert.notEqual(r.status, 0);
@@ -38,14 +40,14 @@ test('--probe stops and writes nothing when a session gives no concept', () => {
   assert.equal(fs.existsSync(path.join(s.film, 'defaults.md')), false);
 });
 
-test('--pick writes pick.md with the number and the reason', () => {
+test('--pick writes pick.md with the number and the reason', NEEDS_STUB, () => {
   const s = sandbox('PICK: 3\nbecause it is not a card');
   const r = run(s, '--pick');
   assert.equal(r.status, 0, r.stderr);
   assert.match(fs.readFileSync(path.join(s.film, 'pick.md'), 'utf8'), /PICK: 3\nbecause it is not a card/);
 });
 
-test('--pick refuses a number outside the concepts', () => {
+test('--pick refuses a number outside the concepts', NEEDS_STUB, () => {
   const s = sandbox('PICK: 9\nbecause x');
   const r = run(s, '--pick');
   assert.notEqual(r.status, 0);
@@ -70,7 +72,7 @@ node -e 'const fs=require("fs");const t=fs.readFileSync(process.argv[1],"utf8");
   return { root, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } };
 }
 
-test('--probe works before the film exists: --request and --out, no page', () => {
+test('--probe works before the film exists: --request and --out, no page', NEEDS_STUB, () => {
   const s = sandbox('concept: a card melts fees\ndevice: metaphor\nfirst frame: a glowing card\nhook: Zero fees');
   const out = path.join(s.root, 'films', 'fresh');
   const r = spawnSync(process.execPath, [SCRIPT, '--request', 'zero fees', '--out', out, '--probe', '2'], { encoding: 'utf8', env: s.env, cwd: s.root });
@@ -78,7 +80,7 @@ test('--probe works before the film exists: --request and --out, no page', () =>
   assert.match(fs.readFileSync(path.join(out, 'defaults.md'), 'utf8'), /2 of 2 blind runs/);
 });
 
-test('--auto runs probe, stand-in, offer, pick and card, then prints the new call with the card as details', () => {
+test('--auto runs probe, stand-in, offer, pick and card, then prints the new call with the card as details', NEEDS_STUB, () => {
   const probe = 'concept: a card melts fees\ndevice: metaphor\nfirst frame: a glowing card\nhook: Zero fees';
   const s = sequenceSandbox([
     probe, probe,
@@ -96,7 +98,7 @@ test('--auto runs probe, stand-in, offer, pick and card, then prints the new cal
   assert.match(file, /2: because it is the opposite/);
 });
 
-test('--auto stops with a clear line when the card has no message', () => {
+test('--auto stops with a clear line when the card has no message', NEEDS_STUB, () => {
   const probe = 'concept: c\ndevice: metaphor\nfirst frame: f\nhook: h';
   const s = sequenceSandbox([probe, probe, 'never: x\nmoment: y', '1. metaphor: a\n2. reversal: b\n3. collision: c', 'PICK: 1\nbecause z', 'hook: only a hook']);
   const r = spawnSync(process.execPath, [SCRIPT, '--request', 'zero fees', '--out', path.join(s.root, 'films', 'x'), '--auto', '--runs', '2'], { encoding: 'utf8', env: s.env, cwd: s.root });
@@ -104,7 +106,7 @@ test('--auto stops with a clear line when the card has no message', () => {
   assert.match(r.stderr, /no "message:" line/);
 });
 
-test('--auto asks the card session again when the message is over six words', () => {
+test('--auto asks the card session again when the message is over six words', NEEDS_STUB, () => {
   const probe = 'concept: c\ndevice: metaphor\nfirst frame: f\nhook: h';
   const s = sequenceSandbox([probe, probe, 'never: x\nmoment: y', '1. metaphor: a\n2. reversal: b\n3. collision: c', 'PICK: 1\nbecause z',
     'message: Only beans that are still alive bloom\nhook: h\nturn: t\npeak: p', 'message: Live beans bloom\nhook: h\nturn: t\npeak: p']);

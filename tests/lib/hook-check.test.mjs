@@ -88,5 +88,8 @@ test('no-blanket-git is a live hook, and a Bash-only registration misses the Wri
 test('.claude/skills is tracked, so a fresh clone finds /vawe-approve', () => {
   const r = spawnSync('git', ['check-ignore', '-q', '.claude/skills'], { cwd: REPO });
   assert.equal(r.status, 1);
-  assert.equal(fs.readlinkSync(path.join(REPO, '.claude/skills')), '../skills');
+  // Read from the index: a Windows checkout without symlinks writes the link as a text file.
+  const [mode, blob] = spawnSync('git', ['ls-files', '-s', '.claude/skills'], { cwd: REPO, encoding: 'utf8' }).stdout.split(/\s/);
+  assert.equal(mode, '120000');
+  assert.equal(spawnSync('git', ['cat-file', 'blob', blob], { cwd: REPO, encoding: 'utf8' }).stdout, '../skills');
 });

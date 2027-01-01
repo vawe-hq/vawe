@@ -16,6 +16,7 @@ import { loopState, filmDirOf } from '../lib/loop-state.mjs';
 import { statedLength } from '../media/page-duration.mjs';
 import { staleCheckoutLine, mainCheckoutLine } from '../lib/stale-checkout.mjs';
 import { readRuns, appendRun, looksSince, readHookSeen } from '../lib/runlog.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 import { tasteLines } from '../lib/taste-steps.mjs';
 import { isEditFilm, emptyPlanParts } from '../lib/plan-parts.mjs';
 import { nextSeen, resetShown, sinceReset, NEXT_UNCHANGED } from '../lib/next-once.mjs';
@@ -38,7 +39,7 @@ export { filmDirOf };
 
 /** True for a page inside films/ that is not a film's own page.html: a direction, variation or kit page, which has no brief of its own. */
 export const isTestPage = (page, root = process.cwd()) => {
-  const rel = path.relative(root, path.resolve(page)).split(path.sep).join('/');
+  const rel = posixPath(path.relative(root, path.resolve(page)));
   return rel.startsWith('films/') && !FILM_PAGE.test(rel);
 };
 
@@ -206,7 +207,7 @@ export function nextStep(page, root = process.cwd()) {
     return at(clip, 'clip', cmd('moves', ['--only', clip], { bin: 'bin/vawe-dev' }), 'a page under prompts/moves/demo/ is a clip: it has no brief, and bin/vawe-dev moves renders it');
   }
   const name = path.basename(filmDirOf(page));
-  const rel = path.relative(root, page);
+  const rel = posixPath(path.relative(root, page));
   if (isTestPage(page, root)) {
     return at(name, 'test', vawe('frame', rel, '--moment', '<the second to check>'), 'a test page inside a film folder has no brief of its own');
   }
@@ -285,7 +286,7 @@ export function sessionOf(input) {
 const VAWE_VERB = /(?:^|[;&|(])\s*(?:\w+=\S*\s+)*(?:\S*\/)?vawe\s+[a-z]/;
 const HELP_ONLY = /\s(?:--help|-h)(?:\s|$)/;
 
-const COMMAND_FILM = /films\/(?:examples\/)?[^/\s'"]+\/(?:page\.html|ch\/[^/\s'"]+\.html)/;
+const COMMAND_FILM = /films[\\/](?:examples[\\/])?[^\\/\s'"]+[\\/](?:page\.html|ch[\\/][^\\/\s'"]+\.html)/;
 
 /** The page a vawe command names (films/<name>/page.html, relative or absolute) when it exists under `root`, else null. */
 export function commandPage(cmd, root) {

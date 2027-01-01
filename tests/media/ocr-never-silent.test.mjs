@@ -30,10 +30,11 @@ test('sampleText throws when tesseract is not on PATH', async () => {
     const video = path.join(dir, 'bars.mp4');
     const mk = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=10:duration=1', '-pix_fmt', 'yuv420p', video]);
     assert.equal(mk.status, 0, String(mk.stderr));
-    const ffmpegDir = path.dirname(spawnSync('which', ['ffmpeg'], { encoding: 'utf8' }).stdout.trim());
+    const exe = process.platform === 'win32' ? '.exe' : '';
+    const ffmpegDir = savedPath.split(path.delimiter).find((d) => fs.existsSync(path.join(d, `ffmpeg${exe}`)));
     const bin = path.join(dir, 'bin');
     fs.mkdirSync(bin);
-    for (const tool of ['ffmpeg', 'ffprobe']) fs.symlinkSync(path.join(ffmpegDir, tool), path.join(bin, tool));
+    for (const tool of ['ffmpeg', 'ffprobe']) fs.symlinkSync(path.join(ffmpegDir, tool + exe), path.join(bin, tool + exe));
     process.env.PATH = bin;
     await assert.rejects(sampleText(video, path.join(dir, 'work'), { sampleFps: 2 }), /tesseract is not installed/);
   } finally {

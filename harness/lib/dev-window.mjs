@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { emptyPlanParts } from './plan-parts.mjs';
 import { fullDraftPath } from './approval.mjs';
+import { posixPath } from './posix-path.mjs';
 
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } };
 
@@ -13,5 +14,5 @@ export function planAdvice(page, { root }) {
   if (fs.existsSync(fullDraftPath(page, root))) return null;
   const [gap] = emptyPlanParts(read(path.join(path.dirname(page), 'brief.md')));
   if (!gap) return null;
-  return `the brief's ${gap.title} is empty: the whole film renders anyway; fill it before the next draft (bin/vawe frame ${path.relative(root, page)} --board lists the advice)`;
+  return `the brief's ${gap.title} is empty: the whole film renders anyway; fill it before the next draft (bin/vawe frame ${posixPath(path.relative(root, page))} --board lists the advice)`;
 }

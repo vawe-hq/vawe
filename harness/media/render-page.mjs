@@ -47,6 +47,7 @@ import { DurationError, lockPageLength, resolveLength, statedLength } from './pa
 import { initScript, openPage, pageParams, readPageMeta, resolveFrame } from './page-open.mjs';
 import { probePage } from './page-probe.mjs';
 import { readPageVideos } from './page-video.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 const FINAL_BLUR = 16;
 
@@ -332,7 +333,7 @@ function reportFailure(args, e) {
   const known = e instanceof ExitError;
   for (const p of e.problems ?? [known ? e.message : e.stack]) console.error(errorLine(p));
   if (!final) { appendRun(pagePath, devFailedEvent({ reason: firstProblem(e), wallS: process.uptime() })); return; }
-  const page = path.relative(process.cwd(), path.resolve(pagePath));
+  const page = posixPath(path.relative(process.cwd(), path.resolve(pagePath)));
   const failure = { pct: Math.floor(100 * (e.progress ?? 0)), reason: `${e.stage ? `${e.stage}: ` : ''}${firstProblem(e)}`, page };
   console.error(finalFailedLine(failure.pct, failure.reason));
   if (!byJob) appendRun(pagePath, shipEvent({ verdict: 'failed', renderS: process.uptime(), failure }));

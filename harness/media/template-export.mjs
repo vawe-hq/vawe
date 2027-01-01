@@ -23,6 +23,7 @@ import { REPO_ROOT } from '../lib/repo-server.mjs';
 import { paramsFilm } from '../lib/page-params.mjs';
 import { appendRun } from '../lib/runlog.mjs';
 import { isMain } from '../lib/is-main.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 const childSel = (nth) => `body > :nth-child(${nth})`;
 
@@ -177,7 +178,7 @@ export async function exportTemplate(pagePath, { fps = 30, blur = null, light = 
   if (missing.length) throw new Error(`the timeline names files that were not written: ${missing.join(', ')}`);
   const zip = path.join(root, `${name}-template.zip`);
   const entries = zipFolder(folder, zip, { prefix: `${name}-template` });
-  appendRun(abs, { cmd: 'template', fps, blur: blurFor(blur, light), light, layers: layers.length, texts: texts.length, cues: stems.cues.length, skipped, notes, zip: path.relative(REPO_ROOT, zip) });
+  appendRun(abs, { cmd: 'template', fps, blur: blurFor(blur, light), light, layers: layers.length, texts: texts.length, cues: stems.cues.length, skipped, notes, zip: posixPath(path.relative(REPO_ROOT, zip)) });
   return { folder, zip, entries, refs, notes };
 }
 

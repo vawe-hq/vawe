@@ -1,1 +1,4 @@
+# Every text file is LF in a checkout too: tests and hashes compare bytes, and Git for Windows would write CRLF.
+* text=auto eol=lf
+
 prompts/moves/clips.lock.json merge=vawe-lock

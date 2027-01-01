@@ -12,6 +12,7 @@ import { ideasFilled } from '../lib/ideas.mjs';
 import { isEditFilm } from '../lib/plan-parts.mjs';
 import { statedLength } from '../media/page-duration.mjs';
 import { readRuns, looksSince, isBoardRun, readHookSeen } from '../lib/runlog.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 import { isClipDemo } from '../lib/clip-demo.mjs';
 import { loopState } from '../lib/loop-state.mjs';
 import { nextStep, isTestPage, filmDirOf, SAY } from './stage-say.mjs';
@@ -32,7 +33,7 @@ export function readPlanState(pagePath, root = ROOT, opened = null) {
   const abs = path.resolve(pagePath);
   const filmDir = filmDirOf(abs);
   const name = path.basename(filmDir);
-  const rel = path.relative(root, abs);
+  const rel = posixPath(path.relative(root, abs));
   const html = read(abs) ?? '';
   const brief = read(path.join(filmDir, 'brief.md'));
   const frames = mtime(path.join(root, 'out', `${name}-frames.png`));

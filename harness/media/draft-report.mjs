@@ -32,6 +32,7 @@ import { writeDraftSheet, draftSheetPath } from './draft-sheet.mjs';
 import { motionPath, readPixelMotion } from '../lib/pixel-motion.mjs';
 import { defaultOut } from './out-paths.mjs';
 import { motionRecords, cameraOnlyOf, chosenSignature, motionFindings, layoutFindings, barFindings, pageAdvice, videoChecks } from './page-probe.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 const isPlanStep = (line) => line.startsWith('board: ') && !line.startsWith('board: read prompts/moves/');
 
@@ -89,7 +90,7 @@ function writeDevNotes(mp4, { timing, advice, taste, signature, fired, rows }) {
   const body = [`# ${nameOfFilm(mp4)} draft`, '', timing, '', '## Draft check', '', ...draftCheckLines(advice), '', '## Signature', '', signature, '', '## Rules behind the red rows', '', ...(fired.length ? fired : ['none']), '', '## Acceptance', '', ...(rows.length ? fullTable(rows) : ['not measured in this draft']), '', '## Taste', '', ...taste, ''];
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, body.join('\n'));
-  return path.relative(process.cwd(), file);
+  return posixPath(path.relative(process.cwd(), file));
 }
 
 const nameOfFilm = (mp4) => path.basename(mp4, '.mp4').replace(/-draft.*$/, '');

@@ -41,7 +41,7 @@ test('loopBudget counts per stage, each item once in the whole loop, and skips f
 });
 
 test('the in-process help text equals the spawned bin/vawe help for the top level and two verbs', () => {
-  const run = (...args) => execFileSync(path.join(ROOT, 'bin/vawe'), args, { cwd: ROOT, encoding: 'utf8', env: { ...process.env, VAWE_AGENT: 'help-budget' } });
+  const run = (...args) => execFileSync(process.execPath, [path.join(ROOT, 'bin/vawe'), ...args], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, VAWE_AGENT: 'help-budget' } });
   assert.equal(run('--help').trim(), topHelp(VERBS).trim());
   for (const name of ['dev', 'refs']) assert.equal(run(name, '--help').trim(), verbHelp(VERBS.find((v) => v.name === name)).trim());
 });

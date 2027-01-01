@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Unified PreToolUse hook for the vawe plugin: runs blanket-git/self-approval guard and film-guard in ONE Node process.
+import { isMain } from '../lib/is-main.mjs';
 import { blanketBlock } from './no-blanket-git.mjs';
 import { denial } from './film-guard.mjs';
 
@@ -30,4 +31,4 @@ function main() {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();

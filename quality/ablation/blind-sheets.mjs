@@ -14,7 +14,7 @@ const key = {};
 order.forEach(({ r }, n) => {
   const cond = JSON.parse(fs.readFileSync(path.join(path.dirname(r.file), 'conditions.json'), 'utf8')).find((c) => c.id === r.condition);
   const name = `sheet-${String.fromCharCode(97 + n)}.png`;
-  const res = spawnSync('bin/vawe', ['frame', `films/${r.film}/page.html`, '--at', '0.4,1.2,2.2,3.4,4.6', '--out', path.join(out, name)], { cwd: cond.dir, encoding: 'utf8', timeout: 300000 });
+  const res = spawnSync(process.execPath, ['bin/vawe', 'frame', `films/${r.film}/page.html`, '--at', '0.4,1.2,2.2,3.4,4.6', '--out', path.join(out, name)], { cwd: cond.dir, encoding: 'utf8', timeout: 300000 });
   key[name] = { condition: r.condition, film: r.film, ok: res.status === 0 };
 });
 fs.writeFileSync(path.join(path.dirname(out), 'blind-key.json'), JSON.stringify(key, null, 1));

@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isMain } from './is-main.mjs';
 import { measureEffect } from './sound-measure.mjs';
 import { SHORTEST_FILE_S } from './sfx-chain.mjs';
 
@@ -125,7 +127,7 @@ export function audioLine(effect, at) {
   return `<audio data-sfx="${path.parse(effect.file).name}" data-at="${at}"></audio>`;
 }
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const EMPTY = 'no recorded effects yet: add CC0 files with bin/vawe check assets --kind audio --get <id> --film sounds-pack, then list them in sounds/index.json';
 
 const SHOWN = 30;
@@ -155,7 +157,7 @@ export function indexReport(index, dir, action) {
   return [`${effect.file}  ${effect.licence.toUpperCase()}${length}`, audioLine(effect, '<s>'), ...bad].join('\n');
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   const action = args.find((a) => !a.startsWith('--'));
   const index = loadIndex(ROOT);

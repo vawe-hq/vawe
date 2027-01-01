@@ -17,7 +17,7 @@ test('looks renders one labelled grid per second with a tile for as-is and each 
     const r = run(['tests/fixtures/pages/lens.html', '--at', '0.2,0.6', '--only', 'clean,crt,anamorphic', '--out', out]);
     assert.equal(r.status, 0, r.stderr);
     assert.deepEqual(fs.readdirSync(out).sort(), ['looks-0.2s.png', 'looks-0.6s.png']);
-    for (const t of ['0.2', '0.6']) assert.match(r.stdout, new RegExp(`looks: ${t}s  ${out.replace(/[/.]/g, '\\$&')}/looks-${t}s\\.png`));
+    for (const t of ['0.2', '0.6']) assert.ok(r.stdout.includes(`looks: ${t}s  ${path.join(out, `looks-${t}s.png`)}`), r.stdout);
     const [w, h] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(out, 'looks-0.2s.png')], { encoding: 'utf8' }).trim().split(',').map(Number);
     assert.equal(h, 360 * 2, 'four tiles, three per row: two rows of 360 px');
     assert.equal(w, 3 * 576, 'three 16:9 tiles of 324 px under a 36 px label');

@@ -30,8 +30,8 @@ function film({ brief = null, html = '<p>x</p>' } = {}) {
 const gate = (f, tool, opts = {}) => stageGate(f.dir, tool, { root: f.root, env: NO_ENV, ...opts });
 
 test('rootOf finds the folder above films, also for films/examples', () => {
-  assert.equal(rootOf('/a/b/films/f'), '/a/b');
-  assert.equal(rootOf('/a/b/films/examples/f'), '/a/b');
+  assert.equal(rootOf('/a/b/films/f'), path.resolve('/a/b'));
+  assert.equal(rootOf('/a/b/films/examples/f'), path.resolve('/a/b'));
 });
 
 test('a film with no page yet refuses the draft and names the brief as the next step', () => {
