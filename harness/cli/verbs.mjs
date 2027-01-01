@@ -105,7 +105,7 @@ export const IN_PROCESS = new Set(['harness/live/ship-approval.mjs', 'harness/li
 export const VERBS = [
   {
     tier: 'core',
-    name: 'new', summary: 'use when you start a film or recreate a reference mp4: writes page.html and brief.md, asks for missing facts first',
+    name: 'new', summary: 'use when you start a film or recreate a reference mp4: writes page.html and brief.md',
     positional: [{ name: 'name', help: 'film name, lowercase with dashes' }],
     flags: [
       { name: 'from', type: 'path', default: 'the guides/ROUTING.md row that --request, the name and --length point at; a sting when none does', help: 'prompts/<template>.md whose inputs section becomes brief.md', kind: 'file' },
@@ -170,7 +170,7 @@ export const VERBS = [
   FRAME,
   {
     tier: 'core',
-    name: 'footage', summary: 'use when the film holds your own clips: add makes seekable proxies in films/<film>/footage/, log writes footage.md (shots, sheet, transcript), captions times words',
+    name: 'footage', summary: 'use when the film holds your own clips: add makes seekable proxies, log writes footage.md, captions times words',
     positional: [{ name: 'action', required: true, help: 'add (clips or folders into proxies), log (footage.md) or captions (captions.json, .srt, .vtt)' }, { name: 'film', required: true, help: 'film name or films/<name> folder' }],
     rest: true,
     flags: [
@@ -190,6 +190,26 @@ export const VERBS = [
       return [{ script: 'harness/media/footage-cli.mjs', args: [action, film, ...clips, ...(v.full ? ['--full'] : []), ...captionFlags.flatMap((f) => [`--${f}`, String(v[f])])] }];
     },
     next: asText((v, [action, film]) => (action === 'add' ? vawe('footage', 'log', film) : action === 'captions' ? say`mountCaptions() from core/text/captions.js in page.html (films/examples/captions/page.html shows it), then ${vawe('dev', `${film.includes('/') ? film : `films/${film}`}/page.html`)}` : say`fill the brief's "Cut list" in ${doc(film, 'brief.md', 'edit')} from footage.md, then point each <video src="footage/<slug>.mp4"> at it; ${vawe('footage', 'captions', film)} captions the speech`)),
+  },
+  {
+    tier: 'core',
+    name: 'gen', summary: 'use when a film needs a generated picture or clip: paid, sends with --yes',
+    positional: [{ name: 'kind', help: 'image, video or all (each numbered line of films/<film>/pictures.md); none lists the services and their key variables' }, { name: 'prompt', help: 'what to make, in quotes' }],
+    flags: [
+      { name: 'film', type: 'string', help: 'film name or films/<name> folder: the file goes to its assets/gen/' },
+      { name: 'yes', type: 'bool', help: 'send the request (it can cost money); without it the request is only shown' },
+      { name: 'service', type: 'string', default: 'the one with a key', help: 'higgsfield, fal, kie, openai or gemini' },
+      { name: 'model', type: 'string', help: 'another model of the same service with the same input fields' },
+      { name: 'from', type: 'string', help: 'a png, jpg or webp to start from, in the film folder or a path; it is sent to the service' },
+      { name: 'seconds', type: 'number', default: '5', help: 'with video: clip length' },
+      { name: 'aspect', type: 'string', default: 'the page meta, else 16:9', help: 'W:H; the nearest of 16:9, 9:16 and 1:1 is asked for' },
+      { name: 'name', type: 'string', default: 'from the prompt', help: 'file name without the extension' },
+      { name: 'again', type: 'bool', help: 'make a new one for a request that was made before (a new charge)' },
+      { name: 'max', type: 'number', help: 'with all: send at most this many new requests' },
+    ],
+    example: 'vawe gen image "a wheat field at dawn" --film my-film   |   vawe gen image "a wheat field at dawn" --film my-film --name field --yes',
+    build: (v, positional) => [{ script: 'harness/media/gen.mjs', args: [...Object.entries(v).flatMap(([name, value]) => (value === true ? [`--${name}`] : [`--${name}=${value}`])), '--', ...positional] }],
+    next: asText((v, [kind]) => (!kind ? say`set the key of one service, then ${vawe('gen', 'image', '"<prompt>"', '--film', '<name>')}` : v.yes ? say`check each picture at full size, put it in page.html, then ${vawe('dev', 'films/<name>/page.html')}` : say`read the request, then run the same command with --yes`)),
   },
   {
     tier: 'core',
@@ -265,7 +285,7 @@ export const VERBS = [
   },
   {
     tier: 'core',
-    name: 'wait', summary: 'use when a draft, clip or final render or a critique is running, instead of sleep, ps or an until loop: prints its result line',
+    name: 'wait', summary: 'use when a render or critique is running, instead of sleep or ps: prints its result line',
     positional: [{ name: 'page|film', required: true, help: 'films/<name>/page.html, or the film name; a call returns after 100 seconds with a STILL RUNNING line and a progress line every 20 seconds: call it again' }],
     flags: [JSON_FLAG],
     example: 'vawe wait films/my-launch/page.html   |   vawe wait my-launch   |   vawe wait my-launch --json',

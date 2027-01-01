@@ -159,12 +159,35 @@ brief -> reference study -> design and kit -> key frames -> board -> draft -> mo
 | `dev` | the draft: half size, 30 fps |
 | `critique` | phone sheet, strip, loop seam and page checks for a session that did not write the page |
 | `ship`, `wait` | the final renders at 60 fps with motion blur and mixed audio; `wait` waits for any render |
+| `gen` | a picture or a clip from a service you have a key for; nothing is sent without `--yes` |
 | `sound`, `check` | voices, beat grid and cues; one named gate (`anim-traps`, `page-check`, `doc-refs`, ...) |
 
 Each verb prints a `next:` line with the next command. The critique rejects by default and names every
 finding as shot, frame and fix (`skills/vawe-critique/SKILL.md`). A reference is matched through `SPEC.md`
 and a KEEP or CHANGE list. One prompt template per film type:
 `guides/ROUTING.md`.
+
+### Pictures and clips from a paid service
+
+You can make a picture or a clip with your own key. Set the variable of one service in your shell:
+
+| service | variables | makes |
+|---|---|---|
+| `higgsfield` | `HF_API_KEY_ID`, `HF_API_KEY_SECRET` | pictures, clips |
+| `fal` | `FAL_KEY` | pictures, clips |
+| `kie` | `KIE_API_KEY` | pictures, clips |
+| `openai` | `OPENAI_API_KEY` | pictures |
+| `gemini` | `GEMINI_API_KEY` | pictures, clips |
+
+```sh
+vawe gen                                                   # services, and which keys are set
+vawe gen image "a wheat field at dawn" --film my-film      # shows the request, sends nothing
+vawe gen image "a wheat field at dawn" --film my-film --name field --yes
+vawe gen video "slow push through the field" --film my-film --from assets/gen/field.png --seconds 5 --yes
+vawe gen all --film my-film --max 3 --yes                  # the numbered lines of pictures.md
+```
+
+The file goes to `films/<name>/assets/gen/` with its record and its credit line. The same request is not sent twice. The render itself stays offline. The service's price and terms apply.
 
 ### Determinism
 

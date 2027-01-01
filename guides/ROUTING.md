@@ -51,6 +51,8 @@ This table picks how you work. What you make (a logo sting, a UI demo, a chart r
 - Two rows fit: the shorter film wins.
 - Nothing fits: `beat-sheet.md`, then `vawe-page`, and say in the brief which row it almost was.
 
+- A film needs a picture or a clip that code and free media cannot give: `bin/vawe gen` (skill `vawe-page`, Made pictures and clips). It costs the person money, so ask first.
+
 ## How to use a template
 
 Each file in `prompts/` has: when to use it, the template (XML-sectioned where the original was), a question bank (at most five questions, ordered by how much they change the film, each with its reason and its default), the gotchas and a `source:` line. Text is copied only where the licence allows it (MIT, Apache 2.0, CC BY 4.0 with attribution); third-party prompts and owner-shared articles are patterns only. How to build a prompt from scratch: `prompts/ANATOMY.md`. Every template targets the page contract in `AGENTS.md`. Typical lengths: sting 3 to 8 s, edit 8 to 60 s, showreel 15 s, brand launch 9 to 40 s, UI morph 12 to 16 s, story 9 s to 3 min, sprite 2 to 8 s, lab 20 to 60 s, long form 1 to 6 min, production brief one page, beat sheet one table.
