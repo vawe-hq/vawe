@@ -29,17 +29,9 @@
 ## Sound
 | second | file | on |
 |---|---|---|
-| 0.08, 0.33, 0.55 | pop-5-6ff2d0 | dot pulses |
-| 0.82 | swipe-whoosh-b7ae78 | ring front |
-| 1.02 | drop-004 | word lands |
-| 1.20, 1.42 | tap-toggle-004, tick-switch30 | letters inflate, inline cuts in |
-| 1.80 | whoosh-swish-4 | red flood |
-| 2.12, 2.50 | 13th-whoosh-swing-sound-416a41, whoosh-swish-9 | bulge rolls |
-| 2.88, 3.12, 3.38 | tap-select-001, swosh-swoosh-whoosh-air-sound-fr-f1dc60, tick-switch30 | helix opens, winds, checks |
-| 3.62 | 13th-whoosh-swing-sound-416a41 | colour swap |
-| 4.00 | impact-impactmetal-001 | through the eye |
-| 4.45, 5.10 | whoosh-swish-9, click-switch2 | pull back, word seats |
-| 5.92, 6.00 | drop-004, chime-glass-004 | last beat |
+| 0.76 | whoosh-swish-4 | the ring front carries the word out |
+| 4 | bass-drum-big | through the eye into the counter |
+| 6 | glockenspiel-low | end chime |
 
 ## Edit
 - Words: change `#word-a` and `#word-b`. A to Z, 0 to 9, space and hyphen. Other characters are dropped. Long words get narrower letters.

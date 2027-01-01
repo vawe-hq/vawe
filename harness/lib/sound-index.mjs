@@ -4,7 +4,7 @@ import { measureEffect } from './sound-measure.mjs';
 import { SHORTEST_FILE_S } from './sfx-chain.mjs';
 
 export const ACTIONS = ['tap', 'click', 'pour', 'whoosh', 'pop', 'type', 'swell', 'chime', 'drop', 'impact', 'tick', 'paper', 'card', 'switch', 'stamp', 'glitch',
-  'appear', 'boom', 'celebration', 'data', 'digital', 'foley', 'interface', 'machine', 'money', 'motion', 'notify', 'phone', 'prop', 'shape', 'shimmer', 'sting', 'time', 'tone', 'writing'];
+  'appear', 'boom', 'celebration', 'data', 'digital', 'foley', 'interface', 'machine', 'money', 'motion', 'notify', 'phone', 'prop', 'scrape', 'shape', 'shimmer', 'sting', 'time', 'tone', 'writing'];
 export const LICENCES = ['cc0', 'pdm', 'by'];
 export const MIN_PER_ACTION = 3;
 export const LIMITS = { peakDb: -1, silenceShare: 0.4, leadingSilenceS: 0.15 };

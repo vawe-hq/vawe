@@ -28,18 +28,18 @@ Name (4 to 8 letters; it sets the block pattern), one line of text, seven colour
 | 6.0 to 8.6 | name and line hold, one loose block rocks | still |
 
 ## Sound
-| Second | File | On |
+| second | file | on |
 |---|---|---|
-| 0.80 | stamp-wood-hit-07 | ball taps the first block |
-| 1.22 | stamp-wood-hammer-01 | first block reaches the second |
-| 1.62 to 3.33 | stamp-wood-hit-07, drop-chip-lay-3 (nine knocks, rising) | the run |
-| 3.55 | stamp-wood-hammer-01 | the run splits |
-| 3.74 to 4.37 | card-place-1, stamp-wood-hit-07, drop-chip-lay-3 | the flood |
-| 4.60 | impact-wood-slam-02 | the name comes up |
-| 4.95 | drop-chip-lay-3 | last lanes land |
-| 5.52 | stamp-wood-hit-07 | last block lands |
-| 6.12 | stamp-bookplace2 | the line is stamped |
-| 6.40, 6.83 | tick-chip-lay-2 | the loose block rocks |
+| 0.79 | domino-tap-1 | the ball taps the first block |
+| 1.21 | domino-tap-2 | the first block reaches the second |
+| 1.6 | domino-tap-3 | the run |
+| 1.94 | domino-tap-1 | the run |
+| 2.2 | domino-tap-2 | the run |
+| 2.44 | domino-tap-3 | the run |
+| 2.65 | domino-fall-short | the run speeds up |
+| 3.54 | domino-fall-long | the run splits and floods the frame |
+| 4.57 | impact-soft-heavy | the name comes up |
+| 5.5 | domino-tap-2 | the last block lands |
 
 ## Edit
 Change the text in `#name` and `#line`, and the colours in `:root`.

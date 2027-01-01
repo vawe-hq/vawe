@@ -450,7 +450,7 @@ Pick each cut by the feeling it must give (taste/craft/selection.md). Plan its h
 |---|---|
 | [family] | [s1 to s2] |
 
-Sound is part of every film, subtle: small effects on actions, only on the cuts and actions that earn one, plus one for the spectacle. A real recorded effect first (the film's assets, or the sites in resources/README.md); with none that fits, no cue; a synth voice from \`bin/vawe sound\` only when you choose one. No synth bed, pad or chord. A music track only from a file the user gives. Why and how: taste/craft/sound.md.
+Sound is part of every film, subtle: small effects on actions, only on the cuts and actions that earn one, plus one for the spectacle. A real recorded effect first: the kit (\`bin/vawe sound --index "<words>"\`), then the free sources in harness/sfx.md. At least one, because \`bin/vawe ship\` refuses a silent film; a synth voice from \`bin/vawe sound\` only when you choose one. No synth bed, pad or chord. A music track only from a file the user gives. Why and how: taste/craft/sound.md.
 
 Gain: leave the column empty to take the voice's default (\`bin/vawe sound\` lists it). Write a number only to move one cue on purpose: \`data-gain\` is absolute dB and replaces the default.
 

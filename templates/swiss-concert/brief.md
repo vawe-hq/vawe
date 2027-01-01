@@ -28,20 +28,9 @@
 ## Sound
 | second | file | on |
 |---|---|---|
-| 0.25 | click-switch2 | the largest circle stops |
-| 0.5 | tick-switch30 | series name |
-| 1.0, 1.5 | tap-select-001 | circles meet |
-| 1.25 | tick-001 | date block |
-| 2.0 | tap-toggle-004 | the red circle meets |
-| 2.62 | swipe-whoosh-b7ae78 | bars rise |
-| 3.25, 3.5, 3.75 | tick-switch30 | programme lines |
-| 4.0, 4.25, 4.5 | tap-select-001 | the unit steps |
-| 5.1 | whoosh-swish-9 | bars leave |
-| 5.5 to 6.75 | click-switch2, tap-toggle-004 | each ring stops |
-| 7.45 | swipe-whoosh-b7ae78 | rings wind |
-| 7.75 | impact-impactmetal-001 | the lock |
-| 8.25, 8.75 | tick-switch30 | the unit ticks |
-| 9.0 | chime-glass-004 | end |
+| 2 | piano-note-high | the red unit circle meets |
+| 7.75 | timpani-hit | rings lock and the ground is black |
+| 9 | piano-note-low | end chime |
 
 ## Edit
 - Text: change the words in the element with that id. A comma starts a new line. A long line shrinks to its column.

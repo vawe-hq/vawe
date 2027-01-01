@@ -27,22 +27,12 @@ Motion law: inks land in 12 fps steps, the box moves short and crisp, no 3D came
 | 4.5 to 6.0 | end card holds: label, flame, lit firefly |
 
 ## Sound
-| second | file | what |
+| second | file | on |
 |---|---|---|
-| 0.17 | stamp-wood-hit-07 | yellow ink |
-| 0.51 | stamp-wood-hit-07 | red ink |
-| 0.87 | stamp-wood-hammer-01 | key ink |
-| 1.33 | paper-bookflip3 | label lifts |
-| 1.63 | stamp-chop | label snaps on the box |
-| 1.86 | card-slide-3 | drawer out |
-| 2.24 | tick-chip-lay-2 | match leaves the tray |
-| 2.62 | card-place-1 | head meets the striker |
-| 2.96 | card-shove-1 | the strike |
-| 3.14 | swosh-swoosh-whoosh | the flame catches |
-| 3.44 | tick-switch30 | the tail lights |
-| 3.80 | card-slide-3 | drawer in |
-| 4.02 | card-place-1 | drawer shut |
-| 4.45 | drop-chip-lay-3 | box settles |
+| 0.86 | impact-wood-medium | key ink |
+| 1.81 | matchbox-drawer-open | drawer out |
+| 2.95 | match-strike | the strike and the flame |
+| 3.97 | matchbox-drawer-shut | drawer shut |
 
 ## Edit
 Change the text in `#brand`, `#kind`, `#count`, `#motto`; long text shrinks to fit. Change the colours in `:root`.

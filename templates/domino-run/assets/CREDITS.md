@@ -1,16 +1,15 @@
 # Credits
 
-## Sounds
-- sfx/card-place-1.mp3: "card-place-1" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0
-- sfx/drop-chip-lay-3.mp3: "chip-lay-3" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0
-- sfx/impact-wood-slam-02.mp3: "wood_slam_02" from 100 CC0 metal and wood SFX by rubberduck, https://opengameart.org/content/100-cc0-metal-and-wood-sfx, CC0 1.0
-- sfx/stamp-bookplace2.mp3: "bookPlace2" from RPG Audio by Kenney, https://opengameart.org/content/50-rpg-sound-effects, CC0 1.0
-- sfx/stamp-wood-hammer-01.mp3: "wood_hammer_01" from 100 CC0 metal and wood SFX by rubberduck, https://opengameart.org/content/100-cc0-metal-and-wood-sfx, CC0 1.0
-- sfx/stamp-wood-hit-07.mp3: "wood_hit_07" from 100 CC0 metal and wood SFX by rubberduck, https://opengameart.org/content/100-cc0-metal-and-wood-sfx, CC0 1.0
-- sfx/tick-chip-lay-2.mp3: "chip-lay-2" from Casino Audio by Kenney, https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips, CC0 1.0
-
 ## Fonts
 - Jost.woff2: Jost (weight 800), OFL 1.1, Google Fonts
 
 ## Pictures
 - Every block, ball and printed shape is drawn for this template. No picture file.
+
+## Sounds
+- sfx/domino-fall-long.mp3: "YVONNE Dominoes.wav" by gutiyvon, https://freesound.org/people/gutiyvon/sounds/465579, CC0 1.0
+- sfx/domino-fall-short.mp3: "Dominos OWI.wav" by miekyj, https://freesound.org/people/miekyj/sounds/326470, CC0 1.0
+- sfx/domino-tap-1.mp3: "domino stone on the table.WAV" by Millavsb, https://freesound.org/people/Millavsb/sounds/197867, CC0 1.0
+- sfx/domino-tap-2.mp3: "domino stone on the table.WAV" by Millavsb, https://freesound.org/people/Millavsb/sounds/197867, CC0 1.0
+- sfx/domino-tap-3.mp3: "domino stone on the table.WAV" by Millavsb, https://freesound.org/people/Millavsb/sounds/197867, CC0 1.0
+- sfx/impact-soft-heavy.mp3: "impact_soft_heavy_000" from Impact Sounds by Kenney, https://kenney.nl/assets/impact-sounds, CC0 1.0

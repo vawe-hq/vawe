@@ -27,7 +27,11 @@ Seventeen short strings, one for each shot and one for the small mark, in `#word
 | 6.8 to 8 | the message and the mark | pulls back to the whole line |
 
 ## Sound
-A dry tick on each lock, a glitch on three flash cuts, typewriter keys under the typed lines, one low hit at 5.2 s. No music bed.
+| second | file | on |
+|---|---|---|
+| 0.35 | select-003 | a box locks on |
+| 2.784 | switch-006 | flash cut |
+| 5.2 | impact-lowfrequency-explosion-001 | every letter is tracked, the nodes fan out |
 
 ## Edit
 Change the strings in `#words`. The `SHOTS` table in the script holds each shot: time, palette, tilt, zoom and which letters get a box. A long word shrinks to fit.

@@ -31,6 +31,7 @@ import { takeRenderSlot } from '../lib/render-slots.mjs';
 import { REPO_ROOT } from '../lib/repo-server.mjs';
 import { devFailedEvent, shipEvent } from '../lib/run-events.mjs';
 import { appendRun, filmKeyOf, readRuns } from '../lib/runlog.mjs';
+import { silentProblem } from '../lib/silent-film.mjs';
 import { failedShipLine, finalFailedLine, lastFailedShip } from '../lib/ship-status.mjs';
 import { voiceOf, worldRows } from '../lib/timeline.mjs';
 import { treeSignature } from '../lib/tree-signature.mjs';
@@ -86,6 +87,16 @@ export function assertFinalReady(pagePath) {
   throw new ExitError(EXIT.REFUSED, `${pagePath}: FINAL render refused, no passing required-motion-match for this page's current `
     + `content. Run: vawe critique ${pagePath} --ref ${ref}\n`
     + `Waivable only in the page: ${waiverHint(code)}`);
+}
+
+/** Why this whole film is silent when nobody asked for that, or null. A final of such a film is refused. */
+function silenceOf({ pagePath, frame, whole, final }, sound, { audio }) {
+  if (audio === false || frame.layer || !whole) return null;
+  const briefPath = path.join(path.dirname(path.resolve(pagePath)), 'brief.md');
+  const brief = fs.existsSync(briefPath) ? fs.readFileSync(briefPath, 'utf8') : null;
+  const problem = silentProblem({ specs: sound?.specs, authoring: pageAuthoring(pagePath), brief });
+  if (final && problem) throw new ExitError(EXIT.REFUSED, `${pagePath}: ${problem}`);
+  return problem;
 }
 
 async function assertProblems(page) {
@@ -249,6 +260,7 @@ async function renderInto(job, { outPath, workDir, opts, phases, startS, tracker
   const { pagePath, frame, length, dur, whole, frames, fps, final } = job;
   const { clips, sound, probe, motion } = await readPage(job, { checks: opts.checks, phases });
   if (opts.audio && !sound) throw new ExitError(EXIT.USAGE, `${pagePath}: --audio given but the page has no <audio> element`);
+  const silence = silenceOf(job, sound, opts);
   const video = path.join(workDir, frame.layer ? 'film.mov' : 'film.mp4');
   const said = await phases.time('render', () => drawFrames(job, { video, workDir, opts, tracker }));
   const advice = await phases.time('verify', async () => checkFrames(video, job));
@@ -259,7 +271,7 @@ async function renderInto(job, { outPath, workDir, opts, phases, startS, tracker
   const mixed = Boolean(mix.sound);
   const seconds = Object.fromEntries(['slot', 'load', 'render', 'verify', 'audio'].map((name) => [name, phases.seconds(name)]));
   const result = {
-    length, frames, dur, renderMs: seconds.render * 1000, audio: mixed, advice, probe, motion, profile: said.split('\n'),
+    length, frames, dur, renderMs: seconds.render * 1000, audio: mixed, silence, advice, probe, motion, profile: said.split('\n'),
     phases: { start: startS, ...seconds }, shape: { frames, fps, width: frame.outWidth, height: frame.outHeight, durS: dur },
   };
   if (opts.sidecars !== false) writeRenderMeta(outPath, sidecar(job, { digest, sound, mixed, clips, probe }));
@@ -347,6 +359,7 @@ async function renderAspect(aspect, args) {
   if (args.lockLength) console.log(lockPageLength(pagePath, r.length));
   if (r.web) console.log(`  web copy: ${r.web} (${megabytes(r.web)}; master ${megabytes(outPath)})`);
   if (r.prores) console.log(`  ProRes master: ${r.prores} (${megabytes(r.prores)})`);
+  if (!final && r.silence) console.error(adviceBlock([r.silence]).join('\n'));
   if (!final) await printDraft(outPath, pagePath, r, { checks: opts.checks, taste: args.taste, next: args.next, opts, from });
   else {
     if (!args.byJob) appendRun(pagePath, shipEvent({ verdict: null, renderS: r.renderMs / 1000 }));

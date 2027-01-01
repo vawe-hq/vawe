@@ -39,7 +39,7 @@ test.afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 test('a page with no declared reference renders FINAL with no gate', () => {
   const pagePath = writePage(tmp);
   const out = path.join(tmp, 'out.mp4');
-  execFileSync('node', [SCRIPT, pagePath, out, '--final'], { encoding: 'utf8' });
+  execFileSync('node', [SCRIPT, pagePath, out, '--final', '--silent'], { encoding: 'utf8' });
   assertOk(fs.existsSync(out) && fs.statSync(out).size > 0, 'ungated page must render');
 });
 
@@ -49,7 +49,7 @@ test('a page declaring a reference, never checked, refuses FINAL', () => {
   const out = path.join(tmp, 'out.mp4');
   let threw = false, message = '';
   try {
-    execFileSync('node', [SCRIPT, pagePath, out, '--final'], { encoding: 'utf8', stdio: 'pipe' });
+    execFileSync('node', [SCRIPT, pagePath, out, '--final', '--silent'], { encoding: 'utf8', stdio: 'pipe' });
   } catch (e) { threw = true; message = String(e.stderr || e.message); }
   assertOk(threw, 'a never-checked recreation page must refuse a FINAL render');
   assertOk(/FINAL render refused/.test(message), `expected the refusal reason: ${message}`);
@@ -64,14 +64,14 @@ test('stamping the page\'s current hash lets FINAL through, and an edit invalida
   const hash = fs.readdirSync(STAMP_DIR).find((f) => true); // only entry from this run's stamp
   try {
     const out = path.join(tmp, 'out.mp4');
-    execFileSync('node', [SCRIPT, pagePath, out, '--final'], { encoding: 'utf8' });
+    execFileSync('node', [SCRIPT, pagePath, out, '--final', '--silent'], { encoding: 'utf8' });
     assertOk(fs.existsSync(out) && fs.statSync(out).size > 0, 'a stamped page must render FINAL');
 
     // Edit the page: the OLD stamp (keyed on the old hash) no longer covers the new content.
     writePage(tmp, '<!-- edited -->');
     const out2 = path.join(tmp, 'out2.mp4');
     let threw = false;
-    try { execFileSync('node', [SCRIPT, pagePath, out2, '--final'], { encoding: 'utf8', stdio: 'pipe' }); }
+    try { execFileSync('node', [SCRIPT, pagePath, out2, '--final', '--silent'], { encoding: 'utf8', stdio: 'pipe' }); }
     catch { threw = true; }
     assertOk(threw, 'an edit must invalidate the stamp and refuse FINAL again');
   } finally {
@@ -85,7 +85,7 @@ test('authoring.allow + _why in the page itself waives the gate, with no second 
   const pagePath = writePage(tmp, authoring);
   fs.writeFileSync(path.join(tmp, 'reference.json'), JSON.stringify({ ref: 'refs/fake.mp4' }));
   const out = path.join(tmp, 'out.mp4');
-  execFileSync('node', [SCRIPT, pagePath, out, '--final'], { encoding: 'utf8' });
+  execFileSync('node', [SCRIPT, pagePath, out, '--final', '--silent'], { encoding: 'utf8' });
   assertOk(fs.existsSync(out) && fs.statSync(out).size > 0, 'a waived page must render FINAL');
 });
 
@@ -96,7 +96,7 @@ test('a waiver with no _why does not excuse the gate', () => {
   fs.writeFileSync(path.join(tmp, 'reference.json'), JSON.stringify({ ref: 'refs/fake.mp4' }));
   const out = path.join(tmp, 'out.mp4');
   let threw = false;
-  try { execFileSync('node', [SCRIPT, pagePath, out, '--final'], { encoding: 'utf8', stdio: 'pipe' }); }
+  try { execFileSync('node', [SCRIPT, pagePath, out, '--final', '--silent'], { encoding: 'utf8', stdio: 'pipe' }); }
   catch { threw = true; }
   assertOk(threw, 'a waiver with no reason must still block, same rule as a scene\'s authoring.allow');
 });
@@ -107,7 +107,7 @@ test('a reason that names no place or measure does not excuse the gate', () => {
   const pagePath = writePage(tmp, authoring);
   fs.writeFileSync(path.join(tmp, 'reference.json'), JSON.stringify({ ref: 'refs/fake.mp4' }));
   let message = '';
-  try { execFileSync('node', [SCRIPT, pagePath, path.join(tmp, 'out.mp4'), '--final'], { encoding: 'utf8', stdio: 'pipe' }); }
+  try { execFileSync('node', [SCRIPT, pagePath, path.join(tmp, 'out.mp4'), '--final', '--silent'], { encoding: 'utf8', stdio: 'pipe' }); }
   catch (e) { message = String(e.stderr || e.message); }
   assertOk(/FINAL render refused/.test(message), `the same vetting as every other waiver applies: ${message}`);
 });

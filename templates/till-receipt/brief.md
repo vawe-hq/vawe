@@ -29,19 +29,12 @@
 | 9.45 to 12 | last ticket lands, stamp, hold |
 
 ## Sound
-| s | file | on |
+| second | file | on |
 |---|---|---|
-| 0.33 to 1.2 | typewriter keys | header lines |
-| 1.57 | tick-switch30 | first rule |
-| 1.84 to 3.86 | keyboard and typewriter bursts | the six item lines |
-| 4.51 | typewriter key | big number label |
-| 5.15 to 6.4 | keyboard bursts | number strips |
-| 6.67 | stamp-bookplace2 | number finished |
-| 7.45 | card-shove-1 | barcode feeds |
-| 8.36 to 8.68 | bookflip, paper-02, card slide | tear and pull |
-| 9.26 | drop-chip-lay-3 | receipt settles |
-| 9.9 | card-place-1 | ticket lands |
-| 10.43 | stamp-wood-hammer-01 | stamp |
+| 0.33 | receipt-printer-lines | the shop name and the item rows print |
+| 5.15 | receipt-printer-burst | the big number prints |
+| 8.06 | receipt-tear | tear starts |
+| 10.42 | impact-wood-heavy | stamp |
 
 ## Edit
 - Text: the paragraphs in `#copy`. An item label plus its count fit 21 characters. `#stamp-text` sets the stamp, `#thanks` the ticket's top line.

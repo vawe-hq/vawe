@@ -28,16 +28,11 @@
 ## Sound
 | second | file | on |
 |---|---|---|
-| 0.17 to 1.02 | card-place-1, card-slide-3, card-place-2, stamp-bookplace2 | sheets, key, credit 1 |
-| 2.02 | switch-metallatch | the key rocks |
-| 2.85 | paper-02 | wipe to the stairs |
-| 3.2 to 4.27 | stamp-chop, stamp-bookplace2 | steps and credit 2 |
-| 4.52, 4.85 | drop-chip-lay-3 | the key climbs |
-| 5.33 to 6.6 | paper-bookflip2, card-place-1, stamp-bookplace2, card-slide-3 | blue sheet, door, credit 3, hand |
-| 6.85, 7.44 | switch-metallatch | key in, key turns |
-| 7.9, 8.1, 8.44 | paper-bookflip1, paper-02, stamp-chop | door opens, sheets close, slit shut |
-| 9.02 | impact-wood-slam-02 | the sheets fly apart |
-| 9.27, 9.75, 11.02 | paper-bookflip3, card-place-1, switch-metallatch | letters, key laid, key rocks |
+| 0.12 | card-place-1 | the black sheet lands |
+| 2.51 | paper-bookflip1 | the sheet wipes to the stairs |
+| 7.41 | switch-metallatch | the key turns |
+| 8.99 | paper-tear-rough | the sheets fly apart |
+| 9.7 | impact-metal-light | the key is laid |
 
 ## Edit
 - Text: change the words in the element with that id. Letters A to Z, 0 to 9 and `' . , - ! ? : &` exist; accents are removed. A long line shrinks to fit. Keep a title under about 24 characters.

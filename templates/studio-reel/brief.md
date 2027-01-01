@@ -34,4 +34,4 @@
 - Words: `template.json` `inputs`. Keep each line under 20 characters.
 - Mark: a square PNG with a clear background and simple light shapes. The screen draws it in big pixels.
 - Pictures: eight for the ring, six clips of 1.9 s for the grid. They are the `slots`.
-- Sound: 38 recorded effects, each on the frame of a move. There is no music. A track of 90 BPM lands on the cuts.
+- Sound: 6 recorded effects, each on the frame of a big move. There is no music. A track of 90 BPM lands on the cuts.

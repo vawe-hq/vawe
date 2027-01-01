@@ -29,7 +29,7 @@ try {
   const draft = path.join(tmp, 'draft.mp4');
   const final = path.join(tmp, 'final.mp4');
   execFileSync('node', [SCRIPT, PAGE, draft, '--fps', '10'], { encoding: 'utf8' });
-  execFileSync('node', [SCRIPT, PAGE, final, '--final', '--fps', '10', '--blur', '1'], { encoding: 'utf8' });
+  execFileSync('node', [SCRIPT, PAGE, final, '--final', '--silent', '--fps', '10', '--blur', '1'], { encoding: 'utf8' });
   const a = grayFrame(draft, false);
   const b = grayFrame(final, true);
   assert(a.length === W * H, `the draft frame is not ${W}x${H} (${a.length} bytes)`);

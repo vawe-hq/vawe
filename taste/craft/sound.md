@@ -29,8 +29,8 @@ is refused: "synth beds are banned: use a real music file (<audio loop src=...>)
 Fit and beat-stretch a recorded effect with `bin/vawe sound <file> --sfx --film <page> [--trim a,b] [--dur s] [--hp Hz] [--lp Hz] [--fade-out s] [--pitch st] [--peak dB]`: it writes `assets/sfx/<name>.mp3`, reports spectral centroid before and after stretching, and prints the `<audio>` line. Full sourcing and tuning guide: `harness/sfx.md`.
 
 Sound is the default, not silence. A film must still read with the sound off (feed autoplay is muted),
-but a film that works silent and has sound beats the same film mute. Silence is a device: say why in the
-brief. Mute by habit closes a quarter of the ways a short film can hold together: the sound bridge and
+but a film that works silent and has sound beats the same film mute. A draft with no sound prints a
+warning and `bin/vawe ship` refuses it. Silence is a device: a film that needs it waives `silent-film` in the page, with the reason. Mute by habit closes a quarter of the ways a short film can hold together: the sound bridge and
 music-led structure are aural.
 
 ## Pick from the kit first
@@ -47,6 +47,7 @@ music-led structure are aural.
 - A kit sound has its hit measured. The hit lands on `data-at` or on the `data-on` moment. The sound starts earlier, and loses its head when the start is before 0. So `data-dur` and `data-to` are refused on it.
 - The user's own sounds win over the kit: a file of the same name in `films/<name>/assets/sfx/`, then in the folder of `<meta name="sounds" content="folder">`. Such a file starts on the second. `src="my.wav"` is always that one file.
 - Use very few effects, only where an action on screen needs one. No bed. Do not use one sound in two of the films that vawe ships.
+- Nothing in the kit fits: [harness/sfx.md](../../harness/sfx.md) lists the free sources with their links and licences.
 - No match: search with `bin/vawe check assets --kind audio`, add the CC0 file to the index, or leave the action silent.
 - `--index` also prints advice on the files of `sounds/`. `--index --measure` stores each measure and writes `sounds/README.md`.
 
@@ -121,6 +122,14 @@ screen is a lie: cut it. Voices are for rendering; to audition, `node harness/de
 A whoosh on every transition makes every transition equally important, so none is. That is
 mickey-mousing applied to editing. Score the two or three seams that earn it.
 
+## Few cues, fresh files
+
+- A film has 3 to 6 cues. Silence is the default. Put a cue on an event only if a viewer would miss the sound.
+- Use more than 6 only when the sound is the idea of the film, such as typing or a run of dominoes. Write the reason in the page: `<meta name="sound-cues" content="each flap on the board clacks as it turns over">`.
+- One long recording of the real thing (a printer, a flap board) is one cue. It is better than a row of short clicks.
+- Record or find the thing that the picture shows. A plate that breaks needs a plate, not a synth hit.
+- Do not use one file in more than two shipped templates. `tests/lib/template-sounds.test.mjs` refuses a third film, a template over 6 cues with no reason, a file that no page plays and a file with no credit.
+
 ## Sync points are scarce
 
 Chion's synchresis: a sound and an image that meet fuse into one event, and almost any of many sounds
@@ -175,7 +184,10 @@ notices. A wrong track gets a Content ID claim on upload.
 - Only CC0 and CC BY are safe from Creative Commons. CC BY needs the credit kept in the description.
 - Never use CC ND: syncing music to moving image is always Adapted Material in the licence text
   itself, so no ND track can go in any film. CC NC is unsafe for client or paid work.
-- Pixabay is the strongest free source (a site-wide, irrevocable, commercial licence; keep the
+- A file in this repository or in a template is given to other people as a file. Use only CC0 and public domain there: Freesound
+  and Wikimedia Commons (read the licence of each file), Kenney, and VSCO 2 Community Edition. The Pixabay, Mixkit and Sonniss GDC terms do
+  not allow it. Use those three only in a film that you publish as a video.
+- For a finished video, Pixabay is the strongest free source (a site-wide, irrevocable, commercial licence; keep the
   certificate). Mixkit's free tier permits commercial use, no attribution, no redistribution of the
   file. The YouTube Audio Library is YouTube only. Free Music Archive and ccMixter are directories, not
   licensors: read the licence on every track.
