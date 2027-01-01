@@ -423,6 +423,10 @@ fn angle_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+fn names_revision(label: &str) -> bool {
+    label.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == ANGLE_REVISION)
+}
+
 fn lib_name(stem: &str) -> String {
     if cfg!(target_os = "macos") {
         format!("lib{stem}.dylib")
@@ -439,8 +443,7 @@ fn load_angle() -> Result<Angle, String> {
         .iter()
         .find(|d| d.join(lib_name("GLESv2")).is_file() && d.join(lib_name("EGL")).is_file())
         .ok_or_else(|| format!("no ANGLE build (libEGL and libGLESv2) in {}", dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(", ")))?;
-    let revision = std::fs::read_to_string(dir.join("REVISION"));
-    if !revision.is_ok_and(|r| r.split_whitespace().any(|w| w == ANGLE_REVISION)) {
+    if !std::fs::read_to_string(dir.join("REVISION")).is_ok_and(|label| names_revision(&label)) {
         return Err(format!("the ANGLE in {} is not revision {ANGLE_REVISION} (its REVISION file is missing or names another)", dir.display()));
     }
     // SAFETY: loading ANGLE runs only its static initialisers.
@@ -1464,3 +1467,17 @@ deno_core::extension!(
         op_ve_gl_tex_staged,
     ]
 );
+
+#[cfg(test)]
+mod tests {
+    use super::{ANGLE_REVISION, names_revision};
+
+    #[test]
+    fn a_label_names_the_revision_next_to_any_punctuation() {
+        assert!(names_revision(&format!("angle {ANGLE_REVISION} (Metal only)\n")));
+        assert!(names_revision(&format!("angle {ANGLE_REVISION}, Metal only")));
+        assert!(!names_revision(&format!("angle {ANGLE_REVISION}0")));
+        assert!(!names_revision("angle 127e783"));
+        assert!(!names_revision(""));
+    }
+}

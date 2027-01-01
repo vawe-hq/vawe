@@ -116,7 +116,7 @@ impl Backend {
     }
 
     /// Starts one frame. The GPU only submits it; the CPU draws it now and hands it back.
-    fn submit_one(&mut self, list: &DisplayList) -> Result<Option<Frame>, CompError> {
+    fn submit_one(&mut self, list: &Rc<DisplayList>) -> Result<Option<Frame>, CompError> {
         match self {
             #[cfg(feature = "gpu")]
             Backend::Gpu(g) => g.submit_frame(list).map(|()| None),
@@ -137,7 +137,7 @@ impl Backend {
     }
 
     /// Drawn and summed on the GPU while the next subframe's list is built; the CPU path draws each into `frames`.
-    fn add_subframe(&mut self, list: &DisplayList, frames: &mut Vec<Frame>) -> Result<(), CompError> {
+    fn add_subframe(&mut self, list: &Rc<DisplayList>, frames: &mut Vec<Frame>) -> Result<(), CompError> {
         match self {
             #[cfg(feature = "gpu")]
             Backend::Gpu(g) => g.add_subframe(list),
