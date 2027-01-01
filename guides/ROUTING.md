@@ -25,6 +25,8 @@ into the session and load its skill. Every template stops before code at least o
 | 9 | showreel | no brief: a taste probe, or learn the agent's defaults and then ban them | `showreel-one-liner.md` | `vawe-page` |
 | 10 | sting | a short unnarrated motion unit under 10 s: a logo reveal, a stat hit, a moving title | `beat-sheet.md` (one row per beat) | `vawe-page` |
 
+**In the style of a reference, with a song** ("something like this reel"): the skill `vawe-reference-to-template`. It takes the structure and pace, makes an original film, and can pack it as a template. A film with 3D scenes also loads `vawe-threejs-film`.
+
 Edit scope: clips are content moved whole (trim, order, speed, titles, captions, a grade with the lens, transitions, music). Footage processing (tracking, roto, depth cuts) is out of scope (`prompts/moves/README.md`, Scope).
 
 A request with no `brief.md` yet starts with `bin/vawe new <name> --request "<the ask>"`. Every type then goes through the same loop: stills, draft, a fresh critique (`vawe-critique`), fix the named seconds, final. Under 15 s most types are one continuous action.

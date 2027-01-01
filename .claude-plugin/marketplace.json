@@ -9,7 +9,7 @@
     {
       "name": "vawe",
       "source": "./skills",
-      "description": "Six skills that take a coding agent from a film request to a rendered mp4 with vawe: start, brief, page, transitions, critique, reference. They run inside a vawe checkout.",
+      "description": "Skills that take a coding agent from a film request to a rendered mp4 with vawe: page, transitions, gradients, 3D films, reference to template, critique. They run inside a vawe checkout.",
       "author": {
         "name": "Vandit Singh"
       },
@@ -27,6 +27,8 @@
         "./vawe-page",
         "./vawe-transitions",
         "./vawe-gradients",
+        "./vawe-reference-to-template",
+        "./vawe-threejs-film",
         "./vawe-critique"
       ]
     },

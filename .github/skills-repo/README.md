@@ -18,7 +18,7 @@
 
 # vawe skills
 
-Four agent skills for [vawe](https://github.com/vawe-hq/vawe), the open-source framework that renders
+Agent skills for [vawe](https://github.com/vawe-hq/vawe), the open-source framework that renders
 one HTML page to an mp4. They take a coding agent from a film request to a brief, a page, a critique
 and a re-render.
 
@@ -27,6 +27,8 @@ and a re-render.
 | `vawe-page` | you write or edit the film's `page.html`; start here |
 | `vawe-transitions` | you plan what carries over at each cut |
 | `vawe-gradients` | the film needs a new moving gradient, a glow, foil, a ribbon of light, or a ground that moves with the music |
+| `vawe-reference-to-template` | the person shares a reel and a song and wants an original film in that style, or a template |
+| `vawe-threejs-film` | the film has 3D scenes built in code, cut to a song |
 | `vawe-critique` | you review a rendered film in a fresh session |
 | `vawe-approve` | the person approves a draft for the final render |
 
