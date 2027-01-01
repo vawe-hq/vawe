@@ -1,0 +1,349 @@
+<!doctype html>
+<html data-aspect="9:16">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="9.2">
+<meta name="aspect" content="9:16">
+<meta name="message" content="the bakery is open again">
+<meta name="spectacle" content="6.2">
+<title>Shopfront repaint</title>
+<style>
+  @font-face { font-family: "Fraunces"; src: url("assets/Fraunces.woff2") format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Hanken"; src: url("assets/HankenGrotesk.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --paint: #1f5647;
+    --trim: #f3ead3;
+    --awning: #c2452f;
+    --gold: #f0bc55;
+    --brick: #b96a4c;
+    --sky: #cfe0e4;
+    --pavement: #d9d3c6;
+    --ink: #1c2b27;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--sky); }
+  #stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; overflow: hidden; }
+  canvas { display: block; }
+  #name, #trade, #line { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <span id="name">TUCKWELL'S</span>
+  <span id="trade">BREAD AND BUNS SINCE 1926</span>
+  <span id="line">Open again Saturday 9 January.</span>
+  <canvas id="art" width="1080" height="1920"></canvas>
+</div>
+
+<script type="module">
+import { easeFn } from '../../core/motion/presets.js';
+import { rng } from '../../core/motion/springs.js';
+await document.fonts.load('800 1em "Fraunces"');
+await document.fonts.load('600 1em "Hanken"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const glide = easeFn('glide'), swap = easeFn('swap'), launch = easeFn('launch'), land = easeFn('land');
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+$('#stage').style.transform = `scale(${vh / 1920})`;
+$('#stage').style.left = `${(innerWidth - 1080 * vh / 1920) / 2}px`;
+
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const NAME = $('#name').textContent, TRADE = $('#trade').textContent, LINE = $('#line').textContent;
+
+const NEW = { brick: css('--brick'), mortar: '#d79a7c', paint: css('--paint'), paintDark: '#153d33', trim: css('--trim'), trimDark: '#cdbf9c', awning: css('--awning'), stripe: css('--trim'), gold: css('--gold'), glass: '#46676b', reveal: '#4a3527', stone: '#e6dcc4', neighbourL: '#8f9c9a', neighbourR: '#c7b59a' };
+const OLD = { brick: '#9d8a7f', mortar: '#b5a99c', paint: '#87948a', paintDark: '#6d7970', trim: '#c4bda6', trimDark: '#9f987f', awning: '#a78578', stripe: '#bdb39e', gold: '#c9bd9c', glass: '#8a928c', reveal: '#6b706a', stone: '#bab29f', neighbourL: '#8f9c9a', neighbourR: '#c7b59a' };
+
+const rect = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
+const path = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" ${extra}/>`;
+const shade = (x, y, w, h, o = 0.24) => rect(x, y, w, h, '#1b2a3c', `opacity="${o}"`);
+
+const box = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
+
+function bricks(c) {
+  let beds = '', joints = '', dark = '', pale = '';
+  const r = rng(11);
+  for (let row = 0, y = 184; y < 640; y += 24, row++) {
+    beds += box(60, y - 3, 960, 3);
+    for (let x = 60 - (row % 2) * 33; x < 1020; x += 66) {
+      if (r() < 0.16) {
+        const brick = box(Math.max(60, x), y, Math.min(63, 1020 - x), 18);
+        if (r() < 0.5) dark += brick; else pale += brick;
+      }
+      if (x + 65 < 1020) joints += box(Math.max(60, x + 62), y - 3, 3, 24);
+    }
+  }
+  return rect(60, 178, 960, 472, c.brick) + path(beds, c.mortar, 'opacity="0.55"') + path(joints, c.mortar, 'opacity="0.5"') + path(dark, '#000', 'opacity="0.07"') + path(pale, '#fff', 'opacity="0.07"');
+}
+
+function sash(c, x, worn) {
+  let out = shade(x + 4, 262, 252, 34) + rect(x - 18, 244, 276, 34, c.stone);
+  out += rect(x, 278, 240, 286, c.trim) + rect(x + 14, 292, 212, 258, c.glass);
+  out += shade(x + 14, 292, 212, 26, 0.3) + shade(x + 14, 292, 22, 258, 0.3);
+  if (worn) {
+    out += path(`M${x + 14} 292h212v70q-40 38-70 8t-60 24q-40 34-82 6z`, '#b7ac92', 'opacity="0.9"');
+  } else {
+    out += path(`M${x + 14} 292h88q-10 140-88 196z`, '#f6f0dd') + path(`M${x + 226} 292h-88q10 140 88 196z`, '#f6f0dd');
+    out += path(`M${x + 130} 550l70-258h26v40l-62 218z`, '#fff', 'opacity="0.12"');
+  }
+  out += rect(x + 14, 415, 212, 14, c.trim) + rect(x + 115, 292, 10, 258, c.trim) + rect(x + 14, 429, 212, 5, '#000', 'opacity="0.18"');
+  out += shade(x + 2, 580, 270, 20) + rect(x - 14, 562, 268, 22, c.stone) + rect(x - 14, 578, 268, 6, '#000', 'opacity="0.14"');
+  if (!worn) {
+    out += rect(x + 20, 534, 200, 30, '#8a4b32');
+    const r = rng(x);
+    const dot = (cx, cy, rad, fill) => `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="${fill}"/>`;
+    for (let i = 0; i < 38; i++) out += dot(x + 24 + r() * 192, 520 + r() * 22, 7 + r() * 7, ['#3f7a4e', '#5b9460', '#2f6341'][i % 3]);
+    for (let i = 0; i < 15; i++) out += dot(x + 30 + r() * 180, 516 + r() * 20, 6, i % 3 ? '#f2c14e' : '#fff3dc');
+  }
+  return out;
+}
+
+const loaf = (x, y, w, h) =>
+  path(`M${x} ${y}v${-h * 0.5}q${w * 0.04} ${-h * 0.5} ${w * 0.5} ${-h * 0.5}t${w * 0.5} ${h * 0.5}v${h * 0.5}z`, '#d5923f') +
+  path(`M${x + w * 0.22} ${y - h * 0.86}l${w * 0.12} ${h * 0.34}M${x + w * 0.44} ${y - h * 0.94}l${w * 0.12} ${h * 0.34}M${x + w * 0.66} ${y - h * 0.88}l${w * 0.12} ${h * 0.34}`, 'none', 'stroke="#f3cf8a" stroke-width="7" stroke-linecap="round"');
+
+function windowBay(c, worn) {
+  let out = rect(130, 1068, 524, 364, c.trim) + rect(146, 1084, 492, 332, worn ? c.glass : c.reveal);
+  if (worn) {
+    const r = rng(5);
+    out += rect(146, 1300, 492, 8, '#6d6a5c') + path('M170 1300l40-44h70l22 44z', '#77735f') + rect(430, 1250, 90, 50, '#7b7565');
+    let streaks = '';
+    for (let i = 0; i < 40; i++) streaks += box(146 + r() * 480, 1090 + r() * 250, 3 + r() * 6, 30 + r() * 90);
+    out += path(streaks, '#d6d0bb', 'opacity="0.13"');
+    out += path('M146 1084l150 0-150 190zM638 1416h-190l190-150z', '#d6d0bb', 'opacity="0.35"');
+    out += path('M470 1084l-36 110 30 44-52 96 12 82', 'none', 'stroke="#e9e5d6" stroke-width="3" opacity="0.8"');
+    out += rect(196, 1130, 150, 190, '#d9d2bb', 'transform="rotate(-4 270 1220)"') + rect(214, 1156, 112, 10, '#8d8672') + rect(214, 1186, 88, 8, '#a59e89') + rect(214, 1208, 100, 8, '#a59e89');
+  } else {
+    for (const y of [1214, 1310, 1404]) out += rect(146, y, 492, 12, '#a66a3c') + shade(146, y + 12, 492, 14, 0.3);
+    for (let i = 0; i < 4; i++) out += loaf(164 + i * 120, 1214, 98, 62 + (i % 2) * 8);
+    for (let i = 0; i < 6; i++) out += loaf(158 + i * 80, 1310, 68, 46);
+    for (let i = 0; i < 3; i++) out += loaf(176 + i * 158, 1404, 128, 70);
+    out += path('M190 1416l180-332h70l-180 332zM460 1416l180-332v84l-134 248z', '#fff', 'opacity="0.13"');
+  }
+  out += shade(146, 1084, 492, 20, 0.35) + shade(146, 1084, 18, 332, 0.35);
+  out += rect(388, 1084, 8, 332, c.trim);
+  out += shade(140, 1432, 532, 18) + rect(122, 1416, 540, 22, c.trim);
+  out += rect(140, 1438, 504, 122, c.paint);
+  for (const x of [158, 402]) out += rect(x, 1458, 224, 82, c.paintDark) + rect(x + 10, 1468, 204, 62, c.paint);
+  return out;
+}
+
+function door(c, worn) {
+  let out = rect(676, 1068, 252, 492, c.trim) + rect(692, 1084, 220, 476, c.paintDark);
+  out += rect(708, 1100, 188, 60, c.glass) + rect(708, 1180, 188, 240, c.glass) + shade(708, 1180, 188, 22, 0.3) + shade(708, 1180, 18, 240, 0.3);
+  for (const x of [708, 808]) out += rect(x, 1446, 88, 92, c.paint);
+  if (worn) {
+    out += path('M708 1180h188l-188 170z', '#d6d0bb', 'opacity="0.3"') + rect(730, 1230, 140, 96, '#c9bd9c', 'transform="rotate(6 800 1278)"');
+  } else {
+    out += path('M720 1420l150-240h26v60l-112 180z', '#fff', 'opacity="0.14"');
+  }
+  out += `<circle cx="876" cy="1430" r="11" fill="${worn ? '#7d745c' : c.gold}"/>` + rect(762, 1424, 80, 12, worn ? '#7d745c' : c.gold, 'rx="4"');
+  return out;
+}
+
+function awning(c, worn) {
+  const x0 = 118, x1 = 962, top = 884, low = 1024;
+  let out = shade(x0 + 22, low + 18, x1 - x0 - 10, 72, worn ? 0.14 : 0.26);
+  const n = 12, wt = (x1 - x0 - 40) / n, wb = (x1 - x0 + 30) / n;
+  for (let i = 0; i < n; i++) {
+    const a = x0 + 20 + i * wt, b = x0 - 15 + i * wb, sag = worn && (i === 7 || i === 8) ? 40 : 0;
+    const fill = i % 2 ? c.stripe : c.awning;
+    out += path(`M${a} ${top}h${wt + 0.6}L${b + wb + 0.6} ${low + sag}h${-wb - 0.6}z`, fill);
+    out += path(`M${b} ${low + sag}h${wb + 0.6}v22q${-wb / 2} ${wb * 0.7} ${-wb - 0.6} 0z`, fill) + rect(b, low + sag, wb + 0.6, 7, '#000', 'opacity="0.14"');
+  }
+  if (worn) out += path('M640 900l34 58-22 20 40 50-12 6-52-62 20-18z', '#3d3a30') + path('M300 1000l60 12-18 36z', '#55503f');
+  out += rect(x0 + 12, top - 10, x1 - x0 - 24, 16, c.paintDark, 'rx="8"');
+  return out;
+}
+
+function fascia(c, worn) {
+  let out = shade(96, 690, 912, 30, 0.3) + rect(70, 640, 940, 24, c.trim) + rect(84, 664, 912, 18, c.trimDark);
+  out += rect(90, 682, 900, 180, c.paint) + rect(104, 696, 872, 152, 'none', `stroke="${c.gold}" stroke-width="4"`);
+  const face = 'font-family="Fraunces" font-weight="800"';
+  const title = (x, y, fill, extra = '') => `<text x="${x}" y="${y}" ${face} font-size="112" data-max="820" fill="${fill}" ${extra}>${NAME}</text>`;
+  if (!worn) out += title(546, 800, '#0d2a23');
+  out += title(540, 794, c.gold, worn ? 'opacity="0.5"' : '');
+  out += `<text x="540" y="836" font-family="Hanken" font-weight="700" font-size="30" letter-spacing="5" data-max="820" fill="${c.trim}" opacity="${worn ? 0.4 : 1}">${TRADE}</text>`;
+  return out;
+}
+
+function shop(c, worn) {
+  let out = rect(0, 0, 1080, 1560, css('--sky'));
+  out += rect(0, 300, 60, 1260, c.neighbourL) + rect(1020, 240, 60, 1320, c.neighbourR);
+  for (const y of [420, 700, 980, 1240]) out += rect(0, y - 8, 40, 166, '#dfe0d6') + rect(0, y, 34, 150, '#4f6466') + rect(0, y + 72, 34, 6, '#dfe0d6') + rect(1042, y - 48, 38, 166, '#ece2cc') + rect(1048, y - 40, 32, 150, '#5d6a66') + rect(1048, y + 32, 32, 6, '#ece2cc');
+  out += rect(60, 640, 960, 920, c.brick) + bricks(c);
+  out += shade(70, 180, 964, 40, 0.26) + rect(40, 128, 1000, 34, c.stone) + rect(52, 162, 976, 22, c.trimDark);
+  out += rect(40, 118, 1000, 12, '#6a5a50') + rect(150, 60, 70, 60, c.brick) + rect(142, 48, 86, 16, c.stone);
+  out += sash(c, 180, worn) + sash(c, 660, worn);
+  out += rect(70, 862, 940, 698, c.paint) + fascia(c, worn);
+  for (const x of [80, 944]) out += rect(x, 862, 56, 698, c.paintDark) + rect(x + 14, 900, 28, 620, c.paint) + rect(x - 6, 1532, 68, 28, c.trimDark) + rect(x - 6, 862, 68, 24, c.trim);
+  out += windowBay(c, worn) + door(c, worn) + awning(c, worn);
+  if (worn) {
+    const r = rng(23);
+    let light = '', dark = '', drips = '';
+    for (let i = 0; i < 130; i++) {
+      const x = 70 + r() * 930, y = 190 + r() * 1360, s = 5 + r() * 17;
+      const flake = `M${x} ${y}l${s} ${s * 0.25}l${-s * 0.25} ${s * 0.8}l${-s * 0.6} ${-s * 0.1}z`;
+      if (r() < 0.6) light += flake; else dark += flake;
+    }
+    for (let i = 0; i < 26; i++) drips += box(80 + r() * 900, [184, 584, 690, 866, 1436][i % 5], 5 + r() * 9, 50 + r() * 120);
+    out += path(light, '#d3cbb2', 'opacity="0.55"') + path(dark, '#5a5a4e', 'opacity="0.55"') + path(drips, '#4a4a3c', 'opacity="0.13"');
+    out += path('M120 190l30 90-14 60 26 80M980 520l-34 50 8 70-20 40', 'none', 'stroke="#55463c" stroke-width="3" opacity="0.7"');
+  }
+  return out;
+}
+
+const openSign = `
+  <path d="M760 1216l40-26 40 26" fill="none" stroke="#e9dfc4" stroke-width="3"/>
+  <rect x="734" y="1216" width="132" height="70" rx="8" fill="${NEW.trim}"/>
+  <text x="800" y="1266" font-family="Fraunces" font-weight="800" font-size="40" fill="${NEW.awning}">OPEN</text>`;
+
+const cradleShade = `<rect x="70" y="52" width="1004" height="46" fill="#1b2a3c"/><rect x="92" y="-2000" width="7" height="2052" fill="#1b2a3c"/><rect x="1032" y="-2000" width="7" height="2052" fill="#1b2a3c"/>`;
+
+const painter = `
+  <path d="M-34 -108h30l-4 108h-26zM6 -108h30l6 108h-26z" fill="#2c4664"/>
+  <rect x="-42" y="-14" width="36" height="16" rx="7" fill="#3a2b22"/><rect x="12" y="-14" width="36" height="16" rx="7" fill="#3a2b22"/>
+  <path d="M-42 -196q42 -20 84 0l-4 92h-76z" fill="#f1e8d0"/>
+  <path d="M-30 -160h60l8 60h-76z" fill="#2c4664"/>
+  <path d="M-26 -196l8 40M26 -196l-8 40" fill="none" stroke="#2c4664" stroke-width="11"/>
+  <circle cx="0" cy="-226" r="29" fill="#d99a72"/>
+  <path d="M-32 -232q2 -34 32 -34t32 28h20v10h-84z" fill="#c2452f"/>
+  <path d="M30 -182 L66 -128 L104 -118" fill="none" stroke="#f1e8d0" stroke-width="22" stroke-linecap="round"/>
+  <circle cx="104" cy="-118" r="13" fill="#d99a72"/>`;
+
+const tin = `<path d="M850 -62h60l-7 62h-46z" fill="#b9bcb4"/><rect x="850" y="-46" width="60" height="22" fill="${NEW.paint}"/><path d="M850 -62q30 -30 60 0" fill="none" stroke="#6b6e68" stroke-width="4"/>`;
+
+const deck = `
+  <rect x="40" y="-100" width="1000" height="12" rx="4" fill="#4a3a2c"/>
+  <rect x="58" y="-160" width="22" height="162" fill="#4a3a2c"/><rect x="1000" y="-160" width="22" height="162" fill="#4a3a2c"/>
+  <rect x="300" y="-94" width="10" height="94" fill="#4a3a2c"/><rect x="770" y="-94" width="10" height="94" fill="#4a3a2c"/>
+  <rect x="34" y="0" width="1012" height="28" rx="4" fill="#b98a55"/><rect x="34" y="20" width="1012" height="8" fill="#000" opacity="0.2"/>
+  <circle cx="69" cy="-164" r="17" fill="#3d4542"/><circle cx="1011" cy="-164" r="17" fill="#3d4542"/>`;
+
+const ropes = `<rect x="66" y="-2000" width="6" height="2000" fill="#6d5c46"/><rect x="1008" y="-2000" width="6" height="2000" fill="#6d5c46"/>`;
+
+const roller = `<rect x="-70" y="30" width="140" height="36" rx="18" fill="${NEW.paint}"/><rect x="-70" y="38" width="140" height="7" fill="#fff" opacity="0.18"/>`;
+
+const pavement = () => {
+  let out = rect(0, 1560, 1080, 360, css('--pavement')) + rect(0, 1560, 1080, 16, '#b4ac9c') + shade(0, 1576, 1080, 22, 0.14);
+  for (const y of [1650, 1790]) out += rect(0, y, 1080, 3, '#bdb6a6');
+  for (let i = -1; i < 9; i++) out += path(`M${i * 150 + 40} 1576L${(i * 150 + 40 - 540) * 1.28 + 540} 1920`, 'none', 'stroke="#bdb6a6" stroke-width="3"');
+  return out;
+};
+
+// Canvas, not SVG nodes: the draft checks of an SVG drawing this size run past the renderer's 120 s script limit.
+function paint(g, markup) {
+  for (const [, tag, attrs, body] of markup.matchAll(/<(rect|path|circle|text)\b([^>]*?)(?:\/>|>([^<]*)<\/\1>)/g)) {
+    const a = Object.fromEntries([...attrs.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, k, v]) => [k, v]));
+    g.save();
+    g.globalAlpha *= Number(a.opacity ?? 1);
+    const spin = a.transform?.match(/rotate\((\S+) (\S+) (\S+)\)/);
+    if (spin) {
+      g.translate(+spin[2], +spin[3]);
+      g.rotate(spin[1] * Math.PI / 180);
+      g.translate(-spin[2], -spin[3]);
+    }
+    if (a.fill !== 'none') g.fillStyle = a.fill;
+    if (a.stroke) {
+      g.strokeStyle = a.stroke;
+      g.lineWidth = Number(a['stroke-width'] ?? 1);
+      g.lineCap = a['stroke-linecap'] ?? 'butt';
+    }
+    if (tag === 'text') {
+      const face = (size) => `${a['font-weight']} ${size}px ${a['font-family']}`;
+      g.font = face(a['font-size']);
+      g.letterSpacing = `${a['letter-spacing'] ?? 0}px`;
+      g.textAlign = 'center';
+      const max = Number(a['data-max'] ?? 1080), width = g.measureText(body).width;
+      if (width > max) g.font = face((a['font-size'] * max / width).toFixed(1));
+      g.fillText(body, +a.x, +a.y);
+    } else {
+      let shape;
+      if (tag === 'path') shape = new Path2D(a.d);
+      else {
+        shape = new Path2D();
+        if (tag === 'circle') shape.arc(+a.cx, +a.cy, +a.r, 0, Math.PI * 2);
+        else if (a.rx) shape.roundRect(+a.x, +a.y, +a.width, +a.height, +a.rx);
+        else shape.rect(+a.x, +a.y, +a.width, +a.height);
+      }
+      if (a.fill !== 'none') g.fill(shape);
+      if (a.stroke) g.stroke(shape);
+    }
+    g.restore();
+  }
+}
+
+const layer = (markup) => {
+  const c = document.createElement('canvas');
+  c.width = 1080;
+  c.height = 1920;
+  paint(c.getContext('2d'), markup);
+  return c;
+};
+const oldShop = layer(shop(OLD, true)), newShop = layer(shop(NEW, false)), street = layer(pavement());
+const board = layer(`
+  <rect x="54" y="1678" width="972" height="132" rx="10" fill="${NEW.paint}"/>
+  <rect x="68" y="1692" width="944" height="104" rx="4" fill="none" stroke="${NEW.gold}" stroke-width="3"/>
+  <text x="540" y="1766" font-family="Hanken" font-weight="700" font-size="58" fill="${NEW.trim}" data-max="890">${LINE}</text>`);
+const ctx = $('#art').getContext('2d');
+
+const PATH = [[0, 300], [0.7, 300], [1.8, 636], [2.0, 646], [3.0, 880], [3.15, 896], [4.0, 1090], [4.3, 1106], [5.6, 1566], [5.95, 1574]];
+const along = (t) => {
+  if (t <= PATH[0][0]) return PATH[0][1];
+  for (let i = 1; i < PATH.length; i++) {
+    const [a, y0] = PATH[i - 1], [b, y1] = PATH[i];
+    if (t <= b) return y0 + (y1 - y0) * swap(clamp((t - a) / (b - a)));
+  }
+  return PATH[PATH.length - 1][1];
+};
+
+vawe.onFrame((t) => {
+  const hoist = launch(clamp((t - 5.95) / 0.62));
+  const y = along(Math.min(t, 5.95)) - hoist * 2100;
+  const sway = Math.sin(t * 2.1) * 2.5 * (1 - hoist);
+  const k = 1 + 0.04 * (t / 9.2);
+
+  ctx.setTransform(k, 0, 0, k, 540 * (1 - k), 1100 * (1 - k));
+  ctx.drawImage(oldShop, 0, 0);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 1080, t >= 5.95 ? 1620 : y + 28);
+  ctx.clip();
+  ctx.drawImage(newShop, 0, 0);
+  ctx.globalAlpha = 0.24 * land(clamp((t - 6.55) / 0.5));
+  ctx.fillStyle = '#ffd27a';
+  ctx.fillRect(146, 1084, 492, 332);
+  ctx.globalAlpha = 1;
+  const swing = t < 6.5 ? 0 : 11 * Math.exp(-(t - 6.5) * 0.9) * Math.sin((t - 6.5) * 6.2) + 1.2 * Math.sin((t - 6.5) * 2.4);
+  ctx.translate(800, 1190);
+  ctx.rotate(swing * Math.PI / 180);
+  ctx.translate(-800, -1190);
+  paint(ctx, openSign);
+  ctx.restore();
+  ctx.drawImage(street, 0, 0);
+
+  if (t <= 6.7) {
+    const px = 540 + Math.sin(t * 0.9 + 0.4) * 150;
+    const hx = px + 130 + Math.sin(t * 3.4) * 130;
+    ctx.save();
+    ctx.translate(sway, y);
+    ctx.globalAlpha = 0.24;
+    paint(ctx, cradleShade);
+    ctx.globalAlpha = 1;
+    paint(ctx, ropes);
+    ctx.save();
+    ctx.translate(px, 0);
+    paint(ctx, painter);
+    ctx.restore();
+    paint(ctx, tin);
+    paint(ctx, deck);
+    paint(ctx, `<path d="M${(px + 76).toFixed(1)} -140 L${hx.toFixed(1)} 44" fill="none" stroke="#7a6a55" stroke-width="9" stroke-linecap="round"/>`);
+    ctx.translate(hx, 0);
+    paint(ctx, roller);
+    ctx.restore();
+  }
+
+  if (t >= 6.75) ctx.drawImage(board, 0, (1 - land(clamp((t - 6.75) / 0.6))) * 260);
+});
+</script>
+</body>
+</html>

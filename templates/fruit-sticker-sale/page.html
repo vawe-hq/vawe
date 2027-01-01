@@ -1,0 +1,325 @@
+<!doctype html>
+<html data-aspect="1:1">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="7.2">
+<meta name="aspect" content="1:1">
+<meta name="message" content="a third off all pears this week">
+<meta name="spectacle" content="4.3">
+<title>Fruit sticker sale</title>
+<style>
+  @font-face { font-family: "Bricolage"; src: url("assets/BricolageGrotesque.woff2") format("woff2"); font-weight: 200 800; }
+  @font-face { font-family: "GeistMono"; src: url("assets/GeistMono.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --ground: #1f3f99;
+    --paper: #fbf6e7;
+    --red: #d63a26;
+    --yellow: #f7c531;
+    --green: #17603c;
+    --blue: #1f3f99;
+    --ink: #17171c;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--ground); }
+  #stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: var(--ground); }
+  canvas { position: absolute; left: 0; top: 0; }
+  #words { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <ul id="words">
+    <li id="shop">Fairfold|Greengrocer</li>
+    <li id="s1">Pears|RIPE|eat today</li>
+    <li id="s2">Each|45p|or 3 for £1.20</li>
+    <li id="s3">Conference|JUICY|grade one</li>
+    <li id="s4">Per kilo|£2.40|loose</li>
+    <li id="s5">Orchard|LOCAL|9 miles away</li>
+    <li id="s6">Bag of 6|£2|firm</li>
+    <li id="s7">No wax|SWEET|as picked</li>
+    <li id="offer">All pears|A THIRD|OFF|till Sunday 10 Jan</li>
+  </ul>
+  <canvas id="film" width="1080" height="1080"></canvas>
+</div>
+
+<script type="module">
+import { easeFn } from '../../core/motion/presets.js';
+import { rng } from '../../core/motion/springs.js';
+await document.fonts.load('800 1em "Bricolage"');
+await document.fonts.load('500 1em "GeistMono"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const launch = easeFn('launch'), glide = easeFn('glide'), land = easeFn('land'), swap = easeFn('swap');
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+$('#stage').style.transform = `scale(${vh / 1080})`;
+$('#stage').style.left = `${(innerWidth - vh) / 2}px`;
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const parts = (id) => $(`#${id}`).textContent.split('|');
+const C = { ground: css('--ground'), paper: css('--paper'), red: css('--red'), yellow: css('--yellow'), green: css('--green'), blue: css('--blue'), ink: css('--ink') };
+
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+const pearPath = (g) => {
+  g.beginPath();
+  g.moveTo(548, 178);
+  g.bezierCurveTo(640, 172, 668, 262, 686, 372);
+  g.bezierCurveTo(704, 482, 884, 556, 884, 742);
+  g.bezierCurveTo(884, 930, 724, 1018, 546, 1012);
+  g.bezierCurveTo(352, 1024, 188, 934, 194, 742);
+  g.bezierCurveTo(200, 560, 374, 500, 400, 370);
+  g.bezierCurveTo(420, 262, 452, 184, 548, 178);
+  g.closePath();
+};
+
+const blot = (g, x, y, r, colour, alpha) => {
+  const fill = g.createRadialGradient(x, y, 0, x, y, r);
+  fill.addColorStop(0, colour.replace('A', alpha));
+  fill.addColorStop(1, colour.replace('A', 0));
+  g.fillStyle = fill;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+};
+
+function makePear() {
+  const c = canvas(1080, 1080), g = c.getContext('2d');
+  g.save();
+  g.translate(585, 990);
+  g.scale(1, 0.14);
+  blot(g, 0, 0, 390, 'rgba(6,14,50,A)', 0.7);
+  g.restore();
+  g.save();
+  pearPath(g);
+  g.fillStyle = '#c5c23c';
+  g.fill();
+  g.clip();
+  blot(g, 380, 620, 430, 'rgba(240,226,100,A)', 0.95);
+  blot(g, 790, 780, 380, 'rgba(206,92,38,A)', 0.85);
+  blot(g, 720, 900, 250, 'rgba(178,52,34,A)', 0.6);
+  blot(g, 920, 560, 420, 'rgba(70,92,22,A)', 0.7);
+  blot(g, 480, 1090, 420, 'rgba(84,80,16,A)', 0.75);
+  blot(g, 530, 230, 210, 'rgba(110,110,30,A)', 0.6);
+  blot(g, 340, 640, 150, 'rgba(255,250,196,A)', 0.75);
+  blot(g, 470, 330, 90, 'rgba(255,250,196,A)', 0.6);
+  const r = rng(31);
+  for (let i = 0; i < 1500; i++) {
+    const x = 190 + r() * 700, y = 180 + r() * 840;
+    g.fillStyle = r() < 0.72 ? `rgba(120,82,22,${0.25 + r() * 0.4})` : `rgba(255,246,190,${0.3 + r() * 0.35})`;
+    g.beginPath();
+    g.arc(x, y, 1.2 + r() * r() * 4, 0, 7);
+    g.fill();
+  }
+  blot(g, 250, 900, 180, 'rgba(70,70,10,A)', 0.4);
+  g.restore();
+  g.lineCap = 'round';
+  g.strokeStyle = '#6b4322';
+  g.lineWidth = 26;
+  g.beginPath(); g.moveTo(546, 192); g.quadraticCurveTo(540, 112, 590, 62); g.stroke();
+  g.strokeStyle = '#a8743c';
+  g.lineWidth = 7;
+  g.beginPath(); g.moveTo(540, 176); g.quadraticCurveTo(536, 112, 580, 68); g.stroke();
+  g.fillStyle = '#2f7a44';
+  g.beginPath(); g.moveTo(566, 110); g.bezierCurveTo(640, 20, 760, 40, 826, 118); g.bezierCurveTo(744, 178, 634, 178, 566, 110); g.fill();
+  g.fillStyle = '#3f9152';
+  g.beginPath(); g.moveTo(566, 110); g.bezierCurveTo(640, 20, 760, 40, 826, 118); g.bezierCurveTo(734, 92, 650, 92, 566, 110); g.fill();
+  g.strokeStyle = '#9fd08a';
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(572, 110); g.quadraticCurveTo(690, 88, 812, 117); g.stroke();
+  return c;
+}
+
+const oval = (g, cx, cy, rx, ry) => { g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); };
+
+const text = (g, value, x, y, size, max, colour, family = 'Bricolage', weight = 800) => {
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.font = `${weight} ${size}px ${family}`;
+  const width = g.measureText(value).width;
+  if (width > max) g.font = `${weight} ${(size * max / width).toFixed(1)}px ${family}`;
+  g.fillStyle = colour;
+  g.fillText(value, x, y);
+};
+
+function printFace(rx, ry, look, seed, draw) {
+  const w = rx * 2 + 16, h = ry * 2 + 16;
+  const c = canvas(w, h), g = c.getContext('2d');
+  const cx = w / 2, cy = h / 2;
+  oval(g, cx, cy, rx, ry);
+  g.fillStyle = C.paper;
+  g.fill();
+  oval(g, cx + 3, cy + 2, rx - 9, ry - 9);
+  g.fillStyle = look.field;
+  g.fill();
+  g.save();
+  g.clip();
+  const cell = Math.max(9, rx / 26);
+  g.fillStyle = look.dot;
+  for (let row = 0, y = 0; y < h; y += cell * 0.866, row++) {
+    for (let x = (row % 2) * cell / 2; x < w; x += cell) {
+      const k = clamp((y / h - 0.3) * 1.3);
+      if (k <= 0.05) continue;
+      g.beginPath();
+      g.arc(x, y, cell * 0.38 * k, 0, 7);
+      g.fill();
+    }
+  }
+  g.restore();
+  g.strokeStyle = look.ink;
+  g.lineWidth = Math.max(2, rx / 100);
+  oval(g, cx, cy, rx - rx * 0.1, ry - rx * 0.1);
+  g.stroke();
+  draw(g, cx, cy);
+  const r = rng(seed);
+  for (let i = 0; i < rx * 2.4; i++) {
+    const a = r() * 7, d = Math.sqrt(r());
+    g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.12)';
+    g.fillRect(cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d, 2, 2);
+  }
+  return { image: c, rx, ry };
+}
+
+const LOOKS = {
+  red: { field: C.red, dot: '#a8241c', ink: C.paper, off: '#f7c531' },
+  yellow: { field: C.yellow, dot: '#ee9d1c', ink: C.ink, off: '#d63a26' },
+  paper: { field: C.paper, dot: '#d8ceb2', ink: C.blue, off: '#e2604a' },
+  green: { field: C.green, dot: '#0d4329', ink: C.paper, off: '#d9a21f' },
+  blue: { field: C.blue, dot: '#132a70', ink: C.paper, off: '#d63a26' },
+};
+
+function smallFace(id, look, seed) {
+  const [top, word, foot] = parts(id);
+  return printFace(128, 88, look, seed, (g, cx, cy) => {
+    text(g, top.toUpperCase(), cx, cy - 36, 25, 164, look.ink, 'GeistMono', 600);
+    text(g, word, cx + 3, cy + 27, 68, 188, look.off);
+    text(g, word, cx, cy + 24, 68, 188, look.ink);
+    text(g, foot, cx, cy + 56, 23, 148, look.ink, 'GeistMono', 600);
+  });
+}
+
+function offerFace() {
+  const [top, first, second, foot] = parts('offer');
+  const look = LOOKS.red;
+  return printFace(344, 232, look, 99, (g, cx, cy) => {
+    text(g, top.toUpperCase(), cx, cy - 136, 48, 360, C.paper, 'GeistMono', 700);
+    text(g, first, cx + 5, cy - 19, 134, 560, look.off);
+    text(g, first, cx, cy - 24, 134, 560, C.paper);
+    text(g, second, cx + 5, cy + 113, 168, 480, look.off);
+    text(g, second, cx, cy + 108, 168, 480, C.paper);
+    text(g, foot, cx, cy + 174, 48, 420, C.paper, 'Bricolage', 700);
+  });
+}
+
+function shadowOf(g, x, y, rx, ry, spread, alpha) {
+  g.save();
+  g.translate(x, y);
+  for (let i = 5; i >= 0; i--) {
+    oval(g, 0, 0, rx + spread * (i / 5) - 4, ry + spread * (i / 5) - 4);
+    g.fillStyle = `rgba(20,16,30,${alpha / 5})`;
+    g.fill();
+  }
+  g.restore();
+}
+
+function sticker(g, face, peel, angle) {
+  const { image, rx, ry } = face;
+  const nx = Math.cos(angle), ny = Math.sin(angle);
+  const p = Math.hypot(rx * nx, ry * ny) - peel;
+  const far = 2000, fx = nx * p, fy = ny * p;
+  const keep = () => {
+    g.beginPath();
+    g.moveTo(fx - ny * far, fy + nx * far);
+    g.lineTo(fx - ny * far - nx * far, fy + nx * far - ny * far);
+    g.lineTo(fx + ny * far - nx * far, fy - nx * far - ny * far);
+    g.lineTo(fx + ny * far, fy - nx * far);
+    g.closePath();
+    g.clip();
+  };
+  g.save();
+  keep();
+  g.drawImage(image, -image.width / 2, -image.height / 2);
+  g.restore();
+  const flap = (dx, dy, fill) => {
+    g.save();
+    g.translate(dx, dy);
+    keep();
+    g.transform(1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, 2 * p * nx, 2 * p * ny);
+    oval(g, 0, 0, rx, ry);
+    g.fillStyle = fill;
+    g.fill();
+    g.restore();
+  };
+  for (let i = 1; i <= 4; i++) flap(-nx * peel * 0.07 * i + 3 * i, -ny * peel * 0.07 * i + 4 * i, 'rgba(20,10,30,0.09)');
+  const shade = g.createLinearGradient(fx, fy, fx - nx * peel, fy - ny * peel);
+  shade.addColorStop(0, '#b9b29c');
+  shade.addColorStop(0.3, '#fffdf4');
+  shade.addColorStop(1, '#ded7c2');
+  flap(0, 0, shade);
+}
+
+const PEAR = makePear();
+const SMALL = [
+  { id: 's1', look: LOOKS.red, x: 486, y: 306, turn: -12, at: 0.5, angle: -2.35 },
+  { id: 's2', look: LOOKS.yellow, x: 932, y: 484, turn: 11, at: 1.05, angle: -0.8 },
+  { id: 's3', look: LOOKS.paper, x: 168, y: 428, turn: -9, at: 1.55, angle: 0.75 },
+  { id: 's4', look: LOOKS.green, x: 760, y: 326, turn: 14, at: 2.0, angle: -0.8 },
+  { id: 's5', look: LOOKS.paper, x: 188, y: 904, turn: 10, at: 2.4, angle: -0.75 },
+  { id: 's6', look: LOOKS.blue, x: 880, y: 902, turn: -13, at: 2.75, angle: 0.8 },
+  { id: 's7', look: LOOKS.yellow, x: 528, y: 964, turn: -4, at: 3.05, angle: 0.3 },
+].map((s, i) => ({ ...s, face: smallFace(s.id, s.look, 40 + i) }));
+const OFFER = { face: offerFace(), x: 528, y: 648, turn: -6, at: 4.25, creep: 3 };
+const [shopName, shopKind] = parts('shop');
+
+const ctx = $('#film').getContext('2d');
+const FALL = 0.16;
+
+function slapped(s, t, peel, angle) {
+  const age = t - (s.at - FALL);
+  if (age < 0) return;
+  const down = launch(clamp(age / FALL));
+  const after = Math.max(0, t - s.at);
+  const wobble = t < s.at ? 0 : Math.exp(-after * 13) * Math.cos(after * 30);
+  const size = 1 + (1 - down) * 0.75 - wobble * 0.05;
+  const turn = (s.turn + (s.creep ?? 0) * (after / 3) + (1 - down) * 14) * Math.PI / 180;
+  const lift = 1 - down;
+  shadowOf(ctx, s.x + 5 + lift * 70, s.y + 8 + lift * 90, s.face.rx * size, s.face.ry * size, 10 + lift * 50, 0.34 - lift * 0.18);
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(turn);
+  ctx.scale(size * (1 + wobble * 0.04), size * (1 - wobble * 0.04));
+  sticker(ctx, s.face, peel, angle);
+  ctx.restore();
+}
+
+vawe.onFrame((t) => {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = C.ground;
+  ctx.fillRect(0, 0, 1080, 1080);
+  const inked = land(clamp(t / 0.6));
+  ctx.textAlign = 'left';
+  ctx.fillStyle = C.paper;
+  for (const [value, y, size] of [[shopName, 104, 66], [shopKind, 160, 48]]) {
+    ctx.font = `800 ${size}px Bricolage`;
+    const w = ctx.measureText(value).width;
+    if (w > 330) ctx.font = `800 ${(size * 330 / w).toFixed(1)}px Bricolage`;
+    ctx.globalAlpha = inked;
+    ctx.fillText(value, 60, y);
+    ctx.globalAlpha = 1;
+  }
+
+  let jolt = 0;
+  for (const s of [...SMALL, OFFER]) {
+    const age = t - s.at;
+    if (age > 0) jolt += (s === OFFER ? 0.04 : 0.012) * Math.exp(-age * 9) * Math.sin(age * 28);
+  }
+  const arrive = land(clamp(t / 0.9));
+  const size = (0.96 + 0.04 * arrive + 0.02 * glide(clamp(t / 7.2))) * (1 - jolt);
+  ctx.translate(540, 640);
+  ctx.rotate((-2.4 + 4.8 * clamp(t / 7.2)) * Math.PI / 180);
+  ctx.scale(size, size);
+  ctx.translate(-540, -640);
+  ctx.drawImage(PEAR, 0, 0);
+
+  for (const s of SMALL) slapped(s, t, 14 + 3 * Math.sin(t * 1.3 + s.x), s.angle);
+  slapped(OFFER, t, 24 + 20 * clamp((t - 4.9) / 2.3) + 3 * Math.sin(t * 2.2), 0.3);
+});
+</script>
+</body>
+</html>
