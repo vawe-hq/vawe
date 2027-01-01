@@ -46,7 +46,7 @@ export function referencedFiles(pagePath) {
 export function pageDigest(pagePath) {
   const dir = path.dirname(path.resolve(pagePath));
   const h = createHash('sha1');
-  for (const file of referencedFiles(pagePath)) h.update(`${path.relative(dir, file)}:`).update(fs.readFileSync(file)).update(';');
+  for (const file of referencedFiles(pagePath)) h.update(`${posixPath(path.relative(dir, file))}:`).update(fs.readFileSync(file)).update(';');
   return h.digest('hex');
 }
 

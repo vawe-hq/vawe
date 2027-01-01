@@ -39,6 +39,7 @@ import { sampleLens } from './lens-probe.mjs';
 import { sampleTail } from './tail-sample.mjs';
 import { sampleWorlds } from './world-sample.mjs';
 import { readPageMeta } from './page-open.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 export const motionRecords = (motion) => sightedRecords(motion) ?? motion.records;
 
@@ -141,7 +142,7 @@ export function probeAdvice(pagePath, { probe, motion }) {
 export function pageAdvice(pagePath, { probe, motion }) {
   const authoring = pageAuthoring(pagePath);
   const brief = readBrief(pagePath);
-  const dir = path.relative(process.cwd(), path.dirname(path.resolve(pagePath)));
+  const dir = posixPath(path.relative(process.cwd(), path.dirname(path.resolve(pagePath))));
   const directions = directionsLines(brief, dir).filter((l) => !(l.startsWith('attractor:') && isWaived(authoring, 'attractor', /^attractor: direction (\w+)/.exec(l)?.[1] ?? null)));
   const textCtx = { ...probe, rules: rulesWith(readDecls(pagePath), RULES) };
   const board = boardFindings(brief, spectacleOf(fs.readFileSync(pagePath, 'utf8')));

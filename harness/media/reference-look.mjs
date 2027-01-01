@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { GRID, LOOK_CODE, lookGap, lookReport } from '../lib/look-gap.mjs';
 import { referenceFor, pageAuthoring } from '../lib/motion-stamp.mjs';
 import { isWaived, waiverHint } from '../lib/waivers.mjs';
+import { posixPath } from '../lib/posix-path.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -33,7 +34,7 @@ export function referenceLook(pagePath, shots) {
     ok: false,
     lines: [...lines,
       'A remix keeps the look of its reference and changes only the content. Do not show this board yet.',
-      `fix: bin/vawe frame ${path.relative(process.cwd(), pagePath)} --vs ${ref} --at ${off.map((r) => r.at).join(',')}, then match the ground, light, colours, glow and blur`,
+      `fix: bin/vawe frame ${posixPath(path.relative(process.cwd(), pagePath))} --vs ${ref} --at ${off.map((r) => r.at).join(',')}, then match the ground, light, colours, glow and blur`,
       `if the person asked for another look: ${waiverHint(LOOK_CODE)}`],
   };
 }
