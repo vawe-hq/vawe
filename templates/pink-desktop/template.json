@@ -1,0 +1,449 @@
+{
+  "id": "pink-desktop",
+  "title": "Pink desktop",
+  "summary": "A 32 s Y2K reel cut to 157 bpm: a painted eye, a flower field drop, a 3D desk that blooms, a flip phone, a notebook.",
+  "category": "launch",
+  "tier": "free",
+  "length": 32.1,
+  "aspect": "16:9",
+  "structure": "eye, two hands, apology, ring of portholes, typed question, the drop into a flower field with 3D windows, pink tunnel, statue, two-line title, 3D desk in bloom, seven flashes, prompt bar, 3D flip phone, the film it sent, notebook, end card",
+  "inputs": [
+    {
+      "key": "bpm",
+      "label": "Tempo of your music; also change the duration meta",
+      "default": "157",
+      "where": "WORDS.bpm in page.html"
+    },
+    {
+      "key": "title1",
+      "label": "Big title, line 1, one short word",
+      "default": "vawe",
+      "where": "WORDS.title1 in page.html"
+    },
+    {
+      "key": "title2",
+      "label": "Big title, line 2, one short word",
+      "default": "demo",
+      "where": "WORDS.title2 in page.html"
+    },
+    {
+      "key": "name",
+      "label": "Name on the end card, labels and computer screen, under 14 characters",
+      "default": "vawe demo",
+      "where": "WORDS.name in page.html"
+    },
+    {
+      "key": "tagline",
+      "label": "End card line, under 40 characters",
+      "default": "one web page, thirty-two seconds",
+      "where": "WORDS.tagline in page.html"
+    },
+    {
+      "key": "credit",
+      "label": "End card small line",
+      "default": "html + three.js, rendered with vawe",
+      "where": "WORDS.credit in page.html"
+    },
+    {
+      "key": "caption",
+      "label": "Line under the two hands",
+      "default": "an incoming call",
+      "where": "WORDS.caption in page.html"
+    },
+    {
+      "key": "sorry",
+      "label": "Handwritten apology, no full stop: the dot is drawn, under 18 characters",
+      "default": "sorry i’m late",
+      "where": "WORDS.sorry in page.html"
+    },
+    {
+      "key": "loading",
+      "label": "Word inside the ring",
+      "default": "loading",
+      "where": "WORDS.loading in page.html"
+    },
+    {
+      "key": "row1",
+      "label": "Menu row 1",
+      "default": "a mixtape",
+      "where": "WORDS.row1 in page.html"
+    },
+    {
+      "key": "row2",
+      "label": "Menu row 2",
+      "default": "a moodboard",
+      "where": "WORDS.row2 in page.html"
+    },
+    {
+      "key": "question1",
+      "label": "Typed question, line 1, under 12 characters",
+      "default": "need a",
+      "where": "WORDS.question1 in page.html"
+    },
+    {
+      "key": "question2",
+      "label": "Typed question, line 2, under 12 characters",
+      "default": "soundtrack?",
+      "where": "WORDS.question2 in page.html"
+    },
+    {
+      "key": "row3",
+      "label": "Menu row 3",
+      "default": "a daydream",
+      "where": "WORDS.row3 in page.html"
+    },
+    {
+      "key": "row4",
+      "label": "Menu row 4",
+      "default": "an apology",
+      "where": "WORDS.row4 in page.html"
+    },
+    {
+      "key": "left",
+      "label": "Word at the drop, left, up to 6 letters",
+      "default": "press",
+      "where": "WORDS.left in page.html"
+    },
+    {
+      "key": "right",
+      "label": "Word at the drop, right, up to 6 letters",
+      "default": "play",
+      "where": "WORDS.right in page.html"
+    },
+    {
+      "key": "found",
+      "label": "Statue line, under 16 characters",
+      "default": "you found it.",
+      "where": "WORDS.found in page.html"
+    },
+    {
+      "key": "typed",
+      "label": "Line typed in the prompt bar, under 20 characters",
+      "default": "making it pinker",
+      "where": "WORDS.typed in page.html"
+    },
+    {
+      "key": "chip",
+      "label": "Small chip in the prompt bar",
+      "default": "▶ soundtrack on",
+      "where": "WORDS.chip in page.html"
+    },
+    {
+      "key": "tile1",
+      "label": "Blue tile, up to 4 letters",
+      "default": "html",
+      "where": "WORDS.tile1 in page.html"
+    },
+    {
+      "key": "tile2",
+      "label": "Pink tile, up to 4 letters",
+      "default": "3js",
+      "where": "WORDS.tile2 in page.html"
+    },
+    {
+      "key": "chat1",
+      "label": "Phone chat 1, up to 9 letters",
+      "default": "you up?",
+      "where": "WORDS.chat1 in page.html"
+    },
+    {
+      "key": "chat2",
+      "label": "Phone chat 2, up to 9 letters",
+      "default": "rendering",
+      "where": "WORDS.chat2 in page.html"
+    },
+    {
+      "key": "chat3",
+      "label": "Phone chat 3, up to 9 letters",
+      "default": "and now?",
+      "where": "WORDS.chat3 in page.html"
+    },
+    {
+      "key": "chat4",
+      "label": "Phone chat 4, up to 7 letters",
+      "default": "done! ✿",
+      "where": "WORDS.chat4 in page.html"
+    },
+    {
+      "key": "ready1",
+      "label": "Message, line 1, under 12 characters",
+      "default": "your film",
+      "where": "WORDS.ready1 in page.html"
+    },
+    {
+      "key": "ready2",
+      "label": "Message, line 2, under 12 characters",
+      "default": "is ready.",
+      "where": "WORDS.ready2 in page.html"
+    },
+    {
+      "key": "button",
+      "label": "Message button",
+      "default": "▶ watch now",
+      "where": "WORDS.button in page.html"
+    },
+    {
+      "key": "cover",
+      "label": "Notebook cover, small line",
+      "default": "ideas, sketches, feelings",
+      "where": "WORDS.cover in page.html"
+    },
+    {
+      "key": "note1",
+      "label": "Left page, line 1, under 14 characters",
+      "default": "start before",
+      "where": "WORDS.note1 in page.html"
+    },
+    {
+      "key": "note2",
+      "label": "Left page, line 2, under 16 characters",
+      "default": "you feel ready.",
+      "where": "WORDS.note2 in page.html"
+    },
+    {
+      "key": "sign",
+      "label": "Left page, sign-off",
+      "default": "love, the page",
+      "where": "WORDS.sign in page.html"
+    },
+    {
+      "key": "ps",
+      "label": "Right page, opener",
+      "default": "P.S.",
+      "where": "WORDS.ps in page.html"
+    },
+    {
+      "key": "hand1",
+      "label": "Right page, big line 1, under 11 characters",
+      "default": "let’s make",
+      "where": "WORDS.hand1 in page.html"
+    },
+    {
+      "key": "hand2",
+      "label": "Right page, big line 2, under 11 characters",
+      "default": "something!",
+      "where": "WORDS.hand2 in page.html"
+    },
+    {
+      "key": "label1",
+      "label": "Corner label, top left of the title",
+      "default": "reel 01",
+      "where": "WORDS.label1 in page.html"
+    },
+    {
+      "key": "label2",
+      "label": "Corner label, bottom left of the title",
+      "default": "a study in motion",
+      "where": "WORDS.label2 in page.html"
+    },
+    {
+      "key": "label3",
+      "label": "Corner label, top right",
+      "default": "motion study",
+      "where": "WORDS.label3 in page.html"
+    },
+    {
+      "key": "label4",
+      "label": "Corner label, right of the title and bottom left",
+      "default": "side a",
+      "where": "WORDS.label4 in page.html"
+    }
+  ],
+  "slots": [
+    {
+      "key": "eye",
+      "label": "Eye close-up, looking at the camera, centred: the opening shot",
+      "where": "every eye.jpg in page.html and assets/film.js",
+      "file": "assets/eye.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "eye-neg",
+      "label": "The eye, blue negative version",
+      "where": "every eye-neg.jpg in page.html and assets/film.js",
+      "file": "assets/eye-neg.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "hands",
+      "label": "Two hands reaching, one holding a phone, on black; gap in the middle",
+      "where": "every hands.jpg in page.html and assets/film.js",
+      "file": "assets/hands.jpg",
+      "kind": "image",
+      "size": "2000x951"
+    },
+    {
+      "key": "hands-hot",
+      "label": "The hands, heat-map version",
+      "where": "every hands-hot.jpg in page.html and assets/film.js",
+      "file": "assets/hands-hot.jpg",
+      "kind": "image",
+      "size": "2000x951"
+    },
+    {
+      "key": "hands2",
+      "label": "Second pair of hands, on black",
+      "where": "every hands2.jpg in page.html and assets/film.js",
+      "file": "assets/hands2.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "hands2-neg",
+      "label": "Second hands, blue negative version",
+      "where": "every hands2-neg.jpg in page.html and assets/film.js",
+      "file": "assets/hands2-neg.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "dove",
+      "label": "Bird with open wings, on black",
+      "where": "every dove.jpg in page.html and assets/film.js",
+      "file": "assets/dove.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "dove-neg",
+      "label": "The bird, blue negative version",
+      "where": "every dove-neg.jpg in page.html and assets/film.js",
+      "file": "assets/dove-neg.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "dove-hot",
+      "label": "The bird, heat-map version",
+      "where": "every dove-hot.jpg in page.html and assets/film.js",
+      "file": "assets/dove-hot.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "garden",
+      "label": "Garden, wide",
+      "where": "every garden.jpg in page.html and assets/film.js",
+      "file": "assets/garden.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "garden2",
+      "label": "Second garden view",
+      "where": "every garden2.jpg in page.html and assets/film.js",
+      "file": "assets/garden2.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "garden-hot",
+      "label": "The garden, heat-map version",
+      "where": "every garden-hot.jpg in page.html and assets/film.js",
+      "file": "assets/garden-hot.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "field",
+      "label": "Flower field under a big sky: the drop",
+      "where": "every field.jpg in page.html and assets/film.js",
+      "file": "assets/field.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "y2k",
+      "label": "Flat lay of small objects",
+      "where": "every y2k.jpg in page.html and assets/film.js",
+      "file": "assets/y2k.jpg",
+      "kind": "image",
+      "size": "1408x1760"
+    },
+    {
+      "key": "y2k2",
+      "label": "Second flat lay",
+      "where": "every y2k2.jpg in page.html and assets/film.js",
+      "file": "assets/y2k2.jpg",
+      "kind": "image",
+      "size": "1408x1760"
+    },
+    {
+      "key": "desk",
+      "label": "Desk with an old computer",
+      "where": "every desk.jpg in page.html and assets/film.js",
+      "file": "assets/desk.jpg",
+      "kind": "image",
+      "size": "1792x1344"
+    },
+    {
+      "key": "desk2",
+      "label": "Second desk picture",
+      "where": "every desk2.jpg in page.html and assets/film.js",
+      "file": "assets/desk2.jpg",
+      "kind": "image",
+      "size": "1408x1760"
+    },
+    {
+      "key": "lily",
+      "label": "Potted flower",
+      "where": "every lily.jpg in page.html and assets/film.js",
+      "file": "assets/lily.jpg",
+      "kind": "image",
+      "size": "1408x1760"
+    },
+    {
+      "key": "lily2",
+      "label": "Flower close-up",
+      "where": "every lily2.jpg in page.html and assets/film.js",
+      "file": "assets/lily2.jpg",
+      "kind": "image",
+      "size": "1408x1760"
+    },
+    {
+      "key": "book",
+      "label": "Blank notebook on a desk, seen from above. The page overlay is placed for this picture: keep its layout",
+      "where": "every book.jpg in page.html and assets/film.js",
+      "file": "assets/book.jpg",
+      "kind": "image",
+      "size": "1408x1760"
+    },
+    {
+      "key": "thumb",
+      "label": "Small picture in the phone message",
+      "where": "every thumb.jpg in page.html and assets/film.js",
+      "file": "assets/thumb.jpg",
+      "kind": "image",
+      "size": "560x324"
+    },
+    {
+      "key": "statue",
+      "label": "Statue or person cut-out, clear background, head at the top",
+      "where": "every statue.webp in page.html and assets/film.js",
+      "file": "assets/statue.webp",
+      "kind": "image",
+      "size": "1152x1664"
+    },
+    {
+      "key": "dove2-cut",
+      "label": "Bird cut-out, clear background, facing right",
+      "where": "every dove2-cut.webp in page.html and assets/film.js",
+      "file": "assets/dove2-cut.webp",
+      "kind": "image",
+      "size": "1129x1452"
+    }
+  ],
+  "tags": [
+    "y2k",
+    "pink",
+    "reel",
+    "three.js",
+    "music",
+    "collage",
+    "retro computer",
+    "flip phone",
+    "pixel"
+  ]
+}
