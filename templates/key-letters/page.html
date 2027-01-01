@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="duration" content="8">
+<meta name="loudness" content="-20">
 <meta name="aspect" content="9:16">
 <meta name="message" content="the bakery needs a baker, apply at 42 Kiln Street">
 <meta name="spectacle" content="3.9">
@@ -27,6 +28,10 @@
   <p id="address">42 KILN ST</p>
   <p id="apply">APPLY BY HAND</p>
 </div>
+<audio data-sfx="tone-step-1" data-at="0.38"></audio>
+<audio data-sfx="tone-step-3" data-at="0.8"></audio>
+<audio data-sfx="tone-step-5" data-at="1.22"></audio>
+<audio data-sfx="impact-deep-soft" data-at="3.9" data-gain="-7"></audio>
 <script type="module">
 import { rng } from '../../core/motion/springs.js';
 import { easeFn } from '../../core/motion/presets.js';
