@@ -55,7 +55,7 @@ function codeOf(tagName) {
   const archive = `${dir}.tar`;
   fs.mkdirSync(dir);
   git('fetch', '--quiet', 'origin', `refs/tags/${tagName}`);
-  git('archive', '--output', archive, 'FETCH_HEAD', 'package.json', 'core', 'harness');
+  git('archive', '--output', archive, 'FETCH_HEAD');
   run('tar', ['-xf', archive, '-C', dir]);
   return dir;
 }
