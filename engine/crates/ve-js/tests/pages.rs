@@ -60,6 +60,27 @@ fn dom_and_style_basics() {
 }
 
 #[test]
+fn css_text_keeps_every_declaration() {
+    let mut p = open(
+        "css-text",
+        r#"<body><p id="a" style="color: red !important; background: url('data:,a;b'); --N: 3"></p><p id="b"></p>
+        <script>
+          const [a, b] = [document.getElementById('a'), document.getElementById('b')];
+          window.out = { first: a.style.cssText, empty: b.style.cssText };
+          a.style.cssText += ';top:1px;';
+          Object.assign(window.out, { added: a.style.cssText, top: a.style.top, priority: a.style.getPropertyPriority('color') });
+        </script></body>"#,
+    );
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let out: serde_json::Value = serde_json::from_str(&value(&mut p, "window.out")).unwrap();
+    assert_eq!(out["first"], "color: red !important; background: url('data:,a;b'); --N: 3;");
+    assert_eq!(out["empty"], "");
+    assert_eq!(out["added"], "color: red !important; background: url('data:,a;b'); --N: 3; top: 1px;");
+    assert_eq!(out["top"], "1px");
+    assert_eq!(out["priority"], "important");
+}
+
+#[test]
 fn meta_content_and_name_are_reflected() {
     let mut p = open(
         "meta",

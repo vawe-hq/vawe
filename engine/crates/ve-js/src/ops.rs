@@ -345,6 +345,12 @@ fn op_ve_style_names(state: &mut OpState, id: u32) -> Vec<String> {
     inline::property_names(&ps(state).document, node(id))
 }
 
+#[op2]
+#[string]
+fn op_ve_style_text(state: &mut OpState, id: u32) -> String {
+    inline::css_text(&ps(state).document, node(id))
+}
+
 // ---- computed style, layout -----------------------------------------------------------------------------------------
 
 /// The node of `::before` (`after`: `::after`), 0 when the page makes none.
@@ -1046,6 +1052,7 @@ deno_core::extension!(
         op_ve_style_priority,
         op_ve_style_set,
         op_ve_style_names,
+        op_ve_style_text,
         op_ve_computed_get,
         op_ve_text_rects,
         op_ve_computed_names,

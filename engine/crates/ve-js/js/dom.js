@@ -210,7 +210,7 @@
     removeProperty(n) { const old = this.getPropertyValue(n); this.setProperty(n, ''); return old; }
     item(i) { return this._names()[i] ?? ''; }
     get length() { return this._names().length; }
-    get cssText() { return this._names().map((n) => `${n}: ${this.getPropertyValue(n)};`).join(' '); }
+    get cssText() { return this._text ? this._text() : this._names().map((n) => `${n}: ${this.getPropertyValue(n)};`).join(' '); }
     set cssText(t) { if (this._setText) this._setText(String(t)); }
     [Symbol.iterator]() { return this._names()[Symbol.iterator](); }
   }
@@ -226,6 +226,7 @@
     const d = new CSSStyleDeclaration((n) => ops.op_ve_style_get(id, n), (n, v, imp) => ops.op_ve_style_set(id, n, v, imp), () => ops.op_ve_style_names(id));
     Object.defineProperties(d, {
       _priority: { value: (n) => ops.op_ve_style_priority(id, n) },
+      _text: { value: () => ops.op_ve_style_text(id) },
       _setText: { value: (t) => { if (t.trim() === '') ops.op_ve_attr_remove(id, 'style'); else ops.op_ve_attr_set(id, 'style', t); } },
     });
     return styleProxy(d);
