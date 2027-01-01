@@ -1,0 +1,424 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="14">
+<meta name="aspect" content="16:9">
+<meta name="message" content="a whole verse hung out to dry">
+<meta name="spectacle" content="11.6">
+<title>Washing line lyrics</title>
+<style>
+  @font-face { font-family: 'Wash'; src: url('assets/Fraunces.woff2') format('woff2'); font-weight: 100 900; }
+  :root {
+    --wall: #2d55a0;
+    --linen: #f4ecd9;
+    --tomato: #df4f34;
+    --mustard: #efb336;
+    --mint: #a3d6c2;
+    --pink: #f0a0ac;
+    --ink: #17254a;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--wall); }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="Song words hung as laundry on washing lines"></canvas>
+<div hidden>
+  <h1 id="title">Bring Me In</h1>
+  <p id="artist">The Tansy Row Band</p>
+  <!-- data-times: one second for each word, in order -->
+  <ol id="song">
+    <li data-times="0.35 0.75 1.15 1.50 2.05 2.35 2.65">I pegged my Monday on the line</li>
+    <li data-times="3.50 3.80 4.30 4.80 5.10 5.45">the wind tried on my shirt</li>
+    <li data-times="6.30 6.55 7.00 7.45 7.85 8.15 8.45">it waved one sleeve at your wall</li>
+    <li data-times="9.25 9.60 10.00 10.35 10.70 11.15">come home and bring me in</li>
+  </ol>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+
+await document.fonts.load('900 90px "Wash"');
+await document.fonts.load('600 40px "Wash"');
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const WALL = css('--wall'), LINEN = css('--linen'), INK = css('--ink');
+const CLOTHS = [
+  { fill: LINEN, ink: INK, trim: css('--tomato') },
+  { fill: css('--tomato'), ink: LINEN, trim: LINEN },
+  { fill: css('--mustard'), ink: INK, trim: LINEN },
+  { fill: css('--mint'), ink: INK, trim: INK },
+  { fill: css('--pink'), ink: INK, trim: LINEN },
+];
+
+const art = document.getElementById('art');
+art.width = Math.round(innerWidth * devicePixelRatio);
+art.height = Math.round(innerHeight * devicePixelRatio);
+const ctx = art.getContext('2d');
+const K = art.height / 1080;
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const swap = easeFn('swap'), land = easeFn('land'), glide = easeFn('glide');
+const make = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) });
+
+const FONT = 92, GAP_NEAR = 640, GAP_FAR = 395, FAR = 0.555, CLOSE = 1.55, TEX = 1.5;
+const ROW_SHIFT = [-70, 90, -40, 60];
+
+const CUTS = {
+  hanky: { h: 190, pad: 30, min: 150, textY: 0.5 },
+  tee: { h: 280, pad: 42, min: 200, textY: 0.46 },
+  towel: { h: 320, pad: 34, min: 170, textY: 0.34 },
+  shirt: { h: 300, pad: 46, min: 220, textY: 0.45 },
+  frock: { h: 340, pad: 38, min: 210, textY: 0.3 },
+  slip: { h: 240, pad: 34, min: 180, textY: 0.44 },
+};
+const SHORT = ['hanky', 'slip'];
+const LONG = ['shirt', 'towel', 'tee', 'frock', 'slip'];
+
+function outline(g, cut, w, h, side) {
+  g.beginPath();
+  if (cut === 'tee' || cut === 'shirt') {
+    const drop = cut === 'tee' ? h * 0.34 : h * 0.72;
+    g.moveTo(side, 0); g.lineTo(side + w, 0);
+    g.lineTo(side * 2 + w, h * 0.12); g.lineTo(side * 2 + w - 8, drop); g.lineTo(side + w, drop - 14);
+    g.lineTo(side + w - 6, h); g.quadraticCurveTo(side + w / 2, h + 12, side + 6, h);
+    g.lineTo(side, drop - 14); g.lineTo(8, drop); g.lineTo(0, h * 0.12);
+  } else if (cut === 'frock') {
+    g.moveTo(side, 0); g.lineTo(side + w, 0);
+    g.lineTo(side + w - 6, h * 0.42); g.lineTo(side * 2 + w, h - 8);
+    g.quadraticCurveTo(side + w / 2, h + 20, 0, h - 8); g.lineTo(side + 6, h * 0.42);
+  } else if (cut === 'slip') {
+    g.moveTo(side, 0); g.lineTo(side + w, 0); g.lineTo(side + w + 8, h - 18);
+    const scallops = Math.max(3, Math.round(w / 55));
+    for (let i = scallops; i > 0; i--) {
+      const x1 = side - 8 + (w + 16) * (i - 1) / scallops, x0 = side - 8 + (w + 16) * i / scallops;
+      g.quadraticCurveTo((x0 + x1) / 2, h + 10, x1, h - 18);
+    }
+  } else {
+    g.moveTo(side, 0); g.lineTo(side + w, 0); g.lineTo(side + w + 3, h - 12);
+    g.quadraticCurveTo(side + w / 2, h - 2, side - 3, h - 12);
+  }
+  g.closePath();
+}
+
+function decorate(g, cut, w, h, side, cloth) {
+  g.strokeStyle = cloth.trim; g.fillStyle = cloth.trim;
+  if (cut === 'towel') {
+    g.globalAlpha = 0.85;
+    for (const [y, t] of [[0.64, 16], [0.71, 6], [0.76, 6]]) g.fillRect(0, h * y, w + side * 2, t);
+    g.globalAlpha = 1;
+    for (let x = side; x < side + w; x += 11) g.fillRect(x, h - 24, 4, 24);
+  } else if (cut === 'hanky') {
+    g.lineWidth = 7; g.globalAlpha = 0.8; g.strokeRect(side + 14, 14, w - 28, h - 40);
+  } else if (cut === 'shirt') {
+    g.lineWidth = 3; g.globalAlpha = 0.55;
+    g.beginPath(); g.moveTo(side + w / 2 - 44, 0); g.lineTo(side + w / 2, 42); g.lineTo(side + w / 2 + 44, 0); g.stroke();
+    for (let y = h * 0.66; y < h - 20; y += 30) { g.beginPath(); g.arc(side + w / 2, y, 5, 0, 7); g.fill(); }
+  } else if (cut === 'tee') {
+    g.lineWidth = 10; g.globalAlpha = 0.9;
+    g.beginPath(); g.arc(side + w / 2, -8, 46, 0.18 * Math.PI, 0.82 * Math.PI); g.stroke();
+  } else if (cut === 'frock') {
+    g.globalAlpha = 0.8;
+    for (let y = h * 0.55; y < h; y += 44) for (let x = (y % 88 < 44 ? 12 : 34); x < w + side * 2; x += 46) { g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+  } else {
+    g.lineWidth = 3; g.globalAlpha = 0.6; g.setLineDash([9, 8]);
+    g.beginPath(); g.moveTo(0, h - 40); g.lineTo(w + side * 2, h - 40); g.stroke(); g.setLineDash([]);
+  }
+  g.globalAlpha = 1;
+}
+
+function fabric(word, cut, cloth, w, grain) {
+  const { h, textY } = CUTS[cut];
+  const side = cut === 'tee' || cut === 'shirt' ? 34 : cut === 'frock' ? 30 : 10;
+  const W = w + side * 2, H = h + 24;
+  const tex = make(W * K * TEX, H * K * TEX), g = tex.getContext('2d');
+  g.scale(K * TEX, K * TEX);
+  outline(g, cut, w, h, side);
+  g.save(); g.clip();
+  g.fillStyle = cloth.fill; g.fillRect(0, 0, W, H);
+  decorate(g, cut, w, h, side, cloth);
+  for (let i = 0; i < W * H / 260; i++) {
+    g.fillStyle = grain() < 0.5 ? 'rgba(255,255,255,0.11)' : 'rgba(20,20,50,0.07)';
+    g.fillRect(grain() * W, grain() * H, grain() < 0.5 ? 7 : 1.5, 1.5);
+  }
+  g.fillStyle = 'rgba(0,0,30,0.12)'; g.fillRect(0, 0, W, 15);
+  g.restore();
+  g.fillStyle = cloth.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `900 ${FONT}px "Wash"`;
+  g.fillText(word, W / 2, h * textY + 6);
+  const shade = make(tex.width / 4, tex.height / 4), s = shade.getContext('2d');
+  s.drawImage(tex, 0, 0, shade.width, shade.height);
+  s.globalCompositeOperation = 'source-in';
+  s.fillStyle = '#0a1438'; s.fillRect(0, 0, shade.width, shade.height);
+  return { tex, shade, W, H: h, full: H, scratch: make(tex.width, tex.height) };
+}
+
+const measure = make(4, 4).getContext('2d');
+measure.font = `900 ${FONT}px "Wash"`;
+const pick = rng(11);
+const rows = [...document.querySelectorAll('#song li')].map((li, r) => {
+  const words = li.textContent.trim().split(/\s+/);
+  const times = li.dataset.times.trim().split(/\s+/).map(Number);
+  let shortN = 0, longN = r;
+  const items = words.map((word, i) => {
+    const cut = word.length <= 2 ? SHORT[(shortN++ + r) % SHORT.length] : LONG[longN++ % LONG.length];
+    const w = Math.max(CUTS[cut].min, measure.measureText(word).width + CUTS[cut].pad * 2);
+    const cloth = CLOTHS[(i + r * 2) % CLOTHS.length];
+    return { word, at: times[i] ?? times[times.length - 1] + 0.3 * (i - times.length + 1), ...fabric(word, cut, cloth, w, rng(100 + r * 20 + i)), phase: pick() * 7, sign: pick() < 0.5 ? -1 : 1 };
+  });
+  const gap = 12;
+  const total = items.reduce((a, m) => a + m.W + gap, -gap);
+  const squeeze = Math.min(1, 1840 / total);
+  let x = 960 - total * squeeze / 2;
+  for (const m of items) { m.x = x; m.w = m.W * squeeze; x += (m.W + gap) * squeeze; }
+  return items;
+});
+
+const firsts = rows.map((r) => r[0].at);
+const lastWord = Math.max(...rows.map((r) => r[r.length - 1].at));
+const PULL = lastWord + 0.35;
+const moves = rows.slice(1).map((_, i) => {
+  const from = rows[i][rows[i].length - 1].at + 0.28;
+  return { from, dur: Math.max(0.45, firsts[i + 1] - from - 0.05) };
+});
+
+const shots = rows.map((items) => items.map((m, i) => {
+  const left = items[0].x, right = items[i].x + items[i].w;
+  const s = Math.min(CLOSE, 1920 / (right - left + 170));
+  return { at: m.at, x: (left + right) / 2, s, mid: 140 + 70 / s };
+}));
+
+const framing = (t, row) => {
+  const out = { ...shots[row][0] };
+  shots[row].slice(1).forEach((k, i) => {
+    const prev = shots[row][i];
+    const u = swap(clamp((t - k.at + 0.48) / 0.48));
+    out.x += (k.x - prev.x) * u; out.s *= (k.s / prev.s) ** u; out.mid += (k.mid - prev.mid) * u;
+  });
+  return out;
+};
+
+const camera = (t) => {
+  const u = swap(clamp((t - PULL) / 1.4));
+  const gap = lerp(GAP_NEAR, GAP_FAR, u);
+  let row = 0;
+  const near = { ...framing(t, 0) };
+  moves.forEach((m, i) => {
+    const v = swap(clamp((t - m.from) / m.dur));
+    if (v <= 0) return;
+    const next = framing(t, i + 1);
+    const w = v ** 3;
+    row += v; near.x = lerp(near.x, next.x, w); near.mid = lerp(near.mid, next.mid, w); near.s = lerp(near.s, next.s, w);
+  });
+  const settle = glide(clamp((t - PULL) / (14 - PULL)));
+  return {
+    u, gap, row,
+    x: lerp(near.x, 960, u),
+    y: lerp(row * gap + near.mid, (rows.length - 1) * gap / 2 + 268, u),
+    s: lerp(near.s * (1 + 0.01 * Math.sin(t * 0.8)), FAR * (0.972 + 0.028 * settle), u),
+  };
+};
+
+const bump = (t, at, width) => Math.exp(-(((t - at) / width) ** 2));
+const gusts = (t) => moves.reduce((a, m) => a + 0.55 * bump(t, m.from + 0.35, 0.35), 0) + 1.25 * bump(t, PULL + 0.7, 0.55) + 0.5 * bump(t, PULL + 1.85, 0.3);
+
+const ropeY = (row, x, gap) => row * gap + 46 * (1 - clamp(((x - 960) / 1300) ** 2));
+
+function pose(m, t, row, gap) {
+  const age = t - (m.at - 0.14);
+  const hit = Math.max(0, t - m.at);
+  const drop = land(clamp(age / 0.16));
+  const unroll = 1 - 0.75 * Math.exp(-Math.max(0, age) * 11) * Math.cos(Math.max(0, age) * 15);
+  const gust = gusts(t);
+  const breeze = 0.55 + 0.3 * Math.sin(t * 0.9 + row);
+  const swing = m.sign * 0.2 * Math.exp(-hit * 2.6) * Math.sin(hit * 9.5)
+    + 0.028 * breeze * Math.sin(t * 2.3 + m.phase)
+    + gust * (0.17 + 0.05 * Math.sin(t * 7 + m.phase));
+  const topAt = (u) => {
+    const x = m.x + u * m.w;
+    return [x, ropeY(row, x, gap) + 10 + 6 * Math.sin(Math.PI * u) - (1 - drop) * 70];
+  };
+  const at = (u, v) => {
+    const [x, y] = topAt(u);
+    const H = m.H * unroll * (m.full / m.H);
+    const wave = (4 + 9 * gust) * Math.sin(u * 5.2 + t * (3.1 + 2 * gust) + m.phase);
+    const lift = (0.012 + 0.07 * gust) * (1 + Math.sin(u * 3.4 - t * 4.2 + m.phase));
+    return [x + Math.sin(swing) * H * v ** 1.35 + wave * v * v, y + Math.cos(swing) * H * v * (1 - lift * v)];
+  };
+  return { at, topAt, gust };
+}
+
+function folds(m, t, gust) {
+  const g = m.scratch.getContext('2d');
+  g.globalCompositeOperation = 'copy';
+  g.drawImage(m.tex, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  const grad = g.createLinearGradient(0, 0, m.tex.width, m.tex.width * 0.18);
+  const freq = Math.max(2.2, m.W / 85);
+  for (let i = 0; i <= 24; i++) {
+    const u = i / 24;
+    const s = Math.sin(u * freq * Math.PI * 1.3 + m.phase + t * 1.1 + gust * 2);
+    grad.addColorStop(u, s > 0 ? `rgba(255,255,255,${(s * 0.13).toFixed(3)})` : `rgba(10,16,60,${(-s * (0.22 + 0.08 * gust)).toFixed(3)})`);
+  }
+  g.fillStyle = grad; g.fillRect(0, 0, m.tex.width, m.tex.height);
+  return m.scratch;
+}
+
+function warp(g, img, at, step) {
+  const cols = Math.max(8, Math.ceil(img.width / (step * K)));
+  const bands = [0, 0.3, 0.62, 1];
+  const sw = img.width / cols;
+  for (let b = 0; b < 3; b++) {
+    const v0 = bands[b], v1 = bands[b + 1];
+    const sy = v0 * img.height, sh = (v1 - v0) * img.height;
+    for (let i = 0; i < cols; i++) {
+      const p = at(i / cols, v0), q = at((i + 1) / cols, v0), r = at(i / cols, v1);
+      g.save();
+      g.transform((q[0] - p[0]) / sw, (q[1] - p[1]) / sw, (r[0] - p[0]) / sh, (r[1] - p[1]) / sh, p[0], p[1]);
+      g.drawImage(img, i * sw, sy, sw, sh, 0, 0, sw + (i < cols - 1 ? 1.2 : 0), sh + (b < 2 ? 1.2 : 0));
+      g.restore();
+    }
+  }
+}
+
+function peg(g, x, y, tilt) {
+  g.save(); g.translate(x, y); g.rotate(tilt);
+  g.fillStyle = '#d9a45e'; g.beginPath(); g.roundRect(-9, -30, 18, 62, 6); g.fill();
+  g.fillStyle = '#a8743a'; g.fillRect(-1.5, -30, 3, 62);
+  g.fillStyle = '#c9ced6'; g.fillRect(-11, -5, 22, 7);
+  g.restore();
+}
+
+function pulley(g, x, y, spin, dir) {
+  g.strokeStyle = '#18213c'; g.lineWidth = 12; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(x + dir * 70, y - 4); g.lineTo(x, y - 4); g.moveTo(x + dir * 70, y - 60); g.lineTo(x + dir * 12, y - 14); g.stroke();
+  g.fillStyle = '#1d2947'; g.beginPath(); g.arc(x, y + 26, 30, 0, 7); g.fill();
+  g.strokeStyle = LINEN; g.lineWidth = 4;
+  for (let i = 0; i < 3; i++) {
+    const a = spin + i * Math.PI / 3;
+    g.beginPath(); g.moveTo(x - Math.cos(a) * 19, y + 26 - Math.sin(a) * 19); g.lineTo(x + Math.cos(a) * 19, y + 26 + Math.sin(a) * 19); g.stroke();
+  }
+}
+
+const wallTile = (() => {
+  const W = 960, H = 576, c = make(W * K, H * K), g = c.getContext('2d'), r = rng(5);
+  g.scale(K, K);
+  for (let row = 0; row < 8; row++) {
+    for (let i = -1; i < 5; i++) {
+      const x = i * 240 + (row % 2) * 120, y = row * 72;
+      g.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '6,14,56'},${(0.015 + r() * 0.035).toFixed(3)})`;
+      g.beginPath(); g.roundRect(x + 5, y + 5, 230, 62, 9); g.fill();
+      g.fillStyle = 'rgba(6,14,56,0.10)'; g.fillRect(x + 12, y + 66, 216, 3);
+    }
+  }
+  for (let i = 0; i < 260; i++) {
+    const x = r() * W, y = r() * H, w = 30 + r() * 120, h = 4 + r() * 12;
+    g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.022)' : 'rgba(5,10,40,0.035)';
+    for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H]) { g.beginPath(); g.ellipse(x + dx, y + dy, w / 2, h / 2, -0.12, 0, 7); g.fill(); }
+  }
+  return c;
+})();
+
+function wall(cam) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = WALL; ctx.fillRect(0, 0, art.width, art.height);
+  const s = lerp(cam.s * 0.9, 0.62, cam.u), W = 960, H = 576;
+  const left = cam.x - 960 / s, top = cam.row * 420 * (1 - cam.u) + 300 - 540 / s;
+  ctx.setTransform(s * K, 0, 0, s * K, -left * s * K, -top * s * K);
+  for (let x = Math.floor(left / W) * W; x < left + 1920 / s; x += W) for (let y = Math.floor(top / H) * H; y < top + 1080 / s; y += H) ctx.drawImage(wallTile, x, y, W + 0.5, H + 0.5);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+const shadows = make(art.width / 4, art.height / 4);
+const sg = shadows.getContext('2d');
+
+const label = (t) => {
+  const u = land(clamp((t - PULL - 0.9) / 0.7));
+  if (u <= 0) return;
+  ctx.save();
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  ctx.globalAlpha = clamp((t - PULL - 0.9) / 0.25);
+  ctx.translate(960, 1030 + (1 - u) * 40);
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '900 54px "Wash"';
+  const title = document.getElementById('title').textContent, artist = document.getElementById('artist').textContent;
+  const tw = ctx.measureText(title).width;
+  ctx.font = '600 38px "Wash"';
+  const aw = ctx.measureText(artist).width;
+  const W = tw + aw + 130;
+  const fit = Math.min(1, 1800 / W);
+  ctx.scale(fit, fit);
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(-W / 2, -56, W, 82, 10); ctx.fill();
+  ctx.fillStyle = LINEN; ctx.fillText(artist, -W / 2 + tw + 92, 0);
+  ctx.beginPath(); ctx.arc(-W / 2 + tw + 66, -14, 5, 0, 7); ctx.fill();
+  ctx.font = '900 54px "Wash"'; ctx.fillText(title, -W / 2 + 38, 2);
+  ctx.restore();
+};
+
+vawe.onFrame((t) => {
+  if (vawe.layoutSeek) return;
+  const cam = camera(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  wall(cam);
+
+  const world = (g, k) => {
+    g.setTransform(cam.s * k, 0, 0, cam.s * k, (960 - cam.x * cam.s) * k, (540 - cam.y * cam.s) * k);
+  };
+  const seen = rows.map((items, r) => {
+    const y = r * cam.gap;
+    if ((y - cam.y) * cam.s > 900 || (y + 420 - cam.y) * cam.s < -640) return null;
+    const dx = ROW_SHIFT[r % ROW_SHIFT.length] * cam.u;
+    return { r, y, dx, items: items.filter((m) => t >= m.at - 0.14).map((m) => ({ m, p: pose(m, t, r, cam.gap) })) };
+  }).filter(Boolean);
+
+  sg.setTransform(1, 0, 0, 1, 0, 0);
+  sg.clearRect(0, 0, shadows.width, shadows.height);
+  for (const row of seen) {
+    world(sg, K / 4);
+    sg.translate(row.dx + 46, 58);
+    sg.strokeStyle = '#0a1438'; sg.lineWidth = 7;
+    sg.beginPath();
+    for (let x = -400; x <= 2320; x += 80) sg.lineTo(x, ropeY(row.r, x, cam.gap));
+    sg.stroke();
+    for (const { m, p } of row.items) warp(sg, m.shade, p.at, 12);
+  }
+  ctx.globalAlpha = 0.34;
+  ctx.drawImage(shadows, 0, 0, art.width, art.height);
+  ctx.globalAlpha = 1;
+
+  for (const row of seen) {
+    world(ctx, K);
+    ctx.translate(row.dx, 0);
+    const end = (x) => ropeY(row.r, x, cam.gap);
+    ctx.strokeStyle = LINEN; ctx.lineWidth = 6;
+    ctx.beginPath();
+    for (let x = -330; x <= 2250; x += 60) ctx.lineTo(x, end(x));
+    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-330, end(-330) + 56); ctx.lineTo(2250, end(2250) + 56);
+    ctx.globalAlpha = 0.28; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1;
+    pulley(ctx, -330, end(-330), t * 1.2 + row.r, -1);
+    pulley(ctx, 2250, end(2250), t * 1.2 + row.r + 1, 1);
+    for (const [x, tilt] of [[-210, 0.12], [-170, -0.2], [2110, 0.18]]) peg(ctx, x, end(x), tilt + 0.05 * Math.sin(t * 2 + x));
+    for (const { m, p } of row.items) {
+      warp(ctx, folds(m, t, p.gust), p.at, 9);
+      const clip = land(clamp((t - m.at + 0.04) / 0.14));
+      for (const u of [0.14, 0.86]) {
+        const [x, y] = p.topAt(u);
+        peg(ctx, x, y - 6 - (1 - clip) * 34, (u - 0.5) * 0.12 + 0.03 * Math.sin(t * 3 + m.phase));
+      }
+    }
+  }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const light = ctx.createRadialGradient(art.width * 0.16, art.height * -0.1, 0, art.width * 0.16, art.height * -0.1, art.width * 1.15);
+  light.addColorStop(0, 'rgba(255,233,180,0.17)');
+  light.addColorStop(0.55, 'rgba(255,233,180,0.02)');
+  light.addColorStop(1, 'rgba(4,8,40,0.32)');
+  ctx.fillStyle = light; ctx.fillRect(0, 0, art.width, art.height);
+  label(t);
+});
+</script>
+</body>
+</html>

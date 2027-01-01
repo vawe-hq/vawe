@@ -1,0 +1,20 @@
+{
+  "id": "shopfront-repaint",
+  "title": "Shopfront repaint",
+  "summary": "A 9 s before and after: a painter's cradle passes down a tired shopfront and leaves it restored.",
+  "category": "explainer",
+  "tier": "free",
+  "length": 9.2,
+  "aspect": "9:16",
+  "structure": "a faded shop, a cradle wipes it to fresh paint from top to bottom, the cradle is hauled away, the window warms and the line arrives",
+  "inputs": [
+    { "key": "name", "label": "Name on the sign", "default": "TUCKWELL'S", "where": "#name" },
+    { "key": "trade", "label": "Line under the name", "default": "BREAD AND BUNS SINCE 1926", "where": "#trade" },
+    { "key": "line", "label": "Closing line", "default": "Open again Saturday 9 January.", "where": "#line" },
+    { "key": "paint", "label": "Shop paint", "default": "#1f5647", "where": ":root --paint" },
+    { "key": "awning", "label": "Awning stripe", "default": "#c2452f", "where": ":root --awning" },
+    { "key": "gold", "label": "Sign lettering", "default": "#f0bc55", "where": ":root --gold" },
+    { "key": "brick", "label": "Brick", "default": "#b96a4c", "where": ":root --brick" }
+  ],
+  "tags": ["before and after", "renovation", "shopfront", "reopening", "local business", "wipe", "vertical"]
+}

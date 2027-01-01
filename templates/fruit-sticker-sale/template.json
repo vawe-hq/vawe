@@ -1,0 +1,25 @@
+{
+  "id": "fruit-sticker-sale",
+  "title": "Fruit sticker sale",
+  "summary": "A 7 s sale offer: price stickers slap on to one huge pear, then the offer sticker lands and peels.",
+  "category": "product",
+  "tier": "free",
+  "length": 7.2,
+  "aspect": "1:1",
+  "structure": "one huge pear, seven oval stickers slap on faster and faster, a short wait, the big offer sticker lands and its corner lifts",
+  "inputs": [
+    { "key": "shop", "label": "Shop name: line one | line two", "default": "Fairfold|Greengrocer", "where": "#shop" },
+    { "key": "s1", "label": "Sticker 1: top | big word | foot", "default": "Pears|RIPE|eat today", "where": "#s1" },
+    { "key": "s2", "label": "Sticker 2", "default": "Each|45p|or 3 for £1.20", "where": "#s2" },
+    { "key": "s3", "label": "Sticker 3", "default": "Conference|JUICY|grade one", "where": "#s3" },
+    { "key": "s4", "label": "Sticker 4", "default": "Per kilo|£2.40|loose", "where": "#s4" },
+    { "key": "s5", "label": "Sticker 5", "default": "Orchard|LOCAL|9 miles away", "where": "#s5" },
+    { "key": "s6", "label": "Sticker 6", "default": "Bag of 6|£2|firm", "where": "#s6" },
+    { "key": "s7", "label": "Sticker 7", "default": "No wax|SWEET|as picked", "where": "#s7" },
+    { "key": "offer", "label": "Offer sticker: top | line one | line two | foot", "default": "All pears|A THIRD|OFF|till Sunday 10 Jan", "where": "#offer" },
+    { "key": "ground", "label": "Background", "default": "#1f3f99", "where": ":root --ground" },
+    { "key": "red", "label": "Offer red", "default": "#d63a26", "where": ":root --red" },
+    { "key": "yellow", "label": "Sticker yellow", "default": "#f7c531", "where": ":root --yellow" }
+  ],
+  "tags": ["sale", "offer", "stickers", "greengrocer", "print", "halftone", "square"]
+}

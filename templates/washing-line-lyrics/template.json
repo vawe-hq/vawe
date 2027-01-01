@@ -1,0 +1,26 @@
+{
+  "id": "washing-line-lyrics",
+  "title": "Washing line lyric video",
+  "summary": "A 14 s lyric video: each word is pegged up as laundry on its beat, then the whole verse swings in one gust.",
+  "category": "art",
+  "tier": "free",
+  "length": 14,
+  "aspect": "16:9",
+  "structure": "words peg onto a line on their beats, the camera drops line by line, pulls back to four full lines with a title tag",
+  "inputs": [
+    { "key": "line-1", "label": "Lyric line 1", "default": "I pegged my Monday on the line", "where": "#song li:nth-child(1)" },
+    { "key": "line-2", "label": "Lyric line 2", "default": "the wind tried on my shirt", "where": "#song li:nth-child(2)" },
+    { "key": "line-3", "label": "Lyric line 3", "default": "it waved one sleeve at your wall", "where": "#song li:nth-child(3)" },
+    { "key": "line-4", "label": "Lyric line 4", "default": "come home and bring me in", "where": "#song li:nth-child(4)" },
+    { "key": "title", "label": "Song title", "default": "Bring Me In", "where": "#title" },
+    { "key": "artist", "label": "Artist", "default": "The Tansy Row Band", "where": "#artist" },
+    { "key": "wall", "label": "Wall colour", "default": "#2d55a0", "where": ":root --wall" },
+    { "key": "linen", "label": "White cloth and line", "default": "#f4ecd9", "where": ":root --linen" },
+    { "key": "tomato", "label": "Red cloth", "default": "#df4f34", "where": ":root --tomato" },
+    { "key": "mustard", "label": "Yellow cloth", "default": "#efb336", "where": ":root --mustard" },
+    { "key": "mint", "label": "Green cloth", "default": "#a3d6c2", "where": ":root --mint" },
+    { "key": "pink", "label": "Pink cloth", "default": "#f0a0ac", "where": ":root --pink" },
+    { "key": "ink", "label": "Print ink", "default": "#17254a", "where": ":root --ink" }
+  ],
+  "tags": ["lyric video", "music", "laundry", "cloth", "kinetic type", "handmade", "typography"]
+}
