@@ -87,6 +87,7 @@ codegen-units = 16
 # vello_shaders 0.12.1 without a data race between two fills of a tile, and with gradients sampled at pixel centres: vendor/vello_shaders/shader/fine.wgsl.
 # vello_encoding 0.12.1 that never drops an image from a full atlas: vendor/vello_encoding/src/resolve.rs, `resolve_pending_images`. Its atlas grows one side at a time: vendor/vello_encoding/src/image_cache.rs, `bump_size`.
 # vello_encoding also takes the sizes of the GPU work buffers, and vello 0.12.1 reports how much of them a render used: vendor/vello_encoding/src/config.rs, `WorkSizes`; vendor/vello/src/lib.rs, `Renderer::take_reports`.
+# tiny-skia 0.12.0 that fills a NEON register with one instruction: vendor/tiny-skia/src/wide, `splat`.
 [patch.crates-io]
 parley_engine = { path = "vendor/parley_engine" }
 fontique = { path = "vendor/fontique" }
@@ -94,3 +95,4 @@ vello = { path = "vendor/vello" }
 vello_encoding = { path = "vendor/vello_encoding" }
 vello_shaders = { path = "vendor/vello_shaders" }
 taffy = { path = "vendor/taffy" }
+tiny-skia = { path = "vendor/tiny-skia" }

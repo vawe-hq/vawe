@@ -13,6 +13,7 @@ In this repository:
 - parley_engine, fontique, vello_encoding and vello_shaders (vendor/), with changes named in
   Cargo.toml. Apache-2.0 OR MIT. License texts: the folder of each crate.
 - taffy (vendor/), with the change named in Cargo.toml. MIT. License text: LICENSE-MIT there.
+- tiny-skia (vendor/), with the change named in Cargo.toml. BSD-3-Clause. License text: LICENSE there.
 - Liberation fonts (crates/ve-layout/fonts). License text: LICENSE-Liberation.txt there.
 - DejaVu fonts (crates/ve-layout/fonts). License text: LICENSE-DejaVu.txt there.
 - three.js (examples/three-webgpu/vendor). MIT. License text: three.LICENSE there.
