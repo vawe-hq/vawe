@@ -253,168 +253,168 @@
     {
       "key": "eye",
       "label": "Eye close-up, looking at the camera, centred: the opening shot",
-      "where": "every eye.jpg in page.html and assets/film.js",
-      "file": "assets/eye.jpg",
+      "where": "every eye.webp in page.html and assets/film.js",
+      "file": "assets/eye.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "eye-neg",
       "label": "The eye, blue negative version",
-      "where": "every eye-neg.jpg in page.html and assets/film.js",
-      "file": "assets/eye-neg.jpg",
+      "where": "every eye-neg.webp in page.html and assets/film.js",
+      "file": "assets/eye-neg.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "hands",
       "label": "Two hands reaching, one holding a phone, on black; gap in the middle",
-      "where": "every hands.jpg in page.html and assets/film.js",
-      "file": "assets/hands.jpg",
+      "where": "every hands.webp in page.html and assets/film.js",
+      "file": "assets/hands.webp",
       "kind": "image",
       "size": "2000x951"
     },
     {
       "key": "hands-hot",
       "label": "The hands, heat-map version",
-      "where": "every hands-hot.jpg in page.html and assets/film.js",
-      "file": "assets/hands-hot.jpg",
+      "where": "every hands-hot.webp in page.html and assets/film.js",
+      "file": "assets/hands-hot.webp",
       "kind": "image",
       "size": "2000x951"
     },
     {
       "key": "hands2",
       "label": "Second pair of hands, on black",
-      "where": "every hands2.jpg in page.html and assets/film.js",
-      "file": "assets/hands2.jpg",
+      "where": "every hands2.webp in page.html and assets/film.js",
+      "file": "assets/hands2.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "hands2-neg",
       "label": "Second hands, blue negative version",
-      "where": "every hands2-neg.jpg in page.html and assets/film.js",
-      "file": "assets/hands2-neg.jpg",
+      "where": "every hands2-neg.webp in page.html and assets/film.js",
+      "file": "assets/hands2-neg.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "dove",
       "label": "Bird with open wings, on black",
-      "where": "every dove.jpg in page.html and assets/film.js",
-      "file": "assets/dove.jpg",
+      "where": "every dove.webp in page.html and assets/film.js",
+      "file": "assets/dove.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "dove-neg",
       "label": "The bird, blue negative version",
-      "where": "every dove-neg.jpg in page.html and assets/film.js",
-      "file": "assets/dove-neg.jpg",
+      "where": "every dove-neg.webp in page.html and assets/film.js",
+      "file": "assets/dove-neg.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "dove-hot",
       "label": "The bird, heat-map version",
-      "where": "every dove-hot.jpg in page.html and assets/film.js",
-      "file": "assets/dove-hot.jpg",
+      "where": "every dove-hot.webp in page.html and assets/film.js",
+      "file": "assets/dove-hot.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "garden",
       "label": "Garden, wide",
-      "where": "every garden.jpg in page.html and assets/film.js",
-      "file": "assets/garden.jpg",
+      "where": "every garden.webp in page.html and assets/film.js",
+      "file": "assets/garden.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "garden2",
       "label": "Second garden view",
-      "where": "every garden2.jpg in page.html and assets/film.js",
-      "file": "assets/garden2.jpg",
+      "where": "every garden2.webp in page.html and assets/film.js",
+      "file": "assets/garden2.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "garden-hot",
       "label": "The garden, heat-map version",
-      "where": "every garden-hot.jpg in page.html and assets/film.js",
-      "file": "assets/garden-hot.jpg",
+      "where": "every garden-hot.webp in page.html and assets/film.js",
+      "file": "assets/garden-hot.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "field",
       "label": "Flower field under a big sky: the drop",
-      "where": "every field.jpg in page.html and assets/film.js",
-      "file": "assets/field.jpg",
+      "where": "every field.webp in page.html and assets/film.js",
+      "file": "assets/field.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "y2k",
       "label": "Flat lay of small objects",
-      "where": "every y2k.jpg in page.html and assets/film.js",
-      "file": "assets/y2k.jpg",
+      "where": "every y2k.webp in page.html and assets/film.js",
+      "file": "assets/y2k.webp",
       "kind": "image",
       "size": "1408x1760"
     },
     {
       "key": "y2k2",
       "label": "Second flat lay",
-      "where": "every y2k2.jpg in page.html and assets/film.js",
-      "file": "assets/y2k2.jpg",
+      "where": "every y2k2.webp in page.html and assets/film.js",
+      "file": "assets/y2k2.webp",
       "kind": "image",
       "size": "1408x1760"
     },
     {
       "key": "desk",
       "label": "Desk with an old computer",
-      "where": "every desk.jpg in page.html and assets/film.js",
-      "file": "assets/desk.jpg",
+      "where": "every desk.webp in page.html and assets/film.js",
+      "file": "assets/desk.webp",
       "kind": "image",
       "size": "1792x1344"
     },
     {
       "key": "desk2",
       "label": "Second desk picture",
-      "where": "every desk2.jpg in page.html and assets/film.js",
-      "file": "assets/desk2.jpg",
+      "where": "every desk2.webp in page.html and assets/film.js",
+      "file": "assets/desk2.webp",
       "kind": "image",
       "size": "1408x1760"
     },
     {
       "key": "lily",
       "label": "Potted flower",
-      "where": "every lily.jpg in page.html and assets/film.js",
-      "file": "assets/lily.jpg",
+      "where": "every lily.webp in page.html and assets/film.js",
+      "file": "assets/lily.webp",
       "kind": "image",
       "size": "1408x1760"
     },
     {
       "key": "lily2",
       "label": "Flower close-up",
-      "where": "every lily2.jpg in page.html and assets/film.js",
-      "file": "assets/lily2.jpg",
+      "where": "every lily2.webp in page.html and assets/film.js",
+      "file": "assets/lily2.webp",
       "kind": "image",
       "size": "1408x1760"
     },
     {
       "key": "book",
       "label": "Blank notebook on a desk, seen from above. The page overlay is placed for this picture: keep its layout",
-      "where": "every book.jpg in page.html and assets/film.js",
-      "file": "assets/book.jpg",
+      "where": "every book.webp in page.html and assets/film.js",
+      "file": "assets/book.webp",
       "kind": "image",
       "size": "1408x1760"
     },
     {
       "key": "thumb",
       "label": "Small picture in the phone message",
-      "where": "every thumb.jpg in page.html and assets/film.js",
-      "file": "assets/thumb.jpg",
+      "where": "every thumb.webp in page.html and assets/film.js",
+      "file": "assets/thumb.webp",
       "kind": "image",
       "size": "560x324"
     },

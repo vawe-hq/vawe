@@ -5,18 +5,18 @@ All are resized and compressed.
 
 | File | Work | Artist | Year | Page | Licence | Change |
 |---|---|---|---|---|---|---|
-| matador.jpg | A Matador | Édouard Manet | 1866-67 | https://www.metmuseum.org/art/collection/search/436960 | CC0 1.0 | cropped to the picture |
-| matador-hole.jpg | A Matador | Édouard Manet | 1866-67 | https://www.metmuseum.org/art/collection/search/436960 | CC0 1.0 | figure filled with flat linen colour |
+| matador.webp | A Matador | Édouard Manet | 1866-67 | https://www.metmuseum.org/art/collection/search/436960 | CC0 1.0 | cropped to the picture |
+| matador-hole.webp | A Matador | Édouard Manet | 1866-67 | https://www.metmuseum.org/art/collection/search/436960 | CC0 1.0 | figure filled with flat linen colour |
 | matador-cut.webp, matador-outline.webp, matador-shadow.webp | A Matador | Édouard Manet | 1866-67 | https://www.metmuseum.org/art/collection/search/436960 | CC0 1.0 | figure cut out with a mask; outline and shadow made from the mask |
-| sea.jpg | The Calm Sea | Gustave Courbet | 1869 | https://www.metmuseum.org/art/collection/search/436005 | CC0 1.0 | cropped to 16:9 |
-| naruto.jpg | Naruto Whirlpool, Awa Province | Utagawa Hiroshige | ca. 1853 | https://www.metmuseum.org/art/collection/search/53783 | CC0 1.0 | margins cropped |
-| wheat.jpg, wheat-detail.jpg | Wheat Field with Cypresses | Vincent van Gogh | 1889 | https://www.metmuseum.org/art/collection/search/436535 | CC0 1.0 | cropped; second file is a detail |
-| sunflowers.jpg | Bouquet of Sunflowers | Claude Monet | 1881 | https://www.metmuseum.org/art/collection/search/437112 | CC0 1.0 | cropped |
+| sea.webp | The Calm Sea | Gustave Courbet | 1869 | https://www.metmuseum.org/art/collection/search/436005 | CC0 1.0 | cropped to 16:9 |
+| naruto.webp | Naruto Whirlpool, Awa Province | Utagawa Hiroshige | ca. 1853 | https://www.metmuseum.org/art/collection/search/53783 | CC0 1.0 | margins cropped |
+| wheat.webp, wheat-detail.webp | Wheat Field with Cypresses | Vincent van Gogh | 1889 | https://www.metmuseum.org/art/collection/search/436535 | CC0 1.0 | cropped; second file is a detail |
+| sunflowers.webp | Bouquet of Sunflowers | Claude Monet | 1881 | https://www.metmuseum.org/art/collection/search/437112 | CC0 1.0 | cropped |
 | lily.webp | Gloriosa Superba (Climbing Lily) | Pierre Joseph Redouté | ca. 1810 | https://www.metmuseum.org/art/collection/search/697703 | CC0 1.0 | paper keyed out |
 
-`wall.jpg`: generated for this film, not from a museum.
+`wall.webp`: generated for this film, not from a museum.
 
-## atlas.jpg
+## atlas.webp
 
 192 works in a 16 x 12 grid, each one trimmed 4% at the edges and cropped to fill its cell. All CC0 1.0, The Met Open Access.
 

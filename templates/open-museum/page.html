@@ -35,12 +35,12 @@ canvas{position:absolute;left:0;top:0}
 </head>
 <body>
 <div id="st">
-  <img id="wall" src="assets/wall.jpg" style="width:1920px;height:1080px">
+  <img id="wall" src="assets/wall.webp" style="width:1920px;height:1080px">
 
   <div id="hang" class="fill">
     <div id="pframe" class="frame" style="left:1112px;top:52px;width:652px;height:973px">
-      <img id="pimg" src="assets/matador.jpg" style="width:616px;height:937px">
-      <img id="phole" src="assets/matador-hole.jpg" style="width:616px;height:937px">
+      <img id="pimg" src="assets/matador.webp" style="width:616px;height:937px">
+      <img id="phole" src="assets/matador-hole.webp" style="width:616px;height:937px">
     </div>
     <div id="plabel" class="tag" style="left:120px;top:880px"><b id="w-work" data-w="work"></b><span id="w-workBy" data-w="workBy"></span></div>
     <div id="hook"></div>
@@ -50,23 +50,23 @@ canvas{position:absolute;left:0;top:0}
 
   <div id="beach" class="fill" style="overflow:visible">
     <div id="sea" class="a" style="left:0;top:0;width:1920px;height:1080px">
-      <img src="assets/sea.jpg" style="width:1920px;height:1080px">
+      <img src="assets/sea.webp" style="width:1920px;height:1080px">
     </div>
     <div id="place"></div>
   </div>
 
   <div id="wheatwall" class="fill" style="overflow:visible">
-    <img src="assets/wall.jpg" id="wall2" style="width:1920px;height:1080px">
+    <img src="assets/wall.webp" id="wall2" style="width:1920px;height:1080px">
     <div id="world" class="a" style="left:0;top:0;width:1920px;height:1080px;transform-origin:0 0">
-      <div class="frame" style="left:462px;top:102px;width:1136px;height:900px"><img src="assets/wheat.jpg" style="width:2200px;height:1727px;transform:scale(.5);transform-origin:0 0"></div>
-      <img id="det" src="assets/wheat-detail.jpg" style="left:764.5px;top:246.2px;width:1100px;height:620px;transform:scale(.29027);transform-origin:0 0">
-      <div class="frame" style="left:1650px;top:330px;width:226px;height:275px"><img src="assets/sunflowers.jpg" style="width:190px;height:239px"></div>
+      <div class="frame" style="left:462px;top:102px;width:1136px;height:900px"><img src="assets/wheat.webp" style="width:2200px;height:1727px;transform:scale(.5);transform-origin:0 0"></div>
+      <img id="det" src="assets/wheat-detail.webp" style="left:764.5px;top:246.2px;width:1100px;height:620px;transform:scale(.29027);transform-origin:0 0">
+      <div class="frame" style="left:1650px;top:330px;width:226px;height:275px"><img src="assets/sunflowers.webp" style="width:190px;height:239px"></div>
       <div class="tag" style="left:1650px;top:650px;font-size:16px;padding:10px 14px"><b style="font-size:18px" id="w-zoomWork" data-w="zoomWork"></b><span id="w-zoomBy" data-w="zoomBy"></span></div>
     </div>
   </div>
 
   <div id="flood" class="a" style="left:0;top:0;width:1920px;height:2852px">
-    <img id="print" src="assets/naruto.jpg" style="width:1920px;height:2852px">
+    <img id="print" src="assets/naruto.webp" style="width:1920px;height:2852px">
   </div>
 
   <canvas id="gl" width="1920" height="1080"></canvas>
@@ -83,7 +83,7 @@ canvas{position:absolute;left:0;top:0}
   <img id="fig" src="assets/matador-cut.webp">
   <img id="outline" src="assets/matador-outline.webp">
   <img id="lily" src="assets/lily.webp" style="display:none">
-  <img id="atlas" src="assets/atlas.jpg" style="display:none">
+  <img id="atlas" src="assets/atlas.webp" style="display:none">
 
   <div id="front"></div>
   <svg id="cur" class="a" width="64" height="76" viewBox="0 0 32 38" style="left:0;top:0;overflow:visible"><path d="M2 2 L2 30 L9.5 23.5 L14.5 35 L21 32 L16 21 L26 21 Z" fill="#fff" stroke="#0d1450" stroke-width="2.4" stroke-linejoin="round"/></svg>
@@ -223,13 +223,13 @@ function plate(scene, img, x, y, z, w, h, ry) {
 function buildWall() {
   const s = new THREE.Scene();
   const imgs = [...document.images], find = (n) => imgs.find((i) => i.src.endsWith('/' + n));
-  const bg = texOf(find('wall.jpg')); bg.wrapS = bg.wrapT = THREE.MirroredRepeatWrapping; bg.repeat.set(5, 4);
+  const bg = texOf(find('wall.webp')); bg.wrapS = bg.wrapT = THREE.MirroredRepeatWrapping; bg.repeat.set(5, 4);
   const back = new THREE.PlaneGeometry(130, 70, 60, 1), p = back.attributes.position;
   for (let i = 0; i < p.count; i++) p.setZ(i, curve(p.getX(i)).z - 1.4);
   s.add(new THREE.Mesh(back, new THREE.MeshBasicMaterial({ map: bg })));
-  plate(s, find('wheat.jpg'), 0, 0, .4, 12, 9.42, 0);
-  plate(s, find('wheat-detail.jpg'), -1.156, 2.35, .41, 3.483, 1.963, 0).renderOrder = 1;
-  const fc = curve(FLOWER.x); plate(s, find('sunflowers.jpg'), FLOWER.x, FLOWER.y, fc.z + .9, FLOWER.w, FLOWER.h, fc.ry);
+  plate(s, find('wheat.webp'), 0, 0, .4, 12, 9.42, 0);
+  plate(s, find('wheat-detail.webp'), -1.156, 2.35, .41, 3.483, 1.963, 0).renderOrder = 1;
+  const fc = curve(FLOWER.x); plate(s, find('sunflowers.webp'), FLOWER.x, FLOWER.y, fc.z + .9, FLOWER.w, FLOWER.h, fc.ry);
   const atlas = $('atlas'), rows = atlas.naturalHeight / CELL_H, cells = rows * ATLAS_COLS;
   const art = [], uvs = [], rims = [], shade = [];
   let n = 0;
@@ -256,7 +256,7 @@ function buildWall() {
 }
 const PC = 18, PR = 24;
 function buildPieces() {
-  const s = new THREE.Scene(), flower = [...document.images].find((i) => i.src.endsWith('/sunflowers.jpg'));
+  const s = new THREE.Scene(), flower = [...document.images].find((i) => i.src.endsWith('/sunflowers.webp'));
   const blank = () => Array(12).fill(0), list = Array.from({ length: PC * PR }, blank);
   const cell = (i) => [i % PC, Math.floor(i / PC)];
   const front = quads(list, (i) => { const [c, r] = cell(i), u0 = c / PC, u1 = (c + 1) / PC, v1 = 1 - r / PR, v0 = 1 - (r + 1) / PR; return [u0, v1, u0, v0, u1, v1, u1, v0]; });

@@ -91,40 +91,40 @@
     {
       "key": "market-stall",
       "label": "The hook photograph, seen through bars",
-      "where": "assets/market-stall.jpg",
-      "file": "assets/market-stall.jpg",
+      "where": "assets/market-stall.webp",
+      "file": "assets/market-stall.webp",
       "kind": "image",
       "size": "1920x1280"
     },
     {
       "key": "market-mat",
       "label": "Second place, seen from above",
-      "where": "assets/market-mat.jpg",
-      "file": "assets/market-mat.jpg",
+      "where": "assets/market-mat.webp",
+      "file": "assets/market-mat.webp",
       "kind": "image",
       "size": "1920x1280"
     },
     {
       "key": "forest",
       "label": "Third place, tall shapes",
-      "where": "assets/forest.jpg",
-      "file": "assets/forest.jpg",
+      "where": "assets/forest.webp",
+      "file": "assets/forest.webp",
       "kind": "image",
       "size": "1700x1133"
     },
     {
       "key": "harbour",
       "label": "Fourth place, calm",
-      "where": "assets/harbour.jpg",
-      "file": "assets/harbour.jpg",
+      "where": "assets/harbour.webp",
+      "file": "assets/harbour.webp",
       "kind": "image",
       "size": "1920x1080"
     },
     {
       "key": "platform",
       "label": "The spectacle photograph, with depth",
-      "where": "assets/platform.jpg",
-      "file": "assets/platform.jpg",
+      "where": "assets/platform.webp",
+      "file": "assets/platform.webp",
       "kind": "image",
       "size": "1920x1280"
     }

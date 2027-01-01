@@ -198,23 +198,23 @@
   "slots": [
     {
       "key": "painting",
-      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the painting",
-      "where": "every matador.jpg in page.html",
-      "file": "assets/matador.jpg",
+      "label": "First figure: remake matador.webp, -hole.webp, -cut.webp, -outline.webp and -shadow.webp together. This one is the painting",
+      "where": "every matador.webp in page.html",
+      "file": "assets/matador.webp",
       "kind": "image",
       "size": "1052x1600"
     },
     {
       "key": "painting-hole",
-      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the painting with a blank where the figure was",
-      "where": "every matador-hole.jpg in page.html",
-      "file": "assets/matador-hole.jpg",
+      "label": "First figure: remake matador.webp, -hole.webp, -cut.webp, -outline.webp and -shadow.webp together. This one is the painting with a blank where the figure was",
+      "where": "every matador-hole.webp in page.html",
+      "file": "assets/matador-hole.webp",
       "kind": "image",
       "size": "1052x1600"
     },
     {
       "key": "figure",
-      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the figure, clear background",
+      "label": "First figure: remake matador.webp, -hole.webp, -cut.webp, -outline.webp and -shadow.webp together. This one is the figure, clear background",
       "where": "every matador-cut.webp in page.html",
       "file": "assets/matador-cut.webp",
       "kind": "image",
@@ -222,7 +222,7 @@
     },
     {
       "key": "figure-outline",
-      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the outline of the figure",
+      "label": "First figure: remake matador.webp, -hole.webp, -cut.webp, -outline.webp and -shadow.webp together. This one is the outline of the figure",
       "where": "every matador-outline.webp in page.html",
       "file": "assets/matador-outline.webp",
       "kind": "image",
@@ -230,7 +230,7 @@
     },
     {
       "key": "figure-shadow",
-      "label": "First figure: remake matador.jpg, -hole.jpg, -cut.webp, -outline.webp and -shadow.webp together. This one is the shadow of the figure",
+      "label": "First figure: remake matador.webp, -hole.webp, -cut.webp, -outline.webp and -shadow.webp together. This one is the shadow of the figure",
       "where": "every matador-shadow.webp in page.html",
       "file": "assets/matador-shadow.webp",
       "kind": "image",
@@ -239,40 +239,40 @@
     {
       "key": "landscape",
       "label": "Wide painting the figure walks into",
-      "where": "every sea.jpg in page.html",
-      "file": "assets/sea.jpg",
+      "where": "every sea.webp in page.html",
+      "file": "assets/sea.webp",
       "kind": "image",
       "size": "1920x1080"
     },
     {
       "key": "print",
       "label": "Tall print that floods the frame",
-      "where": "every naruto.jpg in page.html",
-      "file": "assets/naruto.jpg",
+      "where": "every naruto.webp in page.html",
+      "file": "assets/naruto.webp",
       "kind": "image",
       "size": "1300x1931"
     },
     {
       "key": "zoomed",
       "label": "Painting for the deep zoom",
-      "where": "every wheat.jpg in page.html",
-      "file": "assets/wheat.jpg",
+      "where": "every wheat.webp in page.html",
+      "file": "assets/wheat.webp",
       "kind": "image",
       "size": "2200x1727"
     },
     {
       "key": "detail",
       "label": "Sharp crop of the zoomed painting, from the same place in the picture",
-      "where": "every wheat-detail.jpg in page.html",
-      "file": "assets/wheat-detail.jpg",
+      "where": "every wheat-detail.webp in page.html",
+      "file": "assets/wheat-detail.webp",
       "kind": "image",
       "size": "1100x620"
     },
     {
       "key": "flower",
       "label": "Painting that breaks into pieces",
-      "where": "every sunflowers.jpg in page.html",
-      "file": "assets/sunflowers.jpg",
+      "where": "every sunflowers.webp in page.html",
+      "file": "assets/sunflowers.webp",
       "kind": "image",
       "size": "1000x1242"
     },
@@ -287,16 +287,16 @@
     {
       "key": "wall-of-works",
       "label": "Grid of 16 x 12 works, each cell 192x240",
-      "where": "every atlas.jpg in page.html",
-      "file": "assets/atlas.jpg",
+      "where": "every atlas.webp in page.html",
+      "file": "assets/atlas.webp",
       "kind": "image",
       "size": "3072x2880"
     },
     {
       "key": "wall",
       "label": "Wall surface",
-      "where": "every wall.jpg in page.html",
-      "file": "assets/wall.jpg",
+      "where": "every wall.webp in page.html",
+      "file": "assets/wall.webp",
       "kind": "image",
       "size": "1920x1080"
     }
