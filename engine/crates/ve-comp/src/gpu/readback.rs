@@ -48,7 +48,7 @@ fn read<T>(buffer: &Buffer, mapped: &Mapped, take: impl FnOnce(&[u8]) -> T) -> R
 const MAX_REDRAWS: usize = 8;
 
 /// Frames that may be in flight at once: one mapping while the next renders.
-pub(super) const MAX_IN_FLIGHT: usize = 2;
+const MAX_IN_FLIGHT: usize = 2;
 
 impl GpuCompositor {
     fn resolve_and_submit(&mut self, drawing: Drawing) -> Result<(), CompError> {

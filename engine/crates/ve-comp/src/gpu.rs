@@ -3,7 +3,7 @@
 
 use crate::textures::{Held, Pictures, rgba_bytes, stale, write};
 use crate::{CompError, Compositor, blur};
-use readback::{InFlight, MAX_IN_FLIGHT};
+use readback::InFlight;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
