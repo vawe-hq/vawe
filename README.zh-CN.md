@@ -154,8 +154,8 @@ brief -> reference study -> design and kit -> key frames -> board -> draft -> mo
 - Codex、Cursor 和其他智能体读取 `AGENTS.md`：安装步骤、硬性规则、工作流程和文档索引。
   Claude Code 读取 `CLAUDE.md`，它指向 `AGENTS.md`。
 - `skills/` 存放智能体按阶段加载的 skills：`vawe-page`（从这里开始）、
-  `vawe-transitions`、`vawe-gradients`、`vawe-critique`、`vawe-approve`。任何智能体都能读取
-  `SKILL.md`。这些 skills 调用 `vawe` 命令：`npx vawe` 在任何地方都能用，在检出的仓库里用 `bin/vawe`。
+  `vawe-transitions`、`vawe-gradients`、`vawe-reference-to-template`、`vawe-threejs-film`、`vawe-critique`、`vawe-approve`。任何智能体都能读取
+  `SKILL.md`。这些 skills 调用 `vawe` 命令：在检出的仓库里用 `bin/vawe`，在运行过 `npm install @vawe/cli` 的文件夹里用 `npx vawe`。
   有两种安装方式：
 
   ```bash
@@ -217,7 +217,7 @@ harness/cli/       the verb table and argument parser behind it
 harness/media/     render-page.mjs · page-audio.mjs · see.mjs (the views) · ref-spec.mjs · review.mjs
 quality/gates/     page-check.mjs · anim-traps.mjs · judge.mjs · doc-refs.mjs
 prompts/           one template per film type, and prompts/moves/ (moves to copy, with clips)
-skills/            vawe-page (start here) · vawe-transitions · vawe-gradients · vawe-critique · vawe-approve
+skills/            vawe-page (start here) · vawe-transitions · vawe-gradients · vawe-reference-to-template · vawe-threejs-film · vawe-critique · vawe-approve
 taste/             rules/ (one rule per file) · craft/ · build/ (generated) · README.md (the index)
 guides/            engine and process guides (ROUTING.md picks a film type) · judge.md
 films/             <name>/page.html per film; films/examples/ holds the reference films
