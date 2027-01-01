@@ -209,7 +209,7 @@ function playScene(b) {
 function notebookScene(b) {
   if (vis($('bk'), b >= 66.6)) {
     const sp = io(pr(b, 67.6, 69)), z = mix(1.75, 1, oE(pr(b, 66.6, 67.8))), z2 = mix(z, .93, sp) * (1 + pr(b, 69, 84) * .035); T($('bcam'), `translate(${mix(-23, 324, sp) * z2}px,${mix(0, -190, io(pr(b, 76.6, 78)))}px) scale(${z2 * (1 + (b < 76 ? pulse(b) * .006 : 0))}) rotate(${mix(-11, 0, oE(pr(b, 66.6, 68))) + sp * -1.2}deg)`);
-    leaves.forEach((l, i) => { const k = io(pr(b, 67.6, 69)); T(l, `rotateY(${-180 * k + (i ? 0 : 0)}deg) skewY(${Math.sin(k * Math.PI) * -3}deg)`); l.style.zIndex = k > .5 ? i + 1 : 5 - i; });
+    leaves.forEach((l, i) => { const k = io(pr(b, 67.6, 69)); T(l, `rotateY(${-180 * k}deg) skewY(${Math.sin(k * Math.PI) * -3}deg)`); l.style.zIndex = k > .5 ? i + 1 : 5 - i; });
     hws.forEach((h, i) => { const k = pr(b, HW[i][0], HW[i][1]); h.style.clipPath = `inset(-20% ${100 - k * 104}% -20% -5%)`; h.style.opacity = k > .01 ? 1 : 0; }); $('ul').style.strokeDashoffset = 1 - io(pr(b, 73.3, 74.2)); $('ul').style.opacity = b >= 73.4 ? 1 : 0; T($('skf'), `rotate(${(1 - oE(pr(b, 70, 71.4))) * -120}deg) scale(${Math.max(0, bk(pr(b, 70, 71)))})`); stk.forEach((s, i) => T(s, `rotate(${b * (i % 2 ? -12 : 12)}deg) scale(${Math.max(0, bk(pr(b, 73.8 + i * .3, 74.4 + i * .3))) * (1 + pulse(b) * .06)})`));
   }
 }
