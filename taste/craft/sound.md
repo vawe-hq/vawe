@@ -35,7 +35,7 @@ music-led structure are aural.
 
 ## Pick from the kit first
 
-`sounds/` holds recorded CC0 effects, listed in [sounds/README.md](../../sounds/README.md). Most are from SFX Kit by Wyzowl. A film uses them by name:
+`sounds/` holds CC0 effects, listed in [sounds/README.md](../../sounds/README.md). Most are from SFX Kit by Wyzowl, which makes them by code; a few are recorded. A film uses them by name:
 
 ```html
 <audio data-sfx="pop-small-in" data-on="land:#card"></audio>
