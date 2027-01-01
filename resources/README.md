@@ -4,6 +4,9 @@ Sites for the material a film is made of. Each line: name, link, what it has. Ch
 
 ## Sound effects
 
+vawe ships its own CC0 effects in `sounds/` (see [sounds/README.md](../sounds/README.md)). Use them by name first: `<audio data-sfx="name" data-at="s">`.
+
+- SFX Kit by Wyzowl: https://github.com/wyzowl/sfx-kit : CC0 effects for video and interfaces, already in `sounds/`
 - Kenney: https://kenney.nl/assets?q=audio : interface, impact and game sound packs
 - Freesound: https://freesound.org : a large community library of sound effects and field recordings
 - soundeffect-lab: https://soundeffect-lab.info : Japanese UI, button, impact and ambience effects

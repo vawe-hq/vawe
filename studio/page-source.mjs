@@ -323,7 +323,7 @@ export function parsePage(src) {
     if (t.tag === 'audio') {
       const at = t.attrs['data-at'];
       const gain = t.attrs['data-gain'];
-      const label = t.attrs['data-synth']?.text || (t.attrs.src?.text || '').split('/').pop() || 'audio';
+      const label = t.attrs['data-sfx']?.text || t.attrs['data-synth']?.text || (t.attrs.src?.text || '').split('/').pop() || 'audio';
       out.audio.push({ label, at: at ? { ...at, num: parseFloat(at.text) } : null, gain: gain?.text ?? null, line: src.slice(0, t.open).split('\n').length });
     }
   }

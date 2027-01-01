@@ -53,7 +53,7 @@ the world moving: no still tail. For 20 to 30 s, start from a chain in `prompts/
    A real page worked by a cursor: draw the cursor in the page over the captures, or play a screen recording
    I give you, like `prompts/moves/demo/mask-rise.html` plays its footage.
 4. Audio is <audio data-at="…"> elements, never played live. Soft ticks on a few key moments:
-   <audio data-synth="pluck" data-at="1.85" data-gain="-8"> (the same number the CSS --beat-2
+   <audio data-sfx="<name>" data-at="1.85" data-gain="-8"> (the same number the CSS --beat-2
    holds; every delay in that beat reads it), and one swell (-6 dB) into the big cut. Music: <audio src="music.mp3" data-at="0"
    data-gain="-3" data-fade-out="0.4">. Sound is felt, not noticed.
 5. Draft before polish: bin/vawe dev films/<name>/page.html. Read the sheet. Fix what is

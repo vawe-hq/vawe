@@ -377,6 +377,6 @@
  },
  "sound-voices": {
   "file": "taste/rules/sound-voices.md",
-  "instead": "take a recorded effect first (the user's file, or the sites in resources/README.md); use a quiet synth tick only when none fits. Before an impact, stop the effects and land the hit into the quiet. To audition the synth voices: `node harness/dev/sound-lab.mjs`."
+  "instead": "take a recorded effect first (the user's file, then the kit in sounds/ by name with data-sfx); use a quiet synth tick only when none fits. Before an impact, stop the effects and land the hit into the quiet. To audition the synth voices: `node harness/dev/sound-lab.mjs`."
  }
 }

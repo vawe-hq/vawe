@@ -1,6 +1,6 @@
 // The page as text before any pixel: worlds with their spans, the cut rhythm, the spectacle and every audio cue at its resolved second.
 // Pure: spans (harness/lib/worlds.mjs worldSpans) and specs (harness/media/page-audio.mjs readPageAudio) in, data and lines out.
-import path from 'node:path';
+import { voiceOf } from './static-audio.mjs';
 import { cutAdvice } from './board.mjs';
 
 const round = (n) => Math.round(n * 100) / 100;
@@ -14,8 +14,7 @@ export function worldAt(spans, t) {
   return last && t === last.end ? last.id : null;
 }
 
-/** The label of a cue: its synth voice, or the file name of its src. Pure. */
-export const voiceOf = (spec) => spec.synth || path.basename(spec.src ?? '?');
+export { voiceOf };
 
 /**
  * The worlds that show, in start order, as { id, start, end, cut, hold }: cut is the seconds from this world's start to the next
@@ -26,9 +25,9 @@ export function worldRows(spans) {
   return shown.map((s, i) => ({ id: s.id, start: round(s.start), end: round(s.end), cut: round((shown[i + 1]?.start ?? s.end) - s.start), hold: s.readNeed ?? 0 }));
 }
 
-/** One row per cue and bed: { voice, role, at, on, gain, world } with `at` the resolved second. Pure. */
+/** One row per cue and bed: { voice, role, at, on, gain, world } with `at` the second the cue lands on. Pure. */
 export const cueRows = (specs, spans) => specs.map((s) => ({
-  voice: voiceOf(s), role: s.role, at: round(s.at), on: s.on ?? null, gain: round(s.gain), world: worldAt(spans, s.at),
+  voice: voiceOf(s), role: s.role, at: round(s.hit ?? s.at), on: s.on ?? null, gain: round(s.gain), world: worldAt(spans, s.hit ?? s.at),
 }));
 
 /** Everything `vawe see --plan` prints, as data. `meta` is { duration, spectacle (s or null) }. Pure. */

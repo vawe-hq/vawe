@@ -4,7 +4,7 @@ A sound effect is not a file dropped at a timestamp. It is a timed event fitted 
 
 ## 1. Where to get real SFX (agent-ready sources)
 
-Prefer real recorded effects over synth voices (`taste/craft/sound.md`). Always check the licence and record the source in `brief.md` (and `films/<name>/assets/sfx/credits.json` when shipping).
+Prefer real recorded effects over synth voices (`taste/craft/sound.md`). Look in the kit first: `<audio data-sfx="name" data-at="s">` plays a sound of [sounds/](../sounds/README.md) with its hit on that second, with no download and no fit. Use the sources below only when the kit has nothing that fits. Always check the licence and record the source in `brief.md` (and `films/<name>/assets/sfx/credits.json` when shipping).
 
 | source | licence | best for | how an agent fetches it |
 |---|---|---|---|

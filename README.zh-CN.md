@@ -97,7 +97,7 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
   @keyframes rise { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
 </style>
 <h1>one page, one film</h1>
-<audio data-synth="chime" data-at="0.4" data-gain="-6"></audio>
+<audio data-sfx="notification-success-chime" data-at="0.4" data-gain="-6"></audio>
 ```
 
 - `<meta name="duration">` 是以秒为单位的时长。其余的都是你已经熟悉的东西。
@@ -111,7 +111,8 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
 - 命名的缓动曲线也是 CSS 变量：用 `var(--ease-land)` 表示进入，用 `var(--ease-launch)` 表示退出。
   渲染器和 studio 会设置它们；普通浏览器不会，所以在那里页面会直接显示结束状态，没有动画。
 - 音频使用 `<audio>` 标签，配合 `data-at`、`data-gain` 和 `data-fade-out`。`loop` 标记用户提供的音乐文件。
-  `data-synth` 从 `core/audio/kit.mjs` 中选一个备用的音效声音（优先使用录制的音效）。混音在离线时完成，
+  `data-sfx` 按名称播放 [`sounds/` 中的 CC0 音效](sounds/README.md)，音效的重音落在 `data-at` 上。
+  `data-synth` 从 `core/audio/kit.mjs` 中选一个备用的合成声音。混音在离线时完成，
   按你写的来；`<meta name="loudness">` 可以选择启用目标响度。
 - 弹簧、关键帧表和带种子的噪声：`core/motion/springs.js`。
 

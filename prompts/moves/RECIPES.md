@@ -14,7 +14,7 @@ from the brief's own words, product and look, and name its move in the Shots tab
 follow a recipe almost 1:1 gets advice from `dev` (`harness/lib/recipe-echo.mjs`).
 
 Each recipe joins moves from [README.md](README.md). Times are film seconds. The sound column uses
-each move's own `Sound:` line: `<audio data-synth="<voice>" data-at="<s>">`, no `data-gain`. A snippet's
+each move's own `Sound:` line. Use a kit sound first (`<audio data-sfx="<name>" data-at="<s>">`), and the named synth voice (`data-synth`) only when none fits; no `data-gain`. A snippet's
 delays start at 0, so add the beat start to each one; name each beat once (`--beat-2: 1.60s`).
 Measure every rect with the layout at rest, before any `vawe.onFrame` sets a transform.
 

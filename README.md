@@ -119,7 +119,7 @@ npx vawe new my-film --template domino-run
   @keyframes rise { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
 </style>
 <h1>one page, one film</h1>
-<audio data-synth="chime" data-at="0.4" data-gain="-6"></audio>
+<audio data-sfx="notification-success-chime" data-at="0.4" data-gain="-6"></audio>
 ```
 
 - `<meta name="duration">` is the length in seconds. Everything else is what you already know.
@@ -133,8 +133,8 @@ npx vawe new my-film --template domino-run
 - The named eases are CSS variables too: `var(--ease-land)` to arrive, `var(--ease-launch)` to exit. The renderer and
   the studio set them; a plain browser does not, so there the page shows its end state with no motion.
 - Audio is `<audio>` tags with `data-at`, `data-gain` and `data-fade-out`. `loop` marks a music file the
-  user gives. `data-synth` picks a fallback effect voice from `core/audio/kit.mjs` (a recorded effect
-  comes first). The mix is offline and as written; `<meta name="loudness">` opts in to a target.
+  user gives. `data-sfx` plays a sound by name from the [CC0 effects in `sounds/`](sounds/README.md), and
+  its hit lands on `data-at`. `data-synth` picks a fallback voice from `core/audio/kit.mjs`. The mix is offline and as written; `<meta name="loudness">` opts in to a target.
 - Springs, keyframe tables and seeded noise: `core/motion/springs.js`.
 
 The whole contract, and the mistakes a first draft makes, is `AGENTS.md`. In the

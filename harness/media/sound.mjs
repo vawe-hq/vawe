@@ -11,6 +11,7 @@ import { decodeMono } from '../lib/audio-onsets.mjs';
 import { soundLevels } from '../../core/beats/levels.js';
 import { shootSvg } from '../lib/sheet-shot.mjs';
 import { readTimeline } from './timeline.mjs';
+import { voiceOf } from '../lib/static-audio.mjs';
 import { probeVideo } from './see/core.mjs';
 import { refVideo, refsDir } from '../lib/refs.mjs';
 import { whatMovesAt } from './see/events.mjs';
@@ -86,12 +87,12 @@ async function main(argv) {
     read = await readTimeline(o.input).catch((e) => die(e.message));
     const bed = read.specs.find((s) => s.role === 'music' && s.src);
     if (!bed) {
-      const rows = read.specs.map((s) => `  ${+Number(s.at).toFixed(2)} s  ${s.synth || path.basename(s.src ?? '?')}  ${s.gain} dB`);
+      const rows = read.specs.map((s) => `  ${+Number(s.hit ?? s.at).toFixed(2)} s  ${voiceOf(s)}  ${s.gain} dB`);
       console.log([`${o.input} has no music file (<audio loop src="...">): there is no beat grid, so the cuts are checked against nothing. Synth beds are banned.`, ...(rows.length ? ['Cues of the page:', ...rows] : [])].join('\n'));
       return;
     }
     file = bed.src; offset = bed.at - (bed.trim || 0);
-    cues = read.specs.filter((s) => s.role !== 'music' && s.role !== 'clip').map((s) => ({ at: s.at, voice: s.synth || path.basename(s.src ?? '?'), gain: s.gain, world: read.spans.find((w) => w.start != null && s.at >= w.start && s.at < w.end)?.id ?? null })).sort((a, b) => a.at - b.at);
+    cues = read.specs.filter((s) => s.role !== 'music' && s.role !== 'clip').map((s) => ({ at: s.hit ?? s.at, voice: voiceOf(s), gain: s.gain, world: read.spans.find((w) => w.start != null && (s.hit ?? s.at) >= w.start && (s.hit ?? s.at) < w.end)?.id ?? null })).sort((a, b) => a.at - b.at);
   }
   let sound;
   try { sound = readSound(file, { cache: !o.noCache }); } catch (e) { die(e.message); }

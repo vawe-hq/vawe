@@ -486,7 +486,7 @@
    },
    {
     "rule": "sound-voices",
-    "text": "take a recorded effect first (resources/README.md), not a synth bed or a tick on every cut",
+    "text": "take a recorded effect first (sounds/ by name), not a synth bed or a tick on every cut",
     "craft": "sound"
    }
   ],

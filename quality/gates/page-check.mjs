@@ -95,7 +95,8 @@ export function cutsAgainstBeats(cutTimes, beats, fps, lead = 0) {
   }).filter((c) => c.related);
 }
 
-const isCue = (a) => !a.loop && a.at != null && !/(^|\/)(vo|voice|narration)/i.test(a.src || '');
+// A data-sfx sound starts before its data-at by the lead to its hit, so an onset check at data-at does not fit it.
+const isCue = (a) => !a.loop && !a.sfx && a.at != null && !/(^|\/)(vo|voice|narration)/i.test(a.src || '');
 
 function pageFor(input) {
   if (input.endsWith('.html')) return input;

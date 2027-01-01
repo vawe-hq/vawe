@@ -10,21 +10,22 @@ export class UsageError extends ExitError {
   }
 }
 
-export function closest(word, options) {
-  const dist = (a, b) => {
-    const row = Array.from({ length: b.length + 1 }, (_, j) => j);
-    for (let i = 1; i <= a.length; i++) {
-      let prev = row[0];
-      row[0] = i;
-      for (let j = 1; j <= b.length; j++) {
-        const cur = row[j];
-        row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
-        prev = cur;
-      }
+export function editDistance(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cur = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
     }
-    return row[b.length];
-  };
-  const ranked = options.map((o) => [o, dist(word, o)]).sort((x, y) => x[1] - y[1]);
+  }
+  return row[b.length];
+}
+
+export function closest(word, options) {
+  const ranked = options.map((o) => [o, editDistance(word, o)]).sort((x, y) => x[1] - y[1]);
   return ranked.length && ranked[0][1] <= Math.max(2, Math.floor(word.length / 2)) ? ranked[0][0] : null;
 }
 

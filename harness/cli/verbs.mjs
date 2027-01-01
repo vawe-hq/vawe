@@ -354,11 +354,11 @@ export const VERBS = [
       { name: 'gain', type: 'number', help: 'with --sfx: dB added to the level' },
       { name: 'peak', type: 'number', help: 'with --sfx: set the loudest sample to this dBFS, for example -6 (not with --gain)' },
       { name: 'name', type: 'string', help: 'with --sfx: the output name (default: the input name)' },
-      { name: 'index', type: 'bool', help: 'instead of reading: the recorded effects in sounds/index.json; alone, each action with its count; with an action as <input> (tap, click, pour, whoosh, pop, type, swell, chime, drop, impact, tick, paper, card, switch, stamp, glitch), a picked file and the <audio> line' },
+      { name: 'index', type: 'bool', help: 'instead of reading: the recorded effects in sounds/index.json (listed in sounds/README.md); alone, each action with its count; with an action as <input> (for example tap, whoosh, paper), a picked file and the <audio> line; with words (for example "paper tear"), every effect whose name, action, tags or uses hold all of them' },
       { name: 'measure', type: 'bool', help: 'with --index: measure every file (length, peak, leading and trailing silence) and store it in sounds/index.json' },
       { name: 'lab', type: 'bool', help: 'instead of reading: render every synth cue to out/sound-lab/*.wav and open the lab to listen and mark verdicts' },
     ],
-    example: 'vawe sound assets/bed.m4a --cuts films/my-launch/page.html   |   vawe sound films/my-launch/page.html   |   vawe sound films/my-launch/page.html --at 0.8,2.75   |   vawe sound ~/Downloads/click.wav --sfx --film films/my-launch/page.html --trim 0.05,0.4 --fade-out 0.08 --pitch 3 --peak -6 --name click-high   |   vawe sound   |   vawe sound --index [tap]   |   vawe sound --lab',
+    example: 'vawe sound assets/bed.m4a --cuts films/my-launch/page.html   |   vawe sound films/my-launch/page.html   |   vawe sound films/my-launch/page.html --at 0.8,2.75   |   vawe sound ~/Downloads/click.wav --sfx --film films/my-launch/page.html --trim 0.05,0.4 --fade-out 0.08 --pitch 3 --peak -6 --name click-high   |   vawe sound   |   vawe sound --index [tap]   |   vawe sound --index "paper tear"   |   vawe sound --lab',
     build: (v, [input]) => {
       if (v.lab) return [{ script: 'harness/dev/sound-lab.mjs', args: [] }];
       if (v.measure && !v.index) throw new UsageError('--measure needs --index: usage: vawe sound --index --measure');

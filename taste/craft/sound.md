@@ -20,9 +20,9 @@ The rules are [sound-level](../rules/sound-level.md), [sound-voices](../rules/so
 
 **The rule (one owner, other docs point here).** No bed of any kind by default: no synth bed, pad, drone,
 hum or chord, and no constant texture. Sound is small sound effects on actions, like UI button sounds
-(clicks, taps, pops, short whooshes, a success chime), placed on the frame of the action. Prefer real
-recorded effects in the film's `assets/` folder (the user's own, or the sites in `resources/README.md`
-such as soundeffect-lab or Kenney); with none that fits, no cue; the short synth voices below are used only when you choose one. A music track is
+(clicks, taps, pops, short whooshes, a success chime), placed on the frame of the action. Use real
+recorded effects: the user's own first, then the kit in `sounds/` by name (`<audio data-sfx="name">`);
+with none that fits, no cue. The short synth voices below are used only when you choose one. A music track is
 used only when the user provides one (`<audio loop src=...>`). A page that writes `data-synth="bed"`
 is refused: "synth beds are banned: use a real music file (<audio loop src=...>) or no bed".
 
@@ -33,14 +33,22 @@ but a film that works silent and has sound beats the same film mute. Silence is 
 brief. Mute by habit closes a quarter of the ways a short film can hold together: the sound bridge and
 music-led structure are aural.
 
-## Pick from the index first
+## Pick from the kit first
 
-`sounds/index.json` lists recorded CC0 effects by action (tap, click, pour, whoosh, pop, type, swell, chime, drop, impact, tick, paper, card, switch, stamp, glitch).
-- `bin/vawe sound --index` counts them per action; `bin/vawe sound --index tap` picks one and prints the `<audio>` line.
-- `--index` also prints advice: actions with fewer than 3 effects, and per file clipping, over 40 percent silence, over 0.15 s leading silence. `--index --measure` stores each file's measure in the index; trim a flagged file with `--sfx --trim`.
-- Copy the file into `films/<name>/assets/sfx/`, then set `data-at` to the frame of the action.
+`sounds/` holds recorded CC0 effects, listed in [sounds/README.md](../../sounds/README.md). Most are from SFX Kit by Wyzowl. A film uses them by name:
+
+```html
+<audio data-sfx="pop-small-in" data-on="land:#card"></audio>
+```
+
+- `bin/vawe sound --index "card slide"` lists the sounds whose name, action, tags or uses hold all the words.
+- `bin/vawe sound --index pop` picks one of an action and prints the line. `bin/vawe sound --index` counts them per action.
+- The name is the file name with no extension. An unknown name fails the render and prints the closest names.
+- A kit sound has its hit measured. The hit lands on `data-at` or on the `data-on` moment. The sound starts earlier, and loses its head when the start is before 0. So `data-dur` and `data-to` are refused on it.
+- The user's own sounds win over the kit: a file of the same name in `films/<name>/assets/sfx/`, then in the folder of `<meta name="sounds" content="folder">`. Such a file starts on the second. `src="my.wav"` is always that one file.
+- Use very few effects, only where an action on screen needs one. No bed. Do not use one sound in two of the films that vawe ships.
 - No match: search with `bin/vawe check assets --kind audio`, add the CC0 file to the index, or leave the action silent.
-- Small effects on actions only. No bed.
+- `--index` also prints advice on the files of `sounds/`. `--index --measure` stores each measure and writes `sounds/README.md`.
 
 ## The mechanism
 
@@ -48,7 +56,8 @@ Audio is `<audio>` tags in the page, never played live, mixed offline by `harnes
 (`AGENTS.md` keeps the essentials).
 
 ```html
-<audio src="assets/click.wav" data-on="land:#card"></audio>                                <!-- a recorded effect on the frame #card lands -->
+<audio data-sfx="click-tap-soft" data-on="land:#card"></audio>                             <!-- a kit sound: its hit on the frame #card lands -->
+<audio src="assets/click.wav" data-on="land:#card"></audio>                                <!-- the user's own file -->
 <audio data-synth="pluck" data-at="2.4"></audio>                                            <!-- a synthesized cue -->
 <audio data-synth="impact" data-at="7.8" data-gain="-4"></audio>
 <audio src="assets/vo.wav" data-role="vo" data-at="0.5"></audio>                            <!-- ducks a music track -18 dB -->
@@ -56,7 +65,7 @@ Audio is `<audio>` tags in the page, never played live, mixed offline by `harnes
 
 - `data-on="start:<sel>"`, `land:<sel>` or `leave:<sel>` puts the cue on that element's move (start, first contact with its rest pose,
   start of its last move) and follows it when the motion is retimed; `data-at` is then an offset. `world:<id>` counts from a scene's first frame.
-- A cue is heard at its second: the mixer skips the silence a recorded file opens with, so do not trim it by hand.
+- A cue is heard at its second: the mixer skips the silence a `src` file opens with, so do not trim it by hand. A kit sound lands its hit on the second.
 - Attributes: `data-at` (s), `data-dur` (target beat duration in s, pitch-preserving stretch by default) or `data-to` (end second), `data-hp` / `data-lp` (post-stretch frequency band in Hz), `data-gain` (dB), `data-fade-in`, `data-fade-out`, `data-trim`
   and `data-trim-end` (play seconds trim to trim-end of the file; an 8 ms fade at each cut), `data-duck` (dB), `data-role`. An unknown voice or a missing file fails the render with the list.
 - `data-gain` is absolute dB and replaces the voice default: leave it off unless you move one cue on purpose.

@@ -31,6 +31,7 @@ export function fontsLine(faces) {
 
 export function soundLines(cues, gains, lengthOf) {
   return [
+    'recorded sounds come first: <audio data-sfx="NAME" data-at="s">; find a name with vawe sound --index "<words>"',
     'synth voices for <audio data-synth="NAME" data-at="s">; gain is the default dB, length is the tail in s:',
     ...Object.keys(cues).map((name) => `${name} | ${gains[name]} dB | ${lengthOf(cues[name]).toFixed(2)} s`),
   ];

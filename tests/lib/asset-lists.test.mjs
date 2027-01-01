@@ -23,7 +23,7 @@ test('fontLines: the script its last line names exists', () => {
 
 test('soundLines: one line per voice with gain and length', () => {
   const lines = soundLines({ pluck: {}, swell: {} }, { pluck: -6, swell: -4 }, () => 0.5);
-  assert.deepEqual(lines.slice(1), ['pluck | -6 dB | 0.50 s', 'swell | -4 dB | 0.50 s']);
+  assert.deepEqual(lines.slice(2), ['pluck | -6 dB | 0.50 s', 'swell | -4 dB | 0.50 s']);
 });
 
 test('parseSystemFonts groups styles per family and drops system UI and non-latin names; systemFontLines states the local() rule', async () => {

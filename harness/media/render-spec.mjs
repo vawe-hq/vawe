@@ -93,7 +93,7 @@ function pageMeasure() {
 
 function pageStatic() {
   const cues = [...document.querySelectorAll('audio')].map((a) => ({
-    src: a.getAttribute('src'), synth: a.getAttribute('data-synth'), at: a.getAttribute('data-at'), loop: a.loop,
+    src: a.getAttribute('src'), synth: a.getAttribute('data-synth'), sfx: a.getAttribute('data-sfx'), at: a.getAttribute('data-at'), loop: a.loop,
   }));
   const names = new Set();
   const grab = (style) => { for (const n of style) if (n.startsWith('--')) names.add(n); };
@@ -308,7 +308,7 @@ export function buildRenderSpec(m, file) {
   const cuts = findCuts(S, m);
   const bounds = [0, ...cuts.map((c) => c.frame), m.n];
   const hits = m.cues.filter((c) => !c.loop && c.at != null && Number.isFinite(Number(c.at)))
-    .map((c) => ({ t: r3(Number(c.at)), frame: Math.round(Number(c.at) * m.fps), name: c.synth || c.src || '', strength: null }));
+    .map((c) => ({ t: r3(Number(c.at)), frame: Math.round(Number(c.at) * m.fps), name: c.sfx || c.synth || c.src || '', strength: null }));
   const shots = [];
   for (let i = 0; i < bounds.length - 1; i++) {
     const f0 = bounds[i], f1 = bounds[i + 1];

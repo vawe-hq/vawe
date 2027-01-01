@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { decodeMono, envelopeOf, SR } from './audio-onsets.mjs';
 import { mediaDuration } from './ffprobe.mjs';
 
 const SILENCE_DB = -50;
@@ -32,11 +33,19 @@ export function summarise(durationS, peakDb, spans) {
   };
 }
 
+/** The centre of the loudest 20 ms window: where the hit of an effect lands. */
+export function loudestAt(envelope) {
+  const top = envelope.reduce((a, b) => (b.db > a.db ? b : a), { t: 0, db: -Infinity });
+  return Math.round((top.t + (top.db > -Infinity ? 0.01 : 0)) * 1000) / 1000;
+}
+
 export function measureEffect(file) {
   const durationS = mediaDuration(file);
   if (durationS === null) throw new Error(`cannot read the sound file ${file}`);
   const r = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', '-i', file, '-af', `volumedetect,silencedetect=n=${SILENCE_DB}dB:d=0.01`, '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 24 });
   const peak = /max_volume: (-?[\d.]+) dB/.exec(r.stderr);
   if (!peak) throw new Error(`cannot measure the peak of ${file}`);
-  return summarise(durationS, Number(peak[1]), parseSilences(r.stderr, durationS));
+  const { samples, error } = decodeMono(file, SR, { minSeconds: 0 });
+  if (!samples) throw new Error(`cannot decode ${file}: ${error}`);
+  return { ...summarise(durationS, Number(peak[1]), parseSilences(r.stderr, durationS)), syncS: loudestAt(envelopeOf(samples)) };
 }

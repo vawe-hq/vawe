@@ -60,10 +60,11 @@ export function parseAudioCues(html, worldSpans = []) {
     const at = worldStart != null ? +(worldStart + offset).toFixed(3) : offset;
     const synth = attr(tag, 'data-synth');
     const src = attr(tag, 'src');
+    const sfx = attr(tag, 'data-sfx');
     const gain = attr(tag, 'data-gain');
     cues.push({
       at,
-      label: synth || (src ? path.basename(src) : 'audio'),
+      label: sfx || synth || (src ? path.basename(src) : 'audio'),
       src,
       synth: Boolean(synth),
       gain: gain ? Number(gain) : null,

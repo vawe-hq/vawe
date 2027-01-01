@@ -191,7 +191,7 @@ const BED_ATTR = (tag, name) => { const m = tag.match(new RegExp(`\\b${name}\\s*
 /** The page's <audio> elements as data. `loop` is the native attribute: the music bed. */
 export function pageAudio(html) {
   return (html.match(/<audio\b[^>]*>/gi) || []).map((tag) => ({
-    src: BED_ATTR(tag, 'src'), synth: BED_ATTR(tag, 'data-synth'), at: BED_ATTR(tag, 'data-at'), trim: BED_ATTR(tag, 'data-trim'),
+    src: BED_ATTR(tag, 'src'), synth: BED_ATTR(tag, 'data-synth'), sfx: BED_ATTR(tag, 'data-sfx'), at: BED_ATTR(tag, 'data-at'), trim: BED_ATTR(tag, 'data-trim'),
     loop: /\bloop\b/i.test(tag.replace(/(["'])[^"']*\1/g, '')),
   }));
 }

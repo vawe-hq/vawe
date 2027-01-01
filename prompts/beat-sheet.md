@@ -57,9 +57,9 @@ edit moves the whole beat:
 <style>:root { --beat-1: 0s; --beat-2: 2s; }
 .word { animation-delay: calc(var(--beat-1) + 0.5s); }
 .capture { animation-delay: var(--beat-2); }</style>
-<audio data-synth="pluck" data-at="0.00"></audio>
-<audio data-synth="pluck" data-at="1.50"></audio>
-<audio data-synth="swell" data-at="1.24"></audio>
+<audio data-sfx="click-tap-soft" data-at="0.00"></audio>
+<audio data-sfx="pop-small-in" data-at="1.50"></audio>
+<audio data-sfx="whoosh-medium-soft" data-at="1.24"></audio>
 ```
 
 Sound is felt, not noticed (rule sound-level): quiet ticks at their default gains and at most one swell beat a hit on every word.
@@ -82,7 +82,7 @@ Ask in this order; the first changes the table most. A skipped question takes it
 1. **Length**: the total seconds, and about how many rows? Default: the route's length: a sting is 5 s, otherwise 20 s, 8 rows. Why: the last end s is the duration meta; a longer film than the rows has a dead tail.
 2. **Grid**: a beat grid (BPM and offset) or free timing? Default: free; cuts follow the picture. Why: with a grid every start is a beat, or two frames before one.
 3. **Exposure**: ones or twos? Default: ones. Why: UI is on ones; a drawn look is on twos.
-4. **Cues**: recorded effects or synth voices? Default: a recorded effect where one fits (`resources/README.md`), otherwise no cue; a synth voice from `core/audio/kit.mjs` only when you choose one. Why: cues come from the picture and are placed 30 ms early either way.
+4. **Cues**: recorded effects or synth voices? Default: the user's own effect, then a kit sound (`data-sfx`, `sounds/README.md`), otherwise no cue; a synth voice from `core/audio/kit.mjs` only when you choose one. Why: cues come from the picture and are placed 30 ms early either way.
 
 ## Beyond the three tables
 

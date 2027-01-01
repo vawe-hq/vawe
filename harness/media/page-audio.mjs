@@ -1,6 +1,9 @@
 // harness/media/page-audio.mjs: offline audio for page films. A page holds plain <audio> elements
 // (never played live); this reads them and mixes ONE ffmpeg graph onto the rendered video.
 //   <audio src="music.mp3" loop data-at="0" data-gain="-3" data-fade-out="0.4"></audio>   (loop = the music bed)
+//   <audio data-sfx="pop-small-in" data-on="land:#card"></audio>   (a sound by name: the film's assets/sfx/, then
+//                                                        <meta name="sounds" content="folder">, then the kit in sounds/. A kit
+//                                                        sound's hit lands on the second; see harness/lib/sound-kit.mjs)
 //   <audio data-synth="whoosh" data-at="2.4"></audio>   (voices: core/audio/kit.mjs CUES; no data-gain
 //                                                        takes the voice's DEFAULT_GAIN_DB)
 //   <audio data-synth="air" data-at="2.4" data-length="0.6"></audio>   (data-length: the move's seconds, for the
@@ -34,7 +37,8 @@ import { spectralChange, BED_RATE } from '../lib/bed-motion.mjs';
 import { decodeMono } from '../lib/audio-onsets.mjs';
 import { measureFile } from '../lib/loudness.mjs';
 import { tempoChain } from '../lib/sfx-chain.mjs';
-import { parseStaticAudioHtml, analyzeMonoPcm } from '../lib/static-audio.mjs';
+import { parseStaticAudioHtml, analyzeMonoPcm, voiceOf } from '../lib/static-audio.mjs';
+import { findSound, closestNames } from '../lib/sound-kit.mjs';
 import { CUES, DEFAULT_GAIN_DB, renderCue, renderCueStereo, normalize, normalizeStereo, encodeWav, wavDuration } from '../../core/audio/kit.mjs';
 import { isMain } from '../lib/is-main.mjs';
 import { mediaDuration, hasAudioStream } from '../lib/ffprobe.mjs';
@@ -86,23 +90,52 @@ function toFilePath(rawSrc, pageUrl, pagePath) {
  * duration: the film's seconds, by default the page's own, harness/media/page-duration.mjs)
  * `page` is an EnginePage on a loaded film. `pagePath` (the page's file) makes src resolution exact;
  * without it a src resolves against the repo root.
- * spec: { src | synth, at, gain (dB), fadeIn, fadeOut, trim, trimEnd, duck (dB or null), role, rate (<video> clips only) }
+ * spec: { src | synth, sfx, at, sync, hit, gain (dB), fadeIn, fadeOut, trim, trimEnd, duck (dB or null), role, rate (<video> clips only) }
+ * A spec with `sync` starts `sync` seconds before its `hit`, the second the page asked for.
  * A <video> with sound is a spec with role "clip" after the <audio> specs; a muted or silent one, or one with data-rate outside 0.25 to 4, adds none.
  */
-function resolveSpecs(tracks, url, pagePath, problems) {
+function soundFolders(named, url, pagePath, problems) {
+  const own = toFilePath('assets/sfx', url, pagePath);
+  if (!named) return [own];
+  const folder = toFilePath(named, url, pagePath);
+  if (!fs.existsSync(folder)) problems.push(`<meta name="sounds" content="${named}">: ${folder} does not exist`);
+  return [own, folder];
+}
+
+function sfxSpec(t, src, folders, problems) {
+  const where = `<audio data-sfx="${t.sfx}"> at ${t.at} s`;
+  if (src || t.synth) problems.push(`${where}: give one of data-sfx, src and data-synth`);
+  const found = findSound(t.sfx, folders, REPO_ROOT);
+  if (!found) {
+    problems.push(`${where}: no sound has that name. Closest: ${closestNames(t.sfx, folders, REPO_ROOT).join(' ')}. Search: vawe sound --index "<words>"`);
+    return [];
+  }
+  return [{ ...t, src: found.file, sync: found.sync, gain: t.gain ?? 0, gainSet: t.gain !== null, defaultGain: 0 }];
+}
+
+function resolveSpecs(tracks, { url, pagePath, sounds }, problems) {
+  const folders = soundFolders(sounds, url, pagePath, problems);
   return tracks.flatMap(({ src, tag, muted, ...t }) => {
     if (tag === 'video') return clipSpec({ src, muted, ...t }, url, pagePath, problems);
     const where = `<audio> at ${t.at} s`;
+    if (t.sfx) return sfxSpec(t, src, folders, problems);
     if (t.synth) {
       if (BANNED_SYNTH.has(t.synth)) problems.push(`${where}: ${BANNED_MESSAGE}`);
       else if (!CUES[t.synth]) problems.push(`${where}: data-synth="${t.synth}" is not a voice. Voices: ${Object.keys(CUES).join(' ')}`);
       return [{ ...t, gain: t.gain ?? DEFAULT_GAIN_DB[t.synth] ?? 0, gainSet: t.gain !== null, defaultGain: DEFAULT_GAIN_DB[t.synth] ?? 0 }];
     }
-    if (!src) { problems.push(`${where}: an <audio> element needs src or data-synth`); return [t]; }
+    if (!src) { problems.push(`${where}: an <audio> element needs src, data-sfx or data-synth`); return [t]; }
     const file = toFilePath(src, url, pagePath);
     if (!fs.existsSync(file)) problems.push(`${where}: src="${src}" resolved to ${file}, which does not exist`);
     return [{ ...t, src: file, gain: t.gain ?? 0, gainSet: t.gain !== null, defaultGain: 0 }];
   });
+}
+
+function alignToSync(spec) {
+  const start = spec.at - (spec.sync - spec.trim);
+  spec.hit = spec.at;
+  spec.at = +Math.max(0, start).toFixed(4);
+  if (start < 0) spec.trim = +(spec.trim - start).toFixed(4);
 }
 
 function finalizeSpecs(specs, problems) {
@@ -114,6 +147,9 @@ function finalizeSpecs(specs, problems) {
     }
     if (s.dur == null && s.length != null && s.src) s.dur = s.length;
     if (s.dur != null && !(s.dur > 0)) problems.push(`<audio> at ${s.at} s: data-dur="${s.dur}" must be positive`);
+    if (s.sync == null) continue;
+    if (s.dur != null || s.to != null) problems.push(`<audio data-sfx="${s.sfx}"> at ${s.at} s: a stretch moves the hit, so leave off data-dur, data-to and data-length`);
+    else alignToSync(s);
   }
   if (problems.length) throw new Error(problems.join('\n'), { cause: { problems } });
 }
@@ -124,7 +160,7 @@ export function readStaticPageAudio(pagePath) {
   const parsed = parseStaticAudioHtml(html);
   if (!parsed) return null;
   const problems = [];
-  const specs = resolveSpecs(parsed.tracks, null, pagePath, problems);
+  const specs = resolveSpecs(parsed.tracks, { url: null, pagePath, sounds: parsed.sounds }, problems);
   finalizeSpecs(specs, problems);
   return { specs, loudness: parsed.loudness, duration: parsed.duration };
 }
@@ -135,7 +171,7 @@ export async function readPageAudio(page, { pagePath, spans, duration } = {}) {
     const num = (el, k, d) => { const v = parseFloat(el.dataset[k]); return Number.isFinite(v) ? v : d; };
     const tracks = [...document.querySelectorAll('audio')].map((el) => ({
       src: el.getAttribute('src') || el.querySelector('source')?.getAttribute('src') || null,
-      synth: el.dataset.synth || null, on: el.dataset.on || null, length: num(el, 'length', null),
+      synth: el.dataset.synth || null, sfx: el.dataset.sfx || null, on: el.dataset.on || null, length: num(el, 'length', null),
       dur: num(el, 'dur', null), to: num(el, 'to', null), hp: num(el, 'hp', 0), lp: num(el, 'lp', 0),
       at: num(el, 'at', 0), gain: num(el, 'gain', null), fadeIn: num(el, 'fadeIn', 0), fadeOut: num(el, 'fadeOut', 0),
       trim: num(el, 'trim', 0), trimEnd: num(el, 'trimEnd', null), duck: num(el, 'duck', null), role: el.dataset.role || (el.loop ? 'music' : null),
@@ -147,10 +183,11 @@ export async function readPageAudio(page, { pagePath, spans, duration } = {}) {
     }));
     tracks.push(...clips);
     const meta = parseFloat(document.querySelector('meta[name="loudness"]')?.content);
-    return { tracks, loudness: Number.isFinite(meta) ? meta : null, url: location.href };
+    const sounds = document.querySelector('meta[name="sounds"]')?.content || null;
+    return { tracks, loudness: Number.isFinite(meta) ? meta : null, url: location.href, sounds };
   });
   const problems = [];
-  const specs = resolveSpecs(raw.tracks, raw.url, pagePath, problems);
+  const specs = resolveSpecs(raw.tracks, { url: raw.url, pagePath, sounds: raw.sounds }, problems);
   problems.push(...await startOnWorlds(page, specs.filter((s) => !MOTION_ON.test(s.on ?? '')), duration, spans));
   problems.push(...await startOnMotion(page, specs));
   finalizeSpecs(specs, problems);
@@ -247,7 +284,7 @@ export const leadOf = (pcm, rate) => analyzeMonoPcm(pcm, rate, { leadLevel: LEAD
 function materialise(spec, tmp, i) {
   if (spec.src) {
     const info = probeAudioFile(spec.src, spec.trim);
-    return { file: spec.src, seconds: info.seconds, peakDb: info.peakDb + spec.gain, lead: spec.role === 'sfx' || !spec.role ? info.lead : 0 };
+    return { file: spec.src, seconds: info.seconds, peakDb: info.peakDb + spec.gain, lead: (spec.role === 'sfx' || !spec.role) && spec.sync == null ? info.lead : 0 };
   }
   const cue = CUES[spec.synth];
   // A palette voice draws pitch, timing and detune from its seed: the index gives each use its own.
@@ -259,7 +296,7 @@ function materialise(spec, tmp, i) {
   return { file, seconds: wavDuration(samples), peakDb: 20 * Math.log10(CUE_CEILING) + spec.gain };
 }
 
-const cueOf = ({ spec, peakDb }) => ({ name: spec.synth || path.basename(spec.src), at: spec.at, peakDb, gain: spec.gain, gainSet: Boolean(spec.gainSet), defaultGain: spec.defaultGain ?? 0 });
+const cueOf = ({ spec, peakDb }) => ({ name: voiceOf(spec), at: spec.at, peakDb, gain: spec.gain, gainSet: Boolean(spec.gainSet), defaultGain: spec.defaultGain ?? 0 });
 
 const UNFIT_SFX_SECONDS = 2.5;
 
@@ -267,7 +304,7 @@ const UNFIT_SFX_SECONDS = 2.5;
 export function cueSpreadWarnings(tracks) {
   const sfx = tracks.filter(({ spec }) => spec.role === 'sfx');
   const fit = sfx.flatMap(({ spec, seconds, lead = 0 }) => {
-    if (!spec.src || spec.dur != null || spec.trimEnd != null) return [];
+    if (!spec.src || spec.sync != null || spec.dur != null || spec.trimEnd != null) return [];
     const raw = Math.max(0, seconds - spec.trim - lead);
     if (raw <= UNFIT_SFX_SECONDS) return [];
     return [`${path.basename(spec.src)} at ${spec.at} s plays raw ${raw.toFixed(2)} s with no data-dur/data-to; fit it to its beat (see harness/sfx.md)`];
@@ -441,7 +478,7 @@ export async function mixAndMux({ specs, duration, video, out, loudness = null }
   }
 }
 
-const stemName = (spec, i) => `cue-${String(i + 1).padStart(2, '0')}-${(spec.synth || path.parse(spec.src).name).replace(/[^A-Za-z0-9_-]+/g, '-')}.wav`;
+const stemName = (spec, i) => `cue-${String(i + 1).padStart(2, '0')}-${(spec.sfx || spec.synth || path.parse(spec.src).name).replace(/[^A-Za-z0-9_-]+/g, '-')}.wav`;
 
 // One cue as the mix plays it (trim, gain, fades, the music duck), shifted so the file starts on the second the cue is heard.
 function writeCue(track, i, duration, windows, dir) {
@@ -450,7 +487,7 @@ function writeCue(track, i, duration, windows, dir) {
   const chain = trackChain({ ...track, spec: { ...track.spec, at: 0 } }, 0, Math.max(0.01, duration - at), local);
   const file = path.join(dir, stemName(track.spec, i));
   run('ffmpeg', ['-y', '-loglevel', 'error', '-i', track.file, '-filter_complex', chain, '-map', '[a0]', '-c:a', 'pcm_s24le', file]);
-  return { file, at, seconds: probeSeconds(file), name: track.spec.synth || path.basename(track.spec.src), role: track.spec.role };
+  return { file, at, seconds: probeSeconds(file), name: voiceOf(track.spec), role: track.spec.role };
 }
 
 /**

@@ -14,6 +14,7 @@ const render = (page) => spawnSync(process.execPath, ['harness/media/render-page
 
 const FAILS = [
   ['invariants/invariant-audio-bad.html', /^error: <audio> at 0.5 s: data-synth="key" is not a voice/],
+  ['invariants/invariant-audio-sfx-bad.html', /^error: <audio data-sfx="pop-smal-in"> at 0.5 s: no sound has that name\. Closest: pop-small-in /],
   ['invariants/invariant-audio-missing.html', /^error: <audio> at 0.2 s: src="missing.wav" .* does not exist/],
   ['invariants/invariant-font-bad.html', /^error: \S+invariant-font-bad\.html: font not loaded: Nope: nope\.woff2: file is missing/],
   ['invariants/invariant-assert-bad.html', /^error: assert at 0.5 s failed: headline says Bye/],

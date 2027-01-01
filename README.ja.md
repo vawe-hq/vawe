@@ -98,7 +98,7 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
   @keyframes rise { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }
 </style>
 <h1>one page, one film</h1>
-<audio data-synth="chime" data-at="0.4" data-gain="-6"></audio>
+<audio data-sfx="notification-success-chime" data-at="0.4" data-gain="-6"></audio>
 ```
 
 - `<meta name="duration">` は秒単位の長さです。それ以外は、すでに知っているものばかりです。
@@ -112,7 +112,8 @@ bin/vawe dev films/<name>/page.html --studio    # open the printed address
 - 名前付きのイージングも CSS 変数です。入ってくる動きには `var(--ease-land)`、出ていく動きには `var(--ease-launch)` を使います。
   レンダラーと studio がこれらを設定します。通常のブラウザでは設定されないので、そこではページは動きなしで最終状態を表示します。
 - 音声は `<audio>` タグで、`data-at`、`data-gain`、`data-fade-out` を使います。`loop` はユーザーが渡した音楽ファイルを示します。
-  `data-synth` は `core/audio/kit.mjs` から代替の効果音の声を選びます（録音した効果音が優先です）。
+  `data-sfx` は [`sounds/` の CC0 効果音](sounds/README.md)を名前で鳴らし、音のアタックを `data-at` に合わせます。
+  `data-synth` は `core/audio/kit.mjs` から代替の合成音を選びます。
   ミックスはオフラインで、書いたとおりに行われます。`<meta name="loudness">` で目標ラウドネスを有効にできます。
 - スプリング、キーフレームテーブル、シード付きノイズ: `core/motion/springs.js`。
 

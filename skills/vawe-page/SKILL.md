@@ -52,10 +52,9 @@ A film that uses the lens (`core/surfaces/lens.js`, `prompts/moves/lens.md`; eve
 ```html
 <meta name="message" content="zero fees">    <!-- the one thing to remember -->
 <meta name="spectacle" content="6.2">        <!-- the second of the one big moment; quiet before it -->
-<audio src="assets/click.wav" data-on="land:#can"></audio>   <!-- a recorded effect on the frame #can lands; a loop src only if the user gives a track -->
+<audio data-sfx="click-tap-soft" data-on="land:#can"></audio>   <!-- a kit sound: its hit on the frame #can lands; a loop src only if the user gives a track -->
 <audio src="assets/close.wav" data-on="leave:#can" data-at="-0.03"></audio>   <!-- its exit, one frame early -->
-<audio data-synth="pluck" data-at="0.85"></audio>   <!-- a quiet tick on one key word, default gain -->
-<audio data-synth="swell" data-at="1.66"></audio>   <!-- the one soft swell, ends on the cut -->
+<audio data-synth="swell" data-at="1.66"></audio>   <!-- a synth voice, only when no recorded sound fits -->
 <audio src="assets/vo.wav" data-role="vo" data-at="1.0"></audio>
 ```
 
@@ -65,7 +64,7 @@ Tie each effect to its action with `data-on="start:<selector>"`, `land:` (the fi
 
 ## Sound is felt, not noticed
 
-A recorded effect first, otherwise no cue; a synth tick or one swell only when you choose it, never a bed (`taste/craft/sound.md`). `data-gain` is absolute dB and replaces the voice default (`DEFAULT_GAIN_DB` in `core/audio/kit.mjs`; a `src` file defaults to 0 dB): write it only to move one cue on purpose. Cue the first and the last key word, not every word. Name each beat once in CSS (`--beat-2: 1.85s`) and read it from every delay in that beat, so one edit moves the beat. What you write is what you hear: no normalising, and `<meta name="loudness" content="-14">` opts in to a delivery target. The mix warns when one cue peaks more than 6 dB above the median, and `bin/vawe check review <page> --final` warns outside -30 to -12 LUFS.
+The user's own sounds first, then the kit in `sounds/` by name (`data-sfx`, find one with `bin/vawe sound --index "<words>"`), otherwise no cue. Use very few, only where an action on screen needs one; do not reuse a sound across the films that vawe ships. A synth voice only when you choose it, never a bed (`taste/craft/sound.md`). `data-gain` is absolute dB and replaces the voice default (`DEFAULT_GAIN_DB` in `core/audio/kit.mjs`; a `src` file defaults to 0 dB): write it only to move one cue on purpose. Cue the first and the last key word, not every word. Name each beat once in CSS (`--beat-2: 1.85s`) and read it from every delay in that beat, so one edit moves the beat. What you write is what you hear: no normalising, and `<meta name="loudness" content="-14">` opts in to a delivery target. The mix warns when one cue peaks more than 6 dB above the median, and `bin/vawe check review <page> --final` warns outside -30 to -12 LUFS.
 
 ## Moves to copy
 
