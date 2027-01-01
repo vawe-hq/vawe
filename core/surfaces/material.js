@@ -1,11 +1,13 @@
 // core/surfaces/material.js: image-space material for a flat page, drawn onto a 2D canvas the page passes in.
 //
-//   import { meshGradient, grain, sheen, steam, foam, mosaic } from '/core/surfaces/material.js';
+//   import { meshGradient, grain, speckle, sheen, steam, foam, mosaic } from '/core/surfaces/material.js';
 //   vawe.onFrame((t) => { meshGradient(cv, t, { colors: ['#ff7a3d', '#7a5cff', '#ffd7a8'] }); grain(cv, t, { amount: 0.06 }); });
 //
 // Every generator is a pure function of (canvas, t, params): it keeps no state between frames and all
 // randomness comes from hash01(seed, ...). Positions and sizes are canvas pixels. A generator paints over what is
 // on the canvas (mesh gradient and foam start from their own colours; grain, sheen and steam add on top).
+
+import { rng } from '../motion/springs.js';
 
 export function hash01(a, b = 0, c = 0) {
   let h = Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca6b) ^ Math.imul(c | 0, 0xc2b2ae35);
@@ -72,6 +74,17 @@ export function grain(canvas, t, { amount = 0.06, seed = 1 } = {}) {
     }
   }
   ctx.putImageData(img, 0, 0);
+}
+
+// A still paper tooth on a clear canvas, drawn once: colour(v) gives the CSS colour of a cell for v in 0..1.
+export function speckle(canvas, { seed = 1, cell = 1, colour = (v) => `rgb(0 0 0 / ${v * 0.06})` } = {}) {
+  const ctx = canvas.getContext('2d'), random = rng(seed);
+  for (let y = 0; y < canvas.height; y += cell) {
+    for (let x = 0; x < canvas.width; x += cell) {
+      ctx.fillStyle = colour(random());
+      ctx.fillRect(x, y, cell, cell);
+    }
+  }
 }
 
 // angle is degrees (0 sweeps left to right); softness is the band half width as a share of the sweep (0.05 to 0.4).

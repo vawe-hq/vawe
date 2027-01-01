@@ -12,31 +12,31 @@
       "key": "hook1",
       "label": "Hook, first line",
       "default": "JUST",
-      "where": "WORDS.hook1 in page.html"
+      "where": "#hook .line:nth-child(1) span, WORDS.hook1 in page.html"
     },
     {
       "key": "hook2",
       "label": "Hook, second line",
       "default": "HANGING",
-      "where": "WORDS.hook2 in page.html"
+      "where": "#hook .line:nth-child(2) span, WORDS.hook2 in page.html"
     },
     {
       "key": "hook3",
       "label": "Hook, third line",
       "default": "THERE?",
-      "where": "WORDS.hook3 in page.html"
+      "where": "#hook .line:nth-child(3) span, WORDS.hook3 in page.html"
     },
     {
       "key": "work",
       "label": "Title of the first painting",
       "default": "A Matador",
-      "where": "WORDS.work in page.html"
+      "where": "#w-work, WORDS.work in page.html"
     },
     {
       "key": "workBy",
       "label": "Artist and year of the first painting",
       "default": "Édouard Manet, 1866–67. Public domain.",
-      "where": "WORDS.workBy in page.html"
+      "where": "#w-workBy, WORDS.workBy in page.html"
     },
     {
       "key": "cut",
@@ -84,31 +84,31 @@
       "key": "promise1",
       "label": "Promise, first line",
       "default": "TAKE IT",
-      "where": "WORDS.promise1 in page.html"
+      "where": "#promise .line:nth-child(1) span, WORDS.promise1 in page.html"
     },
     {
       "key": "promise2",
       "label": "Promise, second line",
       "default": "OFF THE",
-      "where": "WORDS.promise2 in page.html"
+      "where": "#promise .line:nth-child(2) span, WORDS.promise2 in page.html"
     },
     {
       "key": "promise3",
       "label": "Promise, third line",
       "default": "WALL.",
-      "where": "WORDS.promise3 in page.html"
+      "where": "#promise .line:nth-child(3) span, WORDS.promise3 in page.html"
     },
     {
       "key": "place",
       "label": "Move feature, first line",
       "default": "PUT IT",
-      "where": "WORDS.place in page.html"
+      "where": "#place .line:nth-child(1) span, WORDS.place in page.html"
     },
     {
       "key": "place2",
       "label": "Move feature, second line",
       "default": "ANYWHERE.",
-      "where": "WORDS.place2 in page.html"
+      "where": "#place .line:nth-child(2) span, WORDS.place2 in page.html"
     },
     {
       "key": "sea",
@@ -120,13 +120,13 @@
       "key": "zoomWork",
       "label": "Title of the zoomed painting",
       "default": "Wheat Field",
-      "where": "WORDS.zoomWork in page.html"
+      "where": "#w-zoomWork, WORDS.zoomWork in page.html"
     },
     {
       "key": "zoomBy",
       "label": "Artist and year of the zoomed painting",
       "default": "Van Gogh, 1889",
-      "where": "WORDS.zoomBy in page.html"
+      "where": "#w-zoomBy, WORDS.zoomBy in page.html"
     },
     {
       "key": "zoom",

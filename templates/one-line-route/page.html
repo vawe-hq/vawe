@@ -39,6 +39,7 @@
 <script type="module">
 import { rng } from '../../core/motion/springs.js';
 import { easeFn } from '../../core/motion/presets.js';
+import { speckle } from '../../core/surfaces/material.js';
 import { SCRIPT } from './assets/script.js';
 
 await document.fonts.load('900 100px "Anybody"');
@@ -510,20 +511,9 @@ const dates = (t, z) => {
   ctx.globalAlpha = 1;
 };
 
-const grain = document.createElement('canvas');
-grain.width = art.width; grain.height = art.height;
-{
-  const g = grain.getContext('2d');
-  const r = rng(9);
-  const cell = Math.max(1, Math.round(2 * K));
-  for (let y = 0; y < grain.height; y += cell) {
-    for (let x = 0; x < grain.width; x += cell) {
-      const v = r();
-      g.fillStyle = v < 0.5 ? `rgb(20 20 10 / ${(0.5 - v) * 0.2})` : `rgb(255 250 235 / ${(v - 0.5) * 0.14})`;
-      g.fillRect(x, y, cell, cell);
-    }
-  }
-}
+const tooth = document.createElement('canvas');
+tooth.width = art.width; tooth.height = art.height;
+speckle(tooth, { seed: 9, cell: Math.max(1, Math.round(2 * K)), colour: (v) => (v < 0.5 ? `rgb(20 20 10 / ${(0.5 - v) * 0.2})` : `rgb(255 250 235 / ${(v - 0.5) * 0.14})`) });
 
 vawe.onFrame((t) => {
   const s = travelled(t);
@@ -544,7 +534,7 @@ vawe.onFrame((t) => {
   dates(t, cam.z);
   counter(t, s);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(grain, 0, 0);
+  ctx.drawImage(tooth, 0, 0);
 });
 </script>
 </body>

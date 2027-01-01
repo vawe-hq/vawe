@@ -30,6 +30,7 @@
 <script type="module">
 import { rng } from '../../core/motion/springs.js';
 import { easeFn } from '../../core/motion/presets.js';
+import { speckle } from '../../core/surfaces/material.js';
 import { lettersOf, measure, cutSlabs } from './assets/cut.js';
 
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -288,19 +289,9 @@ const headline = (id, t, from, y, most, maxWidth) => {
   });
 };
 
-const grain = document.createElement('canvas');
-grain.width = art.width; grain.height = art.height;
-{
-  const g = grain.getContext('2d');
-  const r = rng(3);
-  const cell = Math.max(1, Math.round(2 * K));
-  for (let y = 0; y < grain.height; y += cell) {
-    for (let x = 0; x < grain.width; x += cell) {
-      g.fillStyle = `rgb(90 70 40 / ${r() * 0.07})`;
-      g.fillRect(x, y, cell, cell);
-    }
-  }
-}
+const tooth = document.createElement('canvas');
+tooth.width = art.width; tooth.height = art.height;
+speckle(tooth, { seed: 3, cell: Math.max(1, Math.round(2 * K)), colour: (v) => `rgb(90 70 40 / ${v * 0.07})` });
 
 vawe.onFrame((t) => {
   ctx.setTransform(K, 0, 0, K, 0, 0);
@@ -342,7 +333,7 @@ vawe.onFrame((t) => {
   headline('date', t, 6.55, 790, 17, 840);
   headline('place', t, 6.95, 945, 13, 900);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(grain, 0, 0);
+  ctx.drawImage(tooth, 0, 0);
 });
 </script>
 </body>

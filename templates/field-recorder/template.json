@@ -12,25 +12,25 @@
       "key": "hook",
       "label": "Hook, three words at most",
       "default": "Hear this?",
-      "where": "WORDS.hook in page.html"
+      "where": "#w-hook, WORDS.hook in page.html"
     },
     {
       "key": "maker",
       "label": "Maker name, one short word",
       "default": "Tolland",
-      "where": "WORDS.maker in page.html"
+      "where": "#w-maker, WORDS.maker in page.html"
     },
     {
       "key": "model",
       "label": "Model name",
       "default": "R1",
-      "where": "WORDS.model in page.html"
+      "where": "#w-model, WORDS.model in page.html"
     },
     {
       "key": "line",
       "label": "The claim; the screen splits it after each comma",
       "default": "Records places, not meetings.",
-      "where": "WORDS.line in page.html"
+      "where": "#w-line, WORDS.line in page.html"
     },
     {
       "key": "detail",
@@ -42,25 +42,25 @@
       "key": "rain",
       "label": "First place",
       "default": "Rain",
-      "where": "WORDS.rain in page.html"
+      "where": "#w-rain, WORDS.rain in page.html"
     },
     {
       "key": "market",
       "label": "Second place",
       "default": "Market",
-      "where": "WORDS.market in page.html"
+      "where": "#w-market, WORDS.market in page.html"
     },
     {
       "key": "forest",
       "label": "Third place",
       "default": "Forest",
-      "where": "WORDS.forest in page.html"
+      "where": "#w-forest, WORDS.forest in page.html"
     },
     {
       "key": "harbour",
       "label": "Fourth place",
       "default": "Harbour",
-      "where": "WORDS.harbour in page.html"
+      "where": "#w-harbour, WORDS.harbour in page.html"
     },
     {
       "key": "press",
@@ -78,13 +78,13 @@
       "key": "price",
       "label": "Price",
       "default": "$249",
-      "where": "WORDS.price in page.html"
+      "where": "#w-price, WORDS.price in page.html"
     },
     {
       "key": "ships",
       "label": "Date",
       "default": "ships 9 March",
-      "where": "WORDS.ships in page.html"
+      "where": "#w-ships, WORDS.ships in page.html"
     }
   ],
   "slots": [

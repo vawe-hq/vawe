@@ -27,8 +27,11 @@ const LINES = (W) => [
 ];
 
 export function buildType(words) {
+  const keys = Object.entries(words);
   const items = LINES(words).map(([text, layer, x, y, size, from, to, cls, widest, group]) => {
     const el = document.createElement('div');
+    const key = keys.find(([, w]) => w === text)?.[0];
+    if (key && !$('w-' + key)) el.id = 'w-' + key;
     el.className = cls; el.textContent = text;
     Object.assign(el.style, { left: x + 'px', top: y + 'px', fontSize: size + 'px' });
     $(layer).appendChild(el);

@@ -18,37 +18,37 @@
       "key": "title1",
       "label": "Big title, line 1, one short word",
       "default": "vawe",
-      "where": "WORDS.title1 in page.html"
+      "where": "#w-title1, WORDS.title1 in page.html"
     },
     {
       "key": "title2",
       "label": "Big title, line 2, one short word",
       "default": "demo",
-      "where": "WORDS.title2 in page.html"
+      "where": "#w-title2, WORDS.title2 in page.html"
     },
     {
       "key": "name",
       "label": "Name on the end card, labels and computer screen, under 14 characters",
       "default": "vawe demo",
-      "where": "WORDS.name in page.html"
+      "where": "#w-name, WORDS.name in page.html"
     },
     {
       "key": "tagline",
       "label": "End card line, under 40 characters",
       "default": "one web page, thirty-two seconds",
-      "where": "WORDS.tagline in page.html"
+      "where": "#w-tagline, WORDS.tagline in page.html"
     },
     {
       "key": "credit",
       "label": "End card small line",
       "default": "html + three.js, rendered with vawe",
-      "where": "WORDS.credit in page.html"
+      "where": "#w-credit, WORDS.credit in page.html"
     },
     {
       "key": "caption",
       "label": "Line under the two hands",
       "default": "an incoming call",
-      "where": "WORDS.caption in page.html"
+      "where": "#ht, WORDS.caption in page.html"
     },
     {
       "key": "sorry",
@@ -66,13 +66,13 @@
       "key": "row1",
       "label": "Menu row 1",
       "default": "a mixtape",
-      "where": "WORDS.row1 in page.html"
+      "where": "#w-row1, WORDS.row1 in page.html"
     },
     {
       "key": "row2",
       "label": "Menu row 2",
       "default": "a moodboard",
-      "where": "WORDS.row2 in page.html"
+      "where": "#w-row2, WORDS.row2 in page.html"
     },
     {
       "key": "question1",
@@ -90,31 +90,31 @@
       "key": "row3",
       "label": "Menu row 3",
       "default": "a daydream",
-      "where": "WORDS.row3 in page.html"
+      "where": "#w-row3, WORDS.row3 in page.html"
     },
     {
       "key": "row4",
       "label": "Menu row 4",
       "default": "an apology",
-      "where": "WORDS.row4 in page.html"
+      "where": "#w-row4, WORDS.row4 in page.html"
     },
     {
       "key": "left",
       "label": "Word at the drop, left, up to 6 letters",
       "default": "press",
-      "where": "WORDS.left in page.html"
+      "where": "#w1, WORDS.left in page.html"
     },
     {
       "key": "right",
       "label": "Word at the drop, right, up to 6 letters",
       "default": "play",
-      "where": "WORDS.right in page.html"
+      "where": "#w2, WORDS.right in page.html"
     },
     {
       "key": "found",
       "label": "Statue line, under 16 characters",
       "default": "you found it.",
-      "where": "WORDS.found in page.html"
+      "where": "#w-found, WORDS.found in page.html"
     },
     {
       "key": "typed",
@@ -126,19 +126,19 @@
       "key": "chip",
       "label": "Small chip in the prompt bar",
       "default": "▶ soundtrack on",
-      "where": "WORDS.chip in page.html"
+      "where": "#w-chip, WORDS.chip in page.html"
     },
     {
       "key": "tile1",
       "label": "Blue tile, up to 4 letters",
       "default": "html",
-      "where": "WORDS.tile1 in page.html"
+      "where": "#t1, WORDS.tile1 in page.html"
     },
     {
       "key": "tile2",
       "label": "Pink tile, up to 4 letters",
       "default": "3js",
-      "where": "WORDS.tile2 in page.html"
+      "where": "#t2, WORDS.tile2 in page.html"
     },
     {
       "key": "chat1",
@@ -168,19 +168,19 @@
       "key": "ready1",
       "label": "Message, line 1, under 12 characters",
       "default": "your film",
-      "where": "WORDS.ready1 in page.html"
+      "where": "#w-ready1, WORDS.ready1 in page.html"
     },
     {
       "key": "ready2",
       "label": "Message, line 2, under 12 characters",
       "default": "is ready.",
-      "where": "WORDS.ready2 in page.html"
+      "where": "#w-ready2, WORDS.ready2 in page.html"
     },
     {
       "key": "button",
       "label": "Message button",
       "default": "▶ watch now",
-      "where": "WORDS.button in page.html"
+      "where": "#mbtn, WORDS.button in page.html"
     },
     {
       "key": "cover",
@@ -228,25 +228,25 @@
       "key": "label1",
       "label": "Corner label, top left of the title",
       "default": "reel 01",
-      "where": "WORDS.label1 in page.html"
+      "where": "#w-label1, WORDS.label1 in page.html"
     },
     {
       "key": "label2",
       "label": "Corner label, bottom left of the title",
       "default": "a study in motion",
-      "where": "WORDS.label2 in page.html"
+      "where": "#w-label2, WORDS.label2 in page.html"
     },
     {
       "key": "label3",
       "label": "Corner label, top right",
       "default": "motion study",
-      "where": "WORDS.label3 in page.html"
+      "where": "#w-label3, WORDS.label3 in page.html"
     },
     {
       "key": "label4",
       "label": "Corner label, right of the title and bottom left",
       "default": "side a",
-      "where": "WORDS.label4 in page.html"
+      "where": "#w-label4, WORDS.label4 in page.html"
     }
   ],
   "slots": [

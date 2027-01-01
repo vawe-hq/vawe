@@ -52,7 +52,7 @@ const tiles = Array.from({ length: 4 }, (_, n) => {
   g.putImageData(d, 0, 0);
   return c;
 });
-function grain(t) {
+function flicker(t) {
   const g = $('grain').getContext('2d'), f = Math.floor(t * 24);
   for (let i = 0; i < 16; i++) g.drawImage(tiles[(i + f) % 4], (i % 4) * 480, Math.floor(i / 4) * 270);
 }
@@ -119,6 +119,6 @@ function frame(t) {
   drawPlace($('place').getContext('2d'), t);
   draw3D(t);
   drawLine($('line').getContext('2d'), t);
-  grain(t);
+  flicker(t);
 }
 vawe.onFrame(frame);
