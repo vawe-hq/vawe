@@ -17,6 +17,13 @@ function signedJwt(key) {
 }
 
 /** A client for one property. Throws a message without the key content. */
+/** An Error with Google's own reason from the body of a refused call: the status alone does not say what to fix. */
+export async function refusal(what, res) {
+  const body = await res.json().catch(() => ({}));
+  const reason = body.error?.message ?? body.error_description ?? body.error ?? 'no reason given';
+  return new Error(`${what} failed (${res.status}): ${reason}`);
+}
+
 export async function gscClient(keyPath, site) {
   const key = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
   const res = await fetch('https://oauth2.googleapis.com/token', {
@@ -25,7 +32,7 @@ export async function gscClient(keyPath, site) {
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: signedJwt(key) }),
     signal: AbortSignal.timeout(20000),
   });
-  if (!res.ok) throw new Error(`GSC token request failed (${res.status})`);
+  if (!res.ok) throw await refusal('GSC token request', res);
   const { access_token: token } = await res.json();
   const url = `https://searchconsole.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`;
   return {
@@ -36,7 +43,7 @@ export async function gscClient(keyPath, site) {
         body: JSON.stringify({ startDate: start, endDate: end, dimensions, rowLimit }),
         signal: AbortSignal.timeout(30000),
       });
-      if (!r.ok) throw new Error(`GSC query ${dimensions.join('+')} failed (${r.status})`);
+      if (!r.ok) throw await refusal(`GSC query ${dimensions.join('+')}`, r);
       return (await r.json()).rows ?? [];
     },
   };
