@@ -35,8 +35,10 @@ impl LineShaper {
     pub fn shape(&mut self, fonts: &FontRegistry, text: &str, family: &str, size: f32, weight: f32, italic: bool, letter_spacing: f32) -> Option<ShapedLine> {
         self.env.sync_fonts(fonts);
         let env = &mut self.env;
+        let names: Vec<String> = family.split(',').map(|f| f.trim().trim_matches(['"', '\'']).to_string()).collect();
+        let stack = crate::fonts::pin_generics(&names);
         let mut builder = env.layout_cx.ranged_builder(&mut env.font_cx, text, 1.0, true);
-        builder.push_default(StyleProperty::FontFamily(family.into()));
+        builder.push_default(StyleProperty::FontFamily(stack.as_str().into()));
         builder.push_default(StyleProperty::FontSize(size));
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(weight)));
         builder.push_default(StyleProperty::FontVariations(crate::text_style::optical_size(size)));
@@ -71,5 +73,23 @@ impl LineShaper {
             }
         }
         Some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_generic_family_is_the_pinned_font_as_it_is_in_layout() {
+        let mut shaper = LineShaper::new();
+        let mut glyphs = |family: &str, text: &str| -> Vec<(u64, u32)> {
+            let line = shaper.shape(&FontRegistry::default(), text, family, 40.0, 400.0, false, 0.0).unwrap();
+            line.runs.iter().flat_map(|(run, _)| run.glyphs.iter().map(|g| (run.font.blob_id, g.id))).collect()
+        };
+        for (generic, pinned) in [("monospace", "VE Mono"), ("Absent, monospace", "VE Mono"), ("sans-serif", "VE Sans"), ("serif", "VE Serif")] {
+            assert_eq!(glyphs(generic, "done! Ag"), glyphs(pinned, "done! Ag"), "{generic}");
+        }
+        assert!(glyphs("monospace", "\u{273f}").iter().all(|(_, id)| *id != 0), "the flower sign draws an empty box");
     }
 }
