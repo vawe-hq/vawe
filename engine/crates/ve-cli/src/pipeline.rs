@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock, mpsc};
@@ -91,6 +91,7 @@ struct Shared {
     gate: Mutex<()>,
     moved: Condvar,
     stages: Mutex<StageTotals>,
+    warnings: Mutex<BTreeSet<String>>,
 }
 
 impl Shared {
@@ -203,6 +204,7 @@ fn run_worker(
         }
     })();
     shared.stages.lock().unwrap_or_else(|e| e.into_inner()).merge(&stages);
+    shared.warnings.lock().unwrap_or_else(|e| e.into_inner()).extend(renderer.warnings());
     run
 }
 
@@ -211,6 +213,8 @@ pub struct Rendered {
     pub frames: u64,
     /// Summed over workers: the mean per frame is the time one worker spends on one frame.
     pub stages: StageTotals,
+    /// What the workers were warned about, each once.
+    pub warnings: BTreeSet<String>,
 }
 
 /// Renders every frame of the plan on `plan.workers` threads and writes them to `sink` in frame order, whatever the worker count.
@@ -228,6 +232,7 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
         gate: Mutex::new(()),
         moved: Condvar::new(),
         stages: Mutex::new(StageTotals::default()),
+        warnings: Mutex::new(BTreeSet::new()),
     };
     let (tx, rx) = mpsc::channel();
     let mut failure: Option<CliError> = None;
@@ -286,7 +291,8 @@ pub fn render_frames(plan: &RenderPlan, factory: &RendererFactory, sink: &mut dy
     sink.finish()?;
     let mut stages = shared.stages.into_inner().unwrap_or_else(|e| e.into_inner());
     stages.add_stage(ENCODE, encode + start.elapsed());
-    Ok(Rendered { frames: buffer.next_index(), stages })
+    let warnings = shared.warnings.into_inner().unwrap_or_else(|e| e.into_inner());
+    Ok(Rendered { frames: buffer.next_index(), stages, warnings })
 }
 
 #[cfg(test)]

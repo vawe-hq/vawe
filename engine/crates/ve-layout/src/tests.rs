@@ -433,6 +433,19 @@ fn generic_families_use_the_pinned_fonts_and_raise_no_problem() {
 }
 
 #[test]
+fn a_letter_no_font_has_is_one_warning_that_names_it() {
+    let said = font_problems("<p style='font-family:monospace'>two \u{378}\u{378} boxes</p><p style='font-family:monospace'>\u{378}</p>");
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with("warning: ") && said[0].contains("U+0378"), "{said:?}");
+}
+
+#[test]
+fn characters_that_draw_nothing_are_not_missing_letters() {
+    let said = font_problems("<p style='font-family:monospace'>a\u{200b}b\u{ad}c\u{a0}d\u{2009}e\u{fe0f}<br>f\u{200d}g</p><pre>x\n\ty</pre>");
+    assert!(said.is_empty(), "{said:?}");
+}
+
+#[test]
 fn generic_text_is_the_same_bytes_on_every_machine() {
     let (doc, tree) = lay("<p id=a style='font-family:sans-serif'>Hello</p>");
     let run = &tree.get(tree.box_of(doc.children(doc.get_element_by_id("a").unwrap())[0]).unwrap()).text.as_ref().unwrap().runs[0];

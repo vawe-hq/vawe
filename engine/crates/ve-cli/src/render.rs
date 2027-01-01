@@ -151,6 +151,11 @@ pub trait Renderer {
     fn timings(&self) -> ve_render::Timings {
         ve_render::Timings::default()
     }
+
+    /// What may look wrong in the frames drawn so far but does not stop the render, one `warning: ` line each.
+    fn warnings(&mut self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 impl Renderer for FrameRenderer {
@@ -191,6 +196,10 @@ impl Renderer for FrameRenderer {
 
     fn timings(&self) -> ve_render::Timings {
         self.inner.timings
+    }
+
+    fn warnings(&mut self) -> Vec<String> {
+        self.inner.problems().into_iter().filter(|p| p.starts_with("warning: ")).collect()
     }
 }
 
@@ -410,6 +419,9 @@ pub fn run_render(path: &Path, setup: PageSetup, opts: &RenderOpts, out: &Path) 
         None => render_frames(&plan, &factory, sink.as_mut())?,
     };
     let (n, secs) = (rendered.frames, start.elapsed().as_secs_f64());
+    for warning in &rendered.warnings {
+        eprintln!("{warning}");
+    }
     if let (Some(analyzer), Some(file)) = (&motion, &opts.motion) {
         analyzer.write(file)?;
         println!("measured motion of {n} frames at {:.2} ms per frame: {}", analyzer.ms_per_frame(), file.display());
@@ -545,6 +557,15 @@ mod tests {
         let mut sink = MemorySink::default();
         assert_eq!(render_frames(&plan, &factory, &mut sink).unwrap().frames, 5);
         assert_eq!(&sink.frames[0].data[..4], &[0x33, 0x66, 0x99, 255]);
+    }
+
+    #[test]
+    fn a_letter_no_font_has_is_told_once_whatever_the_worker_count() {
+        const HTML: &str = "<meta name=duration content=3><body><p style='font-family:monospace'>a \u{378}</p>";
+        let plan = plan_for(&PageSource::from_html(HTML, Path::new(".")), &opts(2)).unwrap();
+        let factory = || -> Result<Box<dyn Renderer>, CliError> { Ok(Box::new(FrameRenderer::new(&PageSource::from_html(HTML, Path::new(".")), (64, 36))?)) };
+        let warnings = render_frames(&plan, &factory, &mut MemorySink::default()).unwrap().warnings;
+        assert!(warnings.len() == 1 && warnings.first().unwrap().contains("U+0378"), "{warnings:?}");
     }
 
     #[test]

@@ -3,6 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { engineFailure } from '../lib/engine-page.mjs';
 import { engineBin } from '../lib/engine-locate.mjs';
+import { isWarning } from '../lib/page-errors.mjs';
 import { EXIT, ExitError } from '../lib/exit-codes.mjs';
 
 export const COLOUR_TAGS = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv'];
@@ -26,8 +27,9 @@ export function runEngineRender(args, { onFrames = () => {}, bin = engineBin() }
     child.on('error', (e) => reject(new ExitError(EXIT.ENGINE, `cannot start vawe-engine: ${e.message}`)));
     child.on('close', (code, signal) => {
       process.off('exit', stop);
-      if (code === 0) resolve(stdout.trim());
-      else reject(engineFailure({ code, signal, stderr }));
+      if (code !== 0) return reject(engineFailure({ code, signal, stderr }));
+      stderr.split('\n').filter(isWarning).forEach((line) => console.error(line));
+      resolve(stdout.trim());
     });
   });
 }

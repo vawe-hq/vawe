@@ -110,6 +110,23 @@ pub(crate) fn is_system_ui(family: &str) -> bool {
     matches!(family.to_ascii_lowercase().as_str(), "system-ui" | "-apple-system" | "blinkmacsystemfont")
 }
 
+/// Characters that draw nothing by design, so a font without them is no loss.
+fn draws_nothing(c: char) -> bool {
+    c.is_whitespace()
+        || c.is_control()
+        || matches!(c, '\u{ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}')
+}
+
+/// Warns once per character that no font of `stack` holds: glyph 0 is the font's empty box.
+pub(crate) fn note_missing<B: parley::Brush>(cluster: &parley::layout::Cluster<'_, B>, text: &str, stack: &str) {
+    if !cluster.glyphs().any(|g| g.id == 0) {
+        return;
+    }
+    for c in text.chars().filter(|c| !draws_nothing(*c)) {
+        ve_dom::diag::warn("font-family", stack, &format!("no font has the letter {c:?} (U+{:04X}), so an empty box is drawn", u32::from(c)));
+    }
+}
+
 /// A `font-family` list for parley: each generic family becomes the pinned font of that generic (`system-ui` stays the
 /// generic), each name is quoted.
 pub fn pin_generics(families: &[String]) -> String {

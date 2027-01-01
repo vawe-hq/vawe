@@ -11,7 +11,7 @@ import { isUrl } from '../lib/url.mjs';
 import { outFile } from '../lib/out-target.mjs';
 import { frameSeek, stillArgs, stillPath, stillProblem, sizeProblem } from './see/still-math.mjs';
 import { resolveDuration } from './page-duration.mjs';
-import { stopOnPageProblems } from '../lib/page-errors.mjs';
+import { pageWarningLines, stopOnPageProblems } from '../lib/page-errors.mjs';
 import { isMain } from '../lib/is-main.mjs';
 
 const die = (m) => { console.error(`error: ${m}`); process.exit(2); };
@@ -30,6 +30,7 @@ export async function pageStill(pagePath, at, out, { size } = {}) {
     await page.seek(last.t);
     await stopOnPageProblems(page, pagePath);
     await page.screenshot({ path: out });
+    for (const line of await pageWarningLines(page, pagePath)) console.error(line);
   } finally {
     await close();
   }

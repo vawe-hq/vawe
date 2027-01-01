@@ -63,6 +63,9 @@ impl LineShaper {
                     let font = run.font();
                     let blob_id = font.data.id();
                     let bytes = env.font_bytes.entry(blob_id).or_insert_with(|| Arc::new(font.data.as_ref().to_vec())).clone();
+                    for c in run.visual_clusters() {
+                        crate::fonts::note_missing(&c, &text[c.text_range()], &stack);
+                    }
                     let glyphs = gr.positioned_glyphs().map(|g| PositionedGlyph { id: g.id, x: g.x, y: g.y - base }).collect();
                     let mut r = GlyphRun::new(crate::FontRef { blob_id, index: font.index }, run.font_size(), glyphs);
                     r.normalized_coords = run.normalized_coords().iter().map(|c| c.to_bits()).collect();
@@ -91,5 +94,13 @@ mod tests {
             assert_eq!(glyphs(generic, "done! Ag"), glyphs(pinned, "done! Ag"), "{generic}");
         }
         assert!(glyphs("monospace", "\u{273f}").iter().all(|(_, id)| *id != 0), "the flower sign draws an empty box");
+    }
+
+    #[test]
+    fn a_letter_no_font_has_is_a_warning_in_canvas_text() {
+        let _ = ve_dom::diag::take_problems();
+        LineShaper::new().shape(&FontRegistry::default(), "a\u{378} b", "monospace", 40.0, 400.0, false, 0.0).unwrap();
+        let said = ve_dom::diag::take_problems();
+        assert!(said.len() == 1 && said[0].starts_with("warning: ") && said[0].contains("U+0378"), "{said:?}");
     }
 }
