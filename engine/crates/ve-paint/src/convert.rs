@@ -15,7 +15,7 @@ use lightningcss::values::position::{HorizontalPositionKeyword, VerticalPosition
 use lightningcss::values::shape::{BasicShape, FillRule, ShapeRadius};
 use lightningcss::values::size::Size2D;
 use ve_layout::Rect;
-use ve_style::typed::{self, BlendMode as StyleBlend, ComputedStyle, CornerRadius, FilterOp, TransformOp};
+use ve_style::typed::{self, BlendMode as StyleBlend, ClipPath as StyleClip, ComputedStyle, CornerRadius, FilterOp, TransformOp};
 use ve_style::{LengthCtx, Rgba};
 
 type Res<T> = Result<T, String>;
@@ -408,8 +408,23 @@ fn ellipse_path(cx: f32, cy: f32, rx: f32, ry: f32) -> String {
     format!("M {} {} A {rx} {ry} 0 1 0 {} {} A {rx} {ry} 0 1 0 {} {} Z", cx - rx, cy, cx + rx, cy, cx - rx, cy)
 }
 
+pub(crate) fn clip_text(c: &StyleClip) -> String {
+    match c {
+        StyleClip::Css(c) => css_text(c),
+        StyleClip::Path(_) => "path()".into(),
+    }
+}
+
 /// A `clip-path` basic shape as a clip in page pixels.
-pub(crate) fn clip_path(c: &ClipPath<'static>, rect: Rect, ctx: LengthCtx) -> Res<Clip> {
+pub(crate) fn clip_path(c: &StyleClip, rect: Rect, ctx: LengthCtx) -> Res<Clip> {
+    let c = match c {
+        StyleClip::Css(c) => c,
+        StyleClip::Path(d) => {
+            let mut path = kurbo::BezPath::from_svg(d).map_err(|e| format!("path() data: {e}"))?;
+            path.apply_affine(kurbo::Affine::translate((rect.x as f64, rect.y as f64)));
+            return Ok(Clip::Path(path.to_svg()));
+        }
+    };
     let (w, h) = (rect.w, rect.h);
     let ClipPath::Shape { shape, reference_box } = c else { return Err(format!("clip-path {} is not supported", css_text(c))) };
     if *reference_box != GeometryBox::BorderBox {
@@ -520,6 +535,15 @@ mod tests {
         };
         assert_eq!(clip("a"), Clip::Rect { rect: Rect { x: 30.0, y: 20.0, w: 60.0, h: 30.0 }, radii: CornerRadii::circular(5.0) });
         assert_eq!(clip("b"), Clip::Path("M 10 10 L 110 10 L 60 60 Z".into()));
+    }
+
+    #[test]
+    fn a_clip_path_path_starts_at_the_corner_of_the_box() {
+        let rect = Rect { x: 10.0, y: 20.0, w: 100.0, h: 50.0 };
+        let (doc, styles) = first("<div id=a style='clip-path: path(\"M1 2h3V9z\")'></div>");
+        let s = styles.get(doc.get_element_by_id("a").unwrap()).unwrap();
+        let moved = clip_path(s.clip_path().as_ref().unwrap(), rect, s.length_ctx()).unwrap();
+        assert_eq!(moved, Clip::Path(kurbo::BezPath::from_svg("M11 22 L14 22 L14 29 Z").unwrap().to_svg()));
     }
 
     #[test]

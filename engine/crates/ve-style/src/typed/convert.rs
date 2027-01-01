@@ -74,6 +74,7 @@ pub(crate) enum Decl {
     WillChange(Vec<String>),
     TextAnchor(TextAnchor),
     DominantBaseline(DominantBaseline),
+    ClipPath(String),
     Inert,
 }
 
@@ -620,6 +621,7 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
                 .map(|lp| Decl::UnderlineOffset(Some(lp)))
                 .map_err(|e| format!("text-underline-offset `{v}` is not supported ({})", e.kind)),
         },
+        "clip-path" => return clip_path_data(value).map(|d| d.map(Decl::ClipPath)),
         n if super::registry::INERT.contains(&n) => Ok(Decl::Inert),
         "content" => content(value.trim()).map(Decl::Content),
         "quotes" => keyword(|t| Quotes::from_css(t).map(Decl::Quotes)),
@@ -628,6 +630,29 @@ pub(crate) fn extra(name: &str, value: &str) -> Option<Res<Decl>> {
         "font-feature-settings" => font_features(value.trim()).map(Decl::Features),
         "font-optical-sizing" | "text-underline-position" => super::noop::untyped(name, &v).map(|()| Decl::Inert),
         _ => return None,
+    })
+}
+
+/// The path data of `path([nonzero | evenodd,]? <string>)`; `None` for any other value.
+fn clip_path_data(value: &str) -> Option<Res<String>> {
+    use lightningcss::values::string::CSSString;
+    let v = value.trim();
+    let args = v.get(..5).filter(|f| f.eq_ignore_ascii_case("path(")).and_then(|_| v[5..].strip_suffix(')'))?.trim();
+    let data = match args.split_once(',') {
+        Some((rule, rest)) if rule.trim().eq_ignore_ascii_case("nonzero") => rest,
+        Some((rule, _)) if rule.trim().eq_ignore_ascii_case("evenodd") => return Some(Err("path() with evenodd is not supported".into())),
+        _ => args,
+    };
+    let Ok(CSSString(data)) = CSSString::parse_string(data.trim()) else {
+        return Some(Err("invalid value: path() takes one string".into()));
+    };
+    let mut segments = svgtypes::PathParser::from(data.as_ref()).peekable();
+    if segments.peek().is_none() {
+        return Some(Err("invalid value: path() has no path data".into()));
+    }
+    Some(match segments.find_map(Result::err) {
+        Some(e) => Err(format!("invalid value: path() data: {e}")),
+        None => Ok(data.to_string()),
     })
 }
 
@@ -798,6 +823,10 @@ pub(crate) fn apply(style: &mut ComputedStyle, d: &Decl, cx: &Cx) -> Res<()> {
         }
         Decl::Quotes(v) => {
             style.quotes = *v;
+            Ok(())
+        }
+        Decl::ClipPath(v) => {
+            style.clip_path = Some(ClipPath::Path(v.clone()));
             Ok(())
         }
         Decl::Inert => Ok(()),
@@ -1076,8 +1105,13 @@ fn apply_css(s: &mut ComputedStyle, p: &P<'static>, cx: &Cx) -> Res<()> {
         P::ClipPath(v, _) => {
             s.clip_path = match v {
                 CssClipPath::None => None,
-                CssClipPath::Url(_) | CssClipPath::Shape { .. } | CssClipPath::Box(_) => Some(v.clone()),
+                CssClipPath::Url(_) | CssClipPath::Shape { .. } | CssClipPath::Box(_) => Some(ClipPath::Css(v.clone())),
             }
+        }
+        P::Unparsed(v) if v.property_id.name() == "clip-path" => {
+            let text = p.value_to_css_string(PrinterOptions::default()).map_err(|e| e.to_string())?;
+            let path = clip_path_data(&text).ok_or_else(|| format!("clip-path `{text}` is not supported"))??;
+            s.clip_path = Some(ClipPath::Path(path));
         }
         P::MixBlendMode(v) => s.mix_blend_mode = key(v, BlendMode::from_css, "mix-blend-mode")?,
         P::ZIndex(v) => {

@@ -199,9 +199,9 @@ pub(super) fn text_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, text: 
 /// own `transform` attribute.
 pub(super) fn box_attrs(doc: &Document, node: NodeId, s: &ComputedStyle, root: bool, rect: Rect) -> Vec<(&'static str, Option<String>)> {
     let clip = match s.clip_path() {
-        Some(css::ClipPath::Url(u)) => Some(format!("url({})", u.url)),
+        Some(typed::ClipPath::Css(css::ClipPath::Url(u))) => Some(format!("url({})", u.url)),
         Some(c) if !root => {
-            record("clip-path", &convert::css_text(c), "a css clip-path shape on an svg element is not supported");
+            record("clip-path", &convert::clip_text(c), "a css clip-path shape on an svg element is not supported");
             None
         }
         _ => None,
@@ -303,7 +303,7 @@ pub(super) fn named_ids(doc: &Document, styles: &StyleMap, node: NodeId) -> Vec<
                 ids.extend(u.url.strip_prefix('#').map(str::to_string));
             }
         }
-        if let Some(css::ClipPath::Url(u)) = s.clip_path() {
+        if let Some(typed::ClipPath::Css(css::ClipPath::Url(u))) = s.clip_path() {
             ids.extend(u.url.strip_prefix('#').map(str::to_string));
         }
     }

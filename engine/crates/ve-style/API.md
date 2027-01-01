@@ -37,7 +37,7 @@ Text: `font_family() &[String]`, `font_size() f32`, `font_weight() f32`, `font_s
 
 Paint: `color() Rgba`, `opacity() f32`, `transform() &[TransformOp]`, `translate() Option<(Lp, Lp)>`, `rotate() f32` (rad),
 `scale() (f32, f32)`, `transform_origin() Origin`, `filter() &[FilterOp]`, `box_shadow() &[Shadow]`,
-`clip_path() &Option<css::ClipPath<'static>>`, `mix_blend_mode()`, `isolation()`, `z_index() Option<i32>`, `visibility()`,
+`clip_path() &Option<ClipPath>` (`Css` or `Path`, the data of `path()`), `mix_blend_mode()`, `isolation()`, `z_index() Option<i32>`, `visibility()`,
 `background_color() ColorValue`, `background_image() &[css::Image<'static>]`, `border_*_style()`, `border_*_color()
 ColorValue`, `border_{top_left,top_right,bottom_right,bottom_left}_radius() CornerRadius`, `fill()/stroke() &Paint`,
 `stroke_width() f32`, `stroke_linecap()`, `stroke_linejoin()`, `object_fit()`, `object_position() Offset2`,

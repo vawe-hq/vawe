@@ -87,6 +87,11 @@ fn gpu_scenes() {
     assert_eq!(px(&f, 128, 128), [255, 0, 0, 255]);
     assert_eq!(px(&f, 5, 5), [255, 255, 255, 255]);
 
+    let empty = Clip::Path("M0 0".into());
+    let f =
+        render(&mut g, vec![layer(LayerParams { clip: Some(empty), ..Default::default() }), fill(rect(0.0, 0.0, 256.0, 256.0), RED), DisplayItem::PopLayer]);
+    assert_eq!(px(&f, 50, 50), [255, 255, 255, 255], "a clip with no area hides the layer");
+
     // multiply blend: red over grey
     let f = render(
         &mut g,

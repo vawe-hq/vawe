@@ -491,7 +491,11 @@ impl ComputedStyle {
                     list(&self.box_shadow, |s| shadow(s, cx))
                 }
             }
-            Longhand::ClipPath => self.clip_path.as_ref().map_or_else(|| "none".into(), css),
+            Longhand::ClipPath => match &self.clip_path {
+                None => "none".into(),
+                Some(ClipPath::Css(c)) => css(c),
+                Some(ClipPath::Path(d)) => format!("path(\"{d}\")"),
+            },
             Longhand::MixBlendMode => self.mix_blend_mode.as_css().into(),
             Longhand::Isolation => self.isolation.as_css().into(),
             Longhand::PointerEvents => self.pointer_events.as_css().into(),

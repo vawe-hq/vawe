@@ -238,6 +238,7 @@ fn blend(a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -> Option<P<
         (P::Custom(x), P::Custom(y)) if x.name.as_ref() == "font-variation-settings" && y.name.as_ref() == "font-variation-settings" => variations(a, b, t),
         (P::Custom(x), P::Custom(y)) if x.name.as_ref() == "outline-offset" && y.name.as_ref() == "outline-offset" => outline_offset(a, b, t),
         (P::Custom(x), P::Custom(y)) if x.name == y.name && x.name.as_ref().starts_with("stop-") => stop(x.name.as_ref(), a, b, t, cur),
+        (P::Unparsed(x), P::Unparsed(y)) if x.property_id.name() == "clip-path" && y.property_id.name() == "clip-path" => same_path(a, b),
         _ => None,
     }
 }
@@ -253,6 +254,14 @@ fn stop(name: &str, a: &P<'static>, b: &P<'static>, t: f64, cur: CurrentColor) -
         lerp(number(&x)?, number(&y)?, t).to_string()
     };
     ve_style::typed::parse_declaration(name, &mixed).ok()?.pop()
+}
+
+fn same_path(a: &P<'static>, b: &P<'static>) -> Option<P<'static>> {
+    if a == b {
+        return Some(a.clone());
+    }
+    ve_dom::diag::unsupported("clip-path", "path()", "two path() shapes cannot be blended yet; set the path for each time with window.seek");
+    None
 }
 
 fn outline_offset(a: &P<'static>, b: &P<'static>, t: f64) -> Option<P<'static>> {
@@ -469,6 +478,16 @@ mod tests {
         assert_eq!(at("clip-path", "inset(10px round 4px)", "inset(20px round 8px)", 0.5), "inset(15px round 6px)");
         assert_eq!(at("clip-path", "circle(0% at 50% 50%)", "circle(100% at 50% 50%)", 0.5), "circle(50%)");
         assert_eq!(at("clip-path", "inset(0)", "circle(50%)", 0.25), "inset(0)");
+    }
+
+    #[test]
+    fn two_different_path_clips_are_refused_between_the_keys() {
+        let (a, b) = ("path(\"M0 0h9v9z\")", "path(\"M0 0h5v5z\")");
+        ve_dom::diag::take();
+        assert_eq!(at("clip-path", a, a, 0.25), a);
+        assert!(ve_dom::diag::take().is_empty());
+        at("clip-path", a, b, 0.25);
+        assert_eq!(ve_dom::diag::take().iter().map(|u| u.property.as_str()).collect::<Vec<_>>(), ["clip-path"]);
     }
 
     #[test]

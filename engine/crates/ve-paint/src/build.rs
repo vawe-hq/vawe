@@ -338,14 +338,14 @@ impl<'a> Builder<'a> {
         }
         l.blend = convert::blend(s.mix_blend_mode());
         any |= l.blend != BlendMode::Normal;
-        let own_picture_clips = |c: &css::ClipPath| matches!(c, css::ClipPath::Url(_)) && self.layout.get(id).kind == BoxKind::Svg;
+        let own_picture_clips = |c: &typed::ClipPath| matches!(c, typed::ClipPath::Css(css::ClipPath::Url(_))) && self.layout.get(id).kind == BoxKind::Svg;
         if let Some(c) = s.clip_path().as_ref().filter(|c| !own_picture_clips(c)) {
             match convert::clip_path(c, rect, s.length_ctx()) {
                 Ok(clip) => {
                     l.clip = Some(clip);
                     any = true;
                 }
-                Err(reason) => record("clip-path", &convert::css_text(c), &reason),
+                Err(reason) => record("clip-path", &convert::clip_text(c), &reason),
             }
         }
         if s.isolation() == Isolation::Isolate {

@@ -340,8 +340,8 @@ pub fn parse_declaration(name: &str, value: &str) -> Result<Vec<P<'static>>, Str
         // lightningcss has no type for it: an animation carries it as a custom property and blends its list.
         return Ok(vec![P::parse_string(PropertyId::from(name), value, parse_opts()).map_err(|e| format!("invalid value: {}", e.kind))?.into_owned()]);
     }
-    // As above: an animation carries the stop properties as custom ones and blends them.
-    if matches!(name, "stop-color" | "stop-opacity")
+    // As above: an animation carries the stop properties as custom ones and blends them, and a `path()` clip as an unparsed one.
+    if matches!(name, "stop-color" | "stop-opacity" | "clip-path")
         && let Some(checked) = extra(name, value)
     {
         checked?;
