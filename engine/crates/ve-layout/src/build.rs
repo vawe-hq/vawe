@@ -1,7 +1,7 @@
 //! DOM and computed styles to a Taffy tree. Inline content becomes one text leaf per inline formatting context.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use parley::{FontContext, FontStyle, FontWeight, FontWidth, InlineBox, LayoutContext, StyleProperty, TextWrapMode, VerticalAlign, WhiteSpaceCollapse};
 use taffy::style_helpers::{TaffyAuto, length};
@@ -20,7 +20,7 @@ pub(crate) type TNode = taffy::NodeId;
 pub(crate) struct Env {
     pub font_cx: FontContext,
     pub layout_cx: LayoutContext<u32>,
-    pub font_bytes: HashMap<u64, Arc<Vec<u8>>>,
+    pub font_bytes: FontBytes,
     pub registered: usize,
     /// Lowercase family names of the page's `@font-face` faces.
     families: std::collections::HashSet<String>,
@@ -38,12 +38,29 @@ pub(crate) struct Env {
     pub images: Option<Arc<ve_image::ImageCache>>,
 }
 
+type FontBytes = HashMap<u64, Arc<Vec<u8>>>;
+
+/// The system fonts and the bundled faces. Finding them takes about 30 ms, so a process does it once.
+static BASE_FONTS: LazyLock<(FontContext, FontBytes)> = LazyLock::new(|| {
+    let mut font_cx = FontContext::new();
+    let mut font_bytes = HashMap::new();
+    for face in &crate::fonts::BUNDLED {
+        let data = Arc::new(face.sfnt());
+        let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
+        font_bytes.insert(blob.id(), data);
+        let info = parley::fontique::FontInfoOverride { family_name: Some(face.family), ..Default::default() };
+        font_cx.collection.register_fonts(blob, Some(info));
+    }
+    (font_cx, font_bytes)
+});
+
 impl Env {
     pub fn new() -> Self {
-        let mut env = Env {
-            font_cx: FontContext::new(),
+        let (font_cx, font_bytes) = BASE_FONTS.clone();
+        Env {
+            font_cx,
             layout_cx: LayoutContext::new(),
-            font_bytes: HashMap::new(),
+            font_bytes,
             registered: 0,
             families: Default::default(),
             checked: Default::default(),
@@ -53,15 +70,7 @@ impl Env {
             images: None,
             units: HashMap::new(),
             measuring: false,
-        };
-        for face in &crate::fonts::BUNDLED {
-            let data = Arc::new(face.sfnt());
-            let blob = parley::fontique::Blob::new(data.clone() as Arc<dyn AsRef<[u8]> + Send + Sync>);
-            env.font_bytes.insert(blob.id(), data);
-            let info = parley::fontique::FontInfoOverride { family_name: Some(face.family), ..Default::default() };
-            env.font_cx.collection.register_fonts(blob, Some(info));
         }
-        env
     }
 
     /// Returns whether the held families changed; text shaped before then is dropped.
