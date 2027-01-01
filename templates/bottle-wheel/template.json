@@ -1,0 +1,128 @@
+{
+  "id": "bottle-wheel",
+  "title": "Bottle wheel",
+  "summary": "A 10 s range ad: glass bottles ride a turning wheel, one flavour a stop, then a fast spin into the line-up.",
+  "category": "product",
+  "tier": "free",
+  "length": 10,
+  "aspect": "9:16",
+  "structure": "three flavour stops on a turning wheel, one fast spin through the range, the brake lands on six bottles under the brand",
+  "inputs": [
+    {
+      "key": "top",
+      "label": "Line over the flavour",
+      "default": "Millrace sodas",
+      "where": "#top"
+    },
+    {
+      "key": "label-brand",
+      "label": "Brand on the bottle labels",
+      "default": "MILLRACE",
+      "where": "#flavours, data-brand"
+    },
+    {
+      "key": "rim",
+      "label": "Words round the wheel",
+      "default": "PRESSED AT THE MILL   BOTTLED BY HAND   NOTHING FAKE   ",
+      "where": "#flavours, data-rim"
+    },
+    {
+      "key": "flavour-1",
+      "label": "Flavour 1: name, colours (data-ground, ink, liquid, label, band), note and fruit (stalks, root, plums, quince, leaves, slice)",
+      "default": "Rhubarb",
+      "where": "#flavours li:nth-child(1), data-name"
+    },
+    {
+      "key": "note-1",
+      "label": "Line under flavour 1",
+      "default": "Forced rhubarb and lemon.",
+      "where": "#flavours li:nth-child(1), data-note"
+    },
+    {
+      "key": "flavour-2",
+      "label": "Flavour 2: name, colours (data-ground, ink, liquid, label, band), note and fruit (stalks, root, plums, quince, leaves, slice)",
+      "default": "Ginger",
+      "where": "#flavours li:nth-child(2), data-name"
+    },
+    {
+      "key": "note-2",
+      "label": "Line under flavour 2",
+      "default": "Root ginger, brewed hot.",
+      "where": "#flavours li:nth-child(2), data-note"
+    },
+    {
+      "key": "flavour-3",
+      "label": "Flavour 3: name, colours (data-ground, ink, liquid, label, band), note and fruit (stalks, root, plums, quince, leaves, slice)",
+      "default": "Damson",
+      "where": "#flavours li:nth-child(3), data-name"
+    },
+    {
+      "key": "note-3",
+      "label": "Line under flavour 3",
+      "default": "Hedgerow damsons.",
+      "where": "#flavours li:nth-child(3), data-note"
+    },
+    {
+      "key": "flavour-4",
+      "label": "Flavour 4: name, colours (data-ground, ink, liquid, label, band), note and fruit (stalks, root, plums, quince, leaves, slice)",
+      "default": "Quince",
+      "where": "#flavours li:nth-child(4), data-name"
+    },
+    {
+      "key": "flavour-5",
+      "label": "Flavour 5: name, colours (data-ground, ink, liquid, label, band), note and fruit (stalks, root, plums, quince, leaves, slice)",
+      "default": "Sorrel",
+      "where": "#flavours li:nth-child(5), data-name"
+    },
+    {
+      "key": "flavour-6",
+      "label": "Flavour 6: name, colours (data-ground, ink, liquid, label, band), note and fruit (stalks, root, plums, quince, leaves, slice)",
+      "default": "Blood orange",
+      "where": "#flavours li:nth-child(6), data-name"
+    },
+    {
+      "key": "brand",
+      "label": "End brand name",
+      "default": "Millrace",
+      "where": "#brand"
+    },
+    {
+      "key": "sub",
+      "label": "End line",
+      "default": "Six small sodas.",
+      "where": "#sub"
+    },
+    {
+      "key": "count",
+      "label": "Last line",
+      "default": "At the mill shop",
+      "where": "#count"
+    },
+    {
+      "key": "wheel",
+      "label": "Wheel colour",
+      "default": "#16232a",
+      "where": ":root --wheel"
+    },
+    {
+      "key": "cream",
+      "label": "Rim and note colour",
+      "default": "#f6ecd9",
+      "where": ":root --cream"
+    },
+    {
+      "key": "end-ground",
+      "label": "End ground",
+      "default": "#ef6a48",
+      "where": ":root --end-ground"
+    }
+  ],
+  "tags": [
+    "drink",
+    "range",
+    "flavours",
+    "bottles",
+    "food",
+    "vertical"
+  ]
+}

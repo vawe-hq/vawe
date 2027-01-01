@@ -1,0 +1,23 @@
+{
+  "id": "one-line-route",
+  "title": "One line route",
+  "summary": "A trip recap where one line draws road, ridge, bridge, ferry and the trip name, then shows it all.",
+  "category": "explainer",
+  "tier": "free",
+  "length": 12,
+  "aspect": "16:9",
+  "structure": "one line draws through four stops and becomes each landmark, writes the trip name by hand, then the camera pulls back to the whole route",
+  "inputs": [
+    { "key": "stop-1", "label": "First stop: name | distance", "default": "Pellow Quay | 0", "where": "#stop-1" },
+    { "key": "stop-2", "label": "Second stop: name | distance", "default": "High Tarn | 148", "where": "#stop-2" },
+    { "key": "stop-3", "label": "Bridge stop: name | distance", "default": "Osier Bridge | 307", "where": "#stop-3" },
+    { "key": "stop-4", "label": "Last stop: name | distance", "default": "Gannet Light | 462", "where": "#stop-4" },
+    { "key": "title", "label": "Trip name, lowercase, written by hand", "default": "the marram way", "where": "#title" },
+    { "key": "dates", "label": "Dates line", "default": "six days in May", "where": "#dates" },
+    { "key": "unit", "label": "Distance unit", "default": "km", "where": "#unit" },
+    { "key": "sea", "label": "Sea", "default": "#1d5566", "where": ":root --sea" },
+    { "key": "land", "label": "Land", "default": "#8ea27a", "where": ":root --land" },
+    { "key": "line", "label": "Line", "default": "#fff3d8", "where": ":root --line" }
+  ],
+  "tags": ["route", "travel", "map", "trip recap", "tour dates", "line drawing", "hand lettering"]
+}

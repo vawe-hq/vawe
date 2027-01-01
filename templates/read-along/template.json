@@ -1,0 +1,23 @@
+{
+  "id": "read-along",
+  "title": "Read-along customer quote",
+  "summary": "A serif quote lights up word by word in a warm room, then the key phrase fills the frame.",
+  "category": "social-proof",
+  "tier": "free",
+  "length": 12,
+  "aspect": "16:9",
+  "structure": "a staircase quote with drawn objects in the lines lights word by word, the key phrase grows to the whole frame, then name and company",
+  "inputs": [
+    { "key": "line-1", "label": "Quote, line 1 ({needle} places the needle)", "default": "I used to {needle} redo", "where": ".line:nth-child(1)" },
+    { "key": "line-2", "label": "Quote, line 2", "default": "one seat in five.", "where": ".line:nth-child(2)" },
+    { "key": "line-3", "label": "Quote, line 3", "default": "Now I stitch it once", "where": ".line:nth-child(3)" },
+    { "key": "line-4", "label": "Quote, line 4 (*key phrase*, {chair} places the chair)", "default": "{chair} and *it stays put.*", "where": ".line:nth-child(4)" },
+    { "key": "name", "label": "Name", "default": "Edda Marlow", "where": "#name" },
+    { "key": "trade", "label": "Trade and company", "default": "upholsterer, Tallow Lane Workshop", "where": "#trade" },
+    { "key": "wall", "label": "Wall", "default": "#2a1914", "where": ":root --wall" },
+    { "key": "lamp", "label": "Lamp light", "default": "#ffb45e", "where": ":root --lamp" },
+    { "key": "paper", "label": "Lit words", "default": "#f8ead2", "where": ":root --paper" },
+    { "key": "fabric", "label": "Fabric", "default": "#b9482f", "where": ":root --fabric" }
+  ],
+  "tags": ["testimonial", "quote", "customer story", "serif", "word by word", "craft"]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "key-letters",
+  "title": "Piano key hiring post",
+  "summary": "An 8 s hiring post: giant block letters press like piano keys, then slam into the one role.",
+  "category": "launch",
+  "tier": "free",
+  "length": 8,
+  "aspect": "9:16",
+  "structure": "a hook drops in as keys, a second line pushes it out, all rows slam into the role on a new ground, then place and address come in below",
+  "inputs": [
+    { "key": "hook", "label": "Hook, rows split by |", "default": "EARLY | RISER?", "where": "#hook" },
+    { "key": "lead", "label": "Lead line, rows split by |", "default": "WE | NEED | A NEW", "where": "#lead" },
+    { "key": "role", "label": "The role", "default": "BAKER", "where": "#role" },
+    { "key": "place", "label": "Place", "default": "IN OTTERBY", "where": "#place" },
+    { "key": "address", "label": "Address", "default": "42 KILN ST", "where": "#address" },
+    { "key": "apply", "label": "How to apply", "default": "APPLY BY HAND", "where": "#apply" },
+    { "key": "ground", "label": "First ground", "default": "#ff4d1f", "where": ":root --ground" },
+    { "key": "hit", "label": "Ground on the big moment", "default": "#ffc414", "where": ":root --hit" },
+    { "key": "ink", "label": "Letters", "default": "#120d0a", "where": ":root --ink" }
+  ],
+  "tags": ["hiring", "job post", "vertical", "kinetic type", "typography", "bakery"]
+}

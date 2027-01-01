@@ -1,0 +1,346 @@
+<!doctype html>
+<html data-aspect="1:1">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="9">
+<meta name="aspect" content="1:1">
+<meta name="message" content="the shop opens on Saturday 12 June at 9 Lantern Row">
+<meta name="spectacle" content="6.2">
+<title>Crowd word</title>
+<style>
+  :root {
+    --paper: #f6f2e9;
+    --ink: #16120f;
+    --accent: #f0391c;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f6f2e9; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="A drawn queue becomes a crowd that spells a word"></canvas>
+<div hidden>
+  <p id="word">OPEN</p>
+  <p id="date">SAT 12 JUNE</p>
+  <p id="place">9 LANTERN ROW</p>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+import { lettersOf, measure, cutSlabs } from './assets/cut.js';
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PAPER = css('--paper'), INK = css('--ink'), ACCENT = css('--accent');
+const word = (id) => document.getElementById(id).textContent.trim().toUpperCase();
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const land = easeFn('land'), glide = easeFn('glide'), settle = easeFn('settle');
+const at = (t, from, dur, ease = land) => ease(clamp((t - from) / dur));
+const smooth = (u) => u * u * (3 - 2 * u);
+
+const art = document.getElementById('art');
+art.width = Math.round(innerWidth * devicePixelRatio);
+art.height = Math.round(innerHeight * devicePixelRatio);
+const ctx = art.getContext('2d');
+const K = art.width / 1080;
+
+/* ---------- where everyone ends up: the word as a ground plan ---------- */
+
+const roll = rng(1406);
+const WORD = word('word');
+const UX = 2300 / measure(WORD), UZ = 165;
+const HALF = UX * 0.75;
+const distToSegment = (px, pz, [ax, az], [bx, bz]) => {
+  const dx = bx - ax, dz = bz - az;
+  const u = clamp(((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1));
+  return Math.hypot(px - ax - u * dx, pz - az - u * dz);
+};
+const targets = [];
+for (const letter of lettersOf(WORD)) {
+  const segments = letter.strokes.flatMap((line) => line.slice(1).map((p, i) => [line[i], p])
+    .map((s) => s.map(([x, y]) => [(x - measure(WORD) / 2) * UX, (3 - y) * UZ])));
+  if (!segments.length) continue;
+  const xs = segments.flat().map((p) => p[0]);
+  for (let row = 0, z = -3 * UZ - HALF; z <= 3 * UZ + HALF; z += 54, row++) {
+    for (let x = Math.min(...xs) - HALF + (row % 2) * 19; x <= Math.max(...xs) + HALF; x += 38) {
+      const px = x + (roll() - 0.5) * 9, pz = z + (roll() - 0.5) * 10;
+      if (segments.some(([a, b]) => distToSegment(px, pz, a, b) < HALF)) targets.push([px, pz]);
+    }
+  }
+}
+
+/* ---------- everyone starts in a queue ---------- */
+
+const SPEED = 105;
+const ROWS = 13;
+const order = targets.map((_, i) => i).sort((a, b) => targets[a][1] - targets[b][1]);
+const perRow = Math.ceil(targets.length / ROWS);
+const people = [];
+for (let r = 0; r < ROWS; r++) {
+  const row = order.slice(r * perRow, (r + 1) * perRow).sort((a, b) => targets[a][0] - targets[b][0]);
+  row.forEach((index, k) => {
+    const z = 520 + r * 215 + (roll() - 0.5) * 24;
+    people.push({
+      qx: (k - row.length / 2) * (r ? 84 : 112) + (roll() - 0.5) * 22 + (r % 3) * 31 - 240,
+      qz: r ? z : 0,
+      to: targets[index],
+      go: 2.4 + roll() * 0.95,
+      pace: roll(),
+      bend: (roll() - 0.5) * 220,
+      seed: Math.floor(roll() * 1e6),
+    });
+  });
+}
+for (const p of people) {
+  const r = rng(p.seed);
+  p.h = 104 + r() * 34;
+  p.wide = 0.8 + r() * 0.5;
+  p.coat = Math.floor(r() * 4);
+  p.dark = r() < 0.72;
+  p.hat = Math.floor(r() * 6);
+  p.prop = Math.floor(r() * 7);
+  p.arrive = lerp(p.go + 1.4, 6.15, p.pace);
+  p.phase = r() * 7;
+  p.stride = 0.06 + r() * 0.016;
+}
+
+const where = (p, t) => {
+  const from = [p.qx + SPEED * Math.min(t, p.go), p.qz];
+  if (t <= p.go) return { x: from[0], z: from[1], walked: SPEED * t, moving: 1, face: 1 };
+  const u = clamp((t - p.go) / (p.arrive - p.go));
+  const e = smooth(u);
+  const dx = p.to[0] - from[0], dz = p.to[1] - from[1];
+  const len = Math.hypot(dx, dz) || 1;
+  const bow = Math.sin(e * Math.PI) * p.bend;
+  return {
+    x: from[0] + dx * e - (dz / len) * bow,
+    z: from[1] + dz * e + (dx / len) * bow,
+    walked: SPEED * p.go + len * e,
+    moving: clamp((1 - u) * 5),
+    face: dx < -30 && u < 0.97 ? -1 : 1,
+  };
+};
+
+/* ---------- the camera rises ---------- */
+
+const F = 2600;
+const camera = (t) => {
+  const u = at(t, 1.55, 3.9, settle);
+  const creep = clamp(t / 1.8);
+  const pitch = lerp(0.1 + creep * 0.03, 1.08, u);
+  const dist = Math.exp(lerp(Math.log(680 + creep * 70), Math.log(6750), u)) * (1 - 0.025 * clamp((t - 6) / 3));
+  const lead = people.find((p) => p.qz === 0 && p.qx > -260) ?? people[0];
+  const tx = lerp(lead.qx + SPEED * Math.min(t, 2.2) - 60, 0, u);
+  const ty = lerp(112, 0, u);
+  const tz = lerp(0, -60, u) + Math.sin(Math.PI * u) * 550;
+  const sin = Math.sin(pitch), cos = Math.cos(pitch);
+  return { sin, cos, cx: tx, cy: ty + dist * sin, cz: tz - dist * cos };
+};
+const project = (cam, x, y, z) => {
+  const qx = x - cam.cx, qy = y - cam.cy, qz = z - cam.cz;
+  const depth = -qy * cam.sin + qz * cam.cos;
+  if (depth < 60) return null;
+  const s = F / depth;
+  return [540 + qx * s, 540 - (qy * cam.cos + qz * cam.sin) * s, s];
+};
+
+/* ---------- a person, drawn with a wobbling pen ---------- */
+
+const shape = (points, fill, wob, closed = true) => {
+  const pts = points.map(([x, y]) => [x + (wob() - 0.5) * 2.4, y + (wob() - 0.5) * 2.4]);
+  ctx.beginPath();
+  ctx.moveTo(...pts[0]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
+  if (closed) ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  ctx.stroke();
+};
+const blob = (x, y, rx, ry, fill, wob) => shape(Array.from({ length: 11 }, (_, i) => {
+  const a = (i / 11) * Math.PI * 2;
+  return [x + Math.cos(a) * rx, y + Math.sin(a) * ry];
+}), fill, wob);
+
+const COATS = [
+  (w) => [[-12 * w, -74], [12 * w, -74], [19 * w, -30], [-19 * w, -30]],
+  (w) => [[-9 * w, -76], [9 * w, -76], [25 * w, -26], [-25 * w, -26]],
+  (w) => [[-16 * w, -72], [-9 * w, -79], [10 * w, -79], [17 * w, -72], [15 * w, -36], [-15 * w, -36]],
+  (w) => [[-11 * w, -76], [11 * w, -76], [13 * w, -22], [-13 * w, -22]],
+];
+
+const figure = (p, state, t, detail) => {
+  const wob = rng(p.seed + Math.floor(t * 7) % 3);
+  const swing = Math.sin(state.walked * p.stride + p.phase) * state.moving;
+  const bob = -Math.abs(Math.cos(state.walked * p.stride + p.phase)) * 4 * state.moving;
+  const w = p.wide;
+  ctx.lineWidth = Math.max(3.4, 1.9 / detail);
+  ctx.strokeStyle = INK;
+  const leg = (side, a) => {
+    const hip = [side * 6, -34 + bob], foot = [side * 6 + a * 22, -Math.max(0, a * side) * 7];
+    const knee = [(hip[0] + foot[0]) / 2 + 5 + Math.max(0, a) * 5, (hip[1] + foot[1]) / 2];
+    shape([hip, knee, foot, [foot[0] + 9, foot[1]]], null, wob, false);
+  };
+  leg(-1, swing);
+  leg(1, -swing);
+  ctx.save();
+  ctx.translate(0, bob);
+  shape(COATS[p.coat](w), p.dark ? INK : PAPER, wob);
+  if (!p.dark && p.coat % 2 === 0) for (const y of [-64, -52, -42]) shape([[-13 * w, y], [13 * w, y]], null, wob, false);
+  const arm = (side) => shape([[side * 11 * w, -70], [side * (19 * w) + swing * side * 7, -54], [side * 17 * w + swing * side * 16, -39]], null, wob, false);
+  arm(-1);
+  if (p.reach) shape([[11 * w, -70], [34, -68], [58, -58]], null, wob, false);
+  else arm(1);
+  if (p.prop === 1) shape([[15 * w + swing * 14, -38], [27 * w + swing * 14, -38], [29 * w + swing * 14, -20], [13 * w + swing * 14, -20]], PAPER, wob);
+  if (p.prop === 2) shape([[-18 * w, -40], [-30, -2]], null, wob, false);
+  const head = p.h - 74;
+  const cy = -76 - head / 2;
+  blob(2, cy, head * 0.46, head * 0.5, PAPER, wob);
+  if (p.hat === 0) shape([[-13, cy - 10], [17, cy - 12], [11, cy - 34], [-8, cy - 33]], INK, wob);
+  if (p.hat === 1) blob(-6, cy - 20, 9, 8, INK, wob);
+  if (p.hat === 2) shape([[-15, cy - 7], [-9, cy - 22], [7, cy - 24], [17, cy - 9], [29, cy - 8]], INK, wob);
+  if (p.hat === 3) for (let i = 0; i < 6; i++) blob(-13 + i * 5.5, cy - 14 - Math.sin(i) * 3, 6, 6, null, wob);
+  if (p.hat === 4) shape([[-19, cy - 11], [-9, cy - 14], [-7, cy - 25], [10, cy - 25], [12, cy - 14], [23, cy - 11]], PAPER, wob);
+  if (p.hat === 5) shape([[-14, cy + 12], [-17, cy - 10], [-4, cy - 20], [14, cy - 15], [16, cy - 5], [-6, cy - 9]], INK, wob);
+  if (detail > 1) {
+    ctx.fillStyle = INK;
+    for (const x of [5, 13]) { ctx.beginPath(); ctx.arc(x, cy - 1, 1.9, 0, 7); ctx.fill(); }
+    shape([[6, cy + 9], [10, cy + 11], [14, cy + 8]], null, wob, false);
+  }
+  ctx.restore();
+};
+
+/* ---------- the dog that leaves ---------- */
+
+const dogWhere = (t) => {
+  const start = [720, 560], end = [900, 980];
+  const e = smooth(clamp((t - 6.35) / 1.7));
+  return { x: lerp(start[0], end[0], e), z: lerp(start[1], end[1], e), walked: Math.hypot(end[0] - start[0], end[1] - start[1]) * e, moving: clamp(Math.sin(e * Math.PI) * 3) };
+};
+const dog = (cam, t) => {
+  const show = at(t, 6.25, 0.35);
+  if (show <= 0) return;
+  const d = dogWhere(t);
+  const p = project(cam, d.x, 0, d.z);
+  if (!p) return;
+  const wob = rng(77 + Math.floor(t * 7) % 3);
+  const k = p[2] * 2.3 * show;
+  const swing = Math.sin(d.walked * 0.055) * d.moving;
+  const wag = Math.sin(t * 14) * 12;
+  ctx.save();
+  ctx.translate(p[0], p[1]);
+  ctx.scale(k, k);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 9;
+  for (const [x, a] of [[-70, swing], [-45, -swing], [45, -swing], [70, swing]]) shape([[x, -62], [x + a * 24, -4], [x + a * 24 + 16, -2]], null, wob, false);
+  shape([[-92, -118], [-40, -132], [56, -122], [88, -100], [80, -62], [20, -50], [-66, -54], [-96, -82]], PAPER, wob);
+  shape([[-92, -112], [-122, -140 + wag], [-128, -168 + wag]], null, wob, false);
+  blob(96, -150, 44, 38, PAPER, wob);
+  shape([[118, -168], [164, -148], [160, -128], [114, -130]], PAPER, wob);
+  blob(164, -148, 10, 9, INK, wob);
+  shape([[78, -182], [52, -160], [58, -112], [82, -132]], INK, wob);
+  ctx.fillStyle = INK;
+  ctx.beginPath(); ctx.arc(110, -160, 5, 0, 7); ctx.fill();
+  blob(-30, -96, 20, 15, INK, wob);
+  ctx.strokeStyle = ACCENT;
+  ctx.lineWidth = 17;
+  shape([[66, -126], [88, -106], [112, -114]], null, wob, false);
+  ctx.lineWidth = 8;
+  const trail = Math.sin(t * 6) * 14;
+  shape([[70, -116], [24, -24 + trail], [-50, 6], [-110, -6 - trail], [-158, -22]], null, wob, false);
+  ctx.restore();
+  chaser(cam, t, d);
+};
+const owner = { h: 124, wide: 1, coat: 2, dark: false, hat: 0, prop: 0, phase: 1, stride: 0.07, seed: 912, reach: true };
+const chaser = (cam, t, d) => {
+  const u = at(t, 6.9, 1.4, settle);
+  if (u <= 0) return;
+  const p = project(cam, lerp(340, d.x - 590, u), 0, lerp(640, d.z - 50, u));
+  if (!p) return;
+  ctx.save();
+  ctx.translate(p[0], p[1]);
+  const k = p[2] * 2.3;
+  ctx.scale(k, k);
+  ctx.rotate(0.2);
+  figure(owner, { walked: u * 600, moving: clamp((1 - u) * 4) }, t, k);
+  ctx.restore();
+};
+
+/* ---------- lettering and paper ---------- */
+
+const headline = (id, t, from, y, most, maxWidth) => {
+  const text = word(id);
+  const unit = Math.min(most, maxWidth / measure(text));
+  const x0 = 540 - (measure(text) * unit) / 2;
+  lettersOf(text).forEach((letter, i) => {
+    const u = at(t, from + i * 0.045, 0.3);
+    if (u <= 0) return;
+    const cx = (letter.strokes.flat().reduce((a, q) => a + q[0], 0) / (letter.strokes.flat().length || 1)) * unit;
+    ctx.save();
+    ctx.globalAlpha = clamp(u * 2);
+    ctx.translate(x0 + cx, y + 3 * unit + (1 - u) * 34);
+    ctx.rotate(Math.sin(i * 12.9) * 0.035);
+    ctx.translate(-cx, -3 * unit);
+    ctx.fillStyle = INK;
+    cutSlabs(ctx, letter.strokes, unit, rng(500 + i * 13 + from * 100));
+    ctx.restore();
+  });
+};
+
+const grain = document.createElement('canvas');
+grain.width = art.width; grain.height = art.height;
+{
+  const g = grain.getContext('2d');
+  const r = rng(3);
+  const cell = Math.max(1, Math.round(2 * K));
+  for (let y = 0; y < grain.height; y += cell) {
+    for (let x = 0; x < grain.width; x += cell) {
+      g.fillStyle = `rgb(90 70 40 / ${r() * 0.07})`;
+      g.fillRect(x, y, cell, cell);
+    }
+  }
+}
+
+vawe.onFrame((t) => {
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  ctx.fillStyle = PAPER;
+  ctx.fillRect(0, 0, 1080, 1080);
+  const cam = camera(t);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const hop = t > 6.2 ? Math.max(0, Math.sin((t - 6.2) * 11)) * Math.exp(-(t - 6.2) * 3.2) : 0;
+
+  const seen = [];
+  for (const p of people) {
+    const state = where(p, t);
+    const ripple = t > 6.2 ? Math.max(0, Math.sin((t - 7.7 - (p.to[0] + 1200) / 3000) * 9)) * (t > 7.7 + (p.to[0] + 1200) / 3000 && t < 8.05 + (p.to[0] + 1200) / 3000 ? 1 : 0) : 0;
+    const foot = project(cam, state.x, (hop + ripple * 0.5) * 55, state.z);
+    if (foot && foot[0] > -250 * foot[2] && foot[0] < 1080 + 250 * foot[2] && foot[1] > -20 && foot[1] < 1080 + 170 * foot[2]) seen.push({ p, state, foot });
+  }
+  seen.sort((a, b) => b.state.z - a.state.z);
+
+  ctx.strokeStyle = `rgb(60 45 30 / ${lerp(0.06, 0.11, at(t, 1.5, 2))})`;
+  for (const { p, state } of seen) {
+    const a = project(cam, state.x, 0, state.z), b = project(cam, state.x + p.h * 1.05, 0, state.z - p.h * 0.55);
+    if (!a || !b) continue;
+    ctx.lineWidth = 26 * a[2] * p.wide;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+
+  for (const { p, state, foot } of seen) {
+    ctx.save();
+    ctx.translate(foot[0], foot[1]);
+    const s = foot[2];
+    const tall = s * lerp(1, 0.72, clamp((cam.sin - 0.15) / 0.7));
+    ctx.scale(s * state.face, tall);
+    figure(p, state, t, s);
+    ctx.restore();
+  }
+
+  dog(cam, t);
+  headline('date', t, 6.55, 790, 17, 840);
+  headline('place', t, 6.95, 945, 13, 900);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(grain, 0, 0);
+});
+</script>
+</body>
+</html>

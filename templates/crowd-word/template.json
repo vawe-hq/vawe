@@ -1,0 +1,19 @@
+{
+  "id": "crowd-word",
+  "title": "Crowd spells the word",
+  "summary": "A hand-drawn queue rises into hundreds of walkers who spell your word, then the date and place.",
+  "category": "launch",
+  "tier": "free",
+  "length": 9,
+  "aspect": "1:1",
+  "structure": "close on a walking queue, the camera rises over hundreds, they settle into the word, a dog walks out, date and place are cut in below",
+  "inputs": [
+    { "key": "word", "label": "The word the crowd spells (3 to 6 letters)", "default": "OPEN", "where": "#word" },
+    { "key": "date", "label": "Date", "default": "SAT 12 JUNE", "where": "#date" },
+    { "key": "place", "label": "Place", "default": "9 LANTERN ROW", "where": "#place" },
+    { "key": "paper", "label": "Paper", "default": "#f6f2e9", "where": ":root --paper" },
+    { "key": "ink", "label": "Pen", "default": "#16120f", "where": ":root --ink" },
+    { "key": "accent", "label": "The dog's collar and lead", "default": "#f0391c", "where": ":root --accent" }
+  ],
+  "tags": ["crowd", "opening", "drop", "teaser", "hand drawn", "square", "word reveal"]
+}

@@ -1,0 +1,128 @@
+{
+  "id": "track-card",
+  "title": "Track card",
+  "summary": "A 7.4 s sprint result: a foil card turns, races down a ruler track, and the time fills the frame.",
+  "category": "social-proof",
+  "tier": "free",
+  "length": 7.4,
+  "aspect": "9:16",
+  "structure": "a foil card turns to its front, a slanted wipe to a night track, the card races, the camera pushes in for the last 20 m, the time fills the frame",
+  "inputs": [
+    {
+      "key": "first",
+      "label": "First name, large",
+      "default": "TAMSIN",
+      "where": "#first span"
+    },
+    {
+      "key": "last",
+      "label": "Last name, large",
+      "default": "REYE",
+      "where": "#last span and #card-name"
+    },
+    {
+      "key": "full-name",
+      "label": "Full name, track and result screens",
+      "default": "Tamsin Reye",
+      "where": "#runner-name and #who-name"
+    },
+    {
+      "key": "club-code",
+      "label": "Club code, three letters",
+      "default": "HBR",
+      "where": "#code, #runner-club, #who-club"
+    },
+    {
+      "key": "club",
+      "label": "Club name on the card",
+      "default": "Harbour Road Athletics",
+      "where": "#card-club"
+    },
+    {
+      "key": "event",
+      "label": "Event",
+      "default": "100 m final",
+      "where": "#event-name and #what-event"
+    },
+    {
+      "key": "place",
+      "label": "Meet name",
+      "default": "Harbour Road meet",
+      "where": "#event-place"
+    },
+    {
+      "key": "lane",
+      "label": "Lane",
+      "default": "lane 4",
+      "where": "#lane and #runner-club"
+    },
+    {
+      "key": "time",
+      "label": "Time in seconds, two decimals (drives the clock)",
+      "default": "10.84",
+      "where": "#back-time"
+    },
+    {
+      "key": "reaction",
+      "label": "Stat 1: reaction in seconds",
+      "default": "0.131",
+      "where": "#stat-1 and #back-1"
+    },
+    {
+      "key": "speed",
+      "label": "Stat 2: top speed",
+      "default": "38.1",
+      "where": "#stat-2 and #back-2"
+    },
+    {
+      "key": "note",
+      "label": "Result note",
+      "default": "club record",
+      "where": "#what-note"
+    },
+    {
+      "key": "paper",
+      "label": "Light ground",
+      "default": "#dfe8e3",
+      "where": ":root --paper"
+    },
+    {
+      "key": "ink",
+      "label": "Dark ink",
+      "default": "#101820",
+      "where": ":root --ink"
+    },
+    {
+      "key": "night",
+      "label": "Track night",
+      "default": "#0d1a1f",
+      "where": ":root --night"
+    },
+    {
+      "key": "track",
+      "label": "Track colour",
+      "default": "#ff5126",
+      "where": ":root --track"
+    },
+    {
+      "key": "chalk",
+      "label": "Lane lines and clock",
+      "default": "#eef5f0",
+      "where": ":root --chalk"
+    },
+    {
+      "key": "volt",
+      "label": "Card highlight",
+      "default": "#c9ff4a",
+      "where": ":root --volt"
+    }
+  ],
+  "tags": [
+    "sport",
+    "athlete",
+    "result",
+    "running",
+    "card",
+    "vertical"
+  ]
+}

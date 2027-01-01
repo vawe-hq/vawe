@@ -1,0 +1,180 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="10">
+<meta name="aspect" content="16:9">
+<meta name="message" content="Saltworks opens on 14 June">
+<meta name="spectacle" content="8.3">
+<title>Swap field</title>
+<style>
+  @font-face { font-family: "Unbounded"; src: url("assets/Unbounded.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --dark: #222b12;
+    --light: #ffb4c8;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--dark); }
+  canvas { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-family: "Unbounded"; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="words" hidden>
+  <span id="lead">Doors open in</span>
+  <span id="name">SALTWORKS</span>
+  <span id="kind">Sound and print fair</span>
+  <span id="date">14 June</span>
+  <span id="place">Pier 9, Osthaven</span>
+</div>
+
+<script type="module">
+import { easeFn } from '../../core/motion/presets.js';
+await document.fonts.load('900 100px "Unbounded"');
+await document.fonts.load('600 100px "Unbounded"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const swap = easeFn('swap'), land = easeFn('land');
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const DARK = css('--dark'), LIGHT = css('--light');
+const word = (id) => $(`#${id}`).textContent.trim();
+const mod = (a, n) => ((a % n) + n) % n;
+
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+const scale = vh / 1080;
+const canvas = $('#c');
+canvas.style.transform = `scale(${scale})`;
+canvas.style.left = `${(innerWidth - 1920 * scale) / 2}px`;
+const dpr = (devicePixelRatio || 1) * scale;
+canvas.width = Math.round(1920 * dpr); canvas.height = Math.round(1080 * dpr);
+const g = canvas.getContext('2d');
+
+const CELL = 24, COLS = 80, ROWS = 45;
+
+// A digit is read back from a canvas of one pixel per cell, so its edges step on the grid.
+const digitMask = (text) => {
+  const c = document.createElement('canvas');
+  c.width = COLS; c.height = ROWS;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.font = '900 36px "Unbounded"';
+  const m = x.measureText(text);
+  const k = 37 / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+  x.font = `900 ${36 * k}px "Unbounded"`;
+  const n = x.measureText(text);
+  x.fillStyle = '#000';
+  x.fillText(text, (c.width - (n.actualBoundingBoxRight - n.actualBoundingBoxLeft)) / 2 - 0, (c.height + n.actualBoundingBoxAscent - n.actualBoundingBoxDescent) / 2);
+  const data = x.getImageData(0, 0, c.width, c.height).data;
+  return (cx, cy) => data[(cy * c.width + cx) * 4 + 3] > 120;
+};
+const digits = ['3', '2', '1'].map(digitMask);
+
+const stairs = (x, y, t, speed) => mod(Math.floor(x / 5) + Math.floor(y / 4) - Math.floor(t * speed), 9) < 3;
+
+const SCENES = [
+  { at: -1, lit: (x, y, t) => stairs(x, y, t, 5) },
+  { at: 1.4, lit: (x, y) => digits[0](x, y) },
+  { at: 2.7, lit: (x, y) => !digits[1](x, y) },
+  { at: 4.0, lit: (x, y) => digits[2](x, y) },
+  { at: 5.3, lit: (x, y, t) => mod(Math.floor(y / 4) + (Math.floor(y / 4) % 2 ? 1 : -1) * Math.floor((x + (Math.floor(y / 4) % 2 ? -1 : 1) * t * 9) / 10), 2) === 0 && (y < 12 || y >= 32) },
+];
+const SWEEP = 0.55;
+const front = (k, x, y) => {
+  const bx = Math.floor(x / 4) * 4, by = Math.floor(y / 4) * 4;
+  if (k === 2) return (COLS - bx + by) / (COLS + ROWS);
+  if (k === 3) return Math.max(Math.abs(bx + 2 - COLS / 2), Math.abs(by + 2 - ROWS / 2) * 1.6) / 42;
+  if (k === 4) return (by + (Math.floor(bx / 4) % 2) * 8) / (ROWS + 8);
+  return (bx + by) / (COLS + ROWS);
+};
+
+const field = (t, pal) => {
+  const ground = [pal[0], pal[1]];
+  const marks = [new Path2D(), new Path2D()];
+  g.fillStyle = ground[0];
+  g.fillRect(0, 0, 1920, 1080);
+  const blocks = new Path2D();
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    let k = 0;
+    while (k + 1 < SCENES.length && t >= SCENES[k + 1].at + front(k + 1, x, y) * SWEEP) k += 1;
+    const edge = k + 1 < SCENES.length && t >= SCENES[k + 1].at + front(k + 1, x, y) * SWEEP - 0.07;
+    const lit = SCENES[k].lit(x, y, t) !== edge;
+    const ring = Math.max(Math.abs(x - 39.5), Math.abs(y - 22) * 1.6);
+    const flat = mod(Math.floor((ring - t * 10) / 6), 2) === 0;
+    const px = x * CELL, py = y * CELL;
+    if (lit) blocks.rect(px, py, CELL, CELL);
+    const m = marks[lit ? 1 : 0];
+    if (flat !== lit) m.rect(px + 5, py + 9, 14, 6); else m.rect(px + 9, py + 5, 6, 14);
+  }
+  g.fillStyle = ground[1]; g.fill(blocks);
+  g.fillStyle = ground[1]; g.fill(marks[0]);
+  g.fillStyle = ground[0]; g.fill(marks[1]);
+};
+
+const measure = (text, weight, size) => { g.font = `${weight} ${size}px "Unbounded"`; return g.measureText(text); };
+const fitSize = (text, weight, size, max) => Math.min(size, (size * max) / measure(text, weight, size).width);
+const snap = (v) => Math.round(v / CELL) * CELL;
+
+// A plain box that opens in whole cells, then its words rise into it.
+const box = (t, at, { x, y, w, h, text, size, weight = 600, fill, ink, align = 'center' }) => {
+  const open = swap(clamp((t - at) / 0.4));
+  if (open <= 0) return;
+  const width = snap(w * open);
+  const left = align === 'left' ? x : x + snap((w - width) / 2);
+  g.fillStyle = fill; g.fillRect(left, y, width, h);
+  const s = fitSize(text, weight, size, w - 60);
+  g.save(); g.beginPath(); g.rect(left, y, width, h); g.clip();
+  g.font = `${weight} ${s}px "Unbounded"`;
+  const m = g.measureText(text);
+  const base = y + (h + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  const rise = (1 - land(clamp((t - at - 0.15) / 0.55))) * h;
+  g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillText(text, x + w / 2, base + rise);
+  g.restore();
+};
+
+const pairWidth = (text, size, weight, max) => snap(Math.min(max, measure(text, weight, size).width + 90));
+
+const boxes = (t, pal) => {
+  const [dark, light] = pal;
+  if (t < 2.05) {
+    const gone = swap(clamp((t - 1.4) / 0.4));
+    const leadW = pairWidth(word('lead'), 62, 600, 1200), nameW = pairWidth(word('name'), 104, 900, 1500);
+    g.save(); g.translate(0, -snap(gone * 900));
+    box(t, -1, { x: snap((1920 - nameW) / 2), y: 384, w: nameW, h: 192, text: word('name'), size: 104, weight: 900, fill: light, ink: dark });
+    box(t, 0.35, { x: snap((1920 - leadW) / 2), y: 600, w: leadW, h: 120, text: word('lead'), size: 62, fill: dark, ink: light });
+    g.restore();
+  }
+  if (t > 5.3) {
+    const size = fitSize(word('name'), 900, 250, 1650);
+    box(t, 5.35, { x: 96, y: 360, w: 1728, h: 336, text: word('name'), size, weight: 900, fill: light, ink: dark });
+    box(t, 5.85, { x: 96, y: 216, w: pairWidth(word('kind'), 54, 600, 1200), h: 120, text: word('kind'), size: 54, fill: dark, ink: light, align: 'left' });
+    const dateW = pairWidth(word('date'), 76, 900, 800);
+    box(t, 6.2, { x: 96, y: 720, w: dateW, h: 144, text: word('date'), size: 76, weight: 900, fill: dark, ink: light, align: 'left' });
+    box(t, 6.45, { x: 96 + dateW + 24, y: 720, w: 1704 - dateW, h: 144, text: word('place'), size: 70, fill: light, ink: dark, align: 'left' });
+  }
+};
+
+const paint = (t, pal) => { field(t, pal); boxes(t, pal); };
+
+const LAST = 8.3;
+vawe.onFrame((t) => {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const reach = clamp((t - LAST) / 0.8);
+  if (reach < 1) paint(t, [DARK, LIGHT]);
+  if (reach > 0) {
+    g.save();
+    if (reach < 1) {
+      const clip = new Path2D();
+      const r = Math.floor(swap(reach) * 18) * 120;
+      for (let k = 0; k * 120 <= r; k++) {
+        const half = r - k * 120;
+        clip.rect(960 - half - 72, 528 - (k + 1) * 72, 2 * half + 144, 2 * (k + 1) * 72);
+      }
+      g.clip(clip);
+    }
+    paint(t, [LIGHT, DARK]);
+    g.restore();
+  }
+});
+</script>
+</body>
+</html>

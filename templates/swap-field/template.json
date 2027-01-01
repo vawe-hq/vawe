@@ -1,0 +1,62 @@
+{
+  "id": "swap-field",
+  "title": "Swap field",
+  "summary": "A 10 s countdown in two colours: waves invert a field of tiny marks into 3, 2, 1, then the event name and date.",
+  "category": "launch",
+  "tier": "free",
+  "length": 10,
+  "aspect": "16:9",
+  "structure": "stripes drift behind the name, three waves build 3, 2, 1, the name, date and place open in boxes, one last wave inverts everything",
+  "inputs": [
+    {
+      "key": "name",
+      "label": "Event name",
+      "default": "SALTWORKS",
+      "where": "#name"
+    },
+    {
+      "key": "lead",
+      "label": "Line under the name before the count",
+      "default": "Doors open in",
+      "where": "#lead"
+    },
+    {
+      "key": "kind",
+      "label": "What it is",
+      "default": "Sound and print fair",
+      "where": "#kind"
+    },
+    {
+      "key": "date",
+      "label": "Date",
+      "default": "14 June",
+      "where": "#date"
+    },
+    {
+      "key": "place",
+      "label": "Place",
+      "default": "Pier 9, Osthaven",
+      "where": "#place"
+    },
+    {
+      "key": "dark",
+      "label": "Dark colour",
+      "default": "#222b12",
+      "where": ":root --dark"
+    },
+    {
+      "key": "light",
+      "label": "Light colour",
+      "default": "#ffb4c8",
+      "where": ":root --light"
+    }
+  ],
+  "tags": [
+    "countdown",
+    "event",
+    "two colour",
+    "pattern",
+    "launch",
+    "date"
+  ]
+}

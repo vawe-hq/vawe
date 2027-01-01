@@ -1,0 +1,547 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="16:9">
+<meta name="message" content="one trip, four stops, one line">
+<meta name="spectacle" content="9.6">
+<title>One line route</title>
+<style>
+  @font-face { font-family: "Anybody"; src: url("assets/Anybody.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --sea: #1d5566;
+    --land: #8ea27a;
+    --hill: #c0623e;
+    --field: #e2b45c;
+    --line: #fff3d8;
+    --ink: #17262c;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1d5566; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="A trip drawn as one line"></canvas>
+<div hidden>
+  <p id="stop-1">Pellow Quay | 0</p>
+  <p id="stop-2">High Tarn | 148</p>
+  <p id="stop-3">Osier Bridge | 307</p>
+  <p id="stop-4">Gannet Light | 462</p>
+  <p id="title">the marram way</p>
+  <p id="dates">six days in May</p>
+  <p id="unit">km</p>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+import { SCRIPT } from './assets/script.js';
+
+await document.fonts.load('900 100px "Anybody"');
+await document.fonts.load('600 100px "Anybody"');
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const SEA = css('--sea'), LAND = css('--land'), HILL = css('--hill'), FIELD = css('--field'), LINE = css('--line'), INK = css('--ink');
+const word = (id) => document.getElementById(id).textContent.trim();
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const glide = easeFn('glide'), land = easeFn('land'), settle = easeFn('settle');
+const at = (t, from, dur, ease = land) => ease(clamp((t - from) / dur));
+
+const art = document.getElementById('art');
+art.width = Math.round(innerWidth * devicePixelRatio);
+art.height = Math.round(innerHeight * devicePixelRatio);
+const ctx = art.getContext('2d');
+const K = art.height / 1080;
+
+/* ---------- the one line ---------- */
+
+const pts = [];
+const add = (p) => {
+  const last = pts[pts.length - 1];
+  if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) > 0.5) pts.push(p);
+};
+const spline = (ps, n = 18) => {
+  for (let i = 0; i < ps.length - 1; i++) {
+    const a = ps[i - 1] ?? ps[i], b = ps[i], c = ps[i + 1], d = ps[i + 2] ?? c;
+    for (let k = 0; k <= n; k++) {
+      const u = k / n, u2 = u * u, u3 = u2 * u;
+      add([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u3)));
+    }
+  }
+};
+const poly = (ps, step = 12) => {
+  for (let i = 0; i < ps.length - 1; i++) {
+    const [a, b] = [ps[i], ps[i + 1]];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 0; k <= n; k++) add([lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]);
+  }
+};
+const marks = {};
+const mark = (name) => { marks[name] = pts.length - 1; };
+
+const RIDGE = [[1800, 2330], [1985, 2085], [2075, 2150], [2300, 1840], [2455, 2060], [2540, 2005], [2720, 2240], [2830, 2195], [3010, 2340]];
+add([560, 2270]); mark('a');
+spline([[560, 2270], [760, 2230], [940, 2370], [1130, 2390], [1270, 2230], [1430, 2165], [1600, 2300], [1800, 2330]]);
+mark('ridge');
+poly(RIDGE);
+mark('ridgeEnd');
+spline([[3010, 2340], [3180, 2360], [3240, 2362]]);
+mark('b');
+spline([[3240, 2362], [3560, 2400], [3900, 2320], [4180, 2120], [4330, 1830], [4240, 1540], [4400, 1240], [4380, 920], [4200, 760], [4000, 740]]);
+mark('bridge');
+
+const DECK = 740, TOWER = 360, LEFT = 3020, RIGHT = 3800;
+const cableY = (x) => TOWER + 300 * (1 - ((2 * (x - LEFT)) / (RIGHT - LEFT) - 1) ** 2);
+poly([[4000, DECK], [RIGHT, DECK], [RIGHT, TOWER]]);
+for (let i = 1; i <= 24; i++) {
+  const x = RIGHT - ((RIGHT - LEFT) * i) / 24;
+  add([x, cableY(x)]);
+  if (i % 3 === 0 && i < 24) poly([[x, cableY(x)], [x, DECK], [x, cableY(x)]]);
+}
+poly([[LEFT, TOWER], [LEFT, DECK], [2840, DECK]]);
+mark('bridgeEnd');
+
+const curls = (x0, x1, y, loops, radius) => {
+  const drift = (x0 - x1) / (loops * Math.PI * 2);
+  for (let i = 0; i <= loops * 40; i++) {
+    const a = (i / 40) * Math.PI * 2;
+    add([x0 - drift * a + radius * Math.sin(a), y - radius * (1 - Math.cos(a)) * 0.8]);
+  }
+};
+curls(2840, 2200, DECK, 3, 62);
+mark('ferry');
+const HULL = [[2130, 640], [2060, 790], [1640, 790], [1540, 630]];
+const CABIN = [[1680, 630], [1680, 530], [1850, 530], [1850, 420], [1940, 420], [1940, 530], [2010, 530], [2010, 630]];
+poly([[2200, DECK], [2130, 640], [2060, 790], [1640, 790], [1540, 630], ...CABIN, [2130, 640], [2060, 790], [1640, 790], [1520, 760]]);
+mark('ferryEnd');
+curls(1520, 1070, 760, 2, 60);
+mark('light');
+poly([[1070, 760], [960, 700], [925, 420], [960, 420], [960, 340], [895, 275], [830, 340], [830, 420], [960, 420], [830, 420], [865, 420], [825, 700], [960, 700]]);
+mark('lightEnd');
+
+const title = word('title').toLowerCase().replace(/[^a-z ]/g, '');
+const glyphs = [...title].map((c) => SCRIPT[c] ?? SCRIPT[' ']);
+const units = glyphs.reduce((sum, g) => sum + g.w, 0);
+const SIZE = Math.min(240, 2500 / units);
+const BASE = 1470, X0 = 2440 - (units * SIZE) / 2;
+const place = (gx, x, y) => [gx + (x + y * 0.2) * SIZE, BASE - y * SIZE];
+const extras = [];
+const script = [];
+let pen = X0;
+for (const g of glyphs) {
+  for (const [x, y] of g.p) script.push(place(pen, x, y));
+  for (const stroke of g.extra ?? []) extras.push({ x: pen + g.w * SIZE * 0.6, line: stroke.map(([x, y]) => place(pen, x, y)) });
+  pen += g.w * SIZE;
+}
+const start = script[0];
+spline([[960, 700], [820, 850], [600, 1060], [590, 1330], [680, 1540], [(700 + start[0]) / 2, BASE + 20], start]);
+mark('title');
+spline(script, 10);
+mark('titleEnd');
+spline([pts[pts.length - 1], [pen + 120, BASE - 60], [pen + 240, BASE - 190]]);
+mark('end');
+
+const len = [0];
+for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+const S = Object.fromEntries(Object.entries(marks).map(([k, i]) => [k, len[i]]));
+
+const KEYS = [[0, 0], [0.55, 40], [1.6, S.ridge], [2.75, S.ridgeEnd], [3.15, S.b], [4.15, S.bridge], [5.4, S.bridgeEnd], [5.85, S.ferry], [6.75, S.ferryEnd], [7.05, S.light], [7.65, S.lightEnd], [8.2, S.title], [10.35, S.titleEnd], [10.7, S.end], [12, S.end]];
+const slope = KEYS.map((k, i) => {
+  if (i === 0 || i === KEYS.length - 1) return 0;
+  const a = (k[1] - KEYS[i - 1][1]) / (k[0] - KEYS[i - 1][0]);
+  const b = (KEYS[i + 1][1] - k[1]) / (KEYS[i + 1][0] - k[0]);
+  return a > 0 && b > 0 ? (2 * a * b) / (a + b) : 0;
+});
+const travelled = (t) => {
+  if (t <= 0) return 0;
+  const i = KEYS.findIndex((k) => k[0] > t);
+  if (i < 0) return KEYS[KEYS.length - 1][1];
+  const [t0, s0] = KEYS[i - 1], [t1, s1] = KEYS[i];
+  const h = t1 - t0, u = (t - t0) / h, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * s0 + (u3 - 2 * u2 + u) * h * slope[i - 1] + (-2 * u3 + 3 * u2) * s1 + (u3 - u2) * h * slope[i];
+};
+const indexAt = (s) => {
+  let lo = 0, hi = len.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (len[mid] <= s) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+};
+const pointAt = (s) => {
+  const i = indexAt(s), j = Math.min(pts.length - 1, i + 1);
+  const u = clamp((s - len[i]) / Math.max(1e-6, len[j] - len[i]));
+  return [lerp(pts[i][0], pts[j][0], u), lerp(pts[i][1], pts[j][1], u)];
+};
+const reached = (s) => {
+  let lo = 0, hi = 12;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (travelled(mid) < s) lo = mid; else hi = mid;
+  }
+  return lo;
+};
+const WHEN = Object.fromEntries(Object.entries(S).map(([k, s]) => [k, s === 0 ? 0 : reached(s)]));
+
+/* ---------- camera ---------- */
+
+const follow = (t) => {
+  let x = 0, y = 0, w = 0;
+  for (let i = -12; i <= 12; i++) {
+    const k = 13 - Math.abs(i);
+    const p = pointAt(travelled(t + i * 0.055 + 0.08));
+    x += p[0] * k; y += p[1] * k; w += k;
+  }
+  return [x / w, y / w];
+};
+const camera = (t) => {
+  const [fx, fy] = follow(t);
+  const zf = lerp(1.22, 0.86, at(t, 0.5, 1.6, glide));
+  const zt = lerp(zf, 0.62, at(t, 7.7, 1.1, glide));
+  const u = at(t, 8.8, 2, settle);
+  const z = Math.exp(lerp(Math.log(zt), Math.log(0.4 - 0.008 * clamp((t - 10.5) / 1.5)), u));
+  const hw = 960 / z, hh = 540 / z;
+  const x = lerp(clamp(fx + 60, hw, 4800 - hw), 2400, u);
+  const y = lerp(clamp(fy - 40, hh, 2700 - hh), 1420, u);
+  return { x, y, z };
+};
+
+/* ---------- the printed coast ---------- */
+
+const shape = (points, fill, smooth = true) => {
+  ctx.beginPath();
+  if (smooth) {
+    const n = points.length;
+    const mid = (i) => [(points[i % n][0] + points[(i + 1) % n][0]) / 2, (points[i % n][1] + points[(i + 1) % n][1]) / 2];
+    ctx.moveTo(...mid(0));
+    for (let i = 1; i <= n; i++) ctx.quadraticCurveTo(...points[i % n], ...mid(i));
+  } else {
+    points.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+};
+const layered = (points, fill, smooth = true, drop = 14) => {
+  ctx.save();
+  ctx.translate(drop * 0.6, drop);
+  shape(points, 'rgb(12 30 36 / 0.28)', smooth);
+  ctx.restore();
+  shape(points, fill, smooth);
+};
+
+const SEA_EDGE = [[-900, -900], [3900, -900], [3920, 200], [3990, 520], [3800, 900], [3480, 1080], [3050, 950], [2620, 1060], [2050, 1000], [1380, 1110], [1080, 960], [1090, 780], [960, 690], [800, 660], [690, 760], [690, 960], [520, 1100], [180, 1090], [-900, 1250]];
+const HARBOUR = [[-900, 2000], [180, 2060], [430, 2210], [470, 2370], [300, 2520], [330, 3600], [-900, 3600]];
+const seeded = rng(41);
+const between = (a, b) => a + seeded() * (b - a);
+const blob = (cx, cy, rx, ry, n = 9) => Array.from({ length: n }, (_, i) => {
+  const a = (i / n) * Math.PI * 2, r = between(0.75, 1.2);
+  return [cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r];
+});
+const FIELDS = [
+  blob(800, 1830, 300, 110), blob(4650, 1900, 180, 300), blob(2000, 2640, 520, 120),
+  blob(4560, 500, 200, 300), blob(300, 1620, 250, 280), blob(3450, 2630, 420, 110),
+];
+const furrows = (f, i) => {
+  ctx.save();
+  ctx.clip();
+  const [x, y] = f[0];
+  ctx.translate(x - 500, y);
+  ctx.rotate(i % 2 ? -0.5 : 0.35);
+  ctx.fillStyle = 'rgb(23 38 44 / 0.1)';
+  for (let row = -14; row < 15; row++) ctx.fillRect(-1300, row * 58, 2600, 20);
+  ctx.restore();
+};
+const inSea = ([x, y]) => y < 1120 && x < 3960;
+const clear = (x, y, gap) => pts.every((p, i) => i % 6 || Math.hypot(p[0] - x, p[1] - y) > gap) && !lettered(x, y);
+const LETTERED = [
+  [X0 - 80, BASE - 2.1 * SIZE, pen + 80, BASE + 0.9 * SIZE],
+  [1600, BASE + 130, 3280, BASE + 320],
+  [520, 1990, 1600, 2460],
+  [3140, 1990, 4140, 2460],
+];
+const lettered = (x, y) => LETTERED.some(([x0, y0, x1, y1]) => x + 35 > x0 && x - 35 < x1 && y + 10 > y0 && y - 90 < y1);
+const scatter = (n, gap, keep) => {
+  const out = [];
+  for (let tries = 0; out.length < n && tries < 4000; tries++) {
+    const x = between(0, 4800), y = between(0, 2700);
+    if (keep([x, y]) && clear(x, y, gap)) out.push([x, y, between(0.7, 1.25)]);
+  }
+  return out.sort((a, b) => a[1] - b[1]);
+};
+const TREES = scatter(230, 120, (p) => !inSea(p) && !(p[0] < 600 && p[1] > 1950));
+const SWELLS = scatter(110, 110, (p) => inSea(p) && p[1] < 980);
+
+const tree = ([x, y, k]) => {
+  ctx.fillStyle = 'rgb(12 30 36 / 0.22)';
+  ctx.beginPath(); ctx.ellipse(x + 20 * k, y + 4, 30 * k, 10 * k, 0, 0, 7); ctx.fill();
+  shape([[x, y - 70 * k], [x + 24 * k, y], [x - 24 * k, y]], '#33584a', false);
+};
+const house = (x, y, k, roof) => {
+  ctx.fillStyle = 'rgb(12 30 36 / 0.22)';
+  ctx.fillRect(x + 8, y - 30 * k + 8, 60 * k, 38 * k);
+  ctx.fillStyle = LINE;
+  ctx.fillRect(x, y - 30 * k, 60 * k, 38 * k);
+  shape([[x - 8 * k, y - 28 * k], [x + 30 * k, y - 66 * k], [x + 68 * k, y - 28 * k]], roof, false);
+};
+
+const ridgeFill = (s) => {
+  const tipX = s >= S.ridgeEnd ? 3010 : s <= S.ridge ? 1800 : pointAt(s)[0];
+  if (tipX <= 1801) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(1700, 1500, tipX - 1700, 1200); ctx.clip();
+  layered([...RIDGE, [3060, 2470], [1760, 2460]], HILL, false, 20);
+  for (const [i, snow] of [[1, 60], [3, 92], [5, 46]]) {
+    const [x, y] = RIDGE[i];
+    const [lx, ly] = RIDGE[i - 1], [rx, ry] = RIDGE[i + 1];
+    const u = snow / (ly - y), v = snow / (ry - y);
+    shape([[x, y], [lerp(x, rx, v), y + snow], [x + 5, y + snow * 0.6], [lerp(x, lx, u), y + snow]], LINE, false);
+  }
+  shape([[2300, 1840], [2455, 2060], [2540, 2005], [2720, 2240], [2830, 2195], [3010, 2340], [3060, 2470], [2440, 2466], [2410, 2180]], 'rgb(60 20 10 / 0.22)', false);
+  ctx.restore();
+};
+
+const ground = (t, s) => {
+  ctx.fillStyle = LAND;
+  ctx.fillRect(-900, -900, 6600, 4500);
+  FIELDS.forEach((f, i) => {
+    layered(f, i % 2 ? '#a9b582' : FIELD, true, 10);
+    furrows(f, i);
+  });
+  layered(SEA_EDGE, SEA, true, -16);
+  shape(HARBOUR, SEA);
+  layered([[3990, -900], [4080, 400], [3860, 900], [3560, 1200], [2700, 1180], [2740, 1105], [3400, 1120], [3780, 880], [3900, 500], [3860, -900]], 'rgb(255 243 216 / 0.16)', true, 0);
+  ctx.strokeStyle = 'rgb(255 243 216 / 0.38)';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  for (const [x, y, k] of SWELLS) {
+    const dx = Math.sin(t * 1.3 + x) * 12;
+    ctx.beginPath();
+    ctx.moveTo(x - 38 * k + dx, y);
+    ctx.quadraticCurveTo(x - 18 * k + dx, y - 20 * k, x + dx, y);
+    ctx.quadraticCurveTo(x + 18 * k + dx, y - 20 * k, x + 38 * k + dx, y);
+    ctx.stroke();
+  }
+  for (const p of TREES) tree(p);
+  ridgeFill(s);
+  house(300, 2230, 1.4, HILL); house(405, 2180, 1.1, INK); house(250, 2115, 1.0, HILL);
+  ctx.fillStyle = '#6b4a36';
+  ctx.fillRect(150, 2300, 330, 26);
+  house(3070, 2470, 1.0, INK); house(3170, 2430, 1.3, HILL);
+  layered(blob2, '#4f93a0', true, 8);
+  const deck = at(t, WHEN.bridge + 0.15, WHEN.bridgeEnd - WHEN.bridge, (u) => u);
+  ctx.fillStyle = 'rgb(12 30 36 / 0.3)';
+  ctx.fillRect(4000 - 1160 * deck, DECK + 26, 1160 * deck, 26);
+  ctx.fillStyle = INK;
+  ctx.fillRect(4000 - 1160 * deck, DECK, 1160 * deck, 30);
+  const pop = at(t, WHEN.ferryEnd - 0.25, 0.5);
+  if (pop > 0) {
+    ctx.save();
+    ctx.globalAlpha = pop;
+    shape([...HULL, [1680, 630]], HILL, false);
+    shape(CABIN, FIELD, false);
+    ctx.fillStyle = INK;
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(1730 + i * 70, 580, 17, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+  layered([[700, 760], [820, 690], [990, 700], [1060, 790], [880, 840]], '#6f7f66', true, 10);
+  const lamp = at(t, WHEN.lightEnd - 0.3, 0.5);
+  if (lamp > 0) {
+    ctx.save();
+    ctx.globalAlpha = lamp;
+    shape([[825, 700], [865, 420], [925, 420], [960, 700]], LINE, false);
+    shape([[845, 560], [940, 560], [933, 500], [854, 500]], HILL, false);
+    shape([[830, 420], [830, 340], [895, 275], [960, 340], [960, 420]], FIELD, false);
+    const turn = Math.sin(t * 1.9) * 0.18;
+    shape([[830, 375], [200, 300 - turn * 500], [200, 440 - turn * 500]], 'rgb(255 243 216 / 0.16)', false);
+    ctx.restore();
+  }
+};
+const blob2 = [[3930, -900], [3990, 200], [4040, 500], [3880, 930], [3520, 1120], [3300, 1080], [3640, 940], [3860, 600], [3860, -900]];
+
+/* ---------- lettering that the line threads ---------- */
+
+const STOPS = [1, 2, 3, 4].map((n) => {
+  const [name, km] = word(`stop-${n}`).split('|').map((v) => v.trim());
+  return { name: name.toUpperCase(), km: Number(km) };
+});
+const LABELS = [
+  { x: 1060, y: 2300, size: 210, when: -0.25, max: 900, ink: INK, rows: 2 },
+  { x: 3600, y: 2160, size: 210, when: WHEN.b - 0.35, max: 900, ink: INK, rows: 2 },
+  { x: 3390, y: 925, size: 165, when: WHEN.bridge + 0.15, max: 1150, ink: FIELD, rows: 1 },
+  { x: 750, y: 520, size: 180, when: WHEN.light - 0.2, max: 700, ink: FIELD, rows: 2, endsAt: true },
+];
+const setFont = (size, weight = 900) => { ctx.font = `${weight} ${size}px "Anybody"`; };
+
+const lettering = (label, stop, t, front) => {
+  const [first, ...rest] = stop.name.split(' ');
+  const lines = rest.length && label.rows > 1 ? [first, rest.join(' ')] : [stop.name];
+  setFont(label.size);
+  const size = Math.min(label.size, ...lines.map((l) => label.size * label.max / ctx.measureText(l).width));
+  setFont(size);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const width = Math.max(...lines.map((l) => ctx.measureText(l).width));
+  const x0 = label.x - (label.endsAt ? width : width / 2);
+  let n = 0;
+  lines.forEach((text, row) => {
+    const y = label.y + row * size * 0.86 - (lines.length - 1) * size * 0.4;
+    [...text].forEach((c, k) => {
+      const x = x0 + ctx.measureText(text.slice(0, k + 1)).width - ctx.measureText(c).width;
+      const isFront = n % 2 === 1;
+      const u = at(t, label.when + n * 0.035, 0.55);
+      n++;
+      if (isFront !== front || u <= 0) return;
+      ctx.save();
+      ctx.translate(x, y + (1 - u) * 70);
+      ctx.globalAlpha = clamp(u * 2);
+      ctx.fillStyle = 'rgb(12 30 36 / 0.3)';
+      ctx.fillText(c, 9, 12);
+      ctx.fillStyle = label.ink;
+      ctx.fillText(c, 0, 0);
+      ctx.restore();
+    });
+  });
+};
+
+const pin = (x, y, u, z) => {
+  if (u <= 0) return;
+  const r = 26 * u / z ** 0.25;
+  ctx.fillStyle = INK;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.fillStyle = LINE;
+  ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, 7); ctx.fill();
+};
+
+const stroke = (points, count, tip, width) => {
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (let i = 1; i <= count; i++) ctx.lineTo(...points[i]);
+  if (tip) ctx.lineTo(...tip);
+  ctx.lineWidth = width;
+  ctx.stroke();
+};
+const route = (s, z) => {
+  const i = indexAt(s), tip = pointAt(s);
+  const width = 15 / z ** 0.45;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.save();
+  ctx.translate(6, 10);
+  ctx.strokeStyle = 'rgb(12 30 36 / 0.4)';
+  stroke(pts, i, tip, width);
+  ctx.restore();
+  ctx.strokeStyle = LINE;
+  stroke(pts, i, tip, width);
+  const penX = s < S.title ? -1e9 : s >= S.titleEnd ? 1e9 : tip[0];
+  for (const e of extras) if (penX > e.x) stroke(e.line, e.line.length - 1, null, width);
+  ctx.fillStyle = LINE;
+  ctx.beginPath(); ctx.arc(...tip, width * 1.15, 0, 7); ctx.fill();
+  ctx.fillStyle = HILL;
+  ctx.beginPath(); ctx.arc(...tip, width * 0.6, 0, 7); ctx.fill();
+};
+
+const moving = (t) => {
+  if (t > WHEN.ferryEnd) {
+    for (let i = 0; i < 5; i++) {
+      const age = (t * 0.55 + i / 5) % 1;
+      ctx.fillStyle = `rgb(255 243 216 / ${0.75 * (1 - age)})`;
+      ctx.beginPath(); ctx.arc(1895 + age * 210, 400 - age * 130, 18 + age * 38, 0, 7); ctx.fill();
+    }
+  }
+  ctx.strokeStyle = LINE;
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  for (const [i, x, y] of [[0, 1500, 250], [1, 1650, 340], [2, 1350, 360]]) {
+    const px = x + (t - 9) * 190, py = y - Math.sin(t * 1.4 + i) * 20, flap = Math.sin(t * 9 + i * 2) * 20;
+    ctx.beginPath();
+    ctx.moveTo(px - 38, py - flap);
+    ctx.quadraticCurveTo(px - 16, py - 10, px, py + 6);
+    ctx.quadraticCurveTo(px + 16, py - 10, px + 38, py - flap);
+    ctx.stroke();
+  }
+};
+
+/* ---------- counter and grain, fixed on the print ---------- */
+
+const distance = (s) => {
+  const ks = [[S.a, STOPS[0].km], [S.b, STOPS[1].km], [S.bridgeEnd, STOPS[2].km], [S.lightEnd, STOPS[3].km]];
+  if (s >= ks[3][0]) return ks[3][1];
+  const i = ks.findIndex((k) => k[0] > s);
+  const [a, b] = [ks[i - 1], ks[i]];
+  return lerp(a[1], b[1], (s - a[0]) / (b[0] - a[0]));
+};
+const counter = (t, s) => {
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  const u = at(t, 0.1, 0.7);
+  ctx.translate(0, 824 + (1 - u) * 220 + at(t, WHEN.lightEnd + 0.1, 0.35, glide) * 260);
+  const num = String(Math.round(distance(s)));
+  setFont(92);
+  const full = ctx.measureText(String(STOPS[3].km).replace(/\d/g, '8')).width;
+  setFont(40, 600);
+  const unit = word('unit');
+  const w = full + ctx.measureText(unit).width + 88;
+  ctx.fillStyle = 'rgb(12 30 36 / 0.3)';
+  const left = 1850 - w;
+  ctx.fillRect(left + 10, 76, w, 128);
+  ctx.fillStyle = LINE;
+  ctx.fillRect(left, 64, w, 128);
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'right';
+  setFont(92);
+  ctx.fillText(num, left + 30 + full, 161);
+  ctx.textAlign = 'left';
+  setFont(40, 600);
+  ctx.fillText(unit, left + 48 + full, 161);
+};
+const dates = (t, z) => {
+  const u = at(t, 10.35, 0.7);
+  if (u <= 0) return;
+  setFont(150, 600);
+  ctx.textAlign = 'center';
+  ctx.globalAlpha = u;
+  ctx.fillStyle = INK;
+  ctx.fillText(`${STOPS[3].km} ${word('unit')}, ${word('dates')}`, 2440, BASE + 260 + (1 - u) * 60);
+  ctx.globalAlpha = 1;
+};
+
+const grain = document.createElement('canvas');
+grain.width = art.width; grain.height = art.height;
+{
+  const g = grain.getContext('2d');
+  const r = rng(9);
+  const cell = Math.max(1, Math.round(2 * K));
+  for (let y = 0; y < grain.height; y += cell) {
+    for (let x = 0; x < grain.width; x += cell) {
+      const v = r();
+      g.fillStyle = v < 0.5 ? `rgb(20 20 10 / ${(0.5 - v) * 0.2})` : `rgb(255 250 235 / ${(v - 0.5) * 0.14})`;
+      g.fillRect(x, y, cell, cell);
+    }
+  }
+}
+
+vawe.onFrame((t) => {
+  const s = travelled(t);
+  const cam = camera(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = LAND;
+  ctx.fillRect(0, 0, art.width, art.height);
+  ctx.setTransform(K * cam.z, 0, 0, K * cam.z, K * (960 - cam.x * cam.z), K * (540 - cam.y * cam.z));
+  ground(t, s);
+  STOPS.forEach((stop, i) => lettering(LABELS[i], stop, t, false));
+  route(s, cam.z);
+  moving(t);
+  STOPS.forEach((stop, i) => lettering(LABELS[i], stop, t, true));
+  pin(...pts[marks.a], at(t, 0.05, 0.4), cam.z);
+  pin(...pts[marks.b], at(t, WHEN.b - 0.15, 0.4), cam.z);
+  pin(LEFT - 180, DECK, at(t, WHEN.bridgeEnd - 0.1, 0.4), cam.z);
+  pin(...pts[marks.lightEnd], at(t, WHEN.lightEnd - 0.1, 0.4), cam.z);
+  dates(t, cam.z);
+  counter(t, s);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(grain, 0, 0);
+});
+</script>
+</body>
+</html>

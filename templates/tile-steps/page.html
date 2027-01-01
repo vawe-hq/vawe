@@ -1,0 +1,250 @@
+<!doctype html>
+<html data-aspect="1:1">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="1:1">
+<meta name="message" content="every hole in bread was a bubble">
+<meta name="spectacle" content="9.6">
+<title>Tile steps</title>
+<style>
+  @font-face { font-family: "Stack Sans"; src: url("assets/StackSansHeadline.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --cream: #f0e7d3;
+    --navy: #222d4a;
+    --clay: #c65f3e;
+    --wheat: #e6ac45;
+    --sage: #86a48d;
+    --blush: #e9b3a0;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--navy); }
+  #stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1080px; transform-origin: 0 0; overflow: hidden; font-family: "Stack Sans", sans-serif; color: var(--navy); }
+  canvas { position: absolute; left: 0; top: 0; width: 1080px; height: 1080px; }
+  .mask { position: absolute; left: 216px; width: 830px; top: 822px; height: 246px; overflow: hidden; display: flex; align-items: center; clip-path: polygon(0 12%, 100% 0, 100% 88%, 0 100%); }
+  .line { font-size: 74px; font-weight: 700; line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance; }
+  .num { position: absolute; left: 0; top: 810px; width: 180px; height: 270px; overflow: hidden; color: var(--cream); }
+  .num span { position: absolute; left: 0; width: 180px; top: 40px; text-align: center; font-size: 170px; font-weight: 800; line-height: 1; }
+  #final { position: absolute; left: 190px; width: 700px; top: 450px; height: 270px; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
+  #final div { width: 660px; font-size: 104px; font-weight: 800; line-height: 1.02; letter-spacing: -0.035em; text-wrap: balance; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c"></canvas>
+  <div class="num" id="n1"><span>1</span></div><div class="num" id="n2"><span>2</span></div><div class="num" id="n3"><span>3</span></div>
+  <div class="mask"><div class="line" id="l1">Mix flour, water and yeast.</div></div>
+  <div class="mask"><div class="line" id="l2">Wait. The yeast blows bubbles.</div></div>
+  <div class="mask"><div class="line" id="l3">Bake. The bubbles set.</div></div>
+  <div id="final"><div id="punch">Every hole was a bubble.</div></div>
+</div>
+
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+await document.fonts.load('800 100px "Stack Sans"');
+await document.fonts.load('700 100px "Stack Sans"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const land = easeFn('land'), swap = easeFn('swap');
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COLOURS = { c: css('--cream'), n: css('--navy'), r: css('--clay'), w: css('--wheat'), s: css('--sage'), p: css('--blush') };
+
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+const scale = vh / 1080;
+const stage = $('#stage');
+stage.style.transform = `scale(${scale})`;
+stage.style.left = `${(innerWidth - 1080 * scale) / 2}px`;
+const dpr = (devicePixelRatio || 1) * scale;
+const canvas = $('#c');
+canvas.width = canvas.height = Math.round(1080 * dpr);
+const g = canvas.getContext('2d');
+
+const N = 12, S = 90;
+// A tile is "colour" or "colour, ground, shape, number-pad direction": q quarter disc, t triangle, h half disc, o disc, d diamond.
+const grid = (ground, rows) => {
+  const out = Array.from({ length: N }, () => Array(N).fill(ground));
+  rows.forEach((row, y) => row && row.trim().split(/\s+/).forEach((tok, x) => { if (tok !== '.') out[y][x] = tok; }));
+  return out;
+};
+const band = (rows) => [...rows, ...Array(9 - rows.length).fill(''), 'r r c c c c c c c c c c', 'r r c c c c c c c c c c', 'r r c c c c c c c c c c'];
+
+// A quarter disc of radius R tiles, cut across an R by R block. The direction names the rounded corner, as on a number pad.
+const big = (map, x0, y0, R, dir, fg, bg) => {
+  for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) map[y0 + j][x0 + i] = `${fg}${bg}b${dir}${i}${j}${R}`;
+};
+const rect = (map, x0, y0, w, h, tok) => {
+  for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) map[y][x] = tok;
+};
+const picture = (ground) => grid(ground, band(Array(9).fill('')));
+
+const step1 = (drop) => {
+  const map = grid('p', band([
+    '',
+    '. cpq7 c cpq9 . npt3 npt1 . wpo wpo wpo .',
+    '. c wcd c . n n . wpo wpo wpo .',
+    '. c c c . npq1 npq3 . wpo wpo wpo .',
+    drop ? '. . cpo . . . . . . wpo . .' : '. . . . . npo . . . . . .',
+    drop ? '. r r r r npo r r r r r .' : '. r cro r r r r r r wro r .',
+  ]));
+  rect(map, 1, 6, 10, 3, 'n');
+  big(map, 1, 6, 3, 1, 'n', 'p');
+  big(map, 8, 6, 3, 3, 'n', 'p');
+  return map;
+};
+
+const dough = (high, beat) => {
+  const map = picture('s');
+  const top = high ? 2 : 4, R = high ? 3 : 2;
+  rect(map, 1, top, 10, 6 - top, 'w');
+  big(map, 1, top, R, 7, 'w', 's');
+  big(map, 11 - R, top, R, 9, 'w', 's');
+  rect(map, 1, 6, 10, 1, 'r');
+  rect(map, 1, 7, 10, 2, 'n');
+  big(map, 1, 7, 2, 1, 'n', 's');
+  big(map, 9, 7, 2, 3, 'n', 's');
+  const spots = high ? [[4, 2], [7, 2], [2, 4], [5, 3], [9, 4], [6, 4], [3, 5], [8, 3], [4, 4], [8, 5]] : [[4, 4], [7, 5], [3, 5]];
+  spots.forEach(([x, y], i) => { map[y][x] = (i + beat) % 3 === 0 ? 'cwd' : 'cwo'; });
+  if (high) for (const [x, y] of [[0, 1], [11, 1], [0, 3], [11, 3]]) map[y][x] = ((y + 1) / 2 + beat) % 2 ? 'cso' : 's';
+  return map;
+};
+
+const oven = (beat) => {
+  const map = picture('n');
+  rect(map, 1, 0, 10, 9, 'r');
+  big(map, 1, 0, 2, 7, 'r', 'n');
+  big(map, 9, 0, 2, 9, 'r', 'n');
+  big(map, 1, 7, 2, 1, 'r', 'n');
+  big(map, 9, 7, 2, 3, 'r', 'n');
+  map[1][3] = 'cro'; map[1][5] = 'cro'; map[1][8] = beat % 2 ? 'wro' : 'cro';
+  rect(map, 2, 2, 8, 6, 'n');
+  rect(map, 3, 4, 6, 3, 'w');
+  big(map, 3, 4, 2, 7, 'w', 'n');
+  big(map, 7, 4, 2, 9, 'w', 'n');
+  map[5][4] = 'rwt1'; map[5][6] = 'rwt1';
+  for (let x = 2; x < 10; x++) map[7][x] = (x + beat) % 2 ? 'wnh8' : 'rnt1';
+  for (let x = 3; x < 9; x += 2) map[3][x] = (x + beat) % 4 < 2 ? 'rnd' : 'n';
+  return map;
+};
+
+const slice = () => {
+  const map = grid('n', []);
+  rect(map, 1, 1, 10, 4, 'r');
+  big(map, 1, 1, 3, 7, 'r', 'n');
+  big(map, 8, 1, 3, 9, 'r', 'n');
+  map[4][1] = 'rnq1'; map[4][10] = 'rnq3';
+  rect(map, 1, 5, 10, 6, 'r');
+  big(map, 1, 9, 2, 1, 'r', 'n');
+  big(map, 9, 9, 2, 3, 'r', 'n');
+  rect(map, 2, 2, 8, 3, 'c');
+  big(map, 2, 2, 2, 7, 'c', 'r');
+  big(map, 8, 2, 2, 9, 'c', 'r');
+  rect(map, 2, 5, 8, 5, 'c');
+  big(map, 2, 8, 2, 1, 'c', 'r');
+  big(map, 8, 8, 2, 3, 'c', 'r');
+  const holes = [[3, 3, 'o'], [5, 2, 'h8'], [8, 3, 'o'], [4, 4, 'h2'], [7, 2, 'd'], [2, 4, 'd'], [6, 3, 'o'], [9, 4, 'o'], [3, 8, 'o'], [4, 9, 'h8'], [6, 8, 'h2'], [8, 8, 'o'], [7, 9, 'o'], [5, 9, 'd']];
+  for (const [x, y, shape] of holes) map[y][x] = `wc${shape}`;
+  return map;
+};
+
+const start = () => {
+  const r = rng(12);
+  const kinds = ['c', 'w', 'wpq7', 'rpq3', 'ppo', 'npt1', 'scd', 'cnq9', 's', 'rct9', 'p', 'nwo'];
+  return Array.from({ length: N }, () => Array.from({ length: N }, () => kinds[Math.floor(r() * kinds.length)]));
+};
+
+// [seconds, tiles, wave origin, seconds per tile of distance]
+const KEYS = [
+  [0, start()],
+  [0.15, step1(false), [0, 0], 0.05],
+  [2.1, step1(true)],
+  [2.75, step1(false)],
+  [3.35, dough(false, 0), [11, 11], 0.052],
+  [5.05, dough(false, 1)],
+  [5.6, dough(true, 0), [5.5, 8], 0.06],
+  [6.65, oven(0), [0, 11], 0.052],
+  [7.9, oven(1)],
+  [8.45, oven(0)],
+  [9.15, slice(), [5.5, 5.5], 0.1],
+];
+const FLIP = 0.5;
+
+const delayOf = ([, , origin, per], x, y) => (origin ? Math.hypot(x - origin[0], y - origin[1]) * per : ((x * 3 + y * 5) % 7) * 0.02);
+
+const DIRS = { 7: Math.PI, 9: -Math.PI / 2, 3: 0, 1: Math.PI / 2 };
+const drawTile = (tok) => {
+  const h = S / 2, H = h;
+  const fg = COLOURS[tok[0]];
+  if (tok.length === 1) { g.fillStyle = fg; g.fillRect(-h, -h, S, S); return; }
+  g.fillStyle = COLOURS[tok[1]]; g.fillRect(-h, -h, S, S);
+  g.fillStyle = fg; g.beginPath();
+  const shape = tok[2], dir = Number(tok[3]);
+  if (shape === 'b') {
+    const [i, j, R] = [tok[4], tok[5], tok[6]].map(Number);
+    const cx = (dir === 7 || dir === 1 ? R - i : -i) * S - h;
+    const cy = (dir === 7 || dir === 9 ? R - j : -j) * S - h;
+    g.save(); g.beginPath(); g.rect(-h, -h, S, S); g.clip();
+    g.beginPath(); g.arc(cx, cy, R * S, 0, 2 * Math.PI); g.fill(); g.restore();
+    return;
+  }
+  if (shape === 'o') g.arc(0, 0, h * 0.72, 0, 2 * Math.PI);
+  else if (shape === 'd') { g.moveTo(0, -h * 0.82); g.lineTo(h * 0.82, 0); g.lineTo(0, h * 0.82); g.lineTo(-h * 0.82, 0); }
+  else if (shape === 'q') {
+    g.save(); g.rotate(DIRS[dir]); g.moveTo(-H, -H); g.lineTo(H, -H); g.arc(-H, -H, S, 0, Math.PI / 2); g.closePath(); g.restore();
+  } else if (shape === 't') {
+    g.save(); g.rotate(DIRS[dir]); g.moveTo(H, H); g.lineTo(-H, H); g.lineTo(H, -H); g.closePath(); g.restore();
+  } else if (shape === 'h') {
+    const turn = { 8: 0, 6: Math.PI / 2, 2: Math.PI, 4: -Math.PI / 2 }[dir];
+    g.save(); g.rotate(turn); g.arc(0, h * 0.42, h * 0.86, Math.PI, 2 * Math.PI); g.closePath(); g.restore();
+  }
+  g.fill();
+};
+
+const paint = (t) => {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#121a2e'; g.fillRect(0, 0, 1080, 1080);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let from = KEYS[0][1][y][x], to = from, u = 1;
+    for (let i = 1; i < KEYS.length; i++) {
+      const next = KEYS[i][1][y][x];
+      if (next === to) continue;
+      const begin = KEYS[i][0] + delayOf(KEYS[i], x, y);
+      if (t < begin) break;
+      from = to; to = next; u = clamp((t - begin) / FLIP);
+    }
+    const e = swap(u);
+    const turning = u > 0 && u < 1;
+    const sx = turning ? Math.max(0.02, Math.abs(Math.cos(Math.PI * e))) : 1;
+    const lift = turning ? 1 - 0.08 * Math.sin(Math.PI * e) : 1;
+    g.save();
+    g.translate(x * S + S / 2, y * S + S / 2);
+    g.scale(sx * lift, lift);
+    drawTile(e < 0.5 && turning ? from : to);
+    if (turning) { g.fillStyle = `rgb(10 16 34 / ${(1 - sx) * 0.4})`; g.fillRect(-S / 2, -S / 2, S, S); }
+    g.restore();
+  }
+};
+
+const STEPS = [[1.0, 3.35], [3.5, 6.6], [6.75, 9.2]];
+const fitLine = (el) => { while (el.offsetHeight > 200 || el.scrollWidth > 830) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) - 2}px`; };
+for (const el of document.querySelectorAll('.line')) fitLine(el);
+const punch = $('#punch');
+while (punch.offsetHeight > 250 || punch.scrollWidth > 660) punch.style.fontSize = `${parseFloat(getComputedStyle(punch).fontSize) - 2}px`;
+
+vawe.onFrame((t) => {
+  paint(t);
+  STEPS.forEach(([from, to], i) => {
+    const up = land(clamp((t - from) / 0.5)), out = easeFn('launch')(clamp((t - to) / 0.2));
+    const line = $(`#l${i + 1}`), num = $(`#n${i + 1} span`);
+    line.style.transform = `translateY(${((1 - up) * 260 - out * 260).toFixed(1)}px) skewY(${((1 - up) * 5).toFixed(2)}deg)`;
+    line.style.visibility = t >= from && t < to + 0.2 ? 'visible' : 'hidden';
+    num.style.transform = `translateY(${((1 - up) * 270 - out * 270).toFixed(1)}px)`;
+    num.style.visibility = line.style.visibility;
+  });
+  const up = land(clamp((t - 10.25) / 0.75));
+  punch.style.transform = `translateY(${((1 - up) * 280).toFixed(1)}px)`;
+  punch.style.visibility = t > 10.25 ? 'visible' : 'hidden';
+});
+</script>
+</body>
+</html>
