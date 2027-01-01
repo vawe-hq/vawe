@@ -580,3 +580,25 @@ fn template_content_is_a_fragment_that_scripts_clone_and_move() {
     assert!(p.errors().is_empty(), "{:?}", p.errors());
     assert_eq!(value(&mut p, "window.out"), r#"[true,[4,2],"one",["<b>new</b>",0,0],"y<u></u><b>new</b>",11,"<p class=\"a\">one</p><p>two</p>"]"#);
 }
+
+#[test]
+fn html_set_inside_an_svg_element_makes_svg_elements() {
+    let mut p = open(
+        "svg-inner-html",
+        r#"<body><svg><g id="g"></g></svg><div id="d"></div>
+        <script>
+          const g = document.getElementById('g');
+          g.innerHTML = '<path d="M0 0H1"/><circle r="2"/>';
+          g.insertAdjacentHTML('beforeend', '<linearGradient/>');
+          g.firstChild.insertAdjacentHTML('afterend', '<rect/>');
+          document.getElementById('d').innerHTML = '<p></p><svg><path/></svg>';
+          const svg = (e) => e.namespaceURI.endsWith('svg') ? 1 : 0;
+          window.out = { tags: [...g.children].map((e) => e.localName + svg(e)).join(' '),
+            html: [...document.querySelectorAll('#d *')].map((e) => e.localName + svg(e)).join(' ') };
+        </script></body>"#,
+    );
+    assert!(p.errors().is_empty(), "{:?}", p.errors());
+    let out: serde_json::Value = serde_json::from_str(&value(&mut p, "window.out")).unwrap();
+    assert_eq!(out["tags"], "path1 rect1 circle1 linearGradient1");
+    assert_eq!(out["html"], "p0 svg1 path1");
+}

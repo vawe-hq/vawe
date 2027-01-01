@@ -999,6 +999,7 @@ impl<'a> Builder<'a> {
             let xs = geo::axis_starts(ox, tile.0, rect.x, rect.x + rect.w, repeats_on(repeat.x));
             let ys = geo::axis_starts(oy, tile.1, rect.y, rect.y + rect.h, repeats_on(repeat.y));
             if xs.len() * ys.len() > MAX_TILES {
+                record("background-image", &convert::css_text(layer), "the background has too many tiles");
                 continue;
             }
             self.items.push(DisplayItem::PushLayer(LayerParams { clip: Some(Clip::Rect { rect, radii }), ..LayerParams::default() }));
@@ -1049,7 +1050,8 @@ impl<'a> Builder<'a> {
             Image::Svg(svg) => {
                 let xs = geo::axis_starts(ox, tile.0, rect.x, rect.x + rect.w, repeats_on(repeat.x));
                 let ys = geo::axis_starts(oy, tile.1, rect.y, rect.y + rect.h, repeats_on(repeat.y));
-                if xs.len() * ys.len() > MAX_TILES {
+                if xs.len() * ys.len() > MAX_SVG_TILES {
+                    record("background-image", url, "the background has too many tiles");
                     return;
                 }
                 let markup = ve_image::svg_at_size(svg, tile.0, tile.1);
@@ -1374,7 +1376,8 @@ fn is_definition(doc: &Document, node: NodeId) -> bool {
     )
 }
 
-const MAX_TILES: usize = 2048;
+const MAX_TILES: usize = 1 << 17;
+const MAX_SVG_TILES: usize = 2048;
 
 /// `image-rendering` of a box asks for nearest sampling.
 fn pixelated(s: &ComputedStyle) -> bool {
@@ -1458,6 +1461,29 @@ mod tests {
             })
             .collect();
         assert!(tiles.contains(&Rect { x: 15.0, y: 15.0, w: 100.0, h: 50.0 }), "{tiles:?}");
+    }
+
+    #[test]
+    fn a_full_frame_of_small_gradient_tiles_is_drawn() {
+        let dots = |size: u32| {
+            let (doc, styles) = resolved(&format!(
+                "<html><head><style>#a{{background:radial-gradient(circle,#fff 2px,transparent 3px) 0 0/{size}px {size}px}}</style></head><body><div id=a></div></body></html>"
+            ));
+            let full = Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 };
+            let mut tree = LayoutTree::default();
+            let r = add(&mut tree, doc.document_element().unwrap(), full, None);
+            add(&mut tree, doc.get_element_by_id("a").unwrap(), full, Some(r));
+            let list = build_display_list(&tree, &styles, 1920, 1080);
+            list.items.iter().filter(|i| matches!(i, DisplayItem::FillRect { brush: crate::Brush::Radial { .. }, .. })).count()
+        };
+        assert_eq!(dots(15), 128 * 72);
+        let refused = |run: &dyn Fn()| {
+            ve_dom::diag::take();
+            run();
+            ve_dom::diag::take().iter().any(|d| d.to_string().contains("too many tiles"))
+        };
+        assert!(!refused(&|| assert_eq!(dots(6), 320 * 180)));
+        assert!(refused(&|| assert_eq!(dots(2), 0)), "past the limit the page is refused, not drawn without its dots");
     }
 
     #[test]

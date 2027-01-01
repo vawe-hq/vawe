@@ -402,7 +402,8 @@
     insertAdjacentElement(pos, el) { return place(this, pos, el); }
     insertAdjacentText(pos, text) { place(this, pos, document.createTextNode(text)); }
     insertAdjacentHTML(pos, html) {
-      const holder = document.createElement('div');
+      const context = /^(beforebegin|afterend)$/i.test(pos) ? this.parentNode : this;
+      const holder = document.createElementNS(context.namespaceURI, context.localName);
       holder.innerHTML = html;
       for (const c of holder.childNodes) place(this, pos, c);
     }

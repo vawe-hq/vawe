@@ -356,11 +356,16 @@ impl Document {
         self.changed(id);
     }
 
-    /// Replaces the children of `id` with the parsed fragment (parsed with `id`'s tag as the context element).
+    /// Replaces the children of `id` with the parsed fragment (parsed with `id` as the context element).
     pub fn set_inner_html(&mut self, id: NodeId, html: &str) {
-        let Some(tag) = self.tag(id).map(str::to_string) else { return };
+        let NodeKind::Element(Element { tag, namespace, .. }) = &self.node(id).kind else { return };
+        let ns = match namespace {
+            Namespace::Svg => ns!(svg),
+            Namespace::MathMl => ns!(mathml),
+            Namespace::Html | Namespace::Other => ns!(html),
+        };
+        let context = QualName::new(None, ns, html5ever::LocalName::from(tag.as_str()));
         let id = self.ensure_template_content(id).unwrap_or(id);
-        let context = QualName::new(None, ns!(html), html5ever::LocalName::from(tag.as_str()));
         let dom = parse_fragment(RcDom::default(), ParseOpts::default(), context, vec![], false).one(html);
         for c in self.children(id).to_vec() {
             self.detach(c);
