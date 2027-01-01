@@ -1,0 +1,87 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="vawe">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<title>move: upload states</title>
+<link rel="stylesheet" href="demo.css">
+<script type="application/json" id="authoring">{"allow": ["text-unreadable-hold", "text-moves-before-hold", "static-window@5.0-5.6", "world-held@0.0-6.0"], "_why": {"text-unreadable-hold": "each upload state holds 0.4 to 1.0 s in a 6 s clip: the states are the subject", "text-moves-before-hold": "the captions change with their state every 0.4 to 1.2 s", "static-window@5.0-5.6": "done, 0.6 s from 5.0 s: the finished picture holds as a real uploader does", "world-held@0.0-6.0": "one drop zone holds 6.0 s while the file goes through 7 states"}}</script>
+<style>
+  .wrap { position: relative; width: calc(var(--u) * 110); height: calc(var(--u) * 72); }
+  .wrap h1 { margin: 0; font: 600 var(--t-lead)/1 var(--sans); letter-spacing: -0.02em; }
+  .wrap .sub { margin-top: calc(var(--u) * 1.4); font: 400 var(--t-small)/1 var(--sans); color: var(--muted); }
+  #up { position: absolute; left: 0; right: 0; top: calc(var(--u) * 14); height: calc(var(--u) * 58); }
+  #zone { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--u) * 58); border-radius: var(--r-card); border: var(--w-rule) dashed #3b3b3b; background: var(--surface); }
+  [data-state="over"] #zone { border-color: var(--accent); background: #0b1a30; scale: 1.025; }
+  [data-state="send"] #zone, [data-state="retry"] #zone { height: calc(var(--u) * 24); border-color: var(--line); }
+  [data-state="fail"] #zone { height: calc(var(--u) * 24); border-color: #ff6166; background: #1c0b0c; }
+  [data-state="done"] #zone { height: calc(var(--u) * 58); border-color: #000; background: #000; }
+  .prompt { position: absolute; left: 0; right: 0; top: calc(var(--u) * 17); display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+  .prompt b { font: 600 var(--t-body)/1 var(--sans); }
+  .prompt span { font: 400 var(--t-small)/1 var(--sans); color: var(--muted); }
+  .prompt svg { width: calc(var(--u) * 10); height: calc(var(--u) * 10); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  #file { position: absolute; left: calc(var(--u) * 150); top: calc(var(--u) * 46); width: calc(var(--u) * 26); height: calc(var(--u) * 17); border-radius: var(--r-chip); overflow: hidden; z-index: 3; box-shadow: 0 calc(var(--u) * 3) calc(var(--u) * 6) rgb(0 0 0 / 0.6); }
+  [data-state="over"] #file { left: calc(var(--u) * 58); top: calc(var(--u) * 30); }
+  [data-state="send"] #file, [data-state="fail"] #file, [data-state="retry"] #file { left: calc(var(--u) * 3.5); top: calc(var(--u) * 3.5); width: calc(var(--u) * 26); height: calc(var(--u) * 17); box-shadow: 0 0 0 rgb(0 0 0 / 0); }
+  [data-state="done"] #file { left: 0; top: 0; width: calc(var(--u) * 110); height: calc(var(--u) * 45); border-radius: var(--r-card); box-shadow: 0 0 0 rgb(0 0 0 / 0); }
+  #file img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .meta { position: absolute; left: calc(var(--u) * 33); right: calc(var(--u) * 4); top: calc(var(--u) * 5); height: calc(var(--u) * 17); }
+  .meta .name { font: 600 var(--t-body)/1 var(--sans); }
+  .meta .status { position: relative; height: calc(var(--u) * 4); margin-top: calc(var(--u) * 2); font: 400 var(--t-small)/1 var(--sans); color: var(--muted); }
+  .meta .status span { position: absolute; left: 0; top: 0; white-space: nowrap; }
+  .meta .bad { color: #ff6166; }
+  .track { margin-top: calc(var(--u) * 1.6); height: calc(var(--u) * 1); border-radius: 999px; background: var(--hover); }
+  #bar { display: block; height: 100%; width: 3%; border-radius: inherit; background: var(--accent); }
+  [data-state="fail"] #bar { width: 62%; background: #ff6166; }
+  [data-state="send"] #bar { width: 62%; }
+  [data-state="retry"] #bar { width: 100%; }
+  [data-state="done"] #bar { width: 100%; }
+  .retry { position: absolute; right: calc(var(--u) * 4); top: calc(var(--u) * 5.5); padding: calc(var(--u) * 1.4) var(--s3); border-radius: var(--r-chip); background: #ff6166; color: #1c0b0c; font: 600 var(--t-small)/1 var(--sans); }
+  .after { position: absolute; left: 0; right: 0; top: calc(var(--u) * 49); display: flex; justify-content: space-between; align-items: baseline; }
+  .after b { font: 600 var(--t-body)/1 var(--sans); }
+  .after span { font: 400 var(--t-small)/1 var(--sans); color: var(--up-ink); }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>Harbour walk, October</h1>
+  <div class="sub">Shared album &middot; 23 photos</div>
+  <div id="up" data-state="empty">
+    <div id="zone" data-morph></div>
+    <div class="prompt" data-in="empty"><svg viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"/></svg><b>Drop a photo here</b><span>JPG or PNG, up to 20 MB</span></div>
+    <div class="prompt" data-in="over" style="top:calc(var(--u)*10)"><b class="accent">Let go to upload</b></div>
+    <div class="meta" data-in="send fail retry">
+      <div class="name">harbour-0412.jpg</div>
+      <div class="status"><span data-in="send retry">Uploading &middot; <b id="pct" style="font-weight:600">0%</b> of 4.2 MB</span><span class="bad" data-in="fail">The connection dropped at 62%.</span></div>
+      <div class="track"><i id="bar" data-morph></i></div>
+    </div>
+    <div class="retry" id="retry" data-in="fail">Retry</div>
+    <div id="file" data-morph><img src="assets/photos/harbour.jpg" alt=""></div>
+    <div class="after" data-in="done"><b>harbour-0412.jpg</b><span>Added to the album</span></div>
+  </div>
+</div>
+<script type="module">
+import '/core/engine/page-api.js';
+import { EASE, easeFn } from '/core/motion/presets.js';
+import { stateTrack } from '/core/motion/states.js';
+import { arrive, leave, pointer } from '/prompts/moves/demo/assets/stage.js';
+const q = (s) => document.querySelector(s);
+const END = 6000, up = q('#up'), U = innerHeight / 100;
+const steps = [[0, 'empty'], [500, 'over', 750], [1400, 'send', 500], [2450, 'fail', 300], [3450, 'retry', 650], [4400, 'done', 600]];
+const at = up.getBoundingClientRect();
+const grab = (x, y) => [at.left + x * U, at.top + y * U];
+const retry = q('#retry').getBoundingClientRect(), hit = [retry.left + retry.width * 0.5, retry.top + retry.height * 0.6];
+pointer([[500, grab(163, 54.5), false, EASE.land], [1250, grab(71, 38.5), true], [1500, grab(71, 38.5)], [2100, grab(96, 40)], [2700, grab(96, 40)], [3350, hit, true], [3600, hit], [4300, grab(120, 66)]], END);
+stateTrack(up, steps, { end: END });
+// the percentage follows the same ease as the bar it names
+const pct = q('#pct'), land = easeFn('land');
+const run = (ms, from, to, at0, dur) => from + (to - from) * land(Math.min(1, Math.max(0, (ms - at0) / dur)));
+vawe.onFrame((s) => {
+  const ms = s * 1000;
+  pct.textContent = `${Math.round(ms < 3450 ? run(ms, 3, 62, 1400, 500) : run(ms, 62, 100, 3450, 650))}%`;
+});
+arrive(q('#wrap'), 0, { ms: 300, from: '1vh' });
+leave(q('#wrap'), END);
+</script>
+</body>
+</html>

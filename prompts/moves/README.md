@@ -76,6 +76,7 @@ One row per job, best move first. Every built move is in this table.
 | hold a line still to read, with a ground option behind it (the hold itself keeps a part moving, rule live-hold) | [drift-hold](drift-hold.md), [gradient-mesh-field](gradient-mesh-field.md); a new gradient from real light: skill `vawe-gradients` |
 | give a held frame a living ground | [aurora-drift](aurora-drift.md), [grain-field](grain-field.md), [halftone-field](halftone-field.md), [ink-warp](ink-warp.md), [dot-grid-wave](dot-grid-wave.md), [light-pool](light-pool.md), [gradient-mesh-field](gradient-mesh-field.md) |
 | show a click doing its job | [cursor-click](cursor-click.md), [notification-pop](notification-pop.md), [success-check](success-check.md), [command-palette-summon](command-palette-summon.md) |
+| show a UI changing state | [button-states](button-states.md), [input-states](input-states.md), [upload-states](upload-states.md), [list-states](list-states.md), [paste-in](paste-in.md), [icon-states](icon-states.md) |
 | show a real UI arriving | [card-assemble](card-assemble.md), [skeleton-reveal](skeleton-reveal.md), [clip-expand](clip-expand.md), [device-tilt-stage](device-tilt-stage.md) |
 | show an AI product answering | [ai-stream-response](ai-stream-response.md) |
 | show an AI agent doing several steps | [agent-progress](agent-progress.md), [terminal-run](terminal-run.md) |
@@ -213,6 +214,7 @@ One row per job, best move first. Every built move is in this table.
 | [gradient mesh field](gradient-mesh-field.md) | a title sits on a living ground: four soft colour pools drift on seeded paths in one fragment shader, with grain against banding; the copy keeps 4.5:1 |
 | [pan stations](pan-stations.md) | several steps or features as one continuous place: the camera pans between stations on one wide canvas and holds at each, a rail and a parallax dot grid carrying the space between them |
 | [crash zoom](crash-zoom.md) | one detail hits on a beat: a 0.13 s ease-in slam to 2.6x with real zoom blur from 16 stacked exposures, a 5 percent overshoot and a short recoil |
+| [relight photo](relight-photo.md) | a flat picture reads as solid: one warm light travels over it and its brightness, read as height, throws shadows |
 
 ## End a film
 
@@ -228,6 +230,7 @@ One row per job, best move first. Every built move is in this table.
 | [UI strip away](ui-strip-away.md) | the last beat hands the product to the brand: the UI leaves layer by layer, top layer first, while the sidebar mark travels to the middle and becomes the lockup |
 | [logo wall](logo-wall.md) | the proof beat before the call to action: three lanes of hairline cells with invented logos slide in from alternate sides on a stagger, blurred to their speed, and keep drifting after they land |
 | [CTA morph press](cta-morph-press.md) | the close moves from brand to action: one plate changes shape into a button on one spring, a cursor arrives on a bowed path and presses, and the button shows a confirmed state |
+| [extrude mark](extrude-mark.md) | a flat SVG mark gains real sides, turns under studio light and returns to flat colour |
 
 ## Product moments
 
@@ -264,6 +267,19 @@ Two rules the snippets already obey, so keep them when you adapt one: an exit ke
 The demo look was polished with two ui-skills: `jakubkrehel/better-ui` (concentric radius, layered shadow over border for depth, optical alignment, tabular numbers, icon stroke matched to text weight) and `emilkowalski/animate` (only to check the approved motion, nothing rewritten).
 Rejected from them: their default UI sizes and 300 ms duration caps (film type needs a 6 percent cap height and holds), the 0.96 press scale and blur-in icon values as global rules (each move keeps its own tuned numbers), and reduced-motion and hit-area advice (a film has no input).
 
+## UI states
+
+One element through its own states, built on `stateTrack` in `core/motion/states.js`.
+
+| move | use when |
+|---|---|
+| [button states](button-states.md) | one action gives every answer: hover, press, loading, error, retry, success, disabled, on one button that never leaves |
+| [input states](input-states.md) | a field is typed, refused with its reason, fixed, accepted and locked |
+| [upload states](upload-states.md) | a photo is dragged in, uploads, fails at 62 percent, is retried and grows into the finished picture |
+| [list states](list-states.md) | one list loads, is empty, fills, gains a row, loses a row and fails to refresh |
+| [paste in](paste-in.md) | a link, a picture and code are pasted into a chat box, each shrinks to a chip, then they are sent |
+| [icon states](icon-states.md) | line icons draw on and change into each other, in loop, toggle and once modes |
+
 ## Grounds
 
 The job: give a held frame a living ground that never steals the eye. Each ground moves at a mean luma change of 0.5 to 3.0 per frame at 60 fps, keeps 4.5:1 for the copy against the lightest and darkest pixel behind it, and is a pure function of the seek time. [gradient mesh field](gradient-mesh-field.md) and [drift hold](drift-hold.md), in Move the camera, do the same job.
@@ -283,6 +299,7 @@ The job: give a held frame a living ground that never steals the eye. Each groun
 | [pixelate svg filter](pixelate-svg-filter.md) | a photo breaks into square blocks that grow and shrink with one number, size = x / 30 through a convolve, tile and dilate SVG filter |
 | [photo particles](photo-particles.md) | a real photo (filaments, veins, scales) is sampled into 120 000 lit, coloured points that gather from a seeded scatter over 1.5 s and then breathe, filmed through the lens with the film-halation look |
 | [media between text](media-between-text.md) | a picture grows from zero width inside a line of type on a 0.4 s critical spring and closes on a 0.3 s tween, the words part and wrap |
+| [pattern field](pattern-field.md) | a moving ground from a seed: contour lines, low-poly triangles or tiles that turn in waves |
 
 ## Clip bar
 

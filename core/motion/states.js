@@ -349,3 +349,93 @@ export async function linkStates() {
   });
   return summary;
 }
+
+// One element through its own states (a button, a field, a drop zone). The page styles each state as
+// `[data-state="name"]`; this measures every state once and animates between them.
+
+export const STATE_MORPH_MS = 320;
+const MORPHED = ['left', 'top', 'width', 'height', 'marginTop', 'paddingTop', 'paddingBottom', 'borderRadius', 'backgroundColor', 'color', 'borderColor', 'boxShadow', 'opacity', 'translate', 'scale', 'strokeDashoffset'];
+const LAYER_OUT_MS = 90;
+const LAYER_IN_MS = 220;
+const LAYER_RISE = '0.9vh';
+
+/**
+ * One offset-keyed keyframe list over `end` ms from steps [[atMs, state, morphMs?]]: `valueOf(state)` holds until the
+ * next step, then morphs to it on `easing`. Pure.
+ */
+export function stateFrames(steps, valueOf, end, easing = EASE.land) {
+  const frames = [{ offset: 0, ...valueOf(steps[0][1]) }];
+  steps.slice(1).forEach(([at, state, morph = STATE_MORPH_MS], i) => {
+    const next = i + 2 < steps.length ? steps[i + 2][0] : end;
+    frames.push({ offset: at / end, easing, ...valueOf(steps[i][1]) });
+    frames.push({ offset: Math.min(at + morph, next) / end, ...valueOf(state) });
+  });
+  frames.push({ offset: 1, ...valueOf(steps.at(-1)[1]) });
+  return frames;
+}
+
+/** The spans [fromMs, toMs] in which a layer shows: the runs of steps whose state is in `names`. Pure. */
+export function shownSpans(steps, names, end) {
+  const spans = [];
+  steps.forEach(([at, state], i) => {
+    if (!names.includes(state)) return;
+    const to = i + 1 < steps.length ? steps[i + 1][0] : end;
+    if (spans.length && spans.at(-1)[1] === at) spans.at(-1)[1] = to;
+    else spans.push([at, to]);
+  });
+  return spans;
+}
+
+/** Opacity and rise of a layer that shows in `spans`: the old reading is gone before the new one comes in. Pure. */
+export function layerFrames(spans, end) {
+  const on = { opacity: 1, translate: '0 0' };
+  const frames = [];
+  const put = (ms, style, easing) => frames.push({ offset: Math.min(1, ms / end), ...style, ...(easing ? { easing } : {}) });
+  const below = { opacity: 0, translate: `0 ${LAYER_RISE}` };
+  const above = { opacity: 0, translate: `0 -${LAYER_RISE}` };
+  if (!spans.length || spans[0][0] > 0) put(0, below);
+  for (const [from, to] of spans) {
+    if (from > 0) {
+      put(from + LAYER_OUT_MS, below, EASE.land);
+      put(Math.min(from + LAYER_OUT_MS + LAYER_IN_MS, to), on);
+    } else put(0, on);
+    if (to < end) {
+      put(to, on, EASE.launch);
+      put(to + LAYER_OUT_MS, above);
+      put(to + LAYER_OUT_MS, below);
+    } else put(end, on);
+  }
+  if (frames.at(-1).offset < 1) put(end, frames.at(-1).opacity ? on : below);
+  return frames;
+}
+
+const styleOf = (el, props) => {
+  const css = getComputedStyle(el);
+  return Object.fromEntries(props.map((p) => [p, css[p]]));
+};
+
+/**
+ * Takes `root` through steps [[atMs, state, morphMs?]] over `end` ms. The root and every `[data-morph]` inside it
+ * morph between the styles their state gives them; an element with `data-in="a b"` shows only in states a and b.
+ * Call once, before the first frame.
+ */
+export function stateTrack(root, steps, { end, easing = EASE.land } = {}) {
+  const parts = [root, ...root.querySelectorAll('[data-morph]')];
+  const layers = [...root.querySelectorAll('[data-in]')];
+  const measured = new Map();
+  for (const [, state] of steps) {
+    if (measured.has(state)) continue;
+    root.dataset.state = state;
+    measured.set(state, parts.map((el) => styleOf(el, MORPHED)));
+  }
+  root.dataset.state = steps[0][1];
+  parts.forEach((el, i) => {
+    const changed = MORPHED.filter((p) => new Set([...measured.values()].map((v) => v[i][p])).size > 1);
+    if (!changed.length) return;
+    const valueOf = (state) => Object.fromEntries(changed.map((p) => [p, measured.get(state)[i][p]]));
+    el.animate(stateFrames(steps, valueOf, end, easing), { duration: end, fill: 'both' });
+  });
+  for (const el of layers) {
+    el.animate(layerFrames(shownSpans(steps, el.dataset.in.split(' '), end), end), { duration: end, fill: 'both' });
+  }
+}

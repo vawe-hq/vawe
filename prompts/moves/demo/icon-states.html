@@ -1,0 +1,61 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="field">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<title>move: icon states</title>
+<link rel="stylesheet" href="demo.css">
+<script type="application/json" id="authoring">{"allow": ["text-unreadable-hold", "world-held@0.0-6.0"], "_why": {"text-unreadable-hold": "four captions of 1 to 3 words hold 5 s of the 6 s clip", "world-held@0.0-6.0": "four icons hold their places 6.0 s: the icons change, the set does not"}}</script>
+<style>
+  .set { display: flex; gap: calc(var(--u) * 5); }
+  figure { margin: 0; width: calc(var(--u) * 33); display: flex; flex-direction: column; align-items: center; gap: var(--s3); }
+  .tile { width: calc(var(--u) * 33); height: calc(var(--u) * 33); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--lift); display: flex; align-items: center; justify-content: center; }
+  .tile svg { width: calc(var(--u) * 22); height: calc(var(--u) * 22); overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #play path { fill: var(--accent); stroke: var(--accent); }
+  #save path:nth-child(2) { stroke: var(--accent); }
+  .badge { fill: var(--accent); stroke: none; }
+  figcaption { text-align: center; font: 700 var(--t-body)/1.25 var(--sans); white-space: nowrap; }
+  figcaption small { display: block; font: 500 var(--t-small)/1.6 var(--sans); color: var(--faint); }
+</style>
+</head>
+<body>
+<div class="set" id="set">
+  <figure><div class="tile"><svg id="nav" viewBox="0 0 24 24"></svg></div><figcaption>Menu<small>toggles</small></figcaption></figure>
+  <figure><div class="tile"><svg id="play" viewBox="0 0 24 24"></svg></div><figcaption>Play and pause<small>loops</small></figcaption></figure>
+  <figure><div class="tile"><svg id="bell" viewBox="0 0 24 24"><g id="body"><path d="M6 16.5c1.2-1.3 1.6-3 1.6-5.5a4.4 4.4 0 0 1 8.8 0c0 2.5 .4 4.2 1.6 5.5Z"/><path d="M12 4.200v2.400"/></g><path id="clapper" d="M10.200 19.200a1.900 1.900 0 0 0 3.600 0"/><circle class="badge" id="badge" cx="18" cy="6" r="2.600"/></svg></div><figcaption>Reminder<small>rings</small></figcaption></figure>
+  <figure><div class="tile"><svg id="save" viewBox="0 0 24 24"></svg></div><figcaption>Export<small>runs once</small></figcaption></figure>
+</div>
+<script type="module">
+import '/core/engine/page-api.js';
+import { EASE } from '/core/motion/presets.js';
+import { ICONS, iconStates, ringAngle } from '/core/motion/icons.js';
+import { arrive, leave } from '/prompts/moves/demo/assets/stage.js';
+const q = (s) => document.querySelector(s);
+const END = 6000;
+const drawn = [
+  ...iconStates(q('#nav'), { from: ICONS.menu, to: ICONS.close, mode: 'toggle', at: [1500, 3900], dur: 420 }),
+  ...iconStates(q('#play'), { from: ICONS.play, to: ICONS.pause, closed: true, mode: 'loop', at: [1200], period: 2400 }),
+  ...iconStates(q('#save'), { from: ICONS.download, to: ICONS.done, at: [3200], dur: 460 }),
+  ...document.querySelectorAll('#bell path'),
+];
+// every stroke draws itself on, one a little after the other
+drawn.forEach((path, i) => {
+  path.setAttribute('pathLength', '1');
+  path.style.strokeDasharray = '1.01';
+  path.animate([{ strokeDashoffset: 1.01 }, { strokeDashoffset: 0 }], { duration: 560, delay: 250 + i * 55, easing: EASE.landSoft, fill: 'both' });
+});
+// the download arrow drops into its tray before it becomes a check
+q('#save path:nth-child(1)').animate([0, 2.2, 0, 2.2, 0].map((y) => ({ translate: `0px ${y}px` })), { duration: 1100, delay: 1900, easing: 'ease-in-out' });
+q('#save path:nth-child(2)').animate([0, 2.2, 0, 2.2, 0].map((y) => ({ translate: `0px ${y}px` })), { duration: 1100, delay: 1900, easing: 'ease-in-out' });
+q('#badge').animate([{ opacity: 0, scale: 0 }, { opacity: 1, scale: 1 }], { duration: 320, delay: 2000, easing: EASE.pop, fill: 'both' });
+const body = q('#body'), clapper = q('#clapper');
+vawe.onFrame((s) => {
+  const ms = s * 1000, swing = (late) => ringAngle(ms - late, { at: 2000 }) + ringAngle(ms - late, { at: 4200, amp: 16 });
+  body.setAttribute('transform', `rotate(${swing(0).toFixed(2)} 12 4.2)`);
+  clapper.setAttribute('transform', `rotate(${(swing(70) * 1.2).toFixed(2)} 12 4.2)`);
+});
+arrive(q('#set'), 0, { ms: 300, from: '1vh' });
+leave(q('#set'), END);
+</script>
+</body>
+</html>

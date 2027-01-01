@@ -1,0 +1,102 @@
+<!doctype html>
+<html data-stage data-aspect="16:9" data-look="soft" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<title>move: paste in</title>
+<link rel="stylesheet" href="demo.css">
+<script type="application/json" id="authoring">{"allow": ["text-unreadable-hold", "text-moves-before-hold", "static-window@5.0-5.6", "world-held@0.0-6.0"], "_why": {"text-unreadable-hold": "each pasted preview holds 0.4 to 0.7 s in a 6 s clip: the change into a chip is the subject", "text-moves-before-hold": "a new item is pasted every 1.25 s", "static-window@5.0-5.6": "sent message, 0.6 s from 5.0 s: the finished state holds", "world-held@0.0-6.0": "one chat panel holds 6.0 s while three items are pasted and sent"}}</script>
+<style>
+  .chat { width: calc(var(--u) * 118); height: calc(var(--u) * 86); }
+  .chat .core { font-family: var(--sans); color: var(--ink); }
+  .at { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); }
+  .thread { font: 700 var(--t-body)/1 var(--sans); }
+  .who { font: 500 var(--t-small)/1 var(--sans); color: var(--muted); white-space: nowrap; }
+  .ask { padding: var(--s2) var(--s3); border-radius: var(--r-chip); background: var(--raised); font: 500 var(--t-small)/1 var(--sans); white-space: nowrap; }
+  #chat { position: absolute; inset: 0; }
+  #box, #bubble, .item { position: absolute; }
+  #box { left: calc(var(--u) * 4); top: calc(var(--u) * 68); width: calc(var(--u) * 108); height: calc(var(--u) * 12); border-radius: var(--r-card); border: var(--w-rule) solid var(--faint); background: var(--surface); }
+  [data-state="link"] #box { top: calc(var(--u) * 44); height: calc(var(--u) * 36); border-color: var(--accent); }
+  [data-state="link-chip"] #box, [data-state="img-chip"] #box, [data-state="code-chip"] #box { top: calc(var(--u) * 56); height: calc(var(--u) * 24); }
+  [data-state="img"] #box, [data-state="code"] #box { top: calc(var(--u) * 30); height: calc(var(--u) * 50); border-color: var(--accent); }
+  #bubble { left: calc(var(--u) * 70); top: calc(var(--u) * 60); width: calc(var(--u) * 42); height: calc(var(--u) * 8); border-radius: var(--r-card); background: #e3e9ff; opacity: 0; }
+  [data-state="sent"] #bubble { left: calc(var(--u) * 48); top: calc(var(--u) * 27); width: calc(var(--u) * 64); height: calc(var(--u) * 35); opacity: 1; }
+  .item { overflow: hidden; border-radius: var(--r-chip); background: var(--raised); opacity: 0; translate: 0 calc(var(--u) * 5); }
+  #l { left: calc(var(--u) * 7); top: calc(var(--u) * 47); width: calc(var(--u) * 102); height: calc(var(--u) * 21); }
+  #p { left: calc(var(--u) * 7); top: calc(var(--u) * 44); width: calc(var(--u) * 46); height: calc(var(--u) * 26); }
+  #c { left: calc(var(--u) * 7); top: calc(var(--u) * 44); width: calc(var(--u) * 72); height: calc(var(--u) * 26); }
+  [data-state="link"] #l, [data-state="img"] #p, [data-state="code"] #c { opacity: 1; translate: 0 0; }
+  [data-state="link-chip"] #l, [data-state="img"] #l, [data-state="img-chip"] #l, [data-state="code"] #l, [data-state="code-chip"] #l { opacity: 1; translate: 0 0; left: calc(var(--u) * 7); top: calc(var(--u) * 59); width: calc(var(--u) * 36); height: calc(var(--u) * 9); }
+  [data-state="img"] #l, [data-state="code"] #l { top: calc(var(--u) * 33); }
+  [data-state="img-chip"] #p, [data-state="code"] #p, [data-state="code-chip"] #p { opacity: 1; translate: 0 0; left: calc(var(--u) * 44); top: calc(var(--u) * 59); width: calc(var(--u) * 33); height: calc(var(--u) * 9); }
+  [data-state="code"] #p { top: calc(var(--u) * 33); }
+  [data-state="code-chip"] #c { opacity: 1; translate: 0 0; left: calc(var(--u) * 78); top: calc(var(--u) * 59); width: calc(var(--u) * 31); height: calc(var(--u) * 9); }
+  [data-state="sent"] #l, [data-state="sent"] #p, [data-state="sent"] #c { opacity: 1; translate: 0 0; left: calc(var(--u) * 51); width: calc(var(--u) * 58); height: calc(var(--u) * 9); background: var(--surface); }
+  [data-state="sent"] #l { top: calc(var(--u) * 30); }
+  [data-state="sent"] #p { top: calc(var(--u) * 40); }
+  [data-state="sent"] #c { top: calc(var(--u) * 50); }
+  .big, .pchip { position: absolute; left: 0; top: 0; }
+  .pchip { display: flex; align-items: center; gap: var(--s2); height: calc(var(--u) * 9); padding: 0 calc(var(--u) * 1.5); font: 600 var(--t-small)/1 var(--sans); white-space: nowrap; }
+  .pchip img, .pchip i { flex: none; width: calc(var(--u) * 6); height: calc(var(--u) * 6); border-radius: calc(var(--u) * 1); object-fit: cover; }
+  .pchip i { display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--surface); font: 700 calc(var(--u) * 2.6)/1 var(--mono); font-style: normal; }
+  .big.link { display: flex; gap: var(--s3); align-items: center; padding: calc(var(--u) * 2); white-space: nowrap; }
+  .big.link img { width: calc(var(--u) * 26); height: calc(var(--u) * 17); border-radius: calc(var(--u) * 1); object-fit: cover; }
+  .big.link div { display: flex; flex-direction: column; gap: calc(var(--u) * 1.8); }
+  .big.link b { font: 700 var(--t-body)/1 var(--sans); }
+  .big.link span { font: 400 var(--t-small)/1 var(--sans); color: var(--muted); }
+  .big.pic img { display: block; width: calc(var(--u) * 46); height: calc(var(--u) * 26); object-fit: cover; }
+  .big.code { width: calc(var(--u) * 72); height: calc(var(--u) * 26); padding: calc(var(--u) * 1.8) calc(var(--u) * 3); background: #1c1b22; color: #e8e6f0; font: 500 calc(var(--u) * 2.9)/1.55 var(--mono); white-space: pre; }
+  .big.code em { font-style: normal; color: #9fd8a8; }
+  .key { padding: calc(var(--u) * 1.2) calc(var(--u) * 2); border-radius: calc(var(--u) * 1.2); border: var(--w-rule) solid var(--faint); border-bottom-width: var(--w-heavy); font: 600 var(--t-small)/1 var(--mono); }
+  .line { font: 400 var(--t-small)/1 var(--sans); color: var(--muted); white-space: nowrap; }
+  #caret { display: inline-block; width: calc(var(--u) * 0.35); height: calc(var(--u) * 3.6); margin-right: calc(var(--u) * 0.6); vertical-align: middle; background: var(--accent); }
+  .send { width: calc(var(--u) * 8); height: calc(var(--u) * 8); border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--ink); color: var(--surface); }
+  .send svg { width: 56%; height: 56%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<div class="glass chat" id="panel"><div class="core">
+  <div id="chat" data-state="empty">
+    <span class="at thread" style="--x:5;--y:4">Tide tables, launch week</span>
+    <span class="at who" style="--x:5;--y:12">Priya &middot; 16:02</span>
+    <span class="at ask" style="--x:5;--y:16">Send me the page, the photo and the config?</span>
+    <div id="bubble" data-morph></div>
+    <div id="box" data-morph></div>
+    <div class="item" id="l" data-morph>
+      <div class="big link" data-in="link"><img src="assets/photos/harbour.jpg" alt=""><div><b>October tide tables</b><span>High water and slack tide, Versova jetty</span><span class="accent">tidetables.app/october</span></div></div>
+      <div class="pchip" data-in="link-chip img img-chip code code-chip sent"><i>&#8599;</i><span>tidetables.app</span></div>
+    </div>
+    <div class="item" id="p" data-morph>
+      <div class="big pic" data-in="img"><img src="assets/photos/shore.jpg" alt=""></div>
+      <div class="pchip" data-in="img-chip code code-chip sent"><img src="assets/photos/shore.jpg" alt=""><span>low-tide.jpg</span></div>
+    </div>
+    <div class="item" id="c" data-morph>
+      <div class="big code" data-in="code">app = <em>"tide-tables"</em>
+primary_region = <em>"bom"</em>
+[http_service]
+  internal_port = 8080
+  force_https = true</div>
+      <div class="pchip" data-in="code-chip sent"><i>{ }</i><span>fly.toml</span></div>
+    </div>
+    <span class="at line" style="--x:8;--y:72.6"><i id="caret"></i><span data-in="empty link-chip img-chip code-chip sent">Message the team</span></span>
+    <span class="at key" style="--x:88;--y:71.2" data-in="link img code">&#8984; V</span>
+    <span class="at send" style="--x:101;--y:70"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>
+    <span class="at who" style="--x:96;--y:63.5" data-in="sent">Delivered</span>
+  </div>
+</div></div>
+<script type="module">
+import '/core/engine/page-api.js';
+import { EASE } from '/core/motion/presets.js';
+import { stateTrack } from '/core/motion/states.js';
+import { arrive, leave } from '/prompts/moves/demo/assets/stage.js';
+const q = (s) => document.querySelector(s);
+const END = 6000;
+const steps = [[0, 'empty'], [550, 'link', 380], [1350, 'link-chip', 420], [1850, 'img', 420], [2600, 'img-chip', 420], [3100, 'code', 420], [3850, 'code-chip', 420], [4550, 'sent', 560]];
+stateTrack(q('#chat'), steps, { end: END });
+q('.send').animate([{ scale: 1, easing: EASE.landSoft }, { scale: 0.86, offset: 0.35, easing: EASE.landSoft }, { scale: 1 }], { duration: 280, delay: 4480 });
+q('#caret').animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { duration: 900, iterations: 7 });
+arrive(q('#panel'), 0, { ms: 300, from: '1vh' });
+leave(q('#panel'), END);
+</script>
+</body>
+</html>

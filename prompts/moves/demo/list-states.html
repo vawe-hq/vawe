@@ -1,0 +1,73 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="daylight">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<title>move: list states</title>
+<link rel="stylesheet" href="demo.css">
+<script type="application/json" id="authoring">{"allow": ["text-unreadable-hold", "text-moves-before-hold", "static-window@5.0-5.6", "world-held@0.0-6.0"], "_why": {"text-unreadable-hold": "each list state holds 0.6 to 1.0 s in a 6 s clip: the states are the subject", "text-moves-before-hold": "rows arrive and leave every 0.6 to 1.0 s", "static-window@5.0-5.6": "error banner over the kept rows, 0.6 s from 5.0 s: the finished state holds", "world-held@0.0-6.0": "one card holds 6.0 s while its list passes through 6 states"}}</script>
+<style>
+  .book { width: calc(var(--u) * 112); height: calc(var(--u) * 66); }
+  .book header { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: var(--s3); }
+  .book header b { font: 700 var(--t-lead)/1 var(--sans); letter-spacing: -0.02em; }
+  #count { position: relative; width: calc(var(--u) * 30); height: var(--t-small); font: 500 var(--t-small)/1 var(--sans); color: var(--muted); }
+  #count span { position: absolute; right: 0; top: 0; white-space: nowrap; }
+  #list { position: relative; width: 100%; height: calc(var(--u) * 52); }
+  .row { height: calc(var(--u) * 13); margin-top: 0; overflow: hidden; }
+  [data-state="loading"] .row, [data-state="filled"] .base, [data-state="added"] .row, [data-state="removed"] .row, [data-state="error"] .row { opacity: 1; }
+  .rowin { display: flex; align-items: center; gap: var(--s3); height: calc(var(--u) * 11.6); padding: 0 var(--s3); border-radius: var(--r-chip); background: var(--surface); border: var(--w-hair) solid var(--line); }
+  .new .rowin { border-color: var(--accent); background: #eef3ff; }
+  [data-state="removed"] .new .rowin, [data-state="error"] .new .rowin { border-color: var(--line); background: var(--surface); }
+  [data-state="loading"] .row, [data-state="empty"] .row { height: calc(var(--u) * 13); }
+  [data-state="empty"] .row { opacity: 0; }
+  [data-state="loading"] .new, [data-state="empty"] .new, [data-state="filled"] .new { height: 0; opacity: 0; }
+  [data-state="cancel"] .row { opacity: 1; }
+  [data-state="cancel"] .gone { translate: calc(var(--u) * 9) 0; }
+  [data-state="cancel"] .gone .rowin { border-color: #9f1d1d; background: #fdecec; }
+  [data-state="removed"] .gone, [data-state="error"] .gone { height: 0; opacity: 0; translate: calc(var(--u) * 30) 0; }
+  [data-state="error"] .row { translate: 0 calc(var(--u) * 12); }
+  [data-state="error"] .gone { translate: calc(var(--u) * 30) calc(var(--u) * 12); }
+  .time { width: calc(var(--u) * 13); font: 600 var(--t-body)/1 var(--mono); }
+  .who { position: relative; flex: 1; height: calc(var(--u) * 7.6); display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * 1.2); }
+  .who b, .who small { white-space: nowrap; }
+  .who b { font: 600 var(--t-body)/1 var(--sans); }
+  .who small { font: 400 var(--t-small)/1 var(--sans); color: var(--muted); }
+  .paid { font: 600 var(--t-small)/1 var(--sans); color: var(--muted); }
+  .bone { position: absolute; left: 0; height: calc(var(--u) * 2.2); border-radius: 999px; background: var(--hover); }
+  .empty { position: absolute; left: 0; right: 0; top: calc(var(--u) * 12); display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
+  .empty svg { width: calc(var(--u) * 12); height: calc(var(--u) * 12); fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+  .empty b { font: 600 var(--t-body)/1 var(--sans); }
+  .empty span { font: 400 var(--t-small)/1 var(--sans); color: var(--muted); }
+  .off { position: absolute; right: var(--s3); color: #9f1d1d; }
+  .rowin { position: relative; }
+  .banner { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--u) * 10.4); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s3); border-radius: var(--r-chip); background: #9f1d1d; color: #fff; font: 600 var(--t-small)/1 var(--sans); }
+  .banner i { font-style: normal; padding: calc(var(--u) * 1.4) var(--s3); border-radius: var(--r-chip); background: #fff; color: #9f1d1d; }
+</style>
+</head>
+<body>
+<div class="book" id="book">
+  <header><b>Tuesday, wheel room</b><div id="count" data-state="loading"><span data-in="loading">Loading bookings</span><span data-in="empty">No bookings yet</span><span data-in="filled">3 of 8 wheels</span><span data-in="added cancel">4 of 8 wheels</span><span data-in="removed error">3 of 8 wheels</span></div></header>
+  <div id="list" data-state="loading">
+    <div class="empty" data-in="empty"><svg viewBox="0 0 24 24"><path d="M4 9.5c0-1.4 3.6-2.5 8-2.5s8 1.1 8 2.5-3.6 2.5-8 2.5-8-1.1-8-2.5ZM4 9.5v2.6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5V9.5M9 14.5 8 20h8l-1-5.5"/></svg><b>The wheels are all free</b><span>Bookings show here as people make them.</span></div>
+    <div class="row new" data-morph><div class="rowin"><span class="time" data-in="added cancel removed error">09:00</span><span class="who"><b data-in="added cancel removed error">Noor Haddad</b><small data-in="added cancel removed error">First lesson, throwing</small></span><span class="paid" data-in="added cancel removed error">Just now</span></div></div>
+    <div class="row base" data-morph><div class="rowin"><span class="time" data-in="filled added cancel removed error">10:00</span><span class="who"><i class="bone" data-in="loading" style="top:8%;width:42%"></i><i class="bone" data-in="loading" style="bottom:8%;width:62%"></i><b data-in="filled added cancel removed error">Ines Ferreira</b><small data-in="filled added cancel removed error">Trimming, two bowls</small></span><span class="paid" data-in="filled added cancel removed error">Paid</span></div></div>
+    <div class="row base gone" data-morph><div class="rowin"><span class="time" data-in="filled added cancel">13:30</span><span class="who"><i class="bone" data-in="loading" style="top:8%;width:34%"></i><i class="bone" data-in="loading" style="bottom:8%;width:50%"></i><b data-in="filled added cancel">Tom Okafor</b><small data-in="filled added cancel">Glazing, one vase</small></span><span class="paid" data-in="filled added">Paid</span><span class="paid off" data-in="cancel">Cancelled</span></div></div>
+    <div class="row base" data-morph><div class="rowin"><span class="time" data-in="filled added cancel removed error">18:00</span><span class="who"><i class="bone" data-in="loading" style="top:8%;width:38%"></i><i class="bone" data-in="loading" style="bottom:8%;width:56%"></i><b data-in="filled added cancel removed error">Mei Tanaka</b><small data-in="filled added cancel removed error">Evening open studio</small></span><span class="paid" data-in="filled added cancel removed error">Pay at desk</span></div></div>
+    <div class="banner" data-in="error"><span>Could not refresh. These times are from 09:12.</span><i>Retry</i></div>
+  </div>
+</div>
+<script type="module">
+import '/core/engine/page-api.js';
+import { stateTrack } from '/core/motion/states.js';
+import { arrive, leave } from '/prompts/moves/demo/assets/stage.js';
+const q = (s) => document.querySelector(s);
+const END = 6000;
+const steps = [[0, 'loading'], [1100, 'empty', 300], [2000, 'filled', 420], [2900, 'added', 420], [3650, 'cancel', 300], [4200, 'removed', 380], [4850, 'error', 340]];
+stateTrack(q('#list'), steps, { end: END });
+stateTrack(q('#count'), steps, { end: END });
+document.querySelectorAll('.bone').forEach((b, i) => b.animate([{ opacity: 1 }, { opacity: 0.45 }, { opacity: 1 }], { duration: 900, delay: i * 60 - 900, iterations: 3 }));
+arrive(q('#book'), 0, { ms: 300, from: '1vh' });
+leave(q('#book'), END);
+</script>
+</body>
+</html>

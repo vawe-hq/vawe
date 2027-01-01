@@ -270,6 +270,14 @@ linkStates();
 - A texture (`aria-hidden="true"`) that covers over half the frame is the ground: it swaps at the cut. An unnamed box that holds named things is never animated: name it to animate it.
 - `linkStates()` returns a promise (it waits for fonts, then measures each world alone) with `[{ world, at, moved, animations }]`. Duplicate names inside one world throw.
 
+## One element through its states
+
+`stateTrack(root, steps, { end })` from `core/motion/states.js` takes a button, a field or a list
+through named states. `steps` is `[[atMs, state, morphMs?], ...]`, and CSS styles each state as
+`#el[data-state="name"]`. The root and every `[data-morph]` element inside it morph between the
+measured styles. A `[data-in="a b"]` element shows only in those states. Call it once, before the
+first frame. The moves in the "UI states" group of `prompts/moves/README.md` show it in use.
+
 ## Render it
 
 `bin/vawe dev <page> --from s --to s` renders a half-size draft of the seconds you are working on.
