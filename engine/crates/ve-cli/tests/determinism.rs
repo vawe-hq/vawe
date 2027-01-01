@@ -28,9 +28,13 @@ fn page(name: &str) -> PathBuf {
 }
 
 fn hashes(path: &Path, workers: usize) -> Vec<u64> {
+    hashes_from(path, workers, None)
+}
+
+fn hashes_from(path: &Path, workers: usize, from: Option<f64>) -> Vec<u64> {
     let opts = RenderOpts {
         fps: 30.0,
-        from: None,
+        from,
         to: None,
         size: SIZE,
         quality: Quality::Draft,
@@ -61,4 +65,12 @@ fn a_3d_flip_with_motion_blur_renders_the_same_bytes_twice_and_on_three_workers(
     assert_eq!(first.len(), 60);
     assert_eq!(first, hashes(&path, 1), "two runs differ");
     assert_eq!(first, hashes(&path, 3), "1 and 3 workers differ");
+}
+
+#[test]
+fn a_word_that_was_shown_and_hidden_leaves_no_trace_in_later_frames() {
+    let path = page("motion/shown-then-hidden.html");
+    let whole = hashes(&path, 1);
+    let late = hashes_from(&path, 1, Some(0.6));
+    assert_eq!(whole[18..], late[..], "a frame depends on where the render starts");
 }

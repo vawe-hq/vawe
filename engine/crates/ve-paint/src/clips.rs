@@ -1,7 +1,7 @@
 //! `mix-blend-mode` inside a plain clip. CSS clips without making a group, so a blended element sees what is under the clip; the
 //! rasterizers draw a clip as a layer of its own, which starts empty. Each such clip moves inside the blended layer.
 
-use crate::{BlendMode, DisplayItem, LayerParams};
+use crate::{BlendMode, DisplayItem, Filter, LayerParams};
 
 enum Atom {
     Items(Vec<DisplayItem>),
@@ -14,6 +14,25 @@ pub(crate) fn sink_into_blends(items: Vec<DisplayItem>) -> Vec<DisplayItem> {
         return items;
     }
     flatten(atoms(&mut items.into_iter()))
+}
+
+/// Leaves out every layer that draws nothing. A rasterizer rounds what is under a layer even when the layer is empty, so the frame
+/// would depend on an invisible element, for example a hidden word that kept its `clip-path`.
+pub(crate) fn drop_empty(items: Vec<DisplayItem>) -> Vec<DisplayItem> {
+    let mut out: Vec<DisplayItem> = Vec::with_capacity(items.len());
+    for item in items {
+        if matches!((&item, out.last()), (DisplayItem::PopLayer, Some(DisplayItem::PushLayer(p))) if !draws_when_empty(p)) {
+            out.pop();
+        } else {
+            out.push(item);
+        }
+    }
+    out
+}
+
+/// A backdrop, an svg filter with a flood and a mask change the picture with no content of their own.
+fn draws_when_empty(p: &LayerParams) -> bool {
+    p.backdrop.is_some() || p.filters.iter().any(|f| matches!(f, Filter::Svg(_))) || !(mixes(p) || p.blend == BlendMode::Normal)
 }
 
 /// A `mix-blend-mode`. The other modes are masks, made with the layer they cut.
@@ -138,6 +157,23 @@ mod tests {
         let list = vec![push(clip(1.0)), push(clip(2.0)), push(own), fill(4.0), pop(), pop(), pop()];
         let want = vec![push(multiply(1.0)), push(clip(1.0)), push(clip(2.0)), push(clip(3.0)), fill(4.0), pop(), pop(), pop(), pop()];
         assert_eq!(sink_into_blends(list), want);
+    }
+
+    #[test]
+    fn a_layer_with_nothing_in_it_is_left_out_unless_it_draws_by_itself() {
+        let pop = || DisplayItem::PopLayer;
+        let nested = vec![fill(1.0), push(clip(1.0)), push(multiply(0.5)), pop(), pop(), fill(2.0)];
+        assert_eq!(drop_empty(nested), vec![fill(1.0), fill(2.0)]);
+        let backdrop = crate::Backdrop { filters: vec![Filter::Blur(4.0)], rect: rect(0.0), radii: CornerRadii::default() };
+        let kept = [
+            LayerParams { backdrop: Some(backdrop), ..clip(1.0) },
+            LayerParams { blend: BlendMode::DestinationIn, ..clip(1.0) },
+            LayerParams { blend: BlendMode::SourceOut, ..clip(1.0) },
+        ];
+        for p in kept {
+            let list = vec![fill(1.0), push(p), pop()];
+            assert_eq!(drop_empty(list.clone()), list);
+        }
     }
 
     #[test]

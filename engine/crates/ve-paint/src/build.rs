@@ -283,7 +283,7 @@ impl<'a> Builder<'a> {
             }
             self.paint_tree(root);
         }
-        DisplayList { width: self.width, height: self.height, background, items: crate::clips::sink_into_blends(self.items) }
+        DisplayList { width: self.width, height: self.height, background, items: crate::clips::sink_into_blends(crate::clips::drop_empty(self.items)) }
     }
 
     fn clips_overflow(s: &ComputedStyle) -> bool {
