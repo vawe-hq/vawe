@@ -1,0 +1,351 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="12">
+<meta name="aspect" content="16:9">
+<meta name="message" content="with this thread a seat is stitched once and stays put">
+<meta name="spectacle" content="7.7">
+<title>Read along</title>
+<style>
+  @font-face { font-family: "Serif"; src: url("assets/InstrumentSerif-Regular.woff2") format("woff2"); }
+  @font-face { font-family: "Serif"; font-style: italic; src: url("assets/InstrumentSerif-Italic.woff2") format("woff2"); }
+  :root {
+    --wall: #2a1914;
+    --dado: #1c110e;
+    --lamp: #ffb45e;
+    --paper: #f8ead2;
+    --fabric: #b9482f;
+    --wood: #d79a5b;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #2a1914; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="A customer quote read word by word"></canvas>
+<div hidden>
+  <p class="line">I used to {needle} redo</p>
+  <p class="line">one seat in five.</p>
+  <p class="line">Now I stitch it once</p>
+  <p class="line">{chair} and *it stays put.*</p>
+  <p id="name">Edda Marlow</p>
+  <p id="trade">upholsterer, Tallow Lane Workshop</p>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+await document.fonts.load('400 100px "Serif"');
+await document.fonts.load('italic 400 100px "Serif"');
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const WALL = css('--wall'), DADO = css('--dado'), LAMP = css('--lamp'), PAPER = css('--paper'), FABRIC = css('--fabric'), WOOD = css('--wood');
+const word = (id) => document.getElementById(id).textContent.trim();
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const land = easeFn('land'), glide = easeFn('glide'), swap = easeFn('swap'), settle = easeFn('settle');
+const at = (t, from, dur, ease = land) => ease(clamp((t - from) / dur));
+const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+const mix = (a, b, u) => `#${hex(a).map((v, i) => Math.round(lerp(v, hex(b)[i], u)).toString(16).padStart(2, '0')).join('')}`;
+
+const art = document.getElementById('art');
+art.width = Math.round(innerWidth * devicePixelRatio);
+art.height = Math.round(innerHeight * devicePixelRatio);
+const ctx = art.getContext('2d');
+const K = art.height / 1080;
+
+/* ---------- the quote as a staircase ---------- */
+
+const LEFT = 170, STEP = 126, TOP = 246, PITCH = 206, ROOM = 1580;
+const font = (size, italic) => `${italic ? 'italic ' : ''}400 ${size}px "Serif"`;
+const OBJECT = { '{needle}': 1.72, '{chair}': 1.5 };
+
+const source = [...document.querySelectorAll('.line')].map((p) => {
+  let key = false;
+  return p.textContent.trim().split(/\s+/).map((raw) => {
+    if (raw.startsWith('*')) key = true;
+    const token = { text: raw.replace(/\*/g, ''), key };
+    if (raw.endsWith('*')) key = false;
+    return token;
+  });
+});
+
+const widthAt = (token, size) => {
+  if (OBJECT[token.text]) return OBJECT[token.text] * size;
+  ctx.font = font(size, token.key);
+  return ctx.measureText(token.text).width;
+};
+const lineWidth = (tokens, size) => tokens.reduce((sum, t) => sum + widthAt(t, size), 0) + (tokens.length - 1) * size * 0.22;
+const SIZE = Math.min(176, ...source.map((line, i) => 100 * (ROOM - i * STEP) / lineWidth(line, 100)));
+
+const words = [];
+source.forEach((line, row) => {
+  let x = LEFT + row * STEP;
+  for (const token of line) {
+    const w = widthAt(token, SIZE);
+    words.push({ ...token, x, y: TOP + row * PITCH + (row === source.length - 1 ? 52 : 0), w, row });
+    x += w + SIZE * 0.22;
+  }
+});
+
+let clock = 0.04;
+for (const w of words) {
+  w.at = clock;
+  const pause = /[.,]$/.test(w.text) ? 0.3 : 0;
+  clock += (OBJECT[w.text] ? 0.62 : 0.2 + Math.min(0.2, w.text.length * 0.032)) + pause;
+}
+const pace = 6.8 / (clock - 0.04);
+for (const w of words) w.at = 0.04 + (w.at - 0.04) * pace;
+
+const GROW = 7.15;
+const keys = words.filter((w) => w.key);
+
+/* ---------- the big setting of the key phrase ---------- */
+
+const split = keys.length > 1 ? Math.ceil(keys.length / 2 + 0.01) : 1;
+const bigLines = [keys.slice(0, split), keys.slice(split)].filter((l) => l.length);
+const BIG = Math.min(620, ...bigLines.map((l) => 100 * 1720 / lineWidth(l, 100)), 880 / (bigLines.length * 0.88));
+bigLines.forEach((line, row) => {
+  let x = 960 - lineWidth(line, BIG) / 2 + (bigLines.length > 1 ? (row ? 90 : -90) : 0);
+  for (const w of line) {
+    w.big = { x, y: 510 + (row - (bigLines.length - 1) / 2) * BIG * 0.88 + BIG * 0.23, size: BIG };
+    x += widthAt(w, BIG) + BIG * 0.22;
+  }
+});
+
+/* ---------- the room and the lamp light on it ---------- */
+
+const grain = document.createElement('canvas');
+grain.width = art.width; grain.height = art.height;
+{
+  const g = grain.getContext('2d');
+  const r = rng(17);
+  const cell = Math.max(1, Math.round(2 * K));
+  for (let y = 0; y < grain.height; y += cell) {
+    for (let x = 0; x < grain.width; x += cell) {
+      const v = r();
+      g.fillStyle = v < 0.5 ? `rgb(0 0 0 / ${(0.5 - v) * 0.16})` : `rgb(255 220 180 / ${(v - 0.5) * 0.07})`;
+      g.fillRect(x, y, cell, cell);
+    }
+  }
+}
+
+const beam = document.createElement('canvas');
+beam.width = 480; beam.height = 270;
+const bc = beam.getContext('2d');
+const lampAt = (t) => {
+  let x = 0, y = 0, n = 0;
+  for (let i = -6; i <= 6; i++) {
+    const s = t + i * 0.12;
+    const now = words.findLast((w) => w.at <= s) ?? words[0];
+    x += now.x + now.w / 2; y += now.y; n++;
+  }
+  return [x / n, y / n];
+};
+const light = (t) => {
+  const [lx, ly] = lampAt(Math.min(t, GROW));
+  const out = at(t, GROW, 1.2, settle);
+  const cx = lerp(lx, 960 + (t - 9) * 40, out), cy = lerp(Math.max(ly - 20, 340), 500, out);
+  const w = lerp(600, 1150, out), h = lerp(580, 900, out);
+  bc.clearRect(0, 0, 480, 270);
+  bc.save();
+  bc.scale(0.25, 0.25);
+  bc.filter = 'blur(1px)';
+  bc.fillStyle = LAMP;
+  const lean = 190;
+  const pane = (u0, u1, v0, v1) => {
+    const p = (u, v) => [cx - w / 2 + u * w + (0.5 - v) * lean, cy - h / 2 + v * h + (u - 0.5) * 60];
+    bc.beginPath();
+    bc.moveTo(...p(u0, v0)); bc.lineTo(...p(u1, v0)); bc.lineTo(...p(u1, v1)); bc.lineTo(...p(u0, v1));
+    bc.fill();
+  };
+  for (const v of [0, 0.35, 0.7]) { pane(0, 0.46, v, v + 0.3); pane(0.54, 1, v, v + 0.3); }
+  bc.restore();
+  ctx.save();
+  ctx.globalAlpha = 0.16 * at(t, -0.9, 0.9);
+  ctx.globalCompositeOperation = 'screen';
+  ctx.drawImage(beam, 0, 0, 1920, 1080);
+  ctx.restore();
+};
+
+const room = () => {
+  ctx.fillStyle = WALL;
+  ctx.fillRect(-40, -40, 2000, 1160);
+  ctx.fillStyle = 'rgb(255 214 170 / 0.022)';
+  for (let x = -40; x < 1960; x += 96) ctx.fillRect(x, -40, 40, 1160);
+  ctx.fillStyle = DADO;
+  ctx.fillRect(-40, 978, 2000, 150);
+  ctx.fillStyle = 'rgb(255 214 170 / 0.12)';
+  ctx.fillRect(-40, 978, 2000, 5);
+  ctx.fillRect(-40, 994, 2000, 2);
+};
+
+/* ---------- the two things of the trade ---------- */
+
+const pen = (color, width) => {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+};
+const needle = (t, w, lit) => {
+  const s = (SIZE / 150) * 1.25;
+  const run = at(t, w.at - 0.05, 1.1, swap);
+  ctx.save();
+  ctx.translate(w.x, w.y);
+  ctx.scale(s, s);
+  pen(mix(WALL, FABRIC, 0.55 + 0.45 * lit), 5);
+  ctx.setLineDash([17, 13]);
+  ctx.beginPath();
+  ctx.moveTo(4, -8);
+  ctx.lineTo(4 + 180 * run, -8);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const x = 124 + run * 22;
+  const dip = Math.sin(run * Math.PI * 3) * (1 - run * 0.5);
+  ctx.translate(x, -54 + dip * 24);
+  ctx.rotate(0.55 + dip * 0.35 + Math.sin(t * 1.7) * 0.02);
+  pen(mix(WALL, FABRIC, 0.55 + 0.45 * lit), 5);
+  ctx.beginPath();
+  ctx.moveTo(-44, 0);
+  ctx.bezierCurveTo(-74, -42 - dip * 20, -88, 40, -86, 46 - dip * 24);
+  ctx.stroke();
+  ctx.fillStyle = mix(WALL, PAPER, 0.46 + 0.54 * lit);
+  ctx.beginPath();
+  ctx.moveTo(-58, 0);
+  ctx.quadraticCurveTo(-52, -8, -36, -5);
+  ctx.lineTo(70, 0);
+  ctx.lineTo(-36, 5);
+  ctx.quadraticCurveTo(-52, 8, -58, 0);
+  ctx.fill();
+  ctx.fillStyle = WALL;
+  ctx.beginPath();
+  ctx.ellipse(-44, 0, 8, 2.4, 0, 0, 7);
+  ctx.fill();
+  ctx.restore();
+};
+
+const chair = (t, w, lit) => {
+  const s = (SIZE / 150) * 1.325;
+  const d = t - w.at;
+  const bounce = d > 0 ? Math.exp(-d * 4.5) * Math.sin(d * 15) : 0;
+  ctx.save();
+  ctx.translate(w.x + w.w / 2, w.y + 2);
+  ctx.scale(s, s);
+  ctx.translate(0, -Math.abs(bounce) * 26);
+  ctx.scale(1 + bounce * 0.09, 1 - bounce * 0.09);
+  const fabric = mix(WALL, FABRIC, 0.52 + 0.48 * lit);
+  const edge = mix(WALL, PAPER, 0.46 + 0.54 * lit);
+  pen(mix(WALL, WOOD, 0.55 + 0.45 * lit), 9);
+  ctx.beginPath();
+  ctx.moveTo(-50, -26); ctx.quadraticCurveTo(-52, -8, -64, 2);
+  ctx.moveTo(50, -26); ctx.quadraticCurveTo(52, -8, 64, 2);
+  ctx.stroke();
+  const pad = (path) => { ctx.fillStyle = fabric; ctx.fill(path); pen(edge, 3.4); ctx.stroke(path); };
+  const back = new Path2D('M -44 -66 C -58 -104 -54 -148 -26 -150 C -8 -140 8 -140 26 -150 C 54 -148 58 -104 44 -66 Z');
+  pad(back);
+  const seat = new Path2D('M -50 -66 Q 0 -82 50 -66 L 50 -44 Q 0 -36 -50 -44 Z');
+  pad(seat);
+  pad(new Path2D('M -50 -26 L -52 -76 C -82 -74 -86 -102 -64 -102 C -46 -102 -44 -90 -44 -74 L -44 -26 Z'));
+  pad(new Path2D('M 50 -26 L 52 -76 C 82 -74 86 -102 64 -102 C 46 -102 44 -90 44 -74 L 44 -26 Z'));
+  pad(new Path2D('M -50 -44 Q 0 -36 50 -44 L 50 -24 Q 0 -18 -50 -24 Z'));
+  ctx.fillStyle = edge;
+  [[-18, -124], [18, -124], [0, -104], [-18, -86], [18, -86]].forEach(([x, y], i) => {
+    const pop = at(t, w.at + 0.12 + i * 0.09, 0.3);
+    ctx.beginPath();
+    ctx.arc(x, y, 4.4 * pop, 0, 7);
+    ctx.fill();
+  });
+  ctx.restore();
+};
+
+const motes = Array.from({ length: 70 }, ((r) => () => [r() * 1920, r() * 1000, 1 + r() * 2.2, r() * 7])(rng(5)));
+const dust = (t) => {
+  const [lx, ly] = lampAt(Math.min(t, GROW));
+  const cx = t < GROW ? lx : 960, cy = t < GROW ? ly : 480;
+  for (const [x, y, size, phase] of motes) {
+    const px = x + Math.sin(t * 0.5 + phase) * 30 + t * 9, py = y - t * 14 * (size / 3) + Math.cos(t * 0.7 + phase) * 16;
+    const near = clamp(1 - Math.hypot(px - cx, (py - cy) * 1.4) / 620);
+    if (near <= 0) continue;
+    ctx.fillStyle = `rgb(255 224 180 / ${0.55 * near})`;
+    ctx.fillRect(px % 1920, ((py % 1000) + 1000) % 1000, size, size);
+  }
+};
+
+const DRAW = { '{needle}': needle, '{chair}': chair };
+
+/* ---------- words ---------- */
+
+const write = (w, x, y, size, color) => {
+  ctx.font = font(size, w.key);
+  ctx.fillStyle = color;
+  ctx.fillText(w.text, x, y);
+};
+
+const sentence = (t) => {
+  const gone = at(t, GROW, 0.55, swap);
+  words.forEach((w) => {
+    const lit = at(t, w.at, 0.28, glide);
+    const warm = clamp(1 - (t - w.at - 0.15) / 0.8);
+    const rise = (1 - at(t, w.at, 0.5)) * 10;
+    if (DRAW[w.text]) {
+      ctx.save();
+      ctx.globalAlpha = 1 - gone;
+      DRAW[w.text](t, w, lit);
+      ctx.restore();
+      return;
+    }
+    const unread = mix(WALL, PAPER, 0.46);
+    const color = lit > 0 ? mix(unread, mix(PAPER, LAMP, warm * 0.75), lit) : unread;
+    if (!w.big) {
+      ctx.globalAlpha = 1 - gone;
+      write(w, w.x, w.y + rise - gone * 50, SIZE, color);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    const u = at(t, GROW + 0.12, 1.05, settle);
+    const away = at(t, 9.5, 0.9, swap);
+    const push = 1 + 0.035 * clamp((t - 8.3) / 1.2);
+    const size = Math.exp(lerp(Math.log(SIZE), Math.log(w.big.size), u));
+    let x = lerp(w.x, 960 + (w.big.x - 960) * push, u);
+    let y = lerp(w.y + rise, 540 + (w.big.y - 540) * push, at(t, GROW + 0.06, 0.6, swap));
+    const k = lerp(1, 0.62, away);
+    x = 960 + (x - 960) * k;
+    y = lerp(y, 400 + (y - 540) * k, away);
+    write(w, x, y, size * k, u > 0 ? mix(PAPER, LAMP, Math.max(warm * 0.75, u * 0.2)) : color);
+  });
+};
+
+const signature = (t) => {
+  const name = word('name'), trade = word('trade');
+  const u = at(t, 10.05, 0.75), v = at(t, 10.3, 0.75);
+  ctx.textAlign = 'center';
+  ctx.globalAlpha = u;
+  ctx.font = font(112, false);
+  ctx.fillStyle = PAPER;
+  ctx.fillText(name, 960, 826 + (1 - u) * 36);
+  ctx.globalAlpha = v;
+  ctx.font = font(Math.min(76, 76 * 1600 / ctx.measureText(trade).width), true);
+  ctx.fillStyle = mix(WALL, PAPER, 0.78);
+  ctx.fillText(trade, 960, 922 + (1 - v) * 30);
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+};
+
+vawe.onFrame((t) => {
+  const z = t < GROW + 1
+    ? 1 + 0.05 * clamp(t / GROW) * (1 - at(t, GROW, 1, settle))
+    : 1 + 0.012 * (t - GROW - 1);
+  ctx.setTransform(K * z, 0, 0, K * z, K * 960 * (1 - z), K * 540 * (1 - z));
+  ctx.textAlign = 'left';
+  room();
+  light(t);
+  dust(t);
+  sentence(t);
+  signature(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(grain, 0, 0);
+});
+</script>
+</body>
+</html>

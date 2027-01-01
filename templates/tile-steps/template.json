@@ -1,0 +1,80 @@
+{
+  "id": "tile-steps",
+  "title": "Tile steps",
+  "summary": "A 12 s how-to in three steps: a grid of flat tiles turns in waves into each picture, then into one whole image.",
+  "category": "explainer",
+  "tier": "free",
+  "length": 12,
+  "aspect": "1:1",
+  "structure": "a tile pattern turns into step 1, waves turn it into steps 2 and 3, then the whole grid turns into one last picture with a closing line",
+  "inputs": [
+    {
+      "key": "step-1",
+      "label": "Step 1 line",
+      "default": "Mix flour, water and yeast.",
+      "where": "#l1"
+    },
+    {
+      "key": "step-2",
+      "label": "Step 2 line",
+      "default": "Wait. The yeast blows bubbles.",
+      "where": "#l2"
+    },
+    {
+      "key": "step-3",
+      "label": "Step 3 line",
+      "default": "Bake. The bubbles set.",
+      "where": "#l3"
+    },
+    {
+      "key": "punch",
+      "label": "Closing line over the last picture",
+      "default": "Every hole was a bubble.",
+      "where": "#punch"
+    },
+    {
+      "key": "cream",
+      "label": "Cream",
+      "default": "#f0e7d3",
+      "where": ":root --cream"
+    },
+    {
+      "key": "navy",
+      "label": "Navy",
+      "default": "#222d4a",
+      "where": ":root --navy"
+    },
+    {
+      "key": "clay",
+      "label": "Clay",
+      "default": "#c65f3e",
+      "where": ":root --clay"
+    },
+    {
+      "key": "wheat",
+      "label": "Wheat",
+      "default": "#e6ac45",
+      "where": ":root --wheat"
+    },
+    {
+      "key": "sage",
+      "label": "Sage",
+      "default": "#86a48d",
+      "where": ":root --sage"
+    },
+    {
+      "key": "blush",
+      "label": "Blush",
+      "default": "#e9b3a0",
+      "where": ":root --blush"
+    }
+  ],
+  "tags": [
+    "how-to",
+    "steps",
+    "recipe",
+    "tiles",
+    "geometric",
+    "square"
+  ]
+}

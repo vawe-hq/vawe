@@ -1,0 +1,362 @@
+<!doctype html>
+<html data-aspect="9:16">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="7.4">
+<meta name="aspect" content="9:16">
+<meta name="message" content="Tamsin Reye ran 100 metres in 10.84">
+<meta name="spectacle" content="5.9">
+<title>Track card</title>
+<style>
+  @font-face { font-family: "Anybody"; src: url("assets/Anybody.woff2") format("woff2"); font-weight: 100 900; font-stretch: 50% 150%; }
+  @font-face { font-family: "Iosevka Charon"; src: url("assets/IosevkaCharon.woff2") format("woff2"); }
+  :root {
+    --paper: #dfe8e3;
+    --ink: #101820;
+    --night: #0d1a1f;
+    --track: #ff5126;
+    --chalk: #eef5f0;
+    --volt: #c9ff4a;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--paper); }
+  #stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; overflow: hidden; font-family: "Anybody", sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .layer { position: absolute; inset: 0; overflow: hidden; }
+  #light { background: var(--paper); }
+  #hundred { position: absolute; left: -30px; top: 330px; width: 1140px; text-align: center; font-size: 640px; font-weight: 900; font-stretch: 50%; line-height: 1; color: rgb(16 24 32 / 0.07); }
+  .mono { font-family: "Iosevka Charon", monospace; font-variant-ligatures: none; white-space: nowrap; }
+  #event { position: absolute; left: 72px; right: 72px; top: 84px; display: flex; justify-content: space-between; font-size: 46px; }
+  .name { position: absolute; left: 60px; width: 960px; text-align: center; font-weight: 900; line-height: 0.82; white-space: nowrap; }
+  .name span { display: inline-block; }
+  #first { top: 188px; font-size: 230px; font-stretch: 100%; letter-spacing: -0.02em; }
+  #last { top: 1570px; font-size: 380px; font-stretch: 112%; letter-spacing: -0.025em; }
+  #night { background: var(--night); color: var(--chalk); }
+  #edge { background: var(--track); }
+  #track { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  #runner { position: absolute; left: 30px; width: 1020px; top: 98px; font-size: 48px; display: flex; justify-content: space-between; }
+  #clock, #finish { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; pointer-events: none; }
+  .digits { position: absolute; left: 0; top: 0; font-weight: 900; font-stretch: 62%; font-size: 900px; line-height: 0.72; letter-spacing: -0.01em; white-space: nowrap; transform-origin: 0 0; color: var(--chalk); }
+  #stats { position: absolute; left: 72px; width: 936px; top: 1706px; display: flex; justify-content: space-between; }
+  .stat { border-left: 3px solid currentColor; padding-left: 22px; }
+  .stat small { display: block; font-size: 36px; }
+  .stat { color: var(--chalk); }
+  .stat b { display: block; font-weight: 800; font-stretch: 72%; font-size: 100px; line-height: 1.05; white-space: nowrap; }
+  .foot { position: absolute; left: 72px; right: 72px; display: flex; justify-content: space-between; align-items: baseline; color: var(--ink); white-space: nowrap; }
+  #who { top: 92px; font-size: 92px; font-weight: 900; }
+  #what { top: 1754px; font-size: 52px; }
+
+  #scene { position: absolute; inset: 0; perspective: 2600px; }
+  #card { position: absolute; left: 210px; top: 470px; width: 660px; height: 990px; transform-style: preserve-3d; }
+  .slab { position: absolute; inset: 0; border-radius: 40px; background: #8a6a22; }
+  .face { position: absolute; inset: 0; border-radius: 40px; overflow: hidden; backface-visibility: hidden; }
+  .foil { position: absolute; inset: 0; }
+  .inner { position: absolute; left: 26px; top: 26px; right: 26px; bottom: 26px; border-radius: 20px; overflow: hidden; }
+  #front .inner { background: var(--track); }
+  #figure { position: absolute; left: 0; top: 70px; width: 608px; height: 700px; }
+  #plate { position: absolute; left: 0; right: 0; bottom: 0; height: 190px; background: var(--ink); color: var(--chalk); }
+  #plate b { position: absolute; left: 34px; top: 20px; font-size: 98px; font-weight: 900; font-stretch: 80%; line-height: 1; white-space: nowrap; }
+  #plate span { position: absolute; left: 36px; bottom: 26px; font-size: 38px; }
+  #code { position: absolute; right: 28px; top: 24px; font-size: 62px; font-weight: 900; font-stretch: 70%; color: var(--ink); }
+  #lane { position: absolute; left: 30px; top: 24px; font-size: 40px; }
+  #back { transform: rotateY(180deg) translateZ(14px); }
+  #front { transform: translateZ(14px); }
+  #back .inner { background: var(--ink); color: var(--chalk); }
+  #back .inner { display: flex; flex-direction: column; justify-content: space-between; padding: 64px 52px; }
+  .group span { display: block; font-size: 42px; color: var(--volt); margin-bottom: 14px; }
+  .group b { display: block; width: max-content; font-weight: 900; font-stretch: 55%; line-height: 0.82; white-space: nowrap; }
+  #sheen { position: absolute; inset: 0; mix-blend-mode: soft-light; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="layer" id="light">
+    <div id="hundred" aria-hidden="true">100</div>
+    <div id="event" class="mono"><span id="event-name">100 m final</span><span id="event-place">Harbour Road meet</span></div>
+    <div class="name" id="first"><span>TAMSIN</span></div>
+    <div class="name" id="last"><span>REYE</span></div>
+  </div>
+  <div class="layer" id="edge"></div>
+  <div class="layer" id="night">
+    <canvas id="track"></canvas>
+    <div id="runner" class="mono"><span id="runner-name">Tamsin Reye</span><span id="runner-club">HBR, lane 4</span></div>
+  </div>
+  <div class="layer" id="finish" style="background: var(--track)">
+    <div class="foot" id="who"><span id="who-name">Tamsin Reye</span><span id="who-club">HBR</span></div>
+    <div class="foot mono" id="what"><span id="what-event">100 m final</span><span id="what-note">club record</span></div>
+  </div>
+  <div id="scene">
+    <div id="card">
+      <div class="slab" style="transform: translateZ(-9px)"></div>
+      <div class="slab" style="transform: translateZ(-3px)"></div>
+      <div class="slab" style="transform: translateZ(3px)"></div>
+      <div class="slab" style="transform: translateZ(9px)"></div>
+      <div class="face" id="front">
+        <div class="foil"></div>
+        <div class="inner">
+          <svg id="figure" viewBox="0 0 608 700"></svg>
+          <div id="lane" class="mono">lane 4</div>
+          <div id="code">HBR</div>
+          <div id="plate"><b id="card-name">REYE</b><span class="mono" id="card-club">Harbour Road Athletics</span></div>
+          <div id="sheen"></div>
+        </div>
+      </div>
+      <div class="face" id="back">
+        <div class="foil"></div>
+        <div class="inner">
+          <div class="group"><span class="mono">100 m best, seconds</span><b style="font-size: 270px" id="back-time">10.84</b></div>
+          <div class="group"><span class="mono">reaction, seconds</span><b style="font-size: 180px" id="back-1">0.131</b></div>
+          <div class="group"><span class="mono">top speed, km/h</span><b style="font-size: 180px" id="back-2">38.1</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="stats">
+      <div class="stat" id="s1"><small class="mono">reaction, s</small><b id="stat-1">0.131</b></div>
+      <div class="stat" id="s2"><small class="mono">at 30 m, s</small><b id="split">4.14</b></div>
+      <div class="stat" id="s3"><small class="mono">top km/h</small><b id="stat-2">38.1</b></div>
+  </div>
+  <div id="clock"><div class="digits" id="int">0</div><div class="digits" id="dec">.00</div></div>
+</div>
+
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+await document.fonts.load('900 100px "Anybody"');
+await document.fonts.load('100px "Iosevka Charon"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const land = easeFn('land'), swap = easeFn('swap'), glide = easeFn('glide'), launch = easeFn('launch');
+const span = (t, from, dur, ease = land) => ease(clamp((t - from) / dur));
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+const scale = vh / 1920;
+const stage = $('#stage');
+stage.style.transform = `scale(${scale})`;
+stage.style.left = `${(innerWidth - 1080 * scale) / 2}px`;
+
+const TIME = Number($('#back-time').textContent);
+const REACTION = Number($('#stat-1').textContent);
+const ACCEL = 1.25;
+const run = TIME - REACTION;
+const VMAX = 100 / (run - ACCEL * (1 - Math.exp(-run / ACCEL)));
+const metres = (clock) => {
+  const s = Math.max(0, clock - REACTION);
+  return VMAX * (s - ACCEL * (1 - Math.exp(-s / ACCEL)));
+};
+const clockAt = (m) => {
+  let lo = 0, hi = TIME;
+  for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (metres(mid) < m) lo = mid; else hi = mid; }
+  return hi;
+};
+$('#split').textContent = clockAt(30).toFixed(2);
+
+const GUN = 2.7, PUSH = 4.65, LINE = 5.85;
+// The race runs fast to 80 m, then the camera pushes in and the last 20 m take their own time.
+const raceClock = (t) => (t < PUSH ? clamp((t - GUN) / (PUSH - GUN)) * clockAt(80) : lerp(clockAt(80), TIME, clamp((t - PUSH) / (LINE - PUSH))));
+const filmAt = (clock) => (clock < clockAt(80) ? GUN + (PUSH - GUN) * (clock / clockAt(80)) : PUSH + (LINE - PUSH) * ((clock - clockAt(80)) / (TIME - clockAt(80))));
+const zoomAt = (t) => 1 + 0.4 * swap(clamp((t - PUSH + 0.1) / 0.45));
+const PIVOT = { x: 620, y: 1550 };
+
+const fitWidth = (el, max) => {
+  const w = el.getBoundingClientRect().width / scale;
+  if (w > max) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * max) / w}px`;
+};
+const stretchTo = (el, target) => {
+  const w = el.getBoundingClientRect().width / scale;
+  el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * target) / w}px`;
+};
+stretchTo($('#first span'), 944);
+stretchTo($('#last span'), 960);
+fitWidth($('#first span'), 960);
+$('#first span').style.fontSize = `${Math.min(250, parseFloat($('#first span').style.fontSize))}px`;
+$('#last span').style.fontSize = `${Math.min(390, parseFloat($('#last span').style.fontSize))}px`;
+fitWidth($('#card-name'), 540);
+for (const id of ['#back-time', '#back-1', '#back-2']) fitWidth($(id), 500);
+fitWidth($('#who-name'), 730);
+
+const NS = 'http://www.w3.org/2000/svg';
+const figure = $('#figure');
+const shape = (points, fill) => {
+  const p = document.createElementNS(NS, 'polygon');
+  p.setAttribute('points', points.map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' '));
+  p.setAttribute('fill', fill);
+  figure.append(p);
+  return p;
+};
+const limb = ([x0, y0], [x1, y1], w0, w1, fill) => {
+  const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a), cx = Math.cos(a), cy = Math.sin(a);
+  return shape([
+    [x0 + nx * w0 / 2, y0 + ny * w0 / 2], [x1 + nx * w1 / 2, y1 + ny * w1 / 2], [x1 + cx * w1 * 0.32, y1 + cy * w1 * 0.32],
+    [x1 - nx * w1 / 2, y1 - ny * w1 / 2], [x0 - nx * w0 / 2, y0 - ny * w0 / 2], [x0 - cx * w0 * 0.32, y0 - cy * w0 * 0.32],
+  ], fill);
+};
+const ink = css('--ink'), chalk = css('--chalk'), volt = css('--volt'), deep = '#8f1f10';
+const r = rng(7);
+for (let i = 0; i < 16; i++) {
+  const y = 60 + i * 34 + r() * 14, len = 90 + r() * 240, h = i % 4 === 0 ? 14 : 5;
+  const x = -20 + r() * 90;
+  shape([[x, y], [x + len, y], [x + len - 16, y + h], [x - 16, y + h]], i % 3 === 0 ? chalk : deep);
+}
+// A sprint at full drive: the near leg pushes back with the near arm forward, the far knee comes through with the far arm back.
+limb([382, 246], [276, 214], 48, 34, deep);
+limb([276, 214], [214, 282], 34, 20, deep);
+limb([290, 378], [420, 392], 88, 52, deep);
+limb([420, 392], [384, 510], 52, 24, deep);
+shape([[366, 502], [402, 508], [452, 540], [440, 558], [378, 540]], deep);
+shape([[372, 206], [434, 252], [300, 410], [244, 366]], ink);
+shape([[384, 230], [408, 246], [298, 378], [276, 362]], volt);
+shape([[244, 366], [300, 410], [272, 434], [228, 400]], chalk);
+limb([262, 392], [184, 488], 96, 56, ink);
+limb([184, 488], [66, 516], 56, 24, ink);
+shape([[78, 500], [54, 516], [46, 566], [70, 564], [94, 528]], chalk);
+limb([398, 254], [440, 342], 52, 36, ink);
+limb([440, 342], [524, 286], 36, 22, ink);
+shape([[446, 138], [492, 140], [518, 174], [508, 212], [476, 228], [442, 214], [430, 176]], ink);
+shape([[430, 176], [446, 138], [492, 140], [518, 174], [474, 164]], chalk);
+shape([[414, 198], [450, 218], [432, 252], [402, 228]], ink);
+
+const canvas = $('#track');
+const dpr = (devicePixelRatio || 1) * scale;
+canvas.width = Math.round(1080 * dpr); canvas.height = Math.round(1920 * dpr);
+const g = canvas.getContext('2d');
+const PPM = 112;
+const LANES = [900, 1030, 1160, 1290, 1420, 1550];
+const runnerX = (t) => lerp(300, 620, glide(clamp((t - GUN) / (LINE - GUN))));
+
+const drawTrack = (t) => {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, 1080, 1920);
+  const z = zoomAt(t);
+  g.translate(PIVOT.x, PIVOT.y); g.scale(z, z); g.translate(-PIVOT.x, -PIVOT.y);
+  const d = metres(raceClock(t)) + (t < GUN ? (t - GUN) * 1.6 : 0) + Math.max(0, t - LINE) * 1.2;
+  const x0 = runnerX(t) + 150;
+  const at = (m) => x0 + (m - d) * PPM;
+  g.font = '900 500px Anybody'; g.fontStretch = 'extra-condensed'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = 'rgb(238 245 240 / 0.075)';
+  for (let m = 0; m <= 110; m += 10) {
+    const x = x0 + (m - d) * PPM;
+    if (x > 1150 || x < -700) continue;
+    g.fillText(String(m), x + 20, 866);
+  }
+  g.fillStyle = '#b73418';
+  g.fillRect(0, LANES[0], 1080, LANES[5] - LANES[0]);
+  g.fillStyle = css('--track');
+  g.fillRect(0, LANES[2], 1080, 130);
+  g.fillStyle = css('--chalk');
+  for (const y of LANES) g.fillRect(0, y - 3, 1080, 6);
+  for (let m = Math.floor(d - 14); m < d + 14; m++) {
+    if (m < 0) continue;
+    const x = at(m), big = m % 10 === 0, mid = m % 5 === 0;
+    const h = big ? 74 : mid ? 46 : 24;
+    g.fillStyle = css('--chalk');
+    g.globalAlpha = big ? 1 : 0.55;
+    g.fillRect(x - 2, LANES[0] - h - 12, big ? 6 : 3, h);
+    g.fillRect(x - 2, LANES[5] + 12, big ? 6 : 3, h * 0.6);
+    g.globalAlpha = 1;
+  }
+  g.font = '700 38px "Iosevka Charon"'; g.fontStretch = 'normal'; g.textAlign = 'center';
+  for (let m = 0; m <= 100; m += 10) { const x = at(m); if (x > -80 && x < 1160) g.fillText(`${m} m`, x, LANES[5] + 92); }
+  g.fillStyle = css('--chalk');
+  g.fillRect(at(0) - 5, LANES[0], 10, LANES[5] - LANES[0]);
+  const fx = at(100);
+  for (let row = 0; row < (LANES[5] - LANES[0]) / 26; row++) for (let col = 0; col < 2; col++) {
+    g.fillStyle = (row + col) % 2 ? css('--ink') : css('--chalk');
+    g.fillRect(fx + col * 26, LANES[0] + row * 26, 26, Math.min(26, LANES[5] - LANES[0] - row * 26));
+  }
+  const speed = clamp((metres(raceClock(t) + 0.01) - metres(raceClock(t))) / 0.01 / VMAX);
+  if (t > GUN && t < LINE + 0.1) {
+    const rr = rng(31);
+    for (let i = 0; i < 18; i++) {
+      const y = 985 + rr() * 430, len = (100 + rr() * 320) * speed, phase = rr();
+      const x = runnerX(t) - 120 - ((phase * 500 + t * (700 + rr() * 600)) % 520);
+      g.fillStyle = i % 4 ? 'rgb(238 245 240 / 0.75)' : css('--volt');
+      g.fillRect(x - len, y, len, i % 5 ? 5 : 11);
+    }
+  }
+};
+
+const card = $('#card');
+const foils = [...document.querySelectorAll('.foil')];
+const sheen = $('#sheen');
+const cardPose = (t) => {
+  const turn = lerp(-200, 0, span(t, 0, 1.75, easeFn('settle'))) + 8 * glide(clamp((t - 1.5) / 0.8));
+  const race = span(t, 2.25, 0.65, swap);
+  const bob = t > GUN && t < LINE ? Math.sin((t - GUN) * 17) * 9 : 0;
+  const leave = span(t, LINE, 0.26, launch);
+  const z = zoomAt(t);
+  const x = PIVOT.x + (lerp(540, runnerX(t), race) - PIVOT.x) * z - 540 + leave * 900;
+  const y = PIVOT.y + (lerp(965, 1185, race) + bob - PIVOT.y) * z - 965;
+  const s = lerp(0.98, 0.54, race) * z;
+  const ry = lerp(turn, -22, race);
+  const rz = lerp(-3, 7, race);
+  const rx = lerp(6 - 4 * glide(clamp(t / 2)), 4, race);
+  return { x, y, s, ry, rz, rx };
+};
+
+const int = $('#int'), dec = $('#dec');
+const box = (el) => ({ w: el.offsetWidth });
+const place = (el, x, y, s) => { el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s.toFixed(4)})`; };
+const [finalInt, finalDec] = TIME.toFixed(2).split('.');
+int.textContent = finalInt; const intW = box(int).w;
+dec.textContent = `.${finalDec}`; const decW = box(dec).w;
+const H = 900 * 0.72;
+const BIG_INT = Math.min(990 / intW, 760 / H), BIG_DEC = Math.min(990 / decW, 700 / H);
+const SMALL = Math.min(0.46, 960 / (intW + decW));
+
+vawe.onFrame((t) => {
+  const wipe = span(t, 2.15, 0.6, swap);
+  const lead = span(t, 2.08, 0.6, swap);
+  const cut = (u) => `polygon(${lerp(1500, -420, u)}px 0, 100% 0, 100% 100%, ${lerp(1140, -780, u)}px 100%)`;
+  $('#night').style.clipPath = cut(wipe);
+  $('#edge').style.clipPath = cut(lead);
+
+  $('#first span').style.transform = `translateX(${((1 - span(t, 0.35, 0.8)) * -1100).toFixed(1)}px) translateX(${(glide(clamp(t / 2.6)) * 14).toFixed(1)}px)`;
+  $('#last span').style.transform = `translateX(${((1 - span(t, 0.5, 0.8)) * 1100).toFixed(1)}px) translateX(${(glide(clamp(t / 2.6)) * -14).toFixed(1)}px)`;
+  $('#event').style.transform = `translateY(${((1 - span(t, 0.2, 0.6)) * -160).toFixed(1)}px)`;
+  $('#hundred').style.transform = `translateX(${(60 - 100 * glide(clamp(t / 2.8))).toFixed(1)}px)`;
+
+  const p = cardPose(t);
+  card.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) scale(${p.s.toFixed(4)}) rotateZ(${p.rz.toFixed(2)}deg) rotateX(${p.rx.toFixed(2)}deg) rotateY(${p.ry.toFixed(2)}deg)`;
+  const angle = p.ry * 2.2 + t * 38;
+  for (const f of foils) f.style.background = `conic-gradient(from ${angle.toFixed(1)}deg, #8c6418, #f7df8a 40deg, #b98b2b 80deg, #fff6c8 130deg, #a4761d 190deg, #ecc960 240deg, #7d5712 290deg, #f3d77a 330deg, #8c6418)`;
+  const glint = 50 + ((p.ry % 360) * 1.6) + 30 * Math.sin(t * 1.3);
+  sheen.style.background = `linear-gradient(115deg, transparent ${glint - 22}%, rgb(255 255 255 / 0.85) ${glint}%, transparent ${glint + 22}%)`;
+  $('#scene').style.visibility = t < LINE + 0.27 ? 'visible' : 'hidden';
+
+  drawTrack(t);
+  const c = raceClock(t);
+  $('#night').style.visibility = t > 2.1 ? 'visible' : 'hidden';
+  $('#edge').style.visibility = t > 2.0 && t < 2.8 ? 'visible' : 'hidden';
+  $('#s1').style.transform = `translateY(${((1 - span(t, GUN + 0.15, 0.55)) * 320).toFixed(1)}px)`;
+  $('#s2').style.transform = `translateY(${((1 - span(t, filmAt(clockAt(30)), 0.55)) * 320).toFixed(1)}px)`;
+  $('#s3').style.transform = `translateY(${((1 - span(t, filmAt(clockAt(62)), 0.55)) * 320).toFixed(1)}px)`;
+
+  const flood = span(t, LINE + 0.02, 0.26, swap);
+  const lineX = PIVOT.x + (runnerX(LINE) + 176 - PIVOT.x) * zoomAt(LINE);
+  $('#finish').style.visibility = t > LINE + 0.02 ? 'visible' : 'hidden';
+  $('#finish').style.clipPath = `inset(0 ${((1080 - lineX) * (1 - flood)).toFixed(1)}px 0 ${(lineX * (1 - flood)).toFixed(1)}px)`;
+  $('#who').style.transform = `translateY(${((1 - span(t, LINE + 0.45, 0.6)) * -220).toFixed(1)}px)`;
+  $('#what').style.transform = `translateY(${((1 - span(t, LINE + 0.55, 0.6)) * 220).toFixed(1)}px)`;
+
+  const [i, f] = c.toFixed(2).split('.');
+  int.textContent = i; dec.textContent = `.${f}`;
+  const nowInt = box(int).w, nowDec = box(dec).w;
+  const grow = span(t, LINE + 0.2, 0.6);
+  const rowLeft = (1080 - (nowInt + nowDec) * SMALL) / 2;
+  const s1 = lerp(SMALL, BIG_INT, grow), s2 = lerp(SMALL, BIG_DEC, grow);
+  const pulse = 1 + 0.012 * glide(clamp((t - LINE - 0.6) / 0.8));
+  place(int, lerp(rowLeft, (1080 - nowInt * BIG_INT * pulse) / 2, grow), lerp(250, 282, grow), s1 * pulse);
+  place(dec, lerp(rowLeft + nowInt * SMALL, (1080 - nowDec * BIG_DEC * pulse) / 2, grow), lerp(250, 282, grow) + (H * s1 + 56 * grow) * span(t, LINE + 0.2, 0.2), s2 * pulse);
+  const colour = flood > 0.9 ? css('--ink') : css('--chalk');
+  for (const el of document.querySelectorAll('.stat')) el.style.color = colour;
+  $('#stats').style.transform = `translateY(${(-150 * grow).toFixed(1)}px)`;
+  $('#stats').style.visibility = t > GUN ? 'visible' : 'hidden';
+  int.style.color = colour; dec.style.color = colour;
+  $('#clock').style.visibility = t > 2.3 ? 'visible' : 'hidden';
+  $('#clock').style.clipPath = t < 2.8 ? cut(wipe) : 'none';
+});
+</script>
+</body>
+</html>

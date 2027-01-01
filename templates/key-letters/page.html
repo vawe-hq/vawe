@@ -1,0 +1,159 @@
+<!doctype html>
+<html data-aspect="9:16">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="8">
+<meta name="aspect" content="9:16">
+<meta name="message" content="the bakery needs a baker, apply at 42 Kiln Street">
+<meta name="spectacle" content="3.9">
+<title>Key letters</title>
+<style>
+  :root {
+    --ground: #ff4d1f;
+    --hit: #ffc414;
+    --ink: #120d0a;
+  }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #ff4d1f; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="art" role="img" aria-label="Giant letters played like piano keys"></canvas>
+<div hidden>
+  <p id="hook">EARLY | RISER?</p>
+  <p id="lead">WE | NEED | A NEW</p>
+  <p id="role">BAKER</p>
+  <p id="place">IN OTTERBY</p>
+  <p id="address">42 KILN ST</p>
+  <p id="apply">APPLY BY HAND</p>
+</div>
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+import { drawKey, widthOf } from './assets/keys.js';
+
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const GROUND = css('--ground'), HIT = css('--hit'), INK = css('--ink');
+const word = (id) => document.getElementById(id).textContent.trim().toUpperCase();
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const swap = easeFn('swap'), land = easeFn('land');
+const at = (t, from, dur, ease = land) => ease(clamp((t - from) / dur));
+
+const art = document.getElementById('art');
+art.width = Math.round(innerWidth * devicePixelRatio);
+art.height = Math.round(innerHeight * devicePixelRatio);
+const ctx = art.getContext('2d');
+const K = art.width / 1080;
+
+const W = 1080, H = 1920, EDGE = 34, GAP = 26, SEAM = 12;
+
+/* ---------- the keyboard: when each key is struck ---------- */
+
+const strike = (d) => {
+  if (d <= 0) return 0;
+  if (d < 0.075) return Math.sin((d / 0.075) * Math.PI / 2);
+  const r = d - 0.075;
+  return Math.exp(-r * 9) * Math.cos(r * 15);
+};
+
+const roll = rng(88);
+const row = (text, from, to, { step = 0.07, every = 0.17, sx, fill = true, tune = from + 0.75 } = {}) => {
+  const chars = [...text];
+  const playable = chars.map((c, i) => (c === ' ' ? -1 : i)).filter((i) => i >= 0);
+  const notes = chars.map((c, i) => (c === ' ' ? [] : [from + i * step + 0.2]));
+  let last = -1;
+  for (let t = tune; t < to; t += every) {
+    let k = Math.floor(roll() * playable.length);
+    if (k === last) k = (k + 1) % playable.length;
+    last = k;
+    notes[playable[k]].push(t);
+  }
+  return { chars, notes, from, step, sx, fill };
+};
+
+const press = (r, i, t) => r.notes[i].reduce((sum, n) => sum + strike(t - n), 0);
+
+const drawRow = (r, t, y, h, ground, { drop = true, x = EDGE, width = W - EDGE * 2 } = {}) => {
+  if (h < 3) return;
+  const p = r.chars.map((_, i) => press(r, i, t));
+  const weights = r.chars.map((c, i) => widthOf(c) * Math.max(0.35, 1 + 0.85 * p[i]));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const room = width - SEAM * (r.chars.length - 1);
+  const sx = r.sx ?? clamp((room / r.chars.reduce((a, c) => a + widthOf(c), 0)) * 0.34, 22, 96);
+  let left = x;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, y - 2, W, h + 4);
+  ctx.clip();
+  r.chars.forEach((c, i) => {
+    const w = (room * weights[i]) / total;
+    const start = r.from + i * r.step;
+    const u = drop ? clamp((t - start) / 0.2) : 1;
+    const sink = Math.max(-0.04, p[i]) * Math.min(h * 0.16, 130);
+    const fall = (1 - u * u) * (y + h + 60);
+    const give = sink + (drop ? Math.max(0, strike(t - start - 0.2)) * Math.min(h * 0.12, 90) : 0);
+    if (u > 0) drawKey(ctx, c, { x: left, y: y + give - fall, w, h: h - give, sx, sy: sx * 0.92, ground });
+    left += w + SEAM;
+  });
+  ctx.restore();
+};
+
+/* ---------- three screens ---------- */
+
+const parts = (id) => word(id).split('|').map((s) => s.trim()).filter(Boolean);
+const HOOK = parts('hook').map((s, i) => row(s, -0.34 + i * 0.52, 1.8, { tune: 0.8 + i * 0.07, every: 0.21 }));
+const LEAD = parts('lead').map((s, i) => row(s, 1.72 + i * 0.5, 3.75, { step: 0.055, every: 0.19, tune: 2.35 + i * 0.5 }));
+const ROLE = row(word('role'), 3.92, 7.35, { step: 0.06, every: 0.2, tune: 4.55, sx: clamp(520 / word('role').length, 40, 120) });
+const INFO = [
+  row(word('place'), 5.65, 7.0, { step: 0.04, every: 0.3 }),
+  row(word('address'), 5.98, 7.15, { step: 0.04, every: 0.26 }),
+  row(word('apply'), 6.34, 7.3, { step: 0.035, every: 0.24 }),
+];
+
+const stack = (rows, t, top, height, ground, shares = rows.map(() => 1), opts = {}) => {
+  const total = shares.reduce((a, b) => a + b, 0);
+  const room = height - GAP * (rows.length - 1);
+  let y = top;
+  rows.forEach((r, i) => {
+    const h = (room * shares[i]) / total;
+    drawRow(r, t, y, h, ground, opts);
+    y += h + GAP;
+  });
+};
+
+vawe.onFrame((t) => {
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  const hit = t >= 3.9;
+  const ground = hit ? HIT : GROUND;
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = INK;
+
+  const full = H - EDGE * 2;
+  if (t < 2.5) {
+    const out = at(t, 1.68, 0.55, swap);
+    const grown = HOOK.length > 1 ? lerp(1.5, 1, at(t, 0.45, 0.45)) : 1;
+    stack(HOOK, t, EDGE + out * (full + 40), full * (1 - out), ground, HOOK.map((_, i) => (i ? 1 : grown)));
+  }
+  if (t >= 1.68 && !hit) {
+    const shut = at(t, 3.6, 0.3, (u) => u * u * u);
+    const shares = LEAD.map((_, i) => 0.04 + at(t, 1.72 + i * 0.5, 0.4) + 0.35 * Math.max(0, 1 - Math.abs(t - (1.95 + i * 0.5)) / 0.4));
+    const height = lerp(t < 2.4 ? full * at(t, 1.68, 0.55, swap) : full, 130, shut);
+    stack(LEAD, t, t < 2.4 ? EDGE : EDGE + (full - height) / 2, height, ground, shares);
+  }
+  if (hit) {
+    const burst = at(t, 3.9, 0.36);
+    const up = at(t, 5.5, 0.6, swap);
+    const roleH = lerp(lerp(130, full, burst), full * 0.52, up);
+    const roleY = lerp((H - roleH) / 2, EDGE, up);
+    drawRow(ROLE, t, roleY, roleH, ground, { drop: false });
+    if (up > 0) {
+      const top = roleY + roleH + GAP;
+      stack(INFO, t, top, H - EDGE - top, ground, [1, 1.15, 0.85]);
+    }
+  }
+});
+</script>
+</body>
+</html>

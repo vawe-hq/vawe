@@ -1,0 +1,510 @@
+<!doctype html>
+<html data-aspect="9:16">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="10">
+<meta name="aspect" content="9:16">
+<meta name="message" content="Millrace makes six small batch sodas">
+<meta name="spectacle" content="7.3">
+<title>Bottle wheel</title>
+<style>
+  @font-face { font-family: "Bricolage"; src: url("assets/BricolageGrotesque.woff2") format("woff2"); font-weight: 100 900; }
+  :root {
+    --cream: #f6ecd9;
+    --wheel: #16232a;
+    --wheel-band: #22343d;
+    --end-ground: #ef6a48;
+    --end-ink: #fff3df;
+  }
+  html, body { margin: 0; height: 100%; overflow: clip; background: var(--wheel); }
+  #stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 0 0; overflow: hidden; font-family: "Bricolage", sans-serif; }
+  .ground { position: absolute; inset: 0; }
+  .light { position: absolute; inset: 0; background: radial-gradient(70% 45% at 50% 38%, rgb(255 250 235 / 0.34), transparent 70%), radial-gradient(120% 60% at 50% 100%, rgb(40 10 0 / 0.16), transparent 70%); }
+  #word-window { position: absolute; left: 0; top: 180px; width: 1080px; height: 340px; }
+  .word { position: absolute; left: 0; width: 1080px; height: 340px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 300px; line-height: 1; letter-spacing: -0.035em; white-space: nowrap; }
+  #top { position: absolute; left: 0; width: 1080px; top: 92px; display: flex; justify-content: center; font-size: 84px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+  canvas { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  #note { position: absolute; left: 60px; width: 960px; top: 1610px; text-align: center; color: var(--cream); font-size: 84px; font-weight: 500; line-height: 1.14; text-wrap: balance; }
+  #end { position: absolute; left: 0; width: 1080px; top: 330px; text-align: center; color: var(--end-ink); }
+  #brand { display: inline-block; font-weight: 800; font-size: 270px; line-height: 0.9; letter-spacing: -0.045em; white-space: nowrap; }
+  #sub { display: inline-block; margin-top: 30px; font-size: 84px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+  #count { position: absolute; left: 0; width: 1080px; top: 1650px; text-align: center; color: var(--cream); font-size: 84px; font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="ground" id="g0"></div>
+  <div class="ground" id="g1"></div>
+  <div class="light"></div>
+  <div id="top">Millrace sodas</div>
+  <div id="word-window"><div class="word" id="w0"></div><div class="word" id="w1"></div></div>
+  <div id="end"><span id="brand">Millrace</span><br><div id="sub">Six small sodas.</div></div>
+  <canvas id="c"></canvas>
+  <div id="note"></div>
+  <div id="count">At the mill shop</div>
+</div>
+
+<ul id="flavours" hidden data-brand="MILLRACE" data-rim="PRESSED AT THE MILL   BOTTLED BY HAND   NOTHING FAKE   ">
+  <li data-name="Rhubarb" data-ground="#f08a7c" data-ink="#5b0c1b" data-liquid="#d63a52" data-label="#fbeed8" data-band="#8e1830" data-note="Forced rhubarb and lemon." data-fruit="stalks"></li>
+  <li data-name="Ginger" data-ground="#eeb43f" data-ink="#43260a" data-liquid="#e59a1f" data-label="#243c32" data-band="#f3c558" data-note="Root ginger, brewed hot." data-fruit="root"></li>
+  <li data-name="Damson" data-ground="#a795c9" data-ink="#27123f" data-liquid="#5d2368" data-label="#f3d9c9" data-band="#47215e" data-note="Hedgerow damsons." data-fruit="plums"></li>
+  <li data-name="Quince" data-ground="#c9c66a" data-ink="#33340c" data-liquid="#d9c22e" data-label="#fdf6e0" data-band="#6d6a12" data-note="" data-fruit="quince"></li>
+  <li data-name="Sorrel" data-ground="#7fbd93" data-ink="#0f3322" data-liquid="#8fb84a" data-label="#14402c" data-band="#c4e08a" data-note="" data-fruit="leaves"></li>
+  <li data-name="Blood orange" data-ground="#f2945b" data-ink="#4d1604" data-liquid="#d8481a" data-label="#fff0dc" data-band="#b83308" data-note="" data-fruit="slice"></li>
+</ul>
+
+<script type="module">
+import { rng } from '../../core/motion/springs.js';
+import { easeFn } from '../../core/motion/presets.js';
+await document.fonts.load('800 100px "Bricolage"');
+await document.fonts.load('600 100px "Bricolage"');
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const land = easeFn('land'), swap = easeFn('swap'), glide = easeFn('glide'), carry = easeFn('carry');
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const F = (weight, px) => `${weight} ${px}px "Bricolage"`;
+
+const list = $('#flavours');
+const flavours = [...list.children].map((li) => ({ ...li.dataset }));
+const N = flavours.length;
+const mod = (i) => ((i % N) + N) % N;
+
+const vh = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vh')) || innerHeight;
+const scale = vh / 1920;
+const stage = $('#stage');
+stage.style.transform = `scale(${scale})`;
+stage.style.left = `${(innerWidth - 1080 * scale) / 2}px`;
+const dpr = (devicePixelRatio || 1) * scale;
+const canvas = $('#c');
+canvas.width = Math.round(1080 * dpr);
+canvas.height = Math.round(1920 * dpr);
+const g = canvas.getContext('2d');
+
+const shade = (hex, k) => {
+  const n = parseInt(hex.slice(1), 16);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k));
+  return `rgb(${c.join(' ')})`;
+};
+
+// The wheel angle, in bottle slots: three stops, one fast turn through the range, a brake between two slots.
+const END = 26.5;
+const KEYS = [[0, 0], [2.15, 0.045, 'linear'], [2.95, 1, 'swap'], [4.3, 1.035, 'linear'], [5.1, 2, 'swap'], [6.35, 2.04, 'linear'],
+  [6.6, 1.82, 'swap'], [8.75, END - 0.04, 'brake'], [10, END + 0.012, 'linear']];
+const brake = (u) => (u < 0.32 ? 2.3 * u * u / 0.64 : 1 - (1 - 2.3 * 0.32 * 0.5) * (1 - (u - 0.32) / 0.68) ** 3);
+const EASES = { land, swap, brake, linear: (u) => u };
+const phi = (t) => {
+  let i = 1;
+  while (i < KEYS.length - 1 && t > KEYS[i][0]) i += 1;
+  const [t0, a] = KEYS[i - 1], [t1, b, e] = KEYS[i];
+  return lerp(a, b, EASES[e](clamp((t - t0) / (t1 - t0))));
+};
+
+const STEP = 1 / 240;
+const swings = [];
+{
+  let x = 0, v = 0, sx = 0, sv = 0;
+  for (let i = 0; i <= 10.5 / STEP; i++) {
+    const t = i * STEP;
+    const accel = (phi(t + STEP) - 2 * phi(t) + phi(Math.max(0, t - STEP))) / (STEP * STEP);
+    const drive = clamp(accel, -60, 60);
+    v += (-46 * x - 3.6 * v + 0.62 * drive) * STEP;
+    x += v * STEP;
+    sv += (-150 * sx - 4.5 * sv - 5 * v) * STEP;
+    sx += sv * STEP;
+    swings.push([x, sx]);
+  }
+}
+const sample = (t, k) => swings[Math.round(clamp(t, 0, 10.5) / STEP)][k];
+
+const BODY = 118, NECK = 39;
+const bottlePath = (inset = 0) => {
+  const p = new Path2D();
+  const w = BODY - inset, n = NECK - inset;
+  p.moveTo(-n, -736 + inset);
+  p.lineTo(n, -736 + inset);
+  p.lineTo(n, -640);
+  p.bezierCurveTo(n + 4, -568, w, -560, w, -450);
+  p.lineTo(w, -46);
+  p.bezierCurveTo(w, -14, w - 16, -inset, w - 48, -inset);
+  p.lineTo(-w + 48, -inset);
+  p.bezierCurveTo(-w + 16, -inset, -w, -14, -w, -46);
+  p.lineTo(-w, -450);
+  p.bezierCurveTo(-w, -560, -n - 4, -568, -n, -640);
+  p.closePath();
+  return p;
+};
+const outer = bottlePath(0), inner = bottlePath(10);
+
+const PAD = 20, SPRITE_W = 2 * BODY + 2 * PAD, SPRITE_H = 800;
+const SS = Math.max(1, dpr * 1.25);
+const sprite = (paint) => {
+  const c = document.createElement('canvas');
+  c.width = Math.round(SPRITE_W * SS); c.height = Math.round(SPRITE_H * SS);
+  const x = c.getContext('2d');
+  x.setTransform(SS, 0, 0, SS, (BODY + PAD) * SS, (SPRITE_H - 30) * SS);
+  paint(x);
+  return c;
+};
+const drawSprite = (c) => g.drawImage(c, -(BODY + PAD), -(SPRITE_H - 30), SPRITE_W, SPRITE_H);
+
+const strip = (x, x0, x1, y0, y1, alpha, r = (x1 - x0) / 2) => {
+  const grad = x.createLinearGradient(0, y0, 0, y1);
+  grad.addColorStop(0, `rgb(255 255 255 / ${alpha * 0.25})`);
+  grad.addColorStop(0.12, `rgb(255 255 255 / ${alpha})`);
+  grad.addColorStop(0.8, `rgb(255 255 255 / ${alpha * 0.75})`);
+  grad.addColorStop(1, 'rgb(255 255 255 / 0)');
+  x.fillStyle = grad;
+  x.beginPath();
+  x.roundRect(x0, y0, x1 - x0, y1 - y0, r);
+  x.fill();
+};
+
+const leaf = (x, cx, cy, len, angle, colour) => {
+  x.save(); x.translate(cx, cy); x.rotate(angle);
+  x.fillStyle = colour; x.beginPath(); x.moveTo(0, 0);
+  x.quadraticCurveTo(len * 0.5, -len * 0.38, len, 0);
+  x.quadraticCurveTo(len * 0.5, len * 0.38, 0, 0);
+  x.fill(); x.restore();
+};
+const ball = (x, cx, cy, r, colour) => {
+  const grad = x.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
+  grad.addColorStop(0, shade(colour, 0.45)); grad.addColorStop(0.65, colour); grad.addColorStop(1, shade(colour, -0.3));
+  x.fillStyle = grad; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+};
+const stalk = (x, x0, y0, x1, y1, colour, width) => {
+  x.strokeStyle = colour; x.lineWidth = width; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo((x0 + x1) / 2 - 14, (y0 + y1) / 2, x1, y1); x.stroke();
+};
+const GREEN = '#5f8f3a';
+const FRUIT = {
+  stalks: (x) => { for (const [a, b] of [[-30, -18], [-4, 4], [22, 28]]) stalk(x, a, 42, b, -18, '#cf2f4e', 15); leaf(x, -20, -18, 44, -2.5, GREEN); leaf(x, 4, -22, 50, -1.4, GREEN); leaf(x, 26, -18, 44, -0.5, GREEN); },
+  root: (x) => { for (const [a, b, r] of [[-26, 14, 22], [2, 2, 28], [30, -10, 18], [10, 28, 16], [-6, -26, 13]]) ball(x, a, b, r, '#d9a55c'); },
+  plums: (x) => { leaf(x, 4, -26, 52, -0.5, GREEN); ball(x, -24, 10, 30, '#54276e'); ball(x, 26, 14, 28, '#6a2f80'); ball(x, 2, -8, 26, '#7b3f93'); },
+  quince: (x) => { leaf(x, 4, -34, 48, -0.35, GREEN); ball(x, 0, 14, 40, '#e0bd2c'); ball(x, 0, -14, 26, '#e0bd2c'); },
+  leaves: (x) => { for (const a of [-2.5, -1.95, -1.4, -0.85, -0.35]) leaf(x, 0, 38, 82, a, GREEN); },
+  slice: (x) => { ball(x, 0, 2, 44, '#ee7a1c'); x.fillStyle = '#fde3bd'; x.beginPath(); x.arc(0, 2, 36, 0, 7); x.fill(); x.fillStyle = '#c8321c'; for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(0, 2); x.arc(0, 2, 31, i * 0.698 + 0.06, (i + 1) * 0.698 - 0.06); x.fill(); } },
+};
+
+const fitFont = (x, text, weight, px, max) => {
+  x.font = F(weight, px);
+  const w = x.measureText(text).width;
+  if (w > max) x.font = F(weight, px * max / w);
+};
+
+const flatLabel = (fl) => {
+  const c = document.createElement('canvas');
+  const W = 380, H = 300, k = SS * 1.2;
+  c.width = W * k; c.height = H * k;
+  const x = c.getContext('2d');
+  x.scale(k, k);
+  x.fillStyle = fl.label; x.fillRect(0, 0, W, H);
+  const dark = parseInt(fl.label.slice(1, 3), 16) < 128;
+  const ink = dark ? '#fbf1dc' : '#1e1a17';
+  x.textAlign = 'center'; x.fillStyle = ink;
+  fitFont(x, list.dataset.brand, 800, 40, 226);
+  x.letterSpacing = '3px'; x.fillText(list.dataset.brand, W / 2, 46); x.letterSpacing = '0px';
+  x.fillRect(W / 2 - 110, 60, 220, 3);
+  x.save(); x.translate(W / 2, 122); FRUIT[fl.fruit](x); x.restore();
+  x.fillStyle = fl.band; x.fillRect(0, 184, W, 84);
+  x.fillStyle = dark ? '#1a2a22' : '#fff4e2';
+  const words = fl.name.toUpperCase();
+  fitFont(x, words, 800, 66, 232);
+  x.textBaseline = 'middle'; x.fillText(words, W / 2, 228); x.textBaseline = 'alphabetic';
+  x.fillStyle = ink; x.font = F(600, 19); x.fillText('SMALL BATCH  330 ml', W / 2, 291);
+  return c;
+};
+
+const R_LABEL = BODY - 2, LABEL_TOP = -420, LABEL_H = 300;
+const paintLabel = (x, fl) => {
+  const flat = flatLabel(fl);
+  const slices = 120, sag = 14;
+  for (let i = 0; i < slices; i++) {
+    const u = -1 + (2 * i) / slices, v = u + 2 / slices;
+    const x0 = R_LABEL * u, x1 = R_LABEL * v;
+    const a0 = Math.asin(u), a1 = Math.asin(Math.min(1, v));
+    const sx = (a0 / Math.PI + 0.5) * flat.width, sw = ((a1 - a0) / Math.PI) * flat.width;
+    const dip = sag * Math.cos((a0 + a1) / 2);
+    x.drawImage(flat, sx, 0, Math.max(1, sw), flat.height, x0, LABEL_TOP + dip - sag / 2, x1 - x0 + 0.7, LABEL_H);
+  }
+  x.save();
+  x.globalCompositeOperation = 'source-atop';
+  const round = x.createLinearGradient(-R_LABEL, 0, R_LABEL, 0);
+  for (const [o, colour] of [[0, 'rgb(20 6 0 / 0.55)'], [0.1, 'rgb(20 6 0 / 0.2)'], [0.22, 'rgb(255 255 255 / 0.34)'], [0.3, 'rgb(255 255 255 / 0.05)'], [0.68, 'rgb(20 6 0 / 0.06)'], [0.9, 'rgb(20 6 0 / 0.34)'], [1, 'rgb(20 6 0 / 0.55)']]) round.addColorStop(o, colour);
+  x.fillStyle = round; x.fillRect(-R_LABEL, LABEL_TOP - 30, 2 * R_LABEL, LABEL_H + 60);
+  x.restore();
+};
+
+const paintFront = (fl) => (x) => {
+  const label = sprite((y) => paintLabel(y, fl));
+  x.save(); x.clip(outer);
+  const edge = x.createLinearGradient(-BODY, 0, BODY, 0);
+  for (const [o, colour] of [[0, 'rgb(14 36 30 / 0.55)'], [0.06, 'rgb(14 36 30 / 0.12)'], [0.5, 'rgb(14 36 30 / 0)'], [0.94, 'rgb(14 36 30 / 0.14)'], [1, 'rgb(14 36 30 / 0.6)']]) edge.addColorStop(o, colour);
+  x.fillStyle = edge; x.fillRect(-BODY, -760, 2 * BODY, 760);
+  x.restore();
+  x.drawImage(label, -(BODY + PAD), -(SPRITE_H - 30), SPRITE_W, SPRITE_H);
+  x.save(); x.clip(outer);
+  strip(x, -BODY + 17, -BODY + 40, -490, -26, 0.5);
+  strip(x, -BODY + 50, -BODY + 57, -470, -40, 0.34);
+  strip(x, BODY - 25, BODY - 17, -480, -40, 0.4);
+  strip(x, -NECK + 8, -NECK + 20, -720, -590, 0.65);
+  strip(x, NECK - 13, NECK - 7, -716, -600, 0.4);
+  x.strokeStyle = 'rgb(255 255 255 / 0.55)'; x.lineWidth = 7; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(-NECK - 16, -566); x.quadraticCurveTo(-BODY + 22, -538, -BODY + 20, -478); x.stroke();
+  x.strokeStyle = 'rgb(255 255 255 / 0.5)'; x.lineWidth = 5;
+  x.beginPath(); x.ellipse(0, -36, BODY - 24, 17, 0, 0.35, Math.PI - 0.35); x.stroke();
+  x.restore();
+  x.lineWidth = 3; x.strokeStyle = 'rgb(20 45 38 / 0.6)'; x.stroke(outer);
+  x.lineWidth = 2; x.strokeStyle = 'rgb(255 255 255 / 0.45)'; x.stroke(bottlePath(5));
+  x.fillStyle = 'rgb(255 255 255 / 0.28)';
+  x.beginPath(); x.roundRect(-NECK - 5, -732, 2 * NECK + 10, 13, 6); x.fill();
+  x.strokeStyle = 'rgb(20 45 38 / 0.55)'; x.lineWidth = 2; x.stroke();
+  const capColour = fl.band;
+  const metal = x.createLinearGradient(-48, 0, 48, 0);
+  for (const [o, k] of [[0, -0.55], [0.18, 0.1], [0.3, 0.6], [0.45, 0.05], [0.75, -0.15], [0.9, 0.18], [1, -0.5]]) metal.addColorStop(o, shade(capColour.startsWith('#') ? capColour : '#888888', k));
+  x.fillStyle = metal;
+  x.beginPath(); x.moveTo(-42, -766); x.quadraticCurveTo(0, -774, 42, -766); x.lineTo(46, -730);
+  for (let i = 0; i < 12; i++) { const a = 46 - (i * 92) / 12; x.quadraticCurveTo(a - 3.8, -720, a - 92 / 12, -730); }
+  x.closePath(); x.fill();
+  x.strokeStyle = 'rgb(0 0 0 / 0.22)'; x.lineWidth = 2;
+  for (let i = 1; i < 12; i++) { const a = -46 + (i * 92) / 12; x.beginPath(); x.moveTo(a, -732); x.lineTo(a * 0.96, -750); x.stroke(); }
+};
+
+const paintBack = (x) => {
+  const grad = x.createLinearGradient(-BODY, 0, BODY, 0);
+  grad.addColorStop(0, 'rgb(225 245 235 / 0.55)'); grad.addColorStop(0.3, 'rgb(255 255 255 / 0.2)'); grad.addColorStop(1, 'rgb(200 232 220 / 0.5)');
+  x.fillStyle = grad; x.fill(outer);
+};
+const back = sprite(paintBack);
+const fronts = flavours.map((fl) => sprite(paintFront(fl)));
+
+const drawLiquid = (fl, slot, tilt, slosh, t) => {
+  g.save(); g.clip(inner);
+  g.translate(0, -560); g.rotate(-tilt + slosh);
+  g.beginPath();
+  g.moveTo(-400, 0);
+  g.lineTo(400, 0); g.lineTo(400, 900); g.lineTo(-400, 900); g.closePath();
+  g.save(); g.clip();
+  g.rotate(tilt - slosh); g.translate(0, 560);
+  const body = g.createLinearGradient(-BODY, 0, BODY, 0);
+  for (const [o, k] of [[0, -0.52], [0.1, -0.16], [0.26, 0.22], [0.45, 0], [0.74, -0.06], [0.86, 0.14], [1, -0.48]]) body.addColorStop(o, shade(fl.liquid, k));
+  g.fillStyle = body; g.fillRect(-BODY, -760, 2 * BODY, 760);
+  const deep = g.createLinearGradient(0, -520, 0, 0);
+  deep.addColorStop(0, 'rgb(255 255 255 / 0.1)'); deep.addColorStop(0.55, 'rgb(0 0 0 / 0)'); deep.addColorStop(1, 'rgb(30 0 10 / 0.32)');
+  g.fillStyle = deep; g.fillRect(-BODY, -760, 2 * BODY, 760);
+  const r = rng(slot * 13 + 5);
+  g.fillStyle = 'rgb(255 248 230 / 0.6)';
+  for (let i = 0; i < 34; i++) {
+    const bx = (r() * 2 - 1) * (BODY - 20), size = 1.4 + r() * 3.2, speed = 30 + r() * 80, off = r() * 540;
+    const y = -20 - ((off + speed * t) % 540);
+    const xx = bx * (y < -520 ? 0.34 : 1) + 3 * Math.sin(t * 3 + i);
+    g.beginPath(); g.arc(xx, y, size, 0, 7); g.fill();
+  }
+  g.restore();
+  const half = (Math.abs(tilt - slosh) < 1 ? BODY - 24 : BODY);
+  g.fillStyle = shade(fl.liquid, 0.5);
+  g.beginPath(); g.ellipse(0, 1, half + 30, 9, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgb(255 255 255 / 0.5)';
+  g.beginPath(); g.ellipse(0, -2, half + 30, 5, 0, Math.PI, 2 * Math.PI); g.fill();
+  g.restore();
+};
+
+const drawBottle = (slot, x, y, size, tilt, slosh, t) => {
+  if (x < -260 * size - 40 || x > 1080 + 260 * size + 40) return;
+  const fl = flavours[mod(slot)];
+  g.save();
+  g.translate(x, y - 660 * size);
+  g.rotate(tilt);
+  g.translate(0, 660 * size);
+  g.scale(size, size);
+  drawSprite(back);
+  drawLiquid(fl, mod(slot), tilt, slosh, t);
+  drawSprite(fronts[mod(slot)]);
+  g.restore();
+};
+
+const CX = 540, SLOT = 0.545;
+const rimText = list.dataset.rim.repeat(3);
+g.font = F(700, 46);
+const glyphs = [];
+{
+  const radius = 908;
+  let angle = 0;
+  for (const ch of rimText) {
+    const w = g.measureText(ch).width + 4;
+    if (angle + w / radius > 2 * Math.PI) break;
+    glyphs.push([ch, angle + w / radius / 2]);
+    angle += w / radius;
+  }
+  const stretch = (2 * Math.PI) / angle;
+  glyphs.forEach((gl) => { gl[1] *= stretch; });
+}
+
+const drawWheel = (p, cy, R) => {
+  const turn = -p * SLOT;
+  g.save();
+  g.translate(CX, cy);
+  g.fillStyle = 'rgb(40 12 0 / 0.16)';
+  g.beginPath(); g.arc(0, -14, R + 18, 0, 7); g.fill();
+  g.fillStyle = css('--wheel');
+  g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
+  g.fillStyle = css('--wheel-band');
+  g.beginPath(); g.arc(0, 0, R - 14, 0, 7); g.arc(0, 0, R - 118, 0, 7, true); g.fill();
+  g.strokeStyle = css('--cream'); g.lineWidth = 3;
+  for (const r of [R - 14, R - 118]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+  g.rotate(turn);
+  g.fillStyle = css('--cream'); g.font = F(700, 46); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [ch, a] of glyphs) {
+    const seen = Math.cos(a + turn);
+    if (seen < 0.55) continue;
+    g.save(); g.rotate(a); g.fillText(ch, 0, -(R - 66)); g.restore();
+  }
+  g.textBaseline = 'alphabetic';
+  g.strokeStyle = 'rgb(246 236 217 / 0.16)'; g.lineWidth = 8;
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12;
+    g.beginPath(); g.moveTo(Math.sin(a) * 150, -Math.cos(a) * 150); g.lineTo(Math.sin(a) * (R - 170), -Math.cos(a) * (R - 170)); g.stroke();
+  }
+  g.fillStyle = css('--cream');
+  for (let i = 0; i < 48; i++) {
+    const a = (i * Math.PI) / 24;
+    g.beginPath(); g.arc(Math.sin(a) * (R - 142), -Math.cos(a) * (R - 142), 7, 0, 7); g.fill();
+  }
+  g.restore();
+};
+
+const lineUp = (t) => carry(clamp((t - 7.15) / 1.5));
+
+const paint = (t, clock) => {
+  const p = phi(t);
+  const m = lineUp(clock);
+  const R = 1000, cy = lerp(2350, 2400, m);
+  const gap = lerp(SLOT, 0.174, m), size = lerp(1, 0.72, m);
+  drawWheel(p, cy, R);
+  const slots = [];
+  for (let i = Math.floor(p) - 5; i <= Math.ceil(p) + 5; i++) slots.push(i);
+  slots.sort((a, b) => Math.abs(b - p) - Math.abs(a - p));
+  for (const i of slots) {
+    const d = i - p;
+    const extra = Math.sign(d) * Math.max(0, Math.abs(d) - 2.5) * m * 0.5;
+    const a = d * gap + extra;
+    if (Math.abs(a) > 1.3) continue;
+    const late = 0.02 * (i % 4 + 4) % 0.09;
+    const tilt = a * lerp(0.34, 0.16, m) + sample(clock - late, 0) * (1 - 0.3 * m);
+    const x = CX + R * Math.sin(a), y = cy - (R - 6) * Math.cos(a);
+    g.fillStyle = 'rgb(0 0 0 / 0.28)';
+    g.beginPath(); g.ellipse(x, y + 2, 132 * size, 17 * size, a, 0, 7); g.fill();
+    g.fillStyle = css('--cream');
+    g.beginPath(); g.ellipse(x, y - 2, 112 * size, 11 * size, a, 0, 7); g.fill();
+    drawBottle(i, x, y - 4, size, tilt, sample(clock - late, 1), t);
+  }
+};
+
+const shutter = document.createElement('canvas');
+shutter.width = canvas.width; shutter.height = canvas.height;
+const acc = shutter.getContext('2d');
+
+const words = [$('#w0'), $('#w1')];
+const grounds = [$('#g0'), $('#g1')];
+const note = $('#note');
+const sizes = flavours.map((fl) => {
+  words[0].style.fontSize = '300px';
+  words[0].innerHTML = `<span>${fl.name}</span>`;
+  const w = words[0].firstChild.getBoundingClientRect().width / scale;
+  return Math.min(285, (300 * 960) / w);
+});
+const setWord = (el, slot, x, size) => {
+  const fl = flavours[mod(slot)];
+  el.textContent = fl.name;
+  el.style.color = fl.ink;
+  el.style.fontSize = `${size}px`;
+  el.style.transform = `translateX(${x.toFixed(2)}px)`;
+};
+const fit = (el, max) => {
+  const w = el.getBoundingClientRect().width / scale;
+  if (w > max) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * max) / w}px`;
+};
+fit($('#brand'), 960);
+fit($('#sub'), 960);
+fit($('#top').appendChild(Object.assign(document.createElement('span'), { textContent: $('#top').firstChild.textContent })), 940);
+$('#top').firstChild.remove();
+
+const END_START = 7.65;
+const SPIN = 6.35;
+// [seconds, flavour slot, ground]: each pass is one wipe up from the hub; the last one brings the end ground and no new word.
+const PASSES = [[6.5, 3, flavours[3].ground], [6.95, 4, flavours[4].ground], [7.4, 5, flavours[5].ground], [END_START, null, css('--end-ground')]];
+vawe.onFrame((t) => {
+  const p = phi(t);
+  const speed = Math.abs(phi(t + 1 / 60) - phi(t - 1 / 60)) * 30;
+  const samples = speed > 0.5 ? Math.min(28, Math.ceil(speed * 3) + 3) : 1;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  if (samples === 1) {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paint(t, t);
+  } else {
+    acc.clearRect(0, 0, canvas.width, canvas.height);
+    acc.globalCompositeOperation = 'lighter';
+    acc.globalAlpha = 1 / samples;
+    for (let k = 0; k < samples; k++) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      paint(t + ((k / samples - 0.5) * 0.7) / 60, t);
+      acc.drawImage(canvas, 0, 0);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.drawImage(shutter, 0, 0);
+  }
+
+  const held = t < SPIN ? p : 2;
+  const base = Math.floor(held + 0.0001);
+  const u = clamp((held - base - 0.04) / 0.9);
+  let shown = base, next = base + 1, slide = u;
+  let under = flavours[mod(base)].ground, over = flavours[mod(base + 1)].ground, wipe = u;
+  for (const [from, slot, ground] of PASSES) {
+    if (t < from) break;
+    shown = next === slot ? shown : Math.max(base, slot === null ? shown : slot - 1);
+    next = slot ?? shown + 1;
+    slide = swap(clamp((t - from) / 0.24));
+    under = over = null;
+    wipe = clamp((t - from) / 0.5);
+  }
+  const done = PASSES.filter(([from]) => t >= from);
+  grounds.forEach((el, i) => {
+    const pass = done[done.length - 2 + i];
+    const colour = done.length === 0 ? [under, over][i] : pass ? pass[2] : flavours[mod(2)].ground;
+    el.style.background = colour;
+    el.style.clipPath = i === 0 ? 'none' : `circle(${(done.length ? swap(wipe) : wipe) * 2900}px at 540px 2350px)`;
+  });
+  const leaving = swap(clamp((t - END_START - 0.2) / 0.24));
+
+  const arrival = land(clamp(t / 0.6));
+  setWord(words[0], shown, -slide * 1100 - leaving * 1100, sizes[mod(shown)]);
+  setWord(words[1], next, (1 - slide) * 1100 - leaving * 1100, sizes[mod(next)]);
+  words[0].style.scale = lerp(0.9, 1, arrival);
+  words[0].style.opacity = clamp((t + 0.1) / 0.3);
+  words[1].style.visibility = slide > 0 ? 'visible' : 'hidden';
+  $('#word-window').style.visibility = leaving < 1 ? 'visible' : 'hidden';
+
+  const stop = Math.round(p);
+  const near = 1 - clamp((Math.abs(p - stop) - 0.06) / 0.14);
+  note.textContent = flavours[mod(stop)].note;
+  note.style.opacity = t < 6.4 ? near * clamp((t - 0.35) / 0.3) : 0;
+  note.style.transform = `translateY(${((1 - near) * 30).toFixed(1)}px)`;
+
+  $('#top').style.color = flavours[mod(stop)].ink;
+  $('#top').style.opacity = 1 - clamp((t - 6.5) / 0.3);
+  const arrive = land(clamp((t - 7.95) / 0.75));
+  $('#end').style.visibility = t > 7.9 ? 'visible' : 'hidden';
+  $('#brand').style.transform = `translateY(${((1 - arrive) * 90).toFixed(1)}px) scale(${(1 + 0.018 * glide(clamp((t - 8.4) / 1.6))).toFixed(4)})`;
+  $('#end').style.opacity = clamp((t - 7.95) / 0.22);
+  $('#sub').style.opacity = clamp((t - 8.25) / 0.3);
+  $('#sub').style.transform = `translateY(${((1 - land(clamp((t - 8.25) / 0.6))) * 40).toFixed(1)}px)`;
+  $('#count').style.opacity = clamp((t - 8.55) / 0.35);
+});
+</script>
+</body>
+</html>
