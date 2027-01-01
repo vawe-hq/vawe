@@ -18,12 +18,13 @@ vawe is in beta while the first number is 0. The workflow marks each 0.x release
 7. The workflow builds each platform and draws a frame with each engine on a clean machine. Then it makes the GitHub release with the notes, the engine packages and their sha256 files, and publishes to npm.
 8. Run `bin/vawe-dev release-check --published`. It checks each engine file, then installs vawe from the release and draws a frame.
 9. Push `main`: `git push`.
+10. In the `vawe-hq/vawe-site` repository, add the release to `site/lib/content/changelog.ts` and a short film of it to `site/lib/films.ts`. The page is https://vawe.dev/changelog.
 
 ## The first release with the engine
 
 npm accepts a trusted publisher only for a package that exists. So a person publishes the first version by hand.
 
-1. Do steps 1 to 9 above. The repository variable `PUBLISH_NPM` is not set yet, so the workflow stops after the GitHub release.
+1. Do steps 1 to 10 above. The repository variable `PUBLISH_NPM` is not set yet, so the workflow stops after the GitHub release.
 2. Run `gh release download v<version> --dir dist`.
 3. Run `npm login`, then `node engine/packaging/publish.mjs dist --dry-run`, then the same command without `--dry-run`.
 4. On npmjs.com, open each package (`@vawe/cli` and the four `@vawe/engine-*`). Set its trusted publisher to the repository `vawe-hq/vawe` and the workflow `release.yml`.
