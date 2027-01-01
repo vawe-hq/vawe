@@ -208,6 +208,24 @@ export const DEV_VERBS = [
     next: () => 'unzip the zip and read its README.txt; the editable texts are the inputs of films/<name>/template.json',
   },
   {
+    name: 'loop', summary: 'use when a README needs a film that plays as an image: a rendered mp4 to a looping animated webp, without sound',
+    positional: [{ name: 'film.mp4', required: true, kind: 'file', help: 'a rendered film' }],
+    caller: true,
+    flags: [
+      { name: 'out', type: 'path', help: 'the .webp to write (required)' },
+      { name: 'w', type: 'number', default: 850, help: 'width in pixels, a whole number from 16 to 3840; the height follows the film' },
+      { name: 'fps', type: 'number', default: 15, help: 'frames a second, a whole number from 1 to 60' },
+    ],
+    example: 'vawe-dev loop out/my-film-draft.mp4 --out assets/readme/my-film.webp',
+    build: (v, [film]) => {
+      if (!v.out?.endsWith('.webp')) throw new UsageError(`loop needs --out <file.webp>, got ${v.out ?? 'nothing'}`);
+      for (const [name, min, max] of [['w', 16, 3840], ['fps', 1, 60]]) {
+        if (v[name] !== undefined && !(Number.isInteger(v[name]) && v[name] >= min && v[name] <= max)) throw new UsageError(`--${name} is a whole number from ${min} to ${max}, got ${v[name]}`);
+      }
+      return [{ script: 'harness/media/loop-webp.mjs', args: [film, v.out, String(v.w ?? 850), String(v.fps ?? 15)] }];
+    },
+  },
+  {
     name: 'approve', summary: 'use when the owner signs off the full draft of a page: vawe ship needs it; a film session never runs this',
     positional: [PAGE],
     flags: [

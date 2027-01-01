@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="duration" content="10">
+<meta name="message" content="vawe asks the page for each second and keeps the answers">
+<link rel="stylesheet" href="assets/kit.css">
+<style>
+  .head { left: 96px; top: 96px; font-size: 134px; white-space: pre; }
+  #sub { z-index: 4; left: 100px; top: 470px; font: 500 62px/1 'Plex', monospace; font-variant-numeric: tabular-nums; }
+  #stage { left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; background: var(--paper); overflow: hidden; }
+  #pic img, #pic video, .cell img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  #code { margin: 0; position: absolute; inset: 0; padding: 44px 56px; font: 500 52px/64px 'Plex', monospace; color: var(--deep); background: var(--paper); font-variant-ligatures: none; }
+  .ground { background: radial-gradient(ellipse 55% 65% at 18% 96%, #3291ff 0%, rgba(50,145,255,0) 72%), var(--deep); }
+  .cell { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform-origin: 0 0; background: var(--paper); overflow: hidden; }
+</style>
+<body>
+<div class="ground"></div>
+<h1 class="abs head" id="head"></h1>
+<div class="abs mono" id="sub"></div>
+<div id="cells"></div>
+<div class="abs" id="stage"><div id="pic" style="position:absolute;inset:0"><video id="film" src="assets/domino-run.mp4" data-at="7.7" data-trim="1" data-trim-end="3.3" muted></video></div><pre id="code" data-ui>&lt;meta name="duration"
+      content="8.6"&gt;
+&lt;p id="line"&gt;knock it all
+  down&lt;/p&gt;
+&lt;script type="module"&gt;
+  window.seek = draw;
+&lt;/script&gt;</pre></div>
+<canvas class="grain" id="grain" aria-hidden="true"></canvas>
+<script type="module">
+import { grain, clamp, lerp, span, DEEP } from './assets/kit.js';
+import { easeFn } from '../../../core/motion/presets.js';
+const $ = (id) => document.getElementById(id);
+grain($('grain'), 0.08);
+const go = easeFn('glide');
+const land = easeFn('land');
+
+// The frames are stills of templates/domino-run, taken with: vawe frame --at s --size 960x540
+const codeLines = $('code').innerHTML.split('\n');
+$('code').innerHTML = codeLines.map((line) => `<span>${line}</span>`).join('\n');
+const typedLines = [...$('code').children];
+const N = 12;
+const seconds = (i) => 0.5 + i * 0.7;
+const still = (i) => `<img src="assets/frame-${i}.png" alt="">`;
+const BIG = { x: 944, y: 96, s: 0.917 };
+const slot = (i) => ({ x: 96 + (i % 6) * 292, y: 660 + Math.floor(i / 6) * 170, s: 268 / 960 });
+const PILE = { x: 826, y: 745, s: 268 / 960 };
+const FULL = { x: 336, y: 300, s: 1.3 };
+$('cells').innerHTML = Array.from({ length: N }, (_, i) => `<div class="cell">${still(i)}</div>`).join('');
+const cells = [...$('cells').children];
+$('pic').insertAdjacentHTML('beforeend', Array.from({ length: N }, (_, i) => still(i)).join(''));
+const stills = [...$('pic').querySelectorAll('img')];
+const START = 1.8, STEP = 0.36, FLY = 0.34, STACK = 6.7, PLAY = 7.7;
+const place = (el, p) => { el.style.transform = `translate(${p.x}px, ${p.y}px) scale(${p.s})`; };
+const mix = (a, b, u) => ({ x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), s: lerp(a.s, b.s, u) });
+
+window.seek = (t) => {
+  const taken = Math.floor(clamp((t - START) / STEP + 1, 0, N));
+  const current = Math.max(0, taken - 1);
+  const asked = seconds(current);
+  const gather = go(span(t, STACK, STACK + 0.8));
+  const open = land(span(t, PLAY, PLAY + 0.8));
+
+  let head = 'One\npage.';
+  let sub = 'page.html';
+  if (t >= START - 0.3) sub = 'seek(t)';
+  if (t >= START) { head = 'Ask for\na second.'; sub = `seek(${asked.toFixed(2)})`; }
+  if (t >= 4.3) head = 'Keep the\nframe.';
+  if (t >= STACK) { head = 'Join the\nframes.'; sub = `${N} of ${N} frames`; }
+  if (t >= PLAY + 0.4) { head = 'You have a film.'; sub = 'film.mp4'; }
+  $('head').textContent = head;
+  $('sub').textContent = sub;
+  const done = t >= PLAY + 0.4;
+  $('sub').style.transform = done ? 'translate(1376px, -332px)' : 'none';
+  $('sub').style.opacity = t >= PLAY && !done ? 0 : 1;
+
+  const stage = $('stage');
+  typedLines.forEach((line, i) => {
+    line.style.display = 'inline-block';
+    line.style.clipPath = `inset(0 ${100 - 100 * span(t, i * 0.17 - 0.15, 0.1 + i * 0.17)}% 0 0)`;
+  });
+  $('code').style.clipPath = `inset(0 0 ${span(t, START - 0.35, START) * 100}% 0)`;
+  stills.forEach((img, i) => { img.style.visibility = t < PLAY && i === current ? 'visible' : 'hidden'; });
+  $('film').style.visibility = t >= PLAY ? 'visible' : 'hidden';
+  if (t < PLAY) {
+    place(stage, BIG);
+    stage.style.opacity = 1 - span(t, STACK, STACK + 0.4);
+  } else {
+    place(stage, mix(PILE, FULL, open));
+    stage.style.opacity = 1;
+  }
+  stage.style.zIndex = 2;
+
+  // Across and down to size first, then straight down: a landing frame never crosses a neighbour.
+  const lift = go(span(t, START + 6 * STEP, START + 6 * STEP + 0.3));
+  cells.forEach((cell, i) => {
+    const born = START + i * STEP;
+    const u = span(t, born, born + FLY);
+    const to = slot(i % 6);
+    to.y += i < 6 ? 170 * lift : 0;
+    const across = go(clamp(u / 0.55));
+    let p = { x: lerp(BIG.x, to.x, across), y: lerp(BIG.y, to.y, go(u)), s: lerp(BIG.s, to.s, across) };
+    const rest = { ...slot(i % 6), y: slot(0).y + (i < 6 ? 170 : 0) };
+    if (t >= STACK) p = mix(rest, { ...PILE, x: PILE.x + (i - N + 1) * 14, y: PILE.y + (i - N + 1) * 8 }, gather);
+    place(cell, p);
+    cell.style.opacity = t >= born && t < PLAY + 0.1 ? 1 : 0;
+    cell.style.zIndex = t < born + FLY ? 3 : 1;
+    cell.style.boxShadow = t >= STACK ? `0 0 0 6px ${DEEP}` : 'none';
+  });
+};
+</script>

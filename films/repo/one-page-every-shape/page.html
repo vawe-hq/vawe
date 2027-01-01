@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="duration" content="6">
+<meta name="message" content="one page lays itself out for every shape">
+<script type="application/json" id="authoring">{"allow": ["world-held@0-6"], "_why": {"world-held@0-6": "one object for 6 s: the frame changes shape at 1.3 s, 3.1 s and 4.9 s and the loop has no cut"}}</script>
+<link rel="stylesheet" href="assets/kit.css">
+<style>
+  .ground { background: radial-gradient(ellipse 34% 44% at 90% 12%, #3291ff 0%, rgba(50,145,255,0) 72%), var(--deep); }
+  #frame { overflow: hidden; background: var(--paper); color: var(--deep); }
+  #words { position: absolute; font-weight: 700; letter-spacing: -0.045em; line-height: .92; white-space: pre; }
+  #bars i { position: absolute; background: var(--deep); }
+  #ratio { position: absolute; color: #fff; font: 500 96px/1 'Plex', monospace; font-variant-numeric: tabular-nums; }
+</style>
+<body>
+<div class="ground"></div>
+<div class="abs" id="frame">
+  <div id="words">One
+page.</div>
+  <div id="bars"></div>
+</div>
+<div id="ratio"></div>
+<canvas class="grain" id="grain" aria-hidden="true"></canvas>
+<script type="module">
+import { grain, clamp, lerp, span } from './assets/kit.js';
+import { easeFn } from '../../../core/motion/presets.js';
+const $ = (id) => document.getElementById(id);
+grain($('grain'), 0.08);
+$('bars').innerHTML = '<i></i>'.repeat(9);
+const bars = [...$('bars').children];
+const ease = easeFn('carry');
+
+// The same parts in three shapes: frame box, headline place and size, bar row [x, width, floor, height].
+const WIDE = { name: '16:9', f: [198, 54, 1525, 858], w: [84, 96, 290], b: [860, 580, 780, 600] };
+const TALL = { name: '9:16', f: [719, 54, 483, 858], w: [40, 56, 164], b: [40, 403, 818, 390] };
+const SQUARE = { name: '1:1', f: [531, 54, 858, 858], w: [66, 60, 232], b: [66, 726, 800, 260] };
+const KEYS = [[0, WIDE], [1.3, WIDE], [2.1, TALL], [3.1, TALL], [3.9, SQUARE], [4.9, SQUARE], [5.7, WIDE], [6, WIDE]];
+
+// Each bar leaves a little after the one on its left, so the row travels and does not jump as a block.
+function layout(t, lag = 0) {
+  let i = 0;
+  while (i < KEYS.length - 2 && t >= KEYS[i + 1][0] + 0.12) i++;
+  const [a, from] = KEYS[i], [b, to] = KEYS[i + 1];
+  const u = ease(span(t, a + lag, b + lag));
+  const mix = (key) => from[key].map((v, n) => lerp(v, to[key][n], u));
+  // The row's left and width are shares of the frame, so no bar leaves a frame that is still shrinking.
+  const share = () => [0, 1].map((n) => lerp(from.b[n] / from.f[2], to.b[n] / to.f[2], u));
+  return { name: u < 0.5 ? from.name : to.name, f: mix('f'), w: mix('w'), b: mix('b'), across: share() };
+}
+
+window.seek = (t) => {
+  const s = layout(t);
+  const [fx, fy, fw, fh] = s.f;
+  const [wx, wy, size] = s.w;
+  Object.assign($('frame').style, { left: `${fx}px`, top: `${fy}px`, width: `${fw}px`, height: `${fh}px` });
+  Object.assign($('words').style, { left: `${wx}px`, top: `${wy}px`, fontSize: `${size}px` });
+  const wordsRight = wx + 2.43 * size, wordsBottom = wy + 1.95 * size;
+  bars.forEach((bar, i) => {
+    const { b: [, , floor, height], across } = layout(t, i * 0.015);
+    const [x, width] = across.map((v) => v * fw);
+    const gap = width * 0.012;
+    const w = (width - 8 * gap) / 9;
+    const left = x + i * (w + gap);
+    const wave = 0.62 + 0.38 * Math.cos(2 * Math.PI * (t / 2 + i * 0.11));
+    // A bar under the headline stops below it.
+    const tall = lerp(Math.min(height, floor - wordsBottom - 20), height, clamp((left - wordsRight) / 120)) * wave;
+    Object.assign(bar.style, { left: `${left}px`, top: `${floor - tall}px`, width: `${w}px`, height: `${tall}px`, borderRadius: `${Math.min(24, w / 2)}px` });
+  });
+  $('ratio').textContent = s.name;
+  Object.assign($('ratio').style, { left: `${fx}px`, top: '926px' });
+};
+</script>
