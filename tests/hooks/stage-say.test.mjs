@@ -12,6 +12,8 @@ process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-home-'));
 
 const IDEAS = '## Ideas\n\n| at | meaning | i1 | i2 | i3 | i4 | chosen | why |\n|---|---|---|---|---|---|---|---|\n| s1 | m | a: x, 0.1 | b: y, 0.2 | c: z, 0.3 | d: w, 0.4 | 1 | because |\n\n';
 
+const DIRECTION = 'Concept: every note is a real frame.\nRules out: cards and glow.\n\n## References\n\n- a.png: a flat field\n- b.png: a short line\n- c.png: a tight grotesque\n\n## Skills\n\n';
+
 function film(html, brief = '## Look\n') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-stage-'));
   fs.mkdirSync(path.join(root, 'films', 'f'), { recursive: true });
@@ -58,10 +60,13 @@ test('an empty Taken from table says so before any design file; four named frame
   assert.match(nextStep(page, root).next, /DESIGN\.md/);
   const design = path.join(root, 'films', 'f', 'DESIGN.md');
   fs.writeFileSync(design, '# d');
+  assert.equal(nextStep(page, root).stage, 'design');
+  assert.match(nextStep(page, root).next, /Concept: .*Rules out: .*References/);
+  fs.writeFileSync(design, DIRECTION);
   assert.match(nextStep(page, root).why, /no Skill line for builder, type, colour, depth, frame/);
-  fs.writeFileSync(design, '# d\n\nSkill builder: leonxlnx/soft-skill: card and row styles\nSkill colour: pbakaus/colorize: one accent\nSkipped type: one face already set\n');
+  fs.writeFileSync(design, DIRECTION + 'Skill builder: leonxlnx/soft-skill: card and row styles\nSkill colour: pbakaus/colorize: one accent\nSkipped type: one face already set\n');
   assert.match(nextStep(page, root).why, /no Skill line for depth, frame/);
-  fs.writeFileSync(design, '# d\n\nSkill builder: a: x\nSkill type: b: x\nSkill colour: c: x\nSkipped depth: flat film\nSkill frame: vawe rules: one line, three things\n');
+  fs.writeFileSync(design, DIRECTION + 'Skill builder: a: x\nSkill type: b: x\nSkill colour: c: x\nSkipped depth: flat film\nSkill frame: vawe rules: one line, three things\n');
   assert.match(nextStep(page, root).next, /^build one static state per world in films\/f\/page\.html from the kit/);
   const later = new Date(Date.now() + 5000);
   fs.utimesSync(page, later, later);

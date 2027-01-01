@@ -171,7 +171,7 @@ ${slotText('C', 'graphic')}
 // Variable faces fetched by generators/media/fonts.mjs, none a house default. The film name picks one,
 // so eight starters do not open on one face.
 export const STARTER_FACES = [
-  ['Fraunces.woff2', 'Fraunces'], ['HankenGrotesk.woff2', 'Hanken Grotesk'], ['Unbounded.woff2', 'Unbounded'], ['Manrope.woff2', 'Manrope'],
+  ['Archivo.woff2', 'Archivo'], ['HankenGrotesk.woff2', 'Hanken Grotesk'], ['Unbounded.woff2', 'Unbounded'], ['Manrope.woff2', 'Manrope'],
 ];
 
 export function starterFace(name = '') {
@@ -368,7 +368,13 @@ const designStarter = (name) => ({
 
 const systemText = (name, { fonts, seed }) => `## Design system and kit
 
-Phase 3. Write films/${name}/DESIGN.md: the palette as roles, the type, the ground and light devices, the text treatment. Write films/${name}/kit/: the ground layers, and every moving part as its own element (words, marks, bars, cards, icons, the wordmark).
+Phase 3. Start films/${name}/DESIGN.md with the direction, before any skill, type or colour:
+- \`Concept: <one sentence>\`. Put a rival's name in it: if it is still true, it is not a concept yet.
+- \`Rules out: <the looks this concept refuses>\`.
+- \`## References\`: 3 frames, each with its path and the one thing it teaches.
+Fill the frame with the real thing first (the product's own screen, a photo, footage, a real render) and let the type name it. A card on a dark glow is the look of no decision. Look at each state at 320 px wide, and show the states to the person before any motion.
+
+Then write the palette as roles, the type, the ground and light devices, the text treatment. Write films/${name}/kit/: the ground layers, and every moving part as its own element (words, marks, bars, cards, icons, the wordmark).
 Free faces (copy the file from assets/fonts/ to films/${name}/assets/, then @font-face with src: url("assets/<file>")): ${fonts}.
 Palette seed for ${name}: ${seed}. It anchors the primary; keep its hue within 10 degrees, and compose bg, ink and one accent around it in OKLCH roles.
 Type is chosen from taste/craft/typography.md and colour from taste/craft/color.md. Start from a PROVEN combo in prompts/skill-combos.md and record \`Combo: <name>\` in DESIGN.md. Skill ladder: apply one skill per rung, in this order, fetched with \`command npx -y ui-skills get <slug>\`. DESIGN.md records each rung as \`Skill <rung>: <slug>: what it decided\`, or \`Skipped <rung>: <reason>\`; \`bin/vawe\` advises on a missing rung.

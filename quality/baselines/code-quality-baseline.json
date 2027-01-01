@@ -34,7 +34,6 @@
  "harness/dev/see-truth.mjs::complexity": 1,
  "harness/media/sound.mjs::complexity": 1,
  "harness/media/sfx.mjs::complexity": 1,
- "harness/media/kie.mjs::complexity": 2,
  "studio/page-source.mjs::complexity": 3,
  "harness/cli/new.mjs::max-params": 1,
  "core/surfaces/lens.js::file-size": 3,

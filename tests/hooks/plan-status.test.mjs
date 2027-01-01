@@ -15,7 +15,8 @@ const BOARD_EMPTY = '## Board\n\n| beat | in s |\n|---|---|\n| [s1] | [0] |\n\n'
 const TECHNIQUE = '## Technique\n\n| look | needs | candidates | chosen | why | others miss |\n|---|---|---|---|---|---|\n| s1 | crisp type | CSS/SVG; Canvas 2D | CSS/SVG | crisp type: vector glyphs | Canvas 2D: soft type |\n\n';
 const TAKEN = `## Taken from\n\n| frame | gives |\n|---|---|\n${[1, 2, 3, 4].map((i) => `| refs/a/${i}.png | x |`).join('\n')}\n\n${TECHNIQUE}`;
 const TAKEN_EMPTY = '## Taken from\n\n| frame | gives |\n|---|---|\n| [path.png] | [x] |\n\n';
-const RUNGS = ['builder', 'type', 'colour', 'depth', 'frame'].map((r) => `Skill ${r}: some-skill: decided it`).join('\n');
+const DIRECTION = 'Concept: every note is a real frame.\nRules out: cards and glow.\n\n## References\n\n- a.png: a flat field\n- b.png: a short line\n- c.png: a tight grotesque\n\n## Skills\n\n';
+const RUNGS = DIRECTION + ['builder', 'type', 'colour', 'depth', 'frame'].map((r) => `Skill ${r}: some-skill: decided it`).join('\n');
 
 function film({ brief, design = null }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-plan-'));
@@ -50,7 +51,7 @@ test('an empty film: at most 8 lines, the skill file per empty stage, the ban li
 test('a half-filled film names only what is still open', () => {
   const text = status(film({ brief: TAKEN + IDEAS + BOARD })).join('\n');
   assert.doesNotMatch(text, /sections empty|reference study/);
-  assert.match(text, /DESIGN\.md has no line for builder, type, colour, depth, frame\n/);
+  assert.match(text, /DESIGN\.md has no direction: add "Concept:/);
   assert.match(text, /no storyboard run: bin\/vawe frame films\/f\/page\.html --board/);
 });
 

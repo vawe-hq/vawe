@@ -4,6 +4,7 @@ import { motionFilled } from '../lib/board.mjs';
 import { emptyPlanParts, isEditFilm, adviceFor } from '../lib/plan-parts.mjs';
 import { NOTE_LINES } from '../lib/draft-check.mjs';
 import { takenFromCount, missingRungs } from './stage-say.mjs';
+import { directionGaps } from '../lib/design-record.mjs';
 import { techniqueProblem, TECHNIQUE_GUIDE } from '../lib/technique.mjs';
 import { vawe, shellNext } from '../lib/next-step.mjs';
 
@@ -59,6 +60,14 @@ function techniqueItems(brief, early, taken) {
   return problem ? [{ what: `technique not decided: ${problem}`, fix: TECHNIQUE_GUIDE }] : [];
 }
 
+/** The first open part of DESIGN.md: its direction, then the skill rungs. */
+function designItems(design) {
+  const gaps = directionGaps(design);
+  if (gaps.length) return [{ what: `DESIGN.md has no direction: add ${gaps.join('; ')}` }];
+  const rungs = missingRungs(design);
+  return rungs.length ? [{ what: `DESIGN.md has no line for ${rungs.join(', ')}` }] : [];
+}
+
 /** What is empty or stale for a page, most costly first: [{ what, fix }]. `early` is true until a draft exists. */
 export function openItems({ rel, brief, design, early, frames, storyboardRan, looked = null }) {
   if (brief === null) return [{ what: 'brief.md is missing' }];
@@ -70,8 +79,7 @@ export function openItems({ rel, brief, design, early, frames, storyboardRan, lo
   const taken = designed ? takenFromCount(brief) : null;
   if (early && taken !== null && taken < 4) items.push({ what: `the reference study names ${taken} of 4 frames` });
   items.push(...techniqueItems(brief, early, taken));
-  const rungs = early && taken !== null ? missingRungs(design ?? '') : [];
-  if (rungs.length) items.push({ what: `DESIGN.md has no line for ${rungs.join(', ')}` });
+  if (early && taken !== null) items.push(...designItems(design ?? ''));
   if (early && designed && frames !== 'ok') items.push({ what: frames === 'stale' ? 'the frames are older than the page' : 'no frames run', fix: frameText(rel, '--world', 'all') });
   if (looked?.printed.length && !looked.hook) items.push({ what: 'the log-read hook is not registered, so the strips you Read are not counted' });
   else if (looked?.unread.length) items.push({ what: `read ${looked.printed.length - looked.unread.length} of ${looked.printed.length} strips of the last draft`, fix: `Read ${looked.unread[0]}` });

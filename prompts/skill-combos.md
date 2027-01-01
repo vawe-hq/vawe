@@ -7,6 +7,8 @@ group: reference
 
 A combo is a named set of ui-skills for the ladder rungs builder, type, colour and depth. The frame rung is always vawe's own rules (one line and one hero (the product UI, a device or a photo of the real thing) with only the details the eye needs, a ground never flat, an eye path). Fetch each skill with `command npx -y ui-skills get <slug>`.
 
+Before a combo: write the direction in DESIGN.md (`Concept:`, `Rules out:`, and `## References` with 3 frames). A combo chosen without a concept gives a tidy frame that says nothing.
+
 Rules:
 - Start from a PROVEN combo. A combo proven for one frame kind (type frames or product-UI frames) is proven for that kind only.
 - A film may swap one rung, and DESIGN.md gives the reason.

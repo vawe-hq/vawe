@@ -23,6 +23,7 @@ import { nextSeen, resetShown, sinceReset, NEXT_UNCHANGED } from '../lib/next-on
 import { recommendedPrompt, formatPromptLine } from '../lib/next-prompt.mjs';
 import { sectionWaived } from '../lib/waivers.mjs';
 import { stepOf } from '../guards/taste.mjs';
+import { directionGaps } from '../lib/design-record.mjs';
 import { techniqueProblem, TECHNIQUE_GUIDE } from '../lib/technique.mjs';
 import { isMain } from '../lib/is-main.mjs';
 
@@ -99,6 +100,7 @@ export const STEP = {
   moves: () => say`${vawe('frame', '<ref-id>', '--cuts')} on 2 reference films, Read every strip, then name ${MOVES_MIN} moves in "Taken from" (ref id, cut second) and which of the ten patterns in taste/craft/film-structure.md (The motion grammar) each ref uses; ask: what does the cut do to the eye?`,
   technique: (name) => say`Read ${TECHNIQUE_GUIDE}, then fill "Technique" in ${doc(name, 'brief.md', 'edit')}: one row per world or look: what the look needs, 2 or more candidate techniques, the pick, one "need: reason" per need, what the others miss; ask: which need of the reference frames would the first technique you thought of fail to make?`,
   design: (name) => say`write ${doc(name, 'DESIGN.md', 'write')} and ${doc(name, 'kit/', 'write')} (example: films/examples/colour-sting/kit/; type: taste/craft/typography.md, colour: taste/craft/color.md); ask: which type scale and colour roles still read at this screen size?`,
+  direction: (name, gaps) => say`add to ${doc(name, 'DESIGN.md', 'edit')}: ${gaps.join('; ')}; ask: with a rival's name in it, is the concept still true? Then it is not a concept yet`,
   skills: (name, rungs) => say`add to ${doc(name, 'DESIGN.md', 'edit')} one line per rung (${rungs.join(', ')}): "Skill <rung>: <slug>: what it decided", or "Skipped <rung>: <reason>"; list the skills with ${UI_SKILLS_LIST}`,
   states: (name, rel) => say`build one static state per world in ${buildPage(rel)} from the kit, no motion yet (layout: taste/craft/layout.md), then ${vawe('frame', rel, '--world', 'all')}; ask: where is the eye in each frame, and what does it see first?`,
   frames: (name, rel) => say`${vawe('frame', rel, '--world', 'all')}`,
@@ -142,6 +144,8 @@ export const briefStep = (name) => at(name, 'brief', say`create ${doc(name, 'bri
 function designStep({ name, rel, dir, t }) {
   const design = path.join(dir, 'DESIGN.md');
   if (!mtime(design)) return at(name, 'design', STEP.design(name), 'the design system and the asset kit come before the states');
+  const gaps = directionGaps(read(design));
+  if (gaps.length) return at(name, 'design', STEP.direction(name, gaps), 'DESIGN.md has no direction yet; the concept and its references come before the skills, the type and the colours');
   const rungs = missingRungs(read(design));
   if (rungs.length) {
     return at(name, 'skills', STEP.skills(name, rungs), `DESIGN.md has no Skill line for ${rungs.join(', ')}; one skill per rung is applied before the states (advice: a rung you skip needs a "Skipped <rung>: <reason>" line that cites a reference frame path or a SPEC.md line)`);
