@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { imageSize, sizeNote, searchUrl, itemUrl, hitOf, hitsOf, hitLine, safeUrl, fileName, manifestRow, mergeManifest, creditsMarkdown, auditPage, MANIFEST, ASSET_DIR, MAX_BYTES } from '../lib/web-assets.mjs';
+import { GEN_DIR } from '../lib/gen/request.mjs';
 
 const arg = (k) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
 const die = (m, code = 1) => { console.error(`vawe check assets: ${m}`); process.exit(code); };
@@ -56,19 +57,27 @@ async function get() {
   if (note) console.log(`~ ${note}`);
 }
 
-function audit(page) {
-  const dir = path.join(path.dirname(path.resolve(page)), ASSET_DIR);
+function auditDir(page, sub) {
+  const dir = path.join(path.dirname(path.resolve(page)), sub);
   const manifestPath = path.join(dir, MANIFEST);
   const rows = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : [];
   const disk = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  const a = auditPage(fs.readFileSync(page, 'utf8'), rows, disk);
+  return auditPage(fs.readFileSync(page, 'utf8'), rows, disk, sub);
+}
+
+const problems = (a) => [['not in manifest.json', a.unlisted], ['named but not on disk', a.missing]].filter(([, list]) => list.length);
+
+function audit(page) {
+  const a = auditDir(page, ASSET_DIR);
+  const gen = auditDir(page, GEN_DIR);
   console.log(`web assets: ${a.used.length} used, ${a.media} image or video tag(s) in the page`);
-  let bad = 0;
-  for (const [label, list] of [['not in manifest.json', a.unlisted], ['named but not on disk', a.missing]]) if (list.length) { bad++; console.log(`✗ ${label}: ${list.join(', ')}`); }
+  if (gen.used.length) console.log(`generated media: ${gen.used.length} used (${GEN_DIR}/CREDITS.md says which service made each)`);
+  const bad = [...problems(a), ...problems(gen)];
+  for (const [label, list] of bad) console.log(`✗ ${label}: ${list.join(', ')}`);
   if (a.unused.length) console.log(`~ downloaded but not used: ${a.unused.join(', ')}`);
   if (a.needsCredit.length) console.log(`~ CC BY credit due for ${a.needsCredit.join(', ')}: show assets/web/CREDITS.md with the film`);
   if (!a.media) console.log('~ no picture or clip in the page: if the subject is a real thing, search for one (node harness/media/assets.mjs --search "<words>")');
-  process.exit(bad ? 1 : 0);
+  process.exit(bad.length ? 1 : 0);
 }
 
 const first = process.argv[2];

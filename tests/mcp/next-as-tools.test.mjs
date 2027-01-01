@@ -102,7 +102,7 @@ test('the steps the stage logic builds are plain JSON', () => {
 });
 
 test('every verb a bin/vawe command in the stage logic names is mapped, or listed here as having no tool', () => {
-  const NO_TOOL = new Set(['see', 'sound', 'footage', 'check']);
+  const NO_TOOL = new Set(['see', 'sound', 'footage', 'gen', 'check']);
   const MAPPED = new Set(['frame', 'dev', 'new', 'refs', 'wait', 'ship', 'critique']);
   const files = ['harness/live/stage-say.mjs', 'harness/live/plan-status.mjs', 'harness/cli/verbs.mjs', 'harness/cli/frame.mjs', 'harness/cli/new.mjs', 'harness/lib/approval.mjs', 'harness/lib/ship-status.mjs', 'harness/lib/critique-gate.mjs'];
   const found = new Set();

@@ -91,9 +91,9 @@ export function creditsMarkdown(rows) {
   return `# Credits\n\nFree assets in this film (the file assets/web/${MANIFEST} holds the full rows).\n\n${lines.join('\n')}\n`;
 }
 
-/** What a page uses: the asset paths it names under assets/web and the ones the manifest does not list. */
-export function auditPage(html, manifestRows, filesOnDisk) {
-  const used = [...new Set([...html.matchAll(/assets\/web\/([\w.-]+)/g)].map((m) => m[1]))];
+/** What a page uses: the asset paths it names under `dir` and the ones the manifest does not list. */
+export function auditPage(html, manifestRows, filesOnDisk, dir = ASSET_DIR) {
+  const used = [...new Set([...html.matchAll(new RegExp(`${dir}/([\\w.-]+)`, 'g'))].map((m) => m[1]))];
   const listed = new Set(manifestRows.map((r) => r.file));
   const media = (html.match(/<(img|video)\b/gi) ?? []).length + (html.match(/url\(['"]?assets\//gi) ?? []).length;
   return {

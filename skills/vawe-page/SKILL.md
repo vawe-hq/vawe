@@ -129,6 +129,17 @@ asks for overshoot. Full reference: `core/motion/README.md`.
 - `--vw`/`--vh` (px lengths), `<html data-aspect>` and `window.vawe` are set before your scripts run.
 - Text checks skip `aria-hidden="true"` and `data-chrome` text only when it is texture by measure: cap height under 2% of the frame, the same words 3 or more times, or `data-texture="why"` (12 characters or more). Any other hidden text is checked as copy. A `data-chrome` texture keeps the 2.5% cap floor and no read hold (`taste/rules/readable-text-size.md`).
 
+## Made pictures and clips
+
+Draw in code first: type, shapes, UI and data. For a real place or thing, search free media (`vawe check assets`). Use `vawe gen` only for a picture or a clip that neither can give, and only when the person has a key.
+
+- `vawe gen image "<prompt>" --film <name>` shows the request. Add `--yes` only after the person agrees to the cost.
+- Keep one look line (light, colour, lens) and put it in each prompt of the film.
+- Check each picture at full size before you use it.
+- `--from` sends your file to the service. Use only pictures you own or may use. Show no real person without their OK.
+- A clip also gets a proxy: use the `<video src="footage/...">` line that the command prints.
+- The credit is in `CREDITS.md` next to the files. Show it with the film.
+
 ## Video clips
 
 A person's clip is `<video src="footage/<slug>.mp4" data-at="2" data-trim="5.2" data-trim-end="8.4" data-rate="1" data-gain="-6" data-fade-in="0.2" data-fade-out="0.3" muted data-role="vo"></video>` inside its `data-world` beat.
