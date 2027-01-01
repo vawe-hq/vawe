@@ -102,7 +102,7 @@ export const DEV_VERBS = [
     positional: [],
     flags: [
       { name: 'shard', type: 'string', help: 'run one part of it: k/n, as in 1/6' },
-      { name: 'no-gpu', type: 'bool', help: 'this machine has no graphics card: draw 0.1 s of the two shader films, not all of them' },
+      { name: 'no-gpu', type: 'bool', help: 'this machine has no WebGL: a page that needs it must be refused with that reason' },
     ],
     example: 'vawe-dev e2e   |   vawe-dev e2e --shard 1/6',
     build: (v) => [{ script: 'harness/dev/e2e.mjs', args: [...(v.shard !== undefined ? ['--shard', v.shard] : []), ...(v['no-gpu'] ? ['--no-gpu'] : [])] }],

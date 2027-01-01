@@ -3,7 +3,7 @@
 // the first failure: one run reports on everything. Leaves quality/runs/e2e/<timestamp>/report.{json,md}
 // and quality/runs/e2e/latest.json; only the newest KEEP_RUNS run directories stay.
 // `--shard k/n` runs one part of it, for CI, and leaves latest.json alone: that file stands for a whole run.
-// `--no-gpu` is for a machine that draws WebGL on the CPU: the SHADER_FILMS render SAMPLE_S of film there, not all of it.
+// `--no-gpu` is for a machine with no ANGLE build: there the engine must refuse each WebGL page and say why, and that refusal is the pass.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ensurePageFonts } from '../lib/ensure-fonts.mjs';
 import { resolveDuration } from '../media/page-duration.mjs';
-import { parseShard, pruneRuns, SHADER_FILMS, shardOf, trackedPages, trackedFiles } from '../lib/e2e-runs.mjs';
+import { parseShard, pruneRuns, refusedForWebgl, shardOf, trackedPages, trackedFiles } from '../lib/e2e-runs.mjs';
 import { mediaDuration } from '../lib/ffprobe.mjs';
 
 const { values: options } = parseArgs({ options: { shard: { type: 'string' }, 'no-gpu': { type: 'boolean', default: false } } });
@@ -32,7 +32,6 @@ const PAGE_TESTS = ['tests/lib/pitch-card.test.mjs', 'tests/lib/constraints.test
 const CONCURRENCY = Math.max(2, Math.min(4, Math.floor(os.cpus().length / 2)));
 const DURATION_SLACK_S = 0.15;
 const KEEP_RUNS = 5;
-const SAMPLE_S = 0.1;
 
 const listDir = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []);
 
@@ -62,7 +61,7 @@ function motionTests() {
 function run(cmd, args) {
   const t0 = Date.now();
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { cwd: repoRoot });
+    const child = spawn(cmd, args, { cwd: repoRoot, env: { ...process.env, ...(options['no-gpu'] ? { VAWE_NO_WEBGL: '1' } : {}) } });
     let out = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
@@ -74,18 +73,18 @@ function run(cmd, args) {
 async function renderCheck(page) {
   const name = page.replace(/[\\/]/g, '__').replace(/\.html$/, '');
   const mp4 = path.join(runDir, 'renders', `${name}.mp4`);
-  const sampled = options['no-gpu'] && SHADER_FILMS.includes(page.split(path.sep).join('/'));
-  const r = await run(process.execPath, ['harness/media/render-page.mjs', page, mp4, ...(sampled ? ['--from', '1', '--dur', String(SAMPLE_S), '--workers', '1'] : [])]);
+  const r = await run(process.execPath, ['harness/media/render-page.mjs', page, mp4]);
+  if (options['no-gpu'] && refusedForWebgl(r)) return { name: `render ${page}`, pass: true, ms: r.ms, detail: 'refused, as it must be here: the page needs WebGL', log: '' };
   const problems = [];
   if (r.exitCode !== 0) problems.push(`render exited ${r.exitCode}`);
   else if (!fs.existsSync(mp4) || fs.statSync(mp4).size === 0) problems.push('no mp4 or an empty mp4');
   else {
-    const want = sampled ? SAMPLE_S : await resolveDuration(path.join(repoRoot, page));
+    const want = await resolveDuration(path.join(repoRoot, page));
     const got = mediaDuration(mp4, NaN);
     if (!(got > 0)) problems.push('mp4 has no readable duration');
     else if (Number.isFinite(want) && want > 0 && Math.abs(got - want) > DURATION_SLACK_S) problems.push(`duration ${got.toFixed(2)}s, expected ${want}s`);
   }
-  return { name: `render ${page}${sampled ? ` (${SAMPLE_S} s of it)` : ''}`, pass: problems.length === 0, ms: r.ms, detail: problems.join('; '), log: problems.length ? r.out.split('\n').slice(-8).join('\n') : '' };
+  return { name: `render ${page}`, pass: problems.length === 0, ms: r.ms, detail: problems.join('; '), log: problems.length ? r.out.split('\n').slice(-8).join('\n') : '' };
 }
 
 function printResult(r) {

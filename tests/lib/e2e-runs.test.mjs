@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { oldRuns, parseShard, pruneRuns, SHADER_FILMS, shardOf, trackedPages, trackedFiles } from '../../harness/lib/e2e-runs.mjs';
+import { oldRuns, parseShard, pruneRuns, refusedForWebgl, shardOf, trackedPages, trackedFiles } from '../../harness/lib/e2e-runs.mjs';
 
 const stamps = ['2026-10-01T10-00-00-000Z', '2026-10-03T10-00-00-000Z', '2026-10-02T10-00-00-000Z', '2026-10-04T10-00-00-000Z'];
 
@@ -71,8 +71,17 @@ test('the shards together hold every item exactly once, also with more shards th
   }
 });
 
-test('every shader film exists, so a renamed film does not go back to an hour of CI', () => {
-  for (const film of SHADER_FILMS) assert.ok(fs.existsSync(new URL(`../../${film}`, import.meta.url)), film);
+test('refusedForWebgl takes only the refusal of the engine, not another failure of a WebGL page', () => {
+  const refusal = "error: p.html: page script error: Error: getContext('webgl2'): WebGL needs ANGLE: no ANGLE build (libEGL and libGLESv2) in /x";
+  assert.equal(refusedForWebgl({ exitCode: 3, out: refusal }), true);
+  assert.equal(refusedForWebgl({ exitCode: 4, out: refusal }), false);
+  assert.equal(refusedForWebgl({ exitCode: 3, out: 'error: p.html: unsupported: text-wrap: pretty' }), false);
+  assert.equal(refusedForWebgl({ exitCode: 0, out: '' }), false);
+});
+
+test('the engine still says the words that refusedForWebgl looks for', () => {
+  const source = fs.readFileSync(new URL('../../engine/crates/ve-js/src/webgl.rs', import.meta.url), 'utf8');
+  assert.ok(source.includes('"WebGL needs ANGLE: {e}.') && source.includes('"no ANGLE build (libEGL'));
 });
 
 test('CI runs every shard of e2e', () => {

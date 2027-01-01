@@ -28,7 +28,9 @@ function grayFrame(mp4, n, crop) {
 
 const meanAbsDiff = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
 
-test('lens noise follows the render fps: grain changes every frame at 60 fps, a page fps of 30 keeps its hold', () => {
+const noWebgl = process.env.VAWE_NO_WEBGL === '1' && 'this machine has no WebGL';
+
+test('lens noise follows the render fps: grain changes every frame at 60 fps, a page fps of 30 keeps its hold', { skip: noWebgl }, () => {
   const auto = render('lens-grain-60fps.html', 'auto.mp4', 60, [960, 540]);
   const held = render('lens-grain-fps30.html', 'held.mp4', 60, [960, 540]);
   const changed = meanAbsDiff(grayFrame(auto, 0), grayFrame(auto, 1));

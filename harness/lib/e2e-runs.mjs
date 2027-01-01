@@ -20,8 +20,8 @@ export function parseShard(text) {
 /** Every total-th item from the index-th, so the slow neighbours of a list land in different shards. Pure. */
 export const shardOf = (items, { index, total }) => items.filter((_, i) => i % total === index - 1);
 
-/** Films whose shaders cost 3 to 10 s a frame when WebGL is drawn on the CPU (measured on an M-series Mac, more on a CI machine). */
-export const SHADER_FILMS = ['films/examples/moth-photogram/page.html', 'films/examples/tracking-hud/page.html'];
+/** True when the engine refused a page because this machine has no WebGL. Any other failure is false. Pure. */
+export const refusedForWebgl = ({ exitCode, out }) => exitCode === 3 && out.includes('WebGL needs ANGLE: no ANGLE build');
 
 /** Deletes the old run directories directly under `runsDir`. Returns the names deleted. */
 export function pruneRuns(runsDir, keep) {

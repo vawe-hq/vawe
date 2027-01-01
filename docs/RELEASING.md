@@ -7,7 +7,8 @@ vawe is in beta while the first number is 0. The workflow marks each 0.x release
 ## Each release
 
 1. Run the tests on `main`: `bin/vawe-dev test`, `bin/vawe-dev e2e` and `make engine-test`.
-2. Run the film drafts on GitHub, on a machine with no graphics card: `gh workflow run gates.yml -f e2e=true`. Run the
+2. Run the film drafts on GitHub, on Linux with no WebGL: `gh workflow run gates.yml -f e2e=true`. There, each
+   WebGL page must be refused with the reason; the WebGL films render in step 1, on a Mac with Apple silicon. Run the
    `release` workflow by hand on `main` too: `gh workflow run release.yml`. It builds the four engine packages and
    publishes nothing. Continue when both pass.
 3. Write the release notes in `docs/releases/v<version>.md` and commit them. A release that takes away a command or a flag raises the first number, or in the beta the second.

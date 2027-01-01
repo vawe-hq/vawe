@@ -254,6 +254,10 @@ The first render downloads the ready engine for your system: macOS or Linux, on 
 WSL 2 or in Docker. To change the engine, build it from a checkout with `make engine` (`engine/SETUP.md`).
 `npx vawe doctor` prints the engine it found.
 
+3D scenes (WebGL, three.js) and the lens effects need a Mac with Apple silicon for now. On Linux and on Intel Macs, vawe
+stops on such a page and says why. Of the 24 templates, 5 need it: `colour-sting`, `kintsugi-mark`, `moth-photogram`,
+`radiant-lines` and `tracking-hud`.
+
 ## Architecture
 
 ```
