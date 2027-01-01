@@ -6,6 +6,7 @@ mod exec;
 mod filter;
 mod image;
 mod path;
+mod scaled;
 mod style;
 mod text;
 
@@ -242,6 +243,12 @@ impl Canvas {
         let Some(shader) = style::shader(src, self.state.alpha, quality) else { return };
         let paint = Paint { shader, blend_mode: blend, anti_alias: true, ..Paint::default() };
         let t = tf(self.state.ctm).post_translate(offset.0, offset.1);
+        if let (Kind::Fill(_), Source::Pattern { image, repeat_x: false, repeat_y: false }, FilterQuality::Bilinear, BlendMode::SourceOver, None) =
+            (kind, src, quality, blend, mask)
+            && scaled::fill(target, path, image, self.state.alpha, t)
+        {
+            return;
+        }
         match kind {
             Kind::Fill(rule) => target.fill_path(path, &paint, rule, t, mask),
             Kind::Stroke => {
