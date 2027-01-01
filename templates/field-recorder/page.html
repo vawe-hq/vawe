@@ -1,0 +1,71 @@
+<!doctype html>
+<html data-aspect="16:9">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="33">
+<meta name="loudness" content="-20">
+<meta name="aspect" content="16:9">
+<meta name="message" content="a pocket recorder that keeps places, not meetings">
+<meta name="spectacle" content="25">
+<title>field recorder</title>
+<script type="importmap">{"imports":{"three":"./assets/three.module.min.js"}}</script>
+<style>
+@font-face{font-family:Any;src:url(assets/Anybody.woff2);font-weight:100 900;font-stretch:50% 150%}
+@font-face{font-family:Mono;src:url(assets/IBMPlexMono-500.woff2);font-weight:500}
+:root{--paper:#e8e3d8;--ink:#14120f;--red:#ff4b1f}
+html,body{margin:0;height:100%;overflow:hidden;background:#e8e3d8}
+#st{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--paper);color:var(--ink)}
+.f{position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden}
+canvas{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#rain video{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.w{position:absolute;white-space:nowrap;font-family:Any;font-weight:900;font-stretch:150%;line-height:.86;text-transform:uppercase;letter-spacing:-.01em;visibility:hidden}
+.red{color:#dc3600}
+.line{color:var(--ink)}
+.m{position:absolute;white-space:nowrap;font:500 46px/1.5 Mono;letter-spacing:.01em;visibility:hidden}
+.on{color:var(--paper);text-shadow:0 2px 24px rgba(10,8,6,.55)}
+#shade{background:linear-gradient(180deg,rgba(12,10,8,.5),rgba(12,10,8,0) 38%,rgba(12,10,8,0) 66%,rgba(12,10,8,.55));visibility:hidden}
+</style>
+</head>
+<body>
+<div id="st">
+  <div id="pics" style="display:none"><img src="assets/market-stall.jpg"><img src="assets/market-mat.jpg"><img src="assets/forest.jpg"><img src="assets/harbour.jpg"><img src="assets/platform.jpg"></div>
+  <div class="f" id="rain" style="visibility:hidden"><div class="f" id="raincam"><video src="assets/rainroof.webm" data-at="7.1" data-trim="1" muted></video></div></div>
+  <canvas id="place" width="1920" height="1080"></canvas>
+  <div class="f" id="shade"></div>
+  <div class="f" id="under"></div>
+  <canvas id="gl"></canvas>
+  <div class="f" id="over"></div>
+  <canvas id="line" width="1920" height="1080"></canvas>
+  <canvas id="grain" width="1920" height="1080" style="opacity:.1;mix-blend-mode:overlay"></canvas>
+</div>
+<!-- Every word on screen. Keep them short: long ones shrink to fit. -->
+<script>
+window.WORDS = {
+  hook: "Hear this?",
+  hookNote: "a market, 07:40",
+  maker: "Tolland",
+  model: "R1",
+  line: "Records places, not meetings.",
+  detail: "two capsules, one red button, no transcripts",
+  rain: "Rain",
+  rainNote: "on a roof, 06:12",
+  market: "Market",
+  marketNote: "fruit row, 07:40",
+  forest: "Forest",
+  forestNote: "beech wood, 11:05",
+  harbour: "Harbour",
+  harbourNote: "small boats in drizzle, 16:30",
+  press: "Press once.",
+  all: "Keep all of it.",
+  price: "$249",
+  ships: "ships 9 March",
+};
+</script>
+<script type="module" src="assets/film.js"></script>
+<audio data-sfx="mechanical-latch-light" data-at="3.0"></audio>
+<audio data-sfx="props-drip" data-at="7.9"></audio>
+<audio data-sfx="impact-wood-slam-02" data-at="15.62"></audio>
+<audio data-sfx="click-latch-firm" data-at="23.4"></audio>
+<audio data-sfx="impact-deep-firm" data-at="25.0" data-gain="-8"></audio>
+</body>
+</html>
